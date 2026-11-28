@@ -1,5 +1,6 @@
 {-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE OverloadedStrings #-}
+{-# LANGUAGE QuasiQuotes #-}
 {-# LANGUAGE RecordWildCards #-}
 
 module ICal.RecurrenceSpec (spec) where
@@ -1048,16 +1049,16 @@ spec = do
   -- them, so an occurrence carries whichever of them the component spelled as
   -- one 'RecurrenceEnd'.  The golden format writes that back out as a DTEND
   -- line whatever the component called it.
-  scenarioDir "test_resources/event" $ \fp -> do
-    eventFile <- liftIO $ parseRelFile fp
+  scenarioDir [reldir|test_resources/event|] $ \scenario -> do
+    let eventFile = [reldir|test_resources/event|] </> scenario
     when (fileExtension eventFile == Just ".ics") $ do
       it "recurs this file correctly" $ do
         contents <- TE.decodeUtf8 <$> SB.readFile (fromRelFile eventFile)
         event <- shouldConform $ parseComponentFromText contents
         goldenFile <- replaceExtension ".occ" eventFile
         pure $ pureGoldenEventRecurrenceFile goldenFile limit event
-  scenarioDir "test_resources/todo" $ \fp -> do
-    todoFile <- liftIO $ parseRelFile fp
+  scenarioDir [reldir|test_resources/todo|] $ \scenario -> do
+    let todoFile = [reldir|test_resources/todo|] </> scenario
     when (fileExtension todoFile == Just ".ics") $ do
       it "recurs this file correctly" $ do
         contents <- TE.decodeUtf8 <$> SB.readFile (fromRelFile todoFile)
@@ -1071,8 +1072,8 @@ spec = do
   -- A VJOURNAL has no property for the end of an instance at all, so its
   -- occurrences never have one and the golden writes an empty line where the
   -- end would go.
-  scenarioDir "test_resources/journal" $ \fp -> do
-    journalFile <- liftIO $ parseRelFile fp
+  scenarioDir [reldir|test_resources/journal|] $ \scenario -> do
+    let journalFile = [reldir|test_resources/journal|] </> scenario
     when (fileExtension journalFile == Just ".ics") $ do
       it "recurs this file correctly" $ do
         contents <- TE.decodeUtf8 <$> SB.readFile (fromRelFile journalFile)
@@ -1089,8 +1090,8 @@ spec = do
   -- 'scenarioDir' does not recur into subdirectories, so these are not also
   -- picked up by the block above, which requires recurring without any fixable
   -- error at all.
-  scenarioDir "test_resources/event/fixable" $ \fp -> do
-    eventFile <- liftIO $ parseRelFile fp
+  scenarioDir [reldir|test_resources/event/fixable|] $ \scenario -> do
+    let eventFile = [reldir|test_resources/event/fixable|] </> scenario
     when (fileExtension eventFile == Just ".ics") $ do
       it "cannot recur this event without fixing something" $ do
         contents <- TE.decodeUtf8 <$> SB.readFile (fromRelFile eventFile)
@@ -1119,8 +1120,8 @@ spec = do
               runRWithoutZones $
                 expandRecurring limit recurring
 
-  scenarioDir "test_resources/calendar" $ \fp -> do
-    eventFile <- liftIO $ parseRelFile fp
+  scenarioDir [reldir|test_resources/calendar|] $ \scenario -> do
+    let eventFile = [reldir|test_resources/calendar|] </> scenario
     when (fileExtension eventFile == Just ".ics") $ do
       it "recurs this file correctly" $ do
         contents <- TE.decodeUtf8 <$> SB.readFile (fromRelFile eventFile)
@@ -1147,8 +1148,8 @@ spec = do
   -- 'scenarioDir' does not recur into subdirectories, so these are not also
   -- picked up by the block above, which requires recurring without any fixable
   -- error at all.
-  scenarioDir "test_resources/calendar/fixable" $ \fp -> do
-    calendarFile <- liftIO $ parseRelFile fp
+  scenarioDir [reldir|test_resources/calendar/fixable|] $ \scenario -> do
+    let calendarFile = [reldir|test_resources/calendar/fixable|] </> scenario
     when (fileExtension calendarFile == Just ".ics") $ do
       it "cannot recur this calendar without fixing something" $ do
         contents <- TE.decodeUtf8 <$> SB.readFile (fromRelFile calendarFile)

@@ -26,6 +26,7 @@ library:
   - genvalidity-text
   - genvalidity-time
   - ical
+  - path
   - sydtest
   - text
   - time

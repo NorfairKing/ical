@@ -1,9 +1,11 @@
+{-# LANGUAGE QuasiQuotes #-}
 {-# LANGUAGE TypeApplications #-}
 
 module ICal.Component.JournalSpec (spec) where
 
 import ICal.Component
 import ICal.Component.Gen
+import Path
 import Test.Syd
 import Test.Syd.Validity
 
@@ -13,4 +15,4 @@ spec = do
     genValidSpec @Journal
     componentSpec @Journal
 
-  componentScenarioDir @Journal "test_resources/journal"
+  componentScenarioDir @Journal [reldir|test_resources/journal|]

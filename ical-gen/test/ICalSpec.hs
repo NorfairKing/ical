@@ -1,4 +1,5 @@
 {-# LANGUAGE OverloadedStrings #-}
+{-# LANGUAGE QuasiQuotes #-}
 
 module ICalSpec where
 
@@ -115,7 +116,8 @@ spec = do
     iCalendar `shouldBe` expectedICal
 
   -- Tests based on example calendars
-  scenarioDirRecur "test_resources/calendar/valid" $ \calFile ->
+  scenarioDirRecur [reldir|test_resources/calendar/valid|] $ \scenario -> do
+    let calFile = fromRelFile ([reldir|test_resources/calendar/valid|] </> scenario)
     it "can parse this calendar" $ do
       contents <- SB.readFile calFile
       ical <- shouldConformStrict $ parseICalendarByteString contents
@@ -125,7 +127,8 @@ spec = do
         ical' <- shouldConformStrict $ parseICalendarByteString rendered
         ical' `shouldBe` ical
 
-  scenarioDirRecur "test_resources/calendar/fixable" $ \calFile -> do
+  scenarioDirRecur [reldir|test_resources/calendar/fixable|] $ \scenario -> do
+    let calFile = fromRelFile ([reldir|test_resources/calendar/fixable|] </> scenario)
     it "cannot parse this calendar strictly" $ do
       contents <- SB.readFile calFile
       case runConformStrict $ parseICalendarByteString contents of
@@ -140,8 +143,8 @@ spec = do
       ical' <- shouldConformStrict $ parseICalendarByteString rendered
       ical' `shouldBe` ical
 
-  scenarioDirRecur "test_resources/calendar/error" $ \calFile -> do
-    relCalFile <- runIO $ parseRelFile calFile
+  scenarioDirRecur [reldir|test_resources/calendar/error|] $ \scenario -> do
+    let relCalFile = [reldir|test_resources/calendar/error|] </> scenario
     when (fileExtension relCalFile == Just ".ics") $ do
       it "fails to parse this calendar" $ do
         contents <- SB.readFile $ fromRelFile relCalFile
