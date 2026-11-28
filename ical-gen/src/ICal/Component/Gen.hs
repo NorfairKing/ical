@@ -29,6 +29,7 @@ import ICal.Property.Gen ()
 import ICal.PropertyType.Duration.Gen ()
 import ICal.PropertyType.Gen
 import ICal.PropertyType.RecurrenceRule.Gen ()
+import Path
 import Test.QuickCheck
 import Test.Syd
 import Test.Syd.Validity
@@ -283,7 +284,7 @@ instance GenValid TimeZone where
 componentScenarioDir ::
   forall a.
   (Show a, Eq a, Validity a, IsComponent a) =>
-  FilePath ->
+  Path Rel Dir ->
   Spec
 componentScenarioDir dir = scenarioDir dir $ \tzFile ->
   it "can parse this file as a component strictly and roundtrip it" $ do
@@ -301,7 +302,7 @@ componentScenarioDir dir = scenarioDir dir $ \tzFile ->
             . uncurry renderGeneralComponent
             . namedComponentB
 
-    contents <- SB.readFile tzFile
+    contents <- SB.readFile (fromRelFile (dir </> tzFile))
     case parseBS contents of
       Left err -> expectationFailure $ renderError err
       Right result -> do
