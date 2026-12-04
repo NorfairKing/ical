@@ -1,9 +1,11 @@
+{-# LANGUAGE QuasiQuotes #-}
 {-# LANGUAGE TypeApplications #-}
 
 module ICal.Component.AlarmSpec (spec) where
 
 import ICal.Component
 import ICal.Component.Gen
+import Path
 import Test.Syd
 import Test.Syd.Validity
 
@@ -26,4 +28,4 @@ spec = do
       forAllValid $
         producesValid3 . makeEmailAlarm
 
-  componentScenarioDir @Alarm "test_resources/alarm"
+  componentScenarioDir @Alarm [reldir|test_resources/alarm|]

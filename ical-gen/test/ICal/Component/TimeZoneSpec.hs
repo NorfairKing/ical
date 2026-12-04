@@ -1,9 +1,11 @@
+{-# LANGUAGE QuasiQuotes #-}
 {-# LANGUAGE TypeApplications #-}
 
 module ICal.Component.TimeZoneSpec (spec) where
 
 import ICal.Component
 import ICal.Component.Gen
+import Path
 import Test.Syd
 import Test.Syd.Validity
 
@@ -28,4 +30,4 @@ spec = do
     genValidSpec @TimeZone
     componentSpec @TimeZone
 
-  componentScenarioDir @TimeZone "test_resources/timezone"
+  componentScenarioDir @TimeZone [reldir|test_resources/timezone|]

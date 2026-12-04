@@ -1,5 +1,6 @@
 {-# LANGUAGE OverloadedLists #-}
 {-# LANGUAGE OverloadedStrings #-}
+{-# LANGUAGE QuasiQuotes #-}
 {-# LANGUAGE TypeApplications #-}
 
 module ICal.ContentLineSpec where
@@ -166,21 +167,23 @@ spec = do
           Right actual -> actual `shouldBe` contentLine
 
     -- Tests based on example calendars
-    scenarioDirRecur "test_resources/calendar/valid" $ \calFile -> do
-      relCalFile <- runIO $ parseRelFile calFile
+    let calendarValidDir = [reldir|test_resources/calendar/valid|]
+    scenarioDirRecur calendarValidDir $ \rf -> do
+      let relCalFile = calendarValidDir </> rf
       when (fileExtension relCalFile == Just ".ics") $
         it "can parse and unfold every line" $ do
-          contents <- TE.decodeUtf8 <$> SB.readFile calFile
+          contents <- TE.decodeUtf8 <$> SB.readFile (fromRelFile relCalFile)
           unfoldedLines <- shouldConformStrict $ parseUnfoldedLines contents
           case mapM parseContentLineFromUnfoldedLine unfoldedLines of
             Left err -> expectationFailure err
             Right contentLines -> shouldBeValid contentLines
 
-    scenarioDirRecur "test_resources/calendar/fixable" $ \calFile -> do
-      relCalFile <- runIO $ parseRelFile calFile
+    let calendarFixableDir = [reldir|test_resources/calendar/fixable|]
+    scenarioDirRecur calendarFixableDir $ \rf -> do
+      let relCalFile = calendarFixableDir </> rf
       when (fileExtension relCalFile == Just ".ics") $
         it "can parse and unfold every line" $ do
-          contents <- TE.decodeUtf8 <$> SB.readFile calFile
+          contents <- TE.decodeUtf8 <$> SB.readFile (fromRelFile relCalFile)
           unfoldedLines <- shouldConformLenient $ parseUnfoldedLines contents
           case mapM parseContentLineFromUnfoldedLine unfoldedLines of
             Left err -> expectationFailure err

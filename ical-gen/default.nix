@@ -19,7 +19,7 @@ mkDerivation {
     containers dlist genvalidity genvalidity-bytestring
     genvalidity-case-insensitive genvalidity-containers
     genvalidity-network-uri genvalidity-sydtest genvalidity-text
-    genvalidity-time ical QuickCheck sydtest text time
+    genvalidity-time ical path QuickCheck sydtest text time
   ];
   executableHaskellDepends = [
     base containers path path-io safe-coloured-text
