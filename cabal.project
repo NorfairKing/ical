@@ -1,2 +1,11 @@
-packages: */*.cabal
+packages:
+  ical
+  ical-gen
+  ical-recurrence
+  ical-recurrence-gen
+  ical-interop-test
+
 test-show-details: direct
+
+program-options
+  ghc-options: -Wall -Wincomplete-uni-patterns -Wincomplete-record-updates -Wpartial-fields -Widentities -Wredundant-constraints -Wcpp-undef -Wunused-packages
