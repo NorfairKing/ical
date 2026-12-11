@@ -18,5 +18,5 @@ mkDerivation {
     path path-io QuickCheck sydtest text time
   ];
   testToolDepends = [ sydtest-discover ];
-  license = "unknown";
+  license = lib.licenses.mit;
 }

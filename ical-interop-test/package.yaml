@@ -1,5 +1,6 @@
 name: ical-interop-test
 version: 0.0.0.0
+license: MIT
 
 dependencies:
 - base >= 4.7 && < 5

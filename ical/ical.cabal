@@ -6,6 +6,8 @@ cabal-version: 1.12
 
 name:           ical
 version:        0.3.0.0
+license:        MIT
+license-file:   LICENSE
 build-type:     Simple
 
 library

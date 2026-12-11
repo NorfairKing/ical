@@ -34,6 +34,6 @@ mkDerivation {
   benchmarkHaskellDepends = [
     base criterion genvalidity-criterion genvalidity-vector ical
   ];
-  license = "unknown";
+  license = lib.licenses.mit;
   mainProgram = "ical-spec-coverage";
 }

@@ -8,5 +8,5 @@ mkDerivation {
   libraryHaskellDepends = [
     base conformance containers ical mtl time validity
   ];
-  license = "unknown";
+  license = lib.licenses.mit;
 }

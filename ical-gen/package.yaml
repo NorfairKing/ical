@@ -1,5 +1,6 @@
 name: ical-gen
 version: 0.0.0.0
+license: MIT
 
 dependencies:
 - base >= 4.7 && < 5

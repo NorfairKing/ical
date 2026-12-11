@@ -13,5 +13,5 @@ mkDerivation {
   ];
   testToolDepends = [ sydtest-discover ];
   doHaddock = false;
-  license = "unknown";
+  license = lib.licenses.mit;
 }

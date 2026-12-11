@@ -15,5 +15,5 @@ mkDerivation {
     validity-bytestring validity-case-insensitive validity-containers
     validity-network-uri validity-text validity-time
   ];
-  license = "unknown";
+  license = lib.licenses.mit;
 }
