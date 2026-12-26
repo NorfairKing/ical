@@ -22,9 +22,9 @@ data Link = Link
 
 -- | Where a link points in the spec
 data LinkTarget
-  = TargetHint !Hint
+  = LinkTargetHint !Hint
   | -- | Somewhere else in an RFC, with the fragment of the URL
-    TargetRfc !RfcName !(Maybe Text)
+    LinkTargetRfc !RfcName !(Maybe Text)
   deriving (Show, Eq)
 
 -- | Where a link in a comment says the text below it comes from
@@ -35,13 +35,13 @@ data Hint
 
 data LinkProblem
   = -- | A link to a spec site that does not point at a known kind of page
-    UnrecognisedSpecUrl
+    LinkProblemUnrecognisedSpecUrl
   | -- | The URL that the link should use instead
-    NonCanonicalUrl !Text
-  | UnknownSection
-  | UnknownErratum
+    LinkProblemNonCanonicalUrl !Text
+  | LinkProblemUnknownSection
+  | LinkProblemUnknownErratum
   | -- | The link text names another section, RFC or erratum than the URL
-    LinkTextDisagrees
+    LinkProblemTextDisagrees
   deriving (Show, Eq)
 
 -- | The links in a text, in order.
@@ -95,24 +95,24 @@ urlTarget url =
       inRfc rfc
         | Just section <- T.stripPrefix "section-" fragment = sectionTarget rfc section
         | Just section <- T.stripPrefix "appendix-" fragment = sectionTarget rfc section
-        | Just eid <- T.stripPrefix "btn_" fragment = TargetHint . HintErratum <$> parseErratumId eid
-        | T.null fragment = Just (TargetRfc rfc Nothing)
-        | otherwise = Just (TargetRfc rfc (Just fragment))
+        | Just eid <- T.stripPrefix "btn_" fragment = LinkTargetHint . HintErratum <$> parseErratumId eid
+        | T.null fragment = Just (LinkTargetRfc rfc Nothing)
+        | otherwise = Just (LinkTargetRfc rfc (Just fragment))
       sectionTarget rfc section =
         if not (T.null section) && T.all (\c -> isAlphaNum c || c == '.') section
-          then Just (TargetHint (HintSection rfc (SectionId section)))
+          then Just (LinkTargetHint (HintSection rfc (SectionId section)))
           else Nothing
    in case T.stripPrefix "eid" lastComponent of
-        Just eid | "errata" `T.isInfixOf` path -> TargetHint . HintErratum <$> parseErratumId eid
+        Just eid | "errata" `T.isInfixOf` path -> LinkTargetHint . HintErratum <$> parseErratumId eid
         _ -> urlRfc >>= inRfc
 
 canonicalUrl :: LinkTarget -> Text
 canonicalUrl = \case
-  TargetHint (HintSection rfc (SectionId section)) ->
+  LinkTargetHint (HintSection rfc (SectionId section)) ->
     let kind = if T.all (\c -> isDigit c || c == '.') section then "section-" else "appendix-"
      in T.concat [rfcUrl rfc, "#", kind, section]
-  TargetHint (HintErratum (ErratumId eid)) -> T.pack (concat ["https://www.rfc-editor.org/errata/eid", show @Word eid])
-  TargetRfc rfc fragment -> T.concat [rfcUrl rfc, maybe "" (T.cons '#') fragment]
+  LinkTargetHint (HintErratum (ErratumId eid)) -> T.pack (concat ["https://www.rfc-editor.org/errata/eid", show @Word eid])
+  LinkTargetRfc rfc fragment -> T.concat [rfcUrl rfc, maybe "" (T.cons '#') fragment]
 
 rfcUrl :: RfcName -> Text
 rfcUrl (RfcName rfc) = T.append "https://datatracker.ietf.org/doc/html/" rfc
@@ -122,19 +122,19 @@ rfcUrl (RfcName rfc) = T.append "https://datatracker.ietf.org/doc/html/" rfc
 linkProblems :: (RfcName -> Maybe [SectionId]) -> (ErratumId -> Bool) -> Link -> [LinkProblem]
 linkProblems rfcSectionsOf erratumKnown link =
   case urlTarget (linkUrl link) of
-    Nothing -> [UnrecognisedSpecUrl | isSpecUrl (linkUrl link)]
+    Nothing -> [LinkProblemUnrecognisedSpecUrl | isSpecUrl (linkUrl link)]
     Just target ->
       let canonical = canonicalUrl target
           existence = case target of
-            TargetHint (HintSection rfc section) -> case rfcSectionsOf rfc of
-              Just sections | section `notElem` sections -> [UnknownSection]
+            LinkTargetHint (HintSection rfc section) -> case rfcSectionsOf rfc of
+              Just sections | section `notElem` sections -> [LinkProblemUnknownSection]
               _ -> []
-            TargetHint (HintErratum eid) -> [UnknownErratum | not (erratumKnown eid)]
-            TargetRfc _ _ -> []
+            LinkTargetHint (HintErratum eid) -> [LinkProblemUnknownErratum | not (erratumKnown eid)]
+            LinkTargetRfc _ _ -> []
        in concat
-            [ [NonCanonicalUrl canonical | linkUrl link /= canonical],
+            [ [LinkProblemNonCanonicalUrl canonical | linkUrl link /= canonical],
               existence,
-              [LinkTextDisagrees | Just text <- [linkText link], not (linkTextAgrees text target)]
+              [LinkProblemTextDisagrees | Just text <- [linkText link], not (linkTextAgrees text target)]
             ]
 
 -- | Whether the text of a link names what the link points at.
@@ -151,11 +151,11 @@ linkTextAgrees text target =
         | otherwise = Nothing
       rfcAgrees rfc = all (== rfc) namedRfcs
    in case target of
-        TargetHint (HintSection rfc (SectionId section)) -> rfcAgrees rfc && T.toLower section `elem` ws
-        TargetHint (HintErratum (ErratumId eid)) -> T.pack (show @Word eid) `elem` ws
-        TargetRfc rfc _ -> rfcAgrees rfc
+        LinkTargetHint (HintSection rfc (SectionId section)) -> rfcAgrees rfc && T.toLower section `elem` ws
+        LinkTargetHint (HintErratum (ErratumId eid)) -> T.pack (show @Word eid) `elem` ws
+        LinkTargetRfc rfc _ -> rfcAgrees rfc
 
 linkHint :: Link -> Maybe Hint
 linkHint link = case urlTarget (linkUrl link) of
-  Just (TargetHint hint) -> Just hint
+  Just (LinkTargetHint hint) -> Just hint
   _ -> Nothing

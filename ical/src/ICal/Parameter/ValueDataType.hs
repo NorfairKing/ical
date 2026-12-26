@@ -62,20 +62,20 @@ import ICal.Parameter.Class
 --    interpret or parse the value data.
 -- @
 data ValueDataType
-  = TypeBinary
-  | TypeBoolean
-  | TypeCalendarAddress
-  | TypeDate
-  | TypeDateTime
-  | TypeDuration
-  | TypeFloat
-  | TypeInteger
-  | TypePeriod
-  | TypeRecur
-  | TypeText
-  | TypeTime
-  | TypeURI
-  | TypeUTCOffset
+  = ValueDataTypeBinary
+  | ValueDataTypeBoolean
+  | ValueDataTypeCalendarAddress
+  | ValueDataTypeDate
+  | ValueDataTypeDateTime
+  | ValueDataTypeDuration
+  | ValueDataTypeFloat
+  | ValueDataTypeInteger
+  | ValueDataTypePeriod
+  | ValueDataTypeRecur
+  | ValueDataTypeText
+  | ValueDataTypeTime
+  | ValueDataTypeURI
+  | ValueDataTypeUTCOffset
   | -- | Other value type
     --
     -- [section 3.2.20](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.20)
@@ -85,7 +85,7 @@ data ValueDataType
     -- token values that they don't recognize without attempting to
     -- interpret or parse the value data.
     -- @
-    TypeOther !ParamValue
+    ValueDataTypeOther !ParamValue
   deriving stock (Show, Eq, Ord, Generic)
 
 instance Validity ValueDataType
@@ -97,35 +97,35 @@ instance IsParameter ValueDataType where
   parameterP =
     pure
       . ( \pv -> case paramValueCI pv of
-            "BINARY" -> TypeBinary
-            "BOOLEAN" -> TypeBoolean
-            "CAL-ADDRESS" -> TypeCalendarAddress
-            "DATE" -> TypeDate
-            "DATE-TIME" -> TypeDateTime
-            "DURATION" -> TypeDuration
-            "FLOAT" -> TypeFloat
-            "INTEGER" -> TypeInteger
-            "PERIOD" -> TypePeriod
-            "RECUR" -> TypeRecur
-            "TEXT" -> TypeText
-            "TIME" -> TypeTime
-            "URI" -> TypeURI
-            "UTC-OFFSET" -> TypeUTCOffset
-            _ -> TypeOther pv
+            "BINARY" -> ValueDataTypeBinary
+            "BOOLEAN" -> ValueDataTypeBoolean
+            "CAL-ADDRESS" -> ValueDataTypeCalendarAddress
+            "DATE" -> ValueDataTypeDate
+            "DATE-TIME" -> ValueDataTypeDateTime
+            "DURATION" -> ValueDataTypeDuration
+            "FLOAT" -> ValueDataTypeFloat
+            "INTEGER" -> ValueDataTypeInteger
+            "PERIOD" -> ValueDataTypePeriod
+            "RECUR" -> ValueDataTypeRecur
+            "TEXT" -> ValueDataTypeText
+            "TIME" -> ValueDataTypeTime
+            "URI" -> ValueDataTypeURI
+            "UTC-OFFSET" -> ValueDataTypeUTCOffset
+            _ -> ValueDataTypeOther pv
         )
   parameterB = \case
-    TypeBinary -> "BINARY"
-    TypeBoolean -> "BOOLEAN"
-    TypeCalendarAddress -> "CAL-ADDRESS"
-    TypeDate -> "DATE"
-    TypeDateTime -> "DATE-TIME"
-    TypeDuration -> "DURATION"
-    TypeFloat -> "FLOAT"
-    TypeInteger -> "INTEGER"
-    TypePeriod -> "PERIOD"
-    TypeRecur -> "RECUR"
-    TypeText -> "TEXT"
-    TypeTime -> "TIME"
-    TypeURI -> "URI"
-    TypeUTCOffset -> "UTC-OFFSET"
-    TypeOther pv -> pv
+    ValueDataTypeBinary -> "BINARY"
+    ValueDataTypeBoolean -> "BOOLEAN"
+    ValueDataTypeCalendarAddress -> "CAL-ADDRESS"
+    ValueDataTypeDate -> "DATE"
+    ValueDataTypeDateTime -> "DATE-TIME"
+    ValueDataTypeDuration -> "DURATION"
+    ValueDataTypeFloat -> "FLOAT"
+    ValueDataTypeInteger -> "INTEGER"
+    ValueDataTypePeriod -> "PERIOD"
+    ValueDataTypeRecur -> "RECUR"
+    ValueDataTypeText -> "TEXT"
+    ValueDataTypeTime -> "TIME"
+    ValueDataTypeURI -> "URI"
+    ValueDataTypeUTCOffset -> "UTC-OFFSET"
+    ValueDataTypeOther pv -> pv

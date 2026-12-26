@@ -384,7 +384,7 @@ vEventP Component {..} = do
   eventRecurrenceRules <-
     S.fromList
       <$> (listOfPropertiesP componentProperties >>= traverse (fixUntil eventDateTimeStart))
-  when (S.size eventRecurrenceRules > 1) $ emitWarning $ WarnMultipleRecurrenceRules eventRecurrenceRules
+  when (S.size eventRecurrenceRules > 1) $ emitWarning $ CalendarParseWarningMultipleRecurrenceRules eventRecurrenceRules
 
   mEnd <- optionalPropertyP componentProperties >>= traverse (fixDateTimeEnd eventDateTimeStart)
   mDuration <- optionalPropertyP componentProperties
@@ -393,7 +393,7 @@ vEventP Component {..} = do
     (Nothing, Just d) -> pure $ Just (Right d)
     (Just e, Nothing) -> pure $ Just (Left e)
     (Just e, Just d) -> do
-      emitFixableError $ DurationOmittedBesideEnd "DTEND" d
+      emitFixableError $ CalendarParseFixableErrorDurationOmittedBesideEnd "DTEND" d
       pure $ Just (Left e)
   eventAttachments <- setOfPropertiesP componentProperties
   eventAttendees <- setOfPropertiesP componentProperties

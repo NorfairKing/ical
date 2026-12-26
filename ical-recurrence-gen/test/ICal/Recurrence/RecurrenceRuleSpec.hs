@@ -26,7 +26,7 @@ spec = do
     it "ignores BYHOUR, BYMINUTE and BYSECOND when DTSTART is a DATE" $ do
       let dtstart = DateTimeStartDate (Date (fromGregorian 1997 09 02))
       let rule =
-            (makeRecurrenceRule Daily)
+            (makeRecurrenceRule FrequencyDaily)
               { recurrenceRuleUntilCount = Just (Right (Count 4)),
                 recurrenceRuleByHour = [ByHour 8, ByHour 9],
                 recurrenceRuleByMinute = [ByMinute 0, ByMinute 30],
@@ -50,7 +50,7 @@ spec = do
       -- ==> (1997 9:00 AM EDT) September 2-11
       -- @
       let dtstart = LocalTime (fromGregorian 1997 09 02) (TimeOfDay 09 00 00)
-      let rule = (makeRecurrenceRule Daily) {recurrenceRuleUntilCount = Just $ Right $ Count 10}
+      let rule = (makeRecurrenceRule FrequencyDaily) {recurrenceRuleUntilCount = Just $ Right $ Count 10}
       -- Limit: the set is finite so the limit will just be some point beyond the end
       let limit = fromGregorian 1998 01 01
       exampleSpec limit dtstart rule $
@@ -69,7 +69,7 @@ spec = do
       --     (1997 9:00 AM EST) October 26-31;November 1-30;December 1-23
       -- @
       let dtstart = LocalTime (fromGregorian 1997 09 02) (TimeOfDay 09 00 00)
-      let rule = (makeRecurrenceRule Daily) {recurrenceRuleUntilCount = Just $ Left $ UntilDateTimeUTC (localTimeToUTC utc (LocalTime (fromGregorian 1997 12 24) (TimeOfDay 00 00 00)))}
+      let rule = (makeRecurrenceRule FrequencyDaily) {recurrenceRuleUntilCount = Just $ Left $ UntilDateTimeUTC (localTimeToUTC utc (LocalTime (fromGregorian 1997 12 24) (TimeOfDay 00 00 00)))}
       -- Limit: the set is finite so the limit will just be some point beyond the end
       let limit = fromGregorian 2000 01 01
       let from = fromGregorian 1997 09 02
@@ -120,7 +120,7 @@ spec = do
       -- occurrences are only affected for pages 123 and 125 (second).
       -- @
       let dtstart = LocalTime (fromGregorian 1997 09 02) (TimeOfDay 09 00 00)
-      let rule = (makeRecurrenceRule Daily) {recurrenceRuleUntilCount = Just $ Left $ UntilDateTimeUTC (localTimeToUTC utc (LocalTime (fromGregorian 1997 12 24) (TimeOfDay 14 00 00)))}
+      let rule = (makeRecurrenceRule FrequencyDaily) {recurrenceRuleUntilCount = Just $ Left $ UntilDateTimeUTC (localTimeToUTC utc (LocalTime (fromGregorian 1997 12 24) (TimeOfDay 14 00 00)))}
       -- Limit: the set is finite so the limit will just be some point beyond the end
       let limit = fromGregorian 2000 01 01
       let from = fromGregorian 1997 09 02
@@ -144,7 +144,7 @@ spec = do
       --                        December 1,3,...
       -- @
       let dtstart = LocalTime (fromGregorian 1997 09 02) (TimeOfDay 09 00 00)
-      let rule = (makeRecurrenceRule Daily) {recurrenceRuleInterval = Interval 2}
+      let rule = (makeRecurrenceRule FrequencyDaily) {recurrenceRuleInterval = Interval 2}
       let limit = fromGregorian 1997 12 03
       let from = fromGregorian 1997 09 02
       let to = fromGregorian 1997 12 03
@@ -170,7 +170,7 @@ spec = do
       -- @
       let dtstart = LocalTime (fromGregorian 1997 09 02) (TimeOfDay 09 00 00)
       let rule =
-            (makeRecurrenceRule Daily)
+            (makeRecurrenceRule FrequencyDaily)
               { recurrenceRuleInterval = Interval 10,
                 recurrenceRuleUntilCount = Just $ Right $ Count 5
               }
@@ -205,17 +205,17 @@ spec = do
       -- @
       let dtstart = LocalTime (fromGregorian 1998 01 01) (TimeOfDay 09 00 00)
       let rule =
-            (makeRecurrenceRule Yearly)
+            (makeRecurrenceRule FrequencyYearly)
               { recurrenceRuleUntilCount = Just $ Left $ UntilDateTimeUTC $ localTimeToUTC utc (LocalTime (fromGregorian 2000 01 31) (TimeOfDay 14 00 00)),
-                recurrenceRuleByMonth = [ByMonth January],
+                recurrenceRuleByMonth = [ByMonth MonthJanuary],
                 recurrenceRuleByDay =
-                  [ Every Sunday,
-                    Every Monday,
-                    Every Tuesday,
-                    Every Wednesday,
-                    Every Thursday,
-                    Every Friday,
-                    Every Saturday
+                  [ ByDayEvery Sunday,
+                    ByDayEvery Monday,
+                    ByDayEvery Tuesday,
+                    ByDayEvery Wednesday,
+                    ByDayEvery Thursday,
+                    ByDayEvery Friday,
+                    ByDayEvery Saturday
                   ]
               }
       -- Limit: the set is finite so the limit will just be some point beyond the end
@@ -240,7 +240,7 @@ spec = do
       --     (1997 9:00 AM EST) October 28;November 4
       -- @
       let dtstart = LocalTime (fromGregorian 1997 09 02) (TimeOfDay 09 00 00)
-      let rule = (makeRecurrenceRule Weekly) {recurrenceRuleUntilCount = Just $ Right $ Count 10}
+      let rule = (makeRecurrenceRule FrequencyWeekly) {recurrenceRuleUntilCount = Just $ Right $ Count 10}
       -- Limit: the set is finite so the limit will just be some point beyond the end
       let limit = fromGregorian 2000 01 01
       exampleSpec
@@ -274,7 +274,7 @@ spec = do
       --                        December 2,9,16,23
       -- @
       let dtstart = LocalTime (fromGregorian 1997 09 02) (TimeOfDay 09 00 00)
-      let rule = (makeRecurrenceRule Weekly) {recurrenceRuleUntilCount = Just $ Left $ UntilDateTimeUTC $ localTimeToUTC utc (LocalTime (fromGregorian 1997 12 24) (TimeOfDay 00 00 00))}
+      let rule = (makeRecurrenceRule FrequencyWeekly) {recurrenceRuleUntilCount = Just $ Left $ UntilDateTimeUTC $ localTimeToUTC utc (LocalTime (fromGregorian 1997 12 24) (TimeOfDay 00 00 00))}
       -- Limit: the set is finite so the limit will just be some point beyond the end
       let limit = fromGregorian 2000 01 01
       exampleSpec
@@ -319,7 +319,7 @@ spec = do
       -- @
       let dtstart = LocalTime (fromGregorian 1997 09 02) (TimeOfDay 09 00 00)
       let rule =
-            (makeRecurrenceRule Weekly)
+            (makeRecurrenceRule FrequencyWeekly)
               { recurrenceRuleInterval = Interval 2,
                 recurrenceRuleWeekStart = WeekStart Sunday
               }
@@ -360,16 +360,16 @@ spec = do
       -- @
       let dtstart = LocalTime (fromGregorian 1997 09 02) (TimeOfDay 09 00 00)
       let rule1 =
-            (makeRecurrenceRule Weekly)
+            (makeRecurrenceRule FrequencyWeekly)
               { recurrenceRuleUntilCount = Just $ Left $ UntilDateTimeUTC $ localTimeToUTC utc (LocalTime (fromGregorian 1997 10 07) (TimeOfDay 00 00 00)),
                 recurrenceRuleWeekStart = WeekStart Sunday,
-                recurrenceRuleByDay = [Every Tuesday, Every Thursday]
+                recurrenceRuleByDay = [ByDayEvery Tuesday, ByDayEvery Thursday]
               }
       let rule2 =
-            (makeRecurrenceRule Weekly)
+            (makeRecurrenceRule FrequencyWeekly)
               { recurrenceRuleUntilCount = Just $ Right $ Count 10,
                 recurrenceRuleWeekStart = WeekStart Sunday,
-                recurrenceRuleByDay = [Every Tuesday, Every Thursday]
+                recurrenceRuleByDay = [ByDayEvery Tuesday, ByDayEvery Thursday]
               }
       -- Limit: the set is finite so the limit will just be some point beyond the end
       let limit = fromGregorian 2000 01 01
@@ -407,14 +407,14 @@ spec = do
       -- @
       let dtstart = LocalTime (fromGregorian 1997 09 01) (TimeOfDay 09 00 00)
       let rule =
-            (makeRecurrenceRule Weekly)
+            (makeRecurrenceRule FrequencyWeekly)
               { recurrenceRuleInterval = Interval 2,
                 recurrenceRuleUntilCount = Just $ Left $ UntilDateTimeUTC $ localTimeToUTC utc (LocalTime (fromGregorian 1997 12 24) (TimeOfDay 00 00 00)),
                 recurrenceRuleWeekStart = WeekStart Sunday,
                 recurrenceRuleByDay =
-                  [ Every Monday,
-                    Every Wednesday,
-                    Every Friday
+                  [ ByDayEvery Monday,
+                    ByDayEvery Wednesday,
+                    ByDayEvery Friday
                   ]
               }
       -- Limit: the set is finite so the limit will just be some point beyond the end
@@ -463,11 +463,11 @@ spec = do
       -- @
       let dtstart = LocalTime (fromGregorian 1997 09 02) (TimeOfDay 09 00 00)
       let rule =
-            (makeRecurrenceRule Weekly)
+            (makeRecurrenceRule FrequencyWeekly)
               { recurrenceRuleInterval = Interval 2,
                 recurrenceRuleUntilCount = Just $ Right $ Count 8,
                 recurrenceRuleWeekStart = WeekStart Sunday,
-                recurrenceRuleByDay = [Every Tuesday, Every Thursday]
+                recurrenceRuleByDay = [ByDayEvery Tuesday, ByDayEvery Thursday]
               }
       -- Limit: the set is finite so the limit will just be some point beyond the end
       let limit = fromGregorian 2000 01 01
@@ -500,9 +500,9 @@ spec = do
       -- @
       let dtstart = LocalTime (fromGregorian 1997 09 05) (TimeOfDay 09 00 00)
       let rule =
-            (makeRecurrenceRule Monthly)
+            (makeRecurrenceRule FrequencyMonthly)
               { recurrenceRuleUntilCount = Just $ Right $ Count 10,
-                recurrenceRuleByDay = [Specific 1 Friday]
+                recurrenceRuleByDay = [ByDaySpecific 1 Friday]
               }
       -- Limit: the set is finite so the limit will just be some point beyond the end
       let limit = fromGregorian 2000 01 01
@@ -535,9 +535,9 @@ spec = do
       -- @
       let dtstart = LocalTime (fromGregorian 1997 09 05) (TimeOfDay 09 00 00)
       let rule =
-            (makeRecurrenceRule Monthly)
+            (makeRecurrenceRule FrequencyMonthly)
               { recurrenceRuleUntilCount = Just $ Left $ UntilDateTimeUTC $ localTimeToUTC utc (LocalTime (fromGregorian 1997 12 24) (TimeOfDay 00 00 00)),
-                recurrenceRuleByDay = [Specific 1 Friday]
+                recurrenceRuleByDay = [ByDaySpecific 1 Friday]
               }
       -- Limit: the set is finite so the limit will just be some point beyond the end
       let limit = fromGregorian 2000 01 01
@@ -566,10 +566,10 @@ spec = do
       -- @
       let dtstart = LocalTime (fromGregorian 1997 09 07) (TimeOfDay 09 00 00)
       let rule =
-            (makeRecurrenceRule Monthly)
+            (makeRecurrenceRule FrequencyMonthly)
               { recurrenceRuleInterval = Interval 2,
                 recurrenceRuleUntilCount = Just $ Right $ Count 10,
-                recurrenceRuleByDay = [Specific 1 Sunday, Specific (-1) Sunday]
+                recurrenceRuleByDay = [ByDaySpecific 1 Sunday, ByDaySpecific (-1) Sunday]
               }
       -- Limit: the set is finite so the limit will just be some point beyond the end
       let limit = fromGregorian 2000 01 01
@@ -603,9 +603,9 @@ spec = do
       -- @
       let dtstart = LocalTime (fromGregorian 1997 09 22) (TimeOfDay 09 00 00)
       let rule =
-            (makeRecurrenceRule Monthly)
+            (makeRecurrenceRule FrequencyMonthly)
               { recurrenceRuleUntilCount = Just $ Right $ Count 6,
-                recurrenceRuleByDay = [Specific (-2) Monday]
+                recurrenceRuleByDay = [ByDaySpecific (-2) Monday]
               }
       -- Limit: the set is finite so the limit will just be some point beyond the end
       let limit = fromGregorian 2000 01 01
@@ -635,7 +635,7 @@ spec = do
       --     ...
       -- @
       let dtstart = LocalTime (fromGregorian 1997 09 28) (TimeOfDay 09 00 00)
-      let rule = (makeRecurrenceRule Monthly) {recurrenceRuleByMonthDay = [ByMonthDay (-3)]}
+      let rule = (makeRecurrenceRule FrequencyMonthly) {recurrenceRuleByMonthDay = [ByMonthDay (-3)]}
       let limit = fromGregorian 1998 02 27
       exampleSpec
         limit
@@ -663,7 +663,7 @@ spec = do
       -- @
       let dtstart = LocalTime (fromGregorian 1997 09 02) (TimeOfDay 09 00 00)
       let rule =
-            (makeRecurrenceRule Monthly)
+            (makeRecurrenceRule FrequencyMonthly)
               { recurrenceRuleUntilCount = Just $ Right $ Count 10,
                 recurrenceRuleByMonthDay = [ByMonthDay 2, ByMonthDay 15]
               }
@@ -699,7 +699,7 @@ spec = do
       -- @
       let dtstart = LocalTime (fromGregorian 1997 09 30) (TimeOfDay 09 00 00)
       let rule =
-            (makeRecurrenceRule Monthly)
+            (makeRecurrenceRule FrequencyMonthly)
               { recurrenceRuleUntilCount = Just $ Right $ Count 10,
                 recurrenceRuleByMonthDay = [ByMonthDay 1, ByMonthDay (-1)]
               }
@@ -734,7 +734,7 @@ spec = do
       -- @
       let dtstart = LocalTime (fromGregorian 1997 09 10) (TimeOfDay 09 00 00)
       let rule =
-            (makeRecurrenceRule Monthly)
+            (makeRecurrenceRule FrequencyMonthly)
               { recurrenceRuleInterval = Interval 18,
                 recurrenceRuleUntilCount = Just $ Right $ Count 10,
                 recurrenceRuleByMonthDay =
@@ -779,9 +779,9 @@ spec = do
       -- @
       let dtstart = LocalTime (fromGregorian 1997 09 02) (TimeOfDay 09 00 00)
       let rule =
-            (makeRecurrenceRule Monthly)
+            (makeRecurrenceRule FrequencyMonthly)
               { recurrenceRuleInterval = Interval 2,
-                recurrenceRuleByDay = [Every Tuesday]
+                recurrenceRuleByDay = [ByDayEvery Tuesday]
               }
       let limit = fromGregorian 1998 04 01
       exampleSpec
@@ -827,9 +827,9 @@ spec = do
       -- @
       let dtstart = LocalTime (fromGregorian 1997 06 10) (TimeOfDay 09 00 00)
       let rule =
-            (makeRecurrenceRule Yearly)
+            (makeRecurrenceRule FrequencyYearly)
               { recurrenceRuleUntilCount = Just $ Right $ Count 10,
-                recurrenceRuleByMonth = [ByMonth June, ByMonth July]
+                recurrenceRuleByMonth = [ByMonth MonthJune, ByMonth MonthJuly]
               }
       -- Limit: the set is finite so the limit will just be some point beyond the end
       let limit = fromGregorian 2020 00 00
@@ -864,10 +864,10 @@ spec = do
       -- @
       let dtstart = LocalTime (fromGregorian 1997 03 10) (TimeOfDay 09 00 00)
       let rule =
-            (makeRecurrenceRule Yearly)
+            (makeRecurrenceRule FrequencyYearly)
               { recurrenceRuleInterval = Interval 2,
                 recurrenceRuleUntilCount = Just $ Right $ Count 10,
-                recurrenceRuleByMonth = [ByMonth January, ByMonth February, ByMonth March]
+                recurrenceRuleByMonth = [ByMonth MonthJanuary, ByMonth MonthFebruary, ByMonth MonthMarch]
               }
       -- Limit: the set is finite so the limit will just be some point beyond the end
       let limit = fromGregorian 2020 00 00
@@ -905,7 +905,7 @@ spec = do
       -- @
       let dtstart = LocalTime (fromGregorian 1997 01 01) (TimeOfDay 09 00 00)
       let rule =
-            (makeRecurrenceRule Yearly)
+            (makeRecurrenceRule FrequencyYearly)
               { recurrenceRuleInterval = Interval 3,
                 recurrenceRuleUntilCount = Just $ Right $ Count 10,
                 recurrenceRuleByYearDay =
@@ -947,8 +947,8 @@ spec = do
       -- @
       let dtstart = LocalTime (fromGregorian 1997 05 19) (TimeOfDay 09 00 00)
       let rule =
-            (makeRecurrenceRule Yearly)
-              { recurrenceRuleByDay = [Specific 20 Monday]
+            (makeRecurrenceRule FrequencyYearly)
+              { recurrenceRuleByDay = [ByDaySpecific 20 Monday]
               }
       let limit = fromGregorian 1999 05 18
       exampleSpec
@@ -975,9 +975,9 @@ spec = do
       -- @
       let dtstart = LocalTime (fromGregorian 1997 05 12) (TimeOfDay 09 00 00)
       let rule =
-            (makeRecurrenceRule Yearly)
+            (makeRecurrenceRule FrequencyYearly)
               { recurrenceRuleByWeekNo = [ByWeekNo 20],
-                recurrenceRuleByDay = [Every Monday]
+                recurrenceRuleByDay = [ByDayEvery Monday]
               }
       let limit = fromGregorian 1999 05 18
       exampleSpec
@@ -1004,9 +1004,9 @@ spec = do
       -- @
       let dtstart = LocalTime (fromGregorian 1997 03 13) (TimeOfDay 09 00 00)
       let rule =
-            (makeRecurrenceRule Yearly)
-              { recurrenceRuleByMonth = [ByMonth March],
-                recurrenceRuleByDay = [Every Thursday]
+            (makeRecurrenceRule FrequencyYearly)
+              { recurrenceRuleByMonth = [ByMonth MonthMarch],
+                recurrenceRuleByDay = [ByDayEvery Thursday]
               }
       let limit = fromGregorian 1999 03 26
       exampleSpec
@@ -1044,9 +1044,9 @@ spec = do
       -- @
       let dtstart = LocalTime (fromGregorian 1997 06 05) (TimeOfDay 09 00 00)
       let rule =
-            (makeRecurrenceRule Yearly)
-              { recurrenceRuleByDay = [Every Thursday],
-                recurrenceRuleByMonth = [ByMonth June, ByMonth July, ByMonth August]
+            (makeRecurrenceRule FrequencyYearly)
+              { recurrenceRuleByDay = [ByDayEvery Thursday],
+                recurrenceRuleByMonth = [ByMonth MonthJune, ByMonth MonthJuly, ByMonth MonthAugust]
               }
       -- Limit: the set is finite so the limit will just be some point beyond the end
       let limit = fromGregorian 2000 00 00
@@ -1112,8 +1112,8 @@ spec = do
       -- @
       let dtstart = LocalTime (fromGregorian 1997 09 02) (TimeOfDay 09 00 00)
       let rule =
-            (makeRecurrenceRule Monthly)
-              { recurrenceRuleByDay = [Every Friday],
+            (makeRecurrenceRule FrequencyMonthly)
+              { recurrenceRuleByDay = [ByDayEvery Friday],
                 recurrenceRuleByMonthDay = [ByMonthDay 13]
               }
       let limit = fromGregorian 2000 10 14
@@ -1148,8 +1148,8 @@ spec = do
       -- both considered valid.
       let dtstart = LocalTime (fromGregorian 1998 02 13) (TimeOfDay 09 00 00)
       let rule =
-            (makeRecurrenceRule Monthly)
-              { recurrenceRuleByDay = [Every Friday],
+            (makeRecurrenceRule FrequencyMonthly)
+              { recurrenceRuleByDay = [ByDayEvery Friday],
                 recurrenceRuleByMonthDay = [ByMonthDay 13]
               }
       let limit = fromGregorian 2000 10 14
@@ -1181,8 +1181,8 @@ spec = do
       -- @
       let dtstart = LocalTime (fromGregorian 1997 09 13) (TimeOfDay 09 00 00)
       let rule =
-            (makeRecurrenceRule Monthly)
-              { recurrenceRuleByDay = [Every Saturday],
+            (makeRecurrenceRule FrequencyMonthly)
+              { recurrenceRuleByDay = [ByDayEvery Saturday],
                 recurrenceRuleByMonthDay =
                   [ ByMonthDay 7,
                     ByMonthDay 8,
@@ -1227,10 +1227,10 @@ spec = do
       -- @
       let dtstart = LocalTime (fromGregorian 1996 11 05) (TimeOfDay 09 00 00)
       let rule =
-            (makeRecurrenceRule Yearly)
+            (makeRecurrenceRule FrequencyYearly)
               { recurrenceRuleInterval = Interval 4,
-                recurrenceRuleByMonth = [ByMonth November],
-                recurrenceRuleByDay = [Every Tuesday],
+                recurrenceRuleByMonth = [ByMonth MonthNovember],
+                recurrenceRuleByDay = [ByDayEvery Tuesday],
                 recurrenceRuleByMonthDay =
                   [ ByMonthDay 2,
                     ByMonthDay 3,
@@ -1264,12 +1264,12 @@ spec = do
       -- @
       let dtstart = LocalTime (fromGregorian 1997 09 04) (TimeOfDay 09 00 00)
       let rule =
-            (makeRecurrenceRule Monthly)
+            (makeRecurrenceRule FrequencyMonthly)
               { recurrenceRuleUntilCount = Just $ Right $ Count 3,
                 recurrenceRuleByDay =
-                  [ Every Tuesday,
-                    Every Wednesday,
-                    Every Thursday
+                  [ ByDayEvery Tuesday,
+                    ByDayEvery Wednesday,
+                    ByDayEvery Thursday
                   ],
                 recurrenceRuleBySetPos = [BySetPos 3]
               }
@@ -1299,13 +1299,13 @@ spec = do
       -- @
       let dtstart = LocalTime (fromGregorian 1997 09 29) (TimeOfDay 09 00 00)
       let rule =
-            (makeRecurrenceRule Monthly)
+            (makeRecurrenceRule FrequencyMonthly)
               { recurrenceRuleByDay =
-                  [ Every Monday,
-                    Every Tuesday,
-                    Every Wednesday,
-                    Every Thursday,
-                    Every Friday
+                  [ ByDayEvery Monday,
+                    ByDayEvery Tuesday,
+                    ByDayEvery Wednesday,
+                    ByDayEvery Thursday,
+                    ByDayEvery Friday
                   ],
                 recurrenceRuleBySetPos = [BySetPos (-2)]
               }
@@ -1354,7 +1354,7 @@ spec = do
       -- @
       let dtstart = LocalTime (fromGregorian 1997 09 02) (TimeOfDay 09 00 00)
       let rule =
-            (makeRecurrenceRule Hourly)
+            (makeRecurrenceRule FrequencyHourly)
               { recurrenceRuleInterval = Interval 3,
                 recurrenceRuleUntilCount = Just $ Left $ UntilDateTimeUTC $ localTimeToUTC utc (LocalTime (fromGregorian 1997 09 02) (TimeOfDay 21 00 00))
               }
@@ -1381,7 +1381,7 @@ spec = do
       -- @
       let dtstart = LocalTime (fromGregorian 1997 09 02) (TimeOfDay 09 00 00)
       let rule =
-            (makeRecurrenceRule Minutely)
+            (makeRecurrenceRule FrequencyMinutely)
               { recurrenceRuleInterval = Interval 15,
                 recurrenceRuleUntilCount = Just $ Right $ Count 6
               }
@@ -1411,7 +1411,7 @@ spec = do
       -- @
       let dtstart = LocalTime (fromGregorian 1997 09 02) (TimeOfDay 09 00 00)
       let rule =
-            (makeRecurrenceRule Minutely)
+            (makeRecurrenceRule FrequencyMinutely)
               { recurrenceRuleInterval = Interval 90,
                 recurrenceRuleUntilCount = Just $ Right $ Count 4
               }
@@ -1445,7 +1445,7 @@ spec = do
       -- @
       let dtstart = LocalTime (fromGregorian 1997 09 02) (TimeOfDay 09 00 00)
       let rule1 =
-            (makeRecurrenceRule Daily)
+            (makeRecurrenceRule FrequencyDaily)
               { recurrenceRuleByHour =
                   [ ByHour 9,
                     ByHour 10,
@@ -1463,7 +1463,7 @@ spec = do
                   ]
               }
       let rule2 =
-            (makeRecurrenceRule Minutely)
+            (makeRecurrenceRule FrequencyMinutely)
               { recurrenceRuleInterval = Interval 20,
                 recurrenceRuleByHour =
                   [ ByHour 9,
@@ -1501,10 +1501,10 @@ spec = do
       -- @
       let dtstart = LocalTime (fromGregorian 1997 08 05) (TimeOfDay 09 00 00)
       let rule =
-            (makeRecurrenceRule Weekly)
+            (makeRecurrenceRule FrequencyWeekly)
               { recurrenceRuleInterval = Interval 2,
                 recurrenceRuleUntilCount = Just $ Right $ Count 4,
-                recurrenceRuleByDay = [Every Tuesday, Every Sunday],
+                recurrenceRuleByDay = [ByDayEvery Tuesday, ByDayEvery Sunday],
                 recurrenceRuleWeekStart = WeekStart Monday
               }
       -- Limit: the set is finite so the limit will just be some point beyond the end
@@ -1531,10 +1531,10 @@ spec = do
       -- @
       let dtstart = LocalTime (fromGregorian 1997 08 05) (TimeOfDay 09 00 00)
       let rule =
-            (makeRecurrenceRule Weekly)
+            (makeRecurrenceRule FrequencyWeekly)
               { recurrenceRuleInterval = Interval 2,
                 recurrenceRuleUntilCount = Just $ Right $ Count 4,
-                recurrenceRuleByDay = [Every Tuesday, Every Sunday],
+                recurrenceRuleByDay = [ByDayEvery Tuesday, ByDayEvery Sunday],
                 recurrenceRuleWeekStart = WeekStart Sunday
               }
       -- Limit: the set is finite so the limit will just be some point beyond the end
@@ -1572,7 +1572,7 @@ spec = do
       -- @
       let dtstart = LocalTime (fromGregorian 2007 01 15) (TimeOfDay 09 00 00)
       let rule =
-            (makeRecurrenceRule Monthly)
+            (makeRecurrenceRule FrequencyMonthly)
               { recurrenceRuleByMonthDay = [ByMonthDay 15, ByMonthDay 30],
                 recurrenceRuleUntilCount = Just $ Right $ Count 5
               }

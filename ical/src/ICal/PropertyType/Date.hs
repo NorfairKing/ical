@@ -82,12 +82,12 @@ instance Validity Date
 instance NFData Date
 
 instance IsPropertyType Date where
-  propertyTypeValueType Proxy = TypeDate
+  propertyTypeValueType Proxy = ValueDataTypeDate
   propertyTypeP = dateP
   propertyTypeB = dateB
 
 instance IsPropertyType (Set Date) where
-  propertyTypeValueType Proxy = TypeDate
+  propertyTypeValueType Proxy = ValueDataTypeDate
   propertyTypeP = propertyTypeSetP
   propertyTypeB = propertyTypeSetB
 

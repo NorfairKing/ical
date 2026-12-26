@@ -68,7 +68,7 @@ spec = do
     exampleSpec
       Nothing
       Nothing
-      [ RecurrencePeriods
+      [ RecurrenceDateTimesPeriods
           [ PeriodStartEnd
               (UTCTime (fromGregorian 1996 04 03) (timeOfDayToTime (TimeOfDay 02 00 00)))
               (UTCTime (fromGregorian 1996 04 03) (timeOfDayToTime (TimeOfDay 04 00 00))),
@@ -76,7 +76,7 @@ spec = do
               (UTCTime (fromGregorian 1996 04 04) (timeOfDayToTime (TimeOfDay 01 00 00)))
               ( DurationTime
                   ( DurTime
-                      { durTimeSign = Positive,
+                      { durTimeSign = SignPositive,
                         durTimeHour = 3,
                         durTimeMinute = 0,
                         durTimeSecond = 0
@@ -100,7 +100,7 @@ spec = do
                 ( Right
                     ( DurationTime
                         ( DurTime
-                            { durTimeSign = Positive,
+                            { durTimeSign = SignPositive,
                               durTimeHour = 3,
                               durTimeMinute = 0,
                               durTimeSecond = 0
@@ -120,7 +120,7 @@ spec = do
     exampleSpec
       Nothing
       Nothing
-      [ RecurrenceDates
+      [ RecurrenceDateTimesDates
           [ Date $ fromGregorian 1997 01 01,
             Date $ fromGregorian 1997 01 20,
             Date $ fromGregorian 1997 02 17,
@@ -209,7 +209,7 @@ spec = do
     exampleSpec
       Nothing
       Nothing
-      [ RecurrenceDates
+      [ RecurrenceDateTimesDates
           [ Date $ fromGregorian 1997 03 04,
             Date $ fromGregorian 1997 05 04,
             Date $ fromGregorian 1997 07 04,

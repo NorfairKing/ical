@@ -99,13 +99,13 @@ spec = do
     recurrenceRulePartSpec @(Set ByDay)
     recurrenceRulePartExampleSpec @(Set ByDay)
       "SU"
-      [Every Sunday]
+      [ByDayEvery Sunday]
     recurrenceRulePartExampleSpec @(Set ByDay)
       "-1MO"
-      [Specific (-1) Monday]
+      [ByDaySpecific (-1) Monday]
     recurrenceRulePartExampleSpec @(Set ByDay)
       "2TU"
-      [Specific 2 Tuesday]
+      [ByDaySpecific 2 Tuesday]
     -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
     --
     -- @
@@ -130,20 +130,20 @@ spec = do
     -- @
     recurrenceRulePartExampleSpec @(Set ByDay)
       "10MO"
-      [Specific 10 Monday]
+      [ByDaySpecific 10 Monday]
     recurrenceRulePartExampleSpec @(Set ByDay)
       "53SU"
-      [Specific 53 Sunday]
+      [ByDaySpecific 53 Sunday]
     recurrenceRulePartExampleSpec @(Set ByDay)
       "-53MO"
-      [Specific (-53) Monday]
+      [ByDaySpecific (-53) Monday]
     recurrenceRulePartRefusesSpec @(Set ByDay) "54MO"
     it "considers the largest ordinal valid" $ do
-      shouldBeValid (Specific 53 Monday)
-      shouldBeValid (Specific (-53) Monday)
+      shouldBeValid (ByDaySpecific 53 Monday)
+      shouldBeValid (ByDaySpecific (-53) Monday)
     it "rejects an ordinal past the number of weeks in a year" $ do
-      isValid (Specific 54 Monday) `shouldBe` False
-      isValid (Specific (-54) Monday) `shouldBe` False
+      isValid (ByDaySpecific 54 Monday) `shouldBe` False
+      isValid (ByDaySpecific (-54) Monday) `shouldBe` False
 
   describe "ByMonthDay" $ do
     genValidSpec @ByMonthDay
@@ -186,7 +186,7 @@ spec = do
   describe "ByMonth" $ do
     genValidSpec @ByMonth
     recurrenceRulePartSpec @(Set ByMonth)
-    recurrenceRulePartExampleSpec @(Set ByMonth) "1" [ByMonth January]
+    recurrenceRulePartExampleSpec @(Set ByMonth) "1" [ByMonth MonthJanuary]
 
   describe "BySetPos" $ do
     genValidSpec @BySetPos
@@ -221,13 +221,13 @@ spec = do
     propertyTypeSpec @RecurrenceRule
     propertyTypeExampleSpec
       (mkSimpleContentLineValue "FREQ=YEARLY;INTERVAL=2;BYMINUTE=30;BYHOUR=8,9;BYDAY=SU;BYMONTH=1")
-      ( (makeRecurrenceRule Yearly)
-          { recurrenceRuleFrequency = Yearly,
+      ( (makeRecurrenceRule FrequencyYearly)
+          { recurrenceRuleFrequency = FrequencyYearly,
             recurrenceRuleInterval = Interval {unInterval = 2},
             recurrenceRuleByMinute = [ByMinute {unByMinute = 30}],
             recurrenceRuleByHour = [ByHour {unByHour = 8}, ByHour {unByHour = 9}],
-            recurrenceRuleByDay = [Every Sunday],
-            recurrenceRuleByMonth = [ByMonth {unByMonth = January}]
+            recurrenceRuleByDay = [ByDayEvery Sunday],
+            recurrenceRuleByMonth = [ByMonth {unByMonth = MonthJanuary}]
           }
       )
 

@@ -93,13 +93,13 @@ instance Validity Period where
               start < end
           PeriodStartDuration _ duration ->
             declare "The duration is positive" $
-              durationSign duration == Positive
+              durationSign duration == SignPositive
       ]
 
 instance NFData Period
 
 instance IsPropertyType Period where
-  propertyTypeValueType Proxy = TypePeriod
+  propertyTypeValueType Proxy = ValueDataTypePeriod
   propertyTypeP clv = do
     let t = contentLineValueRaw clv
     case T.splitOn "/" t of
@@ -111,7 +111,7 @@ instance IsPropertyType Period where
         pure $ case endOrDuration of
           Left end -> PeriodStartEnd startDateTime end
           Right duration -> PeriodStartDuration startDateTime duration
-      _ -> unfixableError $ UnparseablePeriod t
+      _ -> unfixableError $ PropertyTypeParseErrorUnparseablePeriod t
   propertyTypeB =
     mkSimpleContentLineValue
       . T.intercalate "/"
@@ -127,6 +127,6 @@ instance IsPropertyType Period where
         )
 
 instance IsPropertyType (Set Period) where
-  propertyTypeValueType Proxy = TypePeriod
+  propertyTypeValueType Proxy = ValueDataTypePeriod
   propertyTypeP = propertyTypeSetP
   propertyTypeB = propertyTypeSetB

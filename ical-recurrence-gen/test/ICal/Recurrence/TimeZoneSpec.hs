@@ -25,7 +25,7 @@ spec = do
             forAllValid $ \lt -> do
               let from = TimeZoneOffsetFrom fromOffset
               let to = TimeZoneOffsetTo toOffset
-              let tz = makeTimeZone tzid [StandardObservance $ Standard $ makeObservance start from to]
+              let tz = makeTimeZone tzid [TimeZoneObservanceStandard $ Standard $ makeObservance start from to]
               -- A transition that moves the clock forward skips the local
               -- times between the two offsets, so no instant maps to them
               -- and resolving one lands on an instant belonging to an
@@ -66,7 +66,7 @@ spec = do
               forAllValid $ \lt -> do
                 let from = TimeZoneOffsetFrom fromOffset
                 let to = TimeZoneOffsetTo toOffset
-                let tz = makeTimeZone tzid [StandardObservance $ Standard $ makeObservance start from to]
+                let tz = makeTimeZone tzid [TimeZoneObservanceStandard $ Standard $ makeObservance start from to]
                 let expectedTz =
                       utcOffsetTimeZone $
                         if lt < start
@@ -83,7 +83,7 @@ spec = do
               forAllValid $ \lt -> do
                 let from = TimeZoneOffsetFrom fromOffset
                 let to = TimeZoneOffsetTo toOffset
-                let tz = makeTimeZone tzid [DaylightObservance $ Daylight $ makeObservance start from to]
+                let tz = makeTimeZone tzid [TimeZoneObservanceDaylight $ Daylight $ makeObservance start from to]
                 let expectedTz =
                       utcOffsetTimeZone $
                         if lt < start
@@ -99,7 +99,7 @@ spec = do
     let tz =
           makeTimeZone
             (TimeZoneIdentifier "Test/SpringForward")
-            [ StandardObservance $
+            [ TimeZoneObservanceStandard $
                 Standard $
                   makeObservance
                     (Time.LocalTime (Time.fromGregorian 2023 03 26) (Time.TimeOfDay 02 00 00))
@@ -139,7 +139,7 @@ spec = do
           let tz =
                 makeTimeZone
                   (TimeZoneIdentifier "Test/Fixed")
-                  [ StandardObservance $
+                  [ TimeZoneObservanceStandard $
                       Standard $
                         makeObservance
                           (Time.LocalTime (Time.fromGregorian 1970 01 01) Time.midnight)
@@ -167,7 +167,7 @@ spec = do
               forAllValid $ \ut -> do
                 let from = TimeZoneOffsetFrom fromOffset
                 let to = TimeZoneOffsetTo toOffset
-                let tz = makeTimeZone tzid [StandardObservance $ Standard $ makeObservance start from to]
+                let tz = makeTimeZone tzid [TimeZoneObservanceStandard $ Standard $ makeObservance start from to]
                 let expectedTz =
                       utcOffsetTimeZone $
                         if ut < Time.localTimeToUTC (utcOffsetTimeZone fromOffset) start
@@ -184,7 +184,7 @@ spec = do
               forAllValid $ \ut -> do
                 let from = TimeZoneOffsetFrom fromOffset
                 let to = TimeZoneOffsetTo toOffset
-                let tz = makeTimeZone tzid [DaylightObservance $ Daylight $ makeObservance start from to]
+                let tz = makeTimeZone tzid [TimeZoneObservanceDaylight $ Daylight $ makeObservance start from to]
                 let expectedTz =
                       utcOffsetTimeZone $
                         if ut < Time.localTimeToUTC (utcOffsetTimeZone fromOffset) start
@@ -199,7 +199,7 @@ spec = do
     let tz =
           makeTimeZone
             (TimeZoneIdentifier "Europe/Warsaw")
-            [ StandardObservance $
+            [ TimeZoneObservanceStandard $
                 Standard $
                   makeObservance
                     (Time.LocalTime (Time.fromGregorian 1970 1 1) Time.midnight)

@@ -172,43 +172,43 @@ type ICalendar = [Calendar]
 --
 -- Use 'displayException'@ :: ICalParseError -> String@ to display this error nicely.
 data ICalParseError
-  = TextDecodingError !TE.UnicodeException
-  | UnfoldingError !UnfoldingError
-  | ContentLineParseError !String
-  | CalendarParseError !CalendarParseError
+  = ICalParseErrorTextDecoding !TE.UnicodeException
+  | ICalParseErrorUnfolding !UnfoldingError
+  | ICalParseErrorContentLine !String
+  | ICalParseErrorCalendar !CalendarParseError
   deriving (Show, Eq)
 
 instance Exception ICalParseError where
   displayException = \case
-    TextDecodingError e -> displayException e
-    UnfoldingError ue -> displayException ue
-    ContentLineParseError s -> s
-    CalendarParseError peb -> displayException peb
+    ICalParseErrorTextDecoding e -> displayException e
+    ICalParseErrorUnfolding ue -> displayException ue
+    ICalParseErrorContentLine s -> s
+    ICalParseErrorCalendar peb -> displayException peb
 
 -- | Fixable parse error
 --
 -- Use 'displayException'@ :: ICalParseFixableError -> String@ to display this error nicely.
 data ICalParseFixableError
-  = UnfoldingFixableError !UnfoldingFixableError
-  | ContentLineParseFixableError !ContentLineFixableError
-  | CalendarParseFixableError !CalendarParseFixableError
+  = ICalParseFixableErrorUnfolding !UnfoldingFixableError
+  | ICalParseFixableErrorContentLine !ContentLineFixableError
+  | ICalParseFixableErrorCalendar !CalendarParseFixableError
   deriving (Show, Eq)
 
 instance Exception ICalParseFixableError where
   displayException = \case
-    UnfoldingFixableError fe -> displayException fe
-    ContentLineParseFixableError fe -> displayException fe
-    CalendarParseFixableError fe -> displayException fe
+    ICalParseFixableErrorUnfolding fe -> displayException fe
+    ICalParseFixableErrorContentLine fe -> displayException fe
+    ICalParseFixableErrorCalendar fe -> displayException fe
 
 -- | Parse warning
 --
 -- Use 'displayException'@ :: ICalParseWarning -> String@ to display this error nicely.
-data ICalParseWarning = CalendarParseWarning !CalendarParseWarning
+data ICalParseWarning = ICalParseWarningCalendar !CalendarParseWarning
   deriving (Show, Eq)
 
 instance Exception ICalParseWarning where
   displayException = \case
-    CalendarParseWarning pw -> displayException pw
+    ICalParseWarningCalendar pw -> displayException pw
 
 -- | Parse an ICalendar from a ByteString, assuming UTF8 encoding
 --
@@ -234,7 +234,7 @@ parseICalendarByteString ::
     ICalParseWarning
     ICalendar
 parseICalendarByteString contents = do
-  textContents <- conformFromEither $ left TextDecodingError $ TE.decodeUtf8' contents
+  textContents <- conformFromEither $ left ICalParseErrorTextDecoding $ TE.decodeUtf8' contents
   parseICalendar textContents
 
 -- | Parse a @VCALENDAR@ stream
@@ -246,9 +246,9 @@ parseICalendar ::
     ICalParseWarning
     ICalendar
 parseICalendar contents = do
-  unfoldedLines <- conformMapAll UnfoldingError UnfoldingFixableError absurd $ parseUnfoldedLines contents
-  contentLines <- fmap catMaybes $ conformMapAll ContentLineParseError ContentLineParseFixableError absurd $ mapM conformContentLineFromUnfoldedLine unfoldedLines
-  conformMapAll CalendarParseError CalendarParseFixableError CalendarParseWarning $ parseICalendarFromContentLines contentLines
+  unfoldedLines <- conformMapAll ICalParseErrorUnfolding ICalParseFixableErrorUnfolding absurd $ parseUnfoldedLines contents
+  contentLines <- fmap catMaybes $ conformMapAll ICalParseErrorContentLine ICalParseFixableErrorContentLine absurd $ mapM conformContentLineFromUnfoldedLine unfoldedLines
+  conformMapAll ICalParseErrorCalendar ICalParseFixableErrorCalendar ICalParseWarningCalendar $ parseICalendarFromContentLines contentLines
 
 -- | Parse a single @VCALENDAR@
 parseVCalendar ::
@@ -259,9 +259,9 @@ parseVCalendar ::
     ICalParseWarning
     Calendar
 parseVCalendar contents = do
-  unfoldedLines <- conformMapAll UnfoldingError UnfoldingFixableError absurd $ parseUnfoldedLines contents
-  contentLines <- fmap catMaybes $ conformMapAll ContentLineParseError ContentLineParseFixableError absurd $ mapM conformContentLineFromUnfoldedLine unfoldedLines
-  conformMapAll CalendarParseError CalendarParseFixableError CalendarParseWarning $ parseVCalendarFromContentLines contentLines
+  unfoldedLines <- conformMapAll ICalParseErrorUnfolding ICalParseFixableErrorUnfolding absurd $ parseUnfoldedLines contents
+  contentLines <- fmap catMaybes $ conformMapAll ICalParseErrorContentLine ICalParseFixableErrorContentLine absurd $ mapM conformContentLineFromUnfoldedLine unfoldedLines
+  conformMapAll ICalParseErrorCalendar ICalParseFixableErrorCalendar ICalParseWarningCalendar $ parseVCalendarFromContentLines contentLines
 
 -- | Render an ICalendar as a ByteString using the UTF8 encoding.
 --
@@ -314,9 +314,9 @@ parseComponentFromText ::
     ICalParseWarning
     component
 parseComponentFromText contents = do
-  unfoldedLines <- conformMapAll UnfoldingError UnfoldingFixableError absurd $ parseUnfoldedLines contents
-  contentLines <- fmap catMaybes $ conformMapAll ContentLineParseError ContentLineParseFixableError absurd $ mapM conformContentLineFromUnfoldedLine unfoldedLines
-  conformMapAll CalendarParseError CalendarParseFixableError CalendarParseWarning $ parseComponentFromContentLines contentLines
+  unfoldedLines <- conformMapAll ICalParseErrorUnfolding ICalParseFixableErrorUnfolding absurd $ parseUnfoldedLines contents
+  contentLines <- fmap catMaybes $ conformMapAll ICalParseErrorContentLine ICalParseFixableErrorContentLine absurd $ mapM conformContentLineFromUnfoldedLine unfoldedLines
+  conformMapAll ICalParseErrorCalendar ICalParseFixableErrorCalendar ICalParseWarningCalendar $ parseComponentFromContentLines contentLines
 
 -- | Render an individual component from Text directly
 --
@@ -343,14 +343,14 @@ parsePropertyFromText ::
     ICalParseWarning
     property
 parsePropertyFromText contents = do
-  unfoldedLines <- conformMapAll UnfoldingError UnfoldingFixableError absurd $ parseUnfoldedLines contents
+  unfoldedLines <- conformMapAll ICalParseErrorUnfolding ICalParseFixableErrorUnfolding absurd $ parseUnfoldedLines contents
   case unfoldedLines of
-    [] -> unfixableError $ ContentLineParseError "No unfolded lines."
+    [] -> unfixableError $ ICalParseErrorContentLine "No unfolded lines."
     [unfoldedLine] -> do
-      mContentLine <- conformMapAll ContentLineParseError ContentLineParseFixableError absurd $ conformContentLineFromUnfoldedLine unfoldedLine
-      contentLine <- maybe (unfixableError $ ContentLineParseError "The property name contains letters outside of ASCII.") pure mContentLine
-      conformMapAll (ContentLineParseError . show @PropertyParseError) (CalendarParseFixableError . PropertyParseFixableError) absurd $ propertyContentLineP contentLine
-    _ -> unfixableError $ ContentLineParseError "More than one unfolded line."
+      mContentLine <- conformMapAll ICalParseErrorContentLine ICalParseFixableErrorContentLine absurd $ conformContentLineFromUnfoldedLine unfoldedLine
+      contentLine <- maybe (unfixableError $ ICalParseErrorContentLine "The property name contains letters outside of ASCII.") pure mContentLine
+      conformMapAll (ICalParseErrorContentLine . show @PropertyParseError) (ICalParseFixableErrorCalendar . CalendarParseFixableErrorProperty) absurd $ propertyContentLineP contentLine
+    _ -> unfixableError $ ICalParseErrorContentLine "More than one unfolded line."
 
 -- | Render an individual property from Text directly
 --

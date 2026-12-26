@@ -525,9 +525,9 @@ vTimeZoneP Component {..} = do
 
   standards <- subComponentsP componentSubcomponents
   daylights <- subComponentsP componentSubcomponents
-  let os = map StandardObservance standards <> map DaylightObservance daylights
+  let os = map TimeZoneObservanceStandard standards <> map TimeZoneObservanceDaylight daylights
   timeZoneObservances <- case NE.nonEmpty os of
-    Nothing -> unfixableError $ TimeZoneParseError TimeZoneParseErrorNoObservances
+    Nothing -> unfixableError $ CalendarParseErrorTimeZone TimeZoneParseErrorNoObservances
     Just ne -> pure $ S.fromList $ NE.toList ne
 
   pure TimeZone {..}
@@ -545,15 +545,15 @@ vTimeZoneB TimeZone {..} =
         M.unionsWith (<>) $
           map
             ( \case
-                StandardObservance s -> namedComponentMapB s
-                DaylightObservance d -> namedComponentMapB d
+                TimeZoneObservanceStandard s -> namedComponentMapB s
+                TimeZoneObservanceDaylight d -> namedComponentMapB d
             )
             (S.toList timeZoneObservances)
     }
 
 data TimeZoneObservance
-  = StandardObservance !Standard
-  | DaylightObservance !Daylight
+  = TimeZoneObservanceStandard !Standard
+  | TimeZoneObservanceDaylight !Daylight
   deriving (Show, Eq, Ord, Generic)
 
 instance Validity TimeZoneObservance
@@ -663,9 +663,9 @@ observanceP Component {..} = do
   observanceDateTimeStart <- case dtstart of
     DateTimeStartDateTime dt -> case dt of
       DateTimeFloating lt -> pure lt
-      DateTimeUTC _ -> unfixableError $ TimeZoneParseError $ TimeZoneParseErrorDTStartNotDateTime dtstart
-      DateTimeZoned _ _ -> unfixableError $ TimeZoneParseError $ TimeZoneParseErrorDTStartNotDateTime dtstart
-    DateTimeStartDate _ -> unfixableError $ TimeZoneParseError $ TimeZoneParseErrorDTStartNotDateTime dtstart
+      DateTimeUTC _ -> unfixableError $ CalendarParseErrorTimeZone $ TimeZoneParseErrorDTStartNotDateTime dtstart
+      DateTimeZoned _ _ -> unfixableError $ CalendarParseErrorTimeZone $ TimeZoneParseErrorDTStartNotDateTime dtstart
+    DateTimeStartDate _ -> unfixableError $ CalendarParseErrorTimeZone $ TimeZoneParseErrorDTStartNotDateTime dtstart
 
   observanceTimeZoneOffsetTo <- requiredPropertyP componentProperties
   observanceTimeZoneOffsetFrom <- requiredPropertyP componentProperties
@@ -674,7 +674,7 @@ observanceP Component {..} = do
       <$> (listOfPropertiesP componentProperties >>= traverse (fixUntil (Just dtstart)))
   when (S.size observanceRecurrenceRules > 1) $
     emitWarning $
-      WarnMultipleRecurrenceRules observanceRecurrenceRules
+      CalendarParseWarningMultipleRecurrenceRules observanceRecurrenceRules
 
   observanceComment <- setOfPropertiesP componentProperties
   observanceRecurrenceDateTimes <- setOfPropertiesP componentProperties

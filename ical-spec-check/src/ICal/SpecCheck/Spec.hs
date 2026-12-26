@@ -61,8 +61,8 @@ data RfcWord = RfcWord
 -- | Headings are part of the text that a quote may span, but nobody needs to
 -- quote them.
 data WordKind
-  = HeadingWord
-  | BodyWord
+  = WordKindHeading
+  | WordKindBody
   deriving (Show, Eq)
 
 rfcSections :: Rfc -> [SectionId]
@@ -85,9 +85,9 @@ parseRfc name contents =
                 )
                 (T.words line)
          in case classifyRfcLine line of
-              PageBoundaryLine -> (section, [])
-              HeadingLine newSection -> (newSection, wordsAs HeadingWord newSection)
-              BodyLine -> (section, wordsAs BodyWord section)
+              RfcLinePageBoundary -> (section, [])
+              RfcLineHeading newSection -> (newSection, wordsAs WordKindHeading newSection)
+              RfcLineBody -> (section, wordsAs WordKindBody section)
       (_, wordss) = mapAccumL step frontMatter (zip [1 ..] ls)
    in Rfc
         { rfcName = name,
@@ -98,19 +98,19 @@ parseRfc name contents =
 data RfcLine
   = -- | Page headers, footers and form feeds: these interrupt paragraphs,
     -- which quotes do not reproduce.
-    PageBoundaryLine
-  | HeadingLine !SectionId
-  | BodyLine
+    RfcLinePageBoundary
+  | RfcLineHeading !SectionId
+  | RfcLineBody
 
 classifyRfcLine :: Text -> RfcLine
 classifyRfcLine line =
   let indented = maybe True (isSpace . fst) (T.uncons line)
    in if
-        | T.any (== '\f') line -> PageBoundaryLine
-        | indented -> BodyLine
-        | "RFC " `T.isPrefixOf` line -> PageBoundaryLine
-        | "[Page " `T.isInfixOf` line && "]" `T.isSuffixOf` line -> PageBoundaryLine
-        | otherwise -> maybe BodyLine HeadingLine (headingSection line)
+        | T.any (== '\f') line -> RfcLinePageBoundary
+        | indented -> RfcLineBody
+        | "RFC " `T.isPrefixOf` line -> RfcLinePageBoundary
+        | "[Page " `T.isInfixOf` line && "]" `T.isSuffixOf` line -> RfcLinePageBoundary
+        | otherwise -> maybe RfcLineBody RfcLineHeading (headingSection line)
 
 headingSection :: Text -> Maybe SectionId
 headingSection line =
@@ -158,10 +158,10 @@ newtype ErratumId = ErratumId {unErratumId :: Word}
   deriving (Show, Eq, Ord)
 
 data ErratumStatus
-  = ErratumVerified
-  | ErratumReported
-  | ErratumHeldForDocumentUpdate
-  | ErratumRejected
+  = ErratumStatusVerified
+  | ErratumStatusReported
+  | ErratumStatusHeldForDocumentUpdate
+  | ErratumStatusRejected
   deriving (Show, Eq)
 
 data Erratum = Erratum
@@ -199,10 +199,10 @@ parseErratum rfc eid html = do
     (_ : s : _) -> Right s
     _ -> Left ErratumErrorNoStatus
   status <- case statusText of
-    "Verified" -> Right ErratumVerified
-    "Reported" -> Right ErratumReported
-    "Held for Document Update" -> Right ErratumHeldForDocumentUpdate
-    "Rejected" -> Right ErratumRejected
+    "Verified" -> Right ErratumStatusVerified
+    "Reported" -> Right ErratumStatusReported
+    "Held for Document Update" -> Right ErratumStatusHeldForDocumentUpdate
+    "Rejected" -> Right ErratumStatusRejected
     s -> Left (ErratumErrorUnknownStatus s)
   -- Some errata add a page number after the section, as in
   -- @Section 2.1 (pg 7) says:@.
@@ -232,11 +232,11 @@ parseErratum rfc eid html = do
 -- | A line of the old or the new text of an erratum.
 data ErratumLine
   = -- | Text of the RFC
-    ErratumTextLine ![Text]
+    ErratumLineText ![Text]
   | -- | A line of only @^@s that points at what changes in the line above it
-    ErratumMarkerLine ![Text]
+    ErratumLineMarker ![Text]
   | -- | A line of only @...@, for text that the erratum leaves out
-    ErratumElisionLine
+    ErratumLineElision
 
 erratumLines :: Text -> [ErratumLine]
 erratumLines =
@@ -244,9 +244,9 @@ erratumLines =
     ( \l ->
         let ws = T.words l
          in if
-              | T.strip l == "..." -> ErratumElisionLine
-              | not (null ws) && all (T.all (== '^')) ws -> ErratumMarkerLine ws
-              | otherwise -> ErratumTextLine ws
+              | T.strip l == "..." -> ErratumLineElision
+              | not (null ws) && all (T.all (== '^')) ws -> ErratumLineMarker ws
+              | otherwise -> ErratumLineText ws
     )
     . T.lines
 
@@ -259,9 +259,9 @@ erratumSegments t =
         (l : ls) ->
           let (s :| ss) = go ls
            in case l of
-                ErratumTextLine ws -> (ws ++ s) :| ss
-                ErratumMarkerLine _ -> s :| ss
-                ErratumElisionLine -> [] :| (s : ss)
+                ErratumLineText ws -> (ws ++ s) :| ss
+                ErratumLineMarker _ -> s :| ss
+                ErratumLineElision -> [] :| (s : ss)
    in map V.fromList (filter (not . null) (NE.toList (go (erratumLines t))))
 
 parseErratumId :: Text -> Maybe ErratumId
@@ -276,8 +276,8 @@ data WordRef = WordRef
   deriving (Show, Eq, Ord)
 
 data SourceId
-  = SourceRfc !RfcName
-  | SourceErratum !RfcName !ErratumId
+  = SourceIdRfc !RfcName
+  | SourceIdErratum !RfcName !ErratumId
   deriving (Show, Eq, Ord)
 
 data HayWord = HayWord
@@ -306,8 +306,8 @@ data Haystack = Haystack
   }
 
 data ReadingKind
-  = ReadingOriginal
-  | ReadingWithAllErrata
+  = ReadingKindOriginal
+  | ReadingKindWithAllErrata
   deriving (Show, Eq)
 
 data Reading = Reading
@@ -351,7 +351,7 @@ linearHaystack source ws =
           haystackPrev = V.generate n (\i -> [i - 1 | i > 0]),
           haystackPosition = V.generate n id,
           haystackIndex = wordIndex ws,
-          haystackReadings = [makeReading ReadingOriginal ws]
+          haystackReadings = [makeReading ReadingKindOriginal ws]
         }
 
 rfcHayWords :: Rfc -> Vector HayWord
@@ -401,15 +401,15 @@ haystackWordSection rfcs haystack i = do
   rfcWordSection <$> rfcWords rfc V.!? ix
 
 data SpecError
-  = ErratumParseError !RfcName !ErratumId !ErratumError
+  = SpecErrorErratumParse !RfcName !ErratumId !ErratumError
   | -- | An erratum file whose name is not an erratum number.
-    ErratumFileNotNumbered !RfcName !Text
+    SpecErrorErratumFileNotNumbered !RfcName !Text
   | -- | The text that an erratum says the RFC says, does not occur in the RFC.
-    ErratumSaysNotFound !RfcName !ErratumId
+    SpecErrorErratumSaysNotFound !RfcName !ErratumId
   | -- | The old and the new text of an erratum leave out different numbers of
     -- parts, so it is unclear which part replaces which.
-    ErratumElisionsDiffer !ErratumId
-  | ErratumForUnknownRfc !RfcName !ErratumId
+    SpecErrorErratumElisionsDiffer !ErratumId
+  | SpecErrorErratumForUnknownRfc !RfcName !ErratumId
   deriving (Show)
 
 -- | The paths that read the segments of an erratum's old text.
@@ -445,17 +445,17 @@ locateErratum rfcs haystack erratum =
 -- An erratum that does not apply is reported and left out.
 rfcHaystack :: Map RfcName Rfc -> Rfc -> [Erratum] -> ([SpecError], Haystack)
 rfcHaystack rfcs rfc errata =
-  let source = SourceRfc (rfcName rfc)
+  let source = SourceIdRfc (rfcName rfc)
       original = linearHaystack source (rfcHayWords rfc)
-      verified = sortOn erratumId (filter ((== ErratumVerified) . erratumStatus) errata)
+      verified = sortOn erratumId (filter ((== ErratumStatusVerified) . erratumStatus) errata)
       locate :: Haystack -> Erratum -> Either SpecError [([Int], Vector Text)]
       locate haystack erratum = do
         paths <-
-          maybe (Left (ErratumSaysNotFound (rfcName rfc) (erratumId erratum))) Right $
+          maybe (Left (SpecErrorErratumSaysNotFound (rfcName rfc) (erratumId erratum))) Right $
             locateErratum rfcs haystack erratum
         let replacements = erratumSegments (erratumShouldSay erratum)
         if length replacements /= length paths
-          then Left (ErratumElisionsDiffer (erratumId erratum))
+          then Left (SpecErrorErratumElisionsDiffer (erratumId erratum))
           else Right (zip paths replacements)
       step :: ([SpecError], Haystack, Haystack) -> Erratum -> ([SpecError], Haystack, Haystack)
       step (errs, graph, corrected) erratum = case locate graph erratum of
@@ -470,8 +470,8 @@ rfcHaystack rfcs rfc errata =
    in ( errors,
         finalGraph
           { haystackReadings =
-              makeReading ReadingOriginal (haystackWords original)
-                : [makeReading ReadingWithAllErrata (haystackWords finalCorrected) | not (null verified)]
+              makeReading ReadingKindOriginal (haystackWords original)
+                : [makeReading ReadingKindWithAllErrata (haystackWords finalCorrected) | not (null verified)]
           }
       )
 
@@ -540,11 +540,11 @@ spliceLinear ws branches =
 erratumHaystack :: Map RfcName Rfc -> Erratum -> Either SpecError Haystack
 erratumHaystack rfcs erratum = do
   rfc <-
-    maybe (Left (ErratumForUnknownRfc (erratumRfc erratum) (erratumId erratum))) Right $
+    maybe (Left (SpecErrorErratumForUnknownRfc (erratumRfc erratum) (erratumId erratum))) Right $
       M.lookup (erratumRfc erratum) rfcs
   paths <-
-    maybe (Left (ErratumSaysNotFound (rfcName rfc) (erratumId erratum))) Right $
-      locateErratum rfcs (linearHaystack (SourceRfc (rfcName rfc)) (rfcHayWords rfc)) erratum
+    maybe (Left (SpecErrorErratumSaysNotFound (rfcName rfc) (erratumId erratum))) Right $
+      locateErratum rfcs (linearHaystack (SourceIdRfc (rfcName rfc)) (rfcHayWords rfc)) erratum
   let plain =
         map
           ( \t ->
@@ -558,7 +558,7 @@ erratumHaystack rfcs erratum = do
       traced origins = \case
         [] -> []
         (l : ls) -> case l of
-          ErratumTextLine ws ->
+          ErratumLineText ws ->
             let (used, unused) = splitAt (length ws) origins
              in zipWith
                   ( \w o ->
@@ -570,10 +570,10 @@ erratumHaystack rfcs erratum = do
                   ws
                   used
                   ++ traced unused ls
-          ErratumMarkerLine ws -> plain (T.unwords ws) ++ traced origins ls
-          ErratumElisionLine -> plain "..." ++ traced origins ls
+          ErratumLineMarker ws -> plain (T.unwords ws) ++ traced origins ls
+          ErratumLineElision -> plain "..." ++ traced origins ls
   pure $
-    linearHaystack (SourceErratum (erratumRfc erratum) (erratumId erratum)) $
+    linearHaystack (SourceIdErratum (erratumRfc erratum) (erratumId erratum)) $
       V.fromList $
         concat
           [ plain (T.unwords ["Section", unSectionId (erratumSection erratum), "says:"]),

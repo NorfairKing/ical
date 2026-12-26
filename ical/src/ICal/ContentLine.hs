@@ -226,8 +226,8 @@ instance IsString ParamName where
 --
 -- A DQUOTE in a value is written with the escape from RFC 6868.
 data ParamValue
-  = UnquotedParam !(CI Text)
-  | QuotedParam !Text
+  = ParamValueUnquoted !(CI Text)
+  | ParamValueQuoted !Text
   deriving stock (Show, Read, Eq, Ord, Generic)
 
 instance Validity ParamValue where
@@ -235,9 +235,9 @@ instance Validity ParamValue where
     mconcat
       [ genericValidate pv,
         case pv of
-          UnquotedParam c ->
+          ParamValueUnquoted c ->
             decorateText (escapeParamValue (CI.original c)) validateSafeChar
-          QuotedParam t ->
+          ParamValueQuoted t ->
             decorateText (escapeParamValue t) validateQSafeChar
       ]
 
@@ -248,15 +248,15 @@ instance IsString ParamValue where
 
 paramValueCI :: ParamValue -> CI Text
 paramValueCI = \case
-  UnquotedParam ci -> ci
-  QuotedParam t -> CI.mk t
+  ParamValueUnquoted ci -> ci
+  ParamValueQuoted t -> CI.mk t
 
 ciToParamValue :: CI Text -> ParamValue
 ciToParamValue c =
   let t = CI.original c
    in if haveToQuoteText t
-        then QuotedParam t
-        else UnquotedParam c
+        then ParamValueQuoted t
+        else ParamValueUnquoted c
 
 -- [section 3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1)
 --
@@ -279,27 +279,27 @@ parseContentLineFromUnfoldedLine (UnfoldedLine t) = parse contentLineP "" t
 -- forbids it
 data ContentLineFixableError
   = -- | Control characters, which are removed before parsing
-    ContentLineControlCharacters !Text
+    ContentLineFixableErrorControlCharacters !Text
   | -- | A property name with letters outside of ASCII, whose content line is
     -- omitted
-    ContentLineNonAsciiPropertyName !Text
+    ContentLineFixableErrorNonAsciiPropertyName !Text
   | -- | A parameter name with letters outside of ASCII, whose parameter is
     -- omitted
-    ContentLineNonAsciiParameterName !Text
+    ContentLineFixableErrorNonAsciiParameterName !Text
   | -- | A parameter that occurs more than once, of which only the last
     -- occurrence is kept
-    ContentLineDuplicateParameter !ParamName
+    ContentLineFixableErrorDuplicateParameter !ParamName
   deriving (Show, Eq)
 
 instance Exception ContentLineFixableError where
   displayException = \case
-    ContentLineControlCharacters cs ->
+    ContentLineFixableErrorControlCharacters cs ->
       unwords ["The content line contained control characters, which were removed:", show @Text cs]
-    ContentLineNonAsciiPropertyName n ->
+    ContentLineFixableErrorNonAsciiPropertyName n ->
       unwords ["The property name contains letters outside of ASCII, so its content line was omitted:", show @Text n]
-    ContentLineNonAsciiParameterName n ->
+    ContentLineFixableErrorNonAsciiParameterName n ->
       unwords ["The parameter name contains letters outside of ASCII, so the parameter was omitted:", show @Text n]
-    ContentLineDuplicateParameter n ->
+    ContentLineFixableErrorDuplicateParameter n ->
       unwords ["The parameter occurs more than once, so only its last occurrence was kept:", show @Text (CI.original (unParamName n))]
 
 -- | Parse a content line, with a fixable error for each way in which it breaks
@@ -320,17 +320,17 @@ conformContentLineFromUnfoldedLine (UnfoldedLine t) = do
   let isValueChar :: Char -> Bool
       isValueChar = validationIsValid . validateValueChar
   let controls = T.filter (not . isValueChar) t
-  unless (T.null controls) $ emitFixableError $ ContentLineControlCharacters controls
+  unless (T.null controls) $ emitFixableError $ ContentLineFixableErrorControlCharacters controls
   let cleaned = T.filter isValueChar t
   (name, allParams, raw) <- conformFromEither $ left errorBundlePretty $ parse contentLinePartsP "" cleaned
   let isAsciiName :: CI Text -> Bool
       isAsciiName = T.all Char.isAscii . CI.original
   let (params, nonAsciiParams) = partition (isAsciiName . unParamName . fst) allParams
   forM_ nonAsciiParams $ \(n, _) ->
-    emitFixableError $ ContentLineNonAsciiParameterName (CI.original (unParamName n))
+    emitFixableError $ ContentLineFixableErrorNonAsciiParameterName (CI.original (unParamName n))
   let counts = M.fromListWith (+) (map (\(n, _) -> (n, 1 :: Int)) params)
   forM_ (M.keys (M.filter (> 1) counts)) $ \n ->
-    emitFixableError $ ContentLineDuplicateParameter n
+    emitFixableError $ ContentLineFixableErrorDuplicateParameter n
   if isAsciiName (unContentLineName name)
     then
       pure $
@@ -344,7 +344,7 @@ conformContentLineFromUnfoldedLine (UnfoldedLine t) = do
                   }
             }
     else do
-      emitFixableError $ ContentLineNonAsciiPropertyName (CI.original (unContentLineName name))
+      emitFixableError $ ContentLineFixableErrorNonAsciiPropertyName (CI.original (unContentLineName name))
       pure Nothing
 
 renderContentLineToUnfoldedLine :: ContentLine -> UnfoldedLine
@@ -507,8 +507,8 @@ paramNameP = ParamName <$> tokenTextP
 -- @
 paramValueP :: P ParamValue
 paramValueP =
-  try (QuotedParam <$> quotedStringP)
-    <|> (UnquotedParam <$> paramTextP)
+  try (ParamValueQuoted <$> quotedStringP)
+    <|> (ParamValueUnquoted <$> paramTextP)
 
 -- [section 3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1)
 --
@@ -642,8 +642,8 @@ paramValueB = \case
   -- quoted (i.e., whether or not the value is surrounded by double-
   -- quotes).
   -- @
-  UnquotedParam c -> LTB.fromText (escapeParamValue (CI.original c))
-  QuotedParam t ->
+  ParamValueUnquoted c -> LTB.fromText (escapeParamValue (CI.original c))
+  ParamValueQuoted t ->
     mconcat
       [ LTB.singleton '"',
         LTB.fromText (escapeParamValue t),

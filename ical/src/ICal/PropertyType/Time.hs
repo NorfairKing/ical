@@ -187,7 +187,7 @@ instance Validity Time where
 instance NFData Time
 
 instance IsPropertyType Time where
-  propertyTypeValueType Proxy = TypeTime
+  propertyTypeValueType Proxy = ValueDataTypeTime
   propertyTypeP = timeP
   propertyTypeB = timeB
 
@@ -200,7 +200,7 @@ timeP ContentLineValue {..} = do
         `altConform` (TimeUTC <$> parseTimeStr timeUTCFormatStr s)
     Just conformTzid ->
       TimeZoned
-        <$> conformMapAll ParameterParseError ParameterParseFixableError id conformTzid
+        <$> conformMapAll PropertyTypeParseErrorParameter PropertyTypeFixableErrorParameter id conformTzid
         <*> parseTimeStr timeZonedFormatStr s
 
 timeB :: Time -> ContentLineValue

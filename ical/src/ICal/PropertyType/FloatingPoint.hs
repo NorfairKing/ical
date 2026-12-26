@@ -61,9 +61,9 @@ instance Validity FloatingPoint where
 instance NFData FloatingPoint
 
 instance IsPropertyType FloatingPoint where
-  propertyTypeValueType Proxy = TypeFloat
+  propertyTypeValueType Proxy = ValueDataTypeFloat
   propertyTypeP ContentLineValue {..} = do
     case readMaybe (T.unpack contentLineValueRaw) of
-      Nothing -> unfixableError $ UnparseableFloatingPoint contentLineValueRaw
+      Nothing -> unfixableError $ PropertyTypeParseErrorUnparseableFloatingPoint contentLineValueRaw
       Just f -> pure (FloatingPoint f)
   propertyTypeB = mkSimpleContentLineValue . T.pack . printf "%f" . unFloatingPoint

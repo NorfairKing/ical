@@ -63,95 +63,95 @@ import Text.Megaparsec
 import Text.Read
 
 data PropertyTypeParseError
-  = ParameterParseError !ParameterParseError
-  | TimeStrParseError
+  = PropertyTypeParseErrorParameter !ParameterParseError
+  | PropertyTypeParseErrorTimeStr
       -- Format String
       !String
       -- Input String
       !String
-  | UnexpectedValueType
+  | PropertyTypeParseErrorUnexpectedValueType
       -- Actual
       !ValueDataType
       -- Expected
       !ValueDataType
-  | UnparseableBinary
+  | PropertyTypeParseErrorUnparseableBinary
       -- Input
       !Text
       -- Error
       !Text
-  | UnparseableBoolean !Text
-  | UnparseableInteger !Text
-  | UnparseableURI !Text
-  | UnparseableUTCOffset !Text
-  | UnparseablePeriod !Text
-  | UnparseableDuration !(ParseErrorBundle Text Void)
-  | UnparseableFloatingPoint !Text
-  | RecurrenceRulePartNotFound !Text
+  | PropertyTypeParseErrorUnparseableBoolean !Text
+  | PropertyTypeParseErrorUnparseableInteger !Text
+  | PropertyTypeParseErrorUnparseableURI !Text
+  | PropertyTypeParseErrorUnparseableUTCOffset !Text
+  | PropertyTypeParseErrorUnparseablePeriod !Text
+  | PropertyTypeParseErrorUnparseableDuration !(ParseErrorBundle Text Void)
+  | PropertyTypeParseErrorUnparseableFloatingPoint !Text
+  | PropertyTypeParseErrorRecurrenceRulePartNotFound !Text
   | -- | A rule part value read, but fell outside the range the spec gives it
     --
     -- The rule part name and the value as it was written.
-    RecurrenceRulePartOutOfRange !Text !Text
-  | UnknownFrequency !Text
-  | UnReadableInterval !Text
-  | UnReadableCount !Text
-  | UnReadableBySecond !Text
-  | UnReadableByMinute !Text
-  | UnReadableByHour !Text
-  | UnReadableByDay !Text
-  | UnReadableByMonthDay !Text
-  | UnReadableByYearDay !Text
-  | UnReadableByWeekNo !Text
-  | UnReadableByMonth !Text
-  | UnReadableBySetPos !Text
-  | UnReadableDayOfWeek !(CI Text)
+    PropertyTypeParseErrorRecurrenceRulePartOutOfRange !Text !Text
+  | PropertyTypeParseErrorUnknownFrequency !Text
+  | PropertyTypeParseErrorUnReadableInterval !Text
+  | PropertyTypeParseErrorUnReadableCount !Text
+  | PropertyTypeParseErrorUnReadableBySecond !Text
+  | PropertyTypeParseErrorUnReadableByMinute !Text
+  | PropertyTypeParseErrorUnReadableByHour !Text
+  | PropertyTypeParseErrorUnReadableByDay !Text
+  | PropertyTypeParseErrorUnReadableByMonthDay !Text
+  | PropertyTypeParseErrorUnReadableByYearDay !Text
+  | PropertyTypeParseErrorUnReadableByWeekNo !Text
+  | PropertyTypeParseErrorUnReadableByMonth !Text
+  | PropertyTypeParseErrorUnReadableBySetPos !Text
+  | PropertyTypeParseErrorUnReadableDayOfWeek !(CI Text)
   deriving (Show, Eq, Ord)
 
 instance Exception PropertyTypeParseError where
   displayException = \case
-    ParameterParseError pe -> displayException pe
-    TimeStrParseError formatStr inputStr ->
+    PropertyTypeParseErrorParameter pe -> displayException pe
+    PropertyTypeParseErrorTimeStr formatStr inputStr ->
       unlines
         [ unwords ["Could not parse time value:", show @String inputStr],
           unwords ["using format string:", show @String formatStr]
         ]
-    UnexpectedValueType actual expected ->
+    PropertyTypeParseErrorUnexpectedValueType actual expected ->
       unlines
         [ "Uxpected value type.",
           unwords ["actual:   ", show @ValueDataType actual],
           unwords ["expected: ", show @ValueDataType expected]
         ]
-    UnparseableBinary t err ->
+    PropertyTypeParseErrorUnparseableBinary t err ->
       unlines
         [ unwords ["Unparseable BINARY:", show @Text err],
           show @Text t
         ]
-    UnparseableBoolean t -> unwords ["Unparseable BOOLEAN", show @Text t]
-    UnparseableInteger t -> unwords ["Unparseable INTEGER", show @Text t]
-    UnparseableURI t -> unwords ["Unparseable URI", show @Text t]
-    UnparseableUTCOffset t -> unwords ["Unparseable UTC Offset", show @Text t]
-    UnparseablePeriod t -> unwords ["Unparseable Period", show @Text t]
-    UnparseableDuration t -> unwords ["Unparseable Duration", show @(ParseErrorBundle Text Void) t]
-    RecurrenceRulePartNotFound t -> unwords ["Recurrence rule part not found:", show @Text t]
-    RecurrenceRulePartOutOfRange name t ->
+    PropertyTypeParseErrorUnparseableBoolean t -> unwords ["Unparseable BOOLEAN", show @Text t]
+    PropertyTypeParseErrorUnparseableInteger t -> unwords ["Unparseable INTEGER", show @Text t]
+    PropertyTypeParseErrorUnparseableURI t -> unwords ["Unparseable URI", show @Text t]
+    PropertyTypeParseErrorUnparseableUTCOffset t -> unwords ["Unparseable UTC Offset", show @Text t]
+    PropertyTypeParseErrorUnparseablePeriod t -> unwords ["Unparseable Period", show @Text t]
+    PropertyTypeParseErrorUnparseableDuration t -> unwords ["Unparseable Duration", show @(ParseErrorBundle Text Void) t]
+    PropertyTypeParseErrorRecurrenceRulePartNotFound t -> unwords ["Recurrence rule part not found:", show @Text t]
+    PropertyTypeParseErrorRecurrenceRulePartOutOfRange name t ->
       unwords ["Recurrence rule part", T.unpack name, "value out of range:", show @Text t]
-    UnparseableFloatingPoint t -> unwords ["Unparseable Floating point number", show @Text t]
-    UnknownFrequency s -> unwords ["Unknown FREQ value:", show @Text s]
-    UnReadableInterval s -> unwords ["Unreadable INTERVAL value:", show @Text s]
-    UnReadableCount s -> unwords ["Unreadable COUNT value:", show @Text s]
-    UnReadableBySecond s -> unwords ["Unreadable BYSECOND value:", show @Text s]
-    UnReadableByMinute s -> unwords ["Unreadable BYMINUTE value:", show @Text s]
-    UnReadableByHour s -> unwords ["Unreadable BYHOUR value:", show @Text s]
-    UnReadableByDay s -> unwords ["Unreadable BYDAY value:", show @Text s]
-    UnReadableByMonthDay s -> unwords ["Unreadable BYMONTHDAY value:", show @Text s]
-    UnReadableByYearDay s -> unwords ["Unreadable BYYEARDAY value:", show @Text s]
-    UnReadableByWeekNo s -> unwords ["Unreadable BYWEEKNO value:", show @Text s]
-    UnReadableByMonth s -> unwords ["Unreadable BYMONTH value:", show @Text s]
-    UnReadableBySetPos s -> unwords ["Unreadable BYSETPOS value:", show @Text s]
-    UnReadableDayOfWeek s -> unwords ["Unknown day of week value:", show @(CI Text) s]
+    PropertyTypeParseErrorUnparseableFloatingPoint t -> unwords ["Unparseable Floating point number", show @Text t]
+    PropertyTypeParseErrorUnknownFrequency s -> unwords ["Unknown FREQ value:", show @Text s]
+    PropertyTypeParseErrorUnReadableInterval s -> unwords ["Unreadable INTERVAL value:", show @Text s]
+    PropertyTypeParseErrorUnReadableCount s -> unwords ["Unreadable COUNT value:", show @Text s]
+    PropertyTypeParseErrorUnReadableBySecond s -> unwords ["Unreadable BYSECOND value:", show @Text s]
+    PropertyTypeParseErrorUnReadableByMinute s -> unwords ["Unreadable BYMINUTE value:", show @Text s]
+    PropertyTypeParseErrorUnReadableByHour s -> unwords ["Unreadable BYHOUR value:", show @Text s]
+    PropertyTypeParseErrorUnReadableByDay s -> unwords ["Unreadable BYDAY value:", show @Text s]
+    PropertyTypeParseErrorUnReadableByMonthDay s -> unwords ["Unreadable BYMONTHDAY value:", show @Text s]
+    PropertyTypeParseErrorUnReadableByYearDay s -> unwords ["Unreadable BYYEARDAY value:", show @Text s]
+    PropertyTypeParseErrorUnReadableByWeekNo s -> unwords ["Unreadable BYWEEKNO value:", show @Text s]
+    PropertyTypeParseErrorUnReadableByMonth s -> unwords ["Unreadable BYMONTH value:", show @Text s]
+    PropertyTypeParseErrorUnReadableBySetPos s -> unwords ["Unreadable BYSETPOS value:", show @Text s]
+    PropertyTypeParseErrorUnReadableDayOfWeek s -> unwords ["Unknown day of week value:", show @(CI Text) s]
 
 data PropertyTypeFixableError
-  = ParameterParseFixableError !ParameterParseFixableError
-  | UrlTextEncoded !Text
+  = PropertyTypeFixableErrorParameter !ParameterParseFixableError
+  | PropertyTypeFixableErrorUrlTextEncoded !Text
   | -- | A recurrence rule specified both UNTIL and COUNT
     --
     -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
@@ -164,14 +164,14 @@ data PropertyTypeFixableError
     -- The two values are carried as the text they were written as, because the
     -- types that would say it better are defined in a module that imports this
     -- one.
-    RecurrenceRuleHasBothUntilAndCount !Text !Text
+    PropertyTypeFixableErrorRecurrenceRuleHasBothUntilAndCount !Text !Text
   deriving (Show, Eq, Ord)
 
 instance Exception PropertyTypeFixableError where
   displayException = \case
-    ParameterParseFixableError ppfe -> displayException ppfe
-    UrlTextEncoded t -> unwords ["URL was TEXT-encoded but should not have been:", show @Text t]
-    RecurrenceRuleHasBothUntilAndCount u c ->
+    PropertyTypeFixableErrorParameter ppfe -> displayException ppfe
+    PropertyTypeFixableErrorUrlTextEncoded t -> unwords ["URL was TEXT-encoded but should not have been:", show @Text t]
+    PropertyTypeFixableErrorRecurrenceRuleHasBothUntilAndCount u c ->
       unwords
         [ "Recurrence rule specified both UNTIL",
           show @Text u,
@@ -246,12 +246,12 @@ instance IsPropertyType Int32 where
   -- The valid range
   -- for "integer" is -2147483648 to 2147483647.
   -- @
-  propertyTypeValueType Proxy = TypeInteger
+  propertyTypeValueType Proxy = ValueDataTypeInteger
   propertyTypeP clv =
     let t = contentLineValueRaw clv
         s = T.unpack t
         go s' = case readMaybe s' of
-          Nothing -> unfixableError $ UnparseableInteger t
+          Nothing -> unfixableError $ PropertyTypeParseErrorUnparseableInteger t
           Just i -> pure i
      in case s of
           '+' : rest -> go rest
@@ -283,13 +283,13 @@ instance IsPropertyType Int32 where
 --     TRUE
 -- @
 instance IsPropertyType Bool where
-  propertyTypeValueType Proxy = TypeBoolean
+  propertyTypeValueType Proxy = ValueDataTypeBoolean
   propertyTypeP clv =
     let t = contentLineValueRaw clv
      in case t of
           "TRUE" -> pure True
           "FALSE" -> pure False
-          _ -> unfixableError $ UnparseableBoolean t
+          _ -> unfixableError $ PropertyTypeParseErrorUnparseableBoolean t
   propertyTypeB =
     mkSimpleContentLineValue . \case
       True -> "TRUE"
@@ -354,7 +354,7 @@ instance IsPropertyType Bool where
 --     Project XYZ Final Review\nConference Room - 3B\nCome Prepared.
 -- @
 instance IsPropertyType Text where
-  propertyTypeValueType Proxy = TypeText
+  propertyTypeValueType Proxy = ValueDataTypeText
   propertyTypeP = pure . unEscapeText . contentLineValueRaw
   propertyTypeB = mkSimpleContentLineValue . escapeText
 
@@ -418,14 +418,14 @@ typedPropertyTypeP ::
   Conform PropertyTypeParseError PropertyTypeFixableError Void propertyType
 typedPropertyTypeP clv = do
   mValueDataType <-
-    conformMapAll ParameterParseError ParameterParseFixableError id $
+    conformMapAll PropertyTypeParseErrorParameter PropertyTypeFixableErrorParameter id $
       optionalParam (contentLineValueParams clv)
   let typ = propertyTypeValueType (Proxy :: Proxy propertyType)
   case mValueDataType of
     Just typ' ->
       if typ == typ'
         then pure ()
-        else unfixableError $ UnexpectedValueType typ' typ
+        else unfixableError $ PropertyTypeParseErrorUnexpectedValueType typ' typ
     _ -> pure ()
   propertyTypeP clv
 
@@ -515,7 +515,7 @@ proxyOf !_ = Proxy
 
 parseTimeStr :: (Time.ParseTime t) => String -> String -> Conform PropertyTypeParseError void void' t
 parseTimeStr formatStr s = case Time.parseTimeM True Time.defaultTimeLocale formatStr s of
-  Nothing -> unfixableError $ TimeStrParseError formatStr s
+  Nothing -> unfixableError $ PropertyTypeParseErrorTimeStr formatStr s
   Just t -> pure t
 
 parseTimesListText :: (Time.ParseTime t) => String -> Text -> Conform PropertyTypeParseError void void' [t]

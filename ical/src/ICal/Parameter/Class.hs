@@ -32,63 +32,63 @@ deriving instance (Ord s, Ord (Token s), Ord e) => Ord (ParseError s e)
 deriving instance (Ord s, Ord (Token s), Ord e) => Ord (ParseErrorBundle s e)
 
 data ParameterParseError
-  = UnquotedParameterFound !(CI Text)
-  | UnknownEncoding !ParamValue
+  = ParameterParseErrorUnquotedParameterFound !(CI Text)
+  | ParameterParseErrorUnknownEncoding !ParamValue
   | -- These three parameters have a default value, so an unknown value could
     -- be a fixable error that guesses the default instead, which it is not yet.
-    UnknownRecurrenceIdentifierRange !ParamValue
-  | UnknownRSVPExpectation !ParamValue
-  | UnknownAlarmTriggerRelationship !ParamValue
-  | InvalidCalAddress !Text
-  | InvalidURI !Text
+    ParameterParseErrorUnknownRecurrenceIdentifierRange !ParamValue
+  | ParameterParseErrorUnknownRSVPExpectation !ParamValue
+  | ParameterParseErrorUnknownAlarmTriggerRelationship !ParamValue
+  | ParameterParseErrorInvalidCalAddress !Text
+  | ParameterParseErrorInvalidURI !Text
   deriving (Show, Eq, Ord)
 
 instance Exception ParameterParseError where
   displayException = \case
-    UnquotedParameterFound value ->
+    ParameterParseErrorUnquotedParameterFound value ->
       unlines
         [ "An unquoted parameter value found where a quoted one was expected.",
           "value:",
           show @(CI Text) value
         ]
-    UnknownEncoding pv ->
+    ParameterParseErrorUnknownEncoding pv ->
       unlines
         [ "Unknown ENCODING Value:",
           show @ParamValue pv
         ]
-    UnknownRecurrenceIdentifierRange pv ->
+    ParameterParseErrorUnknownRecurrenceIdentifierRange pv ->
       unlines
         [ "Unknown RANGE Value:",
           show @ParamValue pv
         ]
-    UnknownRSVPExpectation pv ->
+    ParameterParseErrorUnknownRSVPExpectation pv ->
       unlines
         [ "Unknown RSVP Value:",
           show @ParamValue pv
         ]
-    UnknownAlarmTriggerRelationship pv ->
+    ParameterParseErrorUnknownAlarmTriggerRelationship pv ->
       unlines
         [ "Unknown RELATED Value:",
           show @ParamValue pv
         ]
-    InvalidCalAddress t ->
+    ParameterParseErrorInvalidCalAddress t ->
       unlines
         [ "Invalid cal-address in a parameter",
           show @Text t
         ]
-    InvalidURI t ->
+    ParameterParseErrorInvalidURI t ->
       unlines
         [ "Invalid uri in a parameter",
           show @Text t
         ]
 
 data ParameterParseFixableError
-  = MultipleParametersfound !(NonEmpty ParamValue)
+  = ParameterParseFixableErrorMultipleParametersFound !(NonEmpty ParamValue)
   deriving (Show, Eq, Ord)
 
 instance Exception ParameterParseFixableError where
   displayException = \case
-    MultipleParametersfound values ->
+    ParameterParseFixableErrorMultipleParametersFound values ->
       unlines
         [ "Multiple parameter values found where one was expected.",
           "values:",
@@ -129,7 +129,7 @@ lookupParam m = do
   let name = parameterName (Proxy :: Proxy param)
   ne@(paramValue :| rest) <- M.lookup name m
   pure $ do
-    when (not (null rest)) $ emitFixableError $ MultipleParametersfound ne
+    when (not (null rest)) $ emitFixableError $ ParameterParseFixableErrorMultipleParametersFound ne
     parameterP paramValue
 
 optionalParam ::
@@ -140,7 +140,7 @@ optionalParam ::
 optionalParam m = do
   let name = parameterName (Proxy :: Proxy param)
   forM (M.lookup name m) $ \ne@(paramValue :| rest) -> do
-    when (not (null rest)) $ emitFixableError $ MultipleParametersfound ne
+    when (not (null rest)) $ emitFixableError $ ParameterParseFixableErrorMultipleParametersFound ne
     parameterP paramValue
 
 listParam ::
@@ -199,27 +199,27 @@ anySingleParamP ::
   ParamValue ->
   Conform ParameterParseError ParameterParseFixableError void a
 anySingleParamP func = \case
-  UnquotedParam c -> func c
-  QuotedParam t -> func (CI.mk t)
+  ParamValueUnquoted c -> func c
+  ParamValueQuoted t -> func (CI.mk t)
 
 quotedParamP ::
   (Text -> Conform ParameterParseError ParameterParseFixableError void a) ->
   ParamValue ->
   Conform ParameterParseError ParameterParseFixableError void a
 quotedParamP func = \case
-  QuotedParam t -> func t
+  ParamValueQuoted t -> func t
   -- Every parameter that must be quoted holds a URI or a calendar user address.
   -- Those contain a colon, which an unquoted value cannot, so there is no
   -- unquoted value that could be read as one instead.
-  UnquotedParam ci -> unfixableError $ UnquotedParameterFound ci
+  ParamValueUnquoted ci -> unfixableError $ ParameterParseErrorUnquotedParameterFound ci
 
 quotedParamB :: (a -> Text) -> a -> ParamValue
-quotedParamB func = QuotedParam . func
+quotedParamB func = ParamValueQuoted . func
 
 anySingleParamB :: (a -> CI Text) -> a -> ParamValue
 anySingleParamB func a =
   let ci = func a
       o = CI.original ci
    in if haveToQuoteText o
-        then QuotedParam o
-        else UnquotedParam ci
+        then ParamValueQuoted o
+        else ParamValueUnquoted ci

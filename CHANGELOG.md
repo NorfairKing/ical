@@ -1,5 +1,49 @@
 # Changelog
 
+## ical 0.4.0.0
+
+* Every constructor and record field is named after its type, so a name says
+  which type it belongs to. For example, `TypeDate` is now `ValueDataTypeDate`,
+  `Daily` is `FrequencyDaily`, `January` is `MonthJanuary`, `QuotedParam` is
+  `ParamValueQuoted` and `CalendarParseError` the constructor of
+  `ICalParseError` is `ICalParseErrorCalendar`. `ComponentName` is a newtype.
+
+* More violations of RFC 5545 are fixable errors: strict parsing rejects them
+  and lenient parsing repairs them.
+  - Control characters in a content line are removed.
+  - A property or parameter with a name outside of ASCII is omitted.
+  - A parameter given more than once keeps its last occurrence.
+  - A `DTEND` or `DUE` of another value type than `DTSTART` takes the value
+    type of `DTSTART`.
+  - A `DURATION` beside a `DTEND` or `DUE` is omitted.
+  - A `REPEAT` without a `DURATION` in an alarm, or the other way around, is
+    omitted. Strict parsing used to drop it silently.
+  - Content lines after the end of a component, such as a second calendar
+    given to `parseVCalendar`, are omitted. Strict parsing used to drop them
+    silently.
+
+* `PERCENT-COMPLETE`, `PRIORITY` and `SEQUENCE` values that do not fit their
+  representation are refused with `PropertyParseErrorIntegerOutOfRange`.
+  `PERCENT-COMPLETE:300` used to read as 44.
+
+* Content lines are folded by octets instead of characters.
+
+* `VALARM` subcomponents of a `VTODO` and `IMAGE` properties of a `VTODO` or
+  `VJOURNAL` are kept.
+
+* An `UnfoldedLine` with a line break in it is invalid.
+
+## ical-recurrence 0.4.0.0
+
+* Every constructor is named after its type, as in ical 0.4.0.0. For example,
+  `StartEndMismatch` is now `RecurrenceErrorStartEndMismatch`.
+
+* `BYHOUR`, `BYMINUTE` and `BYSECOND` are ignored when `DTSTART` is a `DATE`.
+
+* A recurrence rule part that cannot be represented, such as a negative day of
+  the year that reaches before the start of the year, is dropped instead of
+  wrapped around.
+
 ## ical-recurrence 0.3.0.0
 
 * `RECURRENCE-ID` is handled: a component carrying one replaces the instance it

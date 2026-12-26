@@ -295,7 +295,7 @@ vTodoP Component {..} = do
   todoRecurrenceRules <-
     S.fromList
       <$> (listOfPropertiesP componentProperties >>= traverse (fixUntil todoDateTimeStart))
-  when (S.size todoRecurrenceRules > 1) $ emitWarning $ WarnMultipleRecurrenceRules todoRecurrenceRules
+  when (S.size todoRecurrenceRules > 1) $ emitWarning $ CalendarParseWarningMultipleRecurrenceRules todoRecurrenceRules
 
   mDue <- optionalPropertyP componentProperties >>= traverse (fixDateTimeDue todoDateTimeStart)
   mDuration <- optionalPropertyP componentProperties
@@ -304,7 +304,7 @@ vTodoP Component {..} = do
     (Nothing, Just d) -> pure $ Just (Right d)
     (Just e, Nothing) -> pure $ Just (Left e)
     (Just e, Just d) -> do
-      emitFixableError $ DurationOmittedBesideEnd "DUE" d
+      emitFixableError $ CalendarParseFixableErrorDurationOmittedBesideEnd "DUE" d
       pure $ Just (Left e)
 
   todoAttachments <- setOfPropertiesP componentProperties

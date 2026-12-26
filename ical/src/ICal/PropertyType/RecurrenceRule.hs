@@ -574,43 +574,43 @@ instance Validity RecurrenceRule where
         decorateList (S.toList recurrenceRuleByDay) $ \bd ->
           declare "The BYDAY rule part MUST NOT be specified with a numeric value when the FREQ rule part is not set to MONTHLY or YEARLY." $
             let care = case bd of
-                  Every _ -> True
-                  Specific _ _ -> False
+                  ByDayEvery _ -> True
+                  ByDaySpecific _ _ -> False
              in case recurrenceRuleFrequency of
-                  Monthly -> True
-                  Yearly -> True
-                  Secondly -> care
-                  Minutely -> care
-                  Hourly -> care
-                  Daily -> care
-                  Weekly -> care,
+                  FrequencyMonthly -> True
+                  FrequencyYearly -> True
+                  FrequencySecondly -> care
+                  FrequencyMinutely -> care
+                  FrequencyHourly -> care
+                  FrequencyDaily -> care
+                  FrequencyWeekly -> care,
         declare "The BYMONTHDAY rule part MUST NOT be specified when the FREQ rule part is set to WEEKLY" $
           case recurrenceRuleFrequency of
-            Weekly -> S.null recurrenceRuleByMonthDay
-            Secondly -> True
-            Minutely -> True
-            Hourly -> True
-            Daily -> True
-            Monthly -> True
-            Yearly -> True,
+            FrequencyWeekly -> S.null recurrenceRuleByMonthDay
+            FrequencySecondly -> True
+            FrequencyMinutely -> True
+            FrequencyHourly -> True
+            FrequencyDaily -> True
+            FrequencyMonthly -> True
+            FrequencyYearly -> True,
         declare "The BYYEARDAY rule part MUST NOT be specified when the FREQ rule part is set to DAILY, WEEKLY, or MONTHLY." $
           case recurrenceRuleFrequency of
-            Daily -> S.null recurrenceRuleByYearDay
-            Weekly -> S.null recurrenceRuleByYearDay
-            Monthly -> S.null recurrenceRuleByYearDay
-            Secondly -> True
-            Minutely -> True
-            Hourly -> True
-            Yearly -> True,
+            FrequencyDaily -> S.null recurrenceRuleByYearDay
+            FrequencyWeekly -> S.null recurrenceRuleByYearDay
+            FrequencyMonthly -> S.null recurrenceRuleByYearDay
+            FrequencySecondly -> True
+            FrequencyMinutely -> True
+            FrequencyHourly -> True
+            FrequencyYearly -> True,
         declare "The BYWEEKNO rule part MUST NOT be used when the FREQ rule part is set to anything other than YEARLY." $
           case recurrenceRuleFrequency of
-            Yearly -> True
-            Secondly -> null recurrenceRuleByWeekNo
-            Minutely -> null recurrenceRuleByWeekNo
-            Hourly -> null recurrenceRuleByWeekNo
-            Daily -> null recurrenceRuleByWeekNo
-            Weekly -> null recurrenceRuleByWeekNo
-            Monthly -> null recurrenceRuleByWeekNo,
+            FrequencyYearly -> True
+            FrequencySecondly -> null recurrenceRuleByWeekNo
+            FrequencyMinutely -> null recurrenceRuleByWeekNo
+            FrequencyHourly -> null recurrenceRuleByWeekNo
+            FrequencyDaily -> null recurrenceRuleByWeekNo
+            FrequencyWeekly -> null recurrenceRuleByWeekNo
+            FrequencyMonthly -> null recurrenceRuleByWeekNo,
         declare "the BYSETPOST rule part MUST only be used in conjunction with another BYxxx rule part." $
           if S.null recurrenceRuleBySetPos
             then True
@@ -631,7 +631,7 @@ instance Validity RecurrenceRule where
 instance NFData RecurrenceRule
 
 instance IsPropertyType RecurrenceRule where
-  propertyTypeValueType Proxy = TypeRecur
+  propertyTypeValueType Proxy = ValueDataTypeRecur
   propertyTypeP = recurrenceRuleP
   propertyTypeB = recurrenceRuleB
 
@@ -663,7 +663,7 @@ parseRecurrenceRule t = do
       parsePart =
         let name = recurrenceRulePartName (Proxy :: Proxy part)
          in case lookup name tups of
-              Nothing -> unfixableError $ RecurrenceRulePartNotFound name
+              Nothing -> unfixableError $ PropertyTypeParseErrorRecurrenceRulePartNotFound name
               Just val -> recurrenceRulePartP val
 
   let parseMPart :: forall part. (IsRecurrenceRulePart part) => Conform PropertyTypeParseError PropertyTypeFixableError Void (Maybe part)
@@ -699,7 +699,7 @@ parseRecurrenceRule t = do
     (Just u, Nothing) -> pure $ Just $ Left u
     (Nothing, Just c) -> pure $ Just $ Right c
     (Just u, Just c) -> do
-      emitFixableError $ RecurrenceRuleHasBothUntilAndCount (untilB u) (countB c)
+      emitFixableError $ PropertyTypeFixableErrorRecurrenceRuleHasBothUntilAndCount (untilB u) (countB c)
       pure $ Just $ Right c
 
   recurrenceRuleBySecond <- parseSetPart
@@ -789,7 +789,7 @@ requireInRange ::
 requireInRange name val part =
   if isValid part
     then pure part
-    else unfixableError $ RecurrenceRulePartOutOfRange name val
+    else unfixableError $ PropertyTypeParseErrorRecurrenceRulePartOutOfRange name val
 
 setP ::
   (Ord part) =>
@@ -831,13 +831,13 @@ setB renderer set =
 -- interval of a year or more.
 -- @
 data Frequency
-  = Secondly
-  | Minutely
-  | Hourly
-  | Daily
-  | Weekly
-  | Monthly
-  | Yearly
+  = FrequencySecondly
+  | FrequencyMinutely
+  | FrequencyHourly
+  | FrequencyDaily
+  | FrequencyWeekly
+  | FrequencyMonthly
+  | FrequencyYearly
   deriving stock (Show, Eq, Ord, Generic, Enum, Bounded)
 
 instance Validity Frequency
@@ -851,24 +851,24 @@ instance IsRecurrenceRulePart Frequency where
 
 frequencyP :: Text -> Conform PropertyTypeParseError PropertyTypeFixableError Void Frequency
 frequencyP = \case
-  "SECONDLY" -> pure Secondly
-  "MINUTELY" -> pure Minutely
-  "HOURLY" -> pure Hourly
-  "DAILY" -> pure Daily
-  "WEEKLY" -> pure Weekly
-  "MONTHLY" -> pure Monthly
-  "YEARLY" -> pure Yearly
-  t -> unfixableError $ UnknownFrequency t
+  "SECONDLY" -> pure FrequencySecondly
+  "MINUTELY" -> pure FrequencyMinutely
+  "HOURLY" -> pure FrequencyHourly
+  "DAILY" -> pure FrequencyDaily
+  "WEEKLY" -> pure FrequencyWeekly
+  "MONTHLY" -> pure FrequencyMonthly
+  "YEARLY" -> pure FrequencyYearly
+  t -> unfixableError $ PropertyTypeParseErrorUnknownFrequency t
 
 frequencyB :: Frequency -> Text
 frequencyB = \case
-  Secondly -> "SECONDLY"
-  Minutely -> "MINUTELY"
-  Hourly -> "HOURLY"
-  Daily -> "DAILY"
-  Weekly -> "WEEKLY"
-  Monthly -> "MONTHLY"
-  Yearly -> "YEARLY"
+  FrequencySecondly -> "SECONDLY"
+  FrequencyMinutely -> "MINUTELY"
+  FrequencyHourly -> "HOURLY"
+  FrequencyDaily -> "DAILY"
+  FrequencyWeekly -> "WEEKLY"
+  FrequencyMonthly -> "MONTHLY"
+  FrequencyYearly -> "YEARLY"
 
 -- | Interval
 --
@@ -895,7 +895,7 @@ instance IsRecurrenceRulePart Interval where
 intervalP :: Text -> Conform PropertyTypeParseError PropertyTypeFixableError Void Interval
 intervalP t =
   case readMaybe (T.unpack t) of
-    Nothing -> unfixableError $ UnReadableInterval t
+    Nothing -> unfixableError $ PropertyTypeParseErrorUnReadableInterval t
     Just w -> requireInRange "INTERVAL" t $ Interval w
 
 intervalB :: Interval -> Text
@@ -1026,7 +1026,7 @@ instance IsRecurrenceRulePart Count where
 countP :: Text -> Conform PropertyTypeParseError PropertyTypeFixableError Void Count
 countP t =
   case readMaybe (T.unpack t) of
-    Nothing -> unfixableError $ UnReadableCount t
+    Nothing -> unfixableError $ PropertyTypeParseErrorUnReadableCount t
     Just w -> pure $ Count w
 
 countB :: Count -> Text
@@ -1056,7 +1056,7 @@ instance IsRecurrenceRulePart (Set BySecond) where
 bySecondP :: Text -> Conform PropertyTypeParseError PropertyTypeFixableError Void BySecond
 bySecondP t =
   case readMaybe (T.unpack t) of
-    Nothing -> unfixableError $ UnReadableBySecond t
+    Nothing -> unfixableError $ PropertyTypeParseErrorUnReadableBySecond t
     Just w -> requireInRange "BYSECOND" t $ BySecond w
 
 bySecondB :: BySecond -> Text
@@ -1086,7 +1086,7 @@ instance IsRecurrenceRulePart (Set ByMinute) where
 byMinuteP :: Text -> Conform PropertyTypeParseError PropertyTypeFixableError Void ByMinute
 byMinuteP t =
   case readMaybe (T.unpack t) of
-    Nothing -> unfixableError $ UnReadableByMinute t
+    Nothing -> unfixableError $ PropertyTypeParseErrorUnReadableByMinute t
     Just w -> requireInRange "BYMINUTE" t $ ByMinute w
 
 byMinuteB :: ByMinute -> Text
@@ -1116,7 +1116,7 @@ instance IsRecurrenceRulePart (Set ByHour) where
 byHourP :: Text -> Conform PropertyTypeParseError PropertyTypeFixableError Void ByHour
 byHourP t =
   case readMaybe (T.unpack t) of
-    Nothing -> unfixableError $ UnReadableByHour t
+    Nothing -> unfixableError $ PropertyTypeParseErrorUnReadableByHour t
     Just w -> requireInRange "BYHOUR" t $ ByHour w
 
 byHourB :: ByHour -> Text
@@ -1139,8 +1139,8 @@ byHourB = T.pack . show @Word . unByHour
 -- specified frequency.  For example, within a MONTHLY rule, MO
 -- represents all Mondays within the month.
 data ByDay
-  = Every !Time.DayOfWeek
-  | Specific !Int !Time.DayOfWeek
+  = ByDayEvery !Time.DayOfWeek
+  | ByDaySpecific !Int !Time.DayOfWeek
   deriving stock (Show, Eq, Ord, Generic)
 
 instance Validity ByDay where
@@ -1148,7 +1148,7 @@ instance Validity ByDay where
     mconcat
       [ genericValidate bd,
         case bd of
-          Every _ -> valid
+          ByDayEvery _ -> valid
           -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
           --
           -- @
@@ -1159,7 +1159,7 @@ instance Validity ByDay where
           -- ordinal means an offset within the year for a YEARLY rule and this
           -- type does not know the frequency.  'Validity RecurrenceRule' is
           -- where a restriction that depends on the frequency belongs.
-          Specific i _ ->
+          ByDaySpecific i _ ->
             mconcat
               [ declare "The specific weekday number is not zero" $ i /= 0,
                 declare "The specific weekday number is between -53 and 53" $ i >= -53 && i <= 53
@@ -1179,7 +1179,7 @@ byDayP t =
    in everyP ci `altConform` specificP ci
 
 everyP :: CI Text -> Conform PropertyTypeParseError PropertyTypeFixableError Void ByDay
-everyP = fmap Every . parseDayOfWeek
+everyP = fmap ByDayEvery . parseDayOfWeek
 
 -- | Parse a BYDAY value that carries an ordinal
 --
@@ -1201,10 +1201,10 @@ specificP ci =
       signedP negated rest =
         let (digits, dayText) = T.span isDigit rest
          in case readMaybe (T.unpack digits) of
-              Nothing -> unfixableError $ UnReadableByDay t
+              Nothing -> unfixableError $ PropertyTypeParseErrorUnReadableByDay t
               Just i -> do
                 dow <- parseDayOfWeek (CI.mk dayText)
-                requireInRange "BYDAY" t $ Specific (if negated then negate i else i) dow
+                requireInRange "BYDAY" t $ ByDaySpecific (if negated then negate i else i) dow
    in case T.uncons t of
         Just ('-', rest) -> signedP True rest
         Just ('+', rest) -> signedP False rest
@@ -1219,7 +1219,7 @@ parseDayOfWeek = \case
   "FR" -> pure Time.Friday
   "SA" -> pure Time.Saturday
   "SU" -> pure Time.Sunday
-  t -> unfixableError $ UnReadableDayOfWeek t
+  t -> unfixableError $ PropertyTypeParseErrorUnReadableDayOfWeek t
 
 renderDayOfWeek :: Time.DayOfWeek -> CI Text
 renderDayOfWeek = \case
@@ -1234,8 +1234,8 @@ renderDayOfWeek = \case
 byDayB :: ByDay -> Text
 byDayB =
   CI.original . \case
-    Every dow -> renderDayOfWeek dow
-    Specific i dow -> CI.mk (T.pack (show @Int i)) <> renderDayOfWeek dow
+    ByDayEvery dow -> renderDayOfWeek dow
+    ByDaySpecific i dow -> CI.mk (T.pack (show @Int i)) <> renderDayOfWeek dow
 
 -- | A day within a month
 --
@@ -1262,7 +1262,7 @@ instance IsRecurrenceRulePart (Set ByMonthDay) where
 byMonthDayP :: Text -> Conform PropertyTypeParseError PropertyTypeFixableError Void ByMonthDay
 byMonthDayP t =
   case readMaybe (T.unpack t) of
-    Nothing -> unfixableError $ UnReadableByMonthDay t
+    Nothing -> unfixableError $ PropertyTypeParseErrorUnReadableByMonthDay t
     Just w -> requireInRange "BYMONTHDAY" t $ ByMonthDay w
 
 byMonthDayB :: ByMonthDay -> Text
@@ -1294,7 +1294,7 @@ instance IsRecurrenceRulePart (Set ByYearDay) where
 byYearDayP :: Text -> Conform PropertyTypeParseError PropertyTypeFixableError Void ByYearDay
 byYearDayP t =
   case readMaybe (T.unpack t) of
-    Nothing -> unfixableError $ UnReadableByYearDay t
+    Nothing -> unfixableError $ PropertyTypeParseErrorUnReadableByYearDay t
     Just w -> requireInRange "BYYEARDAY" t $ ByYearDay w
 
 byYearDayB :: ByYearDay -> Text
@@ -1335,7 +1335,7 @@ instance IsRecurrenceRulePart (Set ByWeekNo) where
 byWeekNoP :: Text -> Conform PropertyTypeParseError PropertyTypeFixableError Void ByWeekNo
 byWeekNoP t =
   case readMaybe (T.unpack t) of
-    Nothing -> unfixableError $ UnReadableByWeekNo t
+    Nothing -> unfixableError $ PropertyTypeParseErrorUnReadableByWeekNo t
     Just w -> requireInRange "BYWEEKNO" t $ ByWeekNo w
 
 byWeekNoB :: ByWeekNo -> Text
@@ -1360,7 +1360,7 @@ instance IsRecurrenceRulePart (Set ByMonth) where
 
 byMonthP :: Text -> Conform PropertyTypeParseError PropertyTypeFixableError Void ByMonth
 byMonthP t = case readMaybe (T.unpack t) >>= monthNoToMonth of
-  Nothing -> unfixableError $ UnReadableByMonth t
+  Nothing -> unfixableError $ PropertyTypeParseErrorUnReadableByMonth t
   Just w -> pure $ ByMonth w
 
 byMonthB :: ByMonth -> Text
@@ -1405,7 +1405,7 @@ instance IsRecurrenceRulePart (Set BySetPos) where
 bySetPosP :: Text -> Conform PropertyTypeParseError PropertyTypeFixableError Void BySetPos
 bySetPosP t =
   case readMaybe (T.unpack t) of
-    Nothing -> unfixableError $ UnReadableBySetPos t
+    Nothing -> unfixableError $ PropertyTypeParseErrorUnReadableBySetPos t
     Just w -> requireInRange "BYSETPOS" t $ BySetPos w
 
 bySetPosB :: BySetPos -> Text
@@ -1444,18 +1444,18 @@ weekStartB = CI.original . renderDayOfWeek . unWeekStart
 --
 -- Until 'time' has this too'
 data Month
-  = January
-  | February
-  | March
-  | April
-  | May
-  | June
-  | July
-  | August
-  | September
-  | October
-  | November
-  | December
+  = MonthJanuary
+  | MonthFebruary
+  | MonthMarch
+  | MonthApril
+  | MonthMay
+  | MonthJune
+  | MonthJuly
+  | MonthAugust
+  | MonthSeptember
+  | MonthOctober
+  | MonthNovember
+  | MonthDecember
   deriving (Show, Eq, Ord, Enum, Bounded, Generic)
 
 instance Validity Month where
@@ -1465,33 +1465,33 @@ instance NFData Month
 
 monthToMonthNo :: Month -> Int
 monthToMonthNo = \case
-  January -> 1
-  February -> 2
-  March -> 3
-  April -> 4
-  May -> 5
-  June -> 6
-  July -> 7
-  August -> 8
-  September -> 9
-  October -> 10
-  November -> 11
-  December -> 12
+  MonthJanuary -> 1
+  MonthFebruary -> 2
+  MonthMarch -> 3
+  MonthApril -> 4
+  MonthMay -> 5
+  MonthJune -> 6
+  MonthJuly -> 7
+  MonthAugust -> 8
+  MonthSeptember -> 9
+  MonthOctober -> 10
+  MonthNovember -> 11
+  MonthDecember -> 12
 
 monthNoToMonth :: Int -> Maybe Month
 monthNoToMonth = \case
-  1 -> Just January
-  2 -> Just February
-  3 -> Just March
-  4 -> Just April
-  5 -> Just May
-  6 -> Just June
-  7 -> Just July
-  8 -> Just August
-  9 -> Just September
-  10 -> Just October
-  11 -> Just November
-  12 -> Just December
+  1 -> Just MonthJanuary
+  2 -> Just MonthFebruary
+  3 -> Just MonthMarch
+  4 -> Just MonthApril
+  5 -> Just MonthMay
+  6 -> Just MonthJune
+  7 -> Just MonthJuly
+  8 -> Just MonthAugust
+  9 -> Just MonthSeptember
+  10 -> Just MonthOctober
+  11 -> Just MonthNovember
+  12 -> Just MonthDecember
   _ -> Nothing
 
 makeRecurrenceRule :: Frequency -> RecurrenceRule

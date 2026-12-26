@@ -74,7 +74,7 @@ instance IsString URI where
     Just ca -> ca
 
 instance IsPropertyType URI where
-  propertyTypeValueType Proxy = TypeURI
+  propertyTypeValueType Proxy = ValueDataTypeURI
   propertyTypeP clv = do
     -- RFC5545 specifically says in
     -- [Section 3.3.13](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.13):
@@ -104,9 +104,9 @@ instance IsPropertyType URI where
       Just u -> pure u
       Nothing -> do
         case parseURI (unEscapeText t) of
-          Nothing -> unfixableError $ UnparseableURI t
+          Nothing -> unfixableError $ PropertyTypeParseErrorUnparseableURI t
           Just uri -> do
-            emitFixableError $ UrlTextEncoded t
+            emitFixableError $ PropertyTypeFixableErrorUrlTextEncoded t
             pure uri
   propertyTypeB = mkSimpleContentLineValue . renderURI
 

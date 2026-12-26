@@ -40,7 +40,7 @@ spec = do
       (mkSimpleContentLineValue "P15DT5H0M20S")
       ( DurationDate $
           DurDate
-            { durDateSign = Positive,
+            { durDateSign = SignPositive,
               durDateDay = 15,
               durDateHour = 5,
               durDateMinute = 0,
@@ -51,7 +51,7 @@ spec = do
       (mkSimpleContentLineValue "P7W")
       ( DurationWeek $
           DurWeek
-            { durWeekSign = Positive,
+            { durWeekSign = SignPositive,
               durWeekWeek = 7
             }
       )
@@ -72,7 +72,7 @@ spec = do
       (mkSimpleContentLineValue "-PT15M")
       ( DurationTime
           ( DurTime
-              { durTimeSign = Negative,
+              { durTimeSign = SignNegative,
                 durTimeHour = 0,
                 durTimeMinute = 15,
                 durTimeSecond = 0
@@ -83,7 +83,7 @@ spec = do
       (mkSimpleContentLineValue "PT5M")
       ( DurationTime
           ( DurTime
-              { durTimeSign = Positive,
+              { durTimeSign = SignPositive,
                 durTimeHour = 0,
                 durTimeMinute = 5,
                 durTimeSecond = 0
@@ -99,7 +99,7 @@ spec = do
       (mkSimpleContentLineValue "-P2D")
       ( DurationDate
           DurDate
-            { durDateSign = Negative,
+            { durDateSign = SignNegative,
               durDateDay = 2,
               durDateHour = 0,
               durDateMinute = 0,

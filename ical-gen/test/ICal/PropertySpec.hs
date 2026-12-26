@@ -514,7 +514,7 @@ spec = do
 
     it "refuses a percentage that does not fit in the representation" $
       runConformStrict (propertyContentLineP "PERCENT-COMPLETE:300")
-        `shouldBe` (Left (Left (IntegerOutOfRange "PERCENT-COMPLETE" 300)) :: Either (Either PropertyParseError (Notes PropertyFixableError Void)) PercentComplete)
+        `shouldBe` (Left (Left (PropertyParseErrorIntegerOutOfRange "PERCENT-COMPLETE" 300)) :: Either (Either PropertyParseError (Notes PropertyFixableError Void)) PercentComplete)
 
   describe "Priority" $ do
     genValidSpec @Priority
@@ -544,7 +544,7 @@ spec = do
 
     it "refuses a priority that does not fit in the representation" $
       runConformStrict (propertyContentLineP "PRIORITY:300")
-        `shouldBe` (Left (Left (IntegerOutOfRange "PRIORITY" 300)) :: Either (Either PropertyParseError (Notes PropertyFixableError Void)) Priority)
+        `shouldBe` (Left (Left (PropertyParseErrorIntegerOutOfRange "PRIORITY" 300)) :: Either (Either PropertyParseError (Notes PropertyFixableError Void)) Priority)
 
   describe "DateTimeEnd" $ do
     genValidSpec @DateTimeEnd
@@ -591,7 +591,7 @@ spec = do
       "DURATION:PT1H0M0S"
       ( DurationTime
           ( DurTime
-              { durTimeSign = Positive,
+              { durTimeSign = SignPositive,
                 durTimeHour = 1,
                 durTimeMinute = 0,
                 durTimeSecond = 0
@@ -602,7 +602,7 @@ spec = do
       "DURATION:PT15M"
       ( DurationTime
           ( DurTime
-              { durTimeSign = Positive,
+              { durTimeSign = SignPositive,
                 durTimeHour = 0,
                 durTimeMinute = 15,
                 durTimeSecond = 0
@@ -745,7 +745,7 @@ spec = do
                 (UTCTime (fromGregorian 1997 03 08) (timeOfDayToTime (TimeOfDay 16 00 00)))
                 ( DurationTime
                     DurTime
-                      { durTimeSign = Positive,
+                      { durTimeSign = SignPositive,
                         durTimeHour = 8,
                         durTimeMinute = 30,
                         durTimeSecond = 0
@@ -763,7 +763,7 @@ spec = do
                 (UTCTime (fromGregorian 1997 03 08) (timeOfDayToTime (TimeOfDay 16 00 00)))
                 ( DurationTime
                     DurTime
-                      { durTimeSign = Positive,
+                      { durTimeSign = SignPositive,
                         durTimeHour = 3,
                         durTimeMinute = 0,
                         durTimeSecond = 0
@@ -773,7 +773,7 @@ spec = do
                 (UTCTime (fromGregorian 1997 03 08) (timeOfDayToTime (TimeOfDay 20 00 00)))
                 ( DurationTime
                     DurTime
-                      { durTimeSign = Positive,
+                      { durTimeSign = SignPositive,
                         durTimeHour = 1,
                         durTimeMinute = 0,
                         durTimeSecond = 0
@@ -791,7 +791,7 @@ spec = do
                 (UTCTime (fromGregorian 1997 03 08) (timeOfDayToTime (TimeOfDay 16 00 00)))
                 ( DurationTime
                     DurTime
-                      { durTimeSign = Positive,
+                      { durTimeSign = SignPositive,
                         durTimeHour = 3,
                         durTimeMinute = 0,
                         durTimeSecond = 0
@@ -801,7 +801,7 @@ spec = do
                 (UTCTime (fromGregorian 1997 03 08) (timeOfDayToTime (TimeOfDay 20 00 00)))
                 ( DurationTime
                     DurTime
-                      { durTimeSign = Positive,
+                      { durTimeSign = SignPositive,
                         durTimeHour = 1,
                         durTimeMinute = 0,
                         durTimeSecond = 0
@@ -1264,14 +1264,14 @@ spec = do
     --     RDATE;VALUE=PERIOD:19960403T020000Z/19960403T040000Z,
     --      19960404T010000Z/PT3H
     let ex3 =
-          RecurrencePeriods
+          RecurrenceDateTimesPeriods
             ( S.fromList
                 [ PeriodStartEnd (UTCTime (fromGregorian 1996 04 03) (timeOfDayToTime (TimeOfDay 02 00 00))) (UTCTime (fromGregorian 1996 04 03) (timeOfDayToTime (TimeOfDay 04 00 00))),
                   PeriodStartDuration
                     (UTCTime (fromGregorian 1996 04 04) (timeOfDayToTime (TimeOfDay 01 00 00)))
                     ( DurationTime
                         DurTime
-                          { durTimeSign = Positive,
+                          { durTimeSign = SignPositive,
                             durTimeHour = 3,
                             durTimeMinute = 0,
                             durTimeSecond = 0
@@ -1286,7 +1286,7 @@ spec = do
     --     RDATE;VALUE=DATE:19970101,19970120,19970217,19970421,
     --      19970526,19970704,19970901,19971014,19971128,19971129,19971225
     let ex4 =
-          RecurrenceDates $
+          RecurrenceDateTimesDates $
             S.fromList
               [ Date (fromGregorian 1997 1 1),
                 Date (fromGregorian 1997 1 20),
@@ -1361,7 +1361,7 @@ spec = do
           AlarmTriggerRelationshipStart
           ( DurationTime
               ( DurTime
-                  { durTimeSign = Negative,
+                  { durTimeSign = SignNegative,
                     durTimeHour = 0,
                     durTimeMinute = 15,
                     durTimeSecond = 0
@@ -1375,7 +1375,7 @@ spec = do
           AlarmTriggerRelationshipEnd
           ( DurationTime
               ( DurTime
-                  { durTimeSign = Positive,
+                  { durTimeSign = SignPositive,
                     durTimeHour = 0,
                     durTimeMinute = 5,
                     durTimeSecond = 0
@@ -1410,7 +1410,7 @@ spec = do
 
     it "refuses a sequence number that does not fit in the representation" $
       runConformStrict (propertyContentLineP "SEQUENCE:70000")
-        `shouldBe` (Left (Left (IntegerOutOfRange "SEQUENCE" 70000)) :: Either (Either PropertyParseError (Notes PropertyFixableError Void)) SequenceNumber)
+        `shouldBe` (Left (Left (PropertyParseErrorIntegerOutOfRange "SEQUENCE" 70000)) :: Either (Either PropertyParseError (Notes PropertyFixableError Void)) SequenceNumber)
 
   describe "RequestStatus" $ do
     genValidSpec @RequestStatus

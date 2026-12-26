@@ -215,7 +215,7 @@ instance Validity DateTime where
 instance NFData DateTime
 
 instance IsPropertyType DateTime where
-  propertyTypeValueType Proxy = TypeDateTime
+  propertyTypeValueType Proxy = ValueDataTypeDateTime
   propertyTypeP = dateTimeP
   propertyTypeB = dateTimeB
 
@@ -240,7 +240,7 @@ dateTimeP clv@ContentLineValue {..} = do
         `altConform` (DateTimeFloating <$> dateTimeFloatingP clv)
     Just conformTzid ->
       DateTimeZoned
-        <$> conformMapAll ParameterParseError ParameterParseFixableError id conformTzid
+        <$> conformMapAll PropertyTypeParseErrorParameter PropertyTypeFixableErrorParameter id conformTzid
         <*> parseTimeStr dateTimeZonedFormatStr s
 
 dateTimeFloatingP :: ContentLineValue -> Conform PropertyTypeParseError void Void Time.LocalTime

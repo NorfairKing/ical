@@ -206,7 +206,7 @@ recurrenceRuleDateTimeOccurrences limit lt RecurrenceRule {..} = case recurrence
   -- @
   --
   -- So we 'filterEvery' on the 'byDay's for every frequency except 'MONTHLY' and 'YEARLY'.
-  Daily -> do
+  FrequencyDaily -> do
     every <- filterEvery recurrenceRuleByDay
     pure $
       dailyDateTimeRecurrence
@@ -220,7 +220,7 @@ recurrenceRuleDateTimeOccurrences limit lt RecurrenceRule {..} = case recurrence
         recurrenceRuleByMinute
         recurrenceRuleBySecond
         recurrenceRuleBySetPos
-  Weekly -> do
+  FrequencyWeekly -> do
     every <- filterEvery recurrenceRuleByDay
     pure $
       weeklyDateTimeRecurrence
@@ -234,7 +234,7 @@ recurrenceRuleDateTimeOccurrences limit lt RecurrenceRule {..} = case recurrence
         recurrenceRuleByMinute
         recurrenceRuleBySecond
         recurrenceRuleBySetPos
-  Monthly ->
+  FrequencyMonthly ->
     pure $
       monthlyDateTimeRecurrence
         limit
@@ -247,7 +247,7 @@ recurrenceRuleDateTimeOccurrences limit lt RecurrenceRule {..} = case recurrence
         recurrenceRuleByMinute
         recurrenceRuleBySecond
         recurrenceRuleBySetPos
-  Yearly ->
+  FrequencyYearly ->
     pure $
       yearlyDateTimeRecurrence
         limit
@@ -263,7 +263,7 @@ recurrenceRuleDateTimeOccurrences limit lt RecurrenceRule {..} = case recurrence
         recurrenceRuleByMinute
         recurrenceRuleBySecond
         recurrenceRuleBySetPos
-  Hourly -> do
+  FrequencyHourly -> do
     every <- filterEvery recurrenceRuleByDay
     pure $
       hourlyDateTimeRecurrence
@@ -278,7 +278,7 @@ recurrenceRuleDateTimeOccurrences limit lt RecurrenceRule {..} = case recurrence
         recurrenceRuleByMinute
         recurrenceRuleBySecond
         recurrenceRuleBySetPos
-  Minutely -> do
+  FrequencyMinutely -> do
     every <- filterEvery recurrenceRuleByDay
     pure $
       minutelyDateTimeRecurrence
@@ -293,7 +293,7 @@ recurrenceRuleDateTimeOccurrences limit lt RecurrenceRule {..} = case recurrence
         recurrenceRuleByMinute
         recurrenceRuleBySecond
         recurrenceRuleBySetPos
-  Secondly -> do
+  FrequencySecondly -> do
     every <- filterEvery recurrenceRuleByDay
     pure $
       secondlyDateTimeRecurrence
@@ -336,9 +336,9 @@ filterEvery =
   fmap S.fromList
     . mapM
       ( \case
-          Every d -> pure d
-          bd@(Specific _ d) -> do
-            emitFixableErrorR $ RecurrenceByDayNumeric bd
+          ByDayEvery d -> pure d
+          bd@(ByDaySpecific _ d) -> do
+            emitFixableErrorR $ RecurrenceFixableErrorByDayNumeric bd
             pure d
       )
     . S.toList

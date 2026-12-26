@@ -93,7 +93,7 @@ instance Validity Binary
 instance NFData Binary
 
 instance IsPropertyType Binary where
-  propertyTypeValueType Proxy = TypeBinary
+  propertyTypeValueType Proxy = ValueDataTypeBinary
   propertyTypeP = binaryP
   propertyTypeB = binaryB
 
@@ -119,15 +119,15 @@ binaryP ::
   Conform PropertyTypeParseError PropertyTypeFixableError Void Binary
 binaryP ContentLineValue {..} = do
   mEncoding <-
-    conformMapAll ParameterParseError ParameterParseFixableError id $
+    conformMapAll PropertyTypeParseErrorParameter PropertyTypeFixableErrorParameter id $
       optionalParam contentLineValueParams
   case mEncoding of
     -- A missing or 8BIT encoding could be a fixable error that reads the value
     -- as BASE64 or as its octets instead, which it is not yet.
-    Nothing -> unfixableError $ UnparseableBinary contentLineValueRaw "No ENCODING=BASE64 found for BINARY value"
-    Just Encoding8Bit -> unfixableError $ UnparseableBinary contentLineValueRaw "ENCODING=8BIT found for BINARY value instead of ENCODING=BASE64"
+    Nothing -> unfixableError $ PropertyTypeParseErrorUnparseableBinary contentLineValueRaw "No ENCODING=BASE64 found for BINARY value"
+    Just Encoding8Bit -> unfixableError $ PropertyTypeParseErrorUnparseableBinary contentLineValueRaw "ENCODING=8BIT found for BINARY value instead of ENCODING=BASE64"
     Just EncodingBase64 -> case parseBinary contentLineValueRaw of
-      Left err -> unfixableError $ UnparseableBinary contentLineValueRaw (renderBase64Error err)
+      Left err -> unfixableError $ PropertyTypeParseErrorUnparseableBinary contentLineValueRaw (renderBase64Error err)
       Right b -> pure b
 
 binaryB :: Binary -> ContentLineValue

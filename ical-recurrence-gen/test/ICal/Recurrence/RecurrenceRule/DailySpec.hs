@@ -21,11 +21,11 @@ spec = do
     specify "it works for this complex example" $
       let limit = d 2024 01 01
           rule =
-            (makeRecurrenceRule Daily)
+            (makeRecurrenceRule FrequencyDaily)
               { recurrenceRuleInterval = Interval 3,
                 recurrenceRuleUntilCount = Just $ Right $ Count 10,
                 recurrenceRuleByMonthDay = [ByMonthDay 10, ByMonthDay 20, ByMonthDay 30],
-                recurrenceRuleByMonth = [ByMonth September, ByMonth October]
+                recurrenceRuleByMonth = [ByMonth MonthSeptember, ByMonth MonthOctober]
               }
           tod = t 04 30 00
           start = LocalTime (d 2020 09 10) tod
@@ -44,7 +44,7 @@ spec = do
       --  An limit in the future because it won't be reached anyway
       let limit = d 2024 01 01
           rule =
-            (makeRecurrenceRule Daily)
+            (makeRecurrenceRule FrequencyDaily)
               { recurrenceRuleInterval = Interval 1,
                 recurrenceRuleUntilCount = Just $ Right $ Count 3,
                 recurrenceRuleBySetPos = [BySetPos (-1)],
@@ -67,7 +67,7 @@ spec = do
       --  An limit in the future because it won't be reached anyway
       let limit = d 2024 01 01
           rule =
-            (makeRecurrenceRule Daily)
+            (makeRecurrenceRule FrequencyDaily)
               { recurrenceRuleInterval = Interval 1,
                 recurrenceRuleUntilCount = Just $ Right $ Count 4,
                 recurrenceRuleBySetPos = [BySetPos (-1), BySetPos (-2)],
@@ -88,7 +88,7 @@ spec = do
     specify "It works for this meeting that occurs every day for a long time" $
       forAllValid $ \tod -> do
         let limit = d 2030 01 01
-        let rule = makeRecurrenceRule Daily
+        let rule = makeRecurrenceRule FrequencyDaily
         let start = LocalTime (d 2020 08 07) tod
         set <- shouldRecur (recurRecurrenceRuleLocalTimes limit start rule)
         let intersection = S.filter ((>= d 2029 12 30) . localDay) set
@@ -115,12 +115,12 @@ spec = do
     describe "ByMonth" $ do
       specify "Every three days in September" $
         forAllValid $ \tod ->
-          dailyDateTimeNextOccurrence limit (LocalTime (d 2020 08 06) tod) (Interval 3) [ByMonth September] [] [] [] [] [] []
+          dailyDateTimeNextOccurrence limit (LocalTime (d 2020 08 06) tod) (Interval 3) [ByMonth MonthSeptember] [] [] [] [] [] []
             `shouldBe` Just
               (LocalTime (d 2020 09 02) tod)
       specify "Every four days in August" $
         forAllValid $ \tod ->
-          dailyDateTimeNextOccurrence limit (LocalTime (d 2020 08 06) tod) (Interval 4) [ByMonth August] [] [] [] [] [] []
+          dailyDateTimeNextOccurrence limit (LocalTime (d 2020 08 06) tod) (Interval 4) [ByMonth MonthAugust] [] [] [] [] [] []
             `shouldBe` Just (LocalTime (d 2020 08 10) tod)
     describe "ByMonthDay" $ do
       specify "Every tenth day of the month" $
@@ -129,19 +129,19 @@ spec = do
             `shouldBe` Just (LocalTime (d 2020 09 10) tod)
       specify "Every tenth of September" $
         forAllValid $ \tod ->
-          dailyDateTimeNextOccurrence limit (LocalTime (d 2019 09 10) tod) (Interval 1) [ByMonth September] [ByMonthDay 10] [] [] [] [] []
+          dailyDateTimeNextOccurrence limit (LocalTime (d 2019 09 10) tod) (Interval 1) [ByMonth MonthSeptember] [ByMonthDay 10] [] [] [] [] []
             `shouldBe` Just (LocalTime (d 2020 09 10) tod)
       specify "Every last day of February in a non-leap year" $
         forAllValid $ \tod ->
-          dailyDateTimeNextOccurrence limit (LocalTime (d 2018 02 28) tod) (Interval 1) [ByMonth February] [ByMonthDay (-1)] [] [] [] [] []
+          dailyDateTimeNextOccurrence limit (LocalTime (d 2018 02 28) tod) (Interval 1) [ByMonth MonthFebruary] [ByMonthDay (-1)] [] [] [] [] []
             `shouldBe` Just (LocalTime (d 2019 02 28) tod)
       specify "Every last day of February in a leap year" $
         forAllValid $ \tod ->
-          dailyDateTimeNextOccurrence limit (LocalTime (d 2019 02 28) tod) (Interval 1) [ByMonth February] [ByMonthDay (-1)] [] [] [] [] []
+          dailyDateTimeNextOccurrence limit (LocalTime (d 2019 02 28) tod) (Interval 1) [ByMonth MonthFebruary] [ByMonthDay (-1)] [] [] [] [] []
             `shouldBe` Just (LocalTime (d 2020 02 29) tod)
       specify "Every second-to-last day of September" $
         forAllValid $ \tod ->
-          dailyDateTimeNextOccurrence limit (LocalTime (d 2019 09 33) tod) (Interval 1) [ByMonth September] [ByMonthDay (-1)] [] [] [] [] []
+          dailyDateTimeNextOccurrence limit (LocalTime (d 2019 09 33) tod) (Interval 1) [ByMonth MonthSeptember] [ByMonthDay (-1)] [] [] [] [] []
             `shouldBe` Just (LocalTime (d 2020 09 33) tod)
     describe "ByDay" $ do
       specify "Every tuesday" $
@@ -150,7 +150,7 @@ spec = do
             `shouldBe` Just (LocalTime (d 2020 08 11) tod)
       specify "Every tuesday in September" $
         forAllValid $ \tod ->
-          dailyDateTimeNextOccurrence limit (LocalTime (d 2020 08 04) tod) (Interval 1) [ByMonth September] [] [Tuesday] [] [] [] []
+          dailyDateTimeNextOccurrence limit (LocalTime (d 2020 08 04) tod) (Interval 1) [ByMonth MonthSeptember] [] [Tuesday] [] [] [] []
             `shouldBe` Just (LocalTime (d 2020 09 01) tod)
     describe "ByHour" $ do
       specify "16h every other day" $
@@ -172,11 +172,11 @@ spec = do
       forAllValid $ \tod ->
         let limit = d 2024 01 01
             rule =
-              (makeRecurrenceRule Daily)
+              (makeRecurrenceRule FrequencyDaily)
                 { recurrenceRuleInterval = Interval 3,
                   recurrenceRuleUntilCount = Just $ Right $ Count 10,
                   recurrenceRuleByMonthDay = [ByMonthDay 10, ByMonthDay 20, ByMonthDay 30],
-                  recurrenceRuleByMonth = [ByMonth September, ByMonth October]
+                  recurrenceRuleByMonth = [ByMonth MonthSeptember, ByMonth MonthOctober]
                 }
             start = LocalTime (d 2020 09 10) tod
          in --  This limit will be reached and cut of 2 recurrences
@@ -195,7 +195,7 @@ spec = do
         --  An limit in the future because it won't be reached anyway
         let limit = d 2024 01 01
             rule =
-              (makeRecurrenceRule Daily)
+              (makeRecurrenceRule FrequencyDaily)
                 { recurrenceRuleInterval = Interval 1,
                   recurrenceRuleUntilCount = Just $ Right $ Count 3,
                   recurrenceRuleBySetPos = [BySetPos (-1)]
@@ -220,31 +220,31 @@ spec = do
           `shouldBe` Just (d 2020 08 08)
     describe "ByMonth" $ do
       specify "Every three days in September" $
-        dailyDateNextOccurrence limit (d 2020 08 06) (Interval 3) [ByMonth September] [] []
+        dailyDateNextOccurrence limit (d 2020 08 06) (Interval 3) [ByMonth MonthSeptember] [] []
           `shouldBe` Just (d 2020 09 02)
       specify "Every four days in August" $
-        dailyDateNextOccurrence limit (d 2020 08 06) (Interval 4) [ByMonth August] [] []
+        dailyDateNextOccurrence limit (d 2020 08 06) (Interval 4) [ByMonth MonthAugust] [] []
           `shouldBe` Just (d 2020 08 10)
     describe "ByMonthDay" $ do
       specify "Every tenth day of the month" $
         dailyDateNextOccurrence limit (d 2020 08 10) (Interval 1) [] [ByMonthDay 10] []
           `shouldBe` Just (d 2020 09 10)
       specify "Every tenth of September" $
-        dailyDateNextOccurrence limit (d 2019 09 10) (Interval 1) [ByMonth September] [ByMonthDay 10] []
+        dailyDateNextOccurrence limit (d 2019 09 10) (Interval 1) [ByMonth MonthSeptember] [ByMonthDay 10] []
           `shouldBe` Just (d 2020 09 10)
       specify "Every last day of February in a non-leap year" $
-        dailyDateNextOccurrence limit (d 2018 02 28) (Interval 1) [ByMonth February] [ByMonthDay (-1)] []
+        dailyDateNextOccurrence limit (d 2018 02 28) (Interval 1) [ByMonth MonthFebruary] [ByMonthDay (-1)] []
           `shouldBe` Just (d 2019 02 28)
       specify "Every last day of February in a leap year" $
-        dailyDateNextOccurrence limit (d 2019 02 28) (Interval 1) [ByMonth February] [ByMonthDay (-1)] []
+        dailyDateNextOccurrence limit (d 2019 02 28) (Interval 1) [ByMonth MonthFebruary] [ByMonthDay (-1)] []
           `shouldBe` Just (d 2020 02 29)
       specify "Every second-to-last day of September" $
-        dailyDateNextOccurrence limit (d 2019 09 33) (Interval 1) [ByMonth September] [ByMonthDay (-1)] []
+        dailyDateNextOccurrence limit (d 2019 09 33) (Interval 1) [ByMonth MonthSeptember] [ByMonthDay (-1)] []
           `shouldBe` Just (d 2020 09 33)
     describe "ByDay" $ do
       specify "Every tuesday" $
         dailyDateNextOccurrence limit (d 2020 08 04) (Interval 1) [] [] [Tuesday]
           `shouldBe` Just (d 2020 08 11)
       specify "Every tuesday in September" $
-        dailyDateNextOccurrence limit (d 2020 08 04) (Interval 1) [ByMonth September] [] [Tuesday]
+        dailyDateNextOccurrence limit (d 2020 08 04) (Interval 1) [ByMonth MonthSeptember] [] [Tuesday]
           `shouldBe` Just (d 2020 09 01)

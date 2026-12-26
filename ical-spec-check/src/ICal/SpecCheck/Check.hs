@@ -94,8 +94,8 @@ quoteMatches rfcs errata haystacks quote =
 
 sourceRfc :: SourceId -> RfcName
 sourceRfc = \case
-  SourceRfc r -> r
-  SourceErratum r _ -> r
+  SourceIdRfc r -> r
+  SourceIdErratum r _ -> r
 
 -- | The RFC words that a match covers.
 --
@@ -188,9 +188,9 @@ data UnquotedSection = UnquotedSection
 
 data UnquotedKind
   = -- | There is no code to put a quote of the section next to
-    NeedsNoQuote
+    UnquotedKindNeedsNoQuote
   | -- | The code that the section is about does not exist yet
-    Postponed
+    UnquotedKindPostponed
   deriving (Show, Eq)
 
 -- | A line of the unquoted sections file that is not of its form.
@@ -225,7 +225,7 @@ parseUnquotedSections contents =
   let parseLine :: (Int, Text) -> Either UnquotedSectionsError (Maybe UnquotedSection)
       parseLine (lineNumber, line) =
         let stripped = T.strip line
-            (kind, content) = maybe (NeedsNoQuote, stripped) (\rest -> (Postponed, T.strip rest)) (T.stripPrefix "later " stripped)
+            (kind, content) = maybe (UnquotedKindNeedsNoQuote, stripped) (\rest -> (UnquotedKindPostponed, T.strip rest)) (T.stripPrefix "later " stripped)
             (rfcAndSection, afterColon) = T.breakOn ":" content
             (rfc, section) = T.breakOn " " rfcAndSection
             reason = T.strip (T.drop 1 afterColon)
@@ -269,7 +269,7 @@ uncoveredText unquoted covered rfc =
       uncoveredWords =
         V.filter
           ( \(i, w) ->
-              rfcWordKind w == BodyWord
+              rfcWordKind w == WordKindBody
                 && not (IS.member i covered)
                 && not (isBoilerplate (rfcWordSection w))
                 && not (isUnquoted (rfcWordSection w))
@@ -303,11 +303,11 @@ hintFits :: Map RfcName Rfc -> Map ErratumId Erratum -> Hint -> Haystack -> Matc
 hintFits rfcs errata hint haystack match =
   let section = matchSection rfcs haystack match
    in case (hint, haystackSource haystack) of
-        (HintSection rfc s, SourceRfc r) -> r == rfc && section == Just s
-        (HintSection rfc s, SourceErratum r eid) ->
+        (HintSection rfc s, SourceIdRfc r) -> r == rfc && section == Just s
+        (HintSection rfc s, SourceIdErratum r eid) ->
           r == rfc && fmap erratumSection (M.lookup eid errata) == Just s
-        (HintErratum eid, SourceErratum _ e) -> e == eid
-        (HintErratum eid, SourceRfc r) -> case M.lookup eid errata of
+        (HintErratum eid, SourceIdErratum _ e) -> e == eid
+        (HintErratum eid, SourceIdRfc r) -> case M.lookup eid errata of
           Nothing -> False
           Just erratum ->
             erratumRfc erratum == r
@@ -330,20 +330,20 @@ commonSection (SectionId a) (SectionId b) =
 
 -- | Whether a quote says where it comes from, correctly.
 data Attribution
-  = Attributed
+  = AttributionAttributed
   | -- | There is no link to a section or erratum above the quote, which
     -- comes from here
-    Unattributed !(NonEmpty (SourceId, Maybe SectionId))
+    AttributionUnattributed !(NonEmpty (SourceId, Maybe SectionId))
   | -- | The quote is not where the link above it points, but here
-    Misattributed !Hint !(NonEmpty (SourceId, Maybe SectionId))
+    AttributionMisattributed !Hint !(NonEmpty (SourceId, Maybe SectionId))
   deriving (Show)
 
 quoteAttribution :: Map RfcName Rfc -> Map ErratumId Erratum -> Quote -> NonEmpty (Haystack, Match) -> Attribution
 quoteAttribution rfcs errata quote matches =
   let places = fmap (\(h, m) -> (matchSource m, matchSection rfcs h m)) matches
    in case quoteHint quote of
-        Nothing -> Unattributed places
+        Nothing -> AttributionUnattributed places
         Just hint ->
           if any (uncurry (hintFits rfcs errata hint)) matches
-            then Attributed
-            else Misattributed hint places
+            then AttributionAttributed
+            else AttributionMisattributed hint places

@@ -148,7 +148,7 @@ recurGroup limit group = do
   -- the RECURRENCE-ID do not say which of them the overrides are overriding.
   -- The spec does not define this case, and dropping one would discard what
   -- the calendar said, so both series are expanded.
-  when (length series > 1) $ emitFixableErrorR $ RecurrenceMultipleSeries uid
+  when (length series > 1) $ emitFixableErrorR $ RecurrenceFixableErrorMultipleSeries uid
   seriesOccurrences <- S.unions <$> mapM (expandRecurring limit) series
   overriding <- winningOverrides uid (NE.toList group)
   let seriesStarts = S.fromList $ mapMaybe occurrenceStart $ S.toList seriesOccurrences
@@ -159,7 +159,7 @@ recurGroup limit group = do
   forM_ (M.keys overriding) $ \start ->
     unless (start `S.member` seriesStarts) $
       emitFixableErrorR $
-        RecurrenceIdentifierUnmatched uid start
+        RecurrenceFixableErrorIdentifierUnmatched uid start
   let notOverridden =
         S.filter (maybe True (not . (`M.member` overriding)) . occurrenceStart) seriesOccurrences
   let thisAndFuture =
@@ -269,7 +269,7 @@ shiftDateTimeStart named overrideStart start = case (named, overrideStart, start
   (DateTimeStartDateTime namedDateTime, DateTimeStartDateTime overrideDateTime, DateTimeStartDateTime startDateTime) -> do
     exactDuration <- dateTimeExactDuration namedDateTime overrideDateTime
     DateTimeStartDateTime <$> addExactDuration exactDuration startDateTime
-  _ -> unfixableErrorR $ ThisAndFutureMismatch named overrideStart start
+  _ -> unfixableErrorR $ RecurrenceErrorThisAndFutureMismatch named overrideStart start
 
 -- | The component that overrides each instance that has one
 --
@@ -313,7 +313,7 @@ winningOverrides uid components =
                       && recurringSequenceNumber recurring == recurringSequenceNumber winner
                 )
                 these
-        unless (null tied) $ emitFixableErrorR $ RecurrenceIdentifierDuplicate uid start
+        unless (null tied) $ emitFixableErrorR $ RecurrenceFixableErrorIdentifierDuplicate uid start
         pure winner
 
 -- | The effective range of a RECURRENCE-ID, if it has one
@@ -561,7 +561,7 @@ recurRecurrenceRules component limit start mEndOrDuration recurrenceRules = do
       --
       -- However, we choose to define it as the union of the
       -- reccurence sets defined by the recurrence rules.
-      emitFixableErrorR $ RecurrenceMultipleRecurrenceRules recurrenceRules
+      emitFixableErrorR $ RecurrenceFixableErrorMultipleRecurrenceRules recurrenceRules
       S.unions <$> mapM (recurRecurrenceRule component limit start mEndOrDuration) l
 
 recurRecurrenceRule ::
@@ -752,7 +752,7 @@ recurRecurrenceDateTimes component dateTimeStart endOrDuration recurrenceDateTim
                   occurrenceEnd = resolvedEndOrDuration
                 }
        in \case
-            RecurrenceDates dates ->
+            RecurrenceDateTimesDates dates ->
               mapM
                 (withNewStart . DateTimeStartDate)
                 (S.toList dates)
@@ -760,7 +760,7 @@ recurRecurrenceDateTimes component dateTimeStart endOrDuration recurrenceDateTim
               mapM
                 (withNewStart . DateTimeStartDateTime)
                 (S.toList (DateTimes.toSet dateTimes))
-            RecurrencePeriods periods ->
+            RecurrenceDateTimesPeriods periods ->
               pure $
                 map
                   ( \case
@@ -878,7 +878,7 @@ removeExceptionInstants exceptionSet occurrences
 exceptionInstants :: ExceptionDateTimes -> R [Timestamp]
 exceptionInstants = \case
   ExceptionDateTimes dateTimes -> catMaybes <$> mapM tryResolveDateTime (S.toList (DateTimes.toSet dateTimes))
-  ExceptionDates dates -> pure $ map resolveDate $ S.toList dates
+  ExceptionDateTimesDates dates -> pure $ map resolveDate $ S.toList dates
 
 -- | Resolve a 'DateTimeStart' to an instant if the time zone it names is known
 --
@@ -910,9 +910,9 @@ removeExceptionDatetimes exceptions = S.filter $ \occurrence ->
     Just start -> case start of
       DateTimeStartDateTime dateTime -> case exceptions of
         ExceptionDateTimes dateTimes -> not $ dateTime `S.member` DateTimes.toSet dateTimes
-        ExceptionDates _ -> True
+        ExceptionDateTimesDates _ -> True
       DateTimeStartDate date -> case exceptions of
-        ExceptionDates dates -> not $ date `S.member` dates
+        ExceptionDateTimesDates dates -> not $ date `S.member` dates
         ExceptionDateTimes _ -> True
 
 resolveEndOrDurationDate ::
@@ -1002,9 +1002,9 @@ computeNewEnd originalStart end newStart =
     -- value type of "DTSTART" property.
     -- @
     (DateTimeStartDate _, RecurrenceEndDateTime _) ->
-      unfixableErrorR $ StartEndMismatch originalStart end
+      unfixableErrorR $ RecurrenceErrorStartEndMismatch originalStart end
     (DateTimeStartDateTime _, RecurrenceEndDate _) ->
-      unfixableErrorR $ StartEndMismatch originalStart end
+      unfixableErrorR $ RecurrenceErrorStartEndMismatch originalStart end
 
 -- | The number of days from one date to another
 --
@@ -1025,7 +1025,7 @@ dateTimeExactDuration start end = case (start, end) of
     u1 <- resolveLocalTimeR tzid1 lt1
     u2 <- resolveLocalTimeR tzid2 lt2
     dateTimeExactDuration (DateTimeUTC u1) (DateTimeUTC u2)
-  _ -> unfixableErrorR $ ExactDurationMismatch start end
+  _ -> unfixableErrorR $ RecurrenceErrorExactDurationMismatch start end
 
 addExactDuration :: Time.NominalDiffTime -> DateTime -> R DateTime
 addExactDuration ndt = \case
@@ -1114,14 +1114,14 @@ resolveLocalTime :: TimeZone -> Time.LocalTime -> Resolv Time.UTCTime
 resolveLocalTime zone localTime = do
   mUtcTime <- tryToResolveLocalTime zone localTime
   case mUtcTime of
-    Nothing -> unfixableError $ FailedToResolveLocalTime zone localTime
+    Nothing -> unfixableError $ RecurrenceErrorFailedToResolveLocalTime zone localTime
     Just ut -> pure ut
 
 resolveLocalTime' :: ResolutionCtx -> Time.LocalTime -> Resolv Time.UTCTime
 resolveLocalTime' offsetMap localTime = do
   let mUtcTime = tryToResolveLocalTime' offsetMap localTime
   case mUtcTime of
-    Nothing -> unfixableError $ FailedToResolveLocalTimeCached offsetMap localTime
+    Nothing -> unfixableError $ RecurrenceErrorFailedToResolveLocalTimeCached offsetMap localTime
     Just ut -> pure ut
 
 tryToResolveLocalTime :: TimeZone -> Time.LocalTime -> Resolv (Maybe Time.UTCTime)
@@ -1164,14 +1164,14 @@ unresolveUTCTime :: TimeZone -> Time.UTCTime -> Resolv Time.LocalTime
 unresolveUTCTime zone utcTime = do
   mUtcTime <- tryToUnresolveUTCTime zone utcTime
   case mUtcTime of
-    Nothing -> unfixableError $ FailedToUnresolveUTCTime zone utcTime
+    Nothing -> unfixableError $ RecurrenceErrorFailedToUnresolveUTCTime zone utcTime
     Just lt -> pure lt
 
 unresolveUTCTime' :: UnresolutionCtx -> Time.UTCTime -> Resolv Time.LocalTime
 unresolveUTCTime' offsetMap utcTime = do
   let mUtcTime = tryToUnresolveUTCTime' offsetMap utcTime
   case mUtcTime of
-    Nothing -> unfixableError $ FailedToUnresolveUTCTimeCached offsetMap utcTime
+    Nothing -> unfixableError $ RecurrenceErrorFailedToUnresolveUTCTimeCached offsetMap utcTime
     Just lt -> pure lt
 
 tryToUnresolveUTCTime :: TimeZone -> Time.UTCTime -> Resolv (Maybe Time.LocalTime)
@@ -1227,7 +1227,7 @@ requireTimeZoneCtx ::
 requireTimeZoneCtx tzid = do
   ctxMap <- ask
   case M.lookup tzid ctxMap of
-    Nothing -> unfixableErrorR $ TimeZoneNotFound tzid
+    Nothing -> unfixableErrorR $ RecurrenceErrorTimeZoneNotFound tzid
     Just tup -> pure tup
 
 -- | Compute a map of the timezone utc offset transitions.
@@ -1239,8 +1239,8 @@ timeZoneRuleOccurrences limit zone = do
   let observances = S.toList (timeZoneObservances zone)
   maps <- forM observances $ \tzo -> do
     let o@Observance {..} = case tzo of
-          StandardObservance (Standard s) -> s
-          DaylightObservance (Daylight d) -> d
+          TimeZoneObservanceStandard (Standard s) -> s
+          TimeZoneObservanceDaylight (Daylight d) -> d
     -- We MUST use runRWithoutZones here, otherwise resolving timezones might
     -- use timezone resolution recursively.
     occurrences <- runRWithoutZones $ observanceOccurrences limit o

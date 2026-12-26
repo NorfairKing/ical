@@ -46,25 +46,25 @@ import ICal.PropertyType
 import Text.Read
 
 data PropertyParseError
-  = PropertyTypeParseError !PropertyTypeParseError
-  | MismatchedPropertyName
+  = PropertyParseErrorPropertyType !PropertyTypeParseError
+  | PropertyParseErrorMismatchedPropertyName
       -- Expected
       !ContentLineName
       -- Actual
       !ContentLineName
-  | UnknownCalendarScale !Text
-  | UnReadableGeographicPosition !Text
-  | UnknownStatus !Text
-  | UnknownTransparency !Text
-  | ValueMismatch !ContentLineName !(Maybe ValueDataType) !(Maybe ValueDataType) ![ValueDataType]
-  | UnReadableStatusCode !Text
-  | IntegerOutOfRange !ContentLineName !Int32
+  | PropertyParseErrorUnknownCalendarScale !Text
+  | PropertyParseErrorUnReadableGeographicPosition !Text
+  | PropertyParseErrorUnknownStatus !Text
+  | PropertyParseErrorUnknownTransparency !Text
+  | PropertyParseErrorValueMismatch !ContentLineName !(Maybe ValueDataType) !(Maybe ValueDataType) ![ValueDataType]
+  | PropertyParseErrorUnReadableStatusCode !Text
+  | PropertyParseErrorIntegerOutOfRange !ContentLineName !Int32
   deriving (Show, Eq, Ord)
 
 instance Exception PropertyParseError where
   displayException = \case
-    PropertyTypeParseError ptpe -> displayException ptpe
-    MismatchedPropertyName expected actual ->
+    PropertyParseErrorPropertyType ptpe -> displayException ptpe
+    PropertyParseErrorMismatchedPropertyName expected actual ->
       unwords
         [ "Expected content line with name",
           show @ContentLineName expected,
@@ -72,13 +72,13 @@ instance Exception PropertyParseError where
           show @ContentLineName actual,
           "instead."
         ]
-    UnknownCalendarScale t -> unwords ["Unknown Calendar Scale:", show @Text t]
-    UnReadableGeographicPosition t -> unwords ["Unreadable Geographic position:", show @Text t]
-    UnknownStatus t -> unwords ["Unknown Status:", show @Text t]
-    UnknownTransparency t -> unwords ["Unknown Transparency:", show @Text t]
-    UnReadableStatusCode t -> unwords ["Unreadable status code:", show @Text t]
-    IntegerOutOfRange name i -> unwords ["Integer out of range for", show @ContentLineName name, "property:", show @Int32 i]
-    ValueMismatch name actualType mDefaultType otherTypes ->
+    PropertyParseErrorUnknownCalendarScale t -> unwords ["Unknown Calendar Scale:", show @Text t]
+    PropertyParseErrorUnReadableGeographicPosition t -> unwords ["Unreadable Geographic position:", show @Text t]
+    PropertyParseErrorUnknownStatus t -> unwords ["Unknown Status:", show @Text t]
+    PropertyParseErrorUnknownTransparency t -> unwords ["Unknown Transparency:", show @Text t]
+    PropertyParseErrorUnReadableStatusCode t -> unwords ["Unreadable status code:", show @Text t]
+    PropertyParseErrorIntegerOutOfRange name i -> unwords ["Integer out of range for", show @ContentLineName name, "property:", show @Int32 i]
+    PropertyParseErrorValueMismatch name actualType mDefaultType otherTypes ->
       unlines
         [ unwords ["Mismatched value type for:", show @ContentLineName name],
           unwords ["Actual:", show @(Maybe ValueDataType) actualType],
@@ -87,12 +87,12 @@ instance Exception PropertyParseError where
         ]
 
 data PropertyFixableError
-  = PropertyTypeFixableError !PropertyTypeFixableError
+  = PropertyFixableErrorPropertyType !PropertyTypeFixableError
   deriving (Show, Eq, Ord)
 
 instance Exception PropertyFixableError where
   displayException = \case
-    PropertyTypeFixableError ptfe -> displayException ptfe
+    PropertyFixableErrorPropertyType ptfe -> displayException ptfe
 
 -- | Calendar Properties
 --
@@ -137,7 +137,7 @@ propertyContentLineP ContentLine {..} =
   let name = propertyName (Proxy :: Proxy property)
    in if contentLineName == name
         then propertyP contentLineValue
-        else unfixableError $ MismatchedPropertyName name contentLineName
+        else unfixableError $ PropertyParseErrorMismatchedPropertyName name contentLineName
 
 propertyContentLineB :: forall property. (IsProperty property) => property -> ContentLine
 propertyContentLineB = ContentLine (propertyName (Proxy :: Proxy property)) . propertyB
@@ -148,7 +148,7 @@ viaPropertyTypeP ::
   (propertyType -> Conform PropertyParseError PropertyFixableError Void property) ->
   (ContentLineValue -> Conform PropertyParseError PropertyFixableError Void property)
 viaPropertyTypeP func clv = do
-  propertyType <- conformMapAll PropertyTypeParseError PropertyTypeFixableError id $ typedPropertyTypeP clv
+  propertyType <- conformMapAll PropertyParseErrorPropertyType PropertyFixableErrorPropertyType id $ typedPropertyTypeP clv
   func propertyType
 
 -- | Parse an INTEGER property into a representation that holds fewer values
@@ -162,7 +162,7 @@ narrowIntegerPropertyP ::
   (narrow -> property) ->
   (ContentLineValue -> Conform PropertyParseError PropertyFixableError Void property)
 narrowIntegerPropertyP name func = viaPropertyTypeP $ \i -> case toIntegralSized (i :: Int32) of
-  Nothing -> unfixableError $ IntegerOutOfRange name i
+  Nothing -> unfixableError $ PropertyParseErrorIntegerOutOfRange name i
   Just n -> pure (func n)
 
 wrapPropertyTypeP ::
@@ -177,7 +177,7 @@ viaPropertyTypeListP ::
   ([propertyType] -> Conform PropertyParseError PropertyFixableError Void property) ->
   (ContentLineValue -> Conform PropertyParseError PropertyFixableError Void property)
 viaPropertyTypeListP func clv = do
-  propertyType <- conformMapAll PropertyTypeParseError PropertyTypeFixableError id $ propertyTypeListP clv
+  propertyType <- conformMapAll PropertyParseErrorPropertyType PropertyFixableErrorPropertyType id $ propertyTypeListP clv
   func propertyType
 
 propertyParamP ::
@@ -189,7 +189,7 @@ propertyParamP ::
     Void
     (Maybe param)
 propertyParamP clv =
-  conformMapAll (PropertyTypeParseError . ParameterParseError) (PropertyTypeFixableError . ParameterParseFixableError) id $
+  conformMapAll (PropertyParseErrorPropertyType . PropertyTypeParseErrorParameter) (PropertyFixableErrorPropertyType . PropertyTypeFixableErrorParameter) id $
     optionalParam $
       contentLineValueParams clv
 
@@ -213,7 +213,7 @@ propertyParamListP ::
     Void
     [param]
 propertyParamListP clv =
-  conformMapAll (PropertyTypeParseError . ParameterParseError) (PropertyTypeFixableError . ParameterParseFixableError) id $
+  conformMapAll (PropertyParseErrorPropertyType . PropertyTypeParseErrorParameter) (PropertyFixableErrorPropertyType . PropertyTypeFixableErrorParameter) id $
     listParam $
       contentLineValueParams clv
 
@@ -293,7 +293,7 @@ instance IsProperty CalendarScale where
   propertyP = viaPropertyTypeP $ \t ->
     case t :: Text of
       "GREGORIAN" -> pure CalendarScaleGregorian
-      _ -> unfixableError $ UnknownCalendarScale t
+      _ -> unfixableError $ PropertyParseErrorUnknownCalendarScale t
   propertyB =
     propertyTypeB . \case
       CalendarScaleGregorian -> "GREGORIAN" :: Text
@@ -631,9 +631,9 @@ instance IsProperty Attachment where
     mValue <- propertyParamP clv
     mFormatType <- propertyParamP clv
     case mValue of
-      Just TypeURI -> wrapPropertyTypeP (AttachmentURI mFormatType) clv
-      Just TypeBinary -> wrapPropertyTypeP (AttachmentBinary mFormatType) clv
-      Just _ -> unfixableError $ ValueMismatch "ATTACH" mValue (Just TypeURI) [TypeBinary]
+      Just ValueDataTypeURI -> wrapPropertyTypeP (AttachmentURI mFormatType) clv
+      Just ValueDataTypeBinary -> wrapPropertyTypeP (AttachmentBinary mFormatType) clv
+      Just _ -> unfixableError $ PropertyParseErrorValueMismatch "ATTACH" mValue (Just ValueDataTypeURI) [ValueDataTypeBinary]
       -- [section 3.8.1.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.1)
       --
       -- @
@@ -1149,7 +1149,7 @@ instance IsProperty GeographicPosition where
   propertyP =
     viaPropertyTypeP
       ( \t ->
-          maybe (unfixableError $ UnReadableGeographicPosition t) pure $ parseGeographicPosition t
+          maybe (unfixableError $ PropertyParseErrorUnReadableGeographicPosition t) pure $ parseGeographicPosition t
       )
   propertyB = mkSimpleContentLineValue . renderGeographicPosition
 
@@ -1604,7 +1604,7 @@ instance NFData Status
 instance IsProperty Status where
   propertyName Proxy = "STATUS"
   propertyP = viaPropertyTypeP $ \t -> case parseStatus t of
-    Nothing -> unfixableError $ UnknownStatus t
+    Nothing -> unfixableError $ PropertyParseErrorUnknownStatus t
     Just s -> pure s
   propertyB = propertyTypeB . renderStatus
 
@@ -1853,9 +1853,9 @@ instance IsProperty DateTimeEnd where
   propertyP clv = do
     mValue <- propertyParamP clv
     case mValue of
-      Just TypeDateTime -> wrapPropertyTypeP DateTimeEndDateTime clv
-      Just TypeDate -> wrapPropertyTypeP DateTimeEndDate clv
-      Just _ -> unfixableError $ ValueMismatch "DTEND" mValue (Just TypeDateTime) [TypeDate]
+      Just ValueDataTypeDateTime -> wrapPropertyTypeP DateTimeEndDateTime clv
+      Just ValueDataTypeDate -> wrapPropertyTypeP DateTimeEndDate clv
+      Just _ -> unfixableError $ PropertyParseErrorValueMismatch "DTEND" mValue (Just ValueDataTypeDateTime) [ValueDataTypeDate]
       -- [section 3.8.2.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.2)
       --
       -- @
@@ -1944,9 +1944,9 @@ instance IsProperty DateTimeDue where
   propertyP clv = do
     mValue <- propertyParamP clv
     case mValue of
-      Just TypeDateTime -> wrapPropertyTypeP DateTimeDueDateTime clv
-      Just TypeDate -> wrapPropertyTypeP DateTimeDueDate clv
-      Just _ -> unfixableError $ ValueMismatch "DUE" mValue (Just TypeDateTime) [TypeDate]
+      Just ValueDataTypeDateTime -> wrapPropertyTypeP DateTimeDueDateTime clv
+      Just ValueDataTypeDate -> wrapPropertyTypeP DateTimeDueDate clv
+      Just _ -> unfixableError $ PropertyParseErrorValueMismatch "DUE" mValue (Just ValueDataTypeDateTime) [ValueDataTypeDate]
       -- [section 3.8.2.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.2)
       --
       -- @
@@ -2043,9 +2043,9 @@ instance IsProperty DateTimeStart where
   propertyP clv = do
     mValue <- propertyParamP clv
     case mValue of
-      Just TypeDateTime -> wrapPropertyTypeP DateTimeStartDateTime clv
-      Just TypeDate -> wrapPropertyTypeP DateTimeStartDate clv
-      Just _ -> unfixableError $ ValueMismatch "DTSTART" mValue (Just TypeDateTime) [TypeDate]
+      Just ValueDataTypeDateTime -> wrapPropertyTypeP DateTimeStartDateTime clv
+      Just ValueDataTypeDate -> wrapPropertyTypeP DateTimeStartDate clv
+      Just _ -> unfixableError $ PropertyParseErrorValueMismatch "DTSTART" mValue (Just ValueDataTypeDateTime) [ValueDataTypeDate]
       -- [section 3.8.2.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.2)
       --
       -- @
@@ -2262,7 +2262,7 @@ instance NFData Transparency
 instance IsProperty Transparency where
   propertyName Proxy = "TRANSP"
   propertyP = viaPropertyTypeP $ \t -> case parseTransparency t of
-    Nothing -> unfixableError $ UnknownTransparency t
+    Nothing -> unfixableError $ PropertyParseErrorUnknownTransparency t
     Just s -> pure s
   propertyB = propertyTypeB . renderTransparency
 
@@ -3174,9 +3174,9 @@ instance IsProperty RecurrenceIdentifier where
     mValue <- propertyParamP clv
     mRecurrenceRangeIdentifier <- propertyParamP clv
     case mValue of
-      Just TypeDateTime -> wrapPropertyTypeP (RecurrenceIdentifierDateTime mRecurrenceRangeIdentifier) clv
-      Just TypeDate -> wrapPropertyTypeP (RecurrenceIdentifierDate mRecurrenceRangeIdentifier) clv
-      Just _ -> unfixableError $ ValueMismatch "RECURRENCE-ID" mValue (Just TypeDateTime) [TypeDate]
+      Just ValueDataTypeDateTime -> wrapPropertyTypeP (RecurrenceIdentifierDateTime mRecurrenceRangeIdentifier) clv
+      Just ValueDataTypeDate -> wrapPropertyTypeP (RecurrenceIdentifierDate mRecurrenceRangeIdentifier) clv
+      Just _ -> unfixableError $ PropertyParseErrorValueMismatch "RECURRENCE-ID" mValue (Just ValueDataTypeDateTime) [ValueDataTypeDate]
       -- [section 3.8.2.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.2)
       --
       -- @
@@ -3672,7 +3672,7 @@ instance IsProperty UID where
 -- @
 data ExceptionDateTimes
   = ExceptionDateTimes !DateTimes
-  | ExceptionDates !(Set Date)
+  | ExceptionDateTimesDates !(Set Date)
   deriving (Show, Eq, Ord, Generic)
 
 instance Validity ExceptionDateTimes
@@ -3689,9 +3689,9 @@ instance IsProperty ExceptionDateTimes where
     -- Value Type:  The default value type for this property is DATE-TIME.
     -- @
     case mValue of
-      Just TypeDateTime -> wrapPropertyTypeP ExceptionDateTimes clv
-      Just TypeDate -> wrapPropertyTypeP ExceptionDates clv
-      Just _ -> unfixableError $ ValueMismatch "EXDATE" mValue (Just TypeDateTime) [TypeDate]
+      Just ValueDataTypeDateTime -> wrapPropertyTypeP ExceptionDateTimes clv
+      Just ValueDataTypeDate -> wrapPropertyTypeP ExceptionDateTimesDates clv
+      Just _ -> unfixableError $ PropertyParseErrorValueMismatch "EXDATE" mValue (Just ValueDataTypeDateTime) [ValueDataTypeDate]
       Nothing -> wrapPropertyTypeP ExceptionDateTimes clv
 
   propertyB = \case
@@ -3701,7 +3701,7 @@ instance IsProperty ExceptionDateTimes where
     -- @
     -- Value Type:  The default value type for this property is DATE-TIME.
     -- @
-    ExceptionDates ds -> typedPropertyTypeB ds
+    ExceptionDateTimesDates ds -> typedPropertyTypeB ds
 
 -- | Recurrence Date-Times
 --
@@ -3808,8 +3808,8 @@ instance IsProperty ExceptionDateTimes where
 -- @
 data RecurrenceDateTimes
   = RecurrenceDateTimes !DateTimes
-  | RecurrenceDates !(Set Date)
-  | RecurrencePeriods !(Set Period)
+  | RecurrenceDateTimesDates !(Set Date)
+  | RecurrenceDateTimesPeriods !(Set Period)
   deriving (Show, Eq, Ord, Generic)
 
 instance Validity RecurrenceDateTimes
@@ -3821,10 +3821,10 @@ instance IsProperty RecurrenceDateTimes where
   propertyP clv = do
     mValue <- propertyParamP clv
     case mValue of
-      Just TypeDateTime -> wrapPropertyTypeP RecurrenceDateTimes clv
-      Just TypePeriod -> wrapPropertyTypeP RecurrencePeriods clv
-      Just TypeDate -> wrapPropertyTypeP RecurrenceDates clv
-      Just _ -> unfixableError $ ValueMismatch "RDATE" mValue (Just TypeDateTime) [TypePeriod, TypeDate]
+      Just ValueDataTypeDateTime -> wrapPropertyTypeP RecurrenceDateTimes clv
+      Just ValueDataTypePeriod -> wrapPropertyTypeP RecurrenceDateTimesPeriods clv
+      Just ValueDataTypeDate -> wrapPropertyTypeP RecurrenceDateTimesDates clv
+      Just _ -> unfixableError $ PropertyParseErrorValueMismatch "RDATE" mValue (Just ValueDataTypeDateTime) [ValueDataTypePeriod, ValueDataTypeDate]
       -- [section 3.8.5.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.1)
       --
       -- @
@@ -3839,8 +3839,8 @@ instance IsProperty RecurrenceDateTimes where
     -- @
     -- Value Type:  The default value type for this property is DATE-TIME.
     -- @
-    RecurrenceDates ds -> typedPropertyTypeB ds
-    RecurrencePeriods ps -> typedPropertyTypeB ps
+    RecurrenceDateTimesDates ds -> typedPropertyTypeB ds
+    RecurrenceDateTimesPeriods ps -> typedPropertyTypeB ps
 
 -- | Recurrence Rule
 --
@@ -4055,7 +4055,7 @@ renderAction = \case
 --     REPEAT:4
 --     DURATION:PT5M
 -- @
-data Repeat = Repeat {unRepeat :: !Int32}
+newtype Repeat = Repeat {unRepeat :: Int32}
   deriving (Show, Eq, Ord, Generic)
 
 instance Validity Repeat
@@ -4193,15 +4193,15 @@ instance IsProperty Trigger where
   propertyP clv = do
     mValue <- propertyParamP clv
     let parseDurationTrigger = do
-          duration <- conformMapAll PropertyTypeParseError PropertyTypeFixableError id $ propertyTypeP clv
+          duration <- conformMapAll PropertyParseErrorPropertyType PropertyFixableErrorPropertyType id $ propertyTypeP clv
           relationship <- propertyParamWithDefaultP defaultAlarmTriggerRelationship clv
           pure $ TriggerDuration relationship duration
 
     case mValue of
-      Just TypeDateTime ->
-        conformMapError PropertyTypeParseError $ TriggerDateTime <$> dateTimeUTCP clv
-      Just TypeDuration -> parseDurationTrigger
-      Just _ -> unfixableError $ ValueMismatch "TRIGGER" mValue (Just TypeDuration) [TypeDateTime]
+      Just ValueDataTypeDateTime ->
+        conformMapError PropertyParseErrorPropertyType $ TriggerDateTime <$> dateTimeUTCP clv
+      Just ValueDataTypeDuration -> parseDurationTrigger
+      Just _ -> unfixableError $ PropertyParseErrorValueMismatch "TRIGGER" mValue (Just ValueDataTypeDuration) [ValueDataTypeDateTime]
       -- [section 3.8.6.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.6.3)
       --
       -- @
@@ -4276,7 +4276,7 @@ instance NFData Created
 
 instance IsProperty Created where
   propertyName Proxy = "CREATED"
-  propertyP = fmap Created . conformMapError PropertyTypeParseError . dateTimeUTCP
+  propertyP = fmap Created . conformMapError PropertyParseErrorPropertyType . dateTimeUTCP
   propertyB = dateTimeUTCB . unCreated
 
 -- |
@@ -4410,7 +4410,7 @@ instance NFData LastModified
 
 instance IsProperty LastModified where
   propertyName Proxy = "LAST-MODIFIED"
-  propertyP = fmap LastModified . conformMapError PropertyTypeParseError . dateTimeUTCP
+  propertyP = fmap LastModified . conformMapError PropertyParseErrorPropertyType . dateTimeUTCP
   propertyB = dateTimeUTCB . unLastModified
 
 -- | Sequence Number
@@ -4641,7 +4641,7 @@ instance IsProperty RequestStatus where
       requestStatusCode : requestStatusDescription : requestStatusExceptions -> do
         requestStatusLanguage <- propertyParamP clv
         pure RequestStatus {..}
-      _ -> unfixableError $ UnReadableStatusCode t
+      _ -> unfixableError $ PropertyParseErrorUnReadableStatusCode t
   propertyB RequestStatus {..} =
     insertMParam requestStatusLanguage $
       mkSimpleContentLineValue $
@@ -4804,9 +4804,9 @@ instance IsProperty Image where
     -- IMAGE has no default value type, so its "VALUE" parameter is
     -- required, and rendering always includes it.
     case mValue of
-      Just TypeURI -> wrapPropertyTypeP (\u -> let imageContents = Left u in Image {..}) clv
-      Just TypeBinary -> wrapPropertyTypeP (\b -> let imageContents = Right b in Image {..}) clv
-      _ -> unfixableError $ ValueMismatch "IMAGE" mValue Nothing [TypeURI, TypeBinary]
+      Just ValueDataTypeURI -> wrapPropertyTypeP (\u -> let imageContents = Left u in Image {..}) clv
+      Just ValueDataTypeBinary -> wrapPropertyTypeP (\b -> let imageContents = Right b in Image {..}) clv
+      _ -> unfixableError $ PropertyParseErrorValueMismatch "IMAGE" mValue Nothing [ValueDataTypeURI, ValueDataTypeBinary]
 
   propertyB Image {..} =
     insertMParam imageFormatType $

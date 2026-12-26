@@ -52,8 +52,8 @@ monthIndices d =
 
 byDayLimit :: Set ByDay -> Time.Day -> Bool
 byDayLimit = limitBy $ \d bd -> case bd of
-  Every dow -> Time.dayOfWeek d == dow
-  Specific i dow ->
+  ByDayEvery dow -> Time.dayOfWeek d == dow
+  ByDaySpecific i dow ->
     Time.dayOfWeek d == dow
       && ( let (pos, neg) = specificWeekDayIndex d
             in i == pos || i == neg
@@ -61,8 +61,8 @@ byDayLimit = limitBy $ \d bd -> case bd of
 
 byDayLimitInYear :: Set ByDay -> Time.Day -> Bool
 byDayLimitInYear = limitBy $ \d bd -> case bd of
-  Every dow -> Time.dayOfWeek d == dow
-  Specific i dow ->
+  ByDayEvery dow -> Time.dayOfWeek d == dow
+  ByDaySpecific i dow ->
     Time.dayOfWeek d == dow
       && ( let (pos, neg) = specificYearWeekDayIndex d
             in i == pos || i == neg
@@ -122,7 +122,7 @@ byMonthDayExpandEveryMonth :: Integer -> Set ByMonthDay -> Maybe (NonEmpty (Mont
 byMonthDayExpandEveryMonth year s = NE.nonEmpty $
   sort $
     flip concatMap (S.toList s) $ \(ByMonthDay md) -> do
-      month <- [January .. December]
+      month <- [MonthJanuary .. MonthDecember]
       let days = Time.monthLength (Time.isLeapYear year) (monthToMonthNo month)
       case compare md 0 of
         EQ -> [] -- Wouldn't be valid, but that's fine
@@ -158,8 +158,8 @@ byEveryWeekDayWeek =
   NE.nonEmpty
     . map
       ( \case
-          Every dow -> dow
-          Specific _ dow -> dow
+          ByDayEvery dow -> dow
+          ByDaySpecific _ dow -> dow
       )
     . S.toList
 
@@ -168,10 +168,10 @@ byEveryWeekDayExpandYear weekStart year s = NE.nonEmpty $
   sort $
     flip concatMap (S.toList s) $
       \case
-        Every dow -> do
+        ByDayEvery dow -> do
           wn <- [1 .. weeksInYear weekStart year]
           maybeToList $ fromWeekDateWithStart weekStart year wn dow
-        Specific i dow -> do
+        ByDaySpecific i dow -> do
           wn <- [1 .. weeksInYear weekStart year]
           d <- maybeToList $ fromWeekDateWithStart weekStart year wn dow
           guard $ Time.dayOfWeek d == dow
@@ -197,13 +197,13 @@ byDayExpand y m md s =
       ( \bd ->
           let qdrups = daysOfMonth y m
            in case bd of
-                Every dow ->
+                ByDayEvery dow ->
                   mapMaybe
                     ( \(d, _, _, dow') ->
                         if dow == dow' then Just d else Nothing
                     )
                     qdrups
-                Specific i dow ->
+                ByDaySpecific i dow ->
                   mapMaybe
                     ( \(d, p, n, dow') ->
                         if dow == dow' && (i == p || i == n) then Just d else Nothing

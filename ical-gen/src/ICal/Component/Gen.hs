@@ -273,10 +273,10 @@ instance GenValid Observance where
 instance GenValid TimeZoneObservance where
   genValid = genValidStructurallyWithoutExtraChecking
   shrinkValid = \case
-    StandardObservance s -> StandardObservance <$> shrinkValid s
-    DaylightObservance d@(Daylight o) ->
-      StandardObservance (Standard o)
-        : (DaylightObservance <$> shrinkValid d)
+    TimeZoneObservanceStandard s -> TimeZoneObservanceStandard <$> shrinkValid s
+    TimeZoneObservanceDaylight d@(Daylight o) ->
+      TimeZoneObservanceStandard (Standard o)
+        : (TimeZoneObservanceDaylight <$> shrinkValid d)
 
 instance GenValid Standard where
   genValid = genValidStructurallyWithoutExtraChecking
@@ -302,10 +302,10 @@ componentScenarioDir ::
 componentScenarioDir dir = scenarioDir dir $ \tzFile ->
   it "can parse this file as a component strictly and roundtrip it" $ do
     let parseBS bs = runConformStrict $ do
-          textContents <- conformFromEither $ left TextDecodingError $ TE.decodeUtf8' bs
-          unfoldedLines <- conformMapAll UnfoldingError UnfoldingFixableError absurd $ parseUnfoldedLines textContents
-          contentLines <- fmap catMaybes $ conformMapAll ContentLineParseError ContentLineParseFixableError absurd $ mapM conformContentLineFromUnfoldedLine unfoldedLines
-          conformMapAll CalendarParseError CalendarParseFixableError CalendarParseWarning $ parseComponentFromContentLines contentLines
+          textContents <- conformFromEither $ left ICalParseErrorTextDecoding $ TE.decodeUtf8' bs
+          unfoldedLines <- conformMapAll ICalParseErrorUnfolding ICalParseFixableErrorUnfolding absurd $ parseUnfoldedLines textContents
+          contentLines <- fmap catMaybes $ conformMapAll ICalParseErrorContentLine ICalParseFixableErrorContentLine absurd $ mapM conformContentLineFromUnfoldedLine unfoldedLines
+          conformMapAll ICalParseErrorCalendar ICalParseFixableErrorCalendar ICalParseWarningCalendar $ parseComponentFromContentLines contentLines
 
     let renderBS =
           TE.encodeUtf8

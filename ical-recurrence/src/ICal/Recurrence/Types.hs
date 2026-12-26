@@ -147,29 +147,29 @@ data Timestamp
 instance Validity Timestamp
 
 data RecurrenceError
-  = StartEndMismatch !DateTimeStart !RecurrenceEnd
+  = RecurrenceErrorStartEndMismatch !DateTimeStart !RecurrenceEnd
   | -- | A RANGE=THISANDFUTURE override, the instance it names, and an instance
     -- it covers that do not all have the same value type
-    ThisAndFutureMismatch !DateTimeStart !DateTimeStart !DateTimeStart
-  | ExactDurationMismatch !DateTime !DateTime
-  | TimeZoneNotFound !TimeZoneIdentifierParam
-  | FailedToResolveLocalTime !TimeZone !Time.LocalTime
-  | FailedToResolveLocalTimeCached !ResolutionCtx !Time.LocalTime
-  | FailedToUnresolveUTCTime !TimeZone !Time.UTCTime
-  | FailedToUnresolveUTCTimeCached !UnresolutionCtx !Time.UTCTime
+    RecurrenceErrorThisAndFutureMismatch !DateTimeStart !DateTimeStart !DateTimeStart
+  | RecurrenceErrorExactDurationMismatch !DateTime !DateTime
+  | RecurrenceErrorTimeZoneNotFound !TimeZoneIdentifierParam
+  | RecurrenceErrorFailedToResolveLocalTime !TimeZone !Time.LocalTime
+  | RecurrenceErrorFailedToResolveLocalTimeCached !ResolutionCtx !Time.LocalTime
+  | RecurrenceErrorFailedToUnresolveUTCTime !TimeZone !Time.UTCTime
+  | RecurrenceErrorFailedToUnresolveUTCTimeCached !UnresolutionCtx !Time.UTCTime
   deriving (Show, Eq, Ord)
 
 instance Exception RecurrenceError
 
 data RecurrenceFixableError
-  = RecurrenceMultipleRecurrenceRules !(Set RecurrenceRule)
-  | RecurrenceByDayNumeric !ByDay
+  = RecurrenceFixableErrorMultipleRecurrenceRules !(Set RecurrenceRule)
+  | RecurrenceFixableErrorByDayNumeric !ByDay
   | -- | A RECURRENCE-ID that names no instance of its UID's series
-    RecurrenceIdentifierUnmatched !UID !DateTimeStart
+    RecurrenceFixableErrorIdentifierUnmatched !UID !DateTimeStart
   | -- | Two components of one UID overriding the same instance at the same SEQUENCE
-    RecurrenceIdentifierDuplicate !UID !DateTimeStart
+    RecurrenceFixableErrorIdentifierDuplicate !UID !DateTimeStart
   | -- | Two components of one UID with no RECURRENCE-ID between them
-    RecurrenceMultipleSeries !UID
+    RecurrenceFixableErrorMultipleSeries !UID
   deriving (Show, Eq, Ord)
 
 instance Exception RecurrenceFixableError

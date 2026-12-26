@@ -67,7 +67,7 @@ instance Validity DateTimes where
 instance NFData DateTimes
 
 instance IsPropertyType DateTimes where
-  propertyTypeValueType Proxy = TypeDateTime
+  propertyTypeValueType Proxy = ValueDataTypeDateTime
   propertyTypeP = dateTimesP
   propertyTypeB = dateTimesB
 
@@ -81,7 +81,7 @@ dateTimesP ContentLineValue {..} =
           `altConform` (DateTimesFloating <$> parseTimesSetText dateTimeFloatingFormatStr contentLineValueRaw)
       Just conformTzid ->
         DateTimesZoned
-          <$> conformMapAll ParameterParseError ParameterParseFixableError id conformTzid
+          <$> conformMapAll PropertyTypeParseErrorParameter PropertyTypeFixableErrorParameter id conformTzid
           <*> parseTimesSetText dateTimeZonedFormatStr contentLineValueRaw
 
 dateTimesB :: DateTimes -> ContentLineValue

@@ -38,7 +38,7 @@ import Text.Colour.Term (putChunksLocale)
 
 data Settings = Settings
   { settingSpecDir :: !(Path Abs Dir),
-    settingUnquotedSections :: !(Path Abs File),
+    settingsUnquotedSections :: !(Path Abs File),
     settingSourceDirs :: !(NonEmpty (Path Abs Dir))
   }
 
@@ -51,7 +51,7 @@ settingsP = do
         long "spec-dir",
         metavar "DIR"
       ]
-  settingUnquotedSections <-
+  settingsUnquotedSections <-
     filePathSetting
       [ help "File that lists the spec sections that need not be quoted",
         option,
@@ -108,7 +108,7 @@ produceReport Settings {..} = do
   (rfcs, errataResults) <- loadSpecs settingSpecDir
   let (erratumParseErrors, errata) = partitionEithers errataResults
   let errataById = M.fromList (map (\e -> (erratumId e, e)) errata)
-  unquotedContents <- readTextFile settingUnquotedSections
+  unquotedContents <- readTextFile settingsUnquotedSections
   let (unquotedParseErrors, unquoted) = case parseUnquotedSections unquotedContents of
         Left err -> ([renderUnquotedSectionsError err], [])
         Right us -> ([], us)
@@ -116,7 +116,7 @@ produceReport Settings {..} = do
   -- such errata are not applied, and need not be understood.
   let isForUnquotedSection e =
         any
-          (\u -> unquotedSectionKind u == NeedsNoQuote && unquotedSectionRfc u == erratumRfc e && sectionWithin (unquotedSectionId u) (erratumSection e))
+          (\u -> unquotedSectionKind u == UnquotedKindNeedsNoQuote && unquotedSectionRfc u == erratumRfc e && sectionWithin (unquotedSectionId u) (erratumSection e))
           unquoted
   let appliedErrata = filter (not . isForUnquotedSection) errata
   let errataByRfc = M.fromListWith (++) (map (\e -> (erratumRfc e, [e])) appliedErrata)
@@ -129,7 +129,7 @@ produceReport Settings {..} = do
           let known = maybe False (elem (unquotedSectionId u) . rfcSections) (M.lookup (unquotedSectionRfc u) rfcs)
            in if known
                 then Nothing
-                else Just (unwords ["Unknown section in", fromAbsFile settingUnquotedSections, ":", show @Text (unRfcName (unquotedSectionRfc u)), show @Text (unSectionId (unquotedSectionId u))])
+                else Just (unwords ["Unknown section in", fromAbsFile settingsUnquotedSections, ":", show @Text (unRfcName (unquotedSectionRfc u)), show @Text (unSectionId (unquotedSectionId u))])
   sourceFiles <- concat <$> mapM haskellFiles (NE.toList settingSourceDirs)
   cwd <- getCurrentDir
   fileResults <- forM sourceFiles $ \file -> do
@@ -148,9 +148,9 @@ produceReport Settings {..} = do
             Just ms <- [NE.nonEmpty matches],
             let attribution = quoteAttribution rfcs errataById q ms,
             case attribution of
-              Attributed -> False
-              Unattributed _ -> True
-              Misattributed _ _ -> True
+              AttributionAttributed -> False
+              AttributionUnattributed _ -> True
+              AttributionMisattributed _ _ -> True
           ]
     let incorrect =
           [ (shownPath, q, closestMismatch haystackList q)
@@ -167,8 +167,8 @@ produceReport Settings {..} = do
         length quotes
       )
   let coverage = M.unionsWith (<>) [c | (_, _, _, _, c, _) <- fileResults]
-  let needsNoQuote = filter ((== NeedsNoQuote) . unquotedSectionKind) unquoted
-  let postponed = filter ((== Postponed) . unquotedSectionKind) unquoted
+  let needsNoQuote = filter ((== UnquotedKindNeedsNoQuote) . unquotedSectionKind) unquoted
+  let postponed = filter ((== UnquotedKindPostponed) . unquotedSectionKind) unquoted
   let allUncovered = concatMap (\rfc -> uncoveredText needsNoQuote (M.findWithDefault mempty (rfcName rfc) coverage) rfc) (M.elems rfcs)
   let isPostponedIn u p = unquotedSectionRfc p == uncoveredRfc u && sectionWithin (unquotedSectionId p) (uncoveredSection u)
   let uncovered = filter (\u -> not (any (isPostponedIn u) postponed)) allUncovered
@@ -206,9 +206,9 @@ loadSpecs specDir = do
     base <- T.pack . fromRelFile . fst <$> splitExtension (filename file)
     contents <- readTextFile file
     pure $ case parseErratumId base of
-      Nothing -> Left (ErratumFileNotNumbered rfc base)
+      Nothing -> Left (SpecErrorErratumFileNotNumbered rfc base)
       Just eid -> case parseErratum rfc eid contents of
-        Left err -> Left (ErratumParseError rfc eid err)
+        Left err -> Left (SpecErrorErratumParse rfc eid err)
         Right erratum -> Right erratum
   pure (rfcs, errata)
 
@@ -235,7 +235,7 @@ renderReport report@Report {..} =
       concatMap (\e -> line [fore red "Unquoted sections error: ", chunk (T.pack e)]) reportUnquotedSectionErrors,
       concatMap
         ( \(file, e) -> case e of
-            UnclosedQuote l -> line [location file l, fore red "quote is never closed with a line with only @"]
+            QuoteErrorUnclosedQuote l -> line [location file l, fore red "quote is never closed with a line with only @"]
         )
         reportQuoteErrors,
       concatMap (uncurry3 renderLinkProblem) reportLinkProblems,
@@ -252,14 +252,14 @@ renderSummary Report {..} =
   let countChunk :: Int -> Chunk
       countChunk n = (if n == 0 then fore green else fore red) (chunk (tshow n))
       uncoveredBySection = map (\u -> (u, NE.length (uncoveredLines u))) reportUncovered
-      totalWords = sum (map (V.length . V.filter ((== BodyWord) . rfcWordKind) . rfcWords) (M.elems reportRfcs))
+      totalWords = sum (map (V.length . V.filter ((== WordKindBody) . rfcWordKind) . rfcWords) (M.elems reportRfcs))
    in concat
         [ line [fore blue "Quotes:            ", chunk (tshow reportQuoteCount)],
           line [fore blue "Incorrect quotes:  ", countChunk (length reportIncorrect)],
           line [fore blue "Unclosed quotes:   ", countChunk (length reportQuoteErrors)],
           line [fore blue "Link problems:     ", countChunk (length reportLinkProblems)],
-          line [fore blue "Unattributed:      ", countChunk (length [() | (_, _, Unattributed _) <- reportMisattributed])],
-          line [fore blue "Misattributed:     ", countChunk (length [() | (_, _, Misattributed _ _) <- reportMisattributed])],
+          line [fore blue "Unattributed:      ", countChunk (length [() | (_, _, AttributionUnattributed _) <- reportMisattributed])],
+          line [fore blue "Misattributed:     ", countChunk (length [() | (_, _, AttributionMisattributed _ _) <- reportMisattributed])],
           line [fore blue "Spec errors:       ", countChunk (length reportSpecErrors + length reportUnquotedSectionErrors)],
           line [fore blue "Unquoted sections: ", countChunk (length reportUncovered)],
           line [fore blue "Unquoted lines:    ", countChunk (sum (map snd uncoveredBySection))],
@@ -272,20 +272,20 @@ renderLinkProblem file link problem =
   let url = fore yellow (chunk (linkUrl link))
    in line $
         location file (linkLine link) : case problem of
-          UnrecognisedSpecUrl -> [fore red "link to an unrecognised spec page: ", url]
-          NonCanonicalUrl canonical -> [fore red "link ", url, fore red " should be ", fore green (chunk canonical)]
-          UnknownSection -> [fore red "link to a section that the spec does not have: ", url]
-          UnknownErratum -> [fore red "link to an erratum that is not among the spec texts: ", url]
-          LinkTextDisagrees -> [fore red "link text ", fore yellow (chunk (maybe "" (\t -> T.concat ["[", t, "]"]) (linkText link))), fore red " does not name what ", url, fore red " points at"]
+          LinkProblemUnrecognisedSpecUrl -> [fore red "link to an unrecognised spec page: ", url]
+          LinkProblemNonCanonicalUrl canonical -> [fore red "link ", url, fore red " should be ", fore green (chunk canonical)]
+          LinkProblemUnknownSection -> [fore red "link to a section that the spec does not have: ", url]
+          LinkProblemUnknownErratum -> [fore red "link to an erratum that is not among the spec texts: ", url]
+          LinkProblemTextDisagrees -> [fore red "link text ", fore yellow (chunk (maybe "" (\t -> T.concat ["[", t, "]"]) (linkText link))), fore red " does not name what ", url, fore red " points at"]
 
 renderMisattributed :: SomeBase File -> Quote -> Attribution -> [Chunk]
 renderMisattributed file quote = \case
-  Attributed -> []
-  Unattributed places ->
+  AttributionAttributed -> []
+  AttributionUnattributed places ->
     line $
       [location file (quoteLine quote), fore red "quote has no link above it in its comment, and comes from "]
         ++ renderPlaces places
-  Misattributed hint places ->
+  AttributionMisattributed hint places ->
     line $
       [location file (quoteLine quote), fore red "quote is attributed to ", fore yellow (chunk (renderHint hint)), fore red " but comes from "]
         ++ renderPlaces places
@@ -301,8 +301,8 @@ renderHint = \case
 
 renderSource :: SourceId -> Text
 renderSource = \case
-  SourceRfc rfc -> unRfcName rfc
-  SourceErratum rfc eid -> T.unwords [unRfcName rfc, renderErratumId eid]
+  SourceIdRfc rfc -> unRfcName rfc
+  SourceIdErratum rfc eid -> T.unwords [unRfcName rfc, renderErratumId eid]
 
 intercalateChunks :: Chunk -> [Chunk] -> [Chunk]
 intercalateChunks sep = \case
@@ -406,20 +406,20 @@ sourceLocation Report {..} Mismatch {..} =
             ")"
           ]
       readingDescription = case mismatchReading of
-        ReadingOriginal -> []
-        ReadingWithAllErrata -> [" with all verified errata applied,"]
+        ReadingKindOriginal -> []
+        ReadingKindWithAllErrata -> [" with all verified errata applied,"]
    in case mismatchSource of
-        SourceRfc rfc -> chunk (unRfcName rfc) : readingDescription ++ describeRfcPosition
-        SourceErratum rfc eid -> [chunk (unRfcName rfc), " ", chunk (renderErratumId eid)]
+        SourceIdRfc rfc -> chunk (unRfcName rfc) : readingDescription ++ describeRfcPosition
+        SourceIdErratum rfc eid -> [chunk (unRfcName rfc), " ", chunk (renderErratumId eid)]
 
 renderSpecError :: SpecError -> String
 renderSpecError = \case
-  ErratumParseError rfc eid err -> unwords ["Could not parse", T.unpack (unRfcName rfc), T.unpack (renderErratumId eid), ":", renderErratumError err]
-  ErratumFileNotNumbered rfc base -> unwords ["The erratum file", show @Text base, "of", T.unpack (unRfcName rfc), "is not named after an erratum number"]
-  ErratumSaysNotFound rfc eid ->
+  SpecErrorErratumParse rfc eid err -> unwords ["Could not parse", T.unpack (unRfcName rfc), T.unpack (renderErratumId eid), ":", renderErratumError err]
+  SpecErrorErratumFileNotNumbered rfc base -> unwords ["The erratum file", show @Text base, "of", T.unpack (unRfcName rfc), "is not named after an erratum number"]
+  SpecErrorErratumSaysNotFound rfc eid ->
     unwords [T.unpack (renderErratumId eid), "says", T.unpack (unRfcName rfc), "says a text that it does not contain"]
-  ErratumElisionsDiffer eid -> unwords [T.unpack (renderErratumId eid), "leaves out a different number of parts of the old and the new text"]
-  ErratumForUnknownRfc rfc eid -> unwords [T.unpack (renderErratumId eid), "is for", T.unpack (unRfcName rfc), "which is not among the spec texts"]
+  SpecErrorErratumElisionsDiffer eid -> unwords [T.unpack (renderErratumId eid), "leaves out a different number of parts of the old and the new text"]
+  SpecErrorErratumForUnknownRfc rfc eid -> unwords [T.unpack (renderErratumId eid), "is for", T.unpack (unRfcName rfc), "which is not among the spec texts"]
 
 renderErratumId :: ErratumId -> Text
 renderErratumId (ErratumId n) = T.pack (unwords ["erratum", show @Word n])

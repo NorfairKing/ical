@@ -63,7 +63,7 @@ instance IsString CalAddress where
     Just ca -> ca
 
 instance IsPropertyType CalAddress where
-  propertyTypeValueType Proxy = TypeCalendarAddress
+  propertyTypeValueType Proxy = ValueDataTypeCalendarAddress
   propertyTypeP clv = do
     URI uri <- propertyTypeP clv
     pure $ CalAddress uri

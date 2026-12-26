@@ -82,29 +82,29 @@ instance Validity UnfoldedLine where
           T.all (\c -> c /= '\r' && c /= '\n') t
       ]
 
-data UnfoldingError = NoCRLFAtEndError
+data UnfoldingError = UnfoldingErrorNoCRLFAtEnd
   deriving (Show, Eq)
 
 instance Exception UnfoldingError where
   displayException = \case
-    NoCRLFAtEndError -> "Document did not end in a crlf."
+    UnfoldingErrorNoCRLFAtEnd -> "Document did not end in a crlf."
 
 data UnfoldingFixableError
-  = NoCRLFAtEndFixableError
-  | LFOnlyLineEndingsFixableError
+  = UnfoldingFixableErrorNoCRLFAtEnd
+  | UnfoldingFixableErrorLFOnlyLineEndings
   deriving (Show, Eq)
 
 instance Exception UnfoldingFixableError where
   displayException = \case
-    NoCRLFAtEndFixableError -> "Document did not end in a crlf, but it ended in END:VCALENDAR so tried to parse it anyway."
-    LFOnlyLineEndingsFixableError -> "Document uses LF line endings instead of CRLF as required by the spec."
+    UnfoldingFixableErrorNoCRLFAtEnd -> "Document did not end in a crlf, but it ended in END:VCALENDAR so tried to parse it anyway."
+    UnfoldingFixableErrorLFOnlyLineEndings -> "Document uses LF line endings instead of CRLF as required by the spec."
 
-data UnfoldingWarning = LineTooLong
+data UnfoldingWarning = UnfoldingWarningLineTooLong
   deriving (Show, Eq)
 
 instance Exception UnfoldingWarning where
   displayException = \case
-    LineTooLong -> "Line was too long, so not folded according to spec: \"Lines of text SHOULD NOT be longer than 75 octets, excluding the line break.\""
+    UnfoldingWarningLineTooLong -> "Line was too long, so not folded according to spec: \"Lines of text SHOULD NOT be longer than 75 octets, excluding the line break.\""
 
 parseUnfoldedLines :: Text -> Conform UnfoldingError UnfoldingFixableError Void [UnfoldedLine]
 parseUnfoldedLines t
@@ -116,7 +116,7 @@ parseUnfoldedLines t
         if "\r\n" `T.isInfixOf` t
           then pure t
           else do
-            emitFixableError LFOnlyLineEndingsFixableError
+            emitFixableError UnfoldingFixableErrorLFOnlyLineEndings
             pure $ T.intercalate "\r\n" $ T.splitOn "\n" $ T.filter (/= '\r') t
       let tryToParse =
             pure
@@ -156,9 +156,9 @@ parseUnfoldedLines t
           -- scared that it got cut off, so we can try to fix this error.
           if T.takeEnd (T.length "END:VCALENDAR") t'' == "END:VCALENDAR"
             then do
-              emitFixableError NoCRLFAtEndFixableError
+              emitFixableError UnfoldingFixableErrorNoCRLFAtEnd
               tryToParse (T.concat [t'', "\r\n"])
-            else unfixableError NoCRLFAtEndError
+            else unfixableError UnfoldingErrorNoCRLFAtEnd
 
 renderUnfoldedLines :: [UnfoldedLine] -> Text
 renderUnfoldedLines = LT.toStrict . LTB.toLazyText . unfoldedLinesB

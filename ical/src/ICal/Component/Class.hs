@@ -244,7 +244,7 @@ parseGeneralComponent ::
     (ComponentName, Component)
 parseGeneralComponent cls = do
   (component, rest) <- parseGeneralComponentHelper cls
-  mapM_ (emitFixableError . TrailingContentLinesOmitted) (NE.nonEmpty rest)
+  mapM_ (emitFixableError . CalendarParseFixableErrorTrailingContentLinesOmitted) (NE.nonEmpty rest)
   pure component
 
 parseGeneralComponentHelper ::
@@ -255,12 +255,12 @@ parseGeneralComponentHelper ::
     CalendarParseWarning
     ((ComponentName, Component), [ContentLine])
 parseGeneralComponentHelper = \case
-  [] -> unfixableError $ GeneralComponentError ComponentParseErrorMissingBegin
+  [] -> unfixableError $ CalendarParseErrorGeneralComponent ComponentParseErrorMissingBegin
   (firstCL : restCLs) -> do
     Begin beginName <-
       conformMapAll
-        PropertyParseError
-        PropertyParseFixableError
+        CalendarParseErrorProperty
+        CalendarParseFixableErrorProperty
         absurd
         $ propertyContentLineP firstCL
     go (ComponentName beginName) M.empty M.empty restCLs
@@ -276,14 +276,14 @@ parseGeneralComponentHelper = \case
         CalendarParseWarning
         ((ComponentName, Component), [ContentLine])
     go name properties subComponents = \case
-      [] -> unfixableError $ GeneralComponentError $ ComponentParseErrorMissingEnd name
+      [] -> unfixableError $ CalendarParseErrorGeneralComponent $ ComponentParseErrorMissingEnd name
       (cl : rest) ->
         case contentLineName cl of
           "END" -> do
             End name' <-
               conformMapAll
-                PropertyParseError
-                PropertyParseFixableError
+                CalendarParseErrorProperty
+                CalendarParseFixableErrorProperty
                 absurd
                 $ propertyContentLineP
                   cl
@@ -298,7 +298,7 @@ parseGeneralComponentHelper = \case
                     ),
                     rest
                   )
-              else unfixableError $ GeneralComponentError $ ComponentParseErrorIncorrectEnd name (ComponentName name')
+              else unfixableError $ CalendarParseErrorGeneralComponent $ ComponentParseErrorIncorrectEnd name (ComponentName name')
           "BEGIN" -> do
             ((name', subComponent), leftovers) <- parseGeneralComponentHelper (cl : rest)
             go
@@ -316,10 +316,10 @@ parseGeneralComponentHelper = \case
 data CalendarParseError
   = CalendarParseErrorComponentIncorrectName !ComponentName !ComponentName
   | CalendarParseErrorMissingRequiredProperty !ContentLineName
-  | GeneralComponentError !ComponentParseError
-  | AlarmParseError !AlarmParseError
-  | TimeZoneParseError !TimeZoneParseError
-  | PropertyParseError !PropertyParseError
+  | CalendarParseErrorGeneralComponent !ComponentParseError
+  | CalendarParseErrorAlarm !AlarmParseError
+  | CalendarParseErrorTimeZone !TimeZoneParseError
+  | CalendarParseErrorProperty !PropertyParseError
   deriving (Show, Eq, Ord)
 
 instance Exception CalendarParseError where
@@ -337,10 +337,10 @@ instance Exception CalendarParseError where
         [ "Missing required property:",
           show @Text (renderContentLineName name)
         ]
-    GeneralComponentError cpe -> displayException cpe
-    AlarmParseError ape -> displayException ape
-    TimeZoneParseError tzpe -> displayException tzpe
-    PropertyParseError ppe -> displayException ppe
+    CalendarParseErrorGeneralComponent cpe -> displayException cpe
+    CalendarParseErrorAlarm ape -> displayException ape
+    CalendarParseErrorTimeZone tzpe -> displayException tzpe
+    CalendarParseErrorProperty ppe -> displayException ppe
 
 data ComponentParseError
   = ComponentParseErrorMissingBegin
@@ -386,21 +386,21 @@ instance Exception TimeZoneParseError where
         ]
 
 data CalendarParseFixableError
-  = PropertyParseFixableError !PropertyFixableError
-  | MissingProductIdentifier !ProductIdentifier
-  | UntilTypeGuess
+  = CalendarParseFixableErrorProperty !PropertyFixableError
+  | CalendarParseFixableErrorMissingProductIdentifier !ProductIdentifier
+  | CalendarParseFixableErrorUntilTypeGuess
       !DateTimeStart
       -- Old 'UNTIL'
       !Until
       -- New guessed 'UNTIL
       !Until
-  | MoreThanOneRequiredPropertyValue !ContentLineName !ContentLineValue !ContentLineValue ![ContentLineValue]
-  | InvalidPropertyOmitted !ContentLine
+  | CalendarParseFixableErrorMoreThanOneRequiredPropertyValue !ContentLineName !ContentLineValue !ContentLineValue ![ContentLineValue]
+  | CalendarParseFixableErrorInvalidPropertyOmitted !ContentLine
   | -- | A DURATION beside the end that it may not occur with, which is omitted
-    DurationOmittedBesideEnd
+    CalendarParseFixableErrorDurationOmittedBesideEnd
       !ContentLineName
       !Duration
-  | EndValueTypeFixed
+  | CalendarParseFixableErrorEndValueTypeFixed
       !ContentLineName
       !DateTimeStart
       -- Old end
@@ -408,41 +408,41 @@ data CalendarParseFixableError
       -- New end, with the value type of the start
       !(Either Date DateTime)
   | -- | A REPEAT in an alarm without the DURATION it needs, which is omitted
-    AlarmRepeatWithoutDurationOmitted !Repeat
+    CalendarParseFixableErrorAlarmRepeatWithoutDurationOmitted !Repeat
   | -- | A DURATION in an alarm without the REPEAT it needs, which is omitted
-    AlarmDurationWithoutRepeatOmitted !Duration
+    CalendarParseFixableErrorAlarmDurationWithoutRepeatOmitted !Duration
   | -- | Content lines after the end of the component, which are omitted
-    TrailingContentLinesOmitted !(NonEmpty ContentLine)
+    CalendarParseFixableErrorTrailingContentLinesOmitted !(NonEmpty ContentLine)
   deriving (Show, Eq, Ord)
 
 instance Exception CalendarParseFixableError where
   displayException = \case
-    PropertyParseFixableError fe -> displayException fe
-    MissingProductIdentifier prodid -> unwords ["Missing PRODID, added", show @ProductIdentifier prodid]
-    UntilTypeGuess dateTimeStart until1 until2 -> unwords ["UntilTypeGuess", show @DateTimeStart dateTimeStart, show @Until until1, show @Until until2]
-    MoreThanOneRequiredPropertyValue name v1 v2 vRest ->
+    CalendarParseFixableErrorProperty fe -> displayException fe
+    CalendarParseFixableErrorMissingProductIdentifier prodid -> unwords ["Missing PRODID, added", show @ProductIdentifier prodid]
+    CalendarParseFixableErrorUntilTypeGuess dateTimeStart until1 until2 -> unwords ["UntilTypeGuess", show @DateTimeStart dateTimeStart, show @Until until1, show @Until until2]
+    CalendarParseFixableErrorMoreThanOneRequiredPropertyValue name v1 v2 vRest ->
       unlines $ unwords ["Multiple values of required property, guessing the first:", show @ContentLineName name] : map (show @ContentLineValue) (v1 : v2 : vRest)
-    InvalidPropertyOmitted cl -> unwords ["Invalid property omitted:", show @ContentLine cl]
-    DurationOmittedBesideEnd name duration ->
+    CalendarParseFixableErrorInvalidPropertyOmitted cl -> unwords ["Invalid property omitted:", show @ContentLine cl]
+    CalendarParseFixableErrorDurationOmittedBesideEnd name duration ->
       unwords ["DURATION may not occur together with", show @ContentLineName name, "so it was omitted:", show @Duration duration]
-    EndValueTypeFixed name start old new ->
+    CalendarParseFixableErrorEndValueTypeFixed name start old new ->
       unwords ["The value type of", show @ContentLineName name, "did not match the value type of DTSTART, so it was changed:", show @DateTimeStart start, show @(Either Date DateTime) old, show @(Either Date DateTime) new]
-    AlarmRepeatWithoutDurationOmitted r ->
+    CalendarParseFixableErrorAlarmRepeatWithoutDurationOmitted r ->
       unwords ["An alarm had a REPEAT without a DURATION, so the REPEAT was omitted:", show @Repeat r]
-    AlarmDurationWithoutRepeatOmitted d ->
+    CalendarParseFixableErrorAlarmDurationWithoutRepeatOmitted d ->
       unwords ["An alarm had a DURATION without a REPEAT, so the DURATION was omitted:", show @Duration d]
-    TrailingContentLinesOmitted cls ->
+    CalendarParseFixableErrorTrailingContentLinesOmitted cls ->
       unwords ["There were content lines after the end of the component, so they were omitted:", show @(NonEmpty ContentLine) cls]
 
 data CalendarParseWarning
-  = WarnMultipleRecurrenceRules !(Set RecurrenceRule)
-  | WarnMoreThanOneOptionalPropertyValue !ContentLineName !ContentLineValue !ContentLineValue ![ContentLineValue]
+  = CalendarParseWarningMultipleRecurrenceRules !(Set RecurrenceRule)
+  | CalendarParseWarningMoreThanOneOptionalPropertyValue !ContentLineName !ContentLineValue !ContentLineValue ![ContentLineValue]
   deriving (Show, Eq, Ord)
 
 instance Exception CalendarParseWarning where
   displayException = \case
-    WarnMultipleRecurrenceRules rrs -> unwords ["Component has multiple recurrence rules:", show @(Set RecurrenceRule) rrs]
-    WarnMoreThanOneOptionalPropertyValue name v1 v2 vRest ->
+    CalendarParseWarningMultipleRecurrenceRules rrs -> unwords ["Component has multiple recurrence rules:", show @(Set RecurrenceRule) rrs]
+    CalendarParseWarningMoreThanOneOptionalPropertyValue name v1 v2 vRest ->
       unlines $ unwords ["Multiple values of optional property:", show @ContentLineName name] : map (show @ContentLineValue) (v1 : v2 : vRest)
 
 parseComponentFromContentLines ::
@@ -522,8 +522,8 @@ requiredPropertyP m = case M.lookup name m of
     case NE.nonEmpty restValues of
       Nothing -> pure ()
       Just (secondValue :| lastValues) ->
-        emitFixableError $ MoreThanOneRequiredPropertyValue name value secondValue lastValues
-    conformMapAll PropertyParseError PropertyParseFixableError absurd $ propertyContentLineP (ContentLine name value)
+        emitFixableError $ CalendarParseFixableErrorMoreThanOneRequiredPropertyValue name value secondValue lastValues
+    conformMapAll CalendarParseErrorProperty CalendarParseFixableErrorProperty absurd $ propertyContentLineP (ContentLine name value)
   where
     name = propertyName (Proxy :: Proxy a)
 
@@ -558,15 +558,15 @@ optionalPropertyP m = case M.lookup name m of
     case NE.nonEmpty restValues of
       Nothing -> pure ()
       Just (secondValue :| lastValues) ->
-        emitWarning $ WarnMoreThanOneOptionalPropertyValue name value secondValue lastValues
+        emitWarning $ CalendarParseWarningMoreThanOneOptionalPropertyValue name value secondValue lastValues
     mPValue <-
       tryConform $
-        conformMapAll PropertyParseError PropertyParseFixableError absurd $
+        conformMapAll CalendarParseErrorProperty CalendarParseFixableErrorProperty absurd $
           propertyContentLineP (ContentLine name value)
     case mPValue of
       Just pValue | isValid pValue -> pure (Just pValue)
       _ -> do
-        emitFixableError $ InvalidPropertyOmitted (ContentLine name value)
+        emitFixableError $ CalendarParseFixableErrorInvalidPropertyOmitted (ContentLine name value)
         pure Nothing
   where
     name = propertyName (Proxy :: Proxy a)
@@ -609,7 +609,7 @@ listOfPropertiesP ::
   CP [a]
 listOfPropertiesP m = do
   let values = maybe [] NE.toList $ M.lookup name m
-  mapM (conformMapAll PropertyParseError PropertyParseFixableError absurd . propertyContentLineP) (map (ContentLine name) values)
+  mapM (conformMapAll CalendarParseErrorProperty CalendarParseFixableErrorProperty absurd . propertyContentLineP) (map (ContentLine name) values)
   where
     name = propertyName (Proxy :: Proxy a)
 
@@ -752,7 +752,7 @@ fixUntil mDateTimeStart rrule =
                   -- This guess is bad
                   DateTimeZoned _ (Time.LocalTime _ tod) ->
                     UntilDateTimeUTC (Time.UTCTime ud (Time.timeOfDayToTime tod))
-            emitFixableError $ UntilTypeGuess dateTimeStart u newUntil
+            emitFixableError $ CalendarParseFixableErrorUntilTypeGuess dateTimeStart u newUntil
             pure $ rrule {recurrenceRuleUntilCount = Just $ Left newUntil}
           _ -> pure rrule
         _ -> pure rrule
@@ -784,7 +784,7 @@ fixEnd name mStart end = case mStart of
   Nothing -> pure end
   Just start -> do
     let fixed = fixEndValueType start end
-    when (fixed /= end) $ emitFixableError $ EndValueTypeFixed name start end fixed
+    when (fixed /= end) $ emitFixableError $ CalendarParseFixableErrorEndValueTypeFixed name start end fixed
     pure fixed
 
 -- | Give an end the value type of its start, such that it still includes the

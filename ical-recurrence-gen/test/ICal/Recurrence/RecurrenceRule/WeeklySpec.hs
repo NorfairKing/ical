@@ -22,11 +22,11 @@ spec = do
       forAllValid $ \tod ->
         let limit = d 2024 01 01
             rule =
-              (makeRecurrenceRule Weekly)
+              (makeRecurrenceRule FrequencyWeekly)
                 { recurrenceRuleInterval = Interval 2,
                   recurrenceRuleUntilCount = Just $ Right $ Count 11,
-                  recurrenceRuleByDay = [Every Wednesday, Every Thursday],
-                  recurrenceRuleByMonth = [ByMonth September, ByMonth November],
+                  recurrenceRuleByDay = [ByDayEvery Wednesday, ByDayEvery Thursday],
+                  recurrenceRuleByMonth = [ByMonth MonthSeptember, ByMonth MonthNovember],
                   recurrenceRuleWeekStart = WeekStart Wednesday
                 }
             start = LocalTime (d 2020 08 20) tod
@@ -63,8 +63,8 @@ spec = do
       -- 2020 is Friday the 24th, which lies beyond a limit of the 22nd, so
       -- that week contributes nothing.
       let rule =
-            (makeRecurrenceRule Weekly)
-              { recurrenceRuleByDay = [Every Monday, Every Tuesday, Every Wednesday, Every Thursday, Every Friday],
+            (makeRecurrenceRule FrequencyWeekly)
+              { recurrenceRuleByDay = [ByDayEvery Monday, ByDayEvery Tuesday, ByDayEvery Wednesday, ByDayEvery Thursday, ByDayEvery Friday],
                 recurrenceRuleBySetPos = [BySetPos (-1)]
               }
       let start = l (d 2020 01 06) midnight
@@ -84,7 +84,7 @@ spec = do
       --  An limit in the future because it won't be reached anyway
       let limit = d 2024 01 01
           rule =
-            (makeRecurrenceRule Weekly)
+            (makeRecurrenceRule FrequencyWeekly)
               { recurrenceRuleInterval = Interval 1,
                 recurrenceRuleUntilCount = Just $ Right $ Count 3,
                 recurrenceRuleBySetPos = [BySetPos (-1)],
@@ -106,7 +106,7 @@ spec = do
       --  An limit in the future because it won't be reached anyway
       let limit = d 2024 01 01
           rule =
-            (makeRecurrenceRule Weekly)
+            (makeRecurrenceRule FrequencyWeekly)
               { recurrenceRuleInterval = Interval 1,
                 recurrenceRuleUntilCount = Just $ Right $ Count 4,
                 recurrenceRuleBySetPos = [BySetPos (-1), BySetPos (-2)],
@@ -142,11 +142,11 @@ spec = do
     describe "ByMonth" $ do
       specify "Every week in Sept" $
         forAllValid $ \tod ->
-          weeklyDateTimeNextOccurrence limit (l (d 2019 09 30) tod) (Interval 1) [ByMonth September] (WeekStart Monday) [] [] [] [] []
+          weeklyDateTimeNextOccurrence limit (l (d 2019 09 30) tod) (Interval 1) [ByMonth MonthSeptember] (WeekStart Monday) [] [] [] [] []
             `shouldBe` Just (l (d 2020 09 07) tod)
       specify "Every other week in Sept" $
         forAllValid $ \tod ->
-          weeklyDateTimeNextOccurrence limit (l (d 2019 09 30) tod) (Interval 2) [ByMonth September] (WeekStart Monday) [] [] [] [] []
+          weeklyDateTimeNextOccurrence limit (l (d 2019 09 30) tod) (Interval 2) [ByMonth MonthSeptember] (WeekStart Monday) [] [] [] [] []
             `shouldBe` Just (l (d 2020 09 14) tod)
     -- No 'ByWeekNo' because it's excluded by the table
     -- No 'ByYearDay' because it's excluded by the table
@@ -198,10 +198,10 @@ spec = do
           `shouldBe` Just (d 2020 08 22)
     describe "ByMonth" $ do
       specify "Every week in Sept" $
-        weeklyDateNextOccurrence limit (d 2019 09 30) (Interval 1) [ByMonth September] (WeekStart Monday) [] []
+        weeklyDateNextOccurrence limit (d 2019 09 30) (Interval 1) [ByMonth MonthSeptember] (WeekStart Monday) [] []
           `shouldBe` Just (d 2020 09 07)
       specify "Every other week in Sept" $
-        weeklyDateNextOccurrence limit (d 2019 09 30) (Interval 2) [ByMonth September] (WeekStart Monday) [] []
+        weeklyDateNextOccurrence limit (d 2019 09 30) (Interval 2) [ByMonth MonthSeptember] (WeekStart Monday) [] []
           `shouldBe` Just (d 2020 09 14)
     -- No 'ByWeekNo' because it's excluded by the table
     -- No 'ByYearDay' because it's excluded by the table

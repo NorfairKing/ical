@@ -36,7 +36,7 @@ quoteWords = V.concat . NE.toList . quoteSegments
 
 data QuoteError
   = -- | A code block that is still open at the end of its comment
-    UnclosedQuote !Int
+    QuoteErrorUnclosedQuote !Int
   deriving (Show)
 
 -- | The quotes in the comments of a Haskell file.
@@ -67,7 +67,7 @@ runQuotes = \case
     ((hint, openLine, _) : afterOpen) ->
       let (body, closeAndRest) = break (\(_, _, c) -> isDelimiter c) afterOpen
        in case closeAndRest of
-            [] -> ([UnclosedQuote openLine], [])
+            [] -> ([QuoteErrorUnclosedQuote openLine], [])
             (_ : rest) ->
               let segments =
                     NE.filter (not . V.null) $

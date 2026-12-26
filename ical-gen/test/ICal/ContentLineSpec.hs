@@ -175,7 +175,7 @@ spec = do
                     ContentLineValue
                       { contentLineValueParams =
                           M.fromList
-                            [ ("TZID", [UnquotedParam "America/New_York"])
+                            [ ("TZID", [ParamValueUnquoted "America/New_York"])
                             ],
                         contentLineValueRaw = "19970105T083000"
                       }
@@ -219,7 +219,7 @@ spec = do
                     ContentLineValue
                       { contentLineValueParams =
                           M.fromList
-                            [ ("X-ADDRESS", [QuotedParam "Pittsburgh Pirates\n115 Federal St\nPittsburgh, PA 15212"])
+                            [ ("X-ADDRESS", [ParamValueQuoted "Pittsburgh Pirates\n115 Federal St\nPittsburgh, PA 15212"])
                             ],
                         contentLineValueRaw = "geo:40.446816\\,-80.00566"
                       }

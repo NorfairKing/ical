@@ -274,7 +274,7 @@ instance IsComponent Calendar where
       --
       Nothing -> do
         let added = ProductIdentifier "-//CompanyThatOutputsInvalidIcal/AppThatOutputsInvalidIcal//EN"
-        emitFixableError $ MissingProductIdentifier added
+        emitFixableError $ CalendarParseFixableErrorMissingProductIdentifier added
         pure added
 
     calendarVersion <- requiredPropertyP componentProperties

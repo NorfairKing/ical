@@ -53,7 +53,7 @@ spec = do
           (UTCTime (fromGregorian 1997 01 01) (timeOfDayToTime (TimeOfDay 18 00 00)))
           ( DurationTime
               DurTime
-                { durTimeSign = Positive,
+                { durTimeSign = SignPositive,
                   durTimeHour = 5,
                   durTimeMinute = 30,
                   durTimeSecond = 0

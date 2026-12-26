@@ -107,7 +107,7 @@ instance Validity Duration
 instance NFData Duration
 
 instance IsPropertyType Duration where
-  propertyTypeValueType Proxy = TypeDuration
+  propertyTypeValueType Proxy = ValueDataTypeDuration
   propertyTypeP = parseDuration . contentLineValueRaw
   propertyTypeB = mkSimpleContentLineValue . renderDuration
 
@@ -115,7 +115,7 @@ durationOneDay :: Duration
 durationOneDay =
   DurationDate
     DurDate
-      { durDateSign = Positive,
+      { durDateSign = SignPositive,
         durDateDay = 1,
         durDateHour = 0,
         durDateMinute = 0,
@@ -124,7 +124,7 @@ durationOneDay =
 
 nominalDiffTimeDuration :: Time.NominalDiffTime -> Duration
 nominalDiffTimeDuration ndt =
-  let sign = if ndt < 0 then Negative else Positive
+  let sign = if ndt < 0 then SignNegative else SignPositive
       andt = abs ndt
       totalDays = andt / Time.nominalDay
       days = floor totalDays
@@ -227,7 +227,7 @@ durWeekNominalDiffTime DurWeek {..} =
 wordToNominalDiffTime :: Word -> Time.NominalDiffTime
 wordToNominalDiffTime = fromIntegral
 
-data Sign = Positive | Negative
+data Sign = SignPositive | SignNegative
   deriving (Show, Eq, Ord, Generic)
 
 instance Validity Sign
@@ -242,8 +242,8 @@ durationSign = \case
 
 signSignum :: Sign -> Time.NominalDiffTime
 signSignum = \case
-  Positive -> 1
-  Negative -> -1
+  SignPositive -> 1
+  SignNegative -> -1
 
 -- [section 3.3.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.6)
 --
@@ -298,17 +298,17 @@ renderDuration =
 
 renderSign :: Sign -> [Char]
 renderSign = \case
-  Positive -> []
-  Negative -> "-"
+  SignPositive -> []
+  SignNegative -> "-"
 
 parseDuration :: Text -> Conform PropertyTypeParseError void Void Duration
-parseDuration = either (unfixableError . UnparseableDuration) pure . parse go ""
+parseDuration = either (unfixableError . PropertyTypeParseErrorUnparseableDuration) pure . parse go ""
   where
     go :: Parsec Void Text Duration
     go = do
       sign <-
-        fromMaybe Positive
-          <$> optional ((Positive <$ char '+') <|> (Negative <$ char '-'))
+        fromMaybe SignPositive
+          <$> optional ((SignPositive <$ char '+') <|> (SignNegative <$ char '-'))
       void $ char 'P'
       let digitP :: Char -> Parsec Void Text Word
           digitP c = do

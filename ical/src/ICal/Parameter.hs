@@ -145,7 +145,7 @@ instance NFData AlternateTextRepresentation
 instance IsParameter AlternateTextRepresentation where
   parameterName Proxy = "ALTREP"
   parameterP = quotedParamP $ \t -> case parseURI t of
-    Nothing -> unfixableError $ InvalidURI t
+    Nothing -> unfixableError $ ParameterParseErrorInvalidURI t
     Just uri -> pure $ AlternateTextRepresentation uri
   parameterB = quotedParamB $ renderURI . unAlternateTextRepresentation
 
@@ -304,7 +304,7 @@ instance NFData Delegator
 instance IsParameter Delegator where
   parameterName Proxy = "DELEGATED-FROM"
   parameterP = quotedParamP $ \t -> case parseCalAddress t of
-    Nothing -> unfixableError $ InvalidCalAddress t
+    Nothing -> unfixableError $ ParameterParseErrorInvalidCalAddress t
     Just ca -> pure $ Delegator ca
   parameterB = quotedParamB $ renderCalAddress . unDelegator
 
@@ -346,7 +346,7 @@ instance NFData Delegatee
 instance IsParameter Delegatee where
   parameterName Proxy = "DELEGATED-TO"
   parameterP = quotedParamP $ \t -> case parseCalAddress t of
-    Nothing -> unfixableError $ InvalidCalAddress t
+    Nothing -> unfixableError $ ParameterParseErrorInvalidCalAddress t
     Just ca -> pure $ Delegatee ca
   parameterB = quotedParamB $ renderCalAddress . unDelegatee
 
@@ -392,7 +392,7 @@ instance NFData DirectoryEntryReference
 instance IsParameter DirectoryEntryReference where
   parameterName Proxy = "DIR"
   parameterP = quotedParamP $ \t -> case parseURI t of
-    Nothing -> unfixableError $ InvalidURI t
+    Nothing -> unfixableError $ ParameterParseErrorInvalidURI t
     Just ca -> pure $ DirectoryEntryReference ca
   parameterB = quotedParamB $ renderURI . unDirectoryEntryReference
 
@@ -453,7 +453,7 @@ instance IsParameter Encoding where
   parameterP = \case
     "8BIT" -> pure Encoding8Bit
     "BASE64" -> pure EncodingBase64
-    pv -> unfixableError $ UnknownEncoding pv
+    pv -> unfixableError $ ParameterParseErrorUnknownEncoding pv
   parameterB = \case
     Encoding8Bit -> "8BIT"
     EncodingBase64 -> "BASE64"
@@ -678,7 +678,7 @@ instance NFData Membership
 instance IsParameter Membership where
   parameterName Proxy = "MEMBER"
   parameterP = quotedParamP $ \t -> case parseCalAddress t of
-    Nothing -> unfixableError $ InvalidCalAddress t
+    Nothing -> unfixableError $ ParameterParseErrorInvalidCalAddress t
     Just ca -> pure $ Membership ca
   parameterB = quotedParamB $ renderCalAddress . unMembership
 
@@ -857,7 +857,7 @@ instance IsParameter RecurrenceIdentifierRange where
   parameterName Proxy = "RANGE"
   parameterP = \case
     "THISANDFUTURE" -> pure RecurrenceIdentifierRangeThisAndFuture
-    pv -> unfixableError $ UnknownRecurrenceIdentifierRange pv
+    pv -> unfixableError $ ParameterParseErrorUnknownRecurrenceIdentifierRange pv
   parameterB = \case
     RecurrenceIdentifierRangeThisAndFuture -> "THISANDFUTURE"
 
@@ -906,7 +906,7 @@ instance IsParameter AlarmTriggerRelationship where
   parameterP = \case
     "START" -> pure AlarmTriggerRelationshipStart
     "END" -> pure AlarmTriggerRelationshipEnd
-    pv -> unfixableError $ UnknownAlarmTriggerRelationship pv
+    pv -> unfixableError $ ParameterParseErrorUnknownAlarmTriggerRelationship pv
   parameterB = \case
     AlarmTriggerRelationshipStart -> "START"
     AlarmTriggerRelationshipEnd -> "END"
@@ -1119,7 +1119,7 @@ instance IsParameter RSVPExpectation where
   parameterP = \case
     "TRUE" -> pure RSVPExpectationTrue
     "FALSE" -> pure RSVPExpectationFalse
-    pv -> unfixableError $ UnknownRSVPExpectation pv
+    pv -> unfixableError $ ParameterParseErrorUnknownRSVPExpectation pv
   parameterB = \case
     RSVPExpectationTrue -> "TRUE"
     RSVPExpectationFalse -> "FALSE"
@@ -1171,7 +1171,7 @@ instance NFData SentBy
 instance IsParameter SentBy where
   parameterName Proxy = "SENT-BY"
   parameterP = quotedParamP $ \t -> case parseCalAddress t of
-    Nothing -> unfixableError $ InvalidCalAddress t
+    Nothing -> unfixableError $ ParameterParseErrorInvalidCalAddress t
     Just ca -> pure $ SentBy ca
   parameterB = quotedParamB $ renderCalAddress . unSentBy
 

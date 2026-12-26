@@ -40,6 +40,6 @@ spec = do
                 actual `shouldBe` expected
                 notes
                   `shouldBe` Notes
-                    { notesFixableErrors = [UrlTextEncoded "http://some.url.with.a.comma/foo\\,bar"],
+                    { notesFixableErrors = [PropertyTypeFixableErrorUrlTextEncoded "http://some.url.with.a.comma/foo\\,bar"],
                       notesWarnings = []
                     }

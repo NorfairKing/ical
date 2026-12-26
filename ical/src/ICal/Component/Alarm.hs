@@ -421,15 +421,15 @@ vAlarmP Component {..} = do
     (Just r, Just d) -> pure $ Just (r, d)
     (Nothing, Nothing) -> pure Nothing
     (Just r, Nothing) -> do
-      emitFixableError $ AlarmRepeatWithoutDurationOmitted r
+      emitFixableError $ CalendarParseFixableErrorAlarmRepeatWithoutDurationOmitted r
       pure Nothing
     (Nothing, Just d) -> do
-      emitFixableError $ AlarmDurationWithoutRepeatOmitted d
+      emitFixableError $ CalendarParseFixableErrorAlarmDurationWithoutRepeatOmitted d
       pure Nothing
 
   -- ATTENDEE
   alarmAttendees <- setOfPropertiesP componentProperties
-  when (alarmAction == ActionEmail && S.null alarmAttendees) $ unfixableError $ AlarmParseError AlarmParseErrorMissingAttendees
+  when (alarmAction == ActionEmail && S.null alarmAttendees) $ unfixableError $ CalendarParseErrorAlarm AlarmParseErrorMissingAttendees
 
   -- ATTACH
   alarmAttachments <- setOfPropertiesP componentProperties

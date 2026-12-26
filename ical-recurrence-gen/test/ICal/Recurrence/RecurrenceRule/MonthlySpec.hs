@@ -22,11 +22,11 @@ spec = do
       forAllValid $ \tod ->
         let limit = d 2024 01 01
             rule =
-              (makeRecurrenceRule Monthly)
+              (makeRecurrenceRule FrequencyMonthly)
                 { recurrenceRuleInterval = Interval 2,
                   recurrenceRuleUntilCount = Just $ Right $ Count 5,
-                  recurrenceRuleByDay = [Every Tuesday, Every Sunday],
-                  recurrenceRuleByMonth = [ByMonth March, ByMonth April, ByMonth August],
+                  recurrenceRuleByDay = [ByDayEvery Tuesday, ByDayEvery Sunday],
+                  recurrenceRuleByMonth = [ByMonth MonthMarch, ByMonth MonthApril, ByMonth MonthAugust],
                   recurrenceRuleWeekStart = WeekStart Wednesday,
                   recurrenceRuleBySetPos = [BySetPos (-1)]
                 }
@@ -57,8 +57,8 @@ spec = do
       -- off results: the last week day of February 2020 is the 28th, which
       -- lies beyond a limit of the 20th, so February contributes nothing.
       let rule =
-            (makeRecurrenceRule Monthly)
-              { recurrenceRuleByDay = [Every Monday, Every Tuesday, Every Wednesday, Every Thursday, Every Friday],
+            (makeRecurrenceRule FrequencyMonthly)
+              { recurrenceRuleByDay = [ByDayEvery Monday, ByDayEvery Tuesday, ByDayEvery Wednesday, ByDayEvery Thursday, ByDayEvery Friday],
                 recurrenceRuleBySetPos = [BySetPos (-1)]
               }
       let start = l (d 2020 01 01) midnight
@@ -89,58 +89,58 @@ spec = do
     describe "ByMonth" $ do
       specify "Every month in Sept" $
         forAllValid $ \tod ->
-          monthlyDateTimeNextOccurrence limit (l (d 2019 09 30) tod) (Interval 1) [ByMonth September] [] [] [] [] [] []
+          monthlyDateTimeNextOccurrence limit (l (d 2019 09 30) tod) (Interval 1) [ByMonth MonthSeptember] [] [] [] [] [] []
             `shouldBe` Just (l (d 2020 09 30) tod)
       specify "Every other month in Sept" $
         forAllValid $ \tod ->
-          monthlyDateTimeNextOccurrence limit (l (d 2019 09 30) tod) (Interval 2) [ByMonth September] [] [] [] [] [] []
+          monthlyDateTimeNextOccurrence limit (l (d 2019 09 30) tod) (Interval 2) [ByMonth MonthSeptember] [] [] [] [] [] []
             `shouldBe` Just (l (d 2020 09 30) tod)
       specify "Every five months in Sept" $
         forAllValid $ \tod ->
-          monthlyDateTimeNextOccurrence limit (l (d 2015 09 30) tod) (Interval 5) [ByMonth September] [] [] [] [] [] []
+          monthlyDateTimeNextOccurrence limit (l (d 2015 09 30) tod) (Interval 5) [ByMonth MonthSeptember] [] [] [] [] [] []
             `shouldBe` Just (l (d 2020 09 30) tod)
     -- No 'ByWeekNo' because it's excluded by the table
     -- No 'ByYearDay' because it's excluded by the table
     describe "ByDay" $ do
       specify "Every wednesday and thursday" $
         forAllValid $ \tod ->
-          monthlyDateTimeNextOccurrence limit (l (d 2020 08 12) tod) (Interval 1) [] [] [Every Wednesday, Every Thursday] [] [] [] []
+          monthlyDateTimeNextOccurrence limit (l (d 2020 08 12) tod) (Interval 1) [] [] [ByDayEvery Wednesday, ByDayEvery Thursday] [] [] [] []
             `shouldBe` Just (l (d 2020 08 13) tod)
       specify "Every other thursday and friday" $
         forAllValid $ \tod ->
-          monthlyDateTimeNextOccurrence limit (l (d 2020 08 28) tod) (Interval 2) [] [] [Every Thursday, Every Friday] [] [] [] []
+          monthlyDateTimeNextOccurrence limit (l (d 2020 08 28) tod) (Interval 2) [] [] [ByDayEvery Thursday, ByDayEvery Friday] [] [] [] []
             `shouldBe` Just (l (d 2020 10 01) tod)
       specify "Every sunday, at the end of the year" $
         forAllValid $ \tod ->
-          monthlyDateTimeNextOccurrence limit (l (d 2019 12 29) tod) (Interval 2) [] [] [Every Sunday] [] [] [] []
+          monthlyDateTimeNextOccurrence limit (l (d 2019 12 29) tod) (Interval 2) [] [] [ByDayEvery Sunday] [] [] [] []
             `shouldBe` Just (l (d 2020 02 02) tod)
       specify "Every other sunday, at the end of the year" $
         forAllValid $ \tod ->
-          monthlyDateTimeNextOccurrence limit (l (d 2019 12 29) tod) (Interval 2) [] [] [Every Sunday] [] [] [] []
+          monthlyDateTimeNextOccurrence limit (l (d 2019 12 29) tod) (Interval 2) [] [] [ByDayEvery Sunday] [] [] [] []
             `shouldBe` Just (l (d 2020 02 02) tod)
       specify "Every first wednesday of the month" $
         forAllValid $ \tod ->
-          monthlyDateTimeNextOccurrence limit (l (d 2020 08 05) tod) (Interval 1) [] [] [Specific 1 Wednesday] [] [] [] []
+          monthlyDateTimeNextOccurrence limit (l (d 2020 08 05) tod) (Interval 1) [] [] [ByDaySpecific 1 Wednesday] [] [] [] []
             `shouldBe` Just (l (d 2020 09 02) tod)
       specify "Every other first thursday" $
         forAllValid $ \tod ->
-          monthlyDateTimeNextOccurrence limit (l (d 2020 08 06) tod) (Interval 2) [] [] [Specific 1 Thursday] [] [] [] []
+          monthlyDateTimeNextOccurrence limit (l (d 2020 08 06) tod) (Interval 2) [] [] [ByDaySpecific 1 Thursday] [] [] [] []
             `shouldBe` Just (l (d 2020 10 01) tod)
       specify "Every last wednesday of the month" $
         forAllValid $ \tod ->
-          monthlyDateTimeNextOccurrence limit (l (d 2020 08 26) tod) (Interval 1) [] [] [Specific (-1) Wednesday] [] [] [] []
+          monthlyDateTimeNextOccurrence limit (l (d 2020 08 26) tod) (Interval 1) [] [] [ByDaySpecific (-1) Wednesday] [] [] [] []
             `shouldBe` Just (l (d 2020 09 30) tod)
       specify "Every wednesday that falls on the 10th of the month" $
         forAllValid $ \tod ->
-          monthlyDateTimeNextOccurrence limit (l (d 2019 07 10) tod) (Interval 1) [] [ByMonthDay 10] [Every Wednesday] [] [] [] []
+          monthlyDateTimeNextOccurrence limit (l (d 2019 07 10) tod) (Interval 1) [] [ByMonthDay 10] [ByDayEvery Wednesday] [] [] [] []
             `shouldBe` Just (l (d 2020 06 10) tod)
       specify "Every second wednesday that falls on the 10th of the month" $
         forAllValid $ \tod ->
-          monthlyDateTimeNextOccurrence limit (l (d 2019 07 10) tod) (Interval 1) [] [ByMonthDay 10] [Specific 2 Wednesday] [] [] [] []
+          monthlyDateTimeNextOccurrence limit (l (d 2019 07 10) tod) (Interval 1) [] [ByMonthDay 10] [ByDaySpecific 2 Wednesday] [] [] [] []
             `shouldBe` Just (l (d 2020 06 10) tod)
       specify "Every last wednesday that falls on the 27th of the month" $
         forAllValid $ \tod ->
-          monthlyDateTimeNextOccurrence limit (l (d 2019 03 27) tod) (Interval 1) [] [ByMonthDay 27] [Specific (-1) Wednesday] [] [] [] []
+          monthlyDateTimeNextOccurrence limit (l (d 2019 03 27) tod) (Interval 1) [] [ByMonthDay 27] [ByDaySpecific (-1) Wednesday] [] [] [] []
             `shouldBe` Just (l (d 2019 11 27) tod)
     describe "ByHour" $ do
       specify "16h every other month" $
@@ -160,7 +160,7 @@ spec = do
     describe "BySetPos" $ do
       specify "The last weekday of the month" $
         forAllValid $ \tod ->
-          monthlyDateTimeNextOccurrence limit (LocalTime (d 2020 04 30) tod) (Interval 1) [] [] [Every Monday, Every Tuesday, Every Wednesday, Every Thursday, Every Friday] [] [] [] [BySetPos (-1)]
+          monthlyDateTimeNextOccurrence limit (LocalTime (d 2020 04 30) tod) (Interval 1) [] [] [ByDayEvery Monday, ByDayEvery Tuesday, ByDayEvery Wednesday, ByDayEvery Thursday, ByDayEvery Friday] [] [] [] [BySetPos (-1)]
             `shouldBe` Just (LocalTime (d 2020 05 29) tod)
   describe "monthlyDateNextOccurrence" $ do
     let monthlyDateNextOccurrence lim start i ba bb bc bd =
@@ -176,48 +176,48 @@ spec = do
           `shouldBe` Just (d 2020 10 08)
     describe "ByMonth" $ do
       specify "Every month in Sept" $
-        monthlyDateNextOccurrence limit (d 2019 09 30) (Interval 1) [ByMonth September] [] [] []
+        monthlyDateNextOccurrence limit (d 2019 09 30) (Interval 1) [ByMonth MonthSeptember] [] [] []
           `shouldBe` Just (d 2020 09 30)
       specify "Every other month in Sept" $
-        monthlyDateNextOccurrence limit (d 2019 09 30) (Interval 2) [ByMonth September] [] [] []
+        monthlyDateNextOccurrence limit (d 2019 09 30) (Interval 2) [ByMonth MonthSeptember] [] [] []
           `shouldBe` Just (d 2020 09 30)
       specify "Every five months in Sept" $
-        monthlyDateNextOccurrence limit (d 2015 09 30) (Interval 5) [ByMonth September] [] [] []
+        monthlyDateNextOccurrence limit (d 2015 09 30) (Interval 5) [ByMonth MonthSeptember] [] [] []
           `shouldBe` Just (d 2020 09 30)
     -- No 'ByWeekNo' because it's excluded by the table
     -- No 'ByYearDay' because it's excluded by the table
     describe "ByDay" $ do
       specify "Every wednesday and thursday" $
-        monthlyDateNextOccurrence limit (d 2020 08 12) (Interval 1) [] [] [Every Wednesday, Every Thursday] []
+        monthlyDateNextOccurrence limit (d 2020 08 12) (Interval 1) [] [] [ByDayEvery Wednesday, ByDayEvery Thursday] []
           `shouldBe` Just (d 2020 08 13)
       specify "Every other thursday and friday" $
-        monthlyDateNextOccurrence limit (d 2020 08 28) (Interval 2) [] [] [Every Thursday, Every Friday] []
+        monthlyDateNextOccurrence limit (d 2020 08 28) (Interval 2) [] [] [ByDayEvery Thursday, ByDayEvery Friday] []
           `shouldBe` Just (d 2020 10 01)
       specify "Every sunday, at the end of the year" $
-        monthlyDateNextOccurrence limit (d 2019 12 29) (Interval 2) [] [] [Every Sunday] []
+        monthlyDateNextOccurrence limit (d 2019 12 29) (Interval 2) [] [] [ByDayEvery Sunday] []
           `shouldBe` Just (d 2020 02 02)
       specify "Every other month, ever sunday, at the end of the year" $
-        monthlyDateNextOccurrence limit (d 2019 12 29) (Interval 2) [] [] [Every Sunday] []
+        monthlyDateNextOccurrence limit (d 2019 12 29) (Interval 2) [] [] [ByDayEvery Sunday] []
           `shouldBe` Just (d 2020 02 02)
       specify "Every first wednesday of the month" $
-        monthlyDateNextOccurrence limit (d 2020 08 05) (Interval 1) [] [] [Specific 1 Wednesday] []
+        monthlyDateNextOccurrence limit (d 2020 08 05) (Interval 1) [] [] [ByDaySpecific 1 Wednesday] []
           `shouldBe` Just (d 2020 09 02)
       specify "Every other first thursday" $
-        monthlyDateNextOccurrence limit (d 2020 08 06) (Interval 2) [] [] [Specific 1 Thursday] []
+        monthlyDateNextOccurrence limit (d 2020 08 06) (Interval 2) [] [] [ByDaySpecific 1 Thursday] []
           `shouldBe` Just (d 2020 10 01)
       specify "Every last wednesday of the month" $
-        monthlyDateNextOccurrence limit (d 2020 08 26) (Interval 1) [] [] [Specific (-1) Wednesday] []
+        monthlyDateNextOccurrence limit (d 2020 08 26) (Interval 1) [] [] [ByDaySpecific (-1) Wednesday] []
           `shouldBe` Just (d 2020 09 30)
       specify "Every wednesday that falls on the 10th of the month" $
-        monthlyDateNextOccurrence limit (d 2019 07 10) (Interval 1) [] [ByMonthDay 10] [Every Wednesday] []
+        monthlyDateNextOccurrence limit (d 2019 07 10) (Interval 1) [] [ByMonthDay 10] [ByDayEvery Wednesday] []
           `shouldBe` Just (d 2020 06 10)
       specify "Every second wednesday that falls on the 10th of the month" $
-        monthlyDateNextOccurrence limit (d 2019 07 10) (Interval 1) [] [ByMonthDay 10] [Specific 2 Wednesday] []
+        monthlyDateNextOccurrence limit (d 2019 07 10) (Interval 1) [] [ByMonthDay 10] [ByDaySpecific 2 Wednesday] []
           `shouldBe` Just (d 2020 06 10)
       specify "Every last wednesday that falls on the 27th of the month" $
-        monthlyDateNextOccurrence limit (d 2019 03 27) (Interval 1) [] [ByMonthDay 27] [Specific (-1) Wednesday] []
+        monthlyDateNextOccurrence limit (d 2019 03 27) (Interval 1) [] [ByMonthDay 27] [ByDaySpecific (-1) Wednesday] []
           `shouldBe` Just (d 2019 11 27)
     describe "BySetPos" $ do
       specify "This special case" $
-        monthlyDateNextOccurrence limit (d 2021 08 31) (Interval 2) [ByMonth March, ByMonth April, ByMonth August] [] [Every Tuesday, Every Sunday] [BySetPos (-1)]
+        monthlyDateNextOccurrence limit (d 2021 08 31) (Interval 2) [ByMonth MonthMarch, ByMonth MonthApril, ByMonth MonthAugust] [] [ByDayEvery Tuesday, ByDayEvery Sunday] [BySetPos (-1)]
           `shouldBe` Just (d 2022 04 26)

@@ -39,8 +39,8 @@ genNameChar = genValid `suchThat` (validationIsValid . validateNameChar)
 instance GenValid ParamValue where
   genValid =
     oneof
-      [ UnquotedParam . CI.mk <$> genValid,
-        QuotedParam <$> genValid
+      [ ParamValueUnquoted . CI.mk <$> genValid,
+        ParamValueQuoted <$> genValid
       ]
       `suchThat` isValid
 

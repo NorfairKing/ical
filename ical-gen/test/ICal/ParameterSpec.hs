@@ -163,7 +163,7 @@ spec = do
     --  ATTENDEE;DELEGATED-FROM="mailto:jsmith@example.com":mailto:
     --   jdoe@example.com
     -- @
-    parameterExampleSpec (QuotedParam "mailto:jsmith@example.com") (Delegator "mailto:jsmith@example.com")
+    parameterExampleSpec (ParamValueQuoted "mailto:jsmith@example.com") (Delegator "mailto:jsmith@example.com")
 
   describe "Delegatee" $ do
     genValidSpec @Delegatee
@@ -175,7 +175,7 @@ spec = do
     --     ATTENDEE;DELEGATED-TO="mailto:jdoe@example.com","mailto:jqpublic
     --      @example.com":mailto:jsmith@example.com
     -- @
-    parameterExampleSpec (QuotedParam "mailto:jdoe@example.com") (Delegatee "mailto:jdoe@example.com")
+    parameterExampleSpec (ParamValueQuoted "mailto:jdoe@example.com") (Delegatee "mailto:jdoe@example.com")
 
   describe "DirectoryEntryReference" $ do
     genValidSpec @DirectoryEntryReference
@@ -187,7 +187,7 @@ spec = do
     --     ORGANIZER;DIR="ldap://example.com:6666/o=ABC%20Industries,
     --      c=US???(cn=Jim%20Dolittle)":mailto:jimdo@example.com
     -- @
-    parameterExampleSpec (QuotedParam "ldap://example.com:6666/o=ABC%20Industries,c=US???(cn=Jim%20Dolittle)") (DirectoryEntryReference "ldap://example.com:6666/o=ABC%20Industries,c=US???(cn=Jim%20Dolittle)")
+    parameterExampleSpec (ParamValueQuoted "ldap://example.com:6666/o=ABC%20Industries,c=US???(cn=Jim%20Dolittle)") (DirectoryEntryReference "ldap://example.com:6666/o=ABC%20Industries,c=US???(cn=Jim%20Dolittle)")
 
   describe "Encoding" $ do
     genValidSpec @Encoding
@@ -309,8 +309,8 @@ spec = do
     -- ATTENDEE;MEMBER="mailto:projectA@example.com","mailto:pr
     --  ojectB@example.com":mailto:janedoe@example.com
     -- @
-    parameterExampleSpec (QuotedParam "mailto:ietf-calsch@example.org") (Membership "mailto:ietf-calsch@example.org")
-    parameterExampleSpec (QuotedParam "mailto:projectA@example.org") (Membership "mailto:projectA@example.org")
+    parameterExampleSpec (ParamValueQuoted "mailto:ietf-calsch@example.org") (Membership "mailto:ietf-calsch@example.org")
+    parameterExampleSpec (ParamValueQuoted "mailto:projectA@example.org") (Membership "mailto:projectA@example.org")
 
   describe "ParticipationStatus" $ do
     genValidSpec @ParticipationStatus
@@ -403,7 +403,7 @@ spec = do
     --     ORGANIZER;SENT-BY="mailto:sray@example.com":mailto:
     --      jsmith@example.com
     -- @
-    parameterExampleSpec (QuotedParam "mailto:sray@example.com") (SentBy "mailto:sray@example.com")
+    parameterExampleSpec (ParamValueQuoted "mailto:sray@example.com") (SentBy "mailto:sray@example.com")
 
   describe "TimeZoneIdentifierParam" $ do
     genValidSpec @TimeZoneIdentifierParam
@@ -425,8 +425,8 @@ spec = do
     genValidSpec @ValueDataType
     parameterSpec @ValueDataType
 
-    parameterExampleSpec "DATE" TypeDate
-    parameterExampleSpec "DATE-TIME" TypeDateTime
+    parameterExampleSpec "DATE" ValueDataTypeDate
+    parameterExampleSpec "DATE-TIME" ValueDataTypeDateTime
 
   describe "Display" $ do
     genValidSpec @Display

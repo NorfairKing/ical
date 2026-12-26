@@ -250,7 +250,7 @@ vJournalP Component {..} = do
   journalRecurrenceRules <-
     S.fromList
       <$> (listOfPropertiesP componentProperties >>= traverse (fixUntil journalDateTimeStart))
-  when (S.size journalRecurrenceRules > 1) $ emitWarning $ WarnMultipleRecurrenceRules journalRecurrenceRules
+  when (S.size journalRecurrenceRules > 1) $ emitWarning $ CalendarParseWarningMultipleRecurrenceRules journalRecurrenceRules
 
   journalAttachments <- setOfPropertiesP componentProperties
   journalAttendees <- setOfPropertiesP componentProperties

@@ -94,7 +94,7 @@ spec = do
       -- generating that many occurrences per case is too slow to be worth it.
       -- They step through the same code as the others.
       forAllValid $ \start ->
-        forAll (genValid `suchThat` (\rule -> recurrenceRuleFrequency rule `notElem` [Secondly, Minutely, Hourly])) $ \rule ->
+        forAll (genValid `suchThat` (\rule -> recurrenceRuleFrequency rule `notElem` [FrequencySecondly, FrequencyMinutely, FrequencyHourly])) $ \rule ->
           forAll (choose (0, 40)) $ \offset1 ->
             forAll (choose (0, 40)) $ \offset2 -> do
               let startDay = localDay start
@@ -318,7 +318,7 @@ spec = do
                       Right $
                         DurationTime
                           DurTime
-                            { durTimeSign = Positive,
+                            { durTimeSign = SignPositive,
                               durTimeHour = 5,
                               durTimeMinute = 0,
                               durTimeSecond = 0
@@ -961,7 +961,7 @@ spec = do
               ["UID:test", "RECURRENCE-ID:20200205T000000Z", "DTSTART:20200205T120000Z"]
             ]
         )
-        `shouldReturn` [ RecurrenceIdentifierUnmatched
+        `shouldReturn` [ RecurrenceFixableErrorIdentifierUnmatched
                            (UID "test")
                            (DateTimeStartDateTime (DateTimeUTC (UTCTime (fromGregorian 2020 02 05) 0)))
                        ]
@@ -974,7 +974,7 @@ spec = do
               ["UID:test", "RECURRENCE-ID:20200102T000000Z", "DTSTART:20200102T180000Z"]
             ]
         )
-        `shouldReturn` [ RecurrenceIdentifierDuplicate
+        `shouldReturn` [ RecurrenceFixableErrorIdentifierDuplicate
                            (UID "test")
                            (DateTimeStartDateTime (DateTimeUTC (UTCTime (fromGregorian 2020 01 02) 0)))
                        ]
@@ -986,7 +986,7 @@ spec = do
               ["UID:test", "DTSTART:20200301T000000Z"]
             ]
         )
-        `shouldReturn` [RecurrenceMultipleSeries (UID "test")]
+        `shouldReturn` [RecurrenceFixableErrorMultipleSeries (UID "test")]
   describe "recurCalendar" $
     it "recurs the events, to-dos and journals of one UID as three recurrence sets" $ do
       -- [section 3.8.4.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4.4)
