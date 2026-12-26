@@ -63,7 +63,7 @@ fromWeekDateWithStart :: WeekStart -> Integer -> Word -> DayOfWeek -> Maybe Day
 fromWeekDateWithStart ws@(WeekStart weekStartDow) year w dow =
   Just $
     let firstD = firstDayOfTheFirstWsWeekOf ws year
-        weekOffset = positiveMod 7 $ fromEnum dow - fromEnum weekStartDow
+        weekOffset = (fromEnum dow - fromEnum weekStartDow) `mod` 7
      in addDays (fromIntegral $ 7 * (w - 1) + fromIntegral weekOffset) firstD
 
 -- We want to know whethere the first 'ws' occurs in the first week of
@@ -98,24 +98,17 @@ firstDayOfTheFirstWsWeekOf ws@(WeekStart weekStartDow) year =
 --
 -- Example 1: If Jan 1st is a thursday and the week starts on monday
 -- then dec 29 is the first day of the 'monday'-week that contains jan 1st
--- so we have to subtract 3, which is positiveMod 7 (Thursday (4) - Monday (1))
+-- so we have to subtract 3, which is (Thursday (4) - Monday (1)) `mod` 7
 --
 -- Example 2: If Jan 1st is a thursday and the week starts on saturday
 -- then then dec 27 is the firstay day of the 'monday'-week start contains jan 1st
--- so we have to subtract 5, which is positiveMod 7 (Thursday (4) - Saturday (6))
+-- so we have to subtract 5, which is (Thursday (4) - Saturday (6)) `mod` 7
 firstDayOfTheWSWeekThatContainsJan1st :: WeekStart -> Integer -> Day
 firstDayOfTheWSWeekThatContainsJan1st (WeekStart weekStartDow) year =
   let firstDayOfTheYear = fromGregorian year 1 1
       dowFirstDayOfTheYear = dayOfWeek firstDayOfTheYear
    in addDays
         ( negate $
-            positiveMod 7 $
-              fromIntegral $
-                fromEnum dowFirstDayOfTheYear - fromEnum weekStartDow
+            fromIntegral (fromEnum dowFirstDayOfTheYear - fromEnum weekStartDow) `mod` 7
         )
         firstDayOfTheYear
-
-positiveMod :: (Integral i) => i -> i -> i
-positiveMod r n =
-  let m = n `mod` r
-   in if m < 0 then m + r else m
