@@ -6,10 +6,12 @@
 
 module ICal.PropertySpec (spec) where
 
+import Conformance
 import Data.GenValidity.Text
 import qualified Data.Set as S
 import qualified Data.Text as T
 import Data.Time
+import Data.Void
 import ICal.Parameter
 import ICal.Property
 import ICal.Property.Gen
@@ -510,6 +512,10 @@ spec = do
     -- @
     propertyExampleSpec "PERCENT-COMPLETE:39" (PercentComplete 39)
 
+    it "refuses a percentage that does not fit in the representation" $
+      runConformStrict (propertyContentLineP "PERCENT-COMPLETE:300")
+        `shouldBe` (Left (Left (IntegerOutOfRange "PERCENT-COMPLETE" 300)) :: Either (Either PropertyParseError (Notes PropertyFixableError Void)) PercentComplete)
+
   describe "Priority" $ do
     genValidSpec @Priority
     propertySpec @Priority
@@ -535,6 +541,10 @@ spec = do
     propertyExampleSpec "PRIORITY:1" (Priority 1)
     propertyExampleSpec "PRIORITY:2" (Priority 2)
     propertyExampleSpec "PRIORITY:0" (Priority 0)
+
+    it "refuses a priority that does not fit in the representation" $
+      runConformStrict (propertyContentLineP "PRIORITY:300")
+        `shouldBe` (Left (Left (IntegerOutOfRange "PRIORITY" 300)) :: Either (Either PropertyParseError (Notes PropertyFixableError Void)) Priority)
 
   describe "DateTimeEnd" $ do
     genValidSpec @DateTimeEnd
@@ -1397,6 +1407,10 @@ spec = do
     -- @
     propertyExampleSpec "SEQUENCE:0" (SequenceNumber 0)
     propertyExampleSpec "SEQUENCE:2" (SequenceNumber 2)
+
+    it "refuses a sequence number that does not fit in the representation" $
+      runConformStrict (propertyContentLineP "SEQUENCE:70000")
+        `shouldBe` (Left (Left (IntegerOutOfRange "SEQUENCE" 70000)) :: Either (Either PropertyParseError (Notes PropertyFixableError Void)) SequenceNumber)
 
   describe "RequestStatus" $ do
     genValidSpec @RequestStatus

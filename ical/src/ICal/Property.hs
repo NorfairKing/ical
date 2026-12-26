@@ -21,6 +21,7 @@ module ICal.Property where
 import Conformance
 import Control.DeepSeq
 import Control.Exception
+import Data.Bits (Bits, toIntegralSized)
 import qualified Data.CaseInsensitive as CI
 import Data.Int
 import Data.List.NonEmpty (NonEmpty (..))
@@ -56,6 +57,7 @@ data PropertyParseError
   | UnknownTransparency !Text
   | ValueMismatch !ContentLineName !(Maybe ValueDataType) !(Maybe ValueDataType) ![ValueDataType]
   | UnReadableStatusCode !Text
+  | IntegerOutOfRange !ContentLineName !Int32
   deriving (Show, Eq, Ord)
 
 instance Exception PropertyParseError where
@@ -74,6 +76,7 @@ instance Exception PropertyParseError where
     UnknownStatus t -> unwords ["Unknown Status:", show t]
     UnknownTransparency t -> unwords ["Unknown Transparency:", show t]
     UnReadableStatusCode t -> unwords ["Unreadable status code:", show t]
+    IntegerOutOfRange name i -> unwords ["Integer out of range for", show name, "property:", show i]
     ValueMismatch name actualType mDefaultType otherTypes ->
       unlines
         [ unwords ["Mismatched value type for:", show name],
@@ -146,6 +149,20 @@ viaPropertyTypeP ::
 viaPropertyTypeP func clv = do
   propertyType <- conformMapAll PropertyTypeParseError PropertyTypeFixableError id $ typedPropertyTypeP clv
   func propertyType
+
+-- | Parse an INTEGER property into a representation that holds fewer values
+-- than INTEGER does
+--
+-- A value that does not fit is refused, rather than wrapped around into a
+-- different value.
+narrowIntegerPropertyP ::
+  (Integral narrow, Bits narrow) =>
+  ContentLineName ->
+  (narrow -> property) ->
+  (ContentLineValue -> Conform PropertyParseError PropertyFixableError Void property)
+narrowIntegerPropertyP name func = viaPropertyTypeP $ \i -> case toIntegralSized (i :: Int32) of
+  Nothing -> unfixableError $ IntegerOutOfRange name i
+  Just n -> pure (func n)
 
 wrapPropertyTypeP ::
   (IsPropertyType propertyType) =>
@@ -1307,7 +1324,7 @@ instance NFData PercentComplete
 
 instance IsProperty PercentComplete where
   propertyName Proxy = "PERCENT-COMPLETE"
-  propertyP = wrapPropertyTypeP $ PercentComplete . (fromIntegral :: Int32 -> Word8) -- TODO unfixable error for out of range
+  propertyP = narrowIntegerPropertyP (propertyName (Proxy :: Proxy PercentComplete)) PercentComplete
   propertyB = propertyTypeB . (fromIntegral :: Word8 -> Int32) . unPercentComplete
 
 -- | Priority
@@ -1391,7 +1408,7 @@ instance NFData Priority
 
 instance IsProperty Priority where
   propertyName Proxy = "PRIORITY"
-  propertyP = wrapPropertyTypeP $ Priority . (fromIntegral :: Int32 -> Word8) -- TODO unfixable error for out of range
+  propertyP = narrowIntegerPropertyP (propertyName (Proxy :: Proxy Priority)) Priority
   propertyB = propertyTypeB . (fromIntegral :: Word8 -> Int32) . unPriority
 
 -- [section 3.8.1.9](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.9)
@@ -4457,7 +4474,7 @@ instance NFData SequenceNumber
 
 instance IsProperty SequenceNumber where
   propertyName Proxy = "SEQUENCE"
-  propertyP = wrapPropertyTypeP $ SequenceNumber . (fromIntegral :: Int32 -> Word16) -- TODO unfixable error for out of range
+  propertyP = narrowIntegerPropertyP (propertyName (Proxy :: Proxy SequenceNumber)) SequenceNumber
   propertyB = propertyTypeB . (fromIntegral :: Word16 -> Int32) . unSequenceNumber
 
 -- [section 3.8.7.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.7.4)
