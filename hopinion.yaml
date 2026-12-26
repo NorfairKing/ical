@@ -1,7 +1,6 @@
 disabled-rules:
   - CommentBareTodo
   - HsFileExistenceToctou
-  - HsGenValidInGenPackage
   - HsGenValidWithoutExtraChecking
   - HsJsonViaAutodocodec
   - HsLambdaCase
