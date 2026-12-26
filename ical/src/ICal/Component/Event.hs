@@ -388,10 +388,13 @@ vEventP Component {..} = do
 
   mEnd <- optionalPropertyP componentProperties >>= traverse (fixDateTimeEnd eventDateTimeStart)
   mDuration <- optionalPropertyP componentProperties
-  let eventDateTimeEndDuration = case (mEnd, mDuration) of
-        (Nothing, Nothing) -> Nothing
-        (Nothing, Just d) -> Just (Right d)
-        (Just e, _) -> Just (Left e) -- Not failing to parse if both are present. TODO emit a warning or fixable error
+  eventDateTimeEndDuration <- case (mEnd, mDuration) of
+    (Nothing, Nothing) -> pure Nothing
+    (Nothing, Just d) -> pure $ Just (Right d)
+    (Just e, Nothing) -> pure $ Just (Left e)
+    (Just e, Just d) -> do
+      emitFixableError $ DurationOmittedBesideEnd "DTEND" d
+      pure $ Just (Left e)
   eventAttachments <- setOfPropertiesP componentProperties
   eventAttendees <- setOfPropertiesP componentProperties
   eventCategories <- setOfPropertiesP componentProperties

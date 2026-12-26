@@ -299,11 +299,13 @@ vTodoP Component {..} = do
 
   mDue <- optionalPropertyP componentProperties >>= traverse (fixDateTimeDue todoDateTimeStart)
   mDuration <- optionalPropertyP componentProperties
-  let todoDateTimeDueDuration = case (mDue, mDuration) of
-        (Nothing, Nothing) -> Nothing
-        (Nothing, Just d) -> Just (Right d)
-        -- Not failing to parse if both are present. TODO emit a warning or fixable error
-        (Just e, _) -> Just (Left e)
+  todoDateTimeDueDuration <- case (mDue, mDuration) of
+    (Nothing, Nothing) -> pure Nothing
+    (Nothing, Just d) -> pure $ Just (Right d)
+    (Just e, Nothing) -> pure $ Just (Left e)
+    (Just e, Just d) -> do
+      emitFixableError $ DurationOmittedBesideEnd "DUE" d
+      pure $ Just (Left e)
 
   todoAttachments <- setOfPropertiesP componentProperties
   todoAttendees <- setOfPropertiesP componentProperties

@@ -389,6 +389,10 @@ data CalendarParseFixableError
       !Until
   | MoreThanOneRequiredPropertyValue ContentLineName ContentLineValue ContentLineValue [ContentLineValue]
   | InvalidPropertyOmitted !ContentLine
+  | -- | A DURATION beside the end that it may not occur with, which is omitted
+    DurationOmittedBesideEnd
+      !ContentLineName
+      !Duration
   | EndValueTypeFixed
       !ContentLineName
       !DateTimeStart
@@ -406,6 +410,8 @@ instance Exception CalendarParseFixableError where
     MoreThanOneRequiredPropertyValue name v1 v2 vRest ->
       unlines $ unwords ["Multiple values of required property, guessing the first:", show name] : map show (v1 : v2 : vRest)
     InvalidPropertyOmitted cl -> unwords ["Invalid property omitted:", show cl]
+    DurationOmittedBesideEnd name duration ->
+      unwords ["DURATION may not occur together with", show name, "so it was omitted:", show duration]
     EndValueTypeFixed name start old new ->
       unwords ["The value type of", show name, "did not match the value type of DTSTART, so it was changed:", show start, show old, show new]
 

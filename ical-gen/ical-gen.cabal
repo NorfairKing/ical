@@ -23,8 +23,10 @@ extra-source-files:
     test_resources/calendar/error/timezone-without-observances.ics
     test_resources/calendar/fixable/control-character-in-parameter.ics
     test_resources/calendar/fixable/control-character.ics
+    test_resources/calendar/fixable/dtend-and-duration.ics
     test_resources/calendar/fixable/dtend-date-time-with-date-start.ics
     test_resources/calendar/fixable/dtend-date-with-date-time-start.ics
+    test_resources/calendar/fixable/due-and-duration.ics
     test_resources/calendar/fixable/due-date-time-with-date-start.ics
     test_resources/calendar/fixable/due-date-with-date-time-start.ics
     test_resources/calendar/fixable/duplicate-parameter.ics
