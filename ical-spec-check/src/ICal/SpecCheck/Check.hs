@@ -19,6 +19,7 @@ import Data.Text (Text)
 import qualified Data.Text as T
 import Data.Vector (Vector)
 import qualified Data.Vector as V
+import ICal.SpecCheck.Link
 import ICal.SpecCheck.Quote
 import ICal.SpecCheck.Spec
 import Myers.Diff (PolyDiff (..), getGroupedVectorDiffBy)
@@ -76,17 +77,10 @@ haystackMatches haystack quote =
 -- Short quotes often occur more than once, so this prefers occurrences that
 -- agree with the link above the quote, and otherwise takes the first
 -- occurrence in each haystack.
-quoteMatches :: Map RfcName Rfc -> [Haystack] -> Quote -> [(Haystack, Match)]
-quoteMatches rfcs haystacks quote =
+quoteMatches :: Map RfcName Rfc -> Map ErratumId Erratum -> [Haystack] -> Quote -> [(Haystack, Match)]
+quoteMatches rfcs errata haystacks quote =
   let allMatches = concatMap (\h -> map (\m -> (h, m)) (haystackMatches h quote)) haystacks
-      fitsHint (h, m) = case quoteHint quote of
-        Nothing -> False
-        Just (HintSection rfc section) ->
-          sourceRfc (haystackSource h) == rfc
-            && maybe False (sectionWithin section) (listToMaybe (NE.head (matchPaths m)) >>= haystackWordSection rfcs h)
-        Just (HintErratum eid) -> case haystackSource h of
-          SourceErratum _ e -> e == eid
-          SourceRfc _ -> False
+      fitsHint (h, m) = maybe False (\hint -> hintFits rfcs errata hint h m) (quoteHint quote)
       preferred = filter fitsHint allMatches
       chosen = if null preferred then allMatches else preferred
    in M.elems (M.fromListWith (\_ earlier -> earlier) (map (\(h, m) -> (matchSource m, (h, m))) chosen))
@@ -244,3 +238,58 @@ uncoveredText unquoted covered rfc =
                 <$> NE.nonEmpty (S.toAscList ls)
           )
           (M.toList bySection)
+
+-- | Whether a match is in the part of the spec that a hint points at.
+--
+-- A section hint has to name the smallest section that contains the whole
+-- match.
+-- An erratum hint fits a match in the erratum itself, and a match in the RFC
+-- within the section that the erratum is about.
+hintFits :: Map RfcName Rfc -> Map ErratumId Erratum -> Hint -> Haystack -> Match -> Bool
+hintFits rfcs errata hint haystack match =
+  let section = matchSection rfcs haystack match
+   in case (hint, haystackSource haystack) of
+        (HintSection rfc s, SourceRfc r) -> r == rfc && section == Just s
+        (HintSection rfc s, SourceErratum r eid) ->
+          r == rfc && fmap erratumSection (M.lookup eid errata) == Just s
+        (HintErratum eid, SourceErratum _ e) -> e == eid
+        (HintErratum eid, SourceRfc r) -> case M.lookup eid errata of
+          Nothing -> False
+          Just erratum ->
+            erratumRfc erratum == r
+              && maybe False (sectionWithin (erratumSection erratum)) section
+
+-- | The smallest section that contains every RFC word that a match traces
+-- back to.
+matchSection :: Map RfcName Rfc -> Haystack -> Match -> Maybe SectionId
+matchSection rfcs haystack match =
+  fmap (foldr1 commonSection) $
+    NE.nonEmpty $
+      concatMap (mapMaybe (haystackWordSection rfcs haystack)) (NE.toList (matchPaths match))
+
+commonSection :: SectionId -> SectionId -> SectionId
+commonSection (SectionId a) (SectionId b) =
+  SectionId $
+    T.intercalate "." $
+      map fst $
+        takeWhile (uncurry (==)) (zip (T.splitOn "." a) (T.splitOn "." b))
+
+-- | Whether a quote says where it comes from, correctly.
+data Attribution
+  = Attributed
+  | -- | There is no link to a section or erratum above the quote, which
+    -- comes from here
+    Unattributed !(NonEmpty (SourceId, Maybe SectionId))
+  | -- | The quote is not where the link above it points, but here
+    Misattributed !Hint !(NonEmpty (SourceId, Maybe SectionId))
+  deriving (Show)
+
+quoteAttribution :: Map RfcName Rfc -> Map ErratumId Erratum -> Quote -> NonEmpty (Haystack, Match) -> Attribution
+quoteAttribution rfcs errata quote matches =
+  let places = fmap (\(h, m) -> (matchSource m, matchSection rfcs h m)) matches
+   in case quoteHint quote of
+        Nothing -> Unattributed places
+        Just hint ->
+          if any (uncurry (hintFits rfcs errata hint)) matches
+            then Attributed
+            else Misattributed hint places

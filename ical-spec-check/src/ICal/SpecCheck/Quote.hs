@@ -9,8 +9,8 @@
 module ICal.SpecCheck.Quote where
 
 import Control.Applicative ((<|>))
-import Data.Char (isAlphaNum, isDigit, isSpace)
-import Data.List (mapAccumL, sortOn)
+import Data.Char (isSpace)
+import Data.List (mapAccumL)
 import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.List.NonEmpty as NE
 import Data.Maybe (isJust, mapMaybe)
@@ -18,6 +18,7 @@ import Data.Text (Text)
 import qualified Data.Text as T
 import Data.Vector (Vector)
 import qualified Data.Vector as V
+import ICal.SpecCheck.Link
 import ICal.SpecCheck.Spec
 
 data Quote = Quote
@@ -25,19 +26,13 @@ data Quote = Quote
     quoteLine :: !Int,
     -- | The words of the quote, split at elisions
     quoteSegments :: !(NonEmpty (Vector Text)),
-    -- | The last spec link above the quote in the same file
+    -- | The last spec link above the quote in the same comment
     quoteHint :: !(Maybe Hint)
   }
   deriving (Show)
 
 quoteWords :: Quote -> Vector Text
 quoteWords = V.concat . NE.toList . quoteSegments
-
--- | Where a link in a comment says the text comes from
-data Hint
-  = HintSection !RfcName !SectionId
-  | HintErratum !ErratumId
-  deriving (Show, Eq)
 
 data QuoteError
   = -- | A code block that is still open at the end of its comment
@@ -48,19 +43,20 @@ data QuoteError
 fileQuotes :: Text -> ([QuoteError], [Quote])
 fileQuotes contents =
   let numberedLines = zip [1 ..] (T.lines contents)
-      hintsByLine = snd (mapAccumL (\h (_, l) -> let h' = lastMaybe (lineHints l) <|> h in (h', h)) Nothing numberedLines)
-      commentRuns = groupRuns (zip hintsByLine numberedLines)
+      commentRuns = map withHints (groupRuns numberedLines)
+      withHints run =
+        snd (mapAccumL (\h (n, c) -> (lastMaybe (mapMaybe linkHint (lineLinks n c)) <|> h, (h, n, c))) Nothing run)
       results = map runQuotes commentRuns
    in (concatMap fst results, concatMap snd results)
 
--- | Consecutive comment lines, each with the hint from the lines above it
-groupRuns :: [(Maybe Hint, (Int, Text))] -> [[(Maybe Hint, Int, Text)]]
+-- | Consecutive comment lines, with their contents
+groupRuns :: [(Int, Text)] -> [[(Int, Text)]]
 groupRuns = \case
   [] -> []
   ls ->
-    let isComment (_, (_, l)) = isJust (commentContent l)
+    let isComment (_, l) = isJust (commentContent l)
         (run, rest) = span isComment (dropWhile (not . isComment) ls)
-        toCommentLine (h, (n, l)) = (\c -> (h, n, c)) <$> commentContent l
+        toCommentLine (n, l) = (\c -> (n, c)) <$> commentContent l
      in if null run then [] else mapMaybe toCommentLine run : groupRuns rest
 
 runQuotes :: [(Maybe Hint, Int, Text)] -> ([QuoteError], [Quote])
@@ -121,26 +117,3 @@ commentContent line =
             Just (' ', content) -> Just content
             Just _ -> Nothing
         else Nothing
-
--- | The spec links in a line, in order.
-lineHints :: Text -> [Hint]
-lineHints line =
-  let sectionHints =
-        mapMaybe
-          ( \(before, after) -> do
-              let section = T.dropWhileEnd (== '.') (T.takeWhile (\c -> isAlphaNum c || c == '.') (T.drop (T.length "#section-") after))
-              let rfcNumber = T.takeWhile isDigit (snd (T.breakOnEnd "rfc" before))
-              if T.null section || T.null rfcNumber
-                then Nothing
-                else Just (T.length before, HintSection (RfcName (T.append "rfc" rfcNumber)) (SectionId section))
-          )
-          (T.breakOnAll "#section-" line)
-      erratumHints marker =
-        mapMaybe
-          ( \(before, after) ->
-              (\eid -> (T.length before, HintErratum eid))
-                <$> parseErratumId (T.takeWhile isDigit (T.drop (T.length marker) after))
-          )
-          (T.breakOnAll marker line)
-      positioned = sectionHints ++ erratumHints "errata/eid" ++ erratumHints "#btn_" ++ erratumHints "errata.rfc-editor.org/eid"
-   in map snd (sortOn fst positioned)

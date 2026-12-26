@@ -16,12 +16,12 @@ import qualified Data.List.NonEmpty as NE
 import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as M
 import Data.Maybe (fromMaybe, mapMaybe)
-import qualified Data.Set as S
 import Data.Text (Text)
 import qualified Data.Text as T
 import qualified Data.Text.Encoding as TE
 import qualified Data.Vector as V
 import ICal.SpecCheck.Check
+import ICal.SpecCheck.Link
 import ICal.SpecCheck.Quote
 import ICal.SpecCheck.Spec
 import Myers.Diff (PolyDiff (..))
@@ -78,9 +78,10 @@ data Report = Report
     reportSpecErrors :: ![SpecError],
     reportUnquotedSectionErrors :: ![String],
     reportQuoteErrors :: ![(FilePath, QuoteError)],
-    -- | Links to errata whose pages are not among the spec texts
-    reportUnknownErrata :: ![(FilePath, Int, ErratumId)],
+    reportLinkProblems :: ![(FilePath, Link, LinkProblem)],
     reportIncorrect :: ![(FilePath, Quote, Maybe Mismatch)],
+    -- | Quotes that do not say correctly where they come from
+    reportMisattributed :: ![(FilePath, Quote, Attribution)],
     reportUncovered :: ![Uncovered],
     reportQuoteCount :: !Int
   }
@@ -91,8 +92,9 @@ reportPasses Report {..} =
     [ null reportSpecErrors,
       null reportUnquotedSectionErrors,
       null reportQuoteErrors,
-      null reportUnknownErrata,
+      null reportLinkProblems,
       null reportIncorrect,
+      null reportMisattributed,
       null reportUncovered
     ]
 
@@ -100,6 +102,7 @@ produceReport :: Settings -> IO Report
 produceReport Settings {..} = do
   (rfcs, errataResults) <- loadSpecs settingSpecDir
   let (erratumParseErrors, errata) = partitionEithers errataResults
+  let errataById = M.fromList (map (\e -> (erratumId e, e)) errata)
   let errataByRfc = M.fromListWith (++) (map (\e -> (erratumRfc e, [e])) errata)
   let (rfcHaystackErrorss, rfcHaystackList) =
         Prelude.unzip (map (\rfc -> rfcHaystack rfcs rfc (M.findWithDefault [] (rfcName rfc) errataByRfc)) (M.elems rfcs))
@@ -121,14 +124,22 @@ produceReport Settings {..} = do
     contents <- readTextFile file
     let shownPath = maybe (fromAbsFile file) fromRelFile (stripProperPrefix cwd file)
     let (quoteErrors, quotes) = fileQuotes contents
-    let knownErrata = S.fromList (map erratumId errata)
-    let unknownErrata =
-          [ (shownPath, lineNumber, eid)
-          | (lineNumber, lineText) <- zip [1 ..] (T.lines contents),
-            HintErratum eid <- lineHints lineText,
-            not (S.member eid knownErrata)
+    let linkProblemsHere =
+          [ (shownPath, link, problem)
+          | link <- textLinks contents,
+            problem <- linkProblems (fmap rfcSections . (`M.lookup` rfcs)) (`M.member` errataById) link
           ]
-    let checked = map (\q -> (q, quoteMatches rfcs haystackList q)) quotes
+    let checked = map (\q -> (q, quoteMatches rfcs errataById haystackList q)) quotes
+    let misattributed =
+          [ (shownPath, q, attribution)
+          | (q, matches) <- checked,
+            Just ms <- [NE.nonEmpty matches],
+            let attribution = quoteAttribution rfcs errataById q ms,
+            case attribution of
+              Attributed -> False
+              Unattributed _ -> True
+              Misattributed _ _ -> True
+          ]
     let incorrect =
           [ (shownPath, q, closestMismatch haystackList q)
           | (q, matches) <- checked,
@@ -137,23 +148,25 @@ produceReport Settings {..} = do
     let coverage = M.unionsWith (<>) [matchCoverage h m | (_, matches) <- checked, (h, m) <- matches]
     pure
       ( map (\e -> (shownPath, e)) quoteErrors,
-        unknownErrata,
+        linkProblemsHere,
         incorrect,
+        misattributed,
         coverage,
         length quotes
       )
-  let coverage = M.unionsWith (<>) [c | (_, _, _, c, _) <- fileResults]
+  let coverage = M.unionsWith (<>) [c | (_, _, _, _, c, _) <- fileResults]
   let uncovered = concatMap (\rfc -> uncoveredText unquoted (M.findWithDefault mempty (rfcName rfc) coverage) rfc) (M.elems rfcs)
   pure
     Report
       { reportRfcs = rfcs,
         reportSpecErrors = erratumParseErrors ++ concat rfcHaystackErrorss ++ erratumHaystackErrors,
         reportUnquotedSectionErrors = unquotedParseErrors ++ unknownUnquoted,
-        reportQuoteErrors = concat [e | (e, _, _, _, _) <- fileResults],
-        reportUnknownErrata = concat [u | (_, u, _, _, _) <- fileResults],
-        reportIncorrect = concat [i | (_, _, i, _, _) <- fileResults],
+        reportQuoteErrors = concat [e | (e, _, _, _, _, _) <- fileResults],
+        reportLinkProblems = concat [u | (_, u, _, _, _, _) <- fileResults],
+        reportIncorrect = concat [i | (_, _, i, _, _, _) <- fileResults],
+        reportMisattributed = concat [m | (_, _, _, m, _, _) <- fileResults],
         reportUncovered = uncovered,
-        reportQuoteCount = sum [n | (_, _, _, _, n) <- fileResults]
+        reportQuoteCount = sum [n | (_, _, _, _, _, n) <- fileResults]
       }
 
 loadSpecs :: Path Abs Dir -> IO (Map RfcName Rfc, [Either SpecError Erratum])
@@ -204,12 +217,9 @@ renderReport report@Report {..} =
             UnclosedQuote l -> line [location file l, fore red "quote is never closed with a line with only @"]
         )
         reportQuoteErrors,
-      concatMap
-        ( \(file, l, eid) ->
-            line [location file l, fore red "links to erratum ", chunk (renderErratumId eid), fore red ", which is not among the spec texts"]
-        )
-        reportUnknownErrata,
+      concatMap (uncurry3 renderLinkProblem) reportLinkProblems,
       concatMap (renderIncorrect report) reportIncorrect,
+      concatMap (uncurry3 renderMisattributed) reportMisattributed,
       concatMap (renderUncovered report) reportUncovered,
       line [],
       renderSummary report
@@ -225,11 +235,59 @@ renderSummary Report {..} =
         [ line [fore blue "Quotes:            ", chunk (tshow reportQuoteCount)],
           line [fore blue "Incorrect quotes:  ", countChunk (length reportIncorrect)],
           line [fore blue "Unclosed quotes:   ", countChunk (length reportQuoteErrors)],
-          line [fore blue "Spec errors:       ", countChunk (length reportSpecErrors + length reportUnknownErrata + length reportUnquotedSectionErrors)],
+          line [fore blue "Link problems:     ", countChunk (length reportLinkProblems)],
+          line [fore blue "Unattributed:      ", countChunk (length [() | (_, _, Unattributed _) <- reportMisattributed])],
+          line [fore blue "Misattributed:     ", countChunk (length [() | (_, _, Misattributed _ _) <- reportMisattributed])],
+          line [fore blue "Spec errors:       ", countChunk (length reportSpecErrors + length reportUnquotedSectionErrors)],
           line [fore blue "Unquoted sections: ", countChunk (length reportUncovered)],
           line [fore blue "Unquoted lines:    ", countChunk (sum (map snd uncoveredBySection))],
           line [fore blue "Spec words:        ", chunk (tshow totalWords)]
         ]
+
+renderLinkProblem :: FilePath -> Link -> LinkProblem -> [Chunk]
+renderLinkProblem file link problem =
+  let url = fore yellow (chunk (linkUrl link))
+   in line $
+        location file (linkLine link) : case problem of
+          UnrecognisedSpecUrl -> [fore red "link to an unrecognised spec page: ", url]
+          NonCanonicalUrl canonical -> [fore red "link ", url, fore red " should be ", fore green (chunk canonical)]
+          UnknownSection -> [fore red "link to a section that the spec does not have: ", url]
+          UnknownErratum -> [fore red "link to an erratum that is not among the spec texts: ", url]
+          LinkTextDisagrees -> [fore red "link text ", fore yellow (chunk (maybe "" (\t -> T.concat ["[", t, "]"]) (linkText link))), fore red " does not name what ", url, fore red " points at"]
+
+renderMisattributed :: FilePath -> Quote -> Attribution -> [Chunk]
+renderMisattributed file quote = \case
+  Attributed -> []
+  Unattributed places ->
+    line $
+      [location file (quoteLine quote), fore red "quote has no link above it in its comment, and comes from "]
+        ++ renderPlaces places
+  Misattributed hint places ->
+    line $
+      [location file (quoteLine quote), fore red "quote is attributed to ", fore yellow (chunk (renderHint hint)), fore red " but comes from "]
+        ++ renderPlaces places
+
+renderPlaces :: NonEmpty (SourceId, Maybe SectionId) -> [Chunk]
+renderPlaces places =
+  intercalateChunks ", " (map (\(source, section) -> chunk (T.unwords (renderSource source : maybe [] (\s -> ["section", unSectionId s]) section))) (NE.toList places))
+
+renderHint :: Hint -> Text
+renderHint = \case
+  HintSection rfc section -> T.unwords [unRfcName rfc, "section", unSectionId section]
+  HintErratum eid -> renderErratumId eid
+
+renderSource :: SourceId -> Text
+renderSource = \case
+  SourceRfc rfc -> unRfcName rfc
+  SourceErratum rfc eid -> T.unwords [unRfcName rfc, renderErratumId eid]
+
+intercalateChunks :: Chunk -> [Chunk] -> [Chunk]
+intercalateChunks sep = \case
+  [] -> []
+  (c : cs) -> c : concatMap (\x -> [sep, x]) cs
+
+uncurry3 :: (a -> b -> c -> d) -> (a, b, c) -> d
+uncurry3 f (a, b, c) = f a b c
 
 renderIncorrect :: Report -> (FilePath, Quote, Maybe Mismatch) -> [Chunk]
 renderIncorrect report (file, quote, mMismatch) = case mMismatch of
