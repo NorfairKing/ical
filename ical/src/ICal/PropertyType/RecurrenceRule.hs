@@ -576,6 +576,19 @@ recurrenceRuleP ::
   Conform PropertyTypeParseError PropertyTypeFixableError Void RecurrenceRule
 recurrenceRuleP = parseRecurrenceRule . contentLineValueRaw
 
+-- [Appendix A.3](https://datatracker.ietf.org/doc/html/rfc5545#appendix-A.3)
+--
+-- @
+-- 4.  The value type RECUR no longer allows multiple values to be
+--     specified by a COMMA-separated list of values.
+--
+-- 5.  x-name rule parts can no longer be specified in properties of
+--     RECUR value type (e.g., "RRULE"). x-param can be used on RECUR
+--     value type properties instead.
+-- @
+--
+-- A rule part that this parser does not know, x-name ones included, is
+-- ignored.
 parseRecurrenceRule ::
   Text ->
   Conform PropertyTypeParseError PropertyTypeFixableError Void RecurrenceRule

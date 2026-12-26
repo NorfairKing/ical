@@ -176,6 +176,15 @@ import ICal.Property
 --     URL:http://www.example.com/calendar/busytime/jsmith.ifb
 --     END:VFREEBUSY
 -- @
+--
+-- [Appendix A.1](https://datatracker.ietf.org/doc/html/rfc5545#appendix-A.1)
+--
+-- @
+-- 5.  The "DURATION" property can no longer appear in "VFREEBUSY"
+--     components.
+-- @
+--
+-- A free/busy component has no duration, so a DURATION is ignored.
 data FreeBusy = FreeBusy
   { -- [section 3.6.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.1)
     --

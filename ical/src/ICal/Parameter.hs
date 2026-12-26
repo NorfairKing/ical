@@ -835,6 +835,13 @@ defaultParticipationStatus = ParticipationStatusNeedsAction
 --
 --     RECURRENCE-ID;RANGE=THISANDFUTURE:19980401T133000Z
 -- @
+--
+-- [Appendix A.3](https://datatracker.ietf.org/doc/html/rfc5545#appendix-A.3)
+--
+-- @
+-- 2.  The "THISANDPRIOR" value can no longer be used with the "RANGE"
+--     parameter.
+-- @
 data RecurrenceIdentifierRange
   = RecurrenceIdentifierRangeThisAndFuture
   deriving stock (Show, Eq, Ord, Generic)

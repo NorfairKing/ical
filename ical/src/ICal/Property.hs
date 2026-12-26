@@ -1740,6 +1740,12 @@ instance Validity DateTimeEnd
 
 instance NFData DateTimeEnd
 
+-- [Appendix A.1](https://datatracker.ietf.org/doc/html/rfc5545#appendix-A.1)
+--
+-- @
+-- 4.  The value type of the "DTEND" or "DUE" properties MUST match the
+--     value type of "DTSTART" property.
+-- @
 instance IsProperty DateTimeEnd where
   propertyName Proxy = "DTEND"
   propertyP clv = do
@@ -3824,6 +3830,16 @@ instance IsProperty RecurrenceRule where
 --
 --     ACTION:DISPLAY
 -- @
+--
+-- [Appendix A.3](https://datatracker.ietf.org/doc/html/rfc5545#appendix-A.3)
+--
+-- @
+-- 3.  The "PROCEDURE" value can no longer be used with the "ACTION"
+--     property.
+-- @
+--
+-- PROCEDURE parses as 'ActionOther', like any action this library does
+-- not know.
 data Action
   = ActionAudio
   | ActionDisplay

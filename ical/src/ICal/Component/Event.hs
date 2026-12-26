@@ -260,6 +260,24 @@ data Event = Event
     -- ;
     -- rrule /
     -- @
+    --
+    -- [Appendix A.1](https://datatracker.ietf.org/doc/html/rfc5545#appendix-A.1)
+    --
+    -- @
+    -- 2.  The "RRULE" property SHOULD NOT occur more than once in a
+    --     component.
+    -- @
+    --
+    -- Several are accepted, and their recurrence sets are combined.
+    --
+    -- [Appendix A.3](https://datatracker.ietf.org/doc/html/rfc5545#appendix-A.3)
+    --
+    -- @
+    -- 1.  The "EXRULE" property can no longer be specified in a component.
+    -- @
+    --
+    -- An EXRULE is ignored like any other property that a component does not
+    -- know.
     eventRecurrenceRules :: !(Set RecurrenceRule),
     -- [section 3.6.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.1)
     --
