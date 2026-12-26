@@ -1025,6 +1025,22 @@ spec = do
           }
       )
 
+    -- [RFC 7986 section 6.2](https://datatracker.ietf.org/doc/html/rfc7986#section-6.2)
+    --
+    -- @
+    -- Example:
+    --
+    -- ATTENDEE;CN=Cyrus Daboo;EMAIL=cyrus@example.com:mailto:opaque-toke
+    --  n-1234@example.com
+    -- @
+    propertyExampleSpec
+      "ATTENDEE;CN=Cyrus Daboo;EMAIL=cyrus@example.com:mailto:opaque-token-1234@example.com"
+      ( (makeAttendee "mailto:opaque-token-1234@example.com")
+          { attendeeCommonName = Just "Cyrus Daboo",
+            attendeeEmail = Just "cyrus@example.com"
+          }
+      )
+
     -- [section 3.2.11](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.11)
     --
     -- @

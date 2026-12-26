@@ -2,6 +2,9 @@
 
 ## ical 0.4.0.0
 
+* The `EMAIL` parameter of RFC 7986 is supported on `ATTENDEE` and `ORGANIZER`,
+  as `attendeeEmail` and `organizerEmail`.
+
 * Every constructor and record field is named after its type, so a name says
   which type it belongs to. For example, `TypeDate` is now `ValueDataTypeDate`,
   `Daily` is `FrequencyDaily`, `January` is `MonthJanuary`, `QuotedParam` is

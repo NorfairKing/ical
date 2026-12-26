@@ -443,3 +443,17 @@ spec = do
     -- @
     parameterExampleSpec "BADGE" DisplayBadge
     parameterExampleSpec "THUMBNAIL" DisplayThumbnail
+
+  describe "Email" $ do
+    genValidSpec @Email
+    parameterSpec @Email
+
+    -- [RFC 7986 section 6.2](https://datatracker.ietf.org/doc/html/rfc7986#section-6.2)
+    --
+    -- @
+    -- Example:
+    --
+    -- ATTENDEE;CN=Cyrus Daboo;EMAIL=cyrus@example.com:mailto:opaque-toke
+    --  n-1234@example.com
+    -- @
+    parameterExampleSpec "cyrus@example.com" (Email "cyrus@example.com")

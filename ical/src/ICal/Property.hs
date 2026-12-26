@@ -2787,7 +2787,8 @@ data Attendee = Attendee
     attendeeParticipationStatus :: !ParticipationStatus,
     attendeeParticipationRole :: !ParticipationRole,
     attendeeRSVPExpectation :: !RSVPExpectation,
-    attendeeSentBy :: !(Maybe SentBy)
+    attendeeSentBy :: !(Maybe SentBy),
+    attendeeEmail :: !(Maybe Email)
   }
   deriving (Show, Eq, Ord, Generic)
 
@@ -2809,6 +2810,7 @@ instance IsProperty Attendee where
     attendeeParticipationRole <- propertyParamWithDefaultP defaultParticipationRole clv
     attendeeRSVPExpectation <- propertyParamWithDefaultP defaultRSVPExpectation clv
     attendeeSentBy <- propertyParamP clv
+    attendeeEmail <- propertyParamP clv
     pure Attendee {..}
   propertyB Attendee {..} =
     insertMParam attendeeCommonName
@@ -2822,6 +2824,7 @@ instance IsProperty Attendee where
       . insertParamWithDefault defaultParticipationRole attendeeParticipationRole
       . insertParamWithDefault defaultRSVPExpectation attendeeRSVPExpectation
       . insertMParam attendeeSentBy
+      . insertMParam attendeeEmail
       $ propertyTypeB attendeeCalAddress
 
 makeAttendee :: CalAddress -> Attendee
@@ -2838,7 +2841,8 @@ makeAttendee calAddress =
       attendeeParticipationStatus = defaultParticipationStatus,
       attendeeParticipationRole = defaultParticipationRole,
       attendeeRSVPExpectation = defaultRSVPExpectation,
-      attendeeSentBy = Nothing
+      attendeeSentBy = Nothing,
+      attendeeEmail = Nothing
     }
 
 -- | Contact
@@ -3033,7 +3037,8 @@ data Organizer = Organizer
     organizerCommonName :: !(Maybe CommonName),
     organizerDirectoryEntryReference :: !(Maybe DirectoryEntryReference),
     organizerLanguage :: !(Maybe Language),
-    organizerSentBy :: !(Maybe SentBy)
+    organizerSentBy :: !(Maybe SentBy),
+    organizerEmail :: !(Maybe Email)
   }
   deriving (Show, Eq, Ord, Generic)
 
@@ -3048,12 +3053,14 @@ instance IsProperty Organizer where
     organizerDirectoryEntryReference <- propertyParamP clv
     organizerLanguage <- propertyParamP clv
     organizerSentBy <- propertyParamP clv
+    organizerEmail <- propertyParamP clv
     pure Organizer {..}
   propertyB Organizer {..} =
     insertMParam organizerCommonName
       . insertMParam organizerDirectoryEntryReference
       . insertMParam organizerLanguage
       . insertMParam organizerSentBy
+      . insertMParam organizerEmail
       $ propertyTypeB organizerCalAddress
 
 makeOrganizer :: CalAddress -> Organizer
@@ -3063,7 +3070,8 @@ makeOrganizer calAddress =
       organizerCommonName = Nothing,
       organizerDirectoryEntryReference = Nothing,
       organizerLanguage = Nothing,
-      organizerSentBy = Nothing
+      organizerSentBy = Nothing,
+      organizerEmail = Nothing
     }
 
 -- |
