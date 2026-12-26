@@ -123,21 +123,29 @@ data Mismatch = Mismatch
 -- | Locate the most likely quoted text by letting every three consecutive
 -- quote words vote for where the quote would start, and diff the quote with
 -- the text there.
+--
+-- A quote that shares no three consecutive words with the spec lets every
+-- single word vote instead.
 closestMismatch :: [Haystack] -> Quote -> Maybe Mismatch
 closestMismatch haystacks quote =
   let qws = quoteWords quote
       unescaped = V.map unescapeHaddock qws
       quoteTrigrams = V.toList (V.izipWith3 (\i a b c -> (i, (a, b, c))) unescaped (V.drop 1 unescaped) (V.drop 2 unescaped))
       readings = [(haystackSource h, r) | h <- haystacks, r <- haystackReadings h]
-      votes :: Map (Int, Int) Int
-      votes =
+      votesBy :: (Ord k) => [(Int, k)] -> (Reading -> Map k IntSet) -> Map (Int, Int) Int
+      votesBy keys index =
         M.fromListWith
           (+)
-          [ ((ri, rp - qi), 1)
+          [ ((ri, rp - qi), 1 :: Int)
           | (ri, (_, r)) <- zip [0 ..] readings,
-            (qi, trigram) <- quoteTrigrams,
-            rp <- IS.toList (M.findWithDefault IS.empty trigram (readingTrigrams r))
+            (qi, key) <- keys,
+            rp <- IS.toList (M.findWithDefault IS.empty key (index r))
           ]
+      trigramVotes = votesBy quoteTrigrams readingTrigrams
+      votes =
+        if M.null trigramVotes
+          then votesBy (V.toList (V.indexed unescaped)) readingUnigrams
+          else trigramVotes
       -- The original reading comes first, so it wins ties.
       best = case sortOn (\(key, count) -> (Down count, key)) (M.toList votes) of
         [] -> Nothing

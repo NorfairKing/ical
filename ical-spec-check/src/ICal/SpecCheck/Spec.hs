@@ -297,7 +297,10 @@ data Reading = Reading
     readingWords :: !(Vector HayWord),
     -- | Left lazy: only finding the closest text for a mismatched quote
     -- needs it.
-    readingTrigrams :: Map (Text, Text, Text) IntSet
+    readingTrigrams :: Map (Text, Text, Text) IntSet,
+    -- | Left lazy, like the trigrams, and only needed for quotes that share no
+    -- three consecutive words with the reading
+    readingUnigrams :: Map Text IntSet
   }
 
 makeReading :: ReadingKind -> Vector HayWord -> Reading
@@ -309,7 +312,8 @@ makeReading kind ws =
         let texts = V.map hayWordText ws
          in M.fromListWith
               IS.union
-              (V.toList (V.izipWith3 (\i a b c -> ((a, b, c), IS.singleton i)) texts (V.drop 1 texts) (V.drop 2 texts)))
+              (V.toList (V.izipWith3 (\i a b c -> ((a, b, c), IS.singleton i)) texts (V.drop 1 texts) (V.drop 2 texts))),
+      readingUnigrams = wordIndex ws
     }
 
 wordIndex :: Vector HayWord -> Map Text IntSet
