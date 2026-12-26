@@ -4233,9 +4233,8 @@ instance IsProperty Trigger where
 --     CREATED:19960329T133000Z
 -- @
 --
--- Because the spec says "The value MUST bespecified as a date with UTC time.",
--- we will just store the 'LocalTime' (in the utc timezone) instead of a
--- 'DateTime'
+-- The value is a date with UTC time, so this holds a 'Time.UTCTime' rather
+-- than a 'DateTime'.
 newtype Created = Created {unCreated :: Time.UTCTime}
   deriving (Show, Eq, Ord, Generic)
 

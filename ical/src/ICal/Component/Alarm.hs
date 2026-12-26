@@ -275,9 +275,15 @@ data Alarm = Alarm
     alarmTrigger :: !Trigger,
     alarmDescription :: !(Maybe Description),
     alarmSummary :: !(Maybe Summary),
+    -- | One field for both DURATION and REPEAT, because they occur together.
+    --
+    -- [section 3.6.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.6)
+    --
+    -- @
     --                ; 'duration' and 'repeat' are both OPTIONAL,
     --                ; and MUST NOT occur more than once each;
     --                ; but if one occurs, so MUST the other.
+    -- @
     alarmRepeatDuration :: !(Maybe (Repeat, Duration)),
     alarmAttendees :: !(Set Attendee),
     alarmAttachments :: !(Set Attachment)
