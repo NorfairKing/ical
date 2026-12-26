@@ -14,7 +14,6 @@ disabled-rules:
   - HsNoSemigroupOnText
   - HsNoStringError
   - HsOneLetPerBinding
-  - HsOptEnvConfOnly
   - HsPrefixNaming
   - HsRecordFieldPerLine
   - HsShowTypeApplication
