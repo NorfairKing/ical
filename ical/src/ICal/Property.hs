@@ -6,6 +6,7 @@
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE RecordWildCards #-}
 {-# LANGUAGE ScopedTypeVariables #-}
+{-# LANGUAGE TypeApplications #-}
 {-# LANGUAGE TypeFamilies #-}
 {-# OPTIONS_GHC -fno-warn-orphans #-}
 
@@ -66,23 +67,23 @@ instance Exception PropertyParseError where
     MismatchedPropertyName expected actual ->
       unwords
         [ "Expected content line with name",
-          show expected,
+          show @ContentLineName expected,
           "but got",
-          show actual,
+          show @ContentLineName actual,
           "instead."
         ]
-    UnknownCalendarScale t -> unwords ["Unknown Calendar Scale:", show t]
-    UnReadableGeographicPosition t -> unwords ["Unreadable Geographic position:", show t]
-    UnknownStatus t -> unwords ["Unknown Status:", show t]
-    UnknownTransparency t -> unwords ["Unknown Transparency:", show t]
-    UnReadableStatusCode t -> unwords ["Unreadable status code:", show t]
-    IntegerOutOfRange name i -> unwords ["Integer out of range for", show name, "property:", show i]
+    UnknownCalendarScale t -> unwords ["Unknown Calendar Scale:", show @Text t]
+    UnReadableGeographicPosition t -> unwords ["Unreadable Geographic position:", show @Text t]
+    UnknownStatus t -> unwords ["Unknown Status:", show @Text t]
+    UnknownTransparency t -> unwords ["Unknown Transparency:", show @Text t]
+    UnReadableStatusCode t -> unwords ["Unreadable status code:", show @Text t]
+    IntegerOutOfRange name i -> unwords ["Integer out of range for", show @ContentLineName name, "property:", show @Int32 i]
     ValueMismatch name actualType mDefaultType otherTypes ->
       unlines
-        [ unwords ["Mismatched value type for:", show name],
-          unwords ["Actual:", show actualType],
-          unwords ["Default:", maybe "none" show mDefaultType],
-          unwords ["Other options:", show otherTypes]
+        [ unwords ["Mismatched value type for:", show @ContentLineName name],
+          unwords ["Actual:", show @(Maybe ValueDataType) actualType],
+          unwords ["Default:", maybe "none" (show @ValueDataType) mDefaultType],
+          unwords ["Other options:", show @[ValueDataType] otherTypes]
         ]
 
 data PropertyFixableError
@@ -1170,9 +1171,9 @@ renderGeographicPosition :: GeographicPosition -> Text
 renderGeographicPosition GeographicPosition {..} =
   T.pack $
     (concat :: [String] -> String)
-      [ show geographicPositionLat,
+      [ show @Double geographicPositionLat,
         ";" :: String,
-        show geographicPositionLon
+        show @Double geographicPositionLon
       ]
 
 -- | Location

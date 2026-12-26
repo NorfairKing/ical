@@ -1,6 +1,7 @@
 {-# LANGUAGE DeriveGeneric #-}
 {-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE RecordWildCards #-}
+{-# LANGUAGE TypeApplications #-}
 
 module ICal.PropertyType.UTCOffset
   ( UTCOffset (..),
@@ -121,11 +122,11 @@ renderUTCOffset =
                 [] -> "00"
                 [c] -> ['0', c]
                 s -> s
-              secondStr = zeroPad $ show seconds
+              secondStr = zeroPad $ show @Int32 seconds
               minutes = (a `div` 60) `rem` 60
-              minutesStr = zeroPad $ show minutes
+              minutesStr = zeroPad $ show @Int32 minutes
               hours = a `div` 60 `div` 60
-              hoursStr = zeroPad $ show hours
+              hoursStr = zeroPad $ show @Int32 hours
            in sign : hoursStr ++ minutesStr ++ (if seconds == 0 then "" else secondStr)
       )
     . unUTCOffset

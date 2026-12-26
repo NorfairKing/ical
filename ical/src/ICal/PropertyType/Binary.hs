@@ -6,6 +6,7 @@
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE RecordWildCards #-}
 {-# LANGUAGE ScopedTypeVariables #-}
+{-# LANGUAGE TypeApplications #-}
 {-# LANGUAGE TypeFamilies #-}
 {-# OPTIONS_GHC -fno-warn-orphans #-}
 
@@ -84,7 +85,7 @@ newtype Binary = Binary {unBinary :: ByteString}
 
 instance IsString Binary where
   fromString s = case parseBinary (fromString s) of
-    Left err -> error $ show err
+    Left err -> error $ show @Base64Error err
     Right b -> b
 
 instance Validity Binary

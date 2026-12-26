@@ -8,6 +8,7 @@
 {-# LANGUAGE RecordWildCards #-}
 {-# LANGUAGE ScopedTypeVariables #-}
 {-# LANGUAGE StandaloneDeriving #-}
+{-# LANGUAGE TypeApplications #-}
 {-# OPTIONS_GHC -fno-warn-orphans #-}
 
 module ICal.PropertyType.RecurrenceRule
@@ -898,7 +899,7 @@ intervalP t =
     Just w -> requireInRange "INTERVAL" t $ Interval w
 
 intervalB :: Interval -> Text
-intervalB = T.pack . show . unInterval
+intervalB = T.pack . show @Word . unInterval
 
 -- | The UNTIL rule part defines a DATE or DATE-TIME value that bounds the recurrence rule in an inclusive manner.
 --
@@ -1029,7 +1030,7 @@ countP t =
     Just w -> pure $ Count w
 
 countB :: Count -> Text
-countB = T.pack . show . unCount
+countB = T.pack . show @Word . unCount
 
 -- | A second within a minute
 --
@@ -1059,7 +1060,7 @@ bySecondP t =
     Just w -> requireInRange "BYSECOND" t $ BySecond w
 
 bySecondB :: BySecond -> Text
-bySecondB = T.pack . show . unBySecond
+bySecondB = T.pack . show @Word . unBySecond
 
 -- | A minute within an hour
 --
@@ -1089,7 +1090,7 @@ byMinuteP t =
     Just w -> requireInRange "BYMINUTE" t $ ByMinute w
 
 byMinuteB :: ByMinute -> Text
-byMinuteB = T.pack . show . unByMinute
+byMinuteB = T.pack . show @Word . unByMinute
 
 -- | An hour within a day
 --
@@ -1119,7 +1120,7 @@ byHourP t =
     Just w -> requireInRange "BYHOUR" t $ ByHour w
 
 byHourB :: ByHour -> Text
-byHourB = T.pack . show . unByHour
+byHourB = T.pack . show @Word . unByHour
 
 -- | The BYDAY rule part specifies a COMMA-separated list of days of the week;
 --
@@ -1234,7 +1235,7 @@ byDayB :: ByDay -> Text
 byDayB =
   CI.original . \case
     Every dow -> renderDayOfWeek dow
-    Specific i dow -> CI.mk (T.pack (show i)) <> renderDayOfWeek dow
+    Specific i dow -> CI.mk (T.pack (show @Int i)) <> renderDayOfWeek dow
 
 -- | A day within a month
 --
@@ -1265,7 +1266,7 @@ byMonthDayP t =
     Just w -> requireInRange "BYMONTHDAY" t $ ByMonthDay w
 
 byMonthDayB :: ByMonthDay -> Text
-byMonthDayB = T.pack . show . unByMonthDay
+byMonthDayB = T.pack . show @Int . unByMonthDay
 
 -- | A day within a year
 --
@@ -1297,7 +1298,7 @@ byYearDayP t =
     Just w -> requireInRange "BYYEARDAY" t $ ByYearDay w
 
 byYearDayB :: ByYearDay -> Text
-byYearDayB = T.pack . show . unByYearDay
+byYearDayB = T.pack . show @Int . unByYearDay
 
 -- | A week within a year
 --
@@ -1338,7 +1339,7 @@ byWeekNoP t =
     Just w -> requireInRange "BYWEEKNO" t $ ByWeekNo w
 
 byWeekNoB :: ByWeekNo -> Text
-byWeekNoB = T.pack . show . unByWeekNo
+byWeekNoB = T.pack . show @Int . unByWeekNo
 
 -- | A month within a year
 --
@@ -1363,7 +1364,7 @@ byMonthP t = case readMaybe (T.unpack t) >>= monthNoToMonth of
   Just w -> pure $ ByMonth w
 
 byMonthB :: ByMonth -> Text
-byMonthB = T.pack . show . monthToMonthNo . unByMonth
+byMonthB = T.pack . show @Int . monthToMonthNo . unByMonth
 
 -- | A position within the recurrence set
 --
@@ -1408,7 +1409,7 @@ bySetPosP t =
     Just w -> requireInRange "BYSETPOS" t $ BySetPos w
 
 bySetPosB :: BySetPos -> Text
-bySetPosB = T.pack . show . unBySetPos
+bySetPosB = T.pack . show @Int . unBySetPos
 
 -- | Week Start
 -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)

@@ -3,6 +3,7 @@
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE ScopedTypeVariables #-}
 {-# LANGUAGE StandaloneDeriving #-}
+{-# LANGUAGE TypeApplications #-}
 {-# LANGUAGE UndecidableInstances #-}
 {-# OPTIONS_GHC -Wno-orphans #-}
 
@@ -46,37 +47,37 @@ instance Exception ParameterParseError where
       unlines
         [ "An unquoted parameter value found where a quoted one was expected.",
           "value:",
-          show value
+          show @(CI Text) value
         ]
     UnknownEncoding pv ->
       unlines
         [ "Unknown ENCODING Value:",
-          show pv
+          show @ParamValue pv
         ]
     UnknownRecurrenceIdentifierRange pv ->
       unlines
         [ "Unknown RANGE Value:",
-          show pv
+          show @ParamValue pv
         ]
     UnknownRSVPExpectation pv ->
       unlines
         [ "Unknown RSVP Value:",
-          show pv
+          show @ParamValue pv
         ]
     UnknownAlarmTriggerRelationship pv ->
       unlines
         [ "Unknown RELATED Value:",
-          show pv
+          show @ParamValue pv
         ]
     InvalidCalAddress t ->
       unlines
         [ "Invalid cal-address in a parameter",
-          show t
+          show @Text t
         ]
     InvalidURI t ->
       unlines
         [ "Invalid uri in a parameter",
-          show t
+          show @Text t
         ]
 
 data ParameterParseFixableError
@@ -89,7 +90,7 @@ instance Exception ParameterParseFixableError where
       unlines
         [ "Multiple parameter values found where one was expected.",
           "values:",
-          show values
+          show @(NonEmpty ParamValue) values
         ]
 
 -- | Parameters

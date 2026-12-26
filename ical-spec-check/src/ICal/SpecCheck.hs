@@ -3,6 +3,8 @@
 {-# LANGUAGE MultiWayIf #-}
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE RecordWildCards #-}
+{-# LANGUAGE ScopedTypeVariables #-}
+{-# LANGUAGE TypeApplications #-}
 
 -- | Check that the spec quotes in the comments of the code are verbatim, and
 -- that together they quote the whole spec.
@@ -127,7 +129,7 @@ produceReport Settings {..} = do
           let known = maybe False (elem (unquotedSectionId u) . rfcSections) (M.lookup (unquotedSectionRfc u) rfcs)
            in if known
                 then Nothing
-                else Just (unwords ["Unknown section in", fromAbsFile settingUnquotedSections, ":", show (unRfcName (unquotedSectionRfc u)), show (unSectionId (unquotedSectionId u))])
+                else Just (unwords ["Unknown section in", fromAbsFile settingUnquotedSections, ":", show @Text (unRfcName (unquotedSectionRfc u)), show @Text (unSectionId (unquotedSectionId u))])
   sourceFiles <- concat <$> mapM haskellFiles (NE.toList settingSourceDirs)
   cwd <- getCurrentDir
   fileResults <- forM sourceFiles $ \file -> do
@@ -413,23 +415,23 @@ sourceLocation Report {..} Mismatch {..} =
 renderSpecError :: SpecError -> String
 renderSpecError = \case
   ErratumParseError rfc eid err -> unwords ["Could not parse", T.unpack (unRfcName rfc), T.unpack (renderErratumId eid), ":", renderErratumError err]
-  ErratumFileNotNumbered rfc base -> unwords ["The erratum file", show base, "of", T.unpack (unRfcName rfc), "is not named after an erratum number"]
+  ErratumFileNotNumbered rfc base -> unwords ["The erratum file", show @Text base, "of", T.unpack (unRfcName rfc), "is not named after an erratum number"]
   ErratumSaysNotFound rfc eid ->
     unwords [T.unpack (renderErratumId eid), "says", T.unpack (unRfcName rfc), "says a text that it does not contain"]
   ErratumElisionsDiffer eid -> unwords [T.unpack (renderErratumId eid), "leaves out a different number of parts of the old and the new text"]
   ErratumForUnknownRfc rfc eid -> unwords [T.unpack (renderErratumId eid), "is for", T.unpack (unRfcName rfc), "which is not among the spec texts"]
 
 renderErratumId :: ErratumId -> Text
-renderErratumId (ErratumId n) = T.pack (unwords ["erratum", show n])
+renderErratumId (ErratumId n) = T.pack (unwords ["erratum", show @Word n])
 
 location :: SomeBase File -> Int -> Chunk
-location file l = fore cyan (chunk (T.pack (concat [fromSomeFile file, ":", show l, ": "])))
+location file l = fore cyan (chunk (T.pack (concat [fromSomeFile file, ":", show @Int l, ": "])))
 
 rfcLocation :: RfcName -> Int -> Chunk
-rfcLocation rfc l = fore cyan (chunk (T.pack (concat [T.unpack (unRfcName rfc), ".txt:", show l, ": "])))
+rfcLocation rfc l = fore cyan (chunk (T.pack (concat [T.unpack (unRfcName rfc), ".txt:", show @Int l, ": "])))
 
 line :: [Chunk] -> [Chunk]
 line cs = cs ++ ["\n"]
 
-tshow :: (Show a) => a -> Text
-tshow = T.pack . show
+tshow :: forall a. (Show a) => a -> Text
+tshow = T.pack . show @a

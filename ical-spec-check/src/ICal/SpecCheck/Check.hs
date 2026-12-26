@@ -2,6 +2,7 @@
 {-# LANGUAGE MultiWayIf #-}
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE RecordWildCards #-}
+{-# LANGUAGE TypeApplications #-}
 
 -- | Comparing quotes with the spec texts.
 module ICal.SpecCheck.Check where
@@ -209,11 +210,11 @@ renderUnquotedSectionsError :: UnquotedSectionsError -> String
 renderUnquotedSectionsError UnquotedSectionsError {..} =
   unwords
     [ "Line",
-      show unquotedSectionsErrorLineNumber,
+      show @Int unquotedSectionsErrorLineNumber,
       case unquotedSectionsErrorProblem of
         UnquotedSectionsProblemNoSection -> "names no section:"
         UnquotedSectionsProblemNoReason -> "gives no reason after a colon:",
-      show unquotedSectionsErrorLine
+      show @Text unquotedSectionsErrorLine
     ]
 
 -- | Lines of the form @<rfc> <section>: <reason>@, or

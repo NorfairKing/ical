@@ -4,6 +4,7 @@
 {-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE ScopedTypeVariables #-}
+{-# LANGUAGE TypeApplications #-}
 {-# LANGUAGE TypeFamilies #-}
 
 module ICal.PropertyType.Class
@@ -110,43 +111,43 @@ instance Exception PropertyTypeParseError where
     ParameterParseError pe -> displayException pe
     TimeStrParseError formatStr inputStr ->
       unlines
-        [ unwords ["Could not parse time value:", show inputStr],
-          unwords ["using format string:", show formatStr]
+        [ unwords ["Could not parse time value:", show @String inputStr],
+          unwords ["using format string:", show @String formatStr]
         ]
     UnexpectedValueType actual expected ->
       unlines
         [ "Uxpected value type.",
-          unwords ["actual:   ", show actual],
-          unwords ["expected: ", show expected]
+          unwords ["actual:   ", show @ValueDataType actual],
+          unwords ["expected: ", show @ValueDataType expected]
         ]
     UnparseableBinary t err ->
       unlines
-        [ unwords ["Unparseable BINARY:", show err],
-          show t
+        [ unwords ["Unparseable BINARY:", show @Text err],
+          show @Text t
         ]
-    UnparseableBoolean t -> unwords ["Unparseable BOOLEAN", show t]
-    UnparseableInteger t -> unwords ["Unparseable INTEGER", show t]
-    UnparseableURI t -> unwords ["Unparseable URI", show t]
-    UnparseableUTCOffset t -> unwords ["Unparseable UTC Offset", show t]
-    UnparseablePeriod t -> unwords ["Unparseable Period", show t]
-    UnparseableDuration t -> unwords ["Unparseable Duration", show t]
-    RecurrenceRulePartNotFound t -> unwords ["Recurrence rule part not found:", show t]
+    UnparseableBoolean t -> unwords ["Unparseable BOOLEAN", show @Text t]
+    UnparseableInteger t -> unwords ["Unparseable INTEGER", show @Text t]
+    UnparseableURI t -> unwords ["Unparseable URI", show @Text t]
+    UnparseableUTCOffset t -> unwords ["Unparseable UTC Offset", show @Text t]
+    UnparseablePeriod t -> unwords ["Unparseable Period", show @Text t]
+    UnparseableDuration t -> unwords ["Unparseable Duration", show @(ParseErrorBundle Text Void) t]
+    RecurrenceRulePartNotFound t -> unwords ["Recurrence rule part not found:", show @Text t]
     RecurrenceRulePartOutOfRange name t ->
-      unwords ["Recurrence rule part", T.unpack name, "value out of range:", show t]
-    UnparseableFloatingPoint t -> unwords ["Unparseable Floating point number", show t]
-    UnknownFrequency s -> unwords ["Unknown FREQ value:", show s]
-    UnReadableInterval s -> unwords ["Unreadable INTERVAL value:", show s]
-    UnReadableCount s -> unwords ["Unreadable COUNT value:", show s]
-    UnReadableBySecond s -> unwords ["Unreadable BYSECOND value:", show s]
-    UnReadableByMinute s -> unwords ["Unreadable BYMINUTE value:", show s]
-    UnReadableByHour s -> unwords ["Unreadable BYHOUR value:", show s]
-    UnReadableByDay s -> unwords ["Unreadable BYDAY value:", show s]
-    UnReadableByMonthDay s -> unwords ["Unreadable BYMONTHDAY value:", show s]
-    UnReadableByYearDay s -> unwords ["Unreadable BYYEARDAY value:", show s]
-    UnReadableByWeekNo s -> unwords ["Unreadable BYWEEKNO value:", show s]
-    UnReadableByMonth s -> unwords ["Unreadable BYMONTH value:", show s]
-    UnReadableBySetPos s -> unwords ["Unreadable BYSETPOS value:", show s]
-    UnReadableDayOfWeek s -> unwords ["Unknown day of week value:", show s]
+      unwords ["Recurrence rule part", T.unpack name, "value out of range:", show @Text t]
+    UnparseableFloatingPoint t -> unwords ["Unparseable Floating point number", show @Text t]
+    UnknownFrequency s -> unwords ["Unknown FREQ value:", show @Text s]
+    UnReadableInterval s -> unwords ["Unreadable INTERVAL value:", show @Text s]
+    UnReadableCount s -> unwords ["Unreadable COUNT value:", show @Text s]
+    UnReadableBySecond s -> unwords ["Unreadable BYSECOND value:", show @Text s]
+    UnReadableByMinute s -> unwords ["Unreadable BYMINUTE value:", show @Text s]
+    UnReadableByHour s -> unwords ["Unreadable BYHOUR value:", show @Text s]
+    UnReadableByDay s -> unwords ["Unreadable BYDAY value:", show @Text s]
+    UnReadableByMonthDay s -> unwords ["Unreadable BYMONTHDAY value:", show @Text s]
+    UnReadableByYearDay s -> unwords ["Unreadable BYYEARDAY value:", show @Text s]
+    UnReadableByWeekNo s -> unwords ["Unreadable BYWEEKNO value:", show @Text s]
+    UnReadableByMonth s -> unwords ["Unreadable BYMONTH value:", show @Text s]
+    UnReadableBySetPos s -> unwords ["Unreadable BYSETPOS value:", show @Text s]
+    UnReadableDayOfWeek s -> unwords ["Unknown day of week value:", show @(CI Text) s]
 
 data PropertyTypeFixableError
   = ParameterParseFixableError !ParameterParseFixableError
@@ -169,13 +170,13 @@ data PropertyTypeFixableError
 instance Exception PropertyTypeFixableError where
   displayException = \case
     ParameterParseFixableError ppfe -> displayException ppfe
-    UrlTextEncoded t -> unwords ["URL was TEXT-encoded but should not have been:", show t]
+    UrlTextEncoded t -> unwords ["URL was TEXT-encoded but should not have been:", show @Text t]
     RecurrenceRuleHasBothUntilAndCount u c ->
       unwords
         [ "Recurrence rule specified both UNTIL",
-          show u,
+          show @Text u,
           "and COUNT",
-          show c,
+          show @Text c,
           "but must specify at most one of them. Kept the COUNT."
         ]
 
@@ -255,7 +256,7 @@ instance IsPropertyType Int32 where
      in case s of
           '+' : rest -> go rest
           _ -> go s
-  propertyTypeB = mkSimpleContentLineValue . T.pack . show
+  propertyTypeB = mkSimpleContentLineValue . T.pack . show @Int32
 
 -- | Boolean
 --

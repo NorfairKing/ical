@@ -7,6 +7,7 @@
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE RecordWildCards #-}
 {-# LANGUAGE ScopedTypeVariables #-}
+{-# LANGUAGE TypeApplications #-}
 {-# LANGUAGE TypeFamilies #-}
 {-# LANGUAGE UndecidableInstances #-}
 {-# OPTIONS_GHC -fno-warn-orphans #-}
@@ -325,15 +326,15 @@ instance Exception CalendarParseError where
     CalendarParseErrorComponentIncorrectName actual expected ->
       unwords
         [ "Tried to parse a component with name",
-          show (unComponentName expected),
+          show @Text (unComponentName expected),
           "but found a component with name",
-          show (unComponentName actual),
+          show @Text (unComponentName actual),
           "instead"
         ]
     CalendarParseErrorMissingRequiredProperty name ->
       unwords
         [ "Missing required property:",
-          show (renderContentLineName name)
+          show @Text (renderContentLineName name)
         ]
     GeneralComponentError cpe -> displayException cpe
     AlarmParseError ape -> displayException ape
@@ -352,12 +353,12 @@ instance Exception ComponentParseError where
     ComponentParseErrorMissingEnd n ->
       unwords
         [ "Missing END property for component with name",
-          show (unComponentName n)
+          show @Text (unComponentName n)
         ]
     ComponentParseErrorIncorrectEnd expected actual ->
       unwords
-        [ unwords ["Missing END property for component with name", show (unComponentName expected)],
-          unwords ["found an END property for component with name", show (unComponentName actual), "instead."]
+        [ unwords ["Missing END property for component with name", show @Text (unComponentName expected)],
+          unwords ["found an END property for component with name", show @Text (unComponentName actual), "instead."]
         ]
 
 data AlarmParseError
@@ -380,7 +381,7 @@ instance Exception TimeZoneParseError where
     TimeZoneParseErrorDTStartNotDateTime dtstart ->
       unwords
         [ "Time zone DTSTART must be specified as a datetime, but found:",
-          show dtstart
+          show @DateTimeStart dtstart
         ]
 
 data CalendarParseFixableError
@@ -410,15 +411,15 @@ data CalendarParseFixableError
 instance Exception CalendarParseFixableError where
   displayException = \case
     PropertyParseFixableError fe -> displayException fe
-    MissingProductIdentifier prodid -> unwords ["Missing PRODID, added", show prodid]
-    UntilTypeGuess dateTimeStart until1 until2 -> unwords ["UntilTypeGuess", show dateTimeStart, show until1, show until2]
+    MissingProductIdentifier prodid -> unwords ["Missing PRODID, added", show @ProductIdentifier prodid]
+    UntilTypeGuess dateTimeStart until1 until2 -> unwords ["UntilTypeGuess", show @DateTimeStart dateTimeStart, show @Until until1, show @Until until2]
     MoreThanOneRequiredPropertyValue name v1 v2 vRest ->
-      unlines $ unwords ["Multiple values of required property, guessing the first:", show name] : map show (v1 : v2 : vRest)
-    InvalidPropertyOmitted cl -> unwords ["Invalid property omitted:", show cl]
+      unlines $ unwords ["Multiple values of required property, guessing the first:", show @ContentLineName name] : map (show @ContentLineValue) (v1 : v2 : vRest)
+    InvalidPropertyOmitted cl -> unwords ["Invalid property omitted:", show @ContentLine cl]
     DurationOmittedBesideEnd name duration ->
-      unwords ["DURATION may not occur together with", show name, "so it was omitted:", show duration]
+      unwords ["DURATION may not occur together with", show @ContentLineName name, "so it was omitted:", show @Duration duration]
     EndValueTypeFixed name start old new ->
-      unwords ["The value type of", show name, "did not match the value type of DTSTART, so it was changed:", show start, show old, show new]
+      unwords ["The value type of", show @ContentLineName name, "did not match the value type of DTSTART, so it was changed:", show @DateTimeStart start, show @(Either Date DateTime) old, show @(Either Date DateTime) new]
 
 data CalendarParseWarning
   = WarnMultipleRecurrenceRules !(Set RecurrenceRule)
@@ -427,9 +428,9 @@ data CalendarParseWarning
 
 instance Exception CalendarParseWarning where
   displayException = \case
-    WarnMultipleRecurrenceRules rrs -> unwords ["Component has multiple recurrence rules:", show rrs]
+    WarnMultipleRecurrenceRules rrs -> unwords ["Component has multiple recurrence rules:", show @(Set RecurrenceRule) rrs]
     WarnMoreThanOneOptionalPropertyValue name v1 v2 vRest ->
-      unlines $ unwords ["Multiple values of optional property:", show name] : map show (v1 : v2 : vRest)
+      unlines $ unwords ["Multiple values of optional property:", show @ContentLineName name] : map (show @ContentLineValue) (v1 : v2 : vRest)
 
 parseComponentFromContentLines ::
   (IsComponent component) =>
@@ -652,8 +653,8 @@ validateDateTimeStartRRule dateTimeStart recurrenceRules =
         let msg =
               unlines
                 [ "The value type of the UNTIL rule part has the same value type as the DTSTART property.",
-                  show dateTimeStart,
-                  show u
+                  show @DateTimeStart dateTimeStart,
+                  show @Until u
                 ]
          in declare msg $
               -- [section 3.3.10.  Recurrence Rule](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)

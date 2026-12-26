@@ -1,5 +1,6 @@
 {-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE OverloadedStrings #-}
+{-# LANGUAGE TypeApplications #-}
 {-# OPTIONS_GHC -Wno-duplicate-exports #-}
 
 -- | An implementation of iCalendar, as specified in RFC 5545 and extended by
@@ -348,7 +349,7 @@ parsePropertyFromText contents = do
     [unfoldedLine] -> do
       mContentLine <- conformMapAll ContentLineParseError ContentLineParseFixableError absurd $ conformContentLineFromUnfoldedLine unfoldedLine
       contentLine <- maybe (unfixableError $ ContentLineParseError "The property name contains letters outside of ASCII.") pure mContentLine
-      conformMapAll (ContentLineParseError . show) (CalendarParseFixableError . PropertyParseFixableError) absurd $ propertyContentLineP contentLine
+      conformMapAll (ContentLineParseError . show @PropertyParseError) (CalendarParseFixableError . PropertyParseFixableError) absurd $ propertyContentLineP contentLine
     _ -> unfixableError $ ContentLineParseError "More than one unfolded line."
 
 -- | Render an individual property from Text directly

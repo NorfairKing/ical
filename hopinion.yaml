@@ -1,4 +1,3 @@
 disabled-rules:
   - CommentBareTodo
   - HsPrefixNaming
-  - HsShowTypeApplication

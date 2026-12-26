@@ -1,5 +1,6 @@
 {-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE OverloadedStrings #-}
+{-# LANGUAGE TypeApplications #-}
 
 -- | Links to the spec in Haskell comments.
 module ICal.SpecCheck.Link where
@@ -110,7 +111,7 @@ canonicalUrl = \case
   TargetHint (HintSection rfc (SectionId section)) ->
     let kind = if T.all (\c -> isDigit c || c == '.') section then "section-" else "appendix-"
      in T.concat [rfcUrl rfc, "#", kind, section]
-  TargetHint (HintErratum (ErratumId eid)) -> T.pack (concat ["https://www.rfc-editor.org/errata/eid", show eid])
+  TargetHint (HintErratum (ErratumId eid)) -> T.pack (concat ["https://www.rfc-editor.org/errata/eid", show @Word eid])
   TargetRfc rfc fragment -> T.concat [rfcUrl rfc, maybe "" (T.cons '#') fragment]
 
 rfcUrl :: RfcName -> Text
@@ -151,7 +152,7 @@ linkTextAgrees text target =
       rfcAgrees rfc = all (== rfc) namedRfcs
    in case target of
         TargetHint (HintSection rfc (SectionId section)) -> rfcAgrees rfc && T.toLower section `elem` ws
-        TargetHint (HintErratum (ErratumId eid)) -> T.pack (show eid) `elem` ws
+        TargetHint (HintErratum (ErratumId eid)) -> T.pack (show @Word eid) `elem` ws
         TargetRfc rfc _ -> rfcAgrees rfc
 
 linkHint :: Link -> Maybe Hint

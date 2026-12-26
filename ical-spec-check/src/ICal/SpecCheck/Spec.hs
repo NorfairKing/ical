@@ -1,6 +1,7 @@
 {-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE MultiWayIf #-}
 {-# LANGUAGE OverloadedStrings #-}
+{-# LANGUAGE TypeApplications #-}
 
 -- | The spec texts that comments quote: RFCs in their plain-text form and
 -- errata pages from the RFC editor.
@@ -185,9 +186,9 @@ data ErratumError
 renderErratumError :: ErratumError -> String
 renderErratumError = \case
   ErratumErrorNoStatus -> "No status found."
-  ErratumErrorUnknownStatus s -> unwords ["Unknown status:", show s]
+  ErratumErrorUnknownStatus s -> unwords ["Unknown status:", show @Text s]
   ErratumErrorNoSection -> "No \"Section ... says:\" found."
-  ErratumErrorPreBlocks n -> unwords ["Expected two or three <pre> blocks, but found", show n]
+  ErratumErrorPreBlocks n -> unwords ["Expected two or three <pre> blocks, but found", show @Int n]
 
 -- | Parse the part of an erratum page that describes the erratum.
 parseErratum :: RfcName -> ErratumId -> Text -> Either ErratumError Erratum

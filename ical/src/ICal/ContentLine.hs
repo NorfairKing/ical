@@ -3,6 +3,7 @@
 {-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE RecordWildCards #-}
+{-# LANGUAGE TypeApplications #-}
 {-# OPTIONS_GHC -fno-warn-orphans #-}
 
 module ICal.ContentLine
@@ -293,13 +294,13 @@ data ContentLineFixableError
 instance Exception ContentLineFixableError where
   displayException = \case
     ContentLineControlCharacters cs ->
-      unwords ["The content line contained control characters, which were removed:", show cs]
+      unwords ["The content line contained control characters, which were removed:", show @Text cs]
     ContentLineNonAsciiPropertyName n ->
-      unwords ["The property name contains letters outside of ASCII, so its content line was omitted:", show n]
+      unwords ["The property name contains letters outside of ASCII, so its content line was omitted:", show @Text n]
     ContentLineNonAsciiParameterName n ->
-      unwords ["The parameter name contains letters outside of ASCII, so the parameter was omitted:", show n]
+      unwords ["The parameter name contains letters outside of ASCII, so the parameter was omitted:", show @Text n]
     ContentLineDuplicateParameter n ->
-      unwords ["The parameter occurs more than once, so only its last occurrence was kept:", show (CI.original (unParamName n))]
+      unwords ["The parameter occurs more than once, so only its last occurrence was kept:", show @Text (CI.original (unParamName n))]
 
 -- | Parse a content line, with a fixable error for each way in which it breaks
 -- the grammar but can be read anyway.

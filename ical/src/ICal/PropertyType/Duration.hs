@@ -1,6 +1,7 @@
 {-# LANGUAGE DeriveGeneric #-}
 {-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE RecordWildCards #-}
+{-# LANGUAGE TypeApplications #-}
 
 module ICal.PropertyType.Duration
   ( Duration (..),
@@ -293,7 +294,7 @@ renderDuration =
             [digitB 'S' s | s > 0]
           ]
     digitB :: Char -> Word -> String
-    digitB c w = show w ++ [c]
+    digitB c w = show @Word w ++ [c]
 
 renderSign :: Sign -> [Char]
 renderSign = \case
