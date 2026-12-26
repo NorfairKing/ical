@@ -247,9 +247,8 @@ spec = do
         it "can parse and unfold every line" $ do
           contents <- TE.decodeUtf8 <$> SB.readFile (fromRelFile relCalFile)
           unfoldedLines <- shouldConformLenient $ parseUnfoldedLines contents
-          case mapM parseContentLineFromUnfoldedLine unfoldedLines of
-            Left err -> expectationFailure err
-            Right contentLines -> shouldBeValid contentLines
+          contentLines <- shouldConformLenient $ mapM conformContentLineFromUnfoldedLine unfoldedLines
+          shouldBeValid contentLines
 
 parseSucceedsSpec :: (Show a, Eq a) => P a -> Text -> a -> Spec
 parseSucceedsSpec parser string expected =

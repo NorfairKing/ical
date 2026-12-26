@@ -341,7 +341,12 @@ defaultCalendarScale = CalendarScaleGregorian
 newtype Method = Method {unMethod :: Text}
   deriving (Show, Eq, Ord, Generic)
 
-instance Validity Method
+instance Validity Method where
+  validate x =
+    mconcat
+      [ genericValidate x,
+        validateTextValue (unMethod x)
+      ]
 
 instance NFData Method
 
@@ -363,7 +368,12 @@ instance IsProperty Method where
 newtype CalendarTimeZoneIdentifier = CalendarTimeZoneIdentifier {unCalendarTimeZoneIdentifier :: Text}
   deriving (Show, Eq, Ord, Generic)
 
-instance Validity CalendarTimeZoneIdentifier
+instance Validity CalendarTimeZoneIdentifier where
+  validate x =
+    mconcat
+      [ genericValidate x,
+        validateTextValue (unCalendarTimeZoneIdentifier x)
+      ]
 
 instance NFData CalendarTimeZoneIdentifier
 
@@ -425,7 +435,12 @@ instance IsProperty CalendarTimeZoneIdentifier where
 newtype ProductIdentifier = ProductIdentifier {unProductIdentifier :: Text}
   deriving (Show, Eq, Ord, Generic)
 
-instance Validity ProductIdentifier
+instance Validity ProductIdentifier where
+  validate x =
+    mconcat
+      [ genericValidate x,
+        validateTextValue (unProductIdentifier x)
+      ]
 
 instance NFData ProductIdentifier
 
@@ -480,7 +495,12 @@ instance IsProperty ProductIdentifier where
 newtype Version = Version {unVersion :: Text}
   deriving (Show, Eq, Ord, Generic)
 
-instance Validity Version
+instance Validity Version where
+  validate x =
+    mconcat
+      [ genericValidate x,
+        validateTextValue (unVersion x)
+      ]
 
 instance NFData Version
 
@@ -684,7 +704,10 @@ instance Validity Categories where
     mconcat
       [ genericValidate cs,
         decorateList categories $ \category ->
-          declare "The category is a nonempty text" $ not $ T.null category
+          mconcat
+            [ declare "The category is a nonempty text" $ not $ T.null category,
+              validateTextValue category
+            ]
       ]
 
 instance NFData Categories
@@ -762,7 +785,14 @@ data Classification
   | ClassificationOther !Text
   deriving (Show, Eq, Ord, Generic)
 
-instance Validity Classification
+instance Validity Classification where
+  validate x =
+    mconcat
+      [ genericValidate x,
+        case x of
+          ClassificationOther other -> validateTextValue other
+          _ -> valid
+      ]
 
 instance NFData Classification
 
@@ -850,7 +880,12 @@ data Comment = Comment
   }
   deriving (Show, Eq, Ord, Generic)
 
-instance Validity Comment
+instance Validity Comment where
+  validate x =
+    mconcat
+      [ genericValidate x,
+        validateTextValue (commentContents x)
+      ]
 
 instance NFData Comment
 
@@ -959,7 +994,12 @@ data Description = Description
   }
   deriving (Show, Eq, Ord, Generic)
 
-instance Validity Description
+instance Validity Description where
+  validate x =
+    mconcat
+      [ genericValidate x,
+        validateTextValue (descriptionContents x)
+      ]
 
 instance NFData Description
 
@@ -1177,7 +1217,12 @@ data Location = Location
   }
   deriving (Show, Eq, Ord, Generic)
 
-instance Validity Location
+instance Validity Location where
+  validate x =
+    mconcat
+      [ genericValidate x,
+        validateTextValue (locationContents x)
+      ]
 
 instance NFData Location
 
@@ -1427,7 +1472,10 @@ instance Validity Resources where
     mconcat
       [ genericValidate cs,
         decorateList resources $ \category ->
-          declare "The category is a nonempty text" $ not $ T.null category
+          mconcat
+            [ declare "The category is a nonempty text" $ not $ T.null category,
+              validateTextValue category
+            ]
       ]
 
 instance NFData Resources
@@ -1626,7 +1674,12 @@ data Summary = Summary
   }
   deriving (Show, Eq, Ord, Generic)
 
-instance Validity Summary
+instance Validity Summary where
+  validate x =
+    mconcat
+      [ genericValidate x,
+        validateTextValue (summaryContents x)
+      ]
 
 instance NFData Summary
 
@@ -2275,7 +2328,12 @@ defaultTransparency = TransparencyOpaque
 newtype TimeZoneIdentifier = TimeZoneIdentifier {unTimeZoneIdentifier :: Text}
   deriving (Show, Eq, Ord, Generic)
 
-instance Validity TimeZoneIdentifier
+instance Validity TimeZoneIdentifier where
+  validate x =
+    mconcat
+      [ genericValidate x,
+        validateTextValue (unTimeZoneIdentifier x)
+      ]
 
 instance NFData TimeZoneIdentifier
 
@@ -2340,7 +2398,12 @@ data TimeZoneName = TimeZoneName
   }
   deriving (Show, Eq, Ord, Generic)
 
-instance Validity TimeZoneName
+instance Validity TimeZoneName where
+  validate x =
+    mconcat
+      [ genericValidate x,
+        validateTextValue (timeZoneNameContents x)
+      ]
 
 instance NFData TimeZoneName
 
@@ -2819,7 +2882,12 @@ data Contact = Contact
   }
   deriving (Show, Eq, Ord, Generic)
 
-instance Validity Contact
+instance Validity Contact where
+  validate x =
+    mconcat
+      [ genericValidate x,
+        validateTextValue (contactInfo x)
+      ]
 
 instance NFData Contact
 
@@ -3199,7 +3267,12 @@ data RelatedTo = RelatedTo
   }
   deriving (Show, Eq, Ord, Generic)
 
-instance Validity RelatedTo
+instance Validity RelatedTo where
+  validate x =
+    mconcat
+      [ genericValidate x,
+        validateTextValue (relatedToRelative x)
+      ]
 
 instance NFData RelatedTo
 
@@ -3395,7 +3468,12 @@ instance IsProperty URL where
 newtype UID = UID {unUID :: Text}
   deriving (Show, Eq, Ord, Generic)
 
-instance Validity UID
+instance Validity UID where
+  validate x =
+    mconcat
+      [ genericValidate x,
+        validateTextValue (unUID x)
+      ]
 
 instance NFData UID
 
@@ -3882,7 +3960,14 @@ data Action
   | ActionOther !Text
   deriving (Show, Eq, Ord, Generic)
 
-instance Validity Action
+instance Validity Action where
+  validate x =
+    mconcat
+      [ genericValidate x,
+        case x of
+          ActionOther other -> validateTextValue other
+          _ -> valid
+      ]
 
 instance NFData Action
 
@@ -4508,7 +4593,14 @@ data RequestStatus = RequestStatus
   }
   deriving (Show, Eq, Ord, Generic)
 
-instance Validity RequestStatus
+instance Validity RequestStatus where
+  validate x@RequestStatus {..} =
+    mconcat
+      [ genericValidate x,
+        validateTextValue requestStatusCode,
+        validateTextValue requestStatusDescription,
+        decorateList requestStatusExceptions validateTextValue
+      ]
 
 instance NFData RequestStatus
 

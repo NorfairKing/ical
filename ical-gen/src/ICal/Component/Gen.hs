@@ -299,7 +299,7 @@ componentScenarioDir dir = scenarioDir dir $ \tzFile ->
     let parseBS bs = runConformStrict $ do
           textContents <- conformFromEither $ left TextDecodingError $ TE.decodeUtf8' bs
           unfoldedLines <- conformMapAll UnfoldingError UnfoldingFixableError absurd $ parseUnfoldedLines textContents
-          contentLines <- conformMapAll ContentLineParseError absurd absurd $ conformFromEither $ mapM parseContentLineFromUnfoldedLine unfoldedLines
+          contentLines <- conformMapAll ContentLineParseError ContentLineParseFixableError absurd $ mapM conformContentLineFromUnfoldedLine unfoldedLines
           conformMapAll CalendarParseError CalendarParseFixableError CalendarParseWarning $ parseComponentFromContentLines contentLines
 
         renderBS =

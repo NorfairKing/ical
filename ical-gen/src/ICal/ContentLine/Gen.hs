@@ -1,3 +1,4 @@
+{-# LANGUAGE RecordWildCards #-}
 {-# OPTIONS_GHC -fno-warn-orphans #-}
 
 module ICal.ContentLine.Gen where
@@ -18,8 +19,11 @@ instance GenValid ContentLine where
   shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
 
 instance GenValid ContentLineValue where
-  genValid = genValidStructurallyWithoutExtraChecking
-  shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
+  genValid = do
+    contentLineValueParams <- genValid
+    contentLineValueRaw <- genTextBy genValueChar
+    pure ContentLineValue {..}
+  shrinkValid = shrinkValidStructurally
 
 instance GenValid ContentLineName where
   genValid = ContentLineName . CI.mk <$> genNonEmptyTextBy genNameChar
@@ -42,6 +46,9 @@ instance GenValid ParamValue where
         QuotedParam <$> genValid
       ]
       `suchThat` isValid
+
+genValueChar :: Gen Char
+genValueChar = genValid `suchThat` (validationIsValid . validateValueChar)
 
 genQSafeChar :: Gen Char
 genQSafeChar = genValid `suchThat` (validationIsValid . validateQSafeChar)

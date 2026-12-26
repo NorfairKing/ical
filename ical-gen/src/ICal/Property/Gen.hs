@@ -15,6 +15,7 @@ import GHC.Stack
 import ICal.ContentLine
 import ICal.Parameter.Gen ()
 import ICal.Property
+import ICal.PropertyType (validateTextValue)
 import ICal.PropertyType.Gen
 import ICal.UnfoldedLine
 import Test.QuickCheck
@@ -22,20 +23,20 @@ import Test.Syd
 import Test.Syd.Validity
 
 instance GenValid Method where
-  genValid = genValidStructurallyWithoutExtraChecking
-  shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
+  genValid = genValidStructurally
+  shrinkValid = shrinkValidStructurally
 
 instance GenValid CalendarTimeZoneIdentifier where
-  genValid = genValidStructurallyWithoutExtraChecking
-  shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
+  genValid = genValidStructurally
+  shrinkValid = shrinkValidStructurally
 
 instance GenValid ProductIdentifier where
-  genValid = genValidStructurallyWithoutExtraChecking
-  shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
+  genValid = genValidStructurally
+  shrinkValid = shrinkValidStructurally
 
 instance GenValid Version where
-  genValid = genValidStructurallyWithoutExtraChecking
-  shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
+  genValid = genValidStructurally
+  shrinkValid = shrinkValidStructurally
 
 instance GenValid CalendarScale where
   genValid = genValidStructurallyWithoutExtraChecking
@@ -47,7 +48,7 @@ instance GenValid Attachment where
 
 instance GenValid Categories where
   genValid = do
-    categories <- genListOf (genValid `suchThat` (not . T.null))
+    categories <- genListOf (genValid `suchThat` (\t -> not (T.null t) && validationIsValid (validateTextValue t)))
     categoriesLanguage <- genValid
     pure Categories {..}
 
@@ -56,12 +57,12 @@ instance GenValid RecurrenceIdentifier where
   shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
 
 instance GenValid UID where
-  genValid = genValidStructurallyWithoutExtraChecking
-  shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
+  genValid = genValidStructurally
+  shrinkValid = shrinkValidStructurally
 
 instance GenValid TimeZoneIdentifier where
-  genValid = genValidStructurallyWithoutExtraChecking
-  shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
+  genValid = genValidStructurally
+  shrinkValid = shrinkValidStructurally
 
 instance GenValid DateTimeStamp where
   genValid = genValidStructurallyWithoutExtraChecking
@@ -80,8 +81,8 @@ instance GenValid DateTimeStart where
   shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
 
 instance GenValid Classification where
-  genValid = genValidStructurallyWithoutExtraChecking
-  shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
+  genValid = genValidStructurally
+  shrinkValid = shrinkValidStructurally
 
 instance GenValid Organizer where
   genValid = genValidStructurallyWithoutExtraChecking
@@ -92,12 +93,12 @@ instance GenValid Created where
   shrinkValid = fmap Created . shrinkImpreciseUTCTime . unCreated
 
 instance GenValid Summary where
-  genValid = genValidStructurallyWithoutExtraChecking
-  shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
+  genValid = genValidStructurally
+  shrinkValid = shrinkValidStructurally
 
 instance GenValid Description where
-  genValid = genValidStructurallyWithoutExtraChecking
-  shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
+  genValid = genValidStructurally
+  shrinkValid = shrinkValidStructurally
 
 instance GenValid GeographicPosition where
   genValid =
@@ -114,8 +115,8 @@ instance GenValid LastModified where
   shrinkValid = fmap LastModified . shrinkImpreciseUTCTime . unLastModified
 
 instance GenValid Location where
-  genValid = genValidStructurallyWithoutExtraChecking
-  shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
+  genValid = genValidStructurally
+  shrinkValid = shrinkValidStructurally
 
 instance GenValid PercentComplete where
   genValid = PercentComplete <$> choose (0, 100)
@@ -126,7 +127,7 @@ instance GenValid Priority where
 
 instance GenValid Resources where
   genValid = do
-    resources <- genListOf (genValid `suchThat` (not . T.null))
+    resources <- genListOf (genValid `suchThat` (\t -> not (T.null t) && validationIsValid (validateTextValue t)))
     resourcesLanguage <- genValid
     pure Resources {..}
 
@@ -135,8 +136,8 @@ instance GenValid Status where
   shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
 
 instance GenValid RelatedTo where
-  genValid = genValidStructurallyWithoutExtraChecking
-  shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
+  genValid = genValidStructurally
+  shrinkValid = shrinkValidStructurally
 
 instance GenValid URL where
   genValid = genValidStructurallyWithoutExtraChecking
@@ -159,16 +160,16 @@ instance GenValid Attendee where
   shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
 
 instance GenValid Contact where
-  genValid = genValidStructurallyWithoutExtraChecking
-  shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
+  genValid = genValidStructurally
+  shrinkValid = shrinkValidStructurally
 
 instance GenValid TimeZoneName where
-  genValid = genValidStructurallyWithoutExtraChecking
-  shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
+  genValid = genValidStructurally
+  shrinkValid = shrinkValidStructurally
 
 instance GenValid Comment where
-  genValid = genValidStructurallyWithoutExtraChecking
-  shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
+  genValid = genValidStructurally
+  shrinkValid = shrinkValidStructurally
 
 instance GenValid TimeZoneOffsetFrom where
   genValid = genValidStructurallyWithoutExtraChecking
@@ -191,8 +192,8 @@ instance GenValid RecurrenceDateTimes where
   shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
 
 instance GenValid Action where
-  genValid = genValidStructurallyWithoutExtraChecking
-  shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
+  genValid = genValidStructurally
+  shrinkValid = shrinkValidStructurally
 
 instance GenValid Repeat where
   genValid = genValidStructurallyWithoutExtraChecking
@@ -207,8 +208,8 @@ instance GenValid SequenceNumber where
   shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
 
 instance GenValid RequestStatus where
-  genValid = genValidStructurallyWithoutExtraChecking
-  shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
+  genValid = genValidStructurally
+  shrinkValid = shrinkValidStructurally
 
 instance GenValid Image where
   genValid = genValidStructurallyWithoutExtraChecking

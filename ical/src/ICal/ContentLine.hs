@@ -44,6 +44,7 @@ module ICal.ContentLine
     validateSafeChar,
     validateQSafeChar,
     validateNameChar,
+    validateValueChar,
     validateVendorIdChar,
   )
 where
@@ -129,7 +130,12 @@ data ContentLineValue = ContentLineValue
   }
   deriving stock (Show, Read, Eq, Ord, Generic)
 
-instance Validity ContentLineValue
+instance Validity ContentLineValue where
+  validate clv@ContentLineValue {..} =
+    mconcat
+      [ genericValidate clv,
+        decorateText contentLineValueRaw validateValueChar
+      ]
 
 instance NFData ContentLineValue
 
@@ -271,7 +277,9 @@ parseContentLineFromUnfoldedLine (UnfoldedLine t) = left errorBundlePretty $ par
 -- | What lenient parsing accepts in a content line, although the grammar
 -- forbids it
 data ContentLineFixableError
-  = -- | A property or parameter name with letters outside of ASCII
+  = -- | Control characters, which are removed before parsing
+    ContentLineControlCharacters !Text
+  | -- | A property or parameter name with letters outside of ASCII
     ContentLineNonAsciiName !Text
   | -- | A parameter that occurs more than once, of which only the last
     -- occurrence is kept
@@ -280,6 +288,8 @@ data ContentLineFixableError
 
 instance Exception ContentLineFixableError where
   displayException = \case
+    ContentLineControlCharacters cs ->
+      unwords ["The content line contained control characters, which were removed:", show cs]
     ContentLineNonAsciiName n ->
       unwords ["The name contains letters outside of ASCII:", show n]
     ContentLineDuplicateParameter n ->
@@ -290,11 +300,18 @@ instance Exception ContentLineFixableError where
 --
 -- The ALPHA of the grammar is ASCII only, and the property definitions say
 -- of each parameter that it MUST NOT occur more than once.
+--
+-- No part of a content line can hold a CONTROL character other than HTAB.
 conformContentLineFromUnfoldedLine ::
   UnfoldedLine ->
   Conform String ContentLineFixableError Void ContentLine
 conformContentLineFromUnfoldedLine (UnfoldedLine t) = do
-  (name, params, raw) <- conformFromEither $ left errorBundlePretty $ parse contentLinePartsP "" t
+  let isValueChar :: Char -> Bool
+      isValueChar = validationIsValid . validateValueChar
+  let controls = T.filter (not . isValueChar) t
+  unless (T.null controls) $ emitFixableError $ ContentLineControlCharacters controls
+  let cleaned = T.filter isValueChar t
+  (name, params, raw) <- conformFromEither $ left errorBundlePretty $ parse contentLinePartsP "" cleaned
   let names = CI.original (unContentLineName name) : map (CI.original . unParamName . fst) params
   forM_ (filter (not . T.all Char.isAscii) names) $ \n ->
     emitFixableError $ ContentLineNonAsciiName n
@@ -401,6 +418,17 @@ contentLineValueRawP = takeRest
 tokenTextP :: P (CI Text)
 tokenTextP = CI.mk . T.pack <$> some (letterChar <|> digitChar <|> char '-')
 
+-- | [section 3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1)
+--
+-- @
+--   VALUE-CHAR    = WSP / %x21-7E / NON-US-ASCII
+--   ; Any textual character
+-- @
+validateValueChar :: Char -> Validation
+validateValueChar c =
+  declare "The character is a value character" $
+    c == '\t' || not (Char.ord c < 0x20 || c == '\DEL')
+
 validateNameChar :: Char -> Validation
 validateNameChar c = declare "The character is a name character" $ Char.isAlpha c || Char.isDigit c || c == '-'
 
@@ -495,9 +523,9 @@ validateQSafeChar :: Char -> Validation
 validateQSafeChar c = do
   let o = ord c
   declare "The character is a quote-safe character" $ case c of
-    _ | o < 0x09 -> True
+    _ | o < 0x09 -> False -- CONTROL
     '\t' -> True -- 0x09, part of WSP
-    _ | 0x09 < o && o < 0x20 -> True
+    _ | 0x09 < o && o < 0x20 -> False -- CONTROL
     ' ' -> True -- 0x20, part of WSP
     _ | 0x21 == o -> True -- %x21
     '"' -> False -- 0x22
@@ -526,9 +554,9 @@ validateSafeChar :: Char -> Validation
 validateSafeChar c = do
   let o = ord c
   declare "The character is a safe character" $ case c of
-    _ | o < 0x09 -> True
+    _ | o < 0x09 -> False -- CONTROL
     '\t' -> True -- 0x09, part of WSP
-    _ | 0x09 < o && o < 0x20 -> True
+    _ | 0x09 < o && o < 0x20 -> False -- CONTROL
     ' ' -> True -- 0x20, part of WSP
     _ | 0x21 == o -> True -- %x21
     '"' -> False -- 0x22

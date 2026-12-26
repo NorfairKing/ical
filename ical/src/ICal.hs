@@ -345,7 +345,7 @@ parsePropertyFromText contents = do
   case unfoldedLines of
     [] -> unfixableError $ ContentLineParseError "No unfolded lines."
     [unfoldedLine] -> do
-      contentLine <- conformMapAll ContentLineParseError absurd absurd $ conformFromEither $ parseContentLineFromUnfoldedLine unfoldedLine
+      contentLine <- conformMapAll ContentLineParseError ContentLineParseFixableError absurd $ conformContentLineFromUnfoldedLine unfoldedLine
       conformMapAll (ContentLineParseError . show) (CalendarParseFixableError . PropertyParseFixableError) absurd $ propertyContentLineP contentLine
     _ -> unfixableError $ ContentLineParseError "More than one unfolded line."
 
