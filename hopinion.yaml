@@ -8,7 +8,6 @@ disabled-rules:
   - HsNoCustomShowRead
   - HsNoFilePath
   - HsNoNarrowingConversion
-  - HsNoPartialListFunctions
   - HsNoRestatedGenValidDefaults
   - HsNoSemigroupOnText
   - HsNoStringError

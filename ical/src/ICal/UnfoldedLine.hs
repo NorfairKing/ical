@@ -16,6 +16,7 @@ where
 import Conformance
 import Control.Exception
 import Data.Char (ord)
+import Data.List (unsnoc)
 import Data.String
 import Data.Text (Text)
 import qualified Data.Text as T
@@ -115,7 +116,9 @@ parseUnfoldedLines t
       let tryToParse =
             pure
               . map UnfoldedLine
-              . init -- Ignore the last, empty, line
+              -- Ignore the last, empty, line
+              . maybe [] fst
+              . unsnoc
               -- [Section 3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1)
               -- @
               -- Content lines are delimited by a line break,
