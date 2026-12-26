@@ -21,6 +21,8 @@ extra-source-files:
     test_resources/calendar/error/missing-prodid.ics
     test_resources/calendar/error/timezone-without-observances.error
     test_resources/calendar/error/timezone-without-observances.ics
+    test_resources/calendar/fixable/alarm-duration-without-repeat.ics
+    test_resources/calendar/fixable/alarm-repeat-without-duration.ics
     test_resources/calendar/fixable/control-character-in-parameter.ics
     test_resources/calendar/fixable/control-character.ics
     test_resources/calendar/fixable/dtend-and-duration.ics

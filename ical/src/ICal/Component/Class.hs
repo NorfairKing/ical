@@ -406,6 +406,10 @@ data CalendarParseFixableError
       !(Either Date DateTime)
       -- New end, with the value type of the start
       !(Either Date DateTime)
+  | -- | A REPEAT in an alarm without the DURATION it needs, which is omitted
+    AlarmRepeatWithoutDurationOmitted !Repeat
+  | -- | A DURATION in an alarm without the REPEAT it needs, which is omitted
+    AlarmDurationWithoutRepeatOmitted !Duration
   deriving (Show, Eq, Ord)
 
 instance Exception CalendarParseFixableError where
@@ -420,6 +424,10 @@ instance Exception CalendarParseFixableError where
       unwords ["DURATION may not occur together with", show @ContentLineName name, "so it was omitted:", show @Duration duration]
     EndValueTypeFixed name start old new ->
       unwords ["The value type of", show @ContentLineName name, "did not match the value type of DTSTART, so it was changed:", show @DateTimeStart start, show @(Either Date DateTime) old, show @(Either Date DateTime) new]
+    AlarmRepeatWithoutDurationOmitted r ->
+      unwords ["An alarm had a REPEAT without a DURATION, so the REPEAT was omitted:", show @Repeat r]
+    AlarmDurationWithoutRepeatOmitted d ->
+      unwords ["An alarm had a DURATION without a REPEAT, so the DURATION was omitted:", show @Duration d]
 
 data CalendarParseWarning
   = WarnMultipleRecurrenceRules !(Set RecurrenceRule)

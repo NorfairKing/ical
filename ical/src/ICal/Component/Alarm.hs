@@ -420,7 +420,12 @@ vAlarmP Component {..} = do
   alarmRepeatDuration <- case (mRepeat, mDuration) of
     (Just r, Just d) -> pure $ Just (r, d)
     (Nothing, Nothing) -> pure Nothing
-    _ -> pure Nothing -- TODO emit a warning or fixable error
+    (Just r, Nothing) -> do
+      emitFixableError $ AlarmRepeatWithoutDurationOmitted r
+      pure Nothing
+    (Nothing, Just d) -> do
+      emitFixableError $ AlarmDurationWithoutRepeatOmitted d
+      pure Nothing
 
   -- ATTENDEE
   alarmAttendees <- setOfPropertiesP componentProperties
