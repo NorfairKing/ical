@@ -65,7 +65,10 @@
     {
       overrides.${system} = pkgs.callPackage ./nix/overrides.nix { };
       overlays.${system} = import ./nix/overlay.nix;
-      packages.${system}.default = haskellPackages.icalRelease;
+      packages.${system} = {
+        default = haskellPackages.icalRelease;
+        specs = pkgs.callPackage ./nix/specs.nix { };
+      };
       checks.${system} =
         let
           backwardCompatibilityCheckFor = nixpkgs: (haskellPackagesFor nixpkgs).icalRelease;
@@ -77,6 +80,24 @@
           backwardCompatibilityChecks = pkgs.lib.mapAttrs (_: nixpkgs: backwardCompatibilityCheckFor nixpkgs) allNixpkgs;
         in
         backwardCompatibilityChecks // {
+          spec-check =
+            let
+              sources = pkgs.lib.fileset.toSource {
+                root = ./.;
+                fileset = pkgs.lib.fileset.unions [
+                  (pkgs.lib.fileset.fileFilter (file: file.hasExt "hs") ./.)
+                  ./ical-spec-check/unquoted-sections.txt
+                ];
+              };
+            in
+            pkgs.runCommand "spec-check" { } ''
+              cd ${sources}
+              ${haskellPackages.ical-spec-check}/bin/ical-spec-check \
+                --spec-dir ${self.packages.${system}.specs} \
+                --unquoted-sections ical-spec-check/unquoted-sections.txt \
+                ical ical-gen ical-recurrence ical-recurrence-gen ical-interop-test
+              touch $out
+            '';
           coverage-report = haskellPackages.dekking.makeCoverageReport {
             name = "test-coverage-report";
             packages = [

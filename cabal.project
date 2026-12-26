@@ -3,6 +3,7 @@ packages:
   ical-gen
   ical-recurrence
   ical-recurrence-gen
+  ical-spec-check
   ical-interop-test
 
 test-show-details: direct

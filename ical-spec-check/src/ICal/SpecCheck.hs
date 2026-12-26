@@ -1,0 +1,340 @@
+{-# LANGUAGE ApplicativeDo #-}
+{-# LANGUAGE LambdaCase #-}
+{-# LANGUAGE MultiWayIf #-}
+{-# LANGUAGE OverloadedStrings #-}
+{-# LANGUAGE RecordWildCards #-}
+
+-- | Check that the spec quotes in the comments of the code are verbatim, and
+-- that together they quote the whole spec.
+module ICal.SpecCheck (main) where
+
+import Control.Monad (filterM, forM, unless)
+import qualified Data.ByteString as SB
+import Data.Either (partitionEithers)
+import Data.List.NonEmpty (NonEmpty (..))
+import qualified Data.List.NonEmpty as NE
+import Data.Map.Strict (Map)
+import qualified Data.Map.Strict as M
+import Data.Maybe (fromMaybe, mapMaybe)
+import qualified Data.Set as S
+import Data.Text (Text)
+import qualified Data.Text as T
+import qualified Data.Text.Encoding as TE
+import qualified Data.Vector as V
+import ICal.SpecCheck.Check
+import ICal.SpecCheck.Quote
+import ICal.SpecCheck.Spec
+import Myers.Diff (PolyDiff (..))
+import OptEnvConf
+import Path
+import Path.IO
+import Paths_ical_spec_check (version)
+import System.Exit (exitFailure)
+import System.IO (hSetEncoding, stdout, utf8)
+import Text.Colour
+import Text.Colour.Term (putChunksLocale)
+
+data Settings = Settings
+  { settingSpecDir :: !(Path Abs Dir),
+    settingUnquotedSections :: !(Path Abs File),
+    settingSourceDirs :: !(NonEmpty (Path Abs Dir))
+  }
+
+settingsP :: Parser Settings
+settingsP = do
+  settingSpecDir <-
+    directoryPathSetting
+      [ help "Directory with the spec texts: rfcNNNN.txt files, and errata pages in errata/rfcNNNN/NNNN.html",
+        option,
+        long "spec-dir",
+        metavar "DIR"
+      ]
+  settingUnquotedSections <-
+    filePathSetting
+      [ help "File that lists the spec sections that need not be quoted",
+        option,
+        long "unquoted-sections",
+        metavar "FILE"
+      ]
+  settingSourceDirs <-
+    someNonEmpty $
+      directoryPathSetting
+        [ help "Directory to look for Haskell files in",
+          argument,
+          metavar "DIR"
+        ]
+  pure Settings {..}
+
+main :: IO ()
+main = do
+  settings <- runParser version "Compare the spec quotes in comments with the spec texts" settingsP
+  hSetEncoding stdout utf8
+  report <- produceReport settings
+  putChunksLocale (renderReport report)
+  unless (reportPasses report) exitFailure
+
+data Report = Report
+  { reportRfcs :: !(Map RfcName Rfc),
+    reportSpecErrors :: ![SpecError],
+    reportUnquotedSectionErrors :: ![String],
+    reportQuoteErrors :: ![(FilePath, QuoteError)],
+    -- | Links to errata whose pages are not among the spec texts
+    reportUnknownErrata :: ![(FilePath, Int, ErratumId)],
+    reportIncorrect :: ![(FilePath, Quote, Maybe Mismatch)],
+    reportUncovered :: ![Uncovered],
+    reportQuoteCount :: !Int
+  }
+
+reportPasses :: Report -> Bool
+reportPasses Report {..} =
+  and
+    [ null reportSpecErrors,
+      null reportUnquotedSectionErrors,
+      null reportQuoteErrors,
+      null reportUnknownErrata,
+      null reportIncorrect,
+      null reportUncovered
+    ]
+
+produceReport :: Settings -> IO Report
+produceReport Settings {..} = do
+  (rfcs, errataResults) <- loadSpecs settingSpecDir
+  let (erratumParseErrors, errata) = partitionEithers errataResults
+  let errataByRfc = M.fromListWith (++) (map (\e -> (erratumRfc e, [e])) errata)
+  let (rfcHaystackErrorss, rfcHaystackList) =
+        Prelude.unzip (map (\rfc -> rfcHaystack rfcs rfc (M.findWithDefault [] (rfcName rfc) errataByRfc)) (M.elems rfcs))
+  let (erratumHaystackErrors, erratumHaystackList) = partitionEithers (map (erratumHaystack rfcs) errata)
+  let haystackList = rfcHaystackList ++ erratumHaystackList
+  unquotedContents <- readTextFile settingUnquotedSections
+  let (unquotedParseErrors, unquoted) = case parseUnquotedSections unquotedContents of
+        Left err -> ([err], [])
+        Right us -> ([], us)
+  let unknownUnquoted =
+        flip mapMaybe unquoted $ \u ->
+          let known = maybe False (elem (unquotedSectionId u) . rfcSections) (M.lookup (unquotedSectionRfc u) rfcs)
+           in if known
+                then Nothing
+                else Just (unwords ["Unknown section in", fromAbsFile settingUnquotedSections, ":", show (unRfcName (unquotedSectionRfc u)), show (unSectionId (unquotedSectionId u))])
+  sourceFiles <- concat <$> mapM haskellFiles (NE.toList settingSourceDirs)
+  cwd <- getCurrentDir
+  fileResults <- forM sourceFiles $ \file -> do
+    contents <- readTextFile file
+    let shownPath = maybe (fromAbsFile file) fromRelFile (stripProperPrefix cwd file)
+    let (quoteErrors, quotes) = fileQuotes contents
+    let knownErrata = S.fromList (map erratumId errata)
+    let unknownErrata =
+          [ (shownPath, lineNumber, eid)
+          | (lineNumber, lineText) <- zip [1 ..] (T.lines contents),
+            HintErratum eid <- lineHints lineText,
+            not (S.member eid knownErrata)
+          ]
+    let checked = map (\q -> (q, quoteMatches rfcs haystackList q)) quotes
+    let incorrect =
+          [ (shownPath, q, closestMismatch haystackList q)
+          | (q, matches) <- checked,
+            null matches
+          ]
+    let coverage = M.unionsWith (<>) [matchCoverage h m | (_, matches) <- checked, (h, m) <- matches]
+    pure
+      ( map (\e -> (shownPath, e)) quoteErrors,
+        unknownErrata,
+        incorrect,
+        coverage,
+        length quotes
+      )
+  let coverage = M.unionsWith (<>) [c | (_, _, _, c, _) <- fileResults]
+  let uncovered = concatMap (\rfc -> uncoveredText unquoted (M.findWithDefault mempty (rfcName rfc) coverage) rfc) (M.elems rfcs)
+  pure
+    Report
+      { reportRfcs = rfcs,
+        reportSpecErrors = erratumParseErrors ++ concat rfcHaystackErrorss ++ erratumHaystackErrors,
+        reportUnquotedSectionErrors = unquotedParseErrors ++ unknownUnquoted,
+        reportQuoteErrors = concat [e | (e, _, _, _, _) <- fileResults],
+        reportUnknownErrata = concat [u | (_, u, _, _, _) <- fileResults],
+        reportIncorrect = concat [i | (_, _, i, _, _) <- fileResults],
+        reportUncovered = uncovered,
+        reportQuoteCount = sum [n | (_, _, _, _, n) <- fileResults]
+      }
+
+loadSpecs :: Path Abs Dir -> IO (Map RfcName Rfc, [Either SpecError Erratum])
+loadSpecs specDir = do
+  (_, specFiles) <- listDir specDir
+  rfcs <- fmap M.fromList $
+    forM (filter ((== Just ".txt") . fileExtension) specFiles) $ \file -> do
+      rfc <- RfcName . T.pack . fromRelFile . fst <$> splitExtension (filename file)
+      contents <- readTextFile file
+      pure (rfc, parseRfc rfc contents)
+  errataDir <- (specDir </>) <$> parseRelDir "errata"
+  hasErrata <- doesDirExist errataDir
+  errataFiles <- if hasErrata then snd <$> listDirRecur errataDir else pure []
+  errata <- forM (filter ((== Just ".html") . fileExtension) errataFiles) $ \file -> do
+    let rfc = RfcName (T.dropWhileEnd (== '/') (T.pack (fromRelDir (dirname (parent file)))))
+    base <- T.pack . fromRelFile . fst <$> splitExtension (filename file)
+    contents <- readTextFile file
+    pure $ case parseErratumId base of
+      Nothing -> Left (ErratumParseError rfc (ErratumId 0) (unwords ["Not an erratum number:", show base]))
+      Just eid -> case parseErratum rfc eid contents of
+        Left err -> Left (ErratumParseError rfc eid err)
+        Right erratum -> Right erratum
+  pure (rfcs, errata)
+
+readTextFile :: Path Abs File -> IO Text
+readTextFile file = TE.decodeUtf8Lenient <$> SB.readFile (fromAbsFile file)
+
+-- | Haskell files in a directory, except in hidden and build directories.
+haskellFiles :: Path Abs Dir -> IO [Path Abs File]
+haskellFiles dir = do
+  (_, files) <- listDirRecur dir
+  flip filterM files $ \file ->
+    pure $
+      fileExtension file == Just ".hs"
+        && case stripProperPrefix dir file of
+          Nothing -> False
+          Just rel ->
+            let components = T.splitOn "/" (T.pack (fromRelFile rel))
+             in not (any (\c -> "." `T.isPrefixOf` c || c == "dist-newstyle") components)
+
+renderReport :: Report -> [Chunk]
+renderReport report@Report {..} =
+  concat
+    [ concatMap (\e -> line [fore red "Spec error: ", chunk (T.pack (renderSpecError e))]) reportSpecErrors,
+      concatMap (\e -> line [fore red "Unquoted sections error: ", chunk (T.pack e)]) reportUnquotedSectionErrors,
+      concatMap
+        ( \(file, e) -> case e of
+            UnclosedQuote l -> line [location file l, fore red "quote is never closed with a line with only @"]
+        )
+        reportQuoteErrors,
+      concatMap
+        ( \(file, l, eid) ->
+            line [location file l, fore red "links to erratum ", chunk (renderErratumId eid), fore red ", which is not among the spec texts"]
+        )
+        reportUnknownErrata,
+      concatMap (renderIncorrect report) reportIncorrect,
+      concatMap (renderUncovered report) reportUncovered,
+      line [],
+      renderSummary report
+    ]
+
+renderSummary :: Report -> [Chunk]
+renderSummary Report {..} =
+  let countChunk :: Int -> Chunk
+      countChunk n = (if n == 0 then fore green else fore red) (chunk (tshow n))
+      uncoveredBySection = map (\u -> (u, NE.length (uncoveredLines u))) reportUncovered
+      totalWords = sum (map (V.length . V.filter ((== BodyWord) . rfcWordKind) . rfcWords) (M.elems reportRfcs))
+   in concat
+        [ line [fore blue "Quotes:            ", chunk (tshow reportQuoteCount)],
+          line [fore blue "Incorrect quotes:  ", countChunk (length reportIncorrect)],
+          line [fore blue "Unclosed quotes:   ", countChunk (length reportQuoteErrors)],
+          line [fore blue "Spec errors:       ", countChunk (length reportSpecErrors + length reportUnknownErrata + length reportUnquotedSectionErrors)],
+          line [fore blue "Unquoted sections: ", countChunk (length reportUncovered)],
+          line [fore blue "Unquoted lines:    ", countChunk (sum (map snd uncoveredBySection))],
+          line [fore blue "Spec words:        ", chunk (tshow totalWords)]
+        ]
+
+renderIncorrect :: Report -> (FilePath, Quote, Maybe Mismatch) -> [Chunk]
+renderIncorrect report (file, quote, mMismatch) = case mMismatch of
+  Nothing -> line [location file (quoteLine quote), fore red "quote does not resemble any spec text"]
+  Just mismatch ->
+    concat
+      [ line
+          ( [location file (quoteLine quote), fore red "quote differs from "]
+              ++ sourceLocation report mismatch
+              ++ [" ", fore red "[-comment-]", " ", fore green "{+spec+}"]
+          ),
+        renderDiff (mismatchDiff mismatch),
+        line []
+      ]
+
+renderDiff :: V.Vector (PolyDiff (V.Vector Text) (V.Vector Text)) -> [Chunk]
+renderDiff diff =
+  let groups = V.toList (V.indexed diff)
+      lastIndex = V.length diff - 1
+      context = 6
+      contextWords i ws =
+        let n = V.length ws
+            firstPart = V.toList (V.take context ws)
+            lastPart = V.toList (V.drop (n - context) ws)
+         in if
+              | n <= 2 * context -> V.toList ws
+              | i == 0 -> "…" : lastPart
+              | i == lastIndex -> firstPart ++ ["…"]
+              | otherwise -> firstPart ++ ["…"] ++ lastPart
+      tokens = flip concatMap groups $ \(i, g) -> case g of
+        Both ws _ -> map (\w -> (w, id)) (contextWords i ws)
+        First ws -> [(T.concat ["[-", T.unwords (V.toList ws), "-]"], fore red)]
+        Second ws -> [(T.concat ["{+", T.unwords (V.toList ws), "+}"], fore green)]
+   in concatMap (\ts -> line (chunk "    " : concatMap (\(t, c) -> [c (chunk t), " "]) ts)) (wrap 76 tokens)
+
+-- | Greedily fill lines up to a width, without splitting tokens.
+wrap :: Int -> [(Text, a)] -> [[(Text, a)]]
+wrap width =
+  let go :: Int -> [(Text, a)] -> [(Text, a)] -> [[(Text, a)]]
+      go used current = \case
+        [] -> [reverse current | not (null current)]
+        (t : ts) ->
+          let len = T.length (fst t) + 1
+           in if used + len > width && not (null current)
+                then reverse current : go len [t] ts
+                else go (used + len) (t : current) ts
+   in go 0 []
+
+renderUncovered :: Report -> Uncovered -> [Chunk]
+renderUncovered Report {..} Uncovered {..} =
+  let rfcLineTexts = maybe V.empty rfcLines (M.lookup uncoveredRfc reportRfcs)
+      fileName = T.unpack (T.append (unRfcName uncoveredRfc) ".txt")
+   in concat
+        [ line
+            [ fore red "Not quoted: ",
+              chunk (unRfcName uncoveredRfc),
+              " section ",
+              fore yellow (chunk (unSectionId uncoveredSection)),
+              " (",
+              chunk (tshow (NE.length uncoveredLines)),
+              " lines)"
+            ],
+          concatMap
+            (\l -> line [location fileName l, chunk (fromMaybe "" (rfcLineTexts V.!? (l - 1)))])
+            (NE.toList uncoveredLines),
+          line []
+        ]
+
+-- | Where the compared text of a mismatch is, in terms of RFC sections and lines.
+sourceLocation :: Report -> Mismatch -> [Chunk]
+sourceLocation Report {..} Mismatch {..} =
+  let describeRfcPosition = case mismatchOrigin >>= \(WordRef rfc i) -> (,) rfc <$> (M.lookup rfc reportRfcs >>= \r -> rfcWords r V.!? i) of
+        Nothing -> []
+        Just (rfc, w) ->
+          [ " section ",
+            fore yellow (chunk (unSectionId (rfcWordSection w))),
+            " (",
+            chunk (unRfcName rfc),
+            ".txt:",
+            chunk (tshow (rfcWordLine w)),
+            ")"
+          ]
+      readingDescription = case mismatchReading of
+        ReadingOriginal -> []
+        ReadingWithAllErrata -> [" with all verified errata applied,"]
+   in case mismatchSource of
+        SourceRfc rfc -> chunk (unRfcName rfc) : readingDescription ++ describeRfcPosition
+        SourceErratum rfc eid -> [chunk (unRfcName rfc), " ", chunk (renderErratumId eid)]
+
+renderSpecError :: SpecError -> String
+renderSpecError = \case
+  ErratumParseError rfc eid err -> unwords ["Could not parse", T.unpack (unRfcName rfc), T.unpack (renderErratumId eid), ":", err]
+  ErratumSaysNotFound rfc eid ->
+    unwords [T.unpack (renderErratumId eid), "says", T.unpack (unRfcName rfc), "says a text that it does not contain"]
+  ErratumElisionsDiffer eid -> unwords [T.unpack (renderErratumId eid), "leaves out a different number of parts of the old and the new text"]
+  ErratumForUnknownRfc rfc eid -> unwords [T.unpack (renderErratumId eid), "is for", T.unpack (unRfcName rfc), "which is not among the spec texts"]
+
+renderErratumId :: ErratumId -> Text
+renderErratumId (ErratumId n) = T.pack (unwords ["erratum", show n])
+
+location :: FilePath -> Int -> Chunk
+location file l = fore cyan (chunk (T.pack (concat [file, ":", show l, ": "])))
+
+line :: [Chunk] -> [Chunk]
+line cs = cs ++ ["\n"]
+
+tshow :: (Show a) => a -> Text
+tshow = T.pack . show

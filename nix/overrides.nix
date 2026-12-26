@@ -39,6 +39,7 @@ let
       ical-gen = icalPkg "ical-gen";
       ical-recurrence = icalPkg "ical-recurrence";
       ical-recurrence-gen = icalPkg "ical-recurrence-gen";
+      ical-spec-check = icalPkg "ical-spec-check";
       ical-interop-test =
         let
           interop-inputs = [

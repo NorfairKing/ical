@@ -1,0 +1,32 @@
+# Spec sections that the code need not quote, one per line:
+#
+#   <rfc> <section>: <reason>
+#
+# A section includes its subsections.
+# The checker skips the front matter, "Status of This Memo", the copyright
+# notice, the table of contents and the authors' addresses by itself.
+
+rfc5545 Abstract: Summarises the RFC.
+rfc5545 1: Introduction, nothing to implement.
+rfc5545 2.1: How the RFC formats its own text.
+rfc5545 2.2: Lists related documents.
+rfc5545 7: Security considerations for applications, not for a data format library.
+rfc5545 8: IANA registration procedures and registries.
+rfc5545 9: Acknowledgments.
+rfc5545 10: References.
+
+rfc6868 Abstract: Summarises the RFC.
+rfc6868 1: Introduction, nothing to implement.
+rfc6868 2: Requirements language conventions.
+rfc6868 4: Security considerations for applications, not for a data format library.
+rfc6868 5: Acknowledgments.
+rfc6868 6: References.
+
+rfc7986 Abstract: Summarises the RFC.
+rfc7986 1: Introduction, nothing to implement.
+rfc7986 2: Requirements language conventions.
+rfc7986 7: Security considerations for applications, not for a data format library.
+rfc7986 8: Privacy considerations for applications, not for a data format library.
+rfc7986 9: IANA registrations.
+rfc7986 10: References.
+rfc7986 Acknowledgments: Acknowledgments.
