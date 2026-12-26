@@ -33,14 +33,13 @@ import ICal.ContentLine
 import ICal.Parameter
 import ICal.PropertyType.Class
 import ICal.PropertyType.DateTime
-import Text.Show
 
 data DateTimes
   = DateTimesEmpty
   | DateTimesFloating !(Set Time.LocalTime)
   | DateTimesUTC !(Set Time.UTCTime)
   | DateTimesZoned !TimeZoneIdentifierParam !(Set Time.LocalTime)
-  deriving (Eq, Ord, Generic)
+  deriving (Show, Eq, Ord, Generic)
 
 instance Validity DateTimes where
   validate dt =
@@ -64,19 +63,6 @@ instance Validity DateTimes where
                 decorateList (S.toList ls) $ \l -> validateImpreciseLocalTime l
               ]
       ]
-
-instance Show DateTimes where
-  showsPrec d =
-    showParen (d > 10) . \case
-      DateTimesEmpty -> showString "DateTimesEmpty"
-      DateTimesFloating ls -> showString "DateTimesFloating " . setShowsPrec localTimeShowsPrec 11 ls
-      DateTimesUTC us -> showString "DateTimesUTC " . setShowsPrec utcTimeShowsPrec 11 us
-      DateTimesZoned tzid ls -> showString "DateTimesZoned " . showsPrec 11 tzid . showString " " . setShowsPrec localTimeShowsPrec 11 ls
-
-setShowsPrec :: (Int -> a -> ShowS) -> Int -> Set a -> ShowS
-setShowsPrec go d set =
-  showParen (d > 10) $
-    showString "S.fromList" . showListWith (go 11) (S.toList set)
 
 instance NFData DateTimes
 
