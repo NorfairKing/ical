@@ -415,7 +415,7 @@ spec = do
       -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
       --
       -- @
-      -- The BYDAY rule part MUST NOT be specified with a numeric value
+      -- Furthermore, the BYDAY rule part MUST NOT be specified with a numeric value
       -- with the FREQ rule part set to YEARLY when the BYWEEKNO rule part
       -- is specified.
       -- @

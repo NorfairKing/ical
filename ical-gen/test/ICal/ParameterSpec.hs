@@ -111,6 +111,8 @@ spec = do
     -- @
     --     ORGANIZER;CN=John Smith:mailto:jsmith@example.com
     --
+    -- [...]
+    --
     --     ORGANIZER;CN=JohnSmith;DIR="ldap://example.com:6666/o=DC%20Ass
     --      ociates,c=US???(cn=John%20Smith)":mailto:jsmith@example.com
     -- @

@@ -1262,7 +1262,7 @@ spec = describe "Examples from the spec in section 3.8.5.3" $ do
     -- ==> (September 2, 1997 EDT) 9:00,9:20,9:40,10:00,10:20,
     --                             ... 16:00,16:20,16:40
     --     (September 3, 1997 EDT) 9:00,9:20,9:40,10:00,10:20,
-    --                             ... 16:00,16:20,16:40
+    --                             ...16:00,16:20,16:40
     --     ...
     -- @
     let dtstart = LocalTime (fromGregorian 1997 09 02) (TimeOfDay 09 00 00)

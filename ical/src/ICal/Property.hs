@@ -607,7 +607,7 @@ instance IsProperty Attachment where
 -- Conformance:  The property can be specified within "VEVENT", "VTODO",
 --    or "VJOURNAL" calendar components.
 --
--- escription:  This property is used to specify categories or subtypes
+-- Description:  This property is used to specify categories or subtypes
 --    of the calendar component.  The categories are useful in searching
 --    for a calendar component of a particular type and category.
 --    Within the "VEVENT", "VTODO", or "VJOURNAL" calendar components,
@@ -639,6 +639,7 @@ instance IsProperty Attachment where
 --     CATEGORIES:APPOINTMENT,EDUCATION
 --
 --     CATEGORIES:MEETING
+-- @
 data Categories = Categories
   { categories :: [Text], -- TODO make this a nonempty list, as well as the EXDATE sets
     categoriesLanguage :: Maybe Language
@@ -754,7 +755,7 @@ renderClassification = \case
 -- | Default 'Classification'
 --
 -- @
--- ;Default value is PUBLIC
+-- ;Default is PUBLIC
 -- @
 defaultClassification :: Classification
 defaultClassification = ClassificationPublic
@@ -1843,7 +1844,7 @@ instance IsProperty DateTimeDue where
 --    specification.  This property is REQUIRED within each "STANDARD"
 --    and "DAYLIGHT" sub-components included in "VTIMEZONE" calendar
 --    components and MUST be specified as a date with local time without
---    the "TimeZoneIdentifier" property parameter.
+--    the "TZID" property parameter.
 --
 -- Format Definition:  This property is defined by the following
 --    notation:
@@ -3989,7 +3990,7 @@ instance IsProperty DateTimeStamp where
 -- === [section 3.8.7.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.7.3)
 --
 -- @
--- Property Name:  LAST_MODIFIED
+-- Property Name:  LAST-MODIFIED
 --
 -- Purpose:  This property specifies the date and time that the
 --    information associated with the calendar component was last

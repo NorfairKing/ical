@@ -193,6 +193,7 @@ data Event = Event
   { -- @
     -- ; The following are REQUIRED,
     -- ; but MUST NOT occur more than once.
+    -- ;
     -- dtstamp / uid /
     -- @
     eventDateTimeStamp :: !DateTimeStamp,

@@ -97,6 +97,8 @@ spec = do
     -- @
     --     weekdaynum  = [[plus / minus] ordwk] weekday
     --
+    -- [...]
+    --
     --     ordwk       = 1*2DIGIT       ;1 to 53
     -- @
     --
@@ -201,8 +203,8 @@ spec = do
 
     describe "UNTIL and COUNT together" $ do
       -- @
-      -- The UNTIL or COUNT rule parts are OPTIONAL, but they MUST NOT
-      -- occur in the same 'recur'.
+      -- The UNTIL or COUNT rule parts are OPTIONAL,
+      -- ; but they MUST NOT occur in the same 'recur'.
       -- @
       --
       -- The spec forbids both and does not say which one wins, so which one

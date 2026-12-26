@@ -562,14 +562,12 @@ validateDateTimeStartRRule dateTimeStart recurrenceRules =
 -- ICal that we still have to be able to deal with somehow.
 -- For example, on 2022-06-26, google outputted an event with these properties:
 --
--- @
--- BEGIN:VEVENT
--- UID:18jktp1kl13aov1ku35sf8i40b_R20220705T150000@google.com
--- DTSTART;TZID=Europe/Kiev:20220705T180000
--- DTEND;TZID=Europe/Kiev:20220705T183000
--- RRULE:FREQ=WEEKLY;WKST=SU;UNTIL=20220717;BYDAY=TU
--- DTSTAMP:20220726T130525Z
--- @
+-- > BEGIN:VEVENT
+-- > UID:18jktp1kl13aov1ku35sf8i40b_R20220705T150000@google.com
+-- > DTSTART;TZID=Europe/Kiev:20220705T180000
+-- > DTEND;TZID=Europe/Kiev:20220705T183000
+-- > RRULE:FREQ=WEEKLY;WKST=SU;UNTIL=20220717;BYDAY=TU
+-- > DTSTAMP:20220726T130525Z
 --
 -- However, the spec says:
 --

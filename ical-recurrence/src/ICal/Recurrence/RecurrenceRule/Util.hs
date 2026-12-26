@@ -139,7 +139,7 @@ byMonthDayExpandMonth year month s = NE.nonEmpty $
 -- | The week days of a 'ByDay' set, for use within a single week.
 --
 -- @
--- The BYDAY rule part
+-- Furthermore, the BYDAY rule part
 -- MUST NOT be specified with a numeric value with the FREQ rule part
 -- set to YEARLY when the BYWEEKNO rule part is specified.
 -- @

@@ -1333,7 +1333,7 @@ spec = do
     propertySpec @Image
 
     -- @
-    -- Example:  The following are examples of this property:
+    -- Example:  The following is an example of this property:
     --
     -- IMAGE;VALUE=URI;DISPLAY=BADGE;FMTTYPE=image/png:h
     --  ttp://example.com/images/party.png

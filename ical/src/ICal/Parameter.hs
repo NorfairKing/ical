@@ -662,15 +662,6 @@ instance IsParameter Membership where
 --                      / "DECLINED"         ; To-do declined
 --                      / "TENTATIVE"        ; To-do tentatively
 --                                           ; accepted
---
---
---
--- ruisseaux                Standards Track                    [Page 22]
---
---
---  5545                       iCalendar                  September 2009
---
---
 --                      / "DELEGATED"        ; To-do delegated
 --                      / "COMPLETED"        ; To-do completed
 --                                           ; COMPLETED property has
@@ -1228,7 +1219,7 @@ instance IsParameter TimeZoneIdentifierParam where
 -- displayparam = "DISPLAY" "=" displayval *("," displayval)
 --
 -- displayval =  ("BADGE" /     ; image inline with the title of the
---                              ; even
+--                              ; event
 --                "GRAPHIC" /   ; a full image replacement for the event
 --                              ; itself
 --                "FULLSIZE" /  ; an image that is used to enhance the

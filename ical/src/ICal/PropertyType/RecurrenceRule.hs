@@ -230,8 +230,8 @@ deriving instance Bounded Time.DayOfWeek -- Silly that this doesn't exist.
 --    this revision of iCalendar).
 --
 --    The BYDAY rule part specifies a COMMA-separated list of days of
---    the week; SU indicates Sunday; MO indicates Time.Monday; TU indicates
---    Time.Tuesday; WE indicates Wednesday; TH indicates Thursday; FR
+--    the week; SU indicates Sunday; MO indicates Monday; TU indicates
+--    Tuesday; WE indicates Wednesday; TH indicates Thursday; FR
 --    indicates Friday; and SA indicates Saturday.
 --
 --    Each BYDAY value can also be preceded by a positive (+n) or
@@ -240,15 +240,15 @@ deriving instance Bounded Time.DayOfWeek -- Silly that this doesn't exist.
 --
 --
 --    For example, within a MONTHLY rule, +1MO (or simply 1MO)
---    represents the first Time.Monday within the month, whereas -1MO
---    represents the last Time.Monday of the month.  The numeric value in a
+--    represents the first Monday within the month, whereas -1MO
+--    represents the last Monday of the month.  The numeric value in a
 --    BYDAY rule part with the FREQ rule part set to YEARLY corresponds
 --    to an offset within the month when the BYMONTH rule part is
 --    present, and corresponds to an offset within the year when the
 --    BYMONTH rule part is not present.  If an integer
 --    modifier is not present, it means all days of this type within the
 --    specified frequency.  For example, within a MONTHLY rule, MO
---    represents all Time.Mondays within the month.  The BYDAY rule part MUST
+--    represents all Mondays within the month.  The BYDAY rule part MUST
 --    NOT be specified with a numeric value when the FREQ rule part is
 --    not set to MONTHLY or YEARLY.  Furthermore, the BYDAY rule part
 --    MUST NOT be specified with a numeric value with the FREQ rule part
@@ -278,7 +278,7 @@ deriving instance Bounded Time.DayOfWeek -- Silly that this doesn't exist.
 --    part is set to anything other than YEARLY.  For example, 3
 --    represents the third week of the year.
 --
---       Note: Assuming a Time.Monday week start, week 53 can only occur when
+--       Note: Assuming a Monday week start, week 53 can only occur when
 --       Thursday is January 1 or if it is a leap year and Wednesday is
 --       January 1.
 --
@@ -608,7 +608,7 @@ parseRecurrenceRule t = do
   mUntil <- parseMPart
   -- @
   -- The UNTIL or COUNT rule parts are OPTIONAL,
-  -- but they MUST NOT occur in the same 'recur'.
+  -- ; but they MUST NOT occur in the same 'recur'.
   -- @
   --
   -- A rule that specifies both is not conforming, but it is not ambiguous
@@ -1046,15 +1046,15 @@ byHourB = T.pack . show . unByHour
 -- occurrence of a specific day within the MONTHLY or YEARLY "RRULE".
 --
 -- For example, within a MONTHLY rule, +1MO (or simply 1MO)
--- represents the first Time.Monday within the month, whereas -1MO
--- represents the last Time.Monday of the month.  The numeric value in a
+-- represents the first Monday within the month, whereas -1MO
+-- represents the last Monday of the month.  The numeric value in a
 -- BYDAY rule part with the FREQ rule part set to YEARLY corresponds
 -- to an offset within the month when the BYMONTH rule part is
 -- present, and corresponds to an offset within the year when the
 -- BYWEEKNO or BYMONTH rule parts are present.  If an integer
 -- modifier is not present, it means all days of this type within the
 -- specified frequency.  For example, within a MONTHLY rule, MO
--- represents all Time.Mondays within the month.
+-- represents all Mondays within the month.
 data ByDay
   = Every Time.DayOfWeek
   | Specific Int Time.DayOfWeek
@@ -1100,6 +1100,8 @@ everyP = fmap Every . parseDayOfWeek
 --
 -- @
 --     weekdaynum  = [[plus / minus] ordwk] weekday
+--
+-- [...]
 --
 --     ordwk       = 1*2DIGIT       ;1 to 53
 -- @
@@ -1223,7 +1225,7 @@ byYearDayB = T.pack . show . unByYearDay
 --
 -- For example, 3 represents the third week of the year.
 --
--- Note: Assuming a Time.Monday week start, week 53 can only occur when Thursday is
+-- Note: Assuming a Monday week start, week 53 can only occur when Thursday is
 -- January 1 or if it is a leap year and Wednesday is January 1.
 newtype ByWeekNo = ByWeekNo {unByWeekNo :: Int}
   deriving (Show, Eq, Ord, Generic)

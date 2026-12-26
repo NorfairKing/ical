@@ -153,7 +153,7 @@ data PropertyTypeFixableError
     --
     -- @
     -- The UNTIL or COUNT rule parts are OPTIONAL,
-    -- but they MUST NOT occur in the same 'recur'.
+    -- ; but they MUST NOT occur in the same 'recur'.
     -- @
     --
     -- The two values are carried as the text they were written as, because the
