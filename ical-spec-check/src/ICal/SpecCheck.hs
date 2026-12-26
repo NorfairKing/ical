@@ -106,15 +106,22 @@ produceReport Settings {..} = do
   (rfcs, errataResults) <- loadSpecs settingSpecDir
   let (erratumParseErrors, errata) = partitionEithers errataResults
   let errataById = M.fromList (map (\e -> (erratumId e, e)) errata)
-  let errataByRfc = M.fromListWith (++) (map (\e -> (erratumRfc e, [e])) errata)
-  let (rfcHaystackErrorss, rfcHaystackList) =
-        Prelude.unzip (map (\rfc -> rfcHaystack rfcs rfc (M.findWithDefault [] (rfcName rfc) errataByRfc)) (M.elems rfcs))
-  let (erratumHaystackErrors, erratumHaystackList) = partitionEithers (map (erratumHaystack rfcs) errata)
-  let haystackList = rfcHaystackList ++ erratumHaystackList
   unquotedContents <- readTextFile settingUnquotedSections
   let (unquotedParseErrors, unquoted) = case parseUnquotedSections unquotedContents of
         Left err -> ([err], [])
         Right us -> ([], us)
+  -- No quote can depend on an erratum for a section that needs no quote, so
+  -- such errata are not applied, and need not be understood.
+  let isForUnquotedSection e =
+        any
+          (\u -> unquotedSectionKind u == NeedsNoQuote && unquotedSectionRfc u == erratumRfc e && sectionWithin (unquotedSectionId u) (erratumSection e))
+          unquoted
+  let appliedErrata = filter (not . isForUnquotedSection) errata
+  let errataByRfc = M.fromListWith (++) (map (\e -> (erratumRfc e, [e])) appliedErrata)
+  let (rfcHaystackErrorss, rfcHaystackList) =
+        Prelude.unzip (map (\rfc -> rfcHaystack rfcs rfc (M.findWithDefault [] (rfcName rfc) errataByRfc)) (M.elems rfcs))
+  let (erratumHaystackErrors, erratumHaystackList) = partitionEithers (map (erratumHaystack rfcs) appliedErrata)
+  let haystackList = rfcHaystackList ++ erratumHaystackList
   let unknownUnquoted =
         flip mapMaybe unquoted $ \u ->
           let known = maybe False (elem (unquotedSectionId u) . rfcSections) (M.lookup (unquotedSectionRfc u) rfcs)

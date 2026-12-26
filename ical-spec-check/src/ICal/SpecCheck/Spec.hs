@@ -188,10 +188,12 @@ parseErratum rfc eid html = do
     "Held for Document Update" -> Right ErratumHeldForDocumentUpdate
     "Rejected" -> Right ErratumRejected
     s -> Left (unwords ["Unknown status:", show s])
+  -- Some errata add a page number after the section, as in
+  -- @Section 2.1 (pg 7) says:@.
   section <-
     maybe (Left "No \"Section ... says:\" found.") Right $
       listToMaybe $
-        mapMaybe (T.stripPrefix "Section " >=> T.stripSuffix " says:") texts
+        mapMaybe (fmap (T.takeWhile (/= ' ')) . (T.stripPrefix "Section " >=> T.stripSuffix " says:")) texts
   let pres =
         map
           (innerText . takeWhile (not . isTagCloseName "pre"))
