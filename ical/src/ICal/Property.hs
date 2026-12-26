@@ -30,6 +30,7 @@ import qualified Data.List.NonEmpty as NE
 import Data.Maybe
 import Data.Proxy
 import Data.Set (Set)
+import qualified Data.Set as S
 import Data.String
 import Data.Text (Text)
 import qualified Data.Text as T
@@ -56,6 +57,7 @@ data PropertyParseError
   | PropertyParseErrorUnReadableGeographicPosition !Text
   | PropertyParseErrorUnknownStatus !Text
   | PropertyParseErrorUnknownTransparency !Text
+  | PropertyParseErrorUnknownColor !Text
   | PropertyParseErrorValueMismatch !ContentLineName !(Maybe ValueDataType) !(Maybe ValueDataType) ![ValueDataType]
   | PropertyParseErrorUnReadableStatusCode !Text
   | PropertyParseErrorIntegerOutOfRange !ContentLineName !Int32
@@ -76,6 +78,7 @@ instance Exception PropertyParseError where
     PropertyParseErrorUnReadableGeographicPosition t -> unwords ["Unreadable Geographic position:", show @Text t]
     PropertyParseErrorUnknownStatus t -> unwords ["Unknown Status:", show @Text t]
     PropertyParseErrorUnknownTransparency t -> unwords ["Unknown Transparency:", show @Text t]
+    PropertyParseErrorUnknownColor t -> unwords ["Unknown Color:", show @Text t]
     PropertyParseErrorUnReadableStatusCode t -> unwords ["Unreadable status code:", show @Text t]
     PropertyParseErrorIntegerOutOfRange name i -> unwords ["Integer out of range for", show @ContentLineName name, "property:", show @Int32 i]
     PropertyParseErrorValueMismatch name actualType mDefaultType otherTypes ->
@@ -5075,6 +5078,226 @@ instance IsProperty Source where
   propertyName Proxy = "SOURCE"
   propertyP = wrapPropertyTypeP Source
   propertyB = typedPropertyTypeB . unSource
+
+-- | Color
+--
+-- === [section 5.9 of RFC 7986](https://datatracker.ietf.org/doc/html/rfc7986#section-5.9)
+--
+-- @
+-- Property Name:  COLOR
+--
+-- Purpose:  This property specifies a color used for displaying the
+--    calendar, event, todo, or journal data.
+--
+-- Value Type:  TEXT
+--
+-- Property Parameters:  IANA and non-standard property parameters can
+--    be specified on this property.
+--
+-- Conformance:  This property can be specified once in an iCalendar
+--    object or in "VEVENT", "VTODO", or "VJOURNAL" calendar components.
+--
+-- Description:  This property specifies a color that clients MAY use
+--    when presenting the relevant data to a user.  Typically, this
+--    would appear as the "background" color of events or tasks.  The
+--    value is a case-insensitive color name taken from the CSS3 set of
+--    names, defined in Section 4.3 of [W3C.REC-css3-color-20110607].
+--
+-- Format Definition:  This property is defined by the following
+--    notation:
+--
+-- color          = "COLOR" colorparam ":" text CRLF
+--                   ; Value is CSS3 color name
+--
+-- colorparam     = *(";" other-param)
+--
+-- Example:  The following is an example of this property:
+--
+-- COLOR:turquoise
+-- @
+--
+-- The name is stored in lower case because the spec makes it
+-- case-insensitive.
+newtype Color = Color {unColor :: Text}
+  deriving (Show, Eq, Ord, Generic)
+
+instance Validity Color where
+  validate c@(Color t) =
+    mconcat
+      [ genericValidate c,
+        declare "the color is a lower case CSS3 color name" $ S.member t cssColorNames
+      ]
+
+instance NFData Color
+
+instance IsProperty Color where
+  propertyName Proxy = "COLOR"
+  propertyP = viaPropertyTypeP $ \t -> case parseColor t of
+    Nothing -> unfixableError $ PropertyParseErrorUnknownColor t
+    Just c -> pure c
+  propertyB = propertyTypeB . unColor
+
+parseColor :: Text -> Maybe Color
+parseColor t =
+  let lowerCase = T.toLower t
+   in if S.member lowerCase cssColorNames
+        then Just (Color lowerCase)
+        else Nothing
+
+-- | The color names of
+-- [section 4.3 of CSS Color Module Level 3](https://www.w3.org/TR/2011/REC-css3-color-20110607/#svg-color),
+-- which is the set that RFC 7986 refers to.
+cssColorNames :: Set Text
+cssColorNames =
+  S.fromList
+    [ "aliceblue",
+      "antiquewhite",
+      "aqua",
+      "aquamarine",
+      "azure",
+      "beige",
+      "bisque",
+      "black",
+      "blanchedalmond",
+      "blue",
+      "blueviolet",
+      "brown",
+      "burlywood",
+      "cadetblue",
+      "chartreuse",
+      "chocolate",
+      "coral",
+      "cornflowerblue",
+      "cornsilk",
+      "crimson",
+      "cyan",
+      "darkblue",
+      "darkcyan",
+      "darkgoldenrod",
+      "darkgray",
+      "darkgreen",
+      "darkgrey",
+      "darkkhaki",
+      "darkmagenta",
+      "darkolivegreen",
+      "darkorange",
+      "darkorchid",
+      "darkred",
+      "darksalmon",
+      "darkseagreen",
+      "darkslateblue",
+      "darkslategray",
+      "darkslategrey",
+      "darkturquoise",
+      "darkviolet",
+      "deeppink",
+      "deepskyblue",
+      "dimgray",
+      "dimgrey",
+      "dodgerblue",
+      "firebrick",
+      "floralwhite",
+      "forestgreen",
+      "fuchsia",
+      "gainsboro",
+      "ghostwhite",
+      "gold",
+      "goldenrod",
+      "gray",
+      "green",
+      "greenyellow",
+      "grey",
+      "honeydew",
+      "hotpink",
+      "indianred",
+      "indigo",
+      "ivory",
+      "khaki",
+      "lavender",
+      "lavenderblush",
+      "lawngreen",
+      "lemonchiffon",
+      "lightblue",
+      "lightcoral",
+      "lightcyan",
+      "lightgoldenrodyellow",
+      "lightgray",
+      "lightgreen",
+      "lightgrey",
+      "lightpink",
+      "lightsalmon",
+      "lightseagreen",
+      "lightskyblue",
+      "lightslategray",
+      "lightslategrey",
+      "lightsteelblue",
+      "lightyellow",
+      "lime",
+      "limegreen",
+      "linen",
+      "magenta",
+      "maroon",
+      "mediumaquamarine",
+      "mediumblue",
+      "mediumorchid",
+      "mediumpurple",
+      "mediumseagreen",
+      "mediumslateblue",
+      "mediumspringgreen",
+      "mediumturquoise",
+      "mediumvioletred",
+      "midnightblue",
+      "mintcream",
+      "mistyrose",
+      "moccasin",
+      "navajowhite",
+      "navy",
+      "oldlace",
+      "olive",
+      "olivedrab",
+      "orange",
+      "orangered",
+      "orchid",
+      "palegoldenrod",
+      "palegreen",
+      "paleturquoise",
+      "palevioletred",
+      "papayawhip",
+      "peachpuff",
+      "peru",
+      "pink",
+      "plum",
+      "powderblue",
+      "purple",
+      "red",
+      "rosybrown",
+      "royalblue",
+      "saddlebrown",
+      "salmon",
+      "sandybrown",
+      "seagreen",
+      "seashell",
+      "sienna",
+      "silver",
+      "skyblue",
+      "slateblue",
+      "slategray",
+      "slategrey",
+      "snow",
+      "springgreen",
+      "steelblue",
+      "tan",
+      "teal",
+      "thistle",
+      "tomato",
+      "turquoise",
+      "violet",
+      "wheat",
+      "white",
+      "whitesmoke",
+      "yellow",
+      "yellowgreen"
+    ]
 
 -- | Conference
 --

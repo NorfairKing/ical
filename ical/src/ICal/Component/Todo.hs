@@ -241,8 +241,7 @@ data Todo = Todo
     --              ;
     --              )
     -- @
-    --
-    -- COLOR is not implemented yet.
+    todoColor :: !(Maybe Color),
     todoConferences :: ![Conference],
     todoImages :: ![Image],
     -- [section 3.6.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.2)
@@ -318,6 +317,7 @@ vTodoP Component {..} = do
   todoRelatedTos <- setOfPropertiesP componentProperties
   todoResources <- setOfPropertiesP componentProperties
   todoRecurrenceDateTimes <- setOfPropertiesP componentProperties
+  todoColor <- optionalPropertyP componentProperties
   todoConferences <- listOfPropertiesP componentProperties
   todoImages <- listOfPropertiesP componentProperties
   todoAlarms <- subComponentsP componentSubcomponents
@@ -363,6 +363,7 @@ vTodoB Todo {..} =
             setOfPropertiesB todoRelatedTos,
             setOfPropertiesB todoResources,
             setOfPropertiesB todoRecurrenceDateTimes,
+            optionalPropertyB todoColor,
             listOfPropertiesB todoConferences,
             listOfPropertiesB todoImages
           ],
@@ -404,6 +405,7 @@ makeTodo uid dateTimeStamp =
       todoRelatedTos = S.empty,
       todoResources = S.empty,
       todoRecurrenceDateTimes = S.empty,
+      todoColor = Nothing,
       todoConferences = [],
       todoImages = [],
       todoAlarms = []

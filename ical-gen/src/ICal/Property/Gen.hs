@@ -10,6 +10,7 @@ import Data.GenValidity
 import Data.GenValidity.CaseInsensitive ()
 import Data.GenValidity.Containers ()
 import Data.GenValidity.Text ()
+import qualified Data.Set as S
 import qualified Data.Text as T
 import GHC.Stack
 import ICal.ContentLine
@@ -85,6 +86,10 @@ instance GenValid Description
 instance GenValid Name
 
 instance GenValid RefreshInterval
+
+instance GenValid Color where
+  genValid = elements (map Color (S.toList cssColorNames))
+  shrinkValid _ = []
 
 instance GenValid Conference where
   genValid = genValidStructurallyWithoutExtraChecking

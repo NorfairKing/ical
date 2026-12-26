@@ -37,4 +37,3 @@ rfc7986 9: IANA registrations.
 rfc7986 10: References.
 rfc7986 Acknowledgments: Acknowledgments.
 
-later rfc7986 5.9: The COLOR property is not implemented yet.

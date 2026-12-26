@@ -329,9 +329,9 @@ data Event = Event
     --              ;
     --              )
     -- @
-    --
-    -- COLOR is not implemented yet.
 
+    -- | This property is one of the new properties specified in RFC 7986.
+    eventColor :: !(Maybe Color),
     -- | This property is one of the new properties specified in RFC 7986.
     eventConferences :: ![Conference],
     -- | This property is one of the new properties specified in RFC 7986.
@@ -407,6 +407,7 @@ vEventP Component {..} = do
   eventRelatedTos <- setOfPropertiesP componentProperties
   eventResources <- setOfPropertiesP componentProperties
   eventRecurrenceDateTimes <- setOfPropertiesP componentProperties
+  eventColor <- optionalPropertyP componentProperties
   eventConferences <- listOfPropertiesP componentProperties
   eventImages <- listOfPropertiesP componentProperties
   eventAlarms <- subComponentsP componentSubcomponents
@@ -451,6 +452,7 @@ vEventB Event {..} =
             setOfPropertiesB eventRelatedTos,
             setOfPropertiesB eventResources,
             setOfPropertiesB eventRecurrenceDateTimes,
+            optionalPropertyB eventColor,
             listOfPropertiesB eventConferences,
             listOfPropertiesB eventImages
           ],
@@ -491,6 +493,7 @@ makeEvent uid dateTimeStamp =
       eventRelatedTos = S.empty,
       eventResources = S.empty,
       eventRecurrenceDateTimes = S.empty,
+      eventColor = Nothing,
       eventConferences = [],
       eventImages = [],
       eventAlarms = []

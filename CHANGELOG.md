@@ -21,6 +21,10 @@
 * The `CONFERENCE` property of RFC 7986 is supported on `VEVENT` and `VTODO`, as
   `eventConferences` and `todoConferences`.
 
+* The `COLOR` property of RFC 7986 is supported on `VCALENDAR`, `VEVENT`,
+  `VTODO` and `VJOURNAL`. Its value must be a CSS3 color name, in any case,
+  and is stored in lower case.
+
 * Every constructor and record field is named after its type, so a name says
   which type it belongs to. For example, `TypeDate` is now `ValueDataTypeDate`,
   `Daily` is `FrequencyDaily`, `January` is `MonthJanuary`, `QuotedParam` is

@@ -61,6 +61,7 @@ instance GenValid Calendar where
     calendarURL <- genValid
     calendarRefreshInterval <- genValid
     calendarSource <- genValid
+    calendarColor <- genValid
     calendarNames <- genValid
     calendarDescriptions <- genValid
     calendarCategories <- genValid
@@ -146,6 +147,7 @@ instance GenValid Event where
     eventRelatedTos <- genValid
     eventResources <- genValid
     eventRecurrenceDateTimes <- genValid
+    eventColor <- genValid
     eventConferences <- genValid
     eventImages <- genValid
     eventAlarms <- genValid
@@ -191,6 +193,7 @@ instance GenValid Todo where
     todoRelatedTos <- genValid
     todoResources <- genValid
     todoRecurrenceDateTimes <- genValid
+    todoColor <- genValid
     todoConferences <- genValid
     todoImages <- genValid
     todoAlarms <- genValid
@@ -227,6 +230,7 @@ instance GenValid Journal where
     journalRelatedTos <- genValid
     journalRecurrenceDateTimes <- genValid
     journalRequestStatusses <- genValid
+    journalColor <- genValid
     journalImages <- genValid
 
     pure Journal {..}

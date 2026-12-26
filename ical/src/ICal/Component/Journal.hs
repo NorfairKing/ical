@@ -211,8 +211,7 @@ data Journal = Journal
     --              ;
     --              )
     -- @
-    --
-    -- COLOR and CONFERENCE are not implemented yet.
+    journalColor :: !(Maybe Color),
     journalImages :: ![Image]
   }
   deriving (Show, Eq, Ord, Generic)
@@ -262,6 +261,7 @@ vJournalP Component {..} = do
   journalRequestStatusses <- setOfPropertiesP componentProperties
   journalRelatedTos <- setOfPropertiesP componentProperties
   journalRecurrenceDateTimes <- setOfPropertiesP componentProperties
+  journalColor <- optionalPropertyP componentProperties
   journalImages <- listOfPropertiesP componentProperties
 
   pure Journal {..}
@@ -295,6 +295,7 @@ vJournalB Journal {..} =
             setOfPropertiesB journalRequestStatusses,
             setOfPropertiesB journalRelatedTos,
             setOfPropertiesB journalRecurrenceDateTimes,
+            optionalPropertyB journalColor,
             listOfPropertiesB journalImages
           ],
       componentSubcomponents = mempty
@@ -326,5 +327,6 @@ makeJournal uid dateTimeStamp =
       journalRequestStatusses = S.empty,
       journalRelatedTos = S.empty,
       journalRecurrenceDateTimes = S.empty,
+      journalColor = Nothing,
       journalImages = []
     }

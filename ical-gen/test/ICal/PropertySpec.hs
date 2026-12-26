@@ -1683,3 +1683,35 @@ spec = do
           { conferenceFeatures = [FeatureAudio, FeatureVideo]
           }
       )
+
+  describe "Color" $ do
+    genValidSpec @Color
+    propertySpec @Color
+
+    it "is invalid for a name that is not a CSS3 color name" $
+      shouldBeInvalid (Color "#ff0000")
+
+    it "is invalid for a name that is not in lower case" $
+      shouldBeInvalid (Color "Turquoise")
+
+    -- [RFC 7986 section 5.9](https://datatracker.ietf.org/doc/html/rfc7986#section-5.9)
+    --
+    -- @
+    -- Example:  The following is an example of this property:
+    --
+    -- COLOR:turquoise
+    -- @
+    propertyExampleSpec "COLOR:turquoise" (Color "turquoise")
+
+    -- [RFC 7986 section 5.9](https://datatracker.ietf.org/doc/html/rfc7986#section-5.9)
+    --
+    -- @
+    --    The
+    --    value is a case-insensitive color name taken from the CSS3 set of
+    --    names, defined in Section 4.3 of [W3C.REC-css3-color-20110607].
+    -- @
+    propertyParseExampleSpec "COLOR:TurQuoise" (Color "turquoise")
+
+    it "refuses a color that is not a CSS3 color name" $
+      runConformStrict (propertyContentLineP "COLOR:#FF0000")
+        `shouldBe` (Left (Left (PropertyParseErrorUnknownColor "#FF0000")) :: Either (Either PropertyParseError (Notes PropertyFixableError Void)) Color)
