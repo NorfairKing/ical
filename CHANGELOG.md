@@ -37,7 +37,9 @@
 * `VALARM` subcomponents of a `VTODO` and `IMAGE` properties of a `VTODO` or
   `VJOURNAL` are kept.
 
-* An `UnfoldedLine` with a line break in it is invalid.
+* An `UnfoldedLine` with a line break in it is invalid. Parsing reads an LF that is not
+  part of a CRLF as a line break, and removes a CR that is not part of one,
+  both as fixable errors.
 
 ## ical-recurrence 0.4.0.0
 

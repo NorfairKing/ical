@@ -8,11 +8,14 @@ import Conformance
 import Conformance.TestUtils
 import Control.Monad
 import qualified Data.ByteString as SB
+import Data.GenValidity.Text (genTextBy)
 import qualified Data.Text as T
 import qualified Data.Text.Encoding as TE
+import Data.Void (Void)
 import ICal.UnfoldedLine
 import ICal.UnfoldedLine.Gen ()
 import Path
+import Test.QuickCheck (elements, forAll)
 import Test.Syd
 import Test.Syd.Validity
 
@@ -25,6 +28,23 @@ spec = do
     it "is invalid with a carriage return in it" $
       shouldBeInvalid (UnfoldedLine "a\rb")
   describe "parseUnfoldedLines" $ do
+    it "produces only valid lines when parsing leniently" $
+      forAll (genTextBy (elements "A \r\n")) $ \t ->
+        case runConformLenient (parseUnfoldedLines t) of
+          Left _ -> pure ()
+          Right (unfoldedLines, _) -> shouldBeValid unfoldedLines
+    it "refuses a lone line feed in a document with CRLF line breaks when parsing strictly" $
+      runConformStrict (parseUnfoldedLines "A\r\nB\nC\r\n")
+        `shouldBe` (Left (Right (Notes [UnfoldingFixableErrorLoneLineFeed] [])) :: Either (Either UnfoldingError (Notes UnfoldingFixableError Void)) [UnfoldedLine])
+    it "reads a lone line feed in a document with CRLF line breaks as a line break when parsing leniently" $
+      (fst <$> runConformLenient (parseUnfoldedLines "A\r\nB\nC\r\n"))
+        `shouldBe` (Right ["A", "B", "C"] :: Either UnfoldingError [UnfoldedLine])
+    it "refuses a lone carriage return when parsing strictly" $
+      runConformStrict (parseUnfoldedLines "A\rB\r\n")
+        `shouldBe` (Left (Right (Notes [UnfoldingFixableErrorLoneCarriageReturnRemoved] [])) :: Either (Either UnfoldingError (Notes UnfoldingFixableError Void)) [UnfoldedLine])
+    it "removes a lone carriage return when parsing leniently" $
+      (fst <$> runConformLenient (parseUnfoldedLines "A\rB\r\n"))
+        `shouldBe` (Right ["AB"] :: Either UnfoldingError [UnfoldedLine])
     it "parses empty text as no lines" $
       shouldConformStrict (parseUnfoldedLines "") `shouldReturn` []
     it "parses an empty line as such" $

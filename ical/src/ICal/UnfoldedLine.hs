@@ -15,6 +15,7 @@ where
 
 import Conformance
 import Control.Exception
+import Control.Monad (when)
 import Data.Char (ord)
 import Data.List (unsnoc)
 import Data.String
@@ -92,12 +93,16 @@ instance Exception UnfoldingError where
 data UnfoldingFixableError
   = UnfoldingFixableErrorNoCRLFAtEnd
   | UnfoldingFixableErrorLFOnlyLineEndings
+  | UnfoldingFixableErrorLoneLineFeed
+  | UnfoldingFixableErrorLoneCarriageReturnRemoved
   deriving (Show, Eq)
 
 instance Exception UnfoldingFixableError where
   displayException = \case
     UnfoldingFixableErrorNoCRLFAtEnd -> "Document did not end in a crlf, but it ended in END:VCALENDAR so tried to parse it anyway."
     UnfoldingFixableErrorLFOnlyLineEndings -> "Document uses LF line endings instead of CRLF as required by the spec."
+    UnfoldingFixableErrorLoneLineFeed -> "Document uses LF line endings beside CRLF ones, so they were read as line breaks too."
+    UnfoldingFixableErrorLoneCarriageReturnRemoved -> "Document contains a CR that is not part of a CRLF line break, so it was removed."
 
 data UnfoldingWarning = UnfoldingWarningLineTooLong
   deriving (Show, Eq)
@@ -114,7 +119,7 @@ parseUnfoldedLines t
       -- Many producers use LF instead of CRLF as required by the spec.
       t' <-
         if "\r\n" `T.isInfixOf` t
-          then pure t
+          then normaliseLineBreaks t
           else do
             emitFixableError UnfoldingFixableErrorLFOnlyLineEndings
             pure $ T.intercalate "\r\n" $ T.splitOn "\n" $ T.filter (/= '\r') t
@@ -159,6 +164,17 @@ parseUnfoldedLines t
               emitFixableError UnfoldingFixableErrorNoCRLFAtEnd
               tryToParse (T.concat [t'', "\r\n"])
             else unfixableError UnfoldingErrorNoCRLFAtEnd
+
+-- | Read every LF that is not part of a CRLF as a line break, and remove every CR
+-- that is not part of one, so that no line holds a line break.
+normaliseLineBreaks :: Text -> Conform UnfoldingError UnfoldingFixableError Void Text
+normaliseLineBreaks t = do
+  let segments = T.splitOn "\r\n" t
+  when (any (T.any (== '\n')) segments) $
+    emitFixableError UnfoldingFixableErrorLoneLineFeed
+  when (any (T.any (== '\r')) segments) $
+    emitFixableError UnfoldingFixableErrorLoneCarriageReturnRemoved
+  pure $ T.intercalate "\r\n" $ concatMap (T.splitOn "\n" . T.filter (/= '\r')) segments
 
 renderUnfoldedLines :: [UnfoldedLine] -> Text
 renderUnfoldedLines = LT.toStrict . LTB.toLazyText . unfoldedLinesB
