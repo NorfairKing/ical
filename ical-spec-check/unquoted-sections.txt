@@ -2,6 +2,11 @@
 #
 #   <rfc> <section>: <reason>
 #
+# Prefix a line with "later" for a section about something that is not
+# implemented yet.
+# The checker lists those sections on every run, and asks to remove the line
+# once the section is quoted completely.
+#
 # A section includes its subsections.
 # The checker skips the front matter, "Status of This Memo", the copyright
 # notice, the table of contents and the authors' addresses by itself.
@@ -30,3 +35,13 @@ rfc7986 8: Privacy considerations for applications, not for a data format librar
 rfc7986 9: IANA registrations.
 rfc7986 10: References.
 rfc7986 Acknowledgments: Acknowledgments.
+
+later rfc7986 5.1: The NAME property is not implemented yet.
+later rfc7986 5.6: CATEGORIES on VCALENDAR is not implemented yet.
+later rfc7986 5.7: The REFRESH-INTERVAL property is not implemented yet.
+later rfc7986 5.8: The SOURCE property is not implemented yet.
+later rfc7986 5.9: The COLOR property is not implemented yet.
+later rfc7986 5.11: The CONFERENCE property is not implemented yet.
+later rfc7986 6.2: The EMAIL parameter is not implemented yet.
+later rfc7986 6.3: The FEATURE parameter is not implemented yet.
+later rfc7986 6.4: The LABEL parameter is not implemented yet.
