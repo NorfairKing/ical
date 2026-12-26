@@ -88,11 +88,15 @@ instance Exception PropertyParseError where
 
 data PropertyFixableError
   = PropertyFixableErrorPropertyType !PropertyTypeFixableError
+  | -- | A priority outside of its range, which is clamped to the nearest bound
+    PropertyFixableErrorPriorityClamped !Int32 !Priority
   deriving (Show, Eq, Ord)
 
 instance Exception PropertyFixableError where
   displayException = \case
     PropertyFixableErrorPropertyType ptfe -> displayException ptfe
+    PropertyFixableErrorPriorityClamped i p ->
+      unwords ["The priority", show @Int32 i, "is outside of the range 0 to 9, so it was clamped to", show @Word8 (unPriority p)]
 
 -- | Calendar Properties
 --
@@ -1404,13 +1408,23 @@ instance IsProperty PercentComplete where
 newtype Priority = Priority {unPriority :: Word8}
   deriving (Show, Eq, Ord, Generic)
 
-instance Validity Priority
+instance Validity Priority where
+  validate p@(Priority i) =
+    mconcat
+      [ genericValidate p,
+        declare "the priority is between 0 and 9" $ i <= 9
+      ]
 
 instance NFData Priority
 
 instance IsProperty Priority where
   propertyName Proxy = "PRIORITY"
-  propertyP = narrowIntegerPropertyP (propertyName (Proxy :: Proxy Priority)) Priority
+  propertyP = viaPropertyTypeP $ \i -> case toIntegralSized (i :: Int32) of
+    Just w | w <= 9 -> pure (Priority w)
+    _ -> do
+      let clamped = Priority (if i < 0 then 0 else 9)
+      emitFixableError $ PropertyFixableErrorPriorityClamped i clamped
+      pure clamped
   propertyB = propertyTypeB . (fromIntegral :: Word8 -> Int32) . unPriority
 
 -- [section 3.8.1.9](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.9)
@@ -4472,7 +4486,13 @@ instance IsProperty LastModified where
 --
 --     SEQUENCE:2
 -- @
-newtype SequenceNumber = SequenceNumber {unSequenceNumber :: Word16}
+-- [section 3.3.8](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.8)
+--
+-- @
+-- The valid range
+-- for "integer" is -2147483648 to 2147483647.
+-- @
+newtype SequenceNumber = SequenceNumber {unSequenceNumber :: Int32}
   deriving (Show, Eq, Ord, Generic)
 
 instance Validity SequenceNumber
@@ -4481,8 +4501,8 @@ instance NFData SequenceNumber
 
 instance IsProperty SequenceNumber where
   propertyName Proxy = "SEQUENCE"
-  propertyP = narrowIntegerPropertyP (propertyName (Proxy :: Proxy SequenceNumber)) SequenceNumber
-  propertyB = propertyTypeB . (fromIntegral :: Word16 -> Int32) . unSequenceNumber
+  propertyP = wrapPropertyTypeP SequenceNumber
+  propertyB = propertyTypeB . unSequenceNumber
 
 -- [section 3.8.7.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.7.4)
 --

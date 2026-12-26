@@ -102,8 +102,7 @@ instance GenValid PercentComplete where
   genValid = PercentComplete <$> choose (0, 100)
 
 instance GenValid Priority where
-  genValid = genValidStructurallyWithoutExtraChecking
-  shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
+  genValid = Priority <$> choose (0, 9)
 
 instance GenValid Resources where
   genValid = do

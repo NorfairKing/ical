@@ -542,9 +542,17 @@ spec = do
     propertyExampleSpec "PRIORITY:2" (Priority 2)
     propertyExampleSpec "PRIORITY:0" (Priority 0)
 
-    it "refuses a priority that does not fit in the representation" $
-      runConformStrict (propertyContentLineP "PRIORITY:300")
-        `shouldBe` (Left (Left (PropertyParseErrorIntegerOutOfRange "PRIORITY" 300)) :: Either (Either PropertyParseError (Notes PropertyFixableError Void)) Priority)
+    it "is invalid above 9" $
+      shouldBeInvalid (Priority 10)
+    it "refuses a priority above 9 when parsing strictly" $
+      runConformStrict (propertyContentLineP "PRIORITY:15")
+        `shouldBe` (Left (Right (Notes [PropertyFixableErrorPriorityClamped 15 (Priority 9)] [])) :: Either (Either PropertyParseError (Notes PropertyFixableError Void)) Priority)
+    it "clamps a priority above 9 to 9 when parsing leniently" $
+      (fst <$> runConformLenient (propertyContentLineP "PRIORITY:300"))
+        `shouldBe` (Right (Priority 9) :: Either PropertyParseError Priority)
+    it "clamps a negative priority to 0 when parsing leniently" $
+      (fst <$> runConformLenient (propertyContentLineP "PRIORITY:-1"))
+        `shouldBe` (Right (Priority 0) :: Either PropertyParseError Priority)
 
   describe "DateTimeEnd" $ do
     genValidSpec @DateTimeEnd
@@ -1408,9 +1416,8 @@ spec = do
     propertyExampleSpec "SEQUENCE:0" (SequenceNumber 0)
     propertyExampleSpec "SEQUENCE:2" (SequenceNumber 2)
 
-    it "refuses a sequence number that does not fit in the representation" $
-      runConformStrict (propertyContentLineP "SEQUENCE:70000")
-        `shouldBe` (Left (Left (PropertyParseErrorIntegerOutOfRange "SEQUENCE" 70000)) :: Either (Either PropertyParseError (Notes PropertyFixableError Void)) SequenceNumber)
+    propertyExampleSpec "SEQUENCE:70000" (SequenceNumber 70000)
+    propertyExampleSpec "SEQUENCE:2147483647" (SequenceNumber 2147483647)
 
   describe "RequestStatus" $ do
     genValidSpec @RequestStatus

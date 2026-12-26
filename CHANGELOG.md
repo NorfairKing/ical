@@ -22,9 +22,15 @@
     given to `parseVCalendar`, are omitted. Strict parsing used to drop them
     silently.
 
-* `PERCENT-COMPLETE`, `PRIORITY` and `SEQUENCE` values that do not fit their
-  representation are refused with `PropertyParseErrorIntegerOutOfRange`.
-  `PERCENT-COMPLETE:300` used to read as 44.
+* A `PERCENT-COMPLETE` that does not fit its representation is refused with
+  `PropertyParseErrorIntegerOutOfRange`. `PERCENT-COMPLETE:300` used to read
+  as 44.
+
+* `SequenceNumber` holds an `Int32`, the whole range of INTEGER, instead of a
+  `Word16`. `SEQUENCE:70000` used to read as 4464.
+
+* A `PRIORITY` outside of 0 to 9 is invalid, and parsing it is a fixable error
+  that clamps it to the nearest bound. `PRIORITY:300` used to read as 44.
 
 * Content lines are folded by octets instead of characters.
 
