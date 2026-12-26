@@ -198,8 +198,7 @@ loadSpecs specDir = do
       contents <- readTextFile file
       pure (rfc, parseRfc rfc contents)
   errataDir <- (specDir </>) <$> parseRelDir "errata"
-  hasErrata <- doesDirExist errataDir
-  errataFiles <- if hasErrata then snd <$> listDirRecur errataDir else pure []
+  errataFiles <- maybe [] snd <$> forgivingAbsence (listDirRecur errataDir)
   errata <- forM (filter ((== Just ".html") . fileExtension) errataFiles) $ \file -> do
     let rfc = RfcName (T.dropWhileEnd (== '/') (T.pack (fromRelDir (dirname (parent file)))))
     base <- T.pack . fromRelFile . fst <$> splitExtension (filename file)
