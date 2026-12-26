@@ -1410,3 +1410,124 @@ instance IsParameter Email where
   parameterName Proxy = "EMAIL"
   parameterP = pure . Email
   parameterB = unEmail
+
+-- | Feature
+--
+-- [section 6.3 of RFC 7986](https://datatracker.ietf.org/doc/html/rfc7986#section-6.3)
+--
+-- @
+-- Parameter Name:  FEATURE
+--
+-- Purpose:  To specify a feature or features of a conference or
+--    broadcast system.
+--
+-- Format Definition:  This property parameter is defined by the
+--    following notation:
+--
+-- featureparam = "FEATURE" "=" featuretext *("," featuretext)
+-- featuretext  =  ("AUDIO" /     ; Audio capability
+--                  "CHAT" /      ; Chat or instant messaging
+--                  "FEED" /      ; Blog or Atom feed
+--                  "MODERATOR" / ; Moderator dial-in code
+--                  "PHONE" /     ; Phone conference
+--                  "SCREEN" /    ; Screen sharing
+--                  "VIDEO" /     ; Video capability
+--                  x-name /      ; Experimental type
+--                  iana-token)   ; Other IANA-registered type
+--
+-- Description:  This property parameter MAY be specified on the
+--    "CONFERENCE" property.  Multiple values can be specified.  The
+--    "MODERATOR" value is used to indicate that the property value is
+--    specific to the owner/initiator of the conference and contains a
+--    URI that "activates" the system (e.g., a "moderator" access code
+--    for a phone conference system that is different from the "regular"
+--    access code).
+--
+-- Example:
+--
+-- CONFERENCE;VALUE=URI;FEATURE=AUDIO:rtsp://audio.example.com/
+--  event
+-- CONFERENCE;VALUE=URI;FEATURE=AUDIO,VIDEO:https://video-chat.exam
+--  ple.com/;group-id=1234
+-- @
+data Feature
+  = FeatureAudio
+  | FeatureChat
+  | FeatureFeed
+  | FeatureModerator
+  | FeaturePhone
+  | FeatureScreen
+  | FeatureVideo
+  | FeatureOther !ParamValue
+  deriving stock (Show, Eq, Ord, Generic)
+
+instance Validity Feature
+
+instance NFData Feature
+
+instance IsParameter Feature where
+  parameterName Proxy = "FEATURE"
+  parameterP =
+    pure . \case
+      "AUDIO" -> FeatureAudio
+      "CHAT" -> FeatureChat
+      "FEED" -> FeatureFeed
+      "MODERATOR" -> FeatureModerator
+      "PHONE" -> FeaturePhone
+      "SCREEN" -> FeatureScreen
+      "VIDEO" -> FeatureVideo
+      pv -> FeatureOther pv
+  parameterB = \case
+    FeatureAudio -> "AUDIO"
+    FeatureChat -> "CHAT"
+    FeatureFeed -> "FEED"
+    FeatureModerator -> "MODERATOR"
+    FeaturePhone -> "PHONE"
+    FeatureScreen -> "SCREEN"
+    FeatureVideo -> "VIDEO"
+    FeatureOther pv -> pv
+
+-- | Label
+--
+-- [section 6.4 of RFC 7986](https://datatracker.ietf.org/doc/html/rfc7986#section-6.4)
+--
+-- @
+-- Parameter Name:  LABEL
+--
+-- Purpose:  To provide a human-readable label.
+--
+-- Format Definition:  This property parameter is defined by the
+--    following notation:
+--
+-- labelparam = "LABEL" "=" param-value
+--
+-- Description:  This property parameter MAY be specified on the
+--    "CONFERENCE" property.  It is anticipated that other extensions to
+--    iCalendar will reuse this property parameter on new properties
+--    that they define.  As a result, clients MUST expect to find this
+--    property parameter present on many different properties.  It
+--    provides a human-readable label that can be presented to calendar
+--    users to allow them to discriminate between properties that might
+--    be similar or provide additional information for properties that
+--    are not self-describing.  The "LANGUAGE" property parameter can be
+--    used to specify the language of the text in the parameter value
+--    (as per Section 3.2.10 of [RFC5545]).
+--
+-- Example:
+--
+-- CONFERENCE;VALUE=URI;FEATURE=VIDEO;
+--  LABEL="Web video chat, access code=76543";
+--  :https://video-chat.example.com/;group-id=1234
+-- @
+newtype Label = Label {unLabel :: ParamValue}
+  deriving stock (Show, Eq, Ord, Generic)
+  deriving newtype (IsString)
+
+instance Validity Label
+
+instance NFData Label
+
+instance IsParameter Label where
+  parameterName Proxy = "LABEL"
+  parameterP = pure . Label
+  parameterB = unLabel

@@ -43,5 +43,3 @@ later rfc7986 5.7: The REFRESH-INTERVAL property is not implemented yet.
 later rfc7986 5.8: The SOURCE property is not implemented yet.
 later rfc7986 5.9: The COLOR property is not implemented yet.
 later rfc7986 5.11: The CONFERENCE property is not implemented yet.
-later rfc7986 6.3: The FEATURE parameter is not implemented yet.
-later rfc7986 6.4: The LABEL parameter is not implemented yet.

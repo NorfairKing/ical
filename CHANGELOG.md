@@ -5,6 +5,9 @@
 * The `EMAIL` parameter of RFC 7986 is supported on `ATTENDEE` and `ORGANIZER`,
   as `attendeeEmail` and `organizerEmail`.
 
+* The `FEATURE` and `LABEL` parameters of RFC 7986 are supported, as `Feature`
+  and `Label`.
+
 * Every constructor and record field is named after its type, so a name says
   which type it belongs to. For example, `TypeDate` is now `ValueDataTypeDate`,
   `Daily` is `FrequencyDaily`, `January` is `MonthJanuary`, `QuotedParam` is

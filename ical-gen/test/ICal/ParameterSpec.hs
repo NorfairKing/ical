@@ -457,3 +457,33 @@ spec = do
     --  n-1234@example.com
     -- @
     parameterExampleSpec "cyrus@example.com" (Email "cyrus@example.com")
+
+  describe "Feature" $ do
+    genValidSpec @Feature
+    parameterSpec @Feature
+
+    -- [RFC 7986 section 6.3](https://datatracker.ietf.org/doc/html/rfc7986#section-6.3)
+    --
+    -- @
+    -- CONFERENCE;VALUE=URI;FEATURE=AUDIO:rtsp://audio.example.com/
+    --  event
+    -- CONFERENCE;VALUE=URI;FEATURE=AUDIO,VIDEO:https://video-chat.exam
+    --  ple.com/;group-id=1234
+    -- @
+    parameterExampleSpec "AUDIO" FeatureAudio
+    parameterExampleSpec "VIDEO" FeatureVideo
+
+  describe "Label" $ do
+    genValidSpec @Label
+    parameterSpec @Label
+
+    -- [RFC 7986 section 6.4](https://datatracker.ietf.org/doc/html/rfc7986#section-6.4)
+    --
+    -- @
+    -- CONFERENCE;VALUE=URI;FEATURE=VIDEO;
+    --  LABEL="Web video chat, access code=76543";
+    --  :https://video-chat.example.com/;group-id=1234
+    -- @
+    parameterExampleSpec
+      (ParamValueQuoted "Web video chat, access code=76543")
+      (Label (ParamValueQuoted "Web video chat, access code=76543"))
