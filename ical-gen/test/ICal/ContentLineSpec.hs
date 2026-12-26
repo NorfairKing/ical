@@ -179,6 +179,40 @@ spec = do
                       }
                 },
               "RRULE:FREQ=YEARLY;INTERVAL=2;BYMONTH=1;BYDAY=SU;BYHOUR=8,9;BYMINUTE=30"
+            ),
+            -- [RFC 6868 section 3.2](https://datatracker.ietf.org/doc/html/rfc6868#section-3.2)
+            --
+            -- @
+            -- The following example is a "GEO" property with an "X-ADDRESS"
+            -- parameter whose value includes several line feed characters.  The
+            -- parameter value is also quoted, since it contains a comma, which
+            -- triggers quoting as required by vCard.
+            --
+            -- GEO;X-ADDRESS="Pittsburgh Pirates^n115 Federal St^nPitt
+            --  sburgh, PA 15212":geo:40.446816,-80.00566
+            --
+            -- The unescaped parameter value (where each line is terminated by a
+            -- line break character sequence) is
+            --
+            -- Pittsburgh Pirates
+            -- 115 Federal St
+            -- Pittsburgh, PA 15212
+            -- @
+            --
+            -- This example is for vCard, and iCalendar parameters have the same
+            -- escaping.
+            ( ContentLine
+                { contentLineName = "GEO",
+                  contentLineValue =
+                    ContentLineValue
+                      { contentLineValueParams =
+                          M.fromList
+                            [ ("X-ADDRESS", [QuotedParam "Pittsburgh Pirates\n115 Federal St\nPittsburgh, PA 15212"])
+                            ],
+                        contentLineValueRaw = "geo:40.446816,-80.00566"
+                      }
+                },
+              "GEO;X-ADDRESS=\"Pittsburgh Pirates^n115 Federal St^nPittsburgh, PA 15212\":geo:40.446816,-80.00566"
             )
           ]
     forM_ examples $ \(contentLine, rendered) -> do

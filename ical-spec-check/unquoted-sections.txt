@@ -26,6 +26,7 @@ rfc6868 2: Requirements language conventions.
 rfc6868 4: Security considerations for applications, not for a data format library.
 rfc6868 5: Acknowledgments.
 rfc6868 6: References.
+rfc6868 A: Explains why the escape character was chosen, nothing to implement.
 
 rfc7986 Abstract: Summarises the RFC.
 rfc7986 1: Introduction, nothing to implement.

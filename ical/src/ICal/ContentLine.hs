@@ -526,7 +526,10 @@ paramValueB = \case
   -- From [RFC 6868 Section 3](https://datatracker.ietf.org/doc/html/rfc6868#section-3)
   --
   -- @
-  -- The
+  -- This specification defines the ^ character (U+005E -- Circumflex
+  -- Accent) as an escape character in parameter values whose value type
+  -- is defined using the "param-value" syntax element (Section 3.1 of
+  -- iCalendar [RFC5545] and Section 3.3 of vCard [RFC6350]).  The
   -- \^-escaping mechanism can be used when the value is either unquoted or
   -- quoted (i.e., whether or not the value is surrounded by double-
   -- quotes).
@@ -553,6 +556,18 @@ paramValueB = \case
 --
 -- o  the " character (U+0022) is encoded into ^' (U+005E, U+0027)
 -- @
+--
+-- @
+-- When converting between iCalendar and vCard text-based data formats
+-- and alternative data-format representations such as XML (as described
+-- in [RFC6321] and [RFC6351], respectively), implementations MUST
+-- ensure that parameter value escape sequences are generated correctly
+-- in the text-based format and are decoded when the parameter values
+-- appear in the alternate data formats.
+-- @
+--
+-- This library has no alternative data formats, so it only escapes when
+-- rendering the text-based format.
 escapeParamValue :: Text -> Text
 escapeParamValue = T.concatMap go
   where
