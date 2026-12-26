@@ -1351,8 +1351,9 @@ parseResolved t = case T.splitOn "\n" t of
   _ -> Nothing
   where
     goM :: Text -> Maybe (Maybe Timestamp)
-    goM "" = pure Nothing
-    goM s = Just <$> go (T.unpack s)
+    goM = \case
+      "" -> pure Nothing
+      s -> Just <$> go (T.unpack s)
     go :: String -> Maybe Timestamp
     go s =
       (TimestampLocalTime <$> parseTimeM False defaultTimeLocale localTimeFormat s)

@@ -92,7 +92,7 @@ instance IsPropertyType UTCOffset where
 parseUTCOffset :: Text -> Maybe UTCOffset
 parseUTCOffset =
   ( \str ->
-      let goOn r = case r of
+      let goOn = \case
             [h1, h2, m1, m2] -> do
               h <- readMaybe [h1, h2]
               m <- readMaybe [m1, m2]

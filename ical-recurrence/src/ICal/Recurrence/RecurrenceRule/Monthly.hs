@@ -1,3 +1,5 @@
+{-# LANGUAGE LambdaCase #-}
+
 module ICal.Recurrence.RecurrenceRule.Monthly
   ( monthlyDateTimeRecurrence,
   )
@@ -83,5 +85,6 @@ monthlyMonthRecurrence d_ limit (Interval interval) = do
         iterate nextMonth (year_, month_)
   where
     nextMonth :: (Integer, Int) -> (Integer, Int)
-    nextMonth (y, 12) = (y + 1, 1)
-    nextMonth (y, m) = (y, m + 1)
+    nextMonth = \case
+      (y, 12) -> (y + 1, 1)
+      (y, m) -> (y, m + 1)

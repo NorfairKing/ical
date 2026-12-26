@@ -325,5 +325,6 @@ count = foldl' go M.empty
     go :: Map a Word -> a -> Map a Word
     go m a = M.alter go2 a m
     go2 :: Maybe Word -> Maybe Word
-    go2 Nothing = Just 1
-    go2 (Just i) = Just $ i + 1
+    go2 = \case
+      Nothing -> Just 1
+      Just i -> Just $ i + 1

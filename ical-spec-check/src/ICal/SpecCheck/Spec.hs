@@ -397,7 +397,7 @@ locateErratum rfcs haystack erratum =
   case erratumSegments (erratumSays erratum) of
     [] -> Nothing
     (firstSegment : otherSegments) ->
-      let startsInSection path = case path of
+      let startsInSection = \case
             (i : _) -> maybe False (sectionWithin (erratumSection erratum)) (haystackWordSection rfcs haystack i)
             [] -> False
           (preferred, others) = partition startsInSection (exactPaths firstSegment haystack)
