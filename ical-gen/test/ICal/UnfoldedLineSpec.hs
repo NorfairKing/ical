@@ -7,6 +7,7 @@ import Conformance
 import Conformance.TestUtils
 import Control.Monad
 import qualified Data.ByteString as SB
+import qualified Data.Text as T
 import qualified Data.Text.Encoding as TE
 import ICal.UnfoldedLine
 import ICal.UnfoldedLine.Gen ()
@@ -49,6 +50,16 @@ spec = do
       renderUnfoldedLines [] `shouldBe` ""
     it "renders an empty line as such" $
       renderUnfoldedLines [""] `shouldBe` "\r\n"
+    -- [section 3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1)
+    --
+    -- @
+    -- Lines of text SHOULD NOT be longer than 75 octets, excluding the line
+    -- break.
+    -- @
+    it "renders no line longer than 75 octets" $
+      forAllValid $ \unfoldedLine ->
+        let physicalLines = T.splitOn "\r\n" (renderUnfoldedLines [unfoldedLine])
+         in filter ((> 75) . SB.length . TE.encodeUtf8) physicalLines `shouldBe` []
     it "produces the same folded line as before" $
       pureGoldenTextFile
         "test_resources/unfolded-lines.txt"

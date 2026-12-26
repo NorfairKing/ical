@@ -15,6 +15,7 @@ where
 
 import Conformance
 import Control.Exception
+import Data.Char (ord)
 import Data.String
 import Data.Text (Text)
 import qualified Data.Text as T
@@ -170,7 +171,22 @@ unfoldedLineB = go . unUnfoldedLine
     -- SPACE or HTAB).
     -- @
     go t =
-      if T.length t < maxLineLen
-        then LTB.fromText t <> LTB.fromString "\r\n"
-        else LTB.fromText (T.take maxLineLen t) <> LTB.fromString "\r\n " <> go (T.drop maxLineLen t)
-    maxLineLen = 73
+      let (firstPart, rest) = splitAtOctets maxLineOctets t
+       in if T.null rest
+            then LTB.fromText firstPart <> LTB.fromString "\r\n"
+            else LTB.fromText firstPart <> LTB.fromString "\r\n " <> go rest
+    maxLineOctets = 73
+
+-- | Split a text after as many characters as fit in a number of octets of
+-- UTF-8, but after at least one character, so that folding a text always
+-- makes progress.
+splitAtOctets :: Int -> Text -> (Text, Text)
+splitAtOctets budget t =
+  let utf8Length :: Char -> Int
+      utf8Length c
+        | ord c < 0x80 = 1
+        | ord c < 0x800 = 2
+        | ord c < 0x10000 = 3
+        | otherwise = 4
+      fitting = length (takeWhile (<= budget) (scanl1 (+) (map utf8Length (T.unpack t))))
+   in T.splitAt (max 1 fitting) t
