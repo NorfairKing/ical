@@ -234,7 +234,7 @@ instance Validity FreeBusy
 instance NFData FreeBusy
 
 instance IsComponent FreeBusy where
-  componentName Proxy = "VFREEBUSY"
+  componentName Proxy = ComponentName "VFREEBUSY"
   componentP = vFreeBusyP
   componentB = vFreeBusyB
 

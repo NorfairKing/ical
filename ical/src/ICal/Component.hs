@@ -246,7 +246,7 @@ instance Validity Calendar
 instance NFData Calendar
 
 instance IsComponent Calendar where
-  componentName Proxy = "VCALENDAR"
+  componentName Proxy = ComponentName "VCALENDAR"
   componentP Component {..} = do
     -- TODO implement a warning for this SHOULD:
     -- [section 3.7](https://datatracker.ietf.org/doc/html/rfc5545#section-3.7)

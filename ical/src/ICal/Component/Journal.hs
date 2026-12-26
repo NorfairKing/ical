@@ -227,7 +227,7 @@ instance Validity Journal where
 instance NFData Journal
 
 instance IsComponent Journal where
-  componentName Proxy = "VJOURNAL"
+  componentName Proxy = ComponentName "VJOURNAL"
   componentP = vJournalP
   componentB = vJournalB
 

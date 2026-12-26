@@ -36,6 +36,8 @@ import Test.QuickCheck
 import Test.Syd
 import Test.Syd.Validity
 
+instance GenValid ComponentName
+
 instance GenValid Component where
   shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
   genValid = sized $ \s -> do

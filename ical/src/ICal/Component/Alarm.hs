@@ -392,7 +392,7 @@ instance Validity Alarm where
 instance NFData Alarm
 
 instance IsComponent Alarm where
-  componentName Proxy = "VALARM"
+  componentName Proxy = ComponentName "VALARM"
   componentP = vAlarmP
   componentB = vAlarmB
 

@@ -16,6 +16,8 @@ import Test.Syd.Validity
 
 spec :: Spec
 spec = do
+  describe "ComponentName" $
+    genValidSpec @ComponentName
   describe "Component" $ do
     genValidSpec @Component
     it "roundtrips through content lines" $

@@ -503,7 +503,7 @@ instance Validity TimeZone where
 instance NFData TimeZone
 
 instance IsComponent TimeZone where
-  componentName Proxy = "VTIMEZONE"
+  componentName Proxy = ComponentName "VTIMEZONE"
   componentP = vTimeZoneP
   componentB = vTimeZoneB
 
@@ -568,7 +568,7 @@ instance Validity Standard
 instance NFData Standard
 
 instance IsComponent Standard where
-  componentName Proxy = "STANDARD"
+  componentName Proxy = ComponentName "STANDARD"
   componentP = fmap Standard . observanceP
   componentB = observanceB . unStandard
 
@@ -580,7 +580,7 @@ instance Validity Daylight
 instance NFData Daylight
 
 instance IsComponent Daylight where
-  componentName Proxy = "DAYLIGHT"
+  componentName Proxy = ComponentName "DAYLIGHT"
   componentP = fmap Daylight . observanceP
   componentB = observanceB . unDaylight
 

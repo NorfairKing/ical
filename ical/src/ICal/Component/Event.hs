@@ -357,7 +357,7 @@ instance Validity Event where
 instance NFData Event
 
 instance IsComponent Event where
-  componentName Proxy = "VEVENT"
+  componentName Proxy = ComponentName "VEVENT"
   componentP = vEventP
   componentB = vEventB
 

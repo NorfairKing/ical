@@ -12,7 +12,7 @@
 {-# OPTIONS_GHC -fno-warn-orphans #-}
 
 module ICal.Component.Class
-  ( ComponentName,
+  ( ComponentName (..),
     Component (..),
     IsComponent (..),
     CP,
@@ -89,7 +89,12 @@ import ICal.ContentLine
 import ICal.Property
 import ICal.PropertyType
 
-type ComponentName = Text
+newtype ComponentName = ComponentName {unComponentName :: Text}
+  deriving (Show, Eq, Ord, Generic)
+
+instance Validity ComponentName
+
+instance NFData ComponentName
 
 -- | A component with all of its properties, whether this library knows them
 -- or not.
@@ -192,10 +197,10 @@ renderGeneralComponents =
     )
     . M.toList
 
-renderGeneralComponent :: Text -> Component -> DList ContentLine
+renderGeneralComponent :: ComponentName -> Component -> DList ContentLine
 renderGeneralComponent name Component {..} =
   mconcat
-    [ DList.singleton $ propertyContentLineB (Begin name),
+    [ DList.singleton $ propertyContentLineB (Begin (unComponentName name)),
       DList.fromList $
         concatMap
           ( \(n, values) ->
@@ -203,7 +208,7 @@ renderGeneralComponent name Component {..} =
           )
           (M.toList componentProperties),
       renderGeneralComponents componentSubcomponents,
-      DList.singleton $ propertyContentLineB (End name)
+      DList.singleton $ propertyContentLineB (End (unComponentName name))
     ]
 
 parseGeneralComponents ::
@@ -235,7 +240,7 @@ parseGeneralComponent ::
     CalendarParseError
     CalendarParseFixableError
     CalendarParseWarning
-    (Text, Component)
+    (ComponentName, Component)
 parseGeneralComponent =
   -- TODO check that there were no other lines after this.
   fmap fst . parseGeneralComponentHelper
@@ -250,16 +255,16 @@ parseGeneralComponentHelper ::
 parseGeneralComponentHelper = \case
   [] -> unfixableError $ GeneralComponentError ComponentParseErrorMissingBegin
   (firstCL : restCLs) -> do
-    Begin name <-
+    Begin beginName <-
       conformMapAll
         PropertyParseError
         PropertyParseFixableError
         absurd
         $ propertyContentLineP firstCL
-    go name M.empty M.empty restCLs
+    go (ComponentName beginName) M.empty M.empty restCLs
   where
     go ::
-      Text ->
+      ComponentName ->
       Map ContentLineName (NonEmpty ContentLineValue) ->
       Map ComponentName (NonEmpty Component) ->
       [ContentLine] ->
@@ -280,7 +285,7 @@ parseGeneralComponentHelper = \case
                 absurd
                 $ propertyContentLineP
                   cl
-            if name' == name
+            if ComponentName name' == name
               then
                 pure
                   ( ( name,
@@ -291,7 +296,7 @@ parseGeneralComponentHelper = \case
                     ),
                     rest
                   )
-              else unfixableError $ GeneralComponentError $ ComponentParseErrorIncorrectEnd name name'
+              else unfixableError $ GeneralComponentError $ ComponentParseErrorIncorrectEnd name (ComponentName name')
           "BEGIN" -> do
             ((name', subComponent), leftovers) <- parseGeneralComponentHelper (cl : rest)
             go
@@ -307,7 +312,7 @@ parseGeneralComponentHelper = \case
               rest
 
 data CalendarParseError
-  = CalendarParseErrorComponentIncorrectName !Text !Text
+  = CalendarParseErrorComponentIncorrectName !ComponentName !ComponentName
   | CalendarParseErrorMissingRequiredProperty !ContentLineName
   | GeneralComponentError !ComponentParseError
   | AlarmParseError !AlarmParseError
@@ -320,9 +325,9 @@ instance Exception CalendarParseError where
     CalendarParseErrorComponentIncorrectName actual expected ->
       unwords
         [ "Tried to parse a component with name",
-          show expected,
+          show (unComponentName expected),
           "but found a component with name",
-          show actual,
+          show (unComponentName actual),
           "instead"
         ]
     CalendarParseErrorMissingRequiredProperty name ->
@@ -337,8 +342,8 @@ instance Exception CalendarParseError where
 
 data ComponentParseError
   = ComponentParseErrorMissingBegin
-  | ComponentParseErrorMissingEnd !Text
-  | ComponentParseErrorIncorrectEnd !Text !Text
+  | ComponentParseErrorMissingEnd !ComponentName
+  | ComponentParseErrorIncorrectEnd !ComponentName !ComponentName
   deriving (Show, Eq, Ord)
 
 instance Exception ComponentParseError where
@@ -347,12 +352,12 @@ instance Exception ComponentParseError where
     ComponentParseErrorMissingEnd n ->
       unwords
         [ "Missing END property for component with name",
-          show n
+          show (unComponentName n)
         ]
     ComponentParseErrorIncorrectEnd expected actual ->
       unwords
-        [ unwords ["Missing END property for component with name", show expected],
-          unwords ["found an END property for component with name", show actual, "instead."]
+        [ unwords ["Missing END property for component with name", show (unComponentName expected)],
+          unwords ["found an END property for component with name", show (unComponentName actual), "instead."]
         ]
 
 data AlarmParseError
@@ -457,7 +462,7 @@ type CP a =
 -- >>> forAllValid $ \component -> parse componentP "" (DList.toList (componentB component)) == Right component
 class IsComponent component where
   -- | Name for this component
-  componentName :: Proxy component -> Text
+  componentName :: Proxy component -> ComponentName
 
   -- | Parser for this component
   componentP :: Component -> CP component
@@ -468,7 +473,7 @@ class IsComponent component where
 namedComponentP ::
   forall component.
   (IsComponent component) =>
-  Text ->
+  ComponentName ->
   Component ->
   CP component
 namedComponentP actualName component =

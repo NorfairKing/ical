@@ -266,7 +266,7 @@ instance Validity Todo where
 instance NFData Todo
 
 instance IsComponent Todo where
-  componentName Proxy = "VTODO"
+  componentName Proxy = ComponentName "VTODO"
   componentP = vTodoP
   componentB = vTodoB
 
