@@ -124,8 +124,8 @@ data Journal = Journal
     --                ;
     --                dtstamp / uid /
     -- @
-    journalDateTimeStamp :: DateTimeStamp,
-    journalUID :: UID,
+    journalDateTimeStamp :: !DateTimeStamp,
+    journalUID :: !UID,
     -- [section 3.6.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.3)
     --
     -- @

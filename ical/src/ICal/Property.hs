@@ -54,7 +54,7 @@ data PropertyParseError
   | UnReadableGeographicPosition !Text
   | UnknownStatus !Text
   | UnknownTransparency !Text
-  | ValueMismatch !ContentLineName !(Maybe ValueDataType) (Maybe ValueDataType) ![ValueDataType]
+  | ValueMismatch !ContentLineName !(Maybe ValueDataType) !(Maybe ValueDataType) ![ValueDataType]
   | UnReadableStatusCode !Text
   deriving (Show, Eq, Ord)
 
@@ -694,8 +694,8 @@ instance IsProperty Attachment where
 --     registered language.
 -- @
 data Categories = Categories
-  { categories :: [Text], -- TODO make this a nonempty list, as well as the EXDATE sets
-    categoriesLanguage :: Maybe Language
+  { categories :: ![Text], -- TODO make this a nonempty list, as well as the EXDATE sets
+    categoriesLanguage :: !(Maybe Language)
   }
   deriving (Show, Eq, Ord, Generic)
 
@@ -874,7 +874,7 @@ defaultClassification = ClassificationPublic
 --       their site. - - John
 -- @
 data Comment = Comment
-  { commentContents :: Text,
+  { commentContents :: !Text,
     commentAlternateTextRepresentation :: !(Maybe AlternateTextRepresentation),
     commentLanguage :: !(Maybe Language)
   }
@@ -1462,8 +1462,8 @@ defaultPriority = Priority 0
 --     registered language.
 -- @
 data Resources = Resources
-  { resources :: [Text], -- TODO make this a nonempty list
-    resourcesLanguage :: Maybe Language
+  { resources :: ![Text], -- TODO make this a nonempty list
+    resourcesLanguage :: !(Maybe Language)
   }
   deriving (Show, Eq, Ord, Generic)
 
@@ -2152,8 +2152,8 @@ instance IsProperty Duration where
 --      ,19970308T230000Z/19970309T000000Z
 -- @
 data FreeBusyIntervals = FreeBusyIntervals
-  { freeBusyIntervals :: [Period], -- TODO make this a nonempty list
-    freeBusyIntervalsType :: FreeBusyTimeType
+  { freeBusyIntervals :: ![Period], -- TODO make this a nonempty list
+    freeBusyIntervalsType :: !FreeBusyTimeType
   }
   deriving (Show, Eq, Ord, Generic)
 
@@ -3135,8 +3135,8 @@ makeOrganizer calAddress =
 --     RECURRENCE-ID;RANGE=THISANDFUTURE:19960120T120000Z
 -- @
 data RecurrenceIdentifier
-  = RecurrenceIdentifierDate (Maybe RecurrenceIdentifierRange) !Date
-  | RecurrenceIdentifierDateTime (Maybe RecurrenceIdentifierRange) !DateTime
+  = RecurrenceIdentifierDate !(Maybe RecurrenceIdentifierRange) !Date
+  | RecurrenceIdentifierDateTime !(Maybe RecurrenceIdentifierRange) !DateTime
   deriving (Show, Eq, Ord, Generic)
 
 instance Validity RecurrenceIdentifier
@@ -4028,7 +4028,7 @@ renderAction = \case
 --     REPEAT:4
 --     DURATION:PT5M
 -- @
-data Repeat = Repeat {unRepeat :: Int32}
+data Repeat = Repeat {unRepeat :: !Int32}
   deriving (Show, Eq, Ord, Generic)
 
 instance Validity Repeat

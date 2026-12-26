@@ -1121,8 +1121,8 @@ byHourB = T.pack . show . unByHour
 -- specified frequency.  For example, within a MONTHLY rule, MO
 -- represents all Mondays within the month.
 data ByDay
-  = Every Time.DayOfWeek
-  | Specific Int Time.DayOfWeek
+  = Every !Time.DayOfWeek
+  | Specific !Int !Time.DayOfWeek
   deriving stock (Show, Eq, Ord, Generic)
 
 instance Validity ByDay where

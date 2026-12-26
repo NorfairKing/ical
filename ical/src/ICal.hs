@@ -174,7 +174,7 @@ data ICalParseError
   = TextDecodingError !TE.UnicodeException
   | UnfoldingError !UnfoldingError
   | ContentLineParseError !String
-  | CalendarParseError CalendarParseError
+  | CalendarParseError !CalendarParseError
   deriving (Show, Eq)
 
 instance Exception ICalParseError where

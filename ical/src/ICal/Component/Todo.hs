@@ -137,8 +137,8 @@ data Todo = Todo
     --                ;
     --                dtstamp / uid /
     -- @
-    todoDateTimeStamp :: DateTimeStamp,
-    todoUID :: UID,
+    todoDateTimeStamp :: !DateTimeStamp,
+    todoUID :: !UID,
     -- [section 3.6.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.2)
     --
     -- @

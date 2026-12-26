@@ -312,11 +312,11 @@ data ReadingKind
 data Reading = Reading
   { readingKind :: !ReadingKind,
     readingWords :: !(Vector HayWord),
-    -- | Left lazy: only finding the closest text for a mismatched quote
-    -- needs it.
+    -- [allow:HsStrictFields] Only finding the closest text for a mismatched
+    -- quote needs it, so it is left lazy.
     readingTrigrams :: Map (Text, Text, Text) IntSet,
-    -- | Left lazy, like the trigrams, and only needed for quotes that share no
-    -- three consecutive words with the reading
+    -- [allow:HsStrictFields] Left lazy like the trigrams, because only quotes
+    -- that share no three consecutive words with the reading need it.
     readingUnigrams :: Map Text IntSet
   }
 

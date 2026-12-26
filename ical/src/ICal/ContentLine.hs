@@ -226,7 +226,7 @@ instance IsString ParamName where
 -- A DQUOTE in a value is written with the escape from RFC 6868.
 data ParamValue
   = UnquotedParam !(CI Text)
-  | QuotedParam Text
+  | QuotedParam !Text
   deriving stock (Show, Read, Eq, Ord, Generic)
 
 instance Validity ParamValue where

@@ -5,6 +5,5 @@ disabled-rules:
   - HsOneLetPerBinding
   - HsPrefixNaming
   - HsShowTypeApplication
-  - HsStrictFields
   - HsTestOneSpecPerFile
   - TestNoTestHelpers

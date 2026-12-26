@@ -392,7 +392,7 @@ data CalendarParseFixableError
       !Until
       -- New guessed 'UNTIL
       !Until
-  | MoreThanOneRequiredPropertyValue ContentLineName ContentLineValue ContentLineValue [ContentLineValue]
+  | MoreThanOneRequiredPropertyValue !ContentLineName !ContentLineValue !ContentLineValue ![ContentLineValue]
   | InvalidPropertyOmitted !ContentLine
   | -- | A DURATION beside the end that it may not occur with, which is omitted
     DurationOmittedBesideEnd
@@ -422,7 +422,7 @@ instance Exception CalendarParseFixableError where
 
 data CalendarParseWarning
   = WarnMultipleRecurrenceRules !(Set RecurrenceRule)
-  | WarnMoreThanOneOptionalPropertyValue ContentLineName ContentLineValue ContentLineValue [ContentLineValue]
+  | WarnMoreThanOneOptionalPropertyValue !ContentLineName !ContentLineValue !ContentLineValue ![ContentLineValue]
   deriving (Show, Eq, Ord)
 
 instance Exception CalendarParseWarning where
