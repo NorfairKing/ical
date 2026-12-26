@@ -77,9 +77,8 @@ fixUntilCount dateTimeStart rrule =
        in case dateTimeStart of
             DateTimeStartDate _ -> case u of
               UntilDate _ -> pure rrule
-              _ -> do
-                d <- genValid
-                pure $ updateUntil $ UntilDate d
+              UntilDateTimeFloating _ -> updateUntil . UntilDate <$> genValid
+              UntilDateTimeUTC _ -> updateUntil . UntilDate <$> genValid
             DateTimeStartDateTime dt -> case (dt, u) of
               (DateTimeFloating _, UntilDate _) -> do
                 u' <- oneof [UntilDateTimeFloating <$> genImpreciseLocalTime, UntilDateTimeUTC <$> genImpreciseUTCTime]

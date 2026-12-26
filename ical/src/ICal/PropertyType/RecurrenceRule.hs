@@ -578,21 +578,38 @@ instance Validity RecurrenceRule where
              in case recurrenceRuleFrequency of
                   Monthly -> True
                   Yearly -> True
-                  _ -> care,
+                  Secondly -> care
+                  Minutely -> care
+                  Hourly -> care
+                  Daily -> care
+                  Weekly -> care,
         declare "The BYMONTHDAY rule part MUST NOT be specified when the FREQ rule part is set to WEEKLY" $
           case recurrenceRuleFrequency of
             Weekly -> S.null recurrenceRuleByMonthDay
-            _ -> True,
+            Secondly -> True
+            Minutely -> True
+            Hourly -> True
+            Daily -> True
+            Monthly -> True
+            Yearly -> True,
         declare "The BYYEARDAY rule part MUST NOT be specified when the FREQ rule part is set to DAILY, WEEKLY, or MONTHLY." $
           case recurrenceRuleFrequency of
             Daily -> S.null recurrenceRuleByYearDay
             Weekly -> S.null recurrenceRuleByYearDay
             Monthly -> S.null recurrenceRuleByYearDay
-            _ -> True,
+            Secondly -> True
+            Minutely -> True
+            Hourly -> True
+            Yearly -> True,
         declare "The BYWEEKNO rule part MUST NOT be used when the FREQ rule part is set to anything other than YEARLY." $
           case recurrenceRuleFrequency of
             Yearly -> True
-            _ -> null recurrenceRuleByWeekNo,
+            Secondly -> null recurrenceRuleByWeekNo
+            Minutely -> null recurrenceRuleByWeekNo
+            Hourly -> null recurrenceRuleByWeekNo
+            Daily -> null recurrenceRuleByWeekNo
+            Weekly -> null recurrenceRuleByWeekNo
+            Monthly -> null recurrenceRuleByWeekNo,
         declare "the BYSETPOST rule part MUST only be used in conjunction with another BYxxx rule part." $
           if S.null recurrenceRuleBySetPos
             then True

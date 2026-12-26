@@ -644,7 +644,9 @@ localTimeExists = \case
           && case tryToResolveLocalTime' resolutionCtx localTime of
             Nothing -> True
             Just utcTime -> tryToUnresolveUTCTime' unresolutionCtx utcTime == Just localTime
-  _ -> pure (not . isLeapSecond)
+  DateTimeStartDate _ -> pure (not . isLeapSecond)
+  DateTimeStartDateTime (DateTimeFloating _) -> pure (not . isLeapSecond)
+  DateTimeStartDateTime (DateTimeUTC _) -> pure (not . isLeapSecond)
 
 -- | Whether a local time names a leap second
 --
@@ -698,7 +700,9 @@ boundByUntil start recurrenceRule starts = case (start, recurrenceRuleUntilCount
           case tryToResolveLocalTime' resolutionCtx localTime of
             Nothing -> True
             Just utcTime -> utcTime <= untilTime
-        _ -> True
+        DateTimeStartDate _ -> True
+        DateTimeStartDateTime (DateTimeFloating _) -> True
+        DateTimeStartDateTime (DateTimeUTC _) -> True
   _ -> pure starts
 
 -- If the time zone is unknown we leave the 'Until' alone rather than failing.
@@ -906,10 +910,10 @@ removeExceptionDatetimes exceptions = S.filter $ \occurrence ->
     Just start -> case start of
       DateTimeStartDateTime dateTime -> case exceptions of
         ExceptionDateTimes dateTimes -> not $ dateTime `S.member` DateTimes.toSet dateTimes
-        _ -> True
+        ExceptionDates _ -> True
       DateTimeStartDate date -> case exceptions of
         ExceptionDates dates -> not $ date `S.member` dates
-        _ -> True
+        ExceptionDateTimes _ -> True
 
 resolveEndOrDurationDate ::
   DateTimeStart ->

@@ -140,19 +140,36 @@ instance GenValid RecurrenceRule where
         ( case recurrenceRuleFrequency of
             Monthly -> genValid
             Yearly -> genValid
-            _ -> Every <$> genValid
+            Secondly -> Every <$> genValid
+            Minutely -> Every <$> genValid
+            Hourly -> Every <$> genValid
+            Daily -> Every <$> genValid
+            Weekly -> Every <$> genValid
         )
     recurrenceRuleByMonthDay <- case recurrenceRuleFrequency of
       Weekly -> pure S.empty
-      _ -> genValid
+      Secondly -> genValid
+      Minutely -> genValid
+      Hourly -> genValid
+      Daily -> genValid
+      Monthly -> genValid
+      Yearly -> genValid
     recurrenceRuleByYearDay <- case recurrenceRuleFrequency of
       Daily -> pure S.empty
       Weekly -> pure S.empty
       Monthly -> pure S.empty
-      _ -> genValid
+      Secondly -> genValid
+      Minutely -> genValid
+      Hourly -> genValid
+      Yearly -> genValid
     recurrenceRuleByWeekNo <- case recurrenceRuleFrequency of
       Yearly -> genValid
-      _ -> pure S.empty
+      Secondly -> pure S.empty
+      Minutely -> pure S.empty
+      Hourly -> pure S.empty
+      Daily -> pure S.empty
+      Weekly -> pure S.empty
+      Monthly -> pure S.empty
     recurrenceRuleByMonth <- genValid
     recurrenceRuleWeekStart <- genValid
     recurrenceRuleBySetPos <-
@@ -172,46 +189,6 @@ instance GenValid RecurrenceRule where
             then genValid
             else pure S.empty
     pure RecurrenceRule {..}
-
-genDailyRecurrence :: Gen RecurrenceRule
-genDailyRecurrence = do
-  let recurrenceRuleFrequency = Daily
-  recurrenceRuleInterval <- genValid
-  recurrenceRuleUntilCount <- genValid
-  recurrenceRuleBySecond <- genValid
-  recurrenceRuleByMinute <- genValid
-  recurrenceRuleByHour <- genValid
-  recurrenceRuleByDay <-
-    genSetOf
-      ( case recurrenceRuleFrequency of
-          Monthly -> Every <$> genValid
-          Yearly -> Every <$> genValid
-          _ -> genValid
-      )
-  recurrenceRuleByMonthDay <- case recurrenceRuleFrequency of
-    Weekly -> pure S.empty
-    _ -> genValid
-  let recurrenceRuleByYearDay = S.empty
-      recurrenceRuleByWeekNo = S.empty
-  recurrenceRuleByMonth <- genValid
-  recurrenceRuleWeekStart <- genValid
-  recurrenceRuleBySetPos <-
-    let anyOtherBySpecified =
-          any
-            not
-            [ S.null recurrenceRuleBySecond,
-              S.null recurrenceRuleByMinute,
-              S.null recurrenceRuleByHour,
-              S.null recurrenceRuleByDay,
-              S.null recurrenceRuleByMonthDay,
-              S.null recurrenceRuleByYearDay,
-              S.null recurrenceRuleByWeekNo,
-              S.null recurrenceRuleByMonth
-            ]
-     in if anyOtherBySpecified
-          then genValid
-          else pure S.empty
-  pure RecurrenceRule {..}
 
 recurrenceRulePartExampleSpec ::
   (HasCallStack, Show a, Eq a, IsRecurrenceRulePart a) =>

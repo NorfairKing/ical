@@ -791,7 +791,9 @@ instance Validity Classification where
       [ genericValidate x,
         case x of
           ClassificationOther other -> validateTextValue other
-          _ -> valid
+          ClassificationPublic -> valid
+          ClassificationPrivate -> valid
+          ClassificationConfidential -> valid
       ]
 
 instance NFData Classification
@@ -3966,7 +3968,9 @@ instance Validity Action where
       [ genericValidate x,
         case x of
           ActionOther other -> validateTextValue other
-          _ -> valid
+          ActionAudio -> valid
+          ActionDisplay -> valid
+          ActionEmail -> valid
       ]
 
 instance NFData Action

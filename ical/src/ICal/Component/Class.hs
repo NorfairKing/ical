@@ -664,7 +664,8 @@ validateDateTimeStartRRule dateTimeStart recurrenceRules =
               case dateTimeStart of
                 DateTimeStartDate _ -> case u of
                   UntilDate _ -> True
-                  _ -> False
+                  UntilDateTimeFloating _ -> False
+                  UntilDateTimeUTC _ -> False
                 DateTimeStartDateTime dateTime -> case (dateTime, u) of
                   -- [section 3.3.10.  Recurrence Rule](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
                   -- @

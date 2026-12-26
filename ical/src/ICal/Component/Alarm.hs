@@ -405,11 +405,14 @@ vAlarmP Component {..} = do
   alarmDescription <- case alarmAction of
     ActionDisplay -> Just <$> requiredPropertyP componentProperties
     ActionEmail -> Just <$> requiredPropertyP componentProperties
-    _ -> optionalPropertyP componentProperties
+    ActionAudio -> optionalPropertyP componentProperties
+    ActionOther _ -> optionalPropertyP componentProperties
 
   alarmSummary <- case alarmAction of
     ActionEmail -> Just <$> requiredPropertyP componentProperties
-    _ -> optionalPropertyP componentProperties
+    ActionAudio -> optionalPropertyP componentProperties
+    ActionDisplay -> optionalPropertyP componentProperties
+    ActionOther _ -> optionalPropertyP componentProperties
 
   -- REPEAT and DURATION
   mRepeat <- optionalPropertyP componentProperties

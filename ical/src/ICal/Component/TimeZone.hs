@@ -663,7 +663,8 @@ observanceP Component {..} = do
   observanceDateTimeStart <- case dtstart of
     DateTimeStartDateTime dt -> case dt of
       DateTimeFloating lt -> pure lt
-      _ -> unfixableError $ TimeZoneParseError $ TimeZoneParseErrorDTStartNotDateTime dtstart
+      DateTimeUTC _ -> unfixableError $ TimeZoneParseError $ TimeZoneParseErrorDTStartNotDateTime dtstart
+      DateTimeZoned _ _ -> unfixableError $ TimeZoneParseError $ TimeZoneParseErrorDTStartNotDateTime dtstart
     DateTimeStartDate _ -> unfixableError $ TimeZoneParseError $ TimeZoneParseErrorDTStartNotDateTime dtstart
 
   observanceTimeZoneOffsetTo <- requiredPropertyP componentProperties
