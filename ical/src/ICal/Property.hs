@@ -662,6 +662,17 @@ instance IsProperty Attachment where
 --
 --     CATEGORIES:MEETING
 -- @
+--
+-- [section 5](https://datatracker.ietf.org/doc/html/rfc5545#section-5)
+--
+-- @
+-- 7.  Some possible English values for "CATEGORIES" property include:
+--     "ANNIVERSARY", "APPOINTMENT", "BUSINESS", "EDUCATION", "HOLIDAY",
+--     "MEETING", "MISCELLANEOUS", "NON-WORKING HOURS", "NOT IN OFFICE",
+--     "PERSONAL", "PHONE CALL", "SICK DAY", "SPECIAL OCCASION",
+--     "TRAVEL", "VACATION".  Categories can be specified in any
+--     registered language.
+-- @
 data Categories = Categories
   { categories :: [Text], -- TODO make this a nonempty list, as well as the EXDATE sets
     categoriesLanguage :: Maybe Language
@@ -1395,6 +1406,16 @@ defaultPriority = Priority 0
 -- The above includes:
 --
 -- * [Erratum 2677](https://www.rfc-editor.org/errata/eid2677)
+--
+-- [section 5](https://datatracker.ietf.org/doc/html/rfc5545#section-5)
+--
+-- @
+-- 8.  Some possible English values for the "RESOURCES" property
+--     include: "CATERING", "CHAIRS", "COMPUTER PROJECTOR", "EASEL",
+--     "OVERHEAD PROJECTOR", "SPEAKER PHONE", "TABLE", "TV", "VCR",
+--     "VIDEO PHONE", "VEHICLE".  Resources can be specified in any
+--     registered language.
+-- @
 data Resources = Resources
   { resources :: [Text], -- TODO make this a nonempty list
     resourcesLanguage :: Maybe Language
@@ -1588,6 +1609,16 @@ renderStatus = \case
 --
 --     SUMMARY:Department Party
 -- @
+--
+-- [section 5](https://datatracker.ietf.org/doc/html/rfc5545#section-5)
+--
+-- @
+-- 4.  An implementation can truncate a "SUMMARY" property value to 255
+--     octets, but it MUST NOT truncate the value in the middle of a
+--     UTF-8 multi-octet sequence.
+-- @
+--
+-- This library does not truncate summaries.
 data Summary = Summary
   { summaryContents :: !Text,
     summaryAlternateTextRepresentation :: !(Maybe AlternateTextRepresentation),
@@ -2481,6 +2512,16 @@ instance IsProperty TimeZoneOffsetTo where
 --
 --  TZURL:http://timezones.example.org/tz/America-Los_Angeles.ics
 -- @
+--
+-- [section 5](https://datatracker.ietf.org/doc/html/rfc5545#section-5)
+--
+-- @
+-- 6.  "TZURL" values SHOULD NOT be specified as a file URI type.  This
+--     URI form can be useful within an organization, but is problematic
+--     in the Internet.
+-- @
+--
+-- This library does not check for file URIs.
 newtype TimeZoneURL = TimeZoneURL {unTimeZoneURL :: URI}
   deriving (Show, Eq, Ord, Generic)
 

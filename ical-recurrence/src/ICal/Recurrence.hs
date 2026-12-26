@@ -488,6 +488,18 @@ expandRecurrence limit Recurrence {..} startOccurrence =
       -- and "RDATE" properties, only one recurrence is considered.
       -- Duplicate instances are ignored.
       -- @
+      -- [section 5](https://datatracker.ietf.org/doc/html/rfc5545#section-5)
+      --
+      -- @
+      -- 2.  When the combination of the "RRULE" and "RDATE" properties in a
+      --     recurring component produces multiple instances having the same
+      --     start DATE-TIME value, they should be collapsed to, and
+      --     considered as, a single instance.  If the "RDATE" property is
+      --     specified as a PERIOD value the duration of the recurrence
+      --     instance will be the one specified by the "RDATE" property, and
+      --     not the duration of the recurrence instance defined by the
+      --     "DTSTART" property.
+      -- @
       -- [section 3.8.5.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.3)
       --
       -- @

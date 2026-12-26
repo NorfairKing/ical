@@ -67,6 +67,21 @@
 -- exchange format in file-, memory-, or network-based transport
 -- mechanisms.
 -- @
+--
+-- [section 5](https://datatracker.ietf.org/doc/html/rfc5545#section-5)
+--
+-- @
+-- 3.  When a calendar user receives multiple requests for the same
+--     calendar component (e.g., REQUEST for a "VEVENT" calendar
+--     component) as a result of being on multiple mailing lists
+--     specified by "ATTENDEE" properties in the request, they SHOULD
+--     respond to only one of the requests.  The calendar user SHOULD
+--     also specify (using the "MEMBER" parameter of the "ATTENDEE"
+--     property) of which mailing list they are a member.
+-- @
+--
+-- This library reads and writes calendars, and leaves responding to
+-- requests to the applications that use it.
 module ICal
   ( -- * Calendar
     ICalendar,

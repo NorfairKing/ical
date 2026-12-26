@@ -158,6 +158,14 @@ renderUnfoldedLines = LT.toStrict . LTB.toLazyText . unfoldedLinesB
 unfoldedLinesB :: [UnfoldedLine] -> Text.Builder
 unfoldedLinesB = foldMap unfoldedLineB
 
+-- [section 5](https://datatracker.ietf.org/doc/html/rfc5545#section-5)
+--
+-- @
+-- These recommended practices should be followed in order to assure
+-- consistent handling of the following cases for an iCalendar object.
+--
+-- 1.  Content lines longer than 75 octets SHOULD be folded.
+-- @
 unfoldedLineB :: UnfoldedLine -> Text.Builder
 unfoldedLineB = go . unUnfoldedLine
   where

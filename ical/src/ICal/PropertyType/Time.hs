@@ -141,6 +141,16 @@ import Text.Printf
 --    the value as being fixed to whatever time zone the "ATTENDEE" is
 --    in at any given moment.
 -- @
+--
+-- [section 5](https://datatracker.ietf.org/doc/html/rfc5545#section-5)
+--
+-- @
+-- 5.  If seconds of the minute are not supported by an implementation,
+--     then a value of "00" SHOULD be specified for the seconds
+--     component in a time value.
+-- @
+--
+-- This library supports seconds.
 data Time
   = -- |
     -- [section 3.3.12](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.12)
