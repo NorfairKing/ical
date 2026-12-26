@@ -76,10 +76,7 @@ import Data.Base64.Types
 --    AAAAAAAAAAAA
 -- @
 newtype Binary = Binary {unBinary :: ByteString}
-  deriving (Eq, Ord, Generic)
-
-instance Show Binary where
-  show = show . renderBinary
+  deriving (Show, Eq, Ord, Generic)
 
 instance IsString Binary where
   fromString s = case parseBinary (fromString s) of
