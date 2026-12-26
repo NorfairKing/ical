@@ -177,6 +177,7 @@ instance GenValid Todo where
     todoRelatedTos <- genValid
     todoResources <- genValid
     todoRecurrenceDateTimes <- genValid
+    todoImages <- genValid
 
     pure Todo {..}
 
@@ -210,6 +211,7 @@ instance GenValid Journal where
     journalRelatedTos <- genValid
     journalRecurrenceDateTimes <- genValid
     journalRequestStatusses <- genValid
+    journalImages <- genValid
 
     pure Journal {..}
 

@@ -222,7 +222,27 @@ data Todo = Todo
     todoRequestStatusses :: !(Set RequestStatus),
     todoRelatedTos :: !(Set RelatedTo),
     todoResources :: !(Set Resources),
-    todoRecurrenceDateTimes :: !(Set RecurrenceDateTimes)
+    todoRecurrenceDateTimes :: !(Set RecurrenceDateTimes),
+    -- [RFC 7986 section 4](https://datatracker.ietf.org/doc/html/rfc7986#section-4)
+    --
+    -- @
+    -- todoprop =/ *(
+    --              ;
+    --              ; The following are OPTIONAL,
+    --              ; but MUST NOT occur more than once.
+    --              ;
+    --              color /
+    --              ;
+    --              ; The following are OPTIONAL,
+    --              ; and MAY occur more than once.
+    --              ;
+    --              conference / image
+    --              ;
+    --              )
+    -- @
+    --
+    -- COLOR and CONFERENCE are not implemented yet.
+    todoImages :: ![Image]
   }
   deriving (Show, Eq, Ord, Generic)
 
@@ -285,6 +305,7 @@ vTodoP Component {..} = do
   todoRelatedTos <- setOfPropertiesP componentProperties
   todoResources <- setOfPropertiesP componentProperties
   todoRecurrenceDateTimes <- setOfPropertiesP componentProperties
+  todoImages <- listOfPropertiesP componentProperties
 
   pure Todo {..}
 
@@ -326,7 +347,8 @@ vTodoB Todo {..} =
             setOfPropertiesB todoRequestStatusses,
             setOfPropertiesB todoRelatedTos,
             setOfPropertiesB todoResources,
-            setOfPropertiesB todoRecurrenceDateTimes
+            setOfPropertiesB todoRecurrenceDateTimes,
+            listOfPropertiesB todoImages
           ],
       componentSubcomponents = mempty
     }
@@ -363,5 +385,6 @@ makeTodo uid dateTimeStamp =
       todoRequestStatusses = S.empty,
       todoRelatedTos = S.empty,
       todoResources = S.empty,
-      todoRecurrenceDateTimes = S.empty
+      todoRecurrenceDateTimes = S.empty,
+      todoImages = []
     }

@@ -193,7 +193,27 @@ data Journal = Journal
     -- @
     --                rstatus / x-prop / iana-prop
     -- @
-    journalRequestStatusses :: !(Set RequestStatus)
+    journalRequestStatusses :: !(Set RequestStatus),
+    -- [RFC 7986 section 4](https://datatracker.ietf.org/doc/html/rfc7986#section-4)
+    --
+    -- @
+    -- jourprop =/ *(
+    --              ;
+    --              ; The following are OPTIONAL,
+    --              ; but MUST NOT occur more than once.
+    --              ;
+    --              color /
+    --              ;
+    --              ; The following are OPTIONAL,
+    --              ; and MAY occur more than once.
+    --              ;
+    --              image
+    --              ;
+    --              )
+    -- @
+    --
+    -- COLOR and CONFERENCE are not implemented yet.
+    journalImages :: ![Image]
   }
   deriving (Show, Eq, Ord, Generic)
 
@@ -242,6 +262,7 @@ vJournalP Component {..} = do
   journalRequestStatusses <- setOfPropertiesP componentProperties
   journalRelatedTos <- setOfPropertiesP componentProperties
   journalRecurrenceDateTimes <- setOfPropertiesP componentProperties
+  journalImages <- listOfPropertiesP componentProperties
 
   pure Journal {..}
 
@@ -273,7 +294,8 @@ vJournalB Journal {..} =
             setOfPropertiesB journalExceptionDateTimes,
             setOfPropertiesB journalRequestStatusses,
             setOfPropertiesB journalRelatedTos,
-            setOfPropertiesB journalRecurrenceDateTimes
+            setOfPropertiesB journalRecurrenceDateTimes,
+            listOfPropertiesB journalImages
           ],
       componentSubcomponents = mempty
     }
@@ -303,5 +325,6 @@ makeJournal uid dateTimeStamp =
       journalExceptionDateTimes = S.empty,
       journalRequestStatusses = S.empty,
       journalRelatedTos = S.empty,
-      journalRecurrenceDateTimes = S.empty
+      journalRecurrenceDateTimes = S.empty,
+      journalImages = []
     }
