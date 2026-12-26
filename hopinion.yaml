@@ -5,7 +5,6 @@ disabled-rules:
   - HsLambdaCase
   - HsNewtypeNotSynonym
   - HsNoCatchAllOwnSum
-  - HsNoCustomEq
   - HsNoCustomOrd
   - HsNoCustomShowRead
   - HsNoFilePath
