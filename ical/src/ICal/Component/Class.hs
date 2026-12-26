@@ -49,9 +49,17 @@ module ICal.Component.Class
 
     -- * General fixers
     fixUntil,
+    fixDateTimeEnd,
+    fixDateTimeDue,
+    fixEndValueType,
+    dateTimeEndToEither,
+    dateTimeEndFromEither,
+    dateTimeDueToEither,
+    dateTimeDueFromEither,
 
     -- * Helper functions for validation
     validateMDateTimeStartRRule,
+    validateMDateTimeStartEndValueType,
     validateDateTimeStartRRule,
   )
 where
@@ -59,6 +67,7 @@ where
 import Conformance
 import Control.DeepSeq
 import Control.Exception
+import Control.Monad (when)
 import Data.DList (DList (..))
 import qualified Data.DList as DList
 import Data.List.NonEmpty (NonEmpty (..))
@@ -380,6 +389,13 @@ data CalendarParseFixableError
       !Until
   | MoreThanOneRequiredPropertyValue ContentLineName ContentLineValue ContentLineValue [ContentLineValue]
   | InvalidPropertyOmitted !ContentLine
+  | EndValueTypeFixed
+      !ContentLineName
+      !DateTimeStart
+      -- Old end
+      !(Either Date DateTime)
+      -- New end, with the value type of the start
+      !(Either Date DateTime)
   deriving (Show, Eq, Ord)
 
 instance Exception CalendarParseFixableError where
@@ -390,6 +406,8 @@ instance Exception CalendarParseFixableError where
     MoreThanOneRequiredPropertyValue name v1 v2 vRest ->
       unlines $ unwords ["Multiple values of required property, guessing the first:", show name] : map show (v1 : v2 : vRest)
     InvalidPropertyOmitted cl -> unwords ["Invalid property omitted:", show cl]
+    EndValueTypeFixed name start old new ->
+      unwords ["The value type of", show name, "did not match the value type of DTSTART, so it was changed:", show start, show old, show new]
 
 data CalendarParseWarning
   = WarnMultipleRecurrenceRules !(Set RecurrenceRule)
@@ -712,3 +730,67 @@ fixUntil mDateTimeStart rrule =
             pure $ rrule {recurrenceRuleUntilCount = Just $ Left newUntil}
           _ -> pure rrule
         _ -> pure rrule
+
+-- [Appendix A.1](https://datatracker.ietf.org/doc/html/rfc5545#appendix-A.1)
+--
+-- @
+-- 4.  The value type of the "DTEND" or "DUE" properties MUST match the
+--     value type of "DTSTART" property.
+-- @
+validateMDateTimeStartEndValueType :: Maybe DateTimeStart -> Maybe (Either Date DateTime) -> Validation
+validateMDateTimeStartEndValueType mStart mEnd =
+  case (mStart, mEnd) of
+    (Just start, Just end) ->
+      declare "The end has the same value type as the start" $
+        fixEndValueType start end == end
+    _ -> valid
+
+fixDateTimeEnd :: Maybe DateTimeStart -> DateTimeEnd -> CP DateTimeEnd
+fixDateTimeEnd mStart end =
+  dateTimeEndFromEither <$> fixEnd "DTEND" mStart (dateTimeEndToEither end)
+
+fixDateTimeDue :: Maybe DateTimeStart -> DateTimeDue -> CP DateTimeDue
+fixDateTimeDue mStart due =
+  dateTimeDueFromEither <$> fixEnd "DUE" mStart (dateTimeDueToEither due)
+
+fixEnd :: ContentLineName -> Maybe DateTimeStart -> Either Date DateTime -> CP (Either Date DateTime)
+fixEnd name mStart end = case mStart of
+  Nothing -> pure end
+  Just start -> do
+    let fixed = fixEndValueType start end
+    when (fixed /= end) $ emitFixableError $ EndValueTypeFixed name start end fixed
+    pure fixed
+
+-- | Give an end the value type of its start, such that it still includes the
+-- time that it included.
+fixEndValueType :: DateTimeStart -> Either Date DateTime -> Either Date DateTime
+fixEndValueType start end = case (start, end) of
+  (DateTimeStartDate _, Left _) -> end
+  (DateTimeStartDateTime _, Right _) -> end
+  (DateTimeStartDate _, Right dateTime) ->
+    let (day, timeOfDay) = case dateTime of
+          DateTimeFloating lt -> (Time.localDay lt, Time.localTimeOfDay lt)
+          DateTimeUTC ut -> (Time.utctDay ut, Time.timeToTimeOfDay (Time.utctDayTime ut))
+          DateTimeZoned _ lt -> (Time.localDay lt, Time.localTimeOfDay lt)
+     in Left (Date (if timeOfDay == Time.midnight then day else succ day))
+  (DateTimeStartDateTime startDateTime, Left (Date day)) ->
+    Right $ case startDateTime of
+      DateTimeFloating _ -> DateTimeFloating (Time.LocalTime day Time.midnight)
+      DateTimeUTC _ -> DateTimeUTC (Time.UTCTime day 0)
+      DateTimeZoned tzid _ -> DateTimeZoned tzid (Time.LocalTime day Time.midnight)
+
+dateTimeEndToEither :: DateTimeEnd -> Either Date DateTime
+dateTimeEndToEither = \case
+  DateTimeEndDate d -> Left d
+  DateTimeEndDateTime dt -> Right dt
+
+dateTimeEndFromEither :: Either Date DateTime -> DateTimeEnd
+dateTimeEndFromEither = either DateTimeEndDate DateTimeEndDateTime
+
+dateTimeDueToEither :: DateTimeDue -> Either Date DateTime
+dateTimeDueToEither = \case
+  DateTimeDueDate d -> Left d
+  DateTimeDueDateTime dt -> Right dt
+
+dateTimeDueFromEither :: Either Date DateTime -> DateTimeDue
+dateTimeDueFromEither = either DateTimeDueDate DateTimeDueDateTime

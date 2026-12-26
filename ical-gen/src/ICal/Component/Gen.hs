@@ -10,6 +10,7 @@ import Conformance
 import Conformance.TestUtils
 import Control.Arrow (left)
 import Control.Exception
+import Data.Bifunctor (first)
 import qualified Data.ByteString as SB
 import qualified Data.DList as DList
 import Data.GenValidity
@@ -124,7 +125,9 @@ instance GenValid Event where
       Nothing -> pure S.empty
       Just dtstart -> genSetOf $ genValid >>= fixUntilCount dtstart
 
-    eventDateTimeEndDuration <- genValid
+    eventDateTimeEndDuration <- case eventDateTimeStart of
+      Nothing -> genValid
+      Just dtstart -> fmap (first (dateTimeEndFromEither . fixEndValueType dtstart . dateTimeEndToEither)) <$> genValid
     eventAttachments <- genValid
     eventAttendees <- genValid
     eventCategories <- genValid
@@ -165,7 +168,9 @@ instance GenValid Todo where
       Nothing -> pure S.empty
       Just dtstart -> genSetOf $ genValid >>= fixUntilCount dtstart
 
-    todoDateTimeDueDuration <- genValid
+    todoDateTimeDueDuration <- case todoDateTimeStart of
+      Nothing -> genValid
+      Just dtstart -> fmap (first (dateTimeDueFromEither . fixEndValueType dtstart . dateTimeDueToEither)) <$> genValid
 
     todoAttachments <- genValid
     todoAttendees <- genValid

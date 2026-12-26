@@ -259,7 +259,8 @@ instance Validity Todo where
   validate t@Todo {..} =
     mconcat
       [ genericValidate t,
-        validateMDateTimeStartRRule todoDateTimeStart todoRecurrenceRules
+        validateMDateTimeStartRRule todoDateTimeStart todoRecurrenceRules,
+        validateMDateTimeStartEndValueType todoDateTimeStart (todoDateTimeDueDuration >>= either (Just . dateTimeDueToEither) (const Nothing))
       ]
 
 instance NFData Todo
@@ -296,7 +297,7 @@ vTodoP Component {..} = do
       <$> (listOfPropertiesP componentProperties >>= traverse (fixUntil todoDateTimeStart))
   when (S.size todoRecurrenceRules > 1) $ emitWarning $ WarnMultipleRecurrenceRules todoRecurrenceRules
 
-  mDue <- optionalPropertyP componentProperties
+  mDue <- optionalPropertyP componentProperties >>= traverse (fixDateTimeDue todoDateTimeStart)
   mDuration <- optionalPropertyP componentProperties
   let todoDateTimeDueDuration = case (mDue, mDuration) of
         (Nothing, Nothing) -> Nothing

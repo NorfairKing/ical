@@ -1771,12 +1771,6 @@ instance Validity DateTimeEnd
 
 instance NFData DateTimeEnd
 
--- [Appendix A.1](https://datatracker.ietf.org/doc/html/rfc5545#appendix-A.1)
---
--- @
--- 4.  The value type of the "DTEND" or "DUE" properties MUST match the
---     value type of "DTSTART" property.
--- @
 instance IsProperty DateTimeEnd where
   propertyName Proxy = "DTEND"
   propertyP clv = do

@@ -350,6 +350,7 @@ instance Validity Event where
     mconcat
       [ genericValidate e,
         validateMDateTimeStartRRule eventDateTimeStart eventRecurrenceRules,
+        validateMDateTimeStartEndValueType eventDateTimeStart (eventDateTimeEndDuration >>= either (Just . dateTimeEndToEither) (const Nothing)),
         validateMRecurrenceIdentifierMDateTimeStart eventDateTimeStart eventRecurrenceIdentifier
       ]
 
@@ -385,7 +386,7 @@ vEventP Component {..} = do
       <$> (listOfPropertiesP componentProperties >>= traverse (fixUntil eventDateTimeStart))
   when (S.size eventRecurrenceRules > 1) $ emitWarning $ WarnMultipleRecurrenceRules eventRecurrenceRules
 
-  mEnd <- optionalPropertyP componentProperties
+  mEnd <- optionalPropertyP componentProperties >>= traverse (fixDateTimeEnd eventDateTimeStart)
   mDuration <- optionalPropertyP componentProperties
   let eventDateTimeEndDuration = case (mEnd, mDuration) of
         (Nothing, Nothing) -> Nothing
