@@ -152,7 +152,7 @@ parseUnfoldedLines t
           if T.takeEnd (T.length "END:VCALENDAR") t'' == "END:VCALENDAR"
             then do
               emitFixableError NoCRLFAtEndFixableError
-              tryToParse (t'' <> "\r\n")
+              tryToParse (T.concat [t'', "\r\n"])
             else unfixableError NoCRLFAtEndError
 
 renderUnfoldedLines :: [UnfoldedLine] -> Text

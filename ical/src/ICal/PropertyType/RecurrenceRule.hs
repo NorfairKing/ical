@@ -739,7 +739,7 @@ renderRecurrenceRule RecurrenceRule {..} =
             setTup recurrenceRuleBySetPos
           ]
       parts :: [Text]
-      parts = map (\(k, v) -> k <> "=" <> v) tups
+      parts = map (\(k, v) -> T.intercalate "=" [k, v]) tups
    in T.intercalate ";" parts
 
 class IsRecurrenceRulePart part where

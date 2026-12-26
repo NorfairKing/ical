@@ -239,7 +239,7 @@ recurrenceRulePartRefusesSpec ::
   Text ->
   Spec
 recurrenceRulePartRefusesSpec text = withFrozenCallStack $
-  it ("refuses " <> show text) $
+  it (unwords ["refuses", show text]) $
     case runConform (recurrenceRulePartP text) of
       Left _ -> pure ()
       Right (part, _) ->

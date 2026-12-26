@@ -39,4 +39,4 @@ spec = do
     it "fails to parse this counterexample from the spec" $
       case runConformStrict $ timeP (mkSimpleContentLineValue "230000-0800") of
         Left _ -> pure ()
-        Right time -> expectationFailure $ "Should have failed to parse, but parsed: " <> show time
+        Right time -> expectationFailure $ unwords ["Should have failed to parse, but parsed:", show time]

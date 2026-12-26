@@ -1367,8 +1367,10 @@ renderResolved :: Resolved () -> Text
 renderResolved Resolved {..} =
   T.pack $
     concat
-      [ maybe "" go resolvedStart <> "\n",
-        maybe "" go resolvedEnd <> "\n"
+      [ maybe "" go resolvedStart,
+        "\n",
+        maybe "" go resolvedEnd,
+        "\n"
       ]
   where
     go = \case

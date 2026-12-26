@@ -5,7 +5,6 @@ disabled-rules:
   - HsNoFilePath
   - HsNoNarrowingConversion
   - HsNoRestatedGenValidDefaults
-  - HsNoSemigroupOnText
   - HsOneLetPerBinding
   - HsPrefixNaming
   - HsRecordFieldPerLine
