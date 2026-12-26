@@ -2,11 +2,13 @@
 
 module ICal.PropertyType.Duration.Gen where
 
+import Data.Bits (toIntegralSized)
 import Data.GenValidity
 import Data.GenValidity.CaseInsensitive ()
 import Data.GenValidity.Containers ()
 import Data.GenValidity.Text ()
 import Data.GenValidity.Time ()
+import Data.Maybe (fromMaybe)
 import ICal.PropertyType.Duration
 import Test.QuickCheck
 
@@ -45,4 +47,4 @@ instance GenValid Sign where
   shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
 
 genSized :: Gen Word
-genSized = sized $ \s -> choose (0, fromIntegral s)
+genSized = sized $ \s -> choose (0, fromMaybe 0 (toIntegralSized s))

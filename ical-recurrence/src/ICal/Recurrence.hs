@@ -963,7 +963,9 @@ computeNewEnd originalStart end newStart =
        in case newStart of
             DateTimeStartDate newDate -> pure $ RecurrenceEndDate (dateAddDays exactDuration newDate)
             DateTimeStartDateTime newDateTime -> do
-              newEndDateTime <- addExactDuration (fromIntegral exactDuration * Time.nominalDay) newDateTime
+              let integerToNominalDiffTime :: Integer -> Time.NominalDiffTime
+                  integerToNominalDiffTime = fromInteger
+              newEndDateTime <- addExactDuration (integerToNominalDiffTime exactDuration * Time.nominalDay) newDateTime
               pure $ RecurrenceEndDateTime newEndDateTime
     (DateTimeStartDateTime startDateTime, RecurrenceEndDateTime endDateTime) ->
       case newStart of

@@ -1,6 +1,8 @@
 module ICal.Recurrence.RecurrenceRule.WeekDate where
 
 import Control.Exception
+import Data.Bits (toIntegralSized)
+import Data.Maybe (fromMaybe)
 import Data.Time
 import ICal.PropertyType.RecurrenceRule
 
@@ -43,7 +45,7 @@ toWeekDateWithStart ws d =
       (wsWeekYear, wsWeekNo)
         | d < firstDayOfTheFirstWsWeekThisYear = (year - 1, weeksInYear ws (year - 1))
         | d >= firstDayOfTheFirstWsWeekNextYear = (year + 1, 1)
-        | otherwise = (year, fromInteger $ (diffDays d firstDayOfTheFirstWsWeekThisYear `quot` 7) + 1)
+        | otherwise = (year, integerToWordClamped $ (diffDays d firstDayOfTheFirstWsWeekThisYear `quot` 7) + 1)
    in (wsWeekYear, wsWeekNo, dow)
 
 weeksInYear :: WeekStart -> Integer -> Word
@@ -64,7 +66,7 @@ fromWeekDateWithStart ws@(WeekStart weekStartDow) year w dow =
   Just $
     let firstD = firstDayOfTheFirstWsWeekOf ws year
         weekOffset = (fromEnum dow - fromEnum weekStartDow) `mod` 7
-     in addDays (fromIntegral $ 7 * (w - 1) + fromIntegral weekOffset) firstD
+     in addDays (7 * (toInteger w - 1) + toInteger weekOffset) firstD
 
 -- We want to know whethere the first 'ws' occurs in the first week of
 -- this year or in the last week of last year
@@ -112,3 +114,10 @@ firstDayOfTheWSWeekThatContainsJan1st (WeekStart weekStartDow) year =
             fromIntegral (fromEnum dowFirstDayOfTheYear - fromEnum weekStartDow) `mod` 7
         )
         firstDayOfTheYear
+
+-- | The 'Word' nearest to an 'Integer'
+integerToWordClamped :: Integer -> Word
+integerToWordClamped n =
+  fromMaybe
+    (if n < 0 then minBound else maxBound)
+    (toIntegralSized n)

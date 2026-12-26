@@ -5,6 +5,7 @@
 module ICal.Recurrence.RecurrenceRule.Util where
 
 import Control.Monad
+import Data.Bits (toIntegralSized)
 import Data.Fixed
 import Data.List
 import Data.List.NonEmpty (NonEmpty)
@@ -87,13 +88,13 @@ byYearDayLimit = limitBy $ \d (ByYearDay yd) ->
         || dayOfYear == days + yd + 1
 
 byHourLimit :: Set ByHour -> Int -> Bool
-byHourLimit = limitBy $ \h byHour -> h == fromIntegral (unByHour byHour)
+byHourLimit = limitBy $ \h byHour -> toInteger h == toInteger (unByHour byHour)
 
 byMinuteLimit :: Set ByMinute -> Int -> Bool
-byMinuteLimit = limitBy $ \m byMinute -> m == fromIntegral (unByMinute byMinute)
+byMinuteLimit = limitBy $ \m byMinute -> toInteger m == toInteger (unByMinute byMinute)
 
 bySecondLimit :: Set BySecond -> Pico -> Bool
-bySecondLimit = limitBy $ \s bySecond -> s == fromIntegral (unBySecond bySecond)
+bySecondLimit = limitBy $ \s bySecond -> s == wordToPico (unBySecond bySecond)
 
 -- | The local times at a fixed step from a starting one, up to a limit
 --
@@ -104,7 +105,7 @@ stepLocalTimes :: Time.NominalDiffTime -> Time.Day -> Time.LocalTime -> Interval
 stepLocalTimes step limitDay start (Interval interval) =
   takeWhile (< Time.LocalTime (Time.addDays 1 limitDay) Time.midnight) $
     map
-      (\i -> Time.addLocalTime (fromInteger i * fromIntegral interval * step) start)
+      (\i -> Time.addLocalTime (integerToNominalDiffTime (i * toInteger interval) * step) start)
       [0 ..]
 
 byYearDayExpand :: Integer -> Set ByYearDay -> Maybe (NonEmpty Word)
@@ -114,8 +115,8 @@ byYearDayExpand year s = NE.nonEmpty $
       let days = daysInYear year
        in case compare yd 0 of
             EQ -> Nothing -- Wouldn't be valid, but that's fine
-            GT -> Just $ fromIntegral yd
-            LT -> Just $ fromIntegral $ days + yd + 1 -- Must be positive
+            GT -> toIntegralSized yd
+            LT -> toIntegralSized $ days + yd + 1
 
 byMonthDayExpandEveryMonth :: Integer -> Set ByMonthDay -> Maybe (NonEmpty (Month, Word))
 byMonthDayExpandEveryMonth year s = NE.nonEmpty $
@@ -125,8 +126,8 @@ byMonthDayExpandEveryMonth year s = NE.nonEmpty $
       let days = Time.monthLength (Time.isLeapYear year) (monthToMonthNo month)
       case compare md 0 of
         EQ -> [] -- Wouldn't be valid, but that's fine
-        GT -> pure (month, fromIntegral md)
-        LT -> pure (month, fromIntegral $ days + md + 1) -- Must be positive
+        GT -> (,) month <$> maybeToList (toIntegralSized md)
+        LT -> (,) month <$> maybeToList (toIntegralSized $ days + md + 1)
 
 byMonthDayExpandMonth :: Integer -> Month -> Set ByMonthDay -> Maybe (NonEmpty Word)
 byMonthDayExpandMonth year month s = NE.nonEmpty $
@@ -135,8 +136,8 @@ byMonthDayExpandMonth year month s = NE.nonEmpty $
       let days = Time.monthLength (Time.isLeapYear year) (monthToMonthNo month)
        in case compare md 0 of
             EQ -> Nothing -- Wouldn't be valid, but that's fine
-            GT -> Just $ fromIntegral md
-            LT -> Just $ fromIntegral $ days + md + 1 -- Must be positive
+            GT -> toIntegralSized md
+            LT -> toIntegralSized $ days + md + 1
 
 -- | The week days of a 'ByDay' set, for use within a single week.
 --
@@ -186,8 +187,8 @@ byWeekNoExpand weekStart year s =
         let weeks = weeksInYear weekStart year
          in case compare wn 0 of
               EQ -> Nothing -- Wouldn't be valid, but that's fine
-              GT -> Just $ fromIntegral wn
-              LT -> Just $ fromIntegral $ fromIntegral weeks + wn + 1 -- Must be positive
+              GT -> toIntegralSized wn
+              LT -> toIntegralSized $ toInteger weeks + toInteger wn + 1
 
 byDayExpand :: Integer -> Int -> Int -> Set ByDay -> [Time.Day]
 byDayExpand y m md s =
@@ -237,13 +238,13 @@ timeOfDayExpand (Time.TimeOfDay h_ m_ s_) byHours byMinutes bySeconds = do
   pure tod
 
 byHourExpand :: Int -> Set ByHour -> [Int]
-byHourExpand = expand (fromIntegral . unByHour)
+byHourExpand = expandM (toIntegralSized . unByHour)
 
 byMinuteExpand :: Int -> Set ByMinute -> [Int]
-byMinuteExpand = expand (fromIntegral . unByMinute)
+byMinuteExpand = expandM (toIntegralSized . unByMinute)
 
 bySecondExpand :: Pico -> Set BySecond -> [Pico]
-bySecondExpand = expand (fromIntegral . unBySecond)
+bySecondExpand = expand (wordToPico . unBySecond)
 
 expand :: (b -> a) -> a -> Set b -> [a]
 expand func def bys = if S.null bys then pure def else map func (S.toList bys)
@@ -302,7 +303,7 @@ daysOfMonth year month = map go daysOfThisMonth
     numberOfThisWeekDayInTheMonth wd = fromMaybe 1 $ M.lookup wd $ count $ map Time.dayOfWeek days
     go :: (Time.Day, (Time.DayOfWeek, Int)) -> (Time.Day, Int, Int, Time.DayOfWeek)
     go (d, (dow, p)) =
-      let n = negate $ fromIntegral (numberOfThisWeekDayInTheMonth dow) - p + 1
+      let n = negate $ numberOfThisWeekDayInTheMonth dow - p + 1
        in (d, p, n, dow)
 
 numberWeekdays :: [Time.Day] -> [(Time.Day, (Time.DayOfWeek, Int))]
@@ -319,12 +320,20 @@ numberWeekdays = go M.empty
               m
        in (d_, (dow, maybe 1 succ mv)) : go m' ds
 
-count :: forall a. (Ord a) => [a] -> Map a Word
+count :: forall a. (Ord a) => [a] -> Map a Int
 count = foldl' go M.empty
   where
-    go :: Map a Word -> a -> Map a Word
+    go :: Map a Int -> a -> Map a Int
     go m a = M.alter go2 a m
-    go2 :: Maybe Word -> Maybe Word
+    go2 :: Maybe Int -> Maybe Int
     go2 = \case
       Nothing -> Just 1
       Just i -> Just $ i + 1
+
+-- | A 'Pico' holds every whole number exactly.
+wordToPico :: Word -> Pico
+wordToPico = fromIntegral
+
+-- | A 'Time.NominalDiffTime' holds every whole number of seconds exactly.
+integerToNominalDiffTime :: Integer -> Time.NominalDiffTime
+integerToNominalDiffTime = fromInteger

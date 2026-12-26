@@ -8,11 +8,13 @@ module ICal.PropertyType.RecurrenceRule.Gen where
 
 import Conformance
 import Conformance.TestUtils
+import Data.Bits (toIntegralSized)
 import Data.GenValidity
 import Data.GenValidity.CaseInsensitive ()
 import Data.GenValidity.Containers
 import Data.GenValidity.Text ()
 import Data.GenValidity.Time ()
+import Data.Maybe (fromMaybe)
 import qualified Data.Set as S
 import Data.Text (Text)
 import GHC.Stack
@@ -33,7 +35,7 @@ instance GenValid Frequency where
 
 instance GenValid Interval where
   shrinkValid = fmap Interval . shrinkValid . unInterval
-  genValid = Interval <$> sized (\s -> choose (1, max 1 (fromIntegral s))) -- no point in generating huge intervals
+  genValid = Interval <$> sized (\s -> choose (1, max 1 (fromMaybe 1 (toIntegralSized s)))) -- no point in generating huge intervals
 
 instance GenValid Until where
   genValid =

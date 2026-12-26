@@ -1,12 +1,12 @@
 {-# LANGUAGE AllowAmbiguousTypes #-}
 {-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE ScopedTypeVariables #-}
-{-# LANGUAGE TypeApplications #-}
 {-# OPTIONS_GHC -fno-warn-orphans #-}
 
 module ICal.PropertyType.Gen where
 
 import Conformance
+import Data.Fixed (Pico)
 import Data.GenValidity
 import Data.GenValidity.ByteString ()
 import Data.GenValidity.CaseInsensitive ()
@@ -14,7 +14,7 @@ import Data.GenValidity.Containers ()
 import Data.GenValidity.Text ()
 import Data.GenValidity.Time ()
 import Data.GenValidity.URI ()
-import Data.Time (LocalTime (..), TimeOfDay (..), UTCTime (..), localTimeToUTC, utc, utcToLocalTime)
+import Data.Time (LocalTime (..), TimeOfDay (..), UTCTime (..), localTimeToUTC, secondsToDiffTime, utc, utcToLocalTime)
 import GHC.Stack
 import ICal.ContentLine
 import ICal.Parameter ()
@@ -90,7 +90,7 @@ shrinkImpreciseUTCTime (UTCTime d dt) = do
   (d', dt') <-
     shrinkTuple
       shrinkValid
-      (fmap (fromIntegral @Int) . shrinkValid . floor)
+      (fmap secondsToDiffTime . shrinkValid . floor)
       (d, dt)
   pure (UTCTime d' dt')
 
@@ -107,7 +107,7 @@ genImpreciseTimeOfDay =
   TimeOfDay
     <$> choose (0, 23)
     <*> choose (0, 59)
-    <*> (fromIntegral <$> (choose (0, 60) :: Gen Int))
+    <*> (intToPico <$> choose (0, 60))
 
 shrinkImpreciseTimeOfDay :: TimeOfDay -> [TimeOfDay]
 shrinkImpreciseTimeOfDay (TimeOfDay h m s) = do
@@ -116,7 +116,7 @@ shrinkImpreciseTimeOfDay (TimeOfDay h m s) = do
       (shrinkRangeDown (0, 23))
       ( shrinkTuple
           (shrinkRangeDown (0, 59))
-          (fmap (fromIntegral @Int) . shrinkRangeDown (0, 60) . floor)
+          (fmap intToPico . shrinkRangeDown (0, 60) . floor)
       )
       (h, (m, s))
   pure $ TimeOfDay h' m' s'
@@ -221,3 +221,7 @@ propertyTypeSpec = withFrozenCallStack $ do
             case runConformStrict $ propertyTypeP value of
               Left err -> expectationFailure $ show err
               Right actual -> actual `shouldBe` propertyType
+
+-- | A 'Pico' holds every whole number exactly.
+intToPico :: Int -> Pico
+intToPico = fromIntegral

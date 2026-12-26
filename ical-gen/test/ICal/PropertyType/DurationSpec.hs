@@ -5,6 +5,7 @@
 
 module ICal.PropertyType.DurationSpec (spec) where
 
+import Data.Time (NominalDiffTime)
 import ICal.ContentLine
 import ICal.PropertyType.Duration
 import ICal.PropertyType.Duration.Gen ()
@@ -117,5 +118,7 @@ spec = do
         nominalDiffTimeDuration
     it "roundtrips for whole seconds" $
       forAllValid $ \seconds ->
-        let ndt = fromIntegral (seconds :: Int)
+        let intToNominalDiffTime :: Int -> NominalDiffTime
+            intToNominalDiffTime = fromIntegral
+            ndt = intToNominalDiffTime seconds
          in durationNominalDiffTime (nominalDiffTimeDuration ndt) `shouldBe` ndt

@@ -178,9 +178,9 @@ durDateNominalDiffTime :: DurDate -> Time.NominalDiffTime
 durDateNominalDiffTime DurDate {..} =
   product
     [ signSignum durDateSign,
-      fromIntegral durDateDay * Time.nominalDay
-        + (fromIntegral durDateHour * 60 + fromIntegral durDateMinute) * 60
-        + fromIntegral durDateSecond
+      wordToNominalDiffTime durDateDay * Time.nominalDay
+        + (wordToNominalDiffTime durDateHour * 60 + wordToNominalDiffTime durDateMinute) * 60
+        + wordToNominalDiffTime durDateSecond
     ]
 
 data DurTime = DurTime
@@ -199,8 +199,8 @@ durTimeNominalDiffTime :: DurTime -> Time.NominalDiffTime
 durTimeNominalDiffTime DurTime {..} =
   product
     [ signSignum durTimeSign,
-      (fromIntegral durTimeHour * 60 + fromIntegral durTimeMinute) * 60
-        + fromIntegral durTimeSecond
+      (wordToNominalDiffTime durTimeHour * 60 + wordToNominalDiffTime durTimeMinute) * 60
+        + wordToNominalDiffTime durTimeSecond
     ]
 
 data DurWeek = DurWeek
@@ -217,10 +217,14 @@ durWeekNominalDiffTime :: DurWeek -> Time.NominalDiffTime
 durWeekNominalDiffTime DurWeek {..} =
   product
     [ signSignum durWeekSign,
-      fromIntegral durWeekWeek,
+      wordToNominalDiffTime durWeekWeek,
       7,
       Time.nominalDay
     ]
+
+-- | A 'Time.NominalDiffTime' holds every whole number of seconds exactly.
+wordToNominalDiffTime :: Word -> Time.NominalDiffTime
+wordToNominalDiffTime = fromIntegral
 
 data Sign = Positive | Negative
   deriving (Show, Eq, Ord, Generic)

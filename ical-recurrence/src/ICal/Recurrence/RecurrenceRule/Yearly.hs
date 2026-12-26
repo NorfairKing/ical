@@ -1,6 +1,7 @@
 module ICal.Recurrence.RecurrenceRule.Yearly (yearlyDateTimeRecurrence) where
 
 import Control.Monad
+import Data.Bits (toIntegralSized)
 import Data.List (sort)
 import qualified Data.List.NonEmpty as NE
 import Data.Maybe
@@ -131,12 +132,12 @@ yearlyDayCandidate
               Just ds -> NE.toList ds
             Just mds -> do
               (month, md) <- NE.toList mds
-              d' <- maybeToList $ fromGregorianValid year (monthToMonthNo month) (fromIntegral md)
+              d' <- maybeToList $ toIntegralSized md >>= fromGregorianValid year (monthToMonthNo month)
               guard $ byDayLimitInYear byDays d'
               pure d'
           Just yds -> do
             yd <- NE.toList yds
-            d' <- maybeToList $ fromOrdinalDateValid year $ fromIntegral yd
+            d' <- maybeToList $ toIntegralSized yd >>= fromOrdinalDateValid year
             guard $ byMonthDayLimit byMonthDays d'
             guard $ byDayLimitInYear byDays d'
             pure d'
@@ -147,7 +148,7 @@ yearlyDayCandidate
               then byMonthDayExpand year month md_ byMonthDays
               else case byMonthDayExpandMonth year month byMonthDays of
                 Nothing -> [1 .. 31]
-                Just mds -> map fromIntegral $ NE.toList mds
+                Just mds -> mapMaybe toIntegralSized $ NE.toList mds
           d' <- maybeToList $ fromGregorianValid year (monthToMonthNo month) md
           guard $ byDayLimit byDays d'
           condition <- case mYearDays of
@@ -155,7 +156,7 @@ yearlyDayCandidate
             Just yds -> do
               yd <- NE.toList yds
               let (_, yd') = toOrdinalDate d'
-              pure $ fromIntegral yd == yd'
+              pure $ toInteger yd == toInteger yd'
           guard condition
           pure d'
       Just wnos -> do
@@ -189,7 +190,7 @@ yearlyDayCandidate
           Just yds -> do
             yd <- NE.toList yds
             let (_, yd') = toOrdinalDate d'
-            pure $ fromIntegral yd == yd'
+            pure $ toInteger yd == toInteger yd'
         guard yearDayCondition
         guard $ byMonthDayLimit byMonthDays d'
         pure d'
