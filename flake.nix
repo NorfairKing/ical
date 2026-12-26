@@ -26,6 +26,8 @@
     conformance.flake = false;
     dekking.url = "github:NorfairKing/dekking";
     dekking.flake = false;
+    hopinion.url = "github:NorfairKing/hopinion";
+    hopinion.flake = false;
   };
 
   outputs =
@@ -42,6 +44,7 @@
     , opt-env-conf
     , conformance
     , dekking
+    , hopinion
     }:
     let
       system = "x86_64-linux";
@@ -61,6 +64,21 @@
         ]
       );
       haskellPackages = haskellPackagesFor nixpkgs;
+      # hopinion is built against the versions of its dependencies that this
+      # flake pins, through their overlays, rather than against the package set
+      # that builds ical.
+      hopinionPkgs = import nixpkgs {
+        inherit system;
+        overlays = [
+          (import (hopinion + "/nix/overlay.nix"))
+          (import (validity + "/nix/overlay.nix"))
+          (import (autodocodec + "/nix/overlay.nix"))
+          (import (safe-coloured-text + "/nix/overlay.nix"))
+          (import (fast-myers-diff + "/nix/overlay.nix"))
+          (import (sydtest + "/nix/overlay.nix"))
+          (import (opt-env-conf + "/nix/overlay.nix"))
+        ];
+      };
     in
     {
       overrides.${system} = pkgs.callPackage ./nix/overrides.nix { };
@@ -98,6 +116,18 @@
                 ical ical-gen ical-recurrence ical-recurrence-gen ical-interop-test
               touch $out
             '';
+          hopinion = hopinionPkgs.hopinion.makeHopinionCheck {
+            src = ./.;
+            inherit haskellPackages;
+            packages = [
+              "ical"
+              "ical-gen"
+              "ical-recurrence"
+              "ical-recurrence-gen"
+              "ical-interop-test"
+              "ical-spec-check"
+            ];
+          };
           coverage-report = haskellPackages.dekking.makeCoverageReport {
             name = "test-coverage-report";
             packages = [
