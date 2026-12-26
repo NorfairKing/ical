@@ -21,7 +21,6 @@ disabled-rules:
   - HsStrictFields
   - HsTestOneSpecPerFile
   - TestGenValidSpecPerGenValid
-  - TestHashableSpecPerWrittenOutHashable
   - TestJsonSpecPerJsonType
   - TestMonoidSpecPerWrittenOutMonoid
   - TestNoTestHelpers
