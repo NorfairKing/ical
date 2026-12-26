@@ -188,12 +188,14 @@ instance Exception ICalParseError where
 -- Use 'displayException'@ :: ICalParseFixableError -> String@ to display this error nicely.
 data ICalParseFixableError
   = UnfoldingFixableError !UnfoldingFixableError
+  | ContentLineParseFixableError !ContentLineFixableError
   | CalendarParseFixableError !CalendarParseFixableError
   deriving (Show, Eq)
 
 instance Exception ICalParseFixableError where
   displayException = \case
     UnfoldingFixableError fe -> displayException fe
+    ContentLineParseFixableError fe -> displayException fe
     CalendarParseFixableError fe -> displayException fe
 
 -- | Parse warning
@@ -243,7 +245,7 @@ parseICalendar ::
     ICalendar
 parseICalendar contents = do
   unfoldedLines <- conformMapAll UnfoldingError UnfoldingFixableError absurd $ parseUnfoldedLines contents
-  contentLines <- conformMapAll ContentLineParseError absurd absurd $ conformFromEither $ mapM parseContentLineFromUnfoldedLine unfoldedLines
+  contentLines <- conformMapAll ContentLineParseError ContentLineParseFixableError absurd $ mapM conformContentLineFromUnfoldedLine unfoldedLines
   conformMapAll CalendarParseError CalendarParseFixableError CalendarParseWarning $ parseICalendarFromContentLines contentLines
 
 -- | Parse a single @VCALENDAR@
@@ -256,7 +258,7 @@ parseVCalendar ::
     Calendar
 parseVCalendar contents = do
   unfoldedLines <- conformMapAll UnfoldingError UnfoldingFixableError absurd $ parseUnfoldedLines contents
-  contentLines <- conformMapAll ContentLineParseError absurd absurd $ conformFromEither $ mapM parseContentLineFromUnfoldedLine unfoldedLines
+  contentLines <- conformMapAll ContentLineParseError ContentLineParseFixableError absurd $ mapM conformContentLineFromUnfoldedLine unfoldedLines
   conformMapAll CalendarParseError CalendarParseFixableError CalendarParseWarning $ parseVCalendarFromContentLines contentLines
 
 -- | Render an ICalendar as a ByteString using the UTF8 encoding.
@@ -311,7 +313,7 @@ parseComponentFromText ::
     component
 parseComponentFromText contents = do
   unfoldedLines <- conformMapAll UnfoldingError UnfoldingFixableError absurd $ parseUnfoldedLines contents
-  contentLines <- conformMapAll ContentLineParseError absurd absurd $ conformFromEither $ mapM parseContentLineFromUnfoldedLine unfoldedLines
+  contentLines <- conformMapAll ContentLineParseError ContentLineParseFixableError absurd $ mapM conformContentLineFromUnfoldedLine unfoldedLines
   conformMapAll CalendarParseError CalendarParseFixableError CalendarParseWarning $ parseComponentFromContentLines contentLines
 
 -- | Render an individual component from Text directly

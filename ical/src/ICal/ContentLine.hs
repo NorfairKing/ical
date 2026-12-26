@@ -13,6 +13,8 @@ module ICal.ContentLine
     emptyContentLineValue,
     mkSimpleContentLineValue,
     parseContentLineFromUnfoldedLine,
+    conformContentLineFromUnfoldedLine,
+    ContentLineFixableError (..),
     renderContentLineToUnfoldedLine,
     ParamName (..),
     ParamValue (..),
@@ -46,8 +48,10 @@ module ICal.ContentLine
   )
 where
 
+import Conformance
 import Control.Arrow (left)
 import Control.DeepSeq
+import Control.Exception (Exception (..))
 import Control.Monad
 import Data.CaseInsensitive (CI)
 import qualified Data.CaseInsensitive as CI
@@ -264,6 +268,49 @@ ciToParamValue c =
 parseContentLineFromUnfoldedLine :: UnfoldedLine -> Either String ContentLine
 parseContentLineFromUnfoldedLine (UnfoldedLine t) = left errorBundlePretty $ parse contentLineP "" t
 
+-- | What lenient parsing accepts in a content line, although the grammar
+-- forbids it
+data ContentLineFixableError
+  = -- | A property or parameter name with letters outside of ASCII
+    ContentLineNonAsciiName !Text
+  | -- | A parameter that occurs more than once, of which only the last
+    -- occurrence is kept
+    ContentLineDuplicateParameter !ParamName
+  deriving (Show, Eq)
+
+instance Exception ContentLineFixableError where
+  displayException = \case
+    ContentLineNonAsciiName n ->
+      unwords ["The name contains letters outside of ASCII:", show n]
+    ContentLineDuplicateParameter n ->
+      unwords ["The parameter occurs more than once, so only its last occurrence was kept:", show (CI.original (unParamName n))]
+
+-- | Parse a content line, with a fixable error for each way in which it breaks
+-- the grammar but can be read anyway.
+--
+-- The ALPHA of the grammar is ASCII only, and the property definitions say
+-- of each parameter that it MUST NOT occur more than once.
+conformContentLineFromUnfoldedLine ::
+  UnfoldedLine ->
+  Conform String ContentLineFixableError Void ContentLine
+conformContentLineFromUnfoldedLine (UnfoldedLine t) = do
+  (name, params, raw) <- conformFromEither $ left errorBundlePretty $ parse contentLinePartsP "" t
+  let names = CI.original (unContentLineName name) : map (CI.original . unParamName . fst) params
+  forM_ (filter (not . T.all Char.isAscii) names) $ \n ->
+    emitFixableError $ ContentLineNonAsciiName n
+  let counts = M.fromListWith (+) (map (\(n, _) -> (n, 1 :: Int)) params)
+  forM_ (M.keys (M.filter (> 1) counts)) $ \n ->
+    emitFixableError $ ContentLineDuplicateParameter n
+  pure
+    ContentLine
+      { contentLineName = name,
+        contentLineValue =
+          ContentLineValue
+            { contentLineValueParams = M.fromList params,
+              contentLineValueRaw = raw
+            }
+      }
+
 renderContentLineToUnfoldedLine :: ContentLine -> UnfoldedLine
 renderContentLineToUnfoldedLine =
   UnfoldedLine . LT.toStrict . LTB.toLazyText . contentLineB
@@ -307,22 +354,35 @@ contentLineP = do
 contentLineNameP :: P ContentLineName
 contentLineNameP = ContentLineName <$> tokenTextP
 
--- | [section 3.1.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1.1)
+contentLineValueP :: P ContentLineValue
+contentLineValueP = do
+  (params, contentLineValueRaw) <- contentLineValuePartsP
+  let contentLineValueParams = M.fromList params
+  pure ContentLineValue {..}
+
+-- | The parts of a content line, with its parameters in the order they are in
+contentLinePartsP :: P (ContentLineName, [(ParamName, NonEmpty ParamValue)], Text)
+contentLinePartsP = do
+  name <- contentLineNameP
+  (params, raw) <- contentLineValuePartsP
+  pure (name, params, raw)
+
+-- [section 3.1.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1.1)
 --
 -- @
 -- Some properties allow a list of parameters.  Each property parameter
 -- in a list of property parameters MUST be separated by a SEMICOLON
 -- character.
 -- @
-contentLineValueP :: P ContentLineValue
-contentLineValueP = do
-  contentLineValueParams <- fmap M.fromList $
+contentLineValuePartsP :: P ([(ParamName, NonEmpty ParamValue)], Text)
+contentLineValuePartsP = do
+  params <-
     many $ do
       void $ char ';'
       paramP
   void $ char ':'
-  contentLineValueRaw <- contentLineValueRawP
-  pure ContentLineValue {..}
+  raw <- contentLineValueRawP
+  pure (params, raw)
 
 -- [section 3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1)
 --
