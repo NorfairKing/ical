@@ -216,6 +216,10 @@ data Calendar = Calendar
     -- | This property is one of the new properties specified in RFC 7986.
     calendarURL :: !(Maybe URL),
     -- | This property is one of the new properties specified in RFC 7986.
+    calendarRefreshInterval :: !(Maybe RefreshInterval),
+    -- | This property is one of the new properties specified in RFC 7986.
+    calendarSource :: !(Maybe Source),
+    -- | This property is one of the new properties specified in RFC 7986.
     calendarNames :: ![Name],
     -- | This property is one of the new properties specified in RFC 7986.
     calendarDescriptions :: ![Description],
@@ -292,6 +296,8 @@ instance IsComponent Calendar where
     calendarUID <- optionalPropertyP componentProperties
     calendarURL <- optionalPropertyP componentProperties
     calendarLastModified <- optionalPropertyP componentProperties
+    calendarRefreshInterval <- optionalPropertyP componentProperties
+    calendarSource <- optionalPropertyP componentProperties
     calendarNames <- listOfPropertiesP componentProperties
     calendarDescriptions <- listOfPropertiesP componentProperties
     calendarCategories <- setOfPropertiesP componentProperties
@@ -318,6 +324,8 @@ instance IsComponent Calendar where
               optionalPropertyB calendarUID,
               optionalPropertyB calendarLastModified,
               optionalPropertyB calendarURL,
+              optionalPropertyB calendarRefreshInterval,
+              optionalPropertyB calendarSource,
               listOfPropertiesB calendarNames,
               listOfPropertiesB calendarDescriptions,
               setOfPropertiesB calendarCategories,
@@ -345,6 +353,8 @@ makeCalendar prodId =
       calendarUID = Nothing,
       calendarLastModified = Nothing,
       calendarURL = Nothing,
+      calendarRefreshInterval = Nothing,
+      calendarSource = Nothing,
       calendarNames = [],
       calendarDescriptions = [],
       calendarCategories = S.empty,

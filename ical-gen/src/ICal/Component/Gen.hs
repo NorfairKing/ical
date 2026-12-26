@@ -59,6 +59,8 @@ instance GenValid Calendar where
     calendarUID <- genValid
     calendarLastModified <- genValid
     calendarURL <- genValid
+    calendarRefreshInterval <- genValid
+    calendarSource <- genValid
     calendarNames <- genValid
     calendarDescriptions <- genValid
     calendarCategories <- genValid

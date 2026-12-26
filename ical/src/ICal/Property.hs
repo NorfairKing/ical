@@ -4960,3 +4960,118 @@ makeName nameContents =
   let nameAlternateTextRepresentation = Nothing
       nameLanguage = Nothing
    in Name {..}
+
+-- | Refresh Interval
+--
+-- === [section 5.7 of RFC 7986](https://datatracker.ietf.org/doc/html/rfc7986#section-5.7)
+--
+-- @
+-- Property Name:  REFRESH-INTERVAL
+--
+-- Purpose:  This property specifies a suggested minimum interval for
+--    polling for changes of the calendar data from the original source
+--    of that data.
+--
+-- Value Type:  DURATION -- no default
+--
+-- Property Parameters:  IANA and non-standard property parameters can
+--    be specified on this property.
+--
+-- Conformance:  This property can be specified once in an iCalendar
+--    object.
+--
+-- Description:  This property specifies a positive duration that gives
+--    a suggested minimum polling interval for checking for updates to
+--    the calendar data.  The value of this property SHOULD be used by
+--    calendar user agents to limit the polling interval for calendar
+--    data updates to the minimum interval specified.
+--
+-- Format Definition:  This property is defined by the following
+--    notation:
+--
+-- refresh      = "REFRESH-INTERVAL" refreshparam
+--                  ":" dur-value CRLF
+--                  ;consisting of a positive duration of time.
+--
+-- refreshparam = *(
+--                 ;
+--                 ; The following is REQUIRED,
+--                 ; but MUST NOT occur more than once.
+--                 ;
+--                 (";" "VALUE" "=" "DURATION") /
+--                 ;
+--                 ; The following is OPTIONAL,
+--                 ; and MAY occur more than once.
+--                 ;
+--                 (";" other-param)
+--                 ;
+--                 )
+--
+-- Example:  The following is an example of this property:
+--
+-- REFRESH-INTERVAL;VALUE=DURATION:P1W
+-- @
+newtype RefreshInterval = RefreshInterval {unRefreshInterval :: Duration}
+  deriving (Show, Eq, Ord, Generic)
+
+instance Validity RefreshInterval where
+  validate ri@(RefreshInterval d) =
+    mconcat
+      [ genericValidate ri,
+        declare "the duration is positive" $ durationNominalDiffTime d > 0
+      ]
+
+instance NFData RefreshInterval
+
+instance IsProperty RefreshInterval where
+  propertyName Proxy = "REFRESH-INTERVAL"
+  propertyP = wrapPropertyTypeP RefreshInterval
+  propertyB = typedPropertyTypeB . unRefreshInterval
+
+-- | Source
+--
+-- === [section 5.8 of RFC 7986](https://datatracker.ietf.org/doc/html/rfc7986#section-5.8)
+--
+-- @
+-- Property Name:  SOURCE
+--
+-- Purpose:  This property identifies a URI where calendar data can be
+--    refreshed from.
+--
+-- Value Type:  URI -- no default
+--
+-- Property Parameters:  IANA and non-standard property parameters can
+--    be specified on this property.
+--
+-- Conformance:  This property can be specified once in an iCalendar
+--    object.
+--
+-- Description:  This property identifies a location where a client can
+--    retrieve updated data for the calendar.  Clients SHOULD honor any
+--    specified "REFRESH-INTERVAL" value when periodically retrieving
+--    data.  Note that this property differs from the "URL" property in
+--    that "URL" is meant to provide an alternative representation of
+--    the calendar data rather than the original location of the data.
+--
+-- Format Definition:  This property is defined by the following
+--    notation:
+--
+-- source       = "SOURCE" sourceparam ":" uri CRLF
+--
+-- sourceparam = *(";" other-param)
+--
+-- Example:  The following is an example of this property:
+--
+-- SOURCE;VALUE=URI:https://example.com/holidays.ics
+-- @
+newtype Source = Source {unSource :: URI}
+  deriving (Show, Eq, Ord, Generic)
+
+instance Validity Source
+
+instance NFData Source
+
+instance IsProperty Source where
+  propertyName Proxy = "SOURCE"
+  propertyP = wrapPropertyTypeP Source
+  propertyB = typedPropertyTypeB . unSource

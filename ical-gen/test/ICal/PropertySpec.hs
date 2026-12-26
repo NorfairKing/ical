@@ -1556,3 +1556,53 @@ spec = do
     -- NAME:Company Vacation Days
     -- @
     propertyExampleSpec "NAME:Company Vacation Days" (makeName "Company Vacation Days")
+
+  describe "RefreshInterval" $ do
+    genValidSpec @RefreshInterval
+    propertySpec @RefreshInterval
+
+    it "is invalid for a duration that is not positive" $
+      shouldBeInvalid
+        ( RefreshInterval
+            ( DurationTime
+                DurTime
+                  { durTimeSign = SignPositive,
+                    durTimeHour = 0,
+                    durTimeMinute = 0,
+                    durTimeSecond = 0
+                  }
+            )
+        )
+
+    -- [RFC 7986 section 5.7](https://datatracker.ietf.org/doc/html/rfc7986#section-5.7)
+    --
+    -- @
+    -- Example:  The following is an example of this property:
+    --
+    -- REFRESH-INTERVAL;VALUE=DURATION:P1W
+    -- @
+    propertyExampleSpec
+      "REFRESH-INTERVAL;VALUE=DURATION:P1W"
+      ( RefreshInterval
+          ( DurationWeek
+              DurWeek
+                { durWeekSign = SignPositive,
+                  durWeekWeek = 1
+                }
+          )
+      )
+
+  describe "Source" $ do
+    genValidSpec @Source
+    propertySpec @Source
+
+    -- [RFC 7986 section 5.8](https://datatracker.ietf.org/doc/html/rfc7986#section-5.8)
+    --
+    -- @
+    -- Example:  The following is an example of this property:
+    --
+    -- SOURCE;VALUE=URI:https://example.com/holidays.ics
+    -- @
+    propertyExampleSpec
+      "SOURCE;VALUE=URI:https://example.com/holidays.ics"
+      (Source "https://example.com/holidays.ics")

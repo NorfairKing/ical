@@ -84,6 +84,12 @@ instance GenValid Description
 
 instance GenValid Name
 
+instance GenValid RefreshInterval
+
+instance GenValid Source where
+  genValid = genValidStructurallyWithoutExtraChecking
+  shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
+
 instance GenValid GeographicPosition where
   genValid =
     GeographicPosition
