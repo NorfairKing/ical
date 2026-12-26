@@ -11,6 +11,9 @@
 * The `NAME` property of RFC 7986 is supported on `VCALENDAR`, as
   `calendarNames`.
 
+* `CATEGORIES` is supported on `VCALENDAR`, as `calendarCategories`, as RFC
+  7986 allows.
+
 * Every constructor and record field is named after its type, so a name says
   which type it belongs to. For example, `TypeDate` is now `ValueDataTypeDate`,
   `Daily` is `FrequencyDaily`, `January` is `MonthJanuary`, `QuotedParam` is

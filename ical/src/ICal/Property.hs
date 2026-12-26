@@ -715,6 +715,25 @@ instance IsProperty Attachment where
 --     "TRAVEL", "VACATION".  Categories can be specified in any
 --     registered language.
 -- @
+--
+-- === [section 5.6 of RFC 7986](https://datatracker.ietf.org/doc/html/rfc7986#section-5.6)
+--
+-- @
+-- This specification modifies the definition of the "CATEGORIES"
+-- property to allow it to be defined in an iCalendar object.  The
+-- following additions are made to the definition of this property,
+-- originally specified in Section 3.8.1.2 of [RFC5545].
+--
+-- Purpose:  This property defines the categories for an entire
+--    calendar.
+--
+-- Conformance:  This property can be specified multiple times in an
+--    iCalendar object.
+--
+-- Description:  When multiple properties are present, the set of
+--    categories that apply to the iCalendar object are the union of all
+--    the categories listed in each property value.
+-- @
 data Categories = Categories
   { -- The spec requires at least one category, which this list does not.
     categories :: ![Text],

@@ -61,6 +61,7 @@ instance GenValid Calendar where
     calendarURL <- genValid
     calendarNames <- genValid
     calendarDescriptions <- genValid
+    calendarCategories <- genValid
     calendarImages <- genValid
     (a, b, c, d, e) <- genSplit5 s
     calendarEvents <- resize a genValid

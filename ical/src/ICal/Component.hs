@@ -26,6 +26,8 @@ import Data.DList (DList (..))
 import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as M
 import Data.Proxy
+import Data.Set (Set)
+import qualified Data.Set as S
 import Data.Validity
 import Data.Validity.Text ()
 import Data.Validity.Time ()
@@ -218,6 +220,8 @@ data Calendar = Calendar
     -- | This property is one of the new properties specified in RFC 7986.
     calendarDescriptions :: ![Description],
     -- | This property is one of the new properties specified in RFC 7986.
+    calendarCategories :: !(Set Categories),
+    -- | This property is one of the new properties specified in RFC 7986.
     calendarImages :: ![Image],
     -- TODO:
     -- [section 3.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6)
@@ -290,6 +294,7 @@ instance IsComponent Calendar where
     calendarLastModified <- optionalPropertyP componentProperties
     calendarNames <- listOfPropertiesP componentProperties
     calendarDescriptions <- listOfPropertiesP componentProperties
+    calendarCategories <- setOfPropertiesP componentProperties
     calendarImages <- listOfPropertiesP componentProperties
 
     calendarEvents <- subComponentsP componentSubcomponents
@@ -315,6 +320,7 @@ instance IsComponent Calendar where
               optionalPropertyB calendarURL,
               listOfPropertiesB calendarNames,
               listOfPropertiesB calendarDescriptions,
+              setOfPropertiesB calendarCategories,
               listOfPropertiesB calendarImages
             ],
         componentSubcomponents =
@@ -341,6 +347,7 @@ makeCalendar prodId =
       calendarURL = Nothing,
       calendarNames = [],
       calendarDescriptions = [],
+      calendarCategories = S.empty,
       calendarImages = [],
       calendarEvents = [],
       calendarTodos = [],
