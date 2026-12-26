@@ -20,7 +20,6 @@ disabled-rules:
   - HsStrictAccumulator
   - HsStrictFields
   - HsTestOneSpecPerFile
-  - HsValidateExtendsGeneric
   - TestEqSpecPerWrittenOutEq
   - TestGenValidSpecPerGenValid
   - TestHashableSpecPerWrittenOutHashable
