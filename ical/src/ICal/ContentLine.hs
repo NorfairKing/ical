@@ -247,6 +247,8 @@ ciToParamValue c =
         then QuotedParam t
         else UnquotedParam c
 
+-- [section 3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1)
+--
 -- @
 -- When parsing a content line, folded lines MUST first be unfolded
 -- according to the unfolding procedure described above.
@@ -289,6 +291,8 @@ contentLineP = do
   contentLineValue <- contentLineValueP
   pure ContentLine {..}
 
+-- [section 3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1)
+--
 -- @
 --   name          = iana-token / x-name
 --
@@ -320,6 +324,8 @@ contentLineValueP = do
   contentLineValueRaw <- contentLineValueRawP
   pure ContentLineValue {..}
 
+-- [section 3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1)
+--
 -- @
 --   value         = *VALUE-CHAR
 -- [...]
@@ -338,6 +344,8 @@ tokenTextP = CI.mk . T.pack <$> some (letterChar <|> digitChar <|> char '-')
 validateNameChar :: Char -> Validation
 validateNameChar c = declare "The character is a name character" $ Char.isAlpha c || Char.isDigit c || c == '-'
 
+-- [section 3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1)
+--
 -- @
 --   vendorid      = 3*(ALPHA / DIGIT)
 --   ; Vendor identification
@@ -347,6 +355,8 @@ validateVendorIdChar c =
   declare "The character is a letter or a digit" $
     Char.isAlpha c || Char.isDigit c
 
+-- [section 3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1)
+--
 -- @
 --   param         = param-name "=" param-value *("," param-value)
 --   ; Each property defines the specific ABNF for the parameters
@@ -374,12 +384,16 @@ paramP = do
     paramValueP
   pure (name, firstValue :| restOfValues)
 
+-- [section 3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1)
+--
 -- @
 --   param-name    = iana-token / x-name
 -- @
 paramNameP :: P ParamName
 paramNameP = ParamName <$> tokenTextP
 
+-- [section 3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1)
+--
 -- @
 --   param-value   = paramtext / quoted-string
 -- @
@@ -388,12 +402,16 @@ paramValueP =
   try (QuotedParam <$> quotedStringP)
     <|> (UnquotedParam <$> paramTextP)
 
+-- [section 3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1)
+--
 -- @
 --   paramtext     = *SAFE-CHAR
 -- @
 paramTextP :: P (CI Text)
 paramTextP = CI.mk . unescapeParamValue . T.pack <$> many safeCharP
 
+-- [section 3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1)
+--
 -- @
 --   quoted-string = DQUOTE *QSAFE-CHAR DQUOTE
 -- @
@@ -404,6 +422,8 @@ quotedStringP = do
   void $ char' '"'
   pure t
 
+-- [section 3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1)
+--
 -- @
 --   QSAFE-CHAR    = WSP / %x21 / %x23-7E / NON-US-ASCII
 --   ; Any character except CONTROL and DQUOTE
@@ -426,6 +446,8 @@ validateQSafeChar c = do
     _ | o >= 0x80 -> True -- NON-US-ASCII
     _ -> False
 
+-- [section 3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1)
+--
 -- @
 --   SAFE-CHAR     = WSP / %x21 / %x23-2B / %x2D-39 / %x3C-7E
 --                 / NON-US-ASCII

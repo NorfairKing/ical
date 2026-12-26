@@ -289,6 +289,8 @@ instance Validity Alarm where
     mconcat
       [ genericValidate alarm,
         case alarmAction of
+          -- [section 3.6.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.6)
+          --
           -- @
           --     audioprop  = *(
           --                ;
@@ -316,6 +318,8 @@ instance Validity Alarm where
           --                )
           -- @
           ActionAudio -> mempty
+          -- [section 3.6.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.6)
+          --
           -- @
           --     dispprop   = *(
           --                ;
@@ -341,6 +345,8 @@ instance Validity Alarm where
             mconcat
               [ declare "Has a description" $ isJust alarmDescription
               ]
+          -- [section 3.6.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.6)
+          --
           -- @
           --     emailprop  = *(
           --                ;
@@ -440,6 +446,8 @@ vAlarmB Alarm {..} =
       componentSubcomponents = M.empty
     }
 
+-- [section 3.6.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.6)
+--
 -- @
 --     audioprop  = *(
 --                ;
@@ -476,6 +484,8 @@ makeAudioAlarm alarmTrigger =
       alarmAttachments = S.empty
    in Alarm {..}
 
+-- [section 3.6.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.6)
+--
 -- @
 --     dispprop   = *(
 --                ;
@@ -507,6 +517,8 @@ makeDisplayAlarm description alarmTrigger =
       alarmAttachments = S.empty
    in Alarm {..}
 
+-- [section 3.6.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.6)
+--
 -- @
 --     emailprop  = *(
 --                ;

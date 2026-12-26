@@ -93,6 +93,8 @@ spec = do
       )
       (DateTimeZoned "America/New_York" $ LocalTime (fromGregorian 1998 01 19) (TimeOfDay 02 00 00))
 
+    -- [section 3.3.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.5)
+    --
     -- @
     --       The form of date and time with UTC offset MUST NOT be used.  For
     --       example, the following is not valid for a DATE-TIME value:

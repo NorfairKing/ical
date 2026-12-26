@@ -452,13 +452,17 @@ import ICal.PropertyType.RecurrenceRule
 --     END:VTIMEZONE
 -- @
 data TimeZone = TimeZone
-  { -- @
+  { -- [section 3.6.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.5)
+    --
+    -- @
     -- ; 'tzid' is REQUIRED, but MUST NOT occur more
     -- ; than once.
     -- ;
     -- tzid /
     -- @
     timeZoneId :: !TimeZoneIdentifier,
+    -- [section 3.6.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.5)
+    --
     -- @
     -- ; 'last-mod' and 'tzurl' are OPTIONAL,
     -- ; but MUST NOT occur more than once.
@@ -467,6 +471,8 @@ data TimeZone = TimeZone
     -- @
     timeZoneLastModified :: !(Maybe LastModified),
     timeZoneURL :: !(Maybe TimeZoneURL),
+    -- [section 3.6.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.5)
+    --
     -- @
     -- ; One of 'standardc' or 'daylightc' MUST occur
     -- ; and each MAY occur more than once.
@@ -474,6 +480,8 @@ data TimeZone = TimeZone
     -- standardc / daylightc /
     -- @
     timeZoneObservances :: !(Set TimeZoneObservance)
+    -- [section 3.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6)
+    --
     -- @
     -- ; The following are OPTIONAL,
     -- ; and MAY occur more than once.
@@ -577,12 +585,16 @@ instance IsComponent Daylight where
   componentB = observanceB . unDaylight
 
 data Observance = Observance
-  { -- @
+  { -- [section 3.6.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.5)
+    --
+    -- @
     -- ; The following are REQUIRED,
     -- ; but MUST NOT occur more than once.
     -- ;
     -- dtstart / tzoffsetto / tzoffsetfrom /
     -- @
+    -- [section 3.6.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.5)
+    --
     -- @
     -- The mandatory "DTSTART" property gives the effective onset date
     -- and local time for the time zone sub-component definition.
@@ -592,6 +604,8 @@ data Observance = Observance
     observanceDateTimeStart :: !Time.LocalTime,
     observanceTimeZoneOffsetTo :: !TimeZoneOffsetTo,
     observanceTimeZoneOffsetFrom :: !TimeZoneOffsetFrom,
+    -- [section 3.6.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.1)
+    --
     -- @
     -- ; The following is OPTIONAL,
     -- ; but SHOULD NOT occur more than once.
@@ -599,6 +613,8 @@ data Observance = Observance
     -- rrule /
     -- @
     observanceRecurrenceRules :: !(Set RecurrenceRule),
+    -- [section 3.6.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.5)
+    --
     -- @
     -- ; The following are OPTIONAL,
     -- ; and MAY occur more than once.
@@ -635,6 +651,8 @@ makeObservance start from to =
 
 observanceP :: Component -> CP Observance
 observanceP Component {..} = do
+  -- [section 3.6.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.5)
+  --
   -- @
   -- The mandatory "DTSTART" property gives the effective onset date
   -- and local time for the time zone sub-component definition.

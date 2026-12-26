@@ -182,17 +182,23 @@ import ICal.PropertyType.Time
 -- @
 data DateTime
   = -- |
+    -- [section 3.3.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.5)
+    --
     -- @
     -- FORM #1: DATE WITH LOCAL TIME
     -- @
     DateTimeFloating !Time.LocalTime
   | -- |
+    -- [section 3.3.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.5)
+    --
     -- @
     -- FORM #2: DATE WITH UTC TIME
     -- @
     -- TODO: Consider using a LocalTime here too.
     DateTimeUTC !Time.UTCTime
   | -- |
+    -- [section 3.3.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.5)
+    --
     -- @
     -- FORM #3: DATE WITH LOCAL TIME AND TIME ZONE REFERENCE
     -- @

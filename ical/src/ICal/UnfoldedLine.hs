@@ -28,6 +28,8 @@ import GHC.Generics (Generic)
 
 -- | An unfolded line of text, the required newlines are already stripped.
 --
+-- [section 3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1)
+--
 -- @
 -- Lines of text SHOULD NOT be longer than 75 octets, excluding the line
 -- break.  Long content lines SHOULD be split into a multiple line

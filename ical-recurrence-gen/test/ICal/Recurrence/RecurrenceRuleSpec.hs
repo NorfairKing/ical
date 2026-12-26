@@ -17,6 +17,8 @@ spec = describe "Examples from the spec in section 3.8.5.3" $ do
         actual <- shouldConformStrict $ runRWithoutZones $ recurRecurrenceRuleLocalTimes limit dtstart rule
         actual `shouldBe` expected
   it "Daily for 10 occurrences" $ do
+    -- [section 3.8.5.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.3)
+    --
     -- @
     -- Daily for 10 occurrences:
     --
@@ -33,6 +35,8 @@ spec = describe "Examples from the spec in section 3.8.5.3" $ do
       S.map (\d -> LocalTime (fromGregorian 1997 09 d) (TimeOfDay 09 00 00)) [2 .. 11]
 
   it "Daily until December 24, 1997" $ do
+    -- [section 3.8.5.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.3)
+    --
     -- @
     -- Daily until December 24, 1997:
     --
@@ -103,6 +107,8 @@ spec = describe "Examples from the spec in section 3.8.5.3" $ do
       S.fromList (map (\d -> LocalTime d (TimeOfDay 09 00 00)) [from .. to])
 
   it "Every other day - forever" $ do
+    -- [section 3.8.5.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.3)
+    --
     -- @
     -- Every other day - forever:
     --
@@ -129,6 +135,8 @@ spec = describe "Examples from the spec in section 3.8.5.3" $ do
     exampleSpec limit dtstart rule $
       S.fromList (map (\d -> LocalTime d (TimeOfDay 09 00 00)) (everySecond [from .. to]))
   it "Every 10 days, 5 occurrences" $ do
+    -- [section 3.8.5.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.3)
+    --
     -- @
     -- Every 10 days, 5 occurrences:
     --
@@ -153,6 +161,8 @@ spec = describe "Examples from the spec in section 3.8.5.3" $ do
         LocalTime (fromGregorian 1997 10 12) (TimeOfDay 09 00 00)
       ]
   it "Every day in January, for 3 years" $ do
+    -- [section 3.8.5.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.3)
+    --
     -- @
     -- Every day in January, for 3 years:
     --
@@ -192,6 +202,8 @@ spec = describe "Examples from the spec in section 3.8.5.3" $ do
             pure $ LocalTime (fromGregorian y 01 md) (TimeOfDay 09 00 00)
         )
   it "Weekly for 10 occurrences" $ do
+    -- [section 3.8.5.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.3)
+    --
     -- @
     -- Weekly for 10 occurrences:
     --
@@ -221,6 +233,8 @@ spec = describe "Examples from the spec in section 3.8.5.3" $ do
         LocalTime (fromGregorian 1997 11 04) (TimeOfDay 09 00 00)
       ]
   it "Weekly until December 24, 1997" $ do
+    -- [section 3.8.5.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.3)
+    --
     -- @
     -- Weekly until December 24, 1997:
     --
@@ -260,6 +274,8 @@ spec = describe "Examples from the spec in section 3.8.5.3" $ do
         LocalTime (fromGregorian 1997 12 23) (TimeOfDay 09 00 00)
       ]
   it "Every other week - forever" $ do
+    -- [section 3.8.5.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.3)
+    --
     -- @
     -- Every other week - forever:
     --
@@ -297,6 +313,8 @@ spec = describe "Examples from the spec in section 3.8.5.3" $ do
         LocalTime (fromGregorian 1998 02 17) (TimeOfDay 09 00 00)
       ]
   it "Weekly on Tuesday and Thursday for five weeks" $ do
+    -- [section 3.8.5.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.3)
+    --
     -- @
     -- Weekly on Tuesday and Thursday for five weeks:
     --
@@ -341,6 +359,8 @@ spec = describe "Examples from the spec in section 3.8.5.3" $ do
                  ]
     res2 `shouldBe` res1
   it "Every other week on Monday, Wednesday, and Friday until December 24, 1997, starting on Monday, September 1, 1997" $ do
+    -- [section 3.8.5.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.3)
+    --
     -- @
     -- Every other week on Monday, Wednesday, and Friday until December 24, 1997, starting on Monday, September 1, 1997:
     --
@@ -400,6 +420,8 @@ spec = describe "Examples from the spec in section 3.8.5.3" $ do
         LocalTime (fromGregorian 1997 12 22) (TimeOfDay 09 00 00)
       ]
   it "Every other week on Tuesday and Thursday, for 8 occurrences" $ do
+    -- [section 3.8.5.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.3)
+    --
     -- @
     -- Every other week on Tuesday and Thursday, for 8 occurrences:
     --
@@ -433,6 +455,8 @@ spec = describe "Examples from the spec in section 3.8.5.3" $ do
         LocalTime (fromGregorian 1997 10 16) (TimeOfDay 09 00 00)
       ]
   it "Monthly on the first Friday for 10 occurrences" $ do
+    -- [section 3.8.5.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.3)
+    --
     -- @
     -- Monthly on the first Friday for 10 occurrences:
     --
@@ -468,6 +492,8 @@ spec = describe "Examples from the spec in section 3.8.5.3" $ do
         LocalTime (fromGregorian 1998 06 05) (TimeOfDay 09 00 00)
       ]
   it "Monthly on the first Friday until December 24, 1997" $ do
+    -- [section 3.8.5.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.3)
+    --
     -- @
     -- Monthly on the first Friday until December 24, 1997:
     --
@@ -495,6 +521,8 @@ spec = describe "Examples from the spec in section 3.8.5.3" $ do
         LocalTime (fromGregorian 1997 12 05) (TimeOfDay 09 00 00)
       ]
   it "Every other month on the first and last Sunday of the month for 10 occurrences" $ do
+    -- [section 3.8.5.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.3)
+    --
     -- @
     -- Every other month on the first and last Sunday of the month for 10 occurrences:
     --
@@ -531,6 +559,8 @@ spec = describe "Examples from the spec in section 3.8.5.3" $ do
         LocalTime (fromGregorian 1998 05 31) (TimeOfDay 09 00 00)
       ]
   it "Monthly on the second-to-last Monday of the month for 6 months" $ do
+    -- [section 3.8.5.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.3)
+    --
     -- @
     -- Monthly on the second-to-last Monday of the month for 6 months:
     --
@@ -561,6 +591,8 @@ spec = describe "Examples from the spec in section 3.8.5.3" $ do
         LocalTime (fromGregorian 1998 02 16) (TimeOfDay 09 00 00)
       ]
   it "Monthly on the third-to-the-last day of the month, forever" $ do
+    -- [section 3.8.5.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.3)
+    --
     -- @
     -- Monthly on the third-to-the-last day of the month, forever:
     --
@@ -587,6 +619,8 @@ spec = describe "Examples from the spec in section 3.8.5.3" $ do
         LocalTime (fromGregorian 1998 02 26) (TimeOfDay 09 00 00)
       ]
   it "Monthly on the 2nd and 15th of the month for 10 occurrences" $ do
+    -- [section 3.8.5.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.3)
+    --
     -- @
     -- Monthly on the 2nd and 15th of the month for 10 occurrences:
     --
@@ -617,6 +651,8 @@ spec = describe "Examples from the spec in section 3.8.5.3" $ do
         LocalTime (fromGregorian 1998 01 15) (TimeOfDay 09 00 00)
       ]
   it "Monthly on the first and last day of the month for 10 occurrences" $ do
+    -- [section 3.8.5.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.3)
+    --
     -- @
     -- Monthly on the first and last day of the month for 10 occurrences:
     --
@@ -650,6 +686,8 @@ spec = describe "Examples from the spec in section 3.8.5.3" $ do
         LocalTime (fromGregorian 1998 02 01) (TimeOfDay 09 00 00)
       ]
   it "Every 18 months on the 10th thru 15th of the month for 10 occurrences" $ do
+    -- [section 3.8.5.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.3)
+    --
     -- @
     -- Every 18 months on the 10th thru 15th of the month for 10 occurrences:
     --
@@ -692,6 +730,8 @@ spec = describe "Examples from the spec in section 3.8.5.3" $ do
         LocalTime (fromGregorian 1999 03 13) (TimeOfDay 09 00 00)
       ]
   it "Every Tuesday, every other month" $ do
+    -- [section 3.8.5.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.3)
+    --
     -- @
     -- Every Tuesday, every other month:
     --
@@ -734,6 +774,8 @@ spec = describe "Examples from the spec in section 3.8.5.3" $ do
         LocalTime (fromGregorian 1998 03 31) (TimeOfDay 09 00 00)
       ]
   it "Yearly in June and July for 10 occurrences" $ do
+    -- [section 3.8.5.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.3)
+    --
     -- @
     -- Yearly in June and July for 10 occurrences:
     --
@@ -773,6 +815,8 @@ spec = describe "Examples from the spec in section 3.8.5.3" $ do
         LocalTime (fromGregorian 2001 07 10) (TimeOfDay 09 00 00)
       ]
   it "Every other year on January, February, and March for 10 occurrences" $ do
+    -- [section 3.8.5.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.3)
+    --
     -- @
     -- Every other year on January, February, and March for 10 occurrences:
     --
@@ -809,6 +853,8 @@ spec = describe "Examples from the spec in section 3.8.5.3" $ do
         LocalTime (fromGregorian 2003 03 10) (TimeOfDay 09 00 00)
       ]
   it "Every third year on the 1st, 100th, and 200th day for 10 occurrences" $ do
+    -- [section 3.8.5.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.3)
+    --
     -- @
     -- Every third year on the 1st, 100th, and 200th day for 10 occurrences:
     --
@@ -852,6 +898,8 @@ spec = describe "Examples from the spec in section 3.8.5.3" $ do
         LocalTime (fromGregorian 2006 01 01) (TimeOfDay 09 00 00)
       ]
   it "Every 20th Monday of the year, forever" $ do
+    -- [section 3.8.5.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.3)
+    --
     -- @
     -- Every 20th Monday of the year, forever:
     --
@@ -878,6 +926,8 @@ spec = describe "Examples from the spec in section 3.8.5.3" $ do
         LocalTime (fromGregorian 1999 05 17) (TimeOfDay 09 00 00)
       ]
   it "Monday of week number 20 (where the default start of the week is Monday), forever" $ do
+    -- [section 3.8.5.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.3)
+    --
     -- @
     -- Monday of week number 20 (where the default start of the week is Monday), forever:
     --
@@ -905,6 +955,8 @@ spec = describe "Examples from the spec in section 3.8.5.3" $ do
         LocalTime (fromGregorian 1999 05 17) (TimeOfDay 09 00 00)
       ]
   it "Every Thursday in March, forever" $ do
+    -- [section 3.8.5.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.3)
+    --
     -- @
     -- Every Thursday in March, forever:
     --
@@ -940,6 +992,8 @@ spec = describe "Examples from the spec in section 3.8.5.3" $ do
         LocalTime (fromGregorian 1999 03 25) (TimeOfDay 09 00 00)
       ]
   it "Every Thursday, but only during June, July, and August, forever" $ do
+    -- [section 3.8.5.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.3)
+    --
     -- @
     -- Every Thursday, but only during June, July, and August, forever:
     --
@@ -1008,6 +1062,8 @@ spec = describe "Examples from the spec in section 3.8.5.3" $ do
       ]
 
   it "Every Friday the 13th, forever" $ do
+    -- [section 3.8.5.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.3)
+    --
     -- @
     -- Every Friday the 13th, forever:
     --
@@ -1075,6 +1131,8 @@ spec = describe "Examples from the spec in section 3.8.5.3" $ do
       ]
 
   it "The first Saturday that follows the first Sunday of the month, forever" $ do
+    -- [section 3.8.5.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.3)
+    --
     -- @
     -- The first Saturday that follows the first Sunday of the month, forever:
     --
@@ -1119,6 +1177,8 @@ spec = describe "Examples from the spec in section 3.8.5.3" $ do
         LocalTime (fromGregorian 1998 06 13) (TimeOfDay 09 00 00)
       ]
   it "Every 4 years, the first Tuesday after a Monday in November, forever (U.S. Presidential Election day)" $ do
+    -- [section 3.8.5.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.3)
+    --
     -- @
     -- Every 4 years, the first Tuesday after a Monday in November, forever (U.S. Presidential Election day):
     --
@@ -1157,6 +1217,8 @@ spec = describe "Examples from the spec in section 3.8.5.3" $ do
         LocalTime (fromGregorian 2004 11 02) (TimeOfDay 09 00 00)
       ]
   it "The third instance into the month of one of Tuesday, Wednesday, or Thursday, for the next 3 months" $ do
+    -- [section 3.8.5.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.3)
+    --
     -- @
     -- The third instance into the month of one of Tuesday, Wednesday, or Thursday, for the next 3 months:
     --
@@ -1188,6 +1250,8 @@ spec = describe "Examples from the spec in section 3.8.5.3" $ do
         LocalTime (fromGregorian 1997 11 06) (TimeOfDay 09 00 00)
       ]
   it "The second-to-last weekday of the month" $ do
+    -- [section 3.8.5.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.3)
+    --
     -- @
     -- The second-to-last weekday of the month:
     --
@@ -1233,6 +1297,8 @@ spec = describe "Examples from the spec in section 3.8.5.3" $ do
   -- ICal.RecurrenceSpec covers it through 'recurEvents', where the calendar
   -- supplies the time zone.
   xit "Every 3 hours from 9:00 AM to 5:00 PM on a specific day" $ do
+    -- [section 3.8.5.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.3)
+    --
     -- @
     -- Every 3 hours from 9:00 AM to 5:00 PM on a specific day:
     --
@@ -1242,6 +1308,8 @@ spec = describe "Examples from the spec in section 3.8.5.3" $ do
     --  ==> (September 2, 1997 EDT) 09:00,12:00,15:00
     -- @
     -- which should have been:
+    -- [Erratum 3883](https://www.rfc-editor.org/errata/eid3883)
+    --
     -- @
     -- Every 3 hours from 9:00 AM to 5:00 PM on a specific day:
     --
@@ -1267,6 +1335,8 @@ spec = describe "Examples from the spec in section 3.8.5.3" $ do
         LocalTime (fromGregorian 1997 09 02) (TimeOfDay 15 00 00)
       ]
   it "Every 15 minutes for 6 occurrences" $ do
+    -- [section 3.8.5.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.3)
+    --
     -- @
     -- Every 15 minutes for 6 occurrences:
     --
@@ -1295,6 +1365,8 @@ spec = describe "Examples from the spec in section 3.8.5.3" $ do
         LocalTime (fromGregorian 1997 09 02) (TimeOfDay 10 15 00)
       ]
   it "Every hour and a half for 4 occurrences" $ do
+    -- [section 3.8.5.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.3)
+    --
     -- @
     -- Every hour and a half for 4 occurrences:
     --
@@ -1321,6 +1393,8 @@ spec = describe "Examples from the spec in section 3.8.5.3" $ do
         LocalTime (fromGregorian 1997 09 02) (TimeOfDay 13 30 00)
       ]
   it "Every 20 minutes from 9:00 AM to 4:40 PM every day" $ do
+    -- [section 3.8.5.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.3)
+    --
     -- @
     -- Every 20 minutes from 9:00 AM to 4:40 PM every day:
     --
@@ -1381,6 +1455,8 @@ spec = describe "Examples from the spec in section 3.8.5.3" $ do
         )
     res2 `shouldBe` res1
   it "An example where the days generated makes a difference because of WKST" $ do
+    -- [section 3.8.5.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.3)
+    --
     -- @
     -- An example where the days generated makes a difference because of WKST:
     --
@@ -1409,6 +1485,8 @@ spec = describe "Examples from the spec in section 3.8.5.3" $ do
         LocalTime (fromGregorian 1997 08 24) (TimeOfDay 09 00 00)
       ]
   it "changing only WKST from MO to SU, yields different results.." $ do
+    -- [section 3.8.5.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.3)
+    --
     -- @
     -- changing only WKST from MO to SU, yields different results...
     --
@@ -1436,6 +1514,8 @@ spec = describe "Examples from the spec in section 3.8.5.3" $ do
         LocalTime (fromGregorian 1997 08 19) (TimeOfDay 09 00 00),
         LocalTime (fromGregorian 1997 08 31) (TimeOfDay 09 00 00)
       ]
+  -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+  --
   -- @
   -- Recurrence rules may generate recurrence instances with an invalid
   -- date (e.g., February 30) or nonexistent local time (e.g., 1:30 AM
@@ -1444,6 +1524,8 @@ spec = describe "Examples from the spec in section 3.8.5.3" $ do
   -- counted as part of the recurrence set.
   -- @
   it "An example where an invalid date (i.e., February 30) is ignored" $ do
+    -- [section 3.8.5.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.3)
+    --
     -- @
     -- An example where an invalid date (i.e., February 30) is ignored.
     --

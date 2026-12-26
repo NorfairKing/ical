@@ -42,6 +42,8 @@ yearlyDateTimeRecurrence
   bySeconds
   bySetPoss = do
     year <- yearlyYearRecurrence limit (localDay start) interval
+    -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+    --
     -- @
     -- BYSETPOS operates on
     -- a set of recurrence instances in one interval of the recurrence
@@ -158,6 +160,8 @@ yearlyDayCandidate
           pure d'
       Just wnos -> do
         wno <- NE.toList wnos
+        -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+        --
         -- @
         --    Note: Assuming a Monday week start, week 53 can only occur when
         --    Thursday is January 1 or if it is a leap year and Wednesday is

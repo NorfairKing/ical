@@ -19,6 +19,8 @@ spec :: Spec
 spec = do
   -- From the spec:
   --
+  -- [section 3.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.4)
+  --
   -- @
   -- The following is a simple example of an iCalendar object:
   --

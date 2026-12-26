@@ -130,11 +130,15 @@ import ICal.UnfoldedLine
 
 -- | MIME Content type
 --
+-- [section 1](https://datatracker.ietf.org/doc/html/rfc5545#section-1)
+--
 -- @
 -- The iCalendar format is suitable as an exchange format between
 -- applications or systems.  The format is defined in terms of a MIME
 -- content type.
 -- @
+--
+-- [section 3.1.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1.4)
 --
 -- @
 -- The "charset" Content-Type parameter MUST be used in MIME transports
@@ -191,6 +195,8 @@ instance Exception ICalParseWarning where
 --
 -- UTF8 is the default character encoding according to the spec:
 --
+-- [section 3.1.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1.4)
+--
 -- @
 -- 3.1.4.  Character Set
 --
@@ -241,6 +247,8 @@ parseVCalendar contents = do
 -- | Render an ICalendar as a ByteString using the UTF8 encoding.
 --
 -- UTF8 is the default character encoding according to the spec:
+--
+-- [section 3.1.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1.4)
 --
 -- @
 -- 3.1.4.  Character Set

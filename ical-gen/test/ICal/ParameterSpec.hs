@@ -16,6 +16,8 @@ spec = do
   describe "AlternateTextRepresentation" $ do
     genValidSpec @AlternateTextRepresentation
     parameterSpec @AlternateTextRepresentation
+    -- [section 3.2.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.1)
+    --
     -- @
     --     DESCRIPTION;ALTREP="CID:part3.msg.970415T083000@example.com":
     --      Project XYZ Review Meeting will include the following agenda
@@ -25,6 +27,8 @@ spec = do
     parameterExampleSpec
       "CID:part3.msg.970415T083000@example.com"
       (AlternateTextRepresentation "CID:part3.msg.970415T083000@example.com")
+    -- [section 3.8.1.7](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.7)
+    --
     -- @
     -- LOCATION;ALTREP="http://xyzcorp.com/conf-rooms/f123.vcf":
     --   Conference Room - F123\, Bldg. 002
@@ -33,6 +37,8 @@ spec = do
       "http://xyzcorp.com/conf-rooms/f123.vcf"
       (AlternateTextRepresentation "http://xyzcorp.com/conf-rooms/f123.vcf")
 
+    -- [section 3.8.4.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4.2)
+    --
     -- @
     -- CONTACT;ALTREP="ldap://example.com:6666/o=ABC%20Industries\,
     --  c=US???(cn=Jim%20Dolittle)":Jim Dolittle\, ABC Industries\,
@@ -42,6 +48,8 @@ spec = do
       "ldap://example.com:6666/o=ABC%20Industriesc=US???(cn=Jim%20Dolittle)"
       (AlternateTextRepresentation "ldap://example.com:6666/o=ABC%20Industriesc=US???(cn=Jim%20Dolittle)")
 
+    -- [section 3.8.4.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4.2)
+    --
     -- @
     -- CONTACT;ALTREP="CID:part3.msg970930T083000SILVER@example.com":
     --  Jim Dolittle\, ABC Industries\, +1-919-555-1234
@@ -50,6 +58,8 @@ spec = do
       "CID:part3.msg970930T083000SILVER@example.com"
       (AlternateTextRepresentation "CID:part3.msg970930T083000SILVER@example.com")
 
+    -- [section 3.8.4.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4.2)
+    --
     -- @
     -- CONTACT;ALTREP="http://example.com/pdi/jdoe.vcf":Jim
     --   Dolittle\, ABC Industries\, +1-919-555-1234
@@ -58,6 +68,8 @@ spec = do
       "http://example.com/pdi/jdoe.vcf"
       (AlternateTextRepresentation "http://example.com/pdi/jdoe.vcf")
 
+    -- [section 3.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2)
+    --
     -- @
     -- DESCRIPTION;ALTREP="cid:part1.0001@example.org":The Fall'98 Wild
     --   Wizards Conference - - Las Vegas\, NV\, USA
@@ -70,6 +82,8 @@ spec = do
     genValidSpec @CommonName
     parameterSpec @CommonName
     -- From the spec:
+    -- [section 3.2.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.2)
+    --
     -- @
     -- Example:
     --
@@ -77,6 +91,8 @@ spec = do
     -- @
     parameterExampleSpec "John Smith" (CommonName "John Smith")
 
+    -- [section 3.8.4.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4.1)
+    --
     -- @
     -- ATTENDEE;ROLE=REQ-PARTICIPANT;PARTSTAT=TENTATIVE;CN=Henry
     --  Cabot:mailto:hcabot@example.com
@@ -87,6 +103,8 @@ spec = do
     parameterExampleSpec "Henry Cabot" (CommonName "Henry Cabot")
     parameterExampleSpec "Jane Doe" (CommonName "Jane Doe")
 
+    -- [section 3.8.4.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4.1)
+    --
     -- @
     -- ATTENDEE;CN=John Smith;DIR="ldap://example.com:6666/o=ABC%
     --  20Industries,c=US???(cn=Jim%20Dolittle)":mailto:jimdo@
@@ -94,6 +112,8 @@ spec = do
     -- @
     parameterExampleSpec "John Smith" (CommonName "John Smith")
 
+    -- [section 3.8.4.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4.1)
+    --
     -- @
     -- ATTENDEE;ROLE=REQ-PARTICIPANT;PARTSTAT=TENTATIVE;DELEGATED-FROM=
     --  "mailto:iamboss@example.com";CN=Henry Cabot:mailto:hcabot@
@@ -108,6 +128,8 @@ spec = do
     parameterExampleSpec "The Big Cheese" (CommonName "The Big Cheese")
     parameterExampleSpec "Jane Doe" (CommonName "Jane Doe")
 
+    -- [section 3.8.4.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4.3)
+    --
     -- @
     --     ORGANIZER;CN=John Smith:mailto:jsmith@example.com
     --
@@ -122,6 +144,8 @@ spec = do
     genValidSpec @CalendarUserType
     parameterSpec @CalendarUserType
 
+    -- [section 3.2.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.3)
+    --
     -- @
     -- Example:
     --
@@ -133,6 +157,8 @@ spec = do
     genValidSpec @Delegator
     parameterSpec @Delegator
 
+    -- [section 3.2.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.4)
+    --
     -- @
     --  ATTENDEE;DELEGATED-FROM="mailto:jsmith@example.com":mailto:
     --   jdoe@example.com
@@ -143,6 +169,8 @@ spec = do
     genValidSpec @Delegatee
     parameterSpec @Delegatee
 
+    -- [section 3.2.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.5)
+    --
     -- @
     --     ATTENDEE;DELEGATED-TO="mailto:jdoe@example.com","mailto:jqpublic
     --      @example.com":mailto:jsmith@example.com
@@ -153,6 +181,8 @@ spec = do
     genValidSpec @DirectoryEntryReference
     parameterSpec @DirectoryEntryReference
 
+    -- [section 3.2.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.6)
+    --
     -- @
     --     ORGANIZER;DIR="ldap://example.com:6666/o=ABC%20Industries,
     --      c=US???(cn=Jim%20Dolittle)":mailto:jimdo@example.com
@@ -163,6 +193,8 @@ spec = do
     genValidSpec @Encoding
     parameterSpec @Encoding
     -- From the spec:
+    -- [section 3.2.7](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.7)
+    --
     -- @
     --   ATTACH;FMTTYPE=text/plain;ENCODING=BASE64;VALUE=BINARY:TG9yZW
     -- @
@@ -173,6 +205,8 @@ spec = do
     genValidSpec @FormatType
     parameterSpec @FormatType
     -- From the spec:
+    -- [section 3.2.8](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.8)
+    --
     -- @
     -- Example:
     --
@@ -181,23 +215,31 @@ spec = do
     -- @
     parameterExampleSpec "application/msword" (FormatType "application/msword")
 
+    -- [section 3.8.1.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.1)
+    --
     -- @
     -- ATTACH;FMTTYPE=application/postscript:ftp://example.com/pub/
     --  reports/r-960812.ps
     -- @
     parameterExampleSpec "application/postscript" (FormatType "application/postscript")
 
+    -- [section 3.8.8.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.8.2)
+    --
     -- @
     -- X-ABC-MMSUBJ;VALUE=URI;FMTTYPE=audio/basic:http://www.example.
     --  org/mysubj.au
     -- @
     parameterExampleSpec "audio/basic" (FormatType "audio/basic")
 
+    -- [section 3.1.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1.3)
+    --
     -- @
     -- ATTACH;FMTTYPE=text/plain;ENCODING=BASE64;VALUE=BINARY:VGhlIH
     --  F1aWNrIGJyb3duIGZveCBqdW1wcyBvdmVyIHRoZSBsYXp5IGRvZy4
     -- @
     parameterExampleSpec "text/plain" (FormatType "text/plain")
+    -- [section 3.3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.1)
+    --
     -- @
     -- ATTACH;FMTTYPE=image/vnd.microsoft.icon;ENCODING=BASE64;VALUE
     --  =BINARY:AAABAAEAEBAQAAEABAAoAQAAFgAAACgAAAAQAAAAIAAAAAEABAAA
@@ -215,6 +257,8 @@ spec = do
     genValidSpec @FreeBusyTimeType
     parameterSpec @FreeBusyTimeType
 
+    -- [section 3.2.9](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.9)
+    --
     -- @
     -- FREEBUSY;FBTYPE=BUSY:19980415T133000Z/19980415T170000Z
     -- @
@@ -225,6 +269,8 @@ spec = do
     genValidSpec @Language
     parameterSpec @Language
 
+    -- [section 3.2.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.10)
+    --
     -- @
     -- SUMMARY;LANGUAGE=en-US:Company Holiday Party
     --
@@ -236,11 +282,15 @@ spec = do
     parameterExampleSpec "en" (Language "en")
     parameterExampleSpec "no" (Language "no")
 
+    -- [section 3.8.1.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.10)
+    --
     -- @
     -- RESOURCES;LANGUAGE=fr:Nettoyeur haute pression
     -- @
     parameterExampleSpec "fr" (Language "fr")
 
+    -- [section 3.8.3.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.3.2)
+    --
     -- @
     -- TZNAME;LANGUAGE=fr-CA:HNE
     -- @
@@ -250,6 +300,8 @@ spec = do
     genValidSpec @Membership
     parameterSpec @Membership
 
+    -- [section 3.2.11](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.11)
+    --
     -- @
     -- ATTENDEE;MEMBER="mailto:ietf-calsch@example.org":mailto:
     --  jsmith@example.com
@@ -264,6 +316,8 @@ spec = do
     genValidSpec @ParticipationStatus
     parameterSpec @ParticipationStatus
 
+    -- [section 3.2.12](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.12)
+    --
     -- @
     -- Example:
     --
@@ -278,6 +332,8 @@ spec = do
     genValidSpec @RecurrenceIdentifierRange
     parameterSpec @RecurrenceIdentifierRange
 
+    -- [section 3.2.13](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.13)
+    --
     -- @
     -- Example:
     --
@@ -296,6 +352,8 @@ spec = do
     genValidSpec @RelationshipType
     parameterSpec @RelationshipType
 
+    -- [section 3.2.15](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.15)
+    --
     -- @
     -- Example:
     --
@@ -310,6 +368,8 @@ spec = do
     genValidSpec @ParticipationRole
     parameterSpec @ParticipationRole
 
+    -- [section 3.2.16](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.16)
+    --
     -- @
     -- Example:
     --
@@ -323,6 +383,8 @@ spec = do
     genValidSpec @RSVPExpectation
     parameterSpec @RSVPExpectation
 
+    -- [section 3.2.17](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.17)
+    --
     -- @
     -- Example:
     --
@@ -335,6 +397,8 @@ spec = do
     genValidSpec @SentBy
     parameterSpec @SentBy
 
+    -- [section 3.2.18](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.18)
+    --
     -- @
     --     ORGANIZER;SENT-BY="mailto:sray@example.com":mailto:
     --      jsmith@example.com
@@ -345,6 +409,8 @@ spec = do
     genValidSpec @TimeZoneIdentifierParam
     parameterSpec @TimeZoneIdentifierParam
 
+    -- [section 3.2.19](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.19)
+    --
     -- @
     --    The following are examples of this property parameter:
     --
@@ -367,6 +433,8 @@ spec = do
     parameterSpec @Display
 
     -- RFC 7986:
+    -- [RFC 7986 section 6.1](https://datatracker.ietf.org/doc/html/rfc7986#section-6.1)
+    --
     -- @
     -- Example:
     --

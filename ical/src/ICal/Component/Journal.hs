@@ -28,9 +28,9 @@ import ICal.Component.Class
 import ICal.Property
 import ICal.PropertyType
 
--- | To-Do Component
+-- | Journal Component
 --
--- === [section 3.6.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.2)
+-- === [section 3.6.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.3)
 --
 -- @
 -- Component Name:  VJOURNAL
@@ -115,7 +115,9 @@ import ICal.PropertyType
 --     END:VJOURNAL
 -- @
 data Journal = Journal
-  { -- @
+  { -- [section 3.6.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.1)
+    --
+    -- @
     --                ;
     --                ; The following are REQUIRED,
     --                ; but MUST NOT occur more than once.
@@ -124,6 +126,8 @@ data Journal = Journal
     -- @
     journalDateTimeStamp :: DateTimeStamp,
     journalUID :: UID,
+    -- [section 3.6.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.3)
+    --
     -- @
     --                ;
     --                ; The following are OPTIONAL,
@@ -134,6 +138,8 @@ data Journal = Journal
     journalClassification :: !Classification,
     journalCreated :: !(Maybe Created),
     journalDateTimeStart :: !(Maybe DateTimeStart),
+    -- [section 3.6.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.3)
+    --
     -- @
     --                last-mod / organizer / recurid / seq /
     -- @
@@ -141,12 +147,16 @@ data Journal = Journal
     journalOrganizer :: !(Maybe Organizer),
     journalRecurrenceIdentifier :: !(Maybe RecurrenceIdentifier),
     journalSequenceNumber :: !SequenceNumber,
+    -- [section 3.6.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.2)
+    --
     -- @
     --                status / summary / url /
     -- @
     journalStatus :: !(Maybe Status),
     journalSummary :: !(Maybe Summary),
     journalURL :: !(Maybe URL),
+    -- [section 3.6.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.1)
+    --
     -- @
     --                ;
     --                ; The following is OPTIONAL,
@@ -155,6 +165,8 @@ data Journal = Journal
     --                rrule /
     -- @
     journalRecurrenceRules :: !(Set RecurrenceRule),
+    -- [section 3.6.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.1)
+    --
     -- @
     --                ;
     --                ; The following are OPTIONAL,
@@ -166,6 +178,8 @@ data Journal = Journal
     journalAttendees :: !(Set Attendee),
     journalCategories :: !(Set Categories),
     journalComments :: !(Set Comment),
+    -- [section 3.6.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.3)
+    --
     -- @
     --                contact / description / exdate / related / rdate /
     -- @
@@ -174,6 +188,8 @@ data Journal = Journal
     journalExceptionDateTimes :: !(Set ExceptionDateTimes),
     journalRelatedTos :: !(Set RelatedTo),
     journalRecurrenceDateTimes :: !(Set RecurrenceDateTimes),
+    -- [section 3.6.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.3)
+    --
     -- @
     --                rstatus / x-prop / iana-prop
     -- @

@@ -62,6 +62,8 @@ spec = do
 
   -- Test based on this coment in the spec:
   --
+  -- [section 3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1)
+  --
   -- @
   -- Note: It is possible for very simple implementations to generate
   -- improperly folded lines in the middle of a UTF-8 multi-octet

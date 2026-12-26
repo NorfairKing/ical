@@ -190,7 +190,9 @@ import ICal.PropertyType
 --     END:VEVENT
 -- @
 data Event = Event
-  { -- @
+  { -- [section 3.6.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.1)
+    --
+    -- @
     -- ; The following are REQUIRED,
     -- ; but MUST NOT occur more than once.
     -- ;
@@ -198,6 +200,8 @@ data Event = Event
     -- @
     eventDateTimeStamp :: !DateTimeStamp,
     eventUID :: !UID,
+    -- [section 3.6.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.1)
+    --
     -- @
     -- ;
     -- ; The following is REQUIRED if the component
@@ -209,6 +213,8 @@ data Event = Event
     -- dtstart /
     -- @
     eventDateTimeStart :: !(Maybe DateTimeStart),
+    -- [section 3.6.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.1)
+    --
     -- @
     -- ;
     -- ; The following are OPTIONAL,
@@ -220,6 +226,8 @@ data Event = Event
     eventCreated :: !(Maybe Created),
     eventDescription :: !(Maybe Description),
     eventGeographicPosition :: !(Maybe GeographicPosition),
+    -- [section 3.6.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.1)
+    --
     -- @
     -- last-mod / location / organizer / priority /
     -- @
@@ -227,6 +235,8 @@ data Event = Event
     eventLocation :: !(Maybe Location),
     eventOrganizer :: !(Maybe Organizer),
     eventPriority :: !Priority,
+    -- [section 3.6.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.1)
+    --
     -- @
     -- seq / status / summary / transp /
     -- @
@@ -234,11 +244,15 @@ data Event = Event
     eventStatus :: !(Maybe Status),
     eventSummary :: !(Maybe Summary),
     eventTransparency :: !Transparency,
+    -- [section 3.6.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.1)
+    --
     -- @
     -- url / recurid /
     -- @
     eventURL :: !(Maybe URL),
     eventRecurrenceIdentifier :: !(Maybe RecurrenceIdentifier),
+    -- [section 3.6.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.1)
+    --
     -- @
     -- ;
     -- ; The following is OPTIONAL,
@@ -247,6 +261,8 @@ data Event = Event
     -- rrule /
     -- @
     eventRecurrenceRules :: !(Set RecurrenceRule),
+    -- [section 3.6.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.1)
+    --
     -- @
     -- ;
     -- ; Either 'dtend' or 'duration' MAY appear in
@@ -256,6 +272,8 @@ data Event = Event
     -- dtend / duration /
     -- @
     eventDateTimeEndDuration :: !(Maybe (Either DateTimeEnd Duration)),
+    -- [section 3.6.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.1)
+    --
     -- @
     -- ;
     -- ; The following are OPTIONAL,
@@ -277,6 +295,8 @@ data Event = Event
     eventResources :: !(Set Resources),
     eventRecurrenceDateTimes :: !(Set RecurrenceDateTimes),
     -- RFC 7986:
+    -- [RFC 7986 section 4](https://datatracker.ietf.org/doc/html/rfc7986#section-4)
+    --
     -- @
     -- ;
     -- ; The following are OPTIONAL,
@@ -287,6 +307,8 @@ data Event = Event
 
     -- | This property is one of the new properties specified in RFC 7986.
     eventImages :: ![Image],
+    -- [section 3.6.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.1)
+    --
     -- @
     --     eventc     = "BEGIN" ":" "VEVENT" CRLF
     --                  eventprop *alarmc

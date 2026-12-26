@@ -19,6 +19,8 @@ spec = do
   genValidSpec @Period
   propertyTypeSpec @Period
   -- From the spec:
+  -- [section 3.3.9](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.9)
+  --
   -- @
   -- Example:  The period starting at 18:00:00 UTC, on January 1, 1997 and
   --    ending at 07:00:00 UTC on January 2, 1997 would be:

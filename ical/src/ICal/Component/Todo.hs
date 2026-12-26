@@ -127,7 +127,9 @@ import ICal.PropertyType
 --     END:VTODO
 -- @
 data Todo = Todo
-  { -- @
+  { -- [section 3.6.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.1)
+    --
+    -- @
     --                ;
     --                ; The following are REQUIRED,
     --                ; but MUST NOT occur more than once.
@@ -136,6 +138,8 @@ data Todo = Todo
     -- @
     todoDateTimeStamp :: DateTimeStamp,
     todoUID :: UID,
+    -- [section 3.6.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.2)
+    --
     -- @
     --                ;
     --                ; The following are OPTIONAL,
@@ -147,6 +151,8 @@ data Todo = Todo
     todoCompleted :: !(Maybe DateTimeCompleted),
     todoCreated :: !(Maybe Created),
     todoDescription :: !(Maybe Description),
+    -- [section 3.6.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.2)
+    --
     -- @
     --                dtstart / geo / last-mod / location / organizer /
     -- @
@@ -156,6 +162,8 @@ data Todo = Todo
     todoLocation :: !(Maybe Location),
     todoOrganizer :: !(Maybe Organizer),
     todoPercentComplete :: !(Maybe PercentComplete),
+    -- [section 3.6.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.2)
+    --
     -- @
     --                percent / priority / recurid / seq / status /
     -- @
@@ -163,11 +171,15 @@ data Todo = Todo
     todoRecurrenceIdentifier :: !(Maybe RecurrenceIdentifier),
     todoSequenceNumber :: !SequenceNumber,
     todoStatus :: !(Maybe Status),
+    -- [section 3.6.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.2)
+    --
     -- @
     --                summary / url /
     -- @
     todoSummary :: !(Maybe Summary),
     todoURL :: !(Maybe URL),
+    -- [section 3.6.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.1)
+    --
     -- @
     --                ;
     --                ; The following is OPTIONAL,
@@ -176,6 +188,8 @@ data Todo = Todo
     --                rrule /
     -- @
     todoRecurrenceRules :: !(Set RecurrenceRule),
+    -- [section 3.6.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.2)
+    --
     -- @
     --                ;
     --                ; Either 'due' or 'duration' MAY appear in
@@ -188,6 +202,8 @@ data Todo = Todo
     --                due / duration /
     -- @
     todoDateTimeDueDuration :: !(Maybe (Either DateTimeDue Duration)),
+    -- [section 3.6.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.1)
+    --
     -- @
     --                ;
     --                ; The following are OPTIONAL,

@@ -9,6 +9,8 @@
 {-# LANGUAGE TypeFamilies #-}
 {-# OPTIONS_GHC -fno-warn-orphans #-}
 
+-- [section 3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1)
+--
 -- @
 -- The property value component of a content line has a format that is
 -- property specific.  Refer to the section describing each property for
@@ -279,6 +281,8 @@ instance IsProperty CalendarScale where
       CalendarScaleGregorian -> "GREGORIAN" :: Text
 
 -- | Default Calendar Scale
+--
+-- [section 3.7.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.7.1)
 --
 -- @
 -- The default value is "GREGORIAN".
@@ -592,11 +596,15 @@ instance IsProperty Attachment where
       Just TypeURI -> wrapPropertyTypeP (AttachmentURI mFormatType) clv
       Just TypeBinary -> wrapPropertyTypeP (AttachmentBinary mFormatType) clv
       Just _ -> unfixableError $ ValueMismatch "ATTACH" mValue (Just TypeURI) [TypeBinary]
+      -- [section 3.8.1.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.1)
+      --
       -- @
       -- Value Type:  The default value type for this property is URI.
       -- @
       Nothing -> wrapPropertyTypeP (AttachmentURI mFormatType) clv
   propertyB = \case
+    -- [section 3.8.1.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.1)
+    --
     -- @
     -- Value Type:  The default value type for this property is URI.
     -- @
@@ -767,6 +775,8 @@ renderClassification = \case
   ClassificationOther t -> t
 
 -- | Default 'Classification'
+--
+-- [section 3.8.1.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.3)
 --
 -- @
 -- ;Default is PUBLIC
@@ -1326,6 +1336,8 @@ instance IsProperty Priority where
   propertyP = wrapPropertyTypeP $ Priority . (fromIntegral :: Int32 -> Word8) -- TODO unfixable error for out of range
   propertyB = propertyTypeB . (fromIntegral :: Word8 -> Int32) . unPriority
 
+-- [section 3.8.1.9](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.9)
+--
 -- @
 --     ;Default is zero (i.e., undefined).
 -- @
@@ -1382,7 +1394,7 @@ defaultPriority = Priority 0
 --
 -- The above includes:
 --
--- * [Erratum 2677](https://www.rfc-editor.org/rfc/inline-errata/rfc5545.html#btn_2677)
+-- * [Erratum 2677](https://www.rfc-editor.org/errata/eid2677)
 data Resources = Resources
   { resources :: [Text], -- TODO make this a nonempty list
     resourcesLanguage :: Maybe Language
@@ -1736,6 +1748,8 @@ instance IsProperty DateTimeEnd where
       Just TypeDateTime -> wrapPropertyTypeP DateTimeEndDateTime clv
       Just TypeDate -> wrapPropertyTypeP DateTimeEndDate clv
       Just _ -> unfixableError $ ValueMismatch "DTEND" mValue (Just TypeDateTime) [TypeDate]
+      -- [section 3.8.2.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.2)
+      --
       -- @
       -- Value Type:  The default value type is DATE-TIME.
       -- @
@@ -1743,6 +1757,8 @@ instance IsProperty DateTimeEnd where
 
   propertyB = \case
     DateTimeEndDateTime dateTime -> propertyTypeB dateTime
+    -- [section 3.8.2.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.2)
+    --
     -- @
     -- Value Type:  The default value type is DATE-TIME.
     -- @
@@ -1823,6 +1839,8 @@ instance IsProperty DateTimeDue where
       Just TypeDateTime -> wrapPropertyTypeP DateTimeDueDateTime clv
       Just TypeDate -> wrapPropertyTypeP DateTimeDueDate clv
       Just _ -> unfixableError $ ValueMismatch "DUE" mValue (Just TypeDateTime) [TypeDate]
+      -- [section 3.8.2.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.2)
+      --
       -- @
       -- Value Type:  The default value type is DATE-TIME.
       -- @
@@ -1830,6 +1848,8 @@ instance IsProperty DateTimeDue where
 
   propertyB = \case
     DateTimeDueDateTime dateTime -> propertyTypeB dateTime
+    -- [section 3.8.2.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.2)
+    --
     -- @
     -- Value Type:  The default value type is DATE-TIME.
     -- @
@@ -1918,12 +1938,16 @@ instance IsProperty DateTimeStart where
       Just TypeDateTime -> wrapPropertyTypeP DateTimeStartDateTime clv
       Just TypeDate -> wrapPropertyTypeP DateTimeStartDate clv
       Just _ -> unfixableError $ ValueMismatch "DTSTART" mValue (Just TypeDateTime) [TypeDate]
+      -- [section 3.8.2.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.2)
+      --
       -- @
       -- Value Type:  The default value type is DATE-TIME.
       -- @
       Nothing -> wrapPropertyTypeP DateTimeStartDateTime clv
   propertyB = \case
     DateTimeStartDateTime dateTime -> propertyTypeB dateTime
+    -- [section 3.8.2.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.2)
+    --
     -- @
     -- Value Type:  The default value type is DATE-TIME.
     -- @
@@ -2145,6 +2169,8 @@ renderTransparency = \case
   TransparencyOpaque -> "OPAQUE"
 
 -- | Default 'Transparency'
+--
+-- [section 3.8.2.7](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.7)
 --
 -- @
 -- ;Default value is OPAQUE
@@ -2413,7 +2439,7 @@ instance IsProperty TimeZoneOffsetTo where
 
 -- | Time Zone URL
 --
--- === [section 3.8.4.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4.5)
+-- === [section 3.8.3.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.3.5)
 --
 -- @
 -- Property Name:  TZURL
@@ -3017,11 +3043,15 @@ instance IsProperty RecurrenceIdentifier where
       Just TypeDateTime -> wrapPropertyTypeP (RecurrenceIdentifierDateTime mRecurrenceRangeIdentifier) clv
       Just TypeDate -> wrapPropertyTypeP (RecurrenceIdentifierDate mRecurrenceRangeIdentifier) clv
       Just _ -> unfixableError $ ValueMismatch "RECURRENCE-ID" mValue (Just TypeDateTime) [TypeDate]
+      -- [section 3.8.2.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.2)
+      --
       -- @
       -- Value Type:  The default value type is DATE-TIME.
       -- @
       Nothing -> wrapPropertyTypeP (RecurrenceIdentifierDateTime mRecurrenceRangeIdentifier) clv
   propertyB = \case
+    -- [section 3.8.2.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.2)
+    --
     -- @
     -- Value Type:  The default value type is DATE-TIME.
     -- @
@@ -3033,6 +3063,8 @@ validateMRecurrenceIdentifierMDateTimeStart mdts mrid = case (,) <$> mdts <*> mr
   Nothing -> valid
   Just (dts, rid) -> validateRecurrenceIdentifierDateTimeStart dts rid
 
+-- [section 3.8.4.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4.4)
+--
 -- @
 -- This property MUST have the same
 -- value type as the "DTSTART" property contained within the
@@ -3507,6 +3539,8 @@ instance IsProperty ExceptionDateTimes where
   propertyName Proxy = "EXDATE"
   propertyP clv = do
     mValue <- propertyParamP clv
+    -- [section 3.8.5.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.1)
+    --
     -- @
     -- Value Type:  The default value type for this property is DATE-TIME.
     -- @
@@ -3518,6 +3552,8 @@ instance IsProperty ExceptionDateTimes where
 
   propertyB = \case
     ExceptionDateTimes dts -> propertyTypeB dts
+    -- [section 3.8.5.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.1)
+    --
     -- @
     -- Value Type:  The default value type for this property is DATE-TIME.
     -- @
@@ -3645,6 +3681,8 @@ instance IsProperty RecurrenceDateTimes where
       Just TypePeriod -> wrapPropertyTypeP RecurrencePeriods clv
       Just TypeDate -> wrapPropertyTypeP RecurrenceDates clv
       Just _ -> unfixableError $ ValueMismatch "RDATE" mValue (Just TypeDateTime) [TypePeriod, TypeDate]
+      -- [section 3.8.5.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.1)
+      --
       -- @
       -- Value Type:  The default value type for this property is DATE-TIME.
       -- @
@@ -3652,6 +3690,8 @@ instance IsProperty RecurrenceDateTimes where
 
   propertyB = \case
     RecurrenceDateTimes dts -> propertyTypeB dts
+    -- [section 3.8.5.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.1)
+    --
     -- @
     -- Value Type:  The default value type for this property is DATE-TIME.
     -- @
@@ -3999,6 +4039,8 @@ instance IsProperty Trigger where
         conformMapError PropertyTypeParseError $ TriggerDateTime <$> dateTimeUTCP clv
       Just TypeDuration -> parseDurationTrigger
       Just _ -> unfixableError $ ValueMismatch "TRIGGER" mValue (Just TypeDuration) [TypeDateTime]
+      -- [section 3.8.6.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.6.3)
+      --
       -- @
       -- Value Type:  The default value type is DURATION.
       -- @
@@ -4177,7 +4219,7 @@ instance IsProperty DateTimeStamp where
 --     LAST-MODIFIED:19960817T133000Z
 -- @
 --
--- === [section 5.3 of RFC 7986](https://datatracker.ietf.org/doc/html/rfc7986#section-5.3)
+-- === [section 5.4 of RFC 7986](https://datatracker.ietf.org/doc/html/rfc7986#section-5.4)
 --
 -- @
 -- This specification modifies the definition of the "LAST-MODIFIED"
@@ -4279,6 +4321,8 @@ instance IsProperty SequenceNumber where
   propertyP = wrapPropertyTypeP $ SequenceNumber . (fromIntegral :: Int32 -> Word16) -- TODO unfixable error for out of range
   propertyB = propertyTypeB . (fromIntegral :: Word16 -> Int32) . unSequenceNumber
 
+-- [section 3.8.7.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.7.4)
+--
 -- @
 --     ; Default is "0"
 -- @
@@ -4533,6 +4577,8 @@ data Image = Image
   { imageContents :: !(Either URI Binary),
     imageFormatType :: !(Maybe FormatType),
     -- | Alternate representation
+    -- [RFC 7986 section 5.10](https://datatracker.ietf.org/doc/html/rfc7986#section-5.10)
+    --
     -- @
     -- The "ALTREP" parameter,
     -- defined in [RFC5545], can be used to provide a "clickable" image

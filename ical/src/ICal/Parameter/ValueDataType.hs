@@ -78,6 +78,8 @@ data ValueDataType
   | TypeUTCOffset
   | -- | Other value type
     --
+    -- [section 3.2.20](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.20)
+    --
     -- @
     -- Applications MUST preserve the value data for x-name and iana-
     -- token values that they don't recognize without attempting to

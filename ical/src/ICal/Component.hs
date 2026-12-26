@@ -160,7 +160,9 @@ iCalendarB = foldMap (uncurry renderGeneralComponent . namedComponentB)
 -- This typed 'Calendar' may silently drop unknown data, so if you want to
 -- keep those around, make sure to use a 'Component' instead.
 data Calendar = Calendar
-  { -- @
+  { -- [section 3.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6)
+    --
+    -- @
     --                ; The following are REQUIRED,
     --                ; but MUST NOT occur more than once.
     --                ;
@@ -168,6 +170,8 @@ data Calendar = Calendar
     -- @
     calendarProductIdentifier :: !ProductIdentifier,
     calendarVersion :: !Version,
+    -- [section 3.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6)
+    --
     -- @
     --                ;
     --                ; The following are OPTIONAL,
@@ -210,6 +214,8 @@ data Calendar = Calendar
     -- | This property is one of the new properties specified in RFC 7986.
     calendarImages :: ![Image],
     -- TODO:
+    -- [section 3.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6)
+    --
     -- @
     --                ;
     --                ; The following are OPTIONAL,
@@ -239,6 +245,8 @@ instance IsComponent Calendar where
   componentName Proxy = "VCALENDAR"
   componentP Component {..} = do
     -- TODO implement a warning for this SHOULD:
+    -- [section 3.7](https://datatracker.ietf.org/doc/html/rfc5545#section-3.7)
+    --
     -- @
     -- The Calendar Properties are attributes that apply to the iCalendar
     -- object, as a whole.  These properties do not appear within a calendar
@@ -250,6 +258,8 @@ instance IsComponent Calendar where
     calendarProductIdentifier <- case mProductIdentifier of
       Just pid -> pure pid
       -- The spec specifically says that prodid is required:
+      -- [section 3.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6)
+      --
       -- @
       --     ; The following are REQUIRED,
       --     ; but MUST NOT occur more than once.

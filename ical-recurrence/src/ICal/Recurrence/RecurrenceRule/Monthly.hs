@@ -40,6 +40,8 @@ monthlyDateTimeRecurrence
     m <- maybeToList $ monthNoToMonth month
     guard $ byMonthLimitMonth byMonths m
     let (_, _, md_) = Time.toGregorian startDay
+    -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+    --
     -- @
     -- BYSETPOS operates on
     -- a set of recurrence instances in one interval of the recurrence

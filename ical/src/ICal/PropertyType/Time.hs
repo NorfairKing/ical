@@ -143,16 +143,22 @@ import Text.Printf
 -- @
 data Time
   = -- |
+    -- [section 3.3.12](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.12)
+    --
     -- @
     -- FORM #1 LOCAL TIME
     -- @
     TimeFloating !Time.TimeOfDay
   | -- |
+    -- [section 3.3.12](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.12)
+    --
     -- @
     -- FORM #2: UTC TIME
     -- @
     TimeUTC !Time.TimeOfDay
   | -- |
+    -- [section 3.3.12](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.12)
+    --
     -- @
     -- FORM #3: LOCAL TIME AND TIME ZONE REFERENCE
     -- @

@@ -86,7 +86,7 @@ instance IsPropertyType URI where
     -- However, some providers (such as Google, on 2023-09-27, for example) incorrectly encode commas in URL properties (or other properties with URI property type).
     --
     -- RFC7986 specifically mentions the problem of invalid URI parsing in
-    -- [Section 3](https://www.rfc-editor.org/rfc/rfc7986.html#section-3)
+    -- [Section 3](https://datatracker.ietf.org/doc/html/rfc7986#section-3)
     -- @
     -- For example, if a new property
     -- "FOO" were defined with a default value type of URI and a URI value

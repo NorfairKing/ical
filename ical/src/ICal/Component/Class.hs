@@ -671,6 +671,8 @@ validateDateTimeStartRRule dateTimeStart recurrenceRules =
 --
 -- However, the spec says:
 --
+-- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+--
 -- @
 -- The value of the UNTIL rule part MUST have the same
 -- value type as the "DTSTART" property.

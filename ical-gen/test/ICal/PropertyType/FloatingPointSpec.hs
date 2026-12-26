@@ -21,6 +21,8 @@ spec = do
       (mkSimpleContentLineValue "100000000000000000000000000000000000000000000000000000000000000000.0")
       (FloatingPoint 1E65)
     -- From the spec:
+    -- [section 3.3.7](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.7)
+    --
     -- @
     -- Example:
     --

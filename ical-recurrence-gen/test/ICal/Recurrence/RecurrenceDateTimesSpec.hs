@@ -25,7 +25,7 @@ spec = do
                   actual <- shouldRecur $ recurRecurrenceDateTimes () dateTimeStart mEndOrDuration recurrenceDateTimess
                   actual `shouldBe` expected
 
-    -- [Section 3.8.5.2.  Recurrence Date-Times](https://www.rfc-editor.org/rfc/rfc5545#section-3.8.5.2)
+    -- [Section 3.8.5.2.  Recurrence Date-Times](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.2)
     --
     -- @
     -- RDATE:19970714T123000Z
@@ -42,7 +42,7 @@ spec = do
           }
       ]
 
-    -- [Section 3.8.5.2.  Recurrence Date-Times](https://www.rfc-editor.org/rfc/rfc5545#section-3.8.5.2)
+    -- [Section 3.8.5.2.  Recurrence Date-Times](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.2)
     --
     -- @
     -- RDATE;TZID=America/New_York:19970714T083000
@@ -59,7 +59,7 @@ spec = do
           }
       ]
 
-    -- [Section 3.8.5.2.  Recurrence Date-Times](https://www.rfc-editor.org/rfc/rfc5545#section-3.8.5.2)
+    -- [Section 3.8.5.2.  Recurrence Date-Times](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.2)
     --
     -- @
     -- RDATE;VALUE=PERIOD:19960403T020000Z/19960403T040000Z,
@@ -91,7 +91,7 @@ spec = do
           }
       ]
 
-    -- [Section 3.8.5.2.  Recurrence Date-Times](https://www.rfc-editor.org/rfc/rfc5545#section-3.8.5.2)
+    -- [Section 3.8.5.2.  Recurrence Date-Times](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.2)
     --
     -- @
     -- RDATE;VALUE=DATE:19970101,19970120,19970217,19970421
@@ -181,7 +181,7 @@ spec = do
             occurrenceEnd = Nothing
           }
       ]
-    -- [Section 3.1.1.  List and Field Separators](https://www.rfc-editor.org/rfc/rfc5545#section-3.1.1)
+    -- [Section 3.1.1.  List and Field Separators](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1.1)
     --
     -- @
     -- RDATE;VALUE=DATE:19970304,19970504,19970704,19970904
@@ -222,6 +222,8 @@ spec = do
           }
       ]
 
+    -- [section 3.6.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.5)
+    --
     -- @
     -- BEGIN:DAYLIGHT
     -- DTSTART:19740106T020000

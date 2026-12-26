@@ -58,6 +58,8 @@ recurRecurrenceRuleLocalTimes = recurRecurrenceRuleLocalTimesWhere (const True)
 -- | As 'recurRecurrenceRuleLocalTimes', but ignoring the local times that a
 -- given predicate rejects
 --
+-- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+--
 -- @
 -- Recurrence rules may generate recurrence instances with an invalid
 -- date (e.g., February 30) or nonexistent local time (e.g., 1:30 AM
@@ -131,6 +133,8 @@ lessThanUntil lt = \case
 -- This function takes care of the 'rRuleFrequency' part.
 recurrenceRuleDateTimeOccurrences :: Day -> LocalTime -> RecurrenceRule -> R [LocalTime]
 recurrenceRuleDateTimeOccurrences limit lt RecurrenceRule {..} = case recurrenceRuleFrequency of
+  -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+  --
   -- @
   -- The BYDAY rule part MUST NOT be specified with a numeric value when
   -- the FREQ rule part is not set to MONTHLY or YEARLY.  Furthermore,
@@ -241,6 +245,8 @@ recurrenceRuleDateTimeOccurrences limit lt RecurrenceRule {..} = case recurrence
         recurrenceRuleBySetPos
 
 -- | Discard the number from a numeric 'ByDay', keeping the week day
+--
+-- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
 --
 -- @
 -- If an integer

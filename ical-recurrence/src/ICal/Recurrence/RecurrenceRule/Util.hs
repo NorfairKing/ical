@@ -70,7 +70,9 @@ byDayLimitInYear = limitBy $ \d bd -> case bd of
 byEveryWeekDayLimit :: Set Time.DayOfWeek -> Time.Day -> Bool
 byEveryWeekDayLimit = limitBy $ \d dow -> dow == Time.dayOfWeek d
 
--- | @
+-- | [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+--
+-- @
 -- The BYYEARDAY rule part specifies a COMMA-separated list of days
 -- of the year.  Valid values are 1 to 366 or -366 to -1.  For
 -- example, -1 represents the last day of the year (December 31st)
@@ -137,6 +139,8 @@ byMonthDayExpandMonth year month s = NE.nonEmpty $
             LT -> Just $ fromIntegral $ days + md + 1 -- Must be positive
 
 -- | The week days of a 'ByDay' set, for use within a single week.
+--
+-- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
 --
 -- @
 -- Furthermore, the BYDAY rule part

@@ -16,6 +16,8 @@ import ICal.Recurrence.RecurrenceRule.Util
 -- BYMONTH, BYYEARDAY, BYMONTHDAY, BYDAY and BYHOUR limit, while BYMINUTE and
 -- BYSECOND expand.  BYWEEKNO is N/A.
 --
+-- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+--
 -- @
 -- The BYDAY rule part MUST NOT be specified with a numeric value when
 -- the FREQ rule part is not set to MONTHLY or YEARLY.

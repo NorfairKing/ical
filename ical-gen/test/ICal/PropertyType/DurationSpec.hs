@@ -22,6 +22,8 @@ spec = do
     propertyTypeSpec @Duration
   describe "durationP" $ do
     -- From the spec:
+    -- [section 3.3.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.6)
+    --
     -- @
     -- Example:  A duration of 15 days, 5 hours, and 20 seconds would be:
     --
@@ -50,6 +52,8 @@ spec = do
               durWeekWeek = 7
             }
       )
+    -- [section 3.8.6.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.6.3)
+    --
     -- @
     -- Example:  A trigger set 15 minutes prior to the start of the event or
     --    to-do.
@@ -67,6 +71,8 @@ spec = do
     propertyTypeExampleSpec
       (mkSimpleContentLineValue "PT5M")
       (DurationTime (DurTime {durTimeSign = Positive, durTimeHour = 0, durTimeMinute = 5, durTimeSecond = 0}))
+    -- [section 3.6.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.6)
+    --
     -- @
     -- TRIGGER;RELATED=END:-P2D
     -- @

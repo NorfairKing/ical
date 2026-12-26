@@ -240,6 +240,8 @@ signSignum = \case
   Positive -> 1
   Negative -> -1
 
+-- [section 3.3.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.6)
+--
 -- @
 -- dur-value  = (["+"] / "-") "P" (dur-date / dur-time / dur-week)
 --

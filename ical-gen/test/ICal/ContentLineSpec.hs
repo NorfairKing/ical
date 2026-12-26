@@ -118,6 +118,8 @@ spec = do
                 },
               "ATTACH:http://example.com/public/quarterly-report.doc"
             ),
+            -- [section 3.1.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1.3)
+            --
             -- @
             -- The following example specifies an "ATTACH" property with inline
             -- binary encoded content information:

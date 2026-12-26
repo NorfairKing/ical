@@ -235,6 +235,8 @@ spec = do
       -- also settles.  Without a test for it, replacing that sort with
       -- ordering at the source would silently bring this back.
       --
+      -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+      --
       -- @
       -- The BYMONTHDAY rule part specifies a COMMA-separated list of days
       -- of the month.  Valid values are 1 to 31 or -31 to -1.  For

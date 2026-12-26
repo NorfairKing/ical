@@ -151,6 +151,8 @@ data PropertyTypeFixableError
   | UrlTextEncoded !Text
   | -- | A recurrence rule specified both UNTIL and COUNT
     --
+    -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+    --
     -- @
     -- The UNTIL or COUNT rule parts are OPTIONAL,
     -- ; but they MUST NOT occur in the same 'recur'.
@@ -235,6 +237,8 @@ class IsPropertyType propertyType where
 --     432109876
 -- @
 instance IsPropertyType Int32 where
+  -- [section 3.3.8](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.8)
+  --
   -- @
   -- The valid range
   -- for "integer" is -2147483648 to 2147483647.
@@ -433,6 +437,8 @@ typedPropertyTypeB =
 
 -- | Escape 'Text'
 --
+-- [section 3.3.11](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.11)
+--
 -- @
 -- ; \\ encodes \, \N or \n encodes newline
 -- ; \; encodes ;, \, encodes ,
@@ -449,6 +455,8 @@ escapeText = T.concatMap go
       c -> T.singleton c
 
 -- | Un-Escape 'Text'
+--
+-- [section 3.3.11](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.11)
 --
 -- @
 -- ; \\ encodes \, \N or \n encodes newline

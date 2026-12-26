@@ -25,6 +25,8 @@ spec = do
     genValidSpec @CalendarScale
     propertySpec @CalendarScale
 
+    -- [section 3.7.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.7.1)
+    --
     -- @
     -- Example:  The following is an example of this property:
     --
@@ -35,6 +37,8 @@ spec = do
   describe "Method" $ do
     genValidSpec @Method
     propertySpec @Method
+    -- [section 3.7.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.7.2)
+    --
     -- @
     -- Example:  The following is a hypothetical example of this property to
     --    convey that the iCalendar object is a scheduling request:
@@ -99,6 +103,8 @@ spec = do
       "ATTACH;FMTTYPE=text/plain;ENCODING=BASE64;VALUE=BINARY:VGhlIHF1aWNrIGJyb3duIGZveCBqdW1wcyBvdmVyIHRoZSBsYXp5IGRvZy4="
       (AttachmentBinary (Just "text/plain") "VGhlIHF1aWNrIGJyb3duIGZveCBqdW1wcyBvdmVyIHRoZSBsYXp5IGRvZy4=")
 
+    -- [section 3.8.1.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.1)
+    --
     -- @
     -- Example:  The following are examples of this property:
     --
@@ -114,6 +120,8 @@ spec = do
       "ATTACH;FMTTYPE=application/postscript:ftp://example.com/pub/reports/r-960812.ps"
       (AttachmentURI (Just "application/postscript") "ftp://example.com/pub/reports/r-960812.ps")
 
+    -- [section 3.3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.1)
+    --
     -- @
     -- Example:  The following is an example of a "BASE64" encoded binary
     --    value data:
@@ -139,6 +147,8 @@ spec = do
     genValidSpec @Categories
     propertySpec @Categories
 
+    -- [section 3.8.1.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.2)
+    --
     -- @
     --    Example:  The following are examples of this property:
     --
@@ -149,16 +159,22 @@ spec = do
     propertyExampleSpec "CATEGORIES:APPOINTMENT,EDUCATION" (makeCategories ["APPOINTMENT", "EDUCATION"])
     propertyExampleSpec "CATEGORIES:MEETING" (makeCategories ["MEETING"])
 
+    -- [section 3.6.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.1)
+    --
     -- @
     -- CATEGORIES:BUSINESS,HUMAN RESOURCES
     -- @
     propertyExampleSpec "CATEGORIES:BUSINESS,HUMAN RESOURCES" (makeCategories ["BUSINESS", "HUMAN RESOURCES"])
 
+    -- [section 3.6.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.1)
+    --
     -- @
     -- CATEGORIES:ANNIVERSARY,PERSONAL,SPECIAL OCCASION
     -- @
     propertyExampleSpec "CATEGORIES:ANNIVERSARY,PERSONAL,SPECIAL OCCASION" (makeCategories ["ANNIVERSARY", "PERSONAL", "SPECIAL OCCASION"])
 
+    -- [section 3.6.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.2)
+    --
     -- @
     -- CATEGORIES:FAMILY,FINANCE
     -- @
@@ -167,6 +183,8 @@ spec = do
   describe "RecurrenceIdentifier" $ do
     genValidSpec @RecurrenceIdentifier
     propertySpec @RecurrenceIdentifier
+    -- [section 3.8.4.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4.4)
+    --
     -- @
     -- Example:  The following are examples of this property:
     --
@@ -188,6 +206,8 @@ spec = do
               )
           )
       )
+    -- [section 3.2.13](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.13)
+    --
     -- @
     -- RECURRENCE-ID;RANGE=THISANDFUTURE:19980401T133000Z
     -- @
@@ -207,6 +227,8 @@ spec = do
     genValidSpec @UID
     propertySpec @UID
 
+    -- [section 3.8.4.7](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4.7)
+    --
     -- @
     -- Example:  The following is an example of this property:
     --
@@ -216,6 +238,8 @@ spec = do
       "UID:19960401T080045Z-4000F192713-0052@example.com"
       (UID "19960401T080045Z-4000F192713-0052@example.com")
 
+    -- [section 3.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.4)
+    --
     -- @
     -- UID:19970610T172345Z-AF23B2@example.com
     -- @
@@ -223,6 +247,8 @@ spec = do
       "UID:19970610T172345Z-AF23B2@example.com"
       (UID "19970610T172345Z-AF23B2@example.com")
 
+    -- [RFC 7986 section 5.3](https://datatracker.ietf.org/doc/html/rfc7986#section-5.3)
+    --
     -- @
     -- The following is an example of such a property value:
     --
@@ -243,6 +269,8 @@ spec = do
     genValidSpec @DateTimeCompleted
     propertySpec @DateTimeCompleted
 
+    -- [section 3.8.2.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.1)
+    --
     -- @
     -- Example:  The following is an example of this property:
     --
@@ -270,6 +298,8 @@ spec = do
     genValidSpec @DateTimeDue
     propertySpec @DateTimeDue
 
+    -- [section 3.8.2.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.3)
+    --
     -- @
     -- Example:  The following is an example of this property:
     --
@@ -291,6 +321,8 @@ spec = do
     genValidSpec @Resources
     propertySpec @Resources
 
+    -- [section 3.8.1.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.10)
+    --
     -- @
     -- Example:  The following is an example of this property:
     --
@@ -319,6 +351,8 @@ spec = do
     genValidSpec @Organizer
     propertySpec @Organizer
 
+    -- [section 3.8.4.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4.3)
+    --
     -- @
     -- Example:  The following is an example of this property:
     --
@@ -365,6 +399,8 @@ spec = do
   describe "Summary" $ do
     genValidSpec @Summary
     propertySpec @Summary
+    -- [section 3.8.1.12](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.12)
+    --
     -- @
     -- Example:  The following is an example of this property:
     --
@@ -406,6 +442,8 @@ spec = do
     genValidSpec @LastModified
     propertySpec @LastModified
     -- From the spec:
+    -- [section 3.8.7.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.7.3)
+    --
     -- @
     -- Example:  The following is an example of this property:
     --
@@ -419,6 +457,8 @@ spec = do
     genValidSpec @Location
     propertySpec @Location
     -- From the spec:
+    -- [section 3.8.1.7](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.7)
+    --
     -- @
     -- Example:  The following are some examples of this property:
     --
@@ -446,6 +486,8 @@ spec = do
     genValidSpec @Status
     propertySpec @Status
     -- From the spec:
+    -- [section 3.8.1.11](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.11)
+    --
     -- @
     -- Example:  The following is an example of this property for a "VEVENT"
     --    calendar component:
@@ -458,6 +500,8 @@ spec = do
     genValidSpec @PercentComplete
     propertySpec @PercentComplete
 
+    -- [section 3.8.1.8](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.8)
+    --
     -- @
     --   Example:  The following is an example of this property to show 39%
     --      completion:
@@ -470,6 +514,8 @@ spec = do
     genValidSpec @Priority
     propertySpec @Priority
 
+    -- [section 3.8.1.9](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.9)
+    --
     -- @
     -- Example:  The following is an example of a property with the highest
     --    priority:
@@ -495,6 +541,8 @@ spec = do
     propertySpec @DateTimeEnd
 
     -- From the spec:
+    -- [section 3.8.2.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.2)
+    --
     -- @
     -- Example:  The following is an example of this property:
     --
@@ -516,6 +564,8 @@ spec = do
     genValidSpec @Duration
     propertySpec @Duration
 
+    -- [section 3.8.2.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.5)
+    --
     -- @
     -- Example:  The following is an example of this property that specifies
     --    an interval of time of one hour and zero minutes and zero seconds:
@@ -553,6 +603,8 @@ spec = do
     genValidSpec @RelatedTo
     propertySpec @RelatedTo
 
+    -- [section 3.8.4.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4.5)
+    --
     -- @
     --
     --     RELATED-TO:jsmith.part7.19960817T083000.xyzMail@example.com
@@ -570,6 +622,8 @@ spec = do
     genValidSpec @URL
     propertySpec @URL
 
+    -- [section 3.8.4.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4.6)
+    --
     -- @
     -- Example:  The following is an example of this property:
     --
@@ -582,6 +636,8 @@ spec = do
   describe "TimeZoneName" $ do
     xdescribe "already in DurationSpec" $ genValidSpec @TimeZoneName
     propertySpec @TimeZoneName
+    -- [section 3.8.3.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.3.2)
+    --
     -- @
     --     TZNAME:EST
     --
@@ -604,6 +660,8 @@ spec = do
     genValidSpec @TimeZoneOffsetFrom
     propertySpec @TimeZoneOffsetFrom
 
+    -- [section 3.8.3.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.3.3)
+    --
     -- @
     -- Example:  The following are examples of this property:
     --
@@ -618,6 +676,8 @@ spec = do
     genValidSpec @TimeZoneOffsetTo
     propertySpec @TimeZoneOffsetTo
 
+    -- [section 3.8.3.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.3.4)
+    --
     -- @
     -- Example:  The following are examples of this property:
     --
@@ -632,6 +692,8 @@ spec = do
     genValidSpec @TimeZoneURL
     propertySpec @TimeZoneURL
 
+    -- [section 3.8.3.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.3.5)
+    --
     -- @
     -- Example:  The following is an example of this property:
     --
@@ -654,6 +716,8 @@ spec = do
     genValidSpec @FreeBusyIntervals
     propertySpec @FreeBusyIntervals
 
+    -- [section 3.8.2.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.6)
+    --
     -- @
     -- Example:  The following are some examples of this property:
     --
@@ -746,6 +810,8 @@ spec = do
     genValidSpec @Transparency
     propertySpec @Transparency
 
+    -- [section 3.8.2.7](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.7)
+    --
     -- @
     -- Example:  The following is an example of this property for an event
     --    that is transparent or does not block on free/busy time searches:
@@ -768,6 +834,8 @@ spec = do
     genValidSpec @Attendee
     propertySpec @Attendee
 
+    -- [section 3.8.4.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4.1)
+    --
     -- @
     -- Example:  The following are examples of this property's use for a
     --    to-do:
@@ -824,6 +892,8 @@ spec = do
           }
       )
 
+    -- [section 3.8.4.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4.1)
+    --
     -- @
     --    The following is an example of this property with a URI to the
     --    directory information associated with the attendee:
@@ -841,6 +911,8 @@ spec = do
           }
       )
 
+    -- [section 3.8.4.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4.1)
+    --
     -- @
     --    The following is an example of this property with "delegatee" and
     --    "delegator" information for an event:
@@ -889,6 +961,8 @@ spec = do
           }
       )
 
+    -- [section 3.8.4.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4.1)
+    --
     -- @
     -- Example:  The following is an example of this property's use when
     --    another calendar user is acting on behalf of the "Attendee":
@@ -898,6 +972,8 @@ spec = do
     -- @
     --
     -- with the erratum:
+    --
+    -- [Erratum 2516](https://www.rfc-editor.org/errata/eid2516)
     --
     -- @
     -- Section 3.8.4.1 says:
@@ -931,6 +1007,8 @@ spec = do
           }
       )
 
+    -- [section 3.2.11](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.11)
+    --
     -- @
     -- Example:
     --
@@ -980,6 +1058,8 @@ spec = do
     genValidSpec @Contact
     propertySpec @Contact
 
+    -- [section 3.8.4.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4.2)
+    --
     -- @
     -- Example:  The following is an example of this property referencing
     --    textual contact information:
@@ -1073,6 +1153,8 @@ spec = do
     propertySpec @ExceptionDateTimes
 
     -- From the spec:
+    -- [section 3.8.5.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.1)
+    --
     -- @
     -- Example:  The following is an example of this property:
     --
@@ -1106,6 +1188,8 @@ spec = do
     propertySpec @RecurrenceDateTimes
 
     -- From the spec:
+    -- [section 3.8.5.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.2)
+    --
     -- @
     -- Example:  The following are examples of this property:
     --
@@ -1214,6 +1298,8 @@ spec = do
   describe "Action" $ do
     genValidSpec @Action
     propertySpec @Action
+    -- [section 3.8.6.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.6.1)
+    --
     -- @
     -- Example:  The following are examples of this property in a "VALARM"
     --    calendar component:
@@ -1242,6 +1328,8 @@ spec = do
   describe "Trigger" $ do
     genValidSpec @Trigger
     propertySpec @Trigger
+    -- [section 3.8.6.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.6.3)
+    --
     -- @
     -- Example:  A trigger set 15 minutes prior to the start of the event or
     --    to-do.
@@ -1271,6 +1359,8 @@ spec = do
     genValidSpec @SequenceNumber
     propertySpec @SequenceNumber
 
+    -- [section 3.8.7.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.7.4)
+    --
     -- @
     -- Example:  The following is an example of this property for a calendar
     --    component that was just created by the "Organizer":
@@ -1299,6 +1389,8 @@ spec = do
         forAll (genTextBy (oneof [pure ';', genValid])) $ \t ->
           T.intercalate ";" (splitOnSemicolons t) `shouldBe` t
 
+    -- [section 3.8.8.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.8.3)
+    --
     -- @
     --     REQUEST-STATUS:2.0;Success
     --
@@ -1332,6 +1424,8 @@ spec = do
     genValidSpec @Image
     propertySpec @Image
 
+    -- [RFC 7986 section 5.10](https://datatracker.ietf.org/doc/html/rfc7986#section-5.10)
+    --
     -- @
     -- Example:  The following is an example of this property:
     --
@@ -1364,6 +1458,8 @@ spec = do
       it "produces valid images" $
         producesValid makeBinaryImage
 
+    -- [RFC 7986 section 6.1](https://datatracker.ietf.org/doc/html/rfc7986#section-6.1)
+    --
     -- @
     -- Example:
     --

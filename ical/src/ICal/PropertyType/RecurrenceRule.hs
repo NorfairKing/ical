@@ -606,6 +606,8 @@ parseRecurrenceRule t = do
   recurrenceRuleInterval <- parseDPart (Interval 1)
   mCount <- parseMPart
   mUntil <- parseMPart
+  -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+  --
   -- @
   -- The UNTIL or COUNT rule parts are OPTIONAL,
   -- ; but they MUST NOT occur in the same 'recur'.
@@ -639,6 +641,8 @@ parseRecurrenceRule t = do
   pure RecurrenceRule {..}
 
 -- TODO comply with this:
+-- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+--
 -- @
 -- Compliant applications MUST accept rule
 -- parts ordered in any sequence, but to ensure backward
@@ -824,6 +828,8 @@ intervalB = T.pack . show . unInterval
 
 -- | The UNTIL rule part defines a DATE or DATE-TIME value that bounds the recurrence rule in an inclusive manner.
 --
+-- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+--
 -- @
 -- If the value specified by UNTIL is synchronized with the specified
 -- recurrence, this DATE or DATE-TIME becomes the last instance of the
@@ -925,6 +931,8 @@ newtype Count = Count {unCount :: Word}
   deriving (Show, Eq, Ord, Generic)
 
 -- | The spec bounds COUNT nowhere, so neither does this.
+--
+-- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
 --
 -- @
 -- The COUNT rule part defines the number of occurrences at which to
@@ -1066,6 +1074,8 @@ instance Validity ByDay where
       [ genericValidate bd,
         case bd of
           Every _ -> valid
+          -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+          --
           -- @
           --     ordwk       = 1*2DIGIT       ;1 to 53
           -- @
@@ -1097,6 +1107,8 @@ everyP :: CI Text -> Conform PropertyTypeParseError PropertyTypeFixableError Voi
 everyP = fmap Every . parseDayOfWeek
 
 -- | Parse a BYDAY value that carries an ordinal
+--
+-- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
 --
 -- @
 --     weekdaynum  = [[plus / minus] ordwk] weekday
@@ -1217,7 +1229,7 @@ byYearDayB = T.pack . show . unByYearDay
 --
 -- Valid values are 1 to 53 or -53 to -1.  This corresponds to weeks according
 -- to week numbering as defined in
--- [ISO.8601.2004](https://tools.ietf.org/html/rfc5545#ref-ISO.8601.2004).  A
+-- [ISO.8601.2004](https://datatracker.ietf.org/doc/html/rfc5545#ref-ISO.8601.2004).  A
 -- week is defined as a seven day period, starting on the day of the week
 -- defined to be the week start (see WKST).  Week number one of the calendar
 -- year is the first week that contains at least four (4) days in that calendar
@@ -1325,6 +1337,8 @@ bySetPosB :: BySetPos -> Text
 bySetPosB = T.pack . show . unBySetPos
 
 -- | Week Start
+-- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+--
 -- @
 -- The WKST rule part specifies the day on which the workweek starts.
 -- Valid values are MO, TU, WE, TH, FR, SA, and SU.  This is

@@ -177,7 +177,9 @@ import ICal.Property
 --     END:VFREEBUSY
 -- @
 data FreeBusy = FreeBusy
-  { -- @
+  { -- [section 3.6.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.1)
+    --
+    -- @
     --                ;
     --                ; The following are REQUIRED,
     --                ; but MUST NOT occur more than once.
@@ -186,6 +188,8 @@ data FreeBusy = FreeBusy
     -- @
     freebusyDateTimeStamp :: !DateTimeStamp,
     freebusyUID :: !UID,
+    -- [section 3.6.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.4)
+    --
     -- @
     --                ;
     --                ; The following are OPTIONAL,
@@ -199,6 +203,8 @@ data FreeBusy = FreeBusy
     freebusyDateTimeEnd :: !(Maybe DateTimeEnd),
     freebusyOrganizer :: !(Maybe Organizer),
     freebusyURL :: !(Maybe URL),
+    -- [section 3.6.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.4)
+    --
     -- @
     --                ;
     --                ; The following are OPTIONAL,

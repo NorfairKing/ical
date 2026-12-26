@@ -22,6 +22,8 @@ spec = do
     genValidSpec @Interval
     recurrenceRulePartSpec @Interval
     recurrenceRulePartExampleSpec "1" (Interval 1)
+    -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+    --
     -- @
     --    The INTERVAL rule part contains a positive integer representing at
     --    which intervals the recurrence rule repeats.
@@ -42,6 +44,8 @@ spec = do
     genValidSpec @Count
     recurrenceRulePartSpec @Count
     recurrenceRulePartExampleSpec "1" (Count 1)
+    -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+    --
     -- @
     -- The COUNT rule part defines the number of occurrences at which to
     -- range-bound the recurrence.  The "DTSTART" property value always
@@ -59,6 +63,8 @@ spec = do
     genValidSpec @BySecond
     recurrenceRulePartSpec @(Set BySecond)
     recurrenceRulePartExampleSpec @(Set BySecond) "1" [BySecond 1]
+    -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+    --
     -- @
     -- Valid values are 0 to 60.
     -- @
@@ -68,6 +74,8 @@ spec = do
     genValidSpec @ByMinute
     recurrenceRulePartSpec @(Set ByMinute)
     recurrenceRulePartExampleSpec @(Set ByMinute) "1" [ByMinute 1]
+    -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+    --
     -- @
     -- Valid values are 0 to 59.
     -- @
@@ -77,6 +85,8 @@ spec = do
     genValidSpec @ByHour
     recurrenceRulePartSpec @(Set ByHour)
     recurrenceRulePartExampleSpec @(Set ByHour) "1" [ByHour 1]
+    -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+    --
     -- @
     -- Valid values are 0 to 23.
     -- @
@@ -94,6 +104,8 @@ spec = do
     recurrenceRulePartExampleSpec @(Set ByDay)
       "2TU"
       [Specific 2 Tuesday]
+    -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+    --
     -- @
     --     weekdaynum  = [[plus / minus] ordwk] weekday
     --
@@ -104,6 +116,8 @@ spec = do
     --
     -- Two digits, so up to 53.  Within a YEARLY rule the number is an offset
     -- within the year, which is where the larger ones are meant:
+    --
+    -- [Erratum 3779](https://www.rfc-editor.org/errata/eid3779)
     --
     -- @
     -- The numeric value in a
@@ -133,6 +147,8 @@ spec = do
     genValidSpec @ByMonthDay
     recurrenceRulePartSpec @(Set ByMonthDay)
     recurrenceRulePartExampleSpec @(Set ByMonthDay) "1" [ByMonthDay 1]
+    -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+    --
     -- @
     -- Valid values are 1 to 31 or -31 to -1.
     -- @
@@ -143,6 +159,8 @@ spec = do
     genValidSpec @ByYearDay
     recurrenceRulePartSpec @(Set ByYearDay)
     recurrenceRulePartExampleSpec @(Set ByYearDay) "1" [ByYearDay 1]
+    -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+    --
     -- @
     -- Valid values are 1 to 366 or -366 to -1.
     -- @
@@ -153,6 +171,8 @@ spec = do
     genValidSpec @ByWeekNo
     recurrenceRulePartSpec @(Set ByWeekNo)
     recurrenceRulePartExampleSpec @(Set ByWeekNo) "1" [ByWeekNo 1]
+    -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+    --
     -- @
     -- Valid values are 1 to 53 or -53 to -1.
     -- @
@@ -168,11 +188,15 @@ spec = do
     genValidSpec @BySetPos
     recurrenceRulePartSpec @(Set BySetPos)
     recurrenceRulePartExampleSpec @(Set BySetPos) "1" [BySetPos 1]
+    -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+    --
     -- @
     -- Valid values are 1 to 366 or -366 to -1.
     -- @
     recurrenceRulePartRefusesSpec @(Set BySetPos) "367"
     recurrenceRulePartRefusesSpec @(Set BySetPos) "0"
+    -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+    --
     -- @
     -- The BYSETPOS rule part specifies a COMMA-separated list of values
     -- that corresponds to the nth occurrence within the set of
@@ -202,6 +226,8 @@ spec = do
       )
 
     describe "UNTIL and COUNT together" $ do
+      -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+      --
       -- @
       -- The UNTIL or COUNT rule parts are OPTIONAL,
       -- ; but they MUST NOT occur in the same 'recur'.

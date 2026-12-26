@@ -244,6 +244,8 @@ instance IsParameter CalendarUserType where
       "RESOURCE" -> CalendarUserTypeResource
       "ROOM" -> CalendarUserTypeRoom
       "UNKNOWN" -> CalendarUserTypeUnknown
+      -- [section 3.2.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.3)
+      --
       -- @
       --    Applications MUST treat x-name and iana-token values they don't
       --    recognize the same way as they would the UNKNOWN value.
@@ -256,6 +258,8 @@ instance IsParameter CalendarUserType where
     CalendarUserTypeRoom -> "ROOM"
     CalendarUserTypeUnknown -> "UNKNOWN"
 
+-- [section 3.2.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.3)
+--
 -- @
 --     ; Default is INDIVIDUAL
 -- @
@@ -306,7 +310,7 @@ instance IsParameter Delegator where
 
 -- | Delegatee
 --
--- [section 3.2.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.4)
+-- [section 3.2.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.5)
 --
 -- @
 -- Parameter Name:  DELEGATED-TO
@@ -348,7 +352,7 @@ instance IsParameter Delegatee where
 
 -- | Directory Entry Reference
 --
--- [section 3.2.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.4)
+-- [section 3.2.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.6)
 --
 -- @
 -- Parameter Name:  DIR
@@ -555,6 +559,8 @@ instance IsParameter FreeBusyTimeType where
       "BUSY" -> FreeBusyTimeTypeBusy
       "BUSY-UNAVAILABLE" -> FreeBusyTimeTypeBusyUnavailable
       "BUSY-TENTATIVE" -> FreeBusyTimeTypeBusyTentative
+      -- [section 3.2.9](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.9)
+      --
       -- @
       --    Applications MUST treat x-name
       --    and iana-token values they don't recognize the same way as they
@@ -567,6 +573,8 @@ instance IsParameter FreeBusyTimeType where
     FreeBusyTimeTypeBusyUnavailable -> "BUSY-UNAVAILABLE"
     FreeBusyTimeTypeBusyTentative -> "BUSY-TENTATIVE"
 
+-- [section 3.2.9](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.9)
+--
 -- @
 -- If not specified on a property that allows this parameter, the default is BUSY.
 -- @
@@ -785,6 +793,8 @@ instance IsParameter ParticipationStatus where
 
 -- | Default participation status
 --
+-- [section 3.2.12](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.12)
+--
 -- @
 --     ; Default is NEEDS-ACTION.
 -- @
@@ -891,6 +901,8 @@ instance IsParameter AlarmTriggerRelationship where
     AlarmTriggerRelationshipStart -> "START"
     AlarmTriggerRelationshipEnd -> "END"
 
+-- [section 3.2.14](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.14)
+--
 -- @
 -- If the parameter is not
 -- specified on an allowable property, then the default is START.
@@ -955,6 +967,8 @@ instance IsParameter RelationshipType where
       "PARENT" -> RelationshipTypeParent
       "CHILD" -> RelationshipTypeChild
       "SIBLING" -> RelationshipTypeSibling
+      -- [section 3.2.15](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.15)
+      --
       -- @
       --    Applications MUST treat x-name and iana-token values they don't
       --    recognize the same way as they would the PARENT value.
@@ -965,6 +979,8 @@ instance IsParameter RelationshipType where
     RelationshipTypeChild -> "CHILD"
     RelationshipTypeSibling -> "SIBLING"
 
+-- [section 3.2.15](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.15)
+--
 -- @
 --    If this parameter is not specified on an
 --    allowable property, the default relationship type is PARENT.
@@ -1043,6 +1059,8 @@ instance IsParameter ParticipationRole where
 
 -- | Default participation role
 --
+-- [section 3.2.16](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.16)
+--
 -- @
 --     ; Default is REQ-PARTICIPANT
 -- @
@@ -1097,6 +1115,8 @@ instance IsParameter RSVPExpectation where
     RSVPExpectationFalse -> "FALSE"
 
 -- | Default RSVP Expectation
+--
+-- [section 3.2.17](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.17)
 --
 -- @
 --     ; Default is FALSE
@@ -1321,6 +1341,8 @@ instance IsParameter Display where
     DisplayThumbnail -> "THUMBNAIL"
     DisplayOther pv -> pv
 
+-- [RFC 7986 section 6.1](https://datatracker.ietf.org/doc/html/rfc7986#section-6.1)
+--
 -- @
 -- In the absence of this parameter, the default value
 -- "BADGE" MUST be used.
