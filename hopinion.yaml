@@ -22,6 +22,5 @@ disabled-rules:
   - HsTestOneSpecPerFile
   - TestGenValidSpecPerGenValid
   - TestNoTestHelpers
-  - TestSettingsDocsGoldenPerHasParser
   - TestSettingsLintSpecPerHasParser
   - TestSydtestOnly
