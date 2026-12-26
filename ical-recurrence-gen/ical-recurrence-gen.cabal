@@ -92,6 +92,7 @@ extra-source-files:
 library
   exposed-modules:
       ICal.Recurrence.Gen
+      ICal.Recurrence.Golden
       ICal.Recurrence.TestUtils
   other-modules:
       Paths_ical_recurrence_gen
@@ -99,18 +100,28 @@ library
       src
   build-depends:
       base >=4.7 && <5
+    , bytestring
+    , conformance
     , conformance-gen
+    , containers
     , genvalidity
     , genvalidity-containers
     , genvalidity-time
+    , ical
     , ical-gen
     , ical-recurrence
+    , path
+    , path-io
+    , sydtest
+    , text
+    , time
   default-language: Haskell2010
 
 test-suite ical-recurrence-test
   type: exitcode-stdio-1.0
   main-is: Spec.hs
   other-modules:
+      ICal.Recurrence.GoldenSpec
       ICal.Recurrence.RecurrenceDateTimesSpec
       ICal.Recurrence.RecurrenceRule.DailySpec
       ICal.Recurrence.RecurrenceRule.MonthlySpec
@@ -141,7 +152,6 @@ test-suite ical-recurrence-test
     , ical-recurrence
     , ical-recurrence-gen
     , path
-    , path-io
     , sydtest
     , text
     , time

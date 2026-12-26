@@ -28,6 +28,17 @@ import Text.Megaparsec
 
 spec :: Spec
 spec = do
+  let parserBuilderRoundtrip ::
+        (Show a, Eq a, GenValid a) =>
+        P a ->
+        (a -> Text.Builder) ->
+        Property
+      parserBuilderRoundtrip parser builder = forAllValid $ \a ->
+        let rendered = LT.toStrict $ LTB.toLazyText $ builder a
+         in context (T.unpack rendered) $
+              case parse parser "test input" rendered of
+                Left err -> expectationFailure $ errorBundlePretty err
+                Right parsed -> parsed `shouldBe` a
   describe "escapeParamValue" $ do
     it "roundtrips with unescapeParamValue" $
       forAll (genTextBy (oneof [pure '^', genValid])) $ \t -> do
@@ -250,15 +261,3 @@ spec = do
           unfoldedLines <- shouldConformLenient $ parseUnfoldedLines contents
           contentLines <- shouldConformLenient $ mapM conformContentLineFromUnfoldedLine unfoldedLines
           shouldBeValid (catMaybes contentLines)
-
-parserBuilderRoundtrip ::
-  (Show a, Eq a, GenValid a) =>
-  P a ->
-  (a -> Text.Builder) ->
-  Property
-parserBuilderRoundtrip parser builder = forAllValid $ \a ->
-  let rendered = LT.toStrict $ LTB.toLazyText $ builder a
-   in context (T.unpack rendered) $
-        case parse parser "test input" rendered of
-          Left err -> expectationFailure $ errorBundlePretty err
-          Right parsed -> parsed `shouldBe` a
