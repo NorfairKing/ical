@@ -1,6 +1,6 @@
 {-# LANGUAGE TypeApplications #-}
 
-module ICal.PropertyType.BinarySpec where
+module ICal.PropertyType.BinarySpec (spec) where
 
 import ICal.PropertyType
 import ICal.PropertyType.Gen

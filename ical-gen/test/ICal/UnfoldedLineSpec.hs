@@ -2,7 +2,7 @@
 {-# LANGUAGE QuasiQuotes #-}
 {-# LANGUAGE TypeApplications #-}
 
-module ICal.UnfoldedLineSpec where
+module ICal.UnfoldedLineSpec (spec) where
 
 import Conformance
 import Conformance.TestUtils

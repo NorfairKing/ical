@@ -4,7 +4,7 @@
 {-# LANGUAGE ScopedTypeVariables #-}
 {-# LANGUAGE TypeApplications #-}
 
-module ICal.PropertyType.RecurrenceRuleSpec where
+module ICal.PropertyType.RecurrenceRuleSpec (spec) where
 
 import Conformance
 import Conformance.TestUtils

@@ -3,7 +3,7 @@
 {-# LANGUAGE ScopedTypeVariables #-}
 {-# LANGUAGE TypeApplications #-}
 
-module ICal.PropertyTypeSpec where
+module ICal.PropertyTypeSpec (spec) where
 
 import Data.GenValidity.Text
 import Data.Int

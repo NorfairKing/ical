@@ -4,7 +4,7 @@
 {-# LANGUAGE ScopedTypeVariables #-}
 {-# LANGUAGE TypeApplications #-}
 
-module ICal.PropertyType.DateSpec where
+module ICal.PropertyType.DateSpec (spec) where
 
 import Conformance
 import Data.Either

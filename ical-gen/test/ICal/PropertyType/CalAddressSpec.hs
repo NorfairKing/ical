@@ -3,7 +3,7 @@
 {-# LANGUAGE ScopedTypeVariables #-}
 {-# LANGUAGE TypeApplications #-}
 
-module ICal.PropertyType.CalAddressSpec where
+module ICal.PropertyType.CalAddressSpec (spec) where
 
 import ICal.ContentLine
 import ICal.PropertyType.CalAddress

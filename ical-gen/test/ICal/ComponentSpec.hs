@@ -3,7 +3,7 @@
 {-# LANGUAGE ScopedTypeVariables #-}
 {-# LANGUAGE TypeApplications #-}
 
-module ICal.ComponentSpec where
+module ICal.ComponentSpec (spec) where
 
 import Conformance.TestUtils
 import qualified Data.DList as DList

@@ -3,7 +3,7 @@
 {-# LANGUAGE QuasiQuotes #-}
 {-# LANGUAGE TypeApplications #-}
 
-module ICal.ContentLineSpec where
+module ICal.ContentLineSpec (spec) where
 
 import Conformance.TestUtils
 import Control.Monad
@@ -250,13 +250,6 @@ spec = do
           unfoldedLines <- shouldConformLenient $ parseUnfoldedLines contents
           contentLines <- shouldConformLenient $ mapM conformContentLineFromUnfoldedLine unfoldedLines
           shouldBeValid (catMaybes contentLines)
-
-parseSucceedsSpec :: (Show a, Eq a) => P a -> Text -> a -> Spec
-parseSucceedsSpec parser string expected =
-  it "parses this value correctly" $
-    case parse parser "test input" string of
-      Left err -> expectationFailure $ errorBundlePretty err
-      Right parsed -> parsed `shouldBe` expected
 
 parserBuilderRoundtrip ::
   (Show a, Eq a, GenValid a) =>

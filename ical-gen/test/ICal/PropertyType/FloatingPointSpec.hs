@@ -3,7 +3,7 @@
 {-# LANGUAGE ScopedTypeVariables #-}
 {-# LANGUAGE TypeApplications #-}
 
-module ICal.PropertyType.FloatingPointSpec where
+module ICal.PropertyType.FloatingPointSpec (spec) where
 
 import ICal.ContentLine
 import ICal.PropertyType.FloatingPoint

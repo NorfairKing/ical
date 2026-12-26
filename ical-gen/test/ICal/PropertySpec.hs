@@ -4,7 +4,7 @@
 {-# LANGUAGE ScopedTypeVariables #-}
 {-# LANGUAGE TypeApplications #-}
 
-module ICal.PropertySpec where
+module ICal.PropertySpec (spec) where
 
 import Data.GenValidity.Text
 import qualified Data.Set as S

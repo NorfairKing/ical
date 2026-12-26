@@ -2,7 +2,7 @@
 {-# LANGUAGE ScopedTypeVariables #-}
 {-# LANGUAGE TypeApplications #-}
 
-module ICal.PropertyType.DateTimesSpec where
+module ICal.PropertyType.DateTimesSpec (spec) where
 
 import Conformance
 import ICal.PropertyType.Class

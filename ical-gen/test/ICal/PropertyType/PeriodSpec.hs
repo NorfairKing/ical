@@ -3,7 +3,7 @@
 {-# LANGUAGE ScopedTypeVariables #-}
 {-# LANGUAGE TypeApplications #-}
 
-module ICal.PropertyType.PeriodSpec where
+module ICal.PropertyType.PeriodSpec (spec) where
 
 import qualified Data.Map.Strict as M
 import Data.Time

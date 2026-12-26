@@ -3,7 +3,7 @@
 {-# LANGUAGE ScopedTypeVariables #-}
 {-# LANGUAGE TypeApplications #-}
 
-module ICal.PropertyType.URISpec where
+module ICal.PropertyType.URISpec (spec) where
 
 import Conformance
 import ICal.ContentLine

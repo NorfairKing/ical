@@ -1,7 +1,7 @@
 {-# LANGUAGE OverloadedLists #-}
 {-# LANGUAGE OverloadedStrings #-}
 
-module ICal.Recurrence.RecurrenceDateTimesSpec where
+module ICal.Recurrence.RecurrenceDateTimesSpec (spec) where
 
 import Data.Time
 import ICal.Property

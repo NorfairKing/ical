@@ -3,7 +3,7 @@
 {-# LANGUAGE ScopedTypeVariables #-}
 {-# LANGUAGE TypeApplications #-}
 
-module ICal.ParameterSpec where
+module ICal.ParameterSpec (spec) where
 
 import ICal.ContentLine
 import ICal.Parameter

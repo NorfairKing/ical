@@ -3,7 +3,7 @@
 {-# LANGUAGE ScopedTypeVariables #-}
 {-# LANGUAGE TypeApplications #-}
 
-module ICal.PropertyType.DurationSpec where
+module ICal.PropertyType.DurationSpec (spec) where
 
 import ICal.ContentLine
 import ICal.PropertyType.Duration

@@ -1,6 +1,6 @@
 {-# LANGUAGE TypeApplications #-}
 
-module ICal.Recurrence.TypesSpec where
+module ICal.Recurrence.TypesSpec (spec) where
 
 import ICal
 import ICal.Recurrence

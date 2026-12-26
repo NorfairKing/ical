@@ -4,7 +4,7 @@
 {-# LANGUAGE ScopedTypeVariables #-}
 {-# LANGUAGE TypeApplications #-}
 
-module ICal.PropertyType.TimeSpec where
+module ICal.PropertyType.TimeSpec (spec) where
 
 import Conformance
 import qualified Data.Map.Strict as M

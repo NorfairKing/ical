@@ -1,7 +1,7 @@
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE QuasiQuotes #-}
 
-module ICalSpec where
+module ICalSpec (spec) where
 
 import Conformance.TestUtils
 import Control.Exception

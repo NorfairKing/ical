@@ -3,7 +3,7 @@
 {-# LANGUAGE ScopedTypeVariables #-}
 {-# LANGUAGE TypeApplications #-}
 
-module ICal.PropertyType.UTCOffsetSpec where
+module ICal.PropertyType.UTCOffsetSpec (spec) where
 
 import ICal.ContentLine
 import ICal.PropertyType.Gen
