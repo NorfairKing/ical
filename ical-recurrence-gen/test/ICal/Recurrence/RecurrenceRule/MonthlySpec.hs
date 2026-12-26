@@ -61,7 +61,7 @@ spec = do
               { recurrenceRuleByDay = [Every Monday, Every Tuesday, Every Wednesday, Every Thursday, Every Friday],
                 recurrenceRuleBySetPos = [BySetPos (-1)]
               }
-          start = l (d 2020 01 01) midnight
+      let start = l (d 2020 01 01) midnight
       shouldRecur (recurRecurrenceRuleLocalTimes (d 2020 03 31) start rule)
         `shouldReturn` [ l (d 2020 01 01) midnight,
                          l (d 2020 01 31) midnight,

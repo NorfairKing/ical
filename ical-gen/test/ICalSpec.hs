@@ -391,7 +391,7 @@ spec = do
     it "roundtrips with parseVCalendar" $
       forAllValid $ \vCalendar -> do
         let rendered = renderVCalendar vCalendar
-            ctx = unlines ["Rendered VCALENDAR:", T.unpack rendered]
+        let ctx = unlines ["Rendered VCALENDAR:", T.unpack rendered]
         context ctx $ do
           vCalendar' <- shouldConform $ parseVCalendar rendered
           vCalendar' `shouldBe` vCalendar

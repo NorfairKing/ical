@@ -665,15 +665,15 @@ parseRecurrenceRule t = do
               Nothing -> unfixableError $ RecurrenceRulePartNotFound name
               Just val -> recurrenceRulePartP val
 
-      parseMPart :: forall part. (IsRecurrenceRulePart part) => Conform PropertyTypeParseError PropertyTypeFixableError Void (Maybe part)
+  let parseMPart :: forall part. (IsRecurrenceRulePart part) => Conform PropertyTypeParseError PropertyTypeFixableError Void (Maybe part)
       parseMPart =
         let name = recurrenceRulePartName (Proxy :: Proxy part)
          in mapM recurrenceRulePartP (lookup name tups)
 
-      parseDPart :: forall part. (IsRecurrenceRulePart part) => part -> Conform PropertyTypeParseError PropertyTypeFixableError Void part
+  let parseDPart :: forall part. (IsRecurrenceRulePart part) => part -> Conform PropertyTypeParseError PropertyTypeFixableError Void part
       parseDPart defaultValue = fromMaybe defaultValue <$> parseMPart
 
-      parseSetPart :: forall part. (IsRecurrenceRulePart (Set part)) => Conform PropertyTypeParseError PropertyTypeFixableError Void (Set part)
+  let parseSetPart :: forall part. (IsRecurrenceRulePart (Set part)) => Conform PropertyTypeParseError PropertyTypeFixableError Void (Set part)
       parseSetPart = parseDPart S.empty
 
   recurrenceRuleFrequency <- parsePart

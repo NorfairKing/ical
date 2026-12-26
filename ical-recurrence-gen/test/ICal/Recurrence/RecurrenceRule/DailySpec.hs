@@ -16,7 +16,7 @@ import Test.Syd.Validity
 spec :: Spec
 spec = do
   let d = fromGregorian
-      t = TimeOfDay
+  let t = TimeOfDay
   describe "rruleDateTimeOccurrencesUntil" $ do
     specify "it works for this complex example" $
       let limit = d 2024 01 01
@@ -88,8 +88,8 @@ spec = do
     specify "It works for this meeting that occurs every day for a long time" $
       forAllValid $ \tod -> do
         let limit = d 2030 01 01
-            rule = makeRecurrenceRule Daily
-            start = LocalTime (d 2020 08 07) tod
+        let rule = makeRecurrenceRule Daily
+        let start = LocalTime (d 2020 08 07) tod
         set <- shouldRecur (recurRecurrenceRuleLocalTimes limit start rule)
         let intersection = S.filter ((>= d 2029 12 30) . localDay) set
         intersection

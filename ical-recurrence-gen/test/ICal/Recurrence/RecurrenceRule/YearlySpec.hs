@@ -71,7 +71,7 @@ spec = do
               { recurrenceRuleByMonth = [ByMonth January, ByMonth July],
                 recurrenceRuleBySetPos = [BySetPos (-1)]
               }
-          start = l (d 2020 01 15) midnight
+      let start = l (d 2020 01 15) midnight
       shouldRecur (recurRecurrenceRuleLocalTimes (d 2022 12 31) start rule)
         `shouldReturn` [ l (d 2020 01 15) midnight,
                          l (d 2020 07 15) midnight,
@@ -165,7 +165,7 @@ spec = do
               { recurrenceRuleByMonth = [ByMonth January, ByMonth July],
                 recurrenceRuleBySetPos = [BySetPos (-1)]
               }
-          start = l (d 2020 01 15) midnight
+      let start = l (d 2020 01 15) midnight
       shouldRecur (recurRecurrenceRuleLocalTimes (d 2022 12 31) start rule)
         `shouldReturn` [ l (d 2020 01 15) midnight,
                          l (d 2020 07 15) midnight,
@@ -307,7 +307,7 @@ spec = do
               { recurrenceRuleByMonth = [ByMonth January, ByMonth July],
                 recurrenceRuleBySetPos = [BySetPos (-1)]
               }
-          start = l (d 2020 01 15) midnight
+      let start = l (d 2020 01 15) midnight
       shouldRecur (recurRecurrenceRuleLocalTimes (d 2022 12 31) start rule)
         `shouldReturn` [ l (d 2020 01 15) midnight,
                          l (d 2020 07 15) midnight,
@@ -401,7 +401,7 @@ spec = do
               { recurrenceRuleByMonth = [ByMonth January, ByMonth July],
                 recurrenceRuleBySetPos = [BySetPos (-1)]
               }
-          start = l (d 2020 01 15) midnight
+      let start = l (d 2020 01 15) midnight
       shouldRecur (recurRecurrenceRuleLocalTimes (d 2022 12 31) start rule)
         `shouldReturn` [ l (d 2020 01 15) midnight,
                          l (d 2020 07 15) midnight,
@@ -427,12 +427,12 @@ spec = do
       -- Monday.  That part is asserted first, and holds whichever way the
       -- non-conformance is resolved.
       let limit = d 2020 12 31
-          rule =
+      let rule =
             (makeRecurrenceRule Yearly)
               { recurrenceRuleByWeekNo = [ByWeekNo 20],
                 recurrenceRuleByDay = [Specific 2 Monday]
               }
-          start = l (d 2020 01 01) midnight
+      let start = l (d 2020 01 01) midnight
       occurrences <- shouldRecur (recurRecurrenceRuleLocalTimes limit start rule)
       S.filter (\lt -> lt /= start && dayOfWeek (localDay lt) /= Monday) occurrences
         `shouldBe` S.empty

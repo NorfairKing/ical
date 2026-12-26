@@ -307,7 +307,7 @@ componentScenarioDir dir = scenarioDir dir $ \tzFile ->
           contentLines <- fmap catMaybes $ conformMapAll ContentLineParseError ContentLineParseFixableError absurd $ mapM conformContentLineFromUnfoldedLine unfoldedLines
           conformMapAll CalendarParseError CalendarParseFixableError CalendarParseWarning $ parseComponentFromContentLines contentLines
 
-        renderBS =
+    let renderBS =
           TE.encodeUtf8
             . renderUnfoldedLines
             . map renderContentLineToUnfoldedLine

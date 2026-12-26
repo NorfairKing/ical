@@ -24,21 +24,21 @@ spec = do
           forAllValid $ \toOffset ->
             forAllValid $ \lt -> do
               let from = TimeZoneOffsetFrom fromOffset
-                  to = TimeZoneOffsetTo toOffset
-                  tz = makeTimeZone tzid [StandardObservance $ Standard $ makeObservance start from to]
-                  -- A transition that moves the clock forward skips the local
-                  -- times between the two offsets, so no instant maps to them
-                  -- and resolving one lands on an instant belonging to an
-                  -- earlier local time.
-                  --
-                  -- 'localTimeExists' in 'ICal.Recurrence' defines existence as
-                  -- exactly this round trip, and 'recurEvents' drops the
-                  -- instances that fail it.  So the gap is derived from the two
-                  -- offsets here, the same way the neighbouring tests derive
-                  -- which offset each direction picks.  Deriving it from the
-                  -- round trip would assert a tautology.  The gap itself is
-                  -- covered separately below.
-                  inTransitionGap =
+              let to = TimeZoneOffsetTo toOffset
+              let tz = makeTimeZone tzid [StandardObservance $ Standard $ makeObservance start from to]
+              -- A transition that moves the clock forward skips the local
+              -- times between the two offsets, so no instant maps to them
+              -- and resolving one lands on an instant belonging to an
+              -- earlier local time.
+              --
+              -- 'localTimeExists' in 'ICal.Recurrence' defines existence as
+              -- exactly this round trip, and 'recurEvents' drops the
+              -- instances that fail it.  So the gap is derived from the two
+              -- offsets here, the same way the neighbouring tests derive
+              -- which offset each direction picks.  Deriving it from the
+              -- round trip would assert a tautology.  The gap itself is
+              -- covered separately below.
+              let inTransitionGap =
                     lt >= start
                       && Time.localTimeToUTC (utcOffsetTimeZone toOffset) lt
                         < Time.localTimeToUTC (utcOffsetTimeZone fromOffset) start
@@ -65,9 +65,9 @@ spec = do
             forAllValid $ \toOffset ->
               forAllValid $ \lt -> do
                 let from = TimeZoneOffsetFrom fromOffset
-                    to = TimeZoneOffsetTo toOffset
-                    tz = makeTimeZone tzid [StandardObservance $ Standard $ makeObservance start from to]
-                    expectedTz =
+                let to = TimeZoneOffsetTo toOffset
+                let tz = makeTimeZone tzid [StandardObservance $ Standard $ makeObservance start from to]
+                let expectedTz =
                       utcOffsetTimeZone $
                         if lt < start
                           then fromOffset
@@ -82,9 +82,9 @@ spec = do
             forAllValid $ \toOffset ->
               forAllValid $ \lt -> do
                 let from = TimeZoneOffsetFrom fromOffset
-                    to = TimeZoneOffsetTo toOffset
-                    tz = makeTimeZone tzid [DaylightObservance $ Daylight $ makeObservance start from to]
-                    expectedTz =
+                let to = TimeZoneOffsetTo toOffset
+                let tz = makeTimeZone tzid [DaylightObservance $ Daylight $ makeObservance start from to]
+                let expectedTz =
                       utcOffsetTimeZone $
                         if lt < start
                           then fromOffset
@@ -106,8 +106,8 @@ spec = do
                     (TimeZoneOffsetFrom (UTCOffset 3600))
                     (TimeZoneOffsetTo (UTCOffset 7200))
             ]
-        day = Time.fromGregorian 2023 03 26
-        roundTrip :: Time.TimeOfDay -> IO Time.LocalTime
+    let day = Time.fromGregorian 2023 03 26
+    let roundTrip :: Time.TimeOfDay -> IO Time.LocalTime
         roundTrip tod = shouldConform $ do
           resolved <- resolveLocalTime tz (Time.LocalTime day tod)
           unresolveUTCTime tz resolved
@@ -134,7 +134,7 @@ spec = do
     -- TZOFFSETTO, so there is no transition and nothing but the offset is in
     -- play.
     let day = Time.fromGregorian 2020 06 30
-        roundTrip :: UTCOffset -> Time.LocalTime -> IO Time.LocalTime
+    let roundTrip :: UTCOffset -> Time.LocalTime -> IO Time.LocalTime
         roundTrip offset lt = shouldConform $ do
           let tz =
                 makeTimeZone
@@ -166,9 +166,9 @@ spec = do
             forAllValid $ \toOffset ->
               forAllValid $ \ut -> do
                 let from = TimeZoneOffsetFrom fromOffset
-                    to = TimeZoneOffsetTo toOffset
-                    tz = makeTimeZone tzid [StandardObservance $ Standard $ makeObservance start from to]
-                    expectedTz =
+                let to = TimeZoneOffsetTo toOffset
+                let tz = makeTimeZone tzid [StandardObservance $ Standard $ makeObservance start from to]
+                let expectedTz =
                       utcOffsetTimeZone $
                         if ut < Time.localTimeToUTC (utcOffsetTimeZone fromOffset) start
                           then fromOffset
@@ -183,9 +183,9 @@ spec = do
             forAllValid $ \toOffset ->
               forAllValid $ \ut -> do
                 let from = TimeZoneOffsetFrom fromOffset
-                    to = TimeZoneOffsetTo toOffset
-                    tz = makeTimeZone tzid [DaylightObservance $ Daylight $ makeObservance start from to]
-                    expectedTz =
+                let to = TimeZoneOffsetTo toOffset
+                let tz = makeTimeZone tzid [DaylightObservance $ Daylight $ makeObservance start from to]
+                let expectedTz =
                       utcOffsetTimeZone $
                         if ut < Time.localTimeToUTC (utcOffsetTimeZone fromOffset) start
                           then fromOffset
@@ -195,8 +195,8 @@ spec = do
 
   describe "unresolveTimestampR" $ do
     let param = "Europe/Warsaw" :: TimeZoneIdentifierParam
-        offset = UTCOffset (2 * 3600) -- +02:00 (CEST)
-        tz =
+    let offset = UTCOffset (2 * 3600) -- +02:00 (CEST)
+    let tz =
           makeTimeZone
             (TimeZoneIdentifier "Europe/Warsaw")
             [ StandardObservance $
@@ -206,8 +206,8 @@ spec = do
                     (TimeZoneOffsetFrom offset)
                     (TimeZoneOffsetTo offset)
             ]
-        limit = Time.fromGregorian 2023 12 31
-        run ts = shouldConform $ runR limit [(param, tz)] $ unresolveTimestampR param ts
+    let limit = Time.fromGregorian 2023 12 31
+    let run ts = shouldConform $ runR limit [(param, tz)] $ unresolveTimestampR param ts
     it "renders a UTC instant as wall-clock in the target zone (regression: UTC events used to be kept at UTC wall-clock)" $ do
       actual <-
         run
