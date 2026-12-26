@@ -2,7 +2,6 @@ disabled-rules:
   - CommentBareTodo
   - HsFileExistenceToctou
   - HsGenValidWithoutExtraChecking
-  - HsJsonViaAutodocodec
   - HsLambdaCase
   - HsNewtypeNotSynonym
   - HsNoCatchAllOwnSum
