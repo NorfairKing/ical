@@ -22,7 +22,6 @@ disabled-rules:
   - HsTestOneSpecPerFile
   - TestGenValidSpecPerGenValid
   - TestNoTestHelpers
-  - TestOrdSpecPerWrittenOutOrd
   - TestPersistSpecPerPersistField
   - TestSettingsDocsGoldenPerHasParser
   - TestSettingsLintSpecPerHasParser
