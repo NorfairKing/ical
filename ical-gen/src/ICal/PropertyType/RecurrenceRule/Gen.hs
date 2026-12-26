@@ -117,7 +117,6 @@ instance GenValid WeekStart where
   genValid = genValidStructurallyWithoutExtraChecking
 
 instance GenValid BySetPos where
-  shrinkValid = shrinkValidStructurally
   genValid =
     BySetPos
       <$> sized
@@ -129,8 +128,6 @@ instance GenValid BySetPos where
         )
 
 instance GenValid RecurrenceRule where
-  shrinkValid = shrinkValidStructurally
-
   genValid = do
     recurrenceRuleFrequency <- genValid
     recurrenceRuleInterval <- genValid

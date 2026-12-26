@@ -23,15 +23,12 @@ instance GenValid ContentLineValue where
     contentLineValueParams <- genValid
     contentLineValueRaw <- genTextBy genValueChar
     pure ContentLineValue {..}
-  shrinkValid = shrinkValidStructurally
 
 instance GenValid ContentLineName where
   genValid = ContentLineName . CI.mk <$> genNonEmptyTextBy genNameChar
-  shrinkValid = shrinkValidStructurally
 
 instance GenValid ParamName where
   genValid = ParamName . CI.mk <$> genNonEmptyTextBy genNameChar
-  shrinkValid = shrinkValidStructurally
 
 genNonEmptyTextBy :: Gen Char -> Gen Text
 genNonEmptyTextBy gen = genTextBy gen `suchThat` (not . T.null)

@@ -94,7 +94,7 @@ instance GenValid SentBy where
   shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
 
 instance GenValid TimeZoneIdentifierParam where
-  genValid = genValidStructurally
+  genValid = genValidStructurallyWithoutExtraChecking
 
   -- Shrink to 'UTC' and to a few given timezones before that.
   shrinkValid = \case

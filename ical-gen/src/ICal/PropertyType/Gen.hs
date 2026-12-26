@@ -31,9 +31,7 @@ instance GenValid Binary where
   genValid = genValidStructurallyWithoutExtraChecking
   shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
 
-instance GenValid FloatingPoint where
-  genValid = genValidStructurally
-  shrinkValid = shrinkValidStructurally
+instance GenValid FloatingPoint
 
 instance GenValid Date where
   genValid = genValidStructurallyWithoutExtraChecking

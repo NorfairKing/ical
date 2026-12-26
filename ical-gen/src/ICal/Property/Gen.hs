@@ -22,21 +22,13 @@ import Test.QuickCheck
 import Test.Syd
 import Test.Syd.Validity
 
-instance GenValid Method where
-  genValid = genValidStructurally
-  shrinkValid = shrinkValidStructurally
+instance GenValid Method
 
-instance GenValid CalendarTimeZoneIdentifier where
-  genValid = genValidStructurally
-  shrinkValid = shrinkValidStructurally
+instance GenValid CalendarTimeZoneIdentifier
 
-instance GenValid ProductIdentifier where
-  genValid = genValidStructurally
-  shrinkValid = shrinkValidStructurally
+instance GenValid ProductIdentifier
 
-instance GenValid Version where
-  genValid = genValidStructurally
-  shrinkValid = shrinkValidStructurally
+instance GenValid Version
 
 instance GenValid CalendarScale where
   genValid = genValidStructurallyWithoutExtraChecking
@@ -56,13 +48,9 @@ instance GenValid RecurrenceIdentifier where
   genValid = genValidStructurallyWithoutExtraChecking
   shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
 
-instance GenValid UID where
-  genValid = genValidStructurally
-  shrinkValid = shrinkValidStructurally
+instance GenValid UID
 
-instance GenValid TimeZoneIdentifier where
-  genValid = genValidStructurally
-  shrinkValid = shrinkValidStructurally
+instance GenValid TimeZoneIdentifier
 
 instance GenValid DateTimeStamp where
   genValid = genValidStructurallyWithoutExtraChecking
@@ -80,9 +68,7 @@ instance GenValid DateTimeStart where
   genValid = genValidStructurallyWithoutExtraChecking
   shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
 
-instance GenValid Classification where
-  genValid = genValidStructurally
-  shrinkValid = shrinkValidStructurally
+instance GenValid Classification
 
 instance GenValid Organizer where
   genValid = genValidStructurallyWithoutExtraChecking
@@ -92,13 +78,9 @@ instance GenValid Created where
   genValid = Created <$> genImpreciseUTCTime
   shrinkValid = fmap Created . shrinkImpreciseUTCTime . unCreated
 
-instance GenValid Summary where
-  genValid = genValidStructurally
-  shrinkValid = shrinkValidStructurally
+instance GenValid Summary
 
-instance GenValid Description where
-  genValid = genValidStructurally
-  shrinkValid = shrinkValidStructurally
+instance GenValid Description
 
 instance GenValid GeographicPosition where
   genValid =
@@ -114,9 +96,7 @@ instance GenValid LastModified where
   genValid = LastModified <$> genImpreciseUTCTime
   shrinkValid = fmap LastModified . shrinkImpreciseUTCTime . unLastModified
 
-instance GenValid Location where
-  genValid = genValidStructurally
-  shrinkValid = shrinkValidStructurally
+instance GenValid Location
 
 instance GenValid PercentComplete where
   genValid = PercentComplete <$> choose (0, 100)
@@ -135,9 +115,7 @@ instance GenValid Status where
   genValid = genValidStructurallyWithoutExtraChecking
   shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
 
-instance GenValid RelatedTo where
-  genValid = genValidStructurally
-  shrinkValid = shrinkValidStructurally
+instance GenValid RelatedTo
 
 instance GenValid URL where
   genValid = genValidStructurallyWithoutExtraChecking
@@ -159,17 +137,11 @@ instance GenValid Attendee where
   genValid = genValidStructurallyWithoutExtraChecking
   shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
 
-instance GenValid Contact where
-  genValid = genValidStructurally
-  shrinkValid = shrinkValidStructurally
+instance GenValid Contact
 
-instance GenValid TimeZoneName where
-  genValid = genValidStructurally
-  shrinkValid = shrinkValidStructurally
+instance GenValid TimeZoneName
 
-instance GenValid Comment where
-  genValid = genValidStructurally
-  shrinkValid = shrinkValidStructurally
+instance GenValid Comment
 
 instance GenValid TimeZoneOffsetFrom where
   genValid = genValidStructurallyWithoutExtraChecking
@@ -191,9 +163,7 @@ instance GenValid RecurrenceDateTimes where
   genValid = genValidStructurallyWithoutExtraChecking
   shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
 
-instance GenValid Action where
-  genValid = genValidStructurally
-  shrinkValid = shrinkValidStructurally
+instance GenValid Action
 
 instance GenValid Repeat where
   genValid = genValidStructurallyWithoutExtraChecking
@@ -207,9 +177,7 @@ instance GenValid SequenceNumber where
   genValid = genValidStructurallyWithoutExtraChecking
   shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
 
-instance GenValid RequestStatus where
-  genValid = genValidStructurally
-  shrinkValid = shrinkValidStructurally
+instance GenValid RequestStatus
 
 instance GenValid Image where
   genValid = genValidStructurallyWithoutExtraChecking
