@@ -13,7 +13,6 @@ disabled-rules:
   - HsPrefixNaming
   - HsRecordFieldPerLine
   - HsShowTypeApplication
-  - HsStrictAccumulator
   - HsStrictFields
   - HsTestOneSpecPerFile
   - TestGenValidSpecPerGenValid

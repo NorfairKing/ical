@@ -320,7 +320,7 @@ numberWeekdays = go M.empty
        in (d_, (dow, maybe 1 succ mv)) : go m' ds
 
 count :: forall a. (Ord a) => [a] -> Map a Word
-count = foldl go M.empty
+count = foldl' go M.empty
   where
     go :: Map a Word -> a -> Map a Word
     go m a = M.alter go2 a m

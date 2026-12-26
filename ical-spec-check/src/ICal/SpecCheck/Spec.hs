@@ -438,12 +438,12 @@ rfcHaystack rfcs rfc errata =
       step (errs, graph, corrected) erratum = case locate graph erratum of
         Left err -> (errs ++ [err], graph, corrected)
         Right branches ->
-          let newGraph = foldl addBranch graph branches
+          let newGraph = foldl' addBranch graph branches
               newCorrected = case locate corrected erratum of
                 Left _ -> corrected
                 Right linearBranches -> linearHaystack source (spliceLinear (haystackWords corrected) linearBranches)
            in (errs, newGraph {haystackIndex = wordIndex (haystackWords newGraph)}, newCorrected)
-      (errors, finalGraph, finalCorrected) = foldl step ([], original, original) verified
+      (errors, finalGraph, finalCorrected) = foldl' step ([], original, original) verified
    in ( errors,
         finalGraph
           { haystackReadings =
@@ -494,7 +494,7 @@ spliceLinear ws branches =
               V.drop (start + length path) acc
             ]
    in -- Replacing from the end keeps the earlier paths' positions valid.
-      foldl replace ws (reverse branches)
+      foldl' replace ws (reverse branches)
 
 -- | The text of an erratum page as a haystack.
 --
