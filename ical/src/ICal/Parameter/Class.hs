@@ -34,9 +34,11 @@ deriving instance (Ord s, Ord (Token s), Ord e) => Ord (ParseErrorBundle s e)
 data ParameterParseError
   = UnquotedParameterFound !(CI Text)
   | UnknownEncoding !ParamValue
-  | UnknownRecurrenceIdentifierRange !ParamValue -- TODO we can turn this into a fixable error by guessing the default value.
-  | UnknownRSVPExpectation !ParamValue -- TODO we can turn this into a fixable error by guessing the default value.
-  | UnknownAlarmTriggerRelationship !ParamValue -- TODO we can turn this into a fixable error by guessing the default value.
+  | -- These three parameters have a default value, so an unknown value could
+    -- be a fixable error that guesses the default instead, which it is not yet.
+    UnknownRecurrenceIdentifierRange !ParamValue
+  | UnknownRSVPExpectation !ParamValue
+  | UnknownAlarmTriggerRelationship !ParamValue
   | InvalidCalAddress !Text
   | InvalidURI !Text
   deriving (Show, Eq, Ord)
@@ -186,7 +188,12 @@ insertParamWithDefault defaultParam param clv =
     then clv
     else insertParam param clv
 
--- TODO figure out if this text should be case-insensitive
+-- [section 3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1)
+--
+-- @
+-- All names of properties, property parameters, enumerated property
+-- values and property parameter values are case-insensitive.
+-- @
 anySingleParamP ::
   (CI Text -> Conform ParameterParseError ParameterParseFixableError void a) ->
   ParamValue ->
@@ -201,12 +208,14 @@ quotedParamP ::
   Conform ParameterParseError ParameterParseFixableError void a
 quotedParamP func = \case
   QuotedParam t -> func t
-  UnquotedParam ci -> unfixableError $ UnquotedParameterFound ci -- TODO turn this into a fixable error.
+  -- Every parameter that must be quoted holds a URI or a calendar user address.
+  -- Those contain a colon, which an unquoted value cannot, so there is no
+  -- unquoted value that could be read as one instead.
+  UnquotedParam ci -> unfixableError $ UnquotedParameterFound ci
 
 quotedParamB :: (a -> Text) -> a -> ParamValue
 quotedParamB func = QuotedParam . func
 
--- TODO figure out if this text should be case-insensitive
 anySingleParamB :: (a -> CI Text) -> a -> ParamValue
 anySingleParamB func a =
   let ci = func a

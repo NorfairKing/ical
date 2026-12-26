@@ -175,12 +175,25 @@ recurRecurrenceRuleLocalTimesWhere exists limit start recurrenceRule =
     goIndefinitely :: R (Set LocalTime)
     goIndefinitely = S.fromList <$> localTimes
 
--- TODO: < or <=?
+-- | Whether a local time is within an UNTIL bound
+--
+-- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+--
+-- @
+-- The UNTIL rule part defines a DATE or DATE-TIME value that bounds
+-- the recurrence rule in an inclusive manner.
+-- @
+--
+-- A UTC bound is compared as if the local time were in UTC, which is exact for
+-- a UTC start.
+-- For a zoned start, 'ICal.Recurrence.localiseUntil' has already put the bound
+-- in local time, unless the time zone is unknown, and then this is off by the
+-- offset of the zone from UTC.
 lessThanUntil :: LocalTime -> Until -> Bool
 lessThanUntil lt = \case
   UntilDate d -> localDay lt <= unDate d
   UntilDateTimeFloating lt' -> lt <= lt'
-  UntilDateTimeUTC ut -> lt <= utcToLocalTime utc ut -- TODO is this correct?!
+  UntilDateTimeUTC ut -> lt <= utcToLocalTime utc ut
 
 -- This function takes care of the 'rRuleFrequency' part.
 recurrenceRuleDateTimeOccurrences :: Day -> LocalTime -> RecurrenceRule -> R [LocalTime]

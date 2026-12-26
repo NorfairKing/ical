@@ -712,7 +712,8 @@ instance IsProperty Attachment where
 --     registered language.
 -- @
 data Categories = Categories
-  { categories :: ![Text], -- TODO make this a nonempty list, as well as the EXDATE sets
+  { -- The spec requires at least one category, which this list does not.
+    categories :: ![Text],
     categoriesLanguage :: !(Maybe Language)
   }
   deriving (Show, Eq, Ord, Generic)
@@ -1482,7 +1483,8 @@ defaultPriority = Priority 0
 --     registered language.
 -- @
 data Resources = Resources
-  { resources :: ![Text], -- TODO make this a nonempty list
+  { -- The spec requires at least one resource, which this list does not.
+    resources :: ![Text],
     resourcesLanguage :: !(Maybe Language)
   }
   deriving (Show, Eq, Ord, Generic)
@@ -1627,7 +1629,8 @@ renderStatus = \case
   StatusDraft -> "DRAFT"
   StatusFinal -> "FINAL"
 
--- TODO validation for the per-component-type allowed-statuses
+-- Which statuses are allowed depends on the component, which a component does
+-- not check yet.
 
 -- |
 --
@@ -1762,7 +1765,8 @@ makeSummary summaryContents =
 --
 --  COMPLETED:19960401T150000Z
 -- @
-newtype DateTimeCompleted = DateTimeCompleted {unDateTimeCompleted :: DateTime} -- TODO specify as UTC Time. Do the same For DateTimeStamp
+-- The spec requires a UTC time, which this type does not.
+newtype DateTimeCompleted = DateTimeCompleted {unDateTimeCompleted :: DateTime}
   deriving (Show, Eq, Ord, Generic)
 
 instance Validity DateTimeCompleted
@@ -2172,7 +2176,8 @@ instance IsProperty Duration where
 --      ,19970308T230000Z/19970309T000000Z
 -- @
 data FreeBusyIntervals = FreeBusyIntervals
-  { freeBusyIntervals :: ![Period], -- TODO make this a nonempty list
+  { -- The spec requires at least one period, which this list does not.
+    freeBusyIntervals :: ![Period],
     freeBusyIntervalsType :: !FreeBusyTimeType
   }
   deriving (Show, Eq, Ord, Generic)
@@ -4327,7 +4332,8 @@ instance IsProperty Created where
 --
 --     DTSTAMP:19971210T080000Z
 -- @
-newtype DateTimeStamp = DateTimeStamp {unDateTimeStamp :: DateTime} -- TODO specify as UTC Time. Do the same For DateTimeCompleted
+-- The spec requires a UTC time, which this type does not.
+newtype DateTimeStamp = DateTimeStamp {unDateTimeStamp :: DateTime}
   deriving (Show, Eq, Ord, Generic)
 
 instance Validity DateTimeStamp
@@ -4607,7 +4613,9 @@ defaultSequenceNumber = SequenceNumber 0
 --      mailto:jsmith@example.com
 -- @
 data RequestStatus = RequestStatus
-  { requestStatusCode :: !Text, -- TODO more specific type for "1*DIGIT 1*2("." 1*DIGIT)"
+  { -- The spec gives the code the form 1*DIGIT 1*2("." 1*DIGIT), which this
+    -- text does not.
+    requestStatusCode :: !Text,
     requestStatusDescription :: !Text,
     requestStatusExceptions :: ![Text],
     requestStatusLanguage :: !(Maybe Language)

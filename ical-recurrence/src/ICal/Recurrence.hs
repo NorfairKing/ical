@@ -1006,8 +1006,11 @@ computeNewEnd originalStart end newStart =
     (DateTimeStartDateTime _, RecurrenceEndDate _) ->
       unfixableErrorR $ StartEndMismatch originalStart end
 
--- TODO it is not clear at all whether this is the intended interpretation.
--- In fact, if these two dates are in a timezone with day light savings time, then the exact duration will not be an integer number of days.
+-- | The number of days from one date to another
+--
+-- Across a daylight saving transition in the time zone of the dates, the exact
+-- duration between them is not a whole number of days, so this is only exact
+-- away from one.
 dateExactDuration :: Date -> Date -> Integer
 dateExactDuration = flip diffDates
 
@@ -1288,7 +1291,8 @@ observanceOccurrences limit Observance {..} = do
           }
   occurrences <- expandRecurrence limit recurrence startOccurrence
 
-  -- TODO use errors instead of Nothings?
+  -- An observance starts at a local time, so an instance that does not start at
+  -- one is dropped.
   let go :: Occurrence () -> Maybe Time.LocalTime
       go occurrence = do
         dts <- occurrenceStart occurrence

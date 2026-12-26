@@ -13,6 +13,7 @@ import Data.Time (LocalTime (..), TimeOfDay (..), fromGregorian, localTimeToUTC,
 import Data.Void
 import ICal.ContentLine
 import ICal.PropertyType.Class
+import ICal.PropertyType.Date
 import ICal.PropertyType.DateTime
 import ICal.PropertyType.Gen
 import Test.Syd
@@ -23,6 +24,13 @@ spec = do
   describe "DateTime" $ do
     genValidSpec @DateTime
     propertyTypeSpec @DateTime
+
+  describe "dateTimeDate" $
+    it "gives the date where the date-time was written, so the same instant can have different dates" $ do
+      let inUTC = DateTimeUTC (localTimeToUTC utc (LocalTime (fromGregorian 2024 1 1) (TimeOfDay 1 0 0)))
+      let inNewYork = DateTimeZoned "America/New_York" (LocalTime (fromGregorian 2023 12 31) (TimeOfDay 20 0 0))
+      (dateTimeDate inUTC, dateTimeDate inNewYork)
+        `shouldBe` (Date (fromGregorian 2024 1 1), Date (fromGregorian 2023 12 31))
 
   describe "dateTimeP" $ do
     propertyTypeParseExampleSpec

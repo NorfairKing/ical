@@ -106,7 +106,6 @@ instance Exception UnfoldingWarning where
   displayException = \case
     LineTooLong -> "Line was too long, so not folded according to spec: \"Lines of text SHOULD NOT be longer than 75 octets, excluding the line break.\""
 
--- TODO we can probably do something more efficient here with megaparsec.
 parseUnfoldedLines :: Text -> Conform UnfoldingError UnfoldingFixableError Void [UnfoldedLine]
 parseUnfoldedLines t
   | T.null t = pure []

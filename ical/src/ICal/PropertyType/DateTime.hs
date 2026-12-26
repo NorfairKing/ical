@@ -199,7 +199,7 @@ data DateTime
     -- @
     -- FORM #3: DATE WITH LOCAL TIME AND TIME ZONE REFERENCE
     -- @
-    DateTimeZoned !TimeZoneIdentifierParam !Time.LocalTime -- TODO make this a timezoneID?
+    DateTimeZoned !TimeZoneIdentifierParam !Time.LocalTime
   deriving (Show, Eq, Ord, Generic)
 
 instance Validity DateTime where
@@ -223,8 +223,6 @@ instance IsPropertyType DateTime where
 --
 -- WARNING: This gets the specified date in the context that it is specified.
 -- The resulting date may have been different in a different timezone.
---
--- TODO: show this with a test case
 dateTimeDate :: DateTime -> Date
 dateTimeDate =
   Date . \case

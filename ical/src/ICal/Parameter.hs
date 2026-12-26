@@ -490,7 +490,9 @@ defaultEncoding = Encoding8Bit
 --     ATTACH;FMTTYPE=application/msword:ftp://example.com/pub/docs/
 --      agenda.doc
 -- @
-newtype FormatType = FormatType {unFormatType :: ParamValue} -- TODO something more specific than a ParamValue
+-- The spec gives this a media type, which is kept as it was written, without
+-- parsing it.
+newtype FormatType = FormatType {unFormatType :: ParamValue}
   deriving stock (Show, Eq, Ord, Generic)
   deriving newtype (IsString)
 
@@ -619,7 +621,8 @@ defaultFreeBusyTimeType = FreeBusyTimeTypeBusy
 --     LOCATION;LANGUAGE=no:Tyskland
 -- @
 newtype Language
-  = -- TODO consider actually implementing the tag from RFC5646 here.
+  = -- The spec gives this a language tag from RFC 5646, which is kept as it was
+  -- written, without parsing it.
   Language {unLanguage :: ParamValue}
   deriving stock (Show, Eq, Ord, Generic)
   deriving newtype (IsString)
