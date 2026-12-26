@@ -178,6 +178,7 @@ instance GenValid Todo where
     todoResources <- genValid
     todoRecurrenceDateTimes <- genValid
     todoImages <- genValid
+    todoAlarms <- genValid
 
     pure Todo {..}
 

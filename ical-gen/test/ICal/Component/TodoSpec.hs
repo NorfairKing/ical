@@ -30,4 +30,27 @@ spec = do
       component <- shouldConformStrict (parseComponentFromText @Todo rendered)
       renderComponentText component `shouldBe` rendered
 
+    -- [section 3.6.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.2)
+    --
+    -- @
+    -- todoc      = "BEGIN" ":" "VTODO" CRLF
+    --              todoprop *alarmc
+    --              "END" ":" "VTODO" CRLF
+    -- @
+    it "keeps a VALARM" $ do
+      let rendered =
+            T.concat
+              [ "BEGIN:VTODO\r\n",
+                "DTSTAMP:19970610T172345Z\r\n",
+                "UID:alarm@example.com\r\n",
+                "BEGIN:VALARM\r\n",
+                "ACTION:DISPLAY\r\n",
+                "DESCRIPTION:Breakfast meeting with executive\\nteam.\r\n",
+                "TRIGGER:-PT12H\r\n",
+                "END:VALARM\r\n",
+                "END:VTODO\r\n"
+              ]
+      component <- shouldConformStrict (parseComponentFromText @Todo rendered)
+      renderComponentText component `shouldBe` rendered
+
   componentScenarioDir @Todo [reldir|test_resources/todo|]

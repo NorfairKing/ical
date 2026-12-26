@@ -24,6 +24,7 @@ import Data.Validity
 import Data.Validity.Text ()
 import Data.Validity.Time ()
 import GHC.Generics (Generic)
+import ICal.Component.Alarm
 import ICal.Component.Class
 import ICal.Property
 import ICal.PropertyType
@@ -242,7 +243,15 @@ data Todo = Todo
     -- @
     --
     -- COLOR and CONFERENCE are not implemented yet.
-    todoImages :: ![Image]
+    todoImages :: ![Image],
+    -- [section 3.6.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.2)
+    --
+    -- @
+    --     todoc      = "BEGIN" ":" "VTODO" CRLF
+    --                  todoprop *alarmc
+    --                  "END" ":" "VTODO" CRLF
+    -- @
+    todoAlarms :: ![Alarm]
   }
   deriving (Show, Eq, Ord, Generic)
 
@@ -306,6 +315,7 @@ vTodoP Component {..} = do
   todoResources <- setOfPropertiesP componentProperties
   todoRecurrenceDateTimes <- setOfPropertiesP componentProperties
   todoImages <- listOfPropertiesP componentProperties
+  todoAlarms <- subComponentsP componentSubcomponents
 
   pure Todo {..}
 
@@ -350,7 +360,9 @@ vTodoB Todo {..} =
             setOfPropertiesB todoRecurrenceDateTimes,
             listOfPropertiesB todoImages
           ],
-      componentSubcomponents = mempty
+      componentSubcomponents =
+        M.unionsWith (<>) $
+          map namedComponentMapB todoAlarms
     }
 
 makeTodo :: UID -> DateTimeStamp -> Todo
@@ -386,5 +398,6 @@ makeTodo uid dateTimeStamp =
       todoRelatedTos = S.empty,
       todoResources = S.empty,
       todoRecurrenceDateTimes = S.empty,
-      todoImages = []
+      todoImages = [],
+      todoAlarms = []
     }
