@@ -1,5 +1,6 @@
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE QuasiQuotes #-}
+{-# LANGUAGE TypeApplications #-}
 
 module ICal.UnfoldedLineSpec where
 
@@ -17,6 +18,8 @@ import Test.Syd.Validity
 
 spec :: Spec
 spec = do
+  describe "UnfoldedLine" $
+    genValidSpec @UnfoldedLine
   describe "parseUnfoldedLines" $ do
     it "parses empty text as no lines" $
       shouldConformStrict (parseUnfoldedLines "") `shouldReturn` []

@@ -140,6 +140,7 @@ test-suite ical-test
   other-modules:
       ICal.Component.AlarmSpec
       ICal.Component.EventSpec
+      ICal.Component.FreeBusySpec
       ICal.Component.JournalSpec
       ICal.Component.TimeZoneSpec
       ICal.Component.TodoSpec

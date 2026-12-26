@@ -14,6 +14,8 @@ import Test.Syd.Validity
 
 spec :: Spec
 spec = do
+  describe "Sign" $
+    genValidSpec @Sign
   describe "Duration" $ do
     genValidSpec @DurDate
     genValidSpec @DurTime

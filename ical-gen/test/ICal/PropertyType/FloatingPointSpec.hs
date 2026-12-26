@@ -9,10 +9,12 @@ import ICal.ContentLine
 import ICal.PropertyType.FloatingPoint
 import ICal.PropertyType.Gen
 import Test.Syd
+import Test.Syd.Validity
 
 spec :: Spec
 spec = do
   describe "FloatingPoint" $ do
+    genValidSpec @FloatingPoint
     propertyTypeSpec @FloatingPoint
     propertyTypeExampleSpec
       (mkSimpleContentLineValue "7.8")

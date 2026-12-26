@@ -18,6 +18,8 @@ import Test.Syd.Validity
 
 spec :: Spec
 spec = do
+  describe "Frequency" $
+    genValidSpec @Frequency
   describe "Interval" $ do
     genValidSpec @Interval
     recurrenceRulePartSpec @Interval
@@ -179,6 +181,8 @@ spec = do
     recurrenceRulePartRefusesSpec @(Set ByWeekNo) "54"
     recurrenceRulePartRefusesSpec @(Set ByWeekNo) "0"
 
+  describe "Month" $
+    genValidSpec @Month
   describe "ByMonth" $ do
     genValidSpec @ByMonth
     recurrenceRulePartSpec @(Set ByMonth)
@@ -210,6 +214,8 @@ spec = do
       isValid (BySetPos 367) `shouldBe` False
       isValid (BySetPos (-367)) `shouldBe` False
 
+  describe "WeekStart" $
+    genValidSpec @WeekStart
   describe "RecurrenceRule" $ do
     genValidSpec @RecurrenceRule
     propertyTypeSpec @RecurrenceRule

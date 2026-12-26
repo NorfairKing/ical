@@ -9,5 +9,4 @@ disabled-rules:
   - HsShowTypeApplication
   - HsStrictFields
   - HsTestOneSpecPerFile
-  - TestGenValidSpecPerGenValid
   - TestNoTestHelpers
