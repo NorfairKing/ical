@@ -74,7 +74,15 @@ spec = do
               (UTCTime (fromGregorian 1996 04 03) (timeOfDayToTime (TimeOfDay 04 00 00))),
             PeriodStartDuration
               (UTCTime (fromGregorian 1996 04 04) (timeOfDayToTime (TimeOfDay 01 00 00)))
-              (DurationTime (DurTime {durTimeSign = Positive, durTimeHour = 3, durTimeMinute = 0, durTimeSecond = 0}))
+              ( DurationTime
+                  ( DurTime
+                      { durTimeSign = Positive,
+                        durTimeHour = 3,
+                        durTimeMinute = 0,
+                        durTimeSecond = 0
+                      }
+                  )
+              )
           ]
       ]
       [ Occurrence
@@ -87,7 +95,19 @@ spec = do
           { occurrenceComponent = (),
             occurrenceStart =
               Just (DateTimeStartDateTime (DateTimeUTC (UTCTime (fromGregorian 1996 04 04) (timeOfDayToTime (TimeOfDay 01 00 00))))),
-            occurrenceEnd = Just (Right (DurationTime (DurTime {durTimeSign = Positive, durTimeHour = 3, durTimeMinute = 0, durTimeSecond = 0})))
+            occurrenceEnd =
+              Just
+                ( Right
+                    ( DurationTime
+                        ( DurTime
+                            { durTimeSign = Positive,
+                              durTimeHour = 3,
+                              durTimeMinute = 0,
+                              durTimeSecond = 0
+                            }
+                        )
+                    )
+                )
           }
       ]
 

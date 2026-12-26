@@ -169,7 +169,11 @@ spec = do
       --                        October 2,12
       -- @
       let dtstart = LocalTime (fromGregorian 1997 09 02) (TimeOfDay 09 00 00)
-          rule = (makeRecurrenceRule Daily) {recurrenceRuleInterval = Interval 10, recurrenceRuleUntilCount = Just $ Right $ Count 5}
+          rule =
+            (makeRecurrenceRule Daily)
+              { recurrenceRuleInterval = Interval 10,
+                recurrenceRuleUntilCount = Just $ Right $ Count 5
+              }
           -- Limit: the set is finite so the limit will just be some point beyond the end
           limit = fromGregorian 2000 01 01
       exampleSpec
@@ -314,7 +318,11 @@ spec = do
       --     ...
       -- @
       let dtstart = LocalTime (fromGregorian 1997 09 02) (TimeOfDay 09 00 00)
-          rule = (makeRecurrenceRule Weekly) {recurrenceRuleInterval = Interval 2, recurrenceRuleWeekStart = WeekStart Sunday}
+          rule =
+            (makeRecurrenceRule Weekly)
+              { recurrenceRuleInterval = Interval 2,
+                recurrenceRuleWeekStart = WeekStart Sunday
+              }
           limit = fromGregorian 1998 02 17
       exampleSpec
         limit
@@ -654,7 +662,11 @@ spec = do
       --     (1998 9:00 AM EST) January 2,15
       -- @
       let dtstart = LocalTime (fromGregorian 1997 09 02) (TimeOfDay 09 00 00)
-          rule = (makeRecurrenceRule Monthly) {recurrenceRuleUntilCount = Just $ Right $ Count 10, recurrenceRuleByMonthDay = [ByMonthDay 2, ByMonthDay 15]}
+          rule =
+            (makeRecurrenceRule Monthly)
+              { recurrenceRuleUntilCount = Just $ Right $ Count 10,
+                recurrenceRuleByMonthDay = [ByMonthDay 2, ByMonthDay 15]
+              }
           -- Limit: the set is finite so the limit will just be some point beyond the end
           limit = fromGregorian 2000 01 01
       exampleSpec

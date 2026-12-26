@@ -68,7 +68,12 @@ haystackMatches haystack quote =
             (p : _) -> (p :) <$> rest (endPosition p) others
    in mapMaybe
         ( \p ->
-            (\ps -> Match {matchSource = haystackSource haystack, matchPaths = p :| ps})
+            ( \ps ->
+                Match
+                  { matchSource = haystackSource haystack,
+                    matchPaths = p :| ps
+                  }
+            )
               <$> rest (endPosition p) laterPaths
         )
         (paths firstSegment)
@@ -276,7 +281,13 @@ uncoveredText unquoted covered rfc =
    in sortOn (NE.head . uncoveredLines) $
         mapMaybe
           ( \(section, ls) ->
-              (\ne -> Uncovered {uncoveredRfc = rfcName rfc, uncoveredSection = section, uncoveredLines = ne})
+              ( \ne ->
+                  Uncovered
+                    { uncoveredRfc = rfcName rfc,
+                      uncoveredSection = section,
+                      uncoveredLines = ne
+                    }
+              )
                 <$> NE.nonEmpty (S.toAscList ls)
           )
           (M.toList bySection)

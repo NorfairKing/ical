@@ -1282,7 +1282,11 @@ parseOccurrence = \case
           Just
             <$> (Left . dateTimeEndRecurrenceEnd <$> parsePropertyFromText (renderUnfoldedLines [UnfoldedLine l]))
               `altConform` (Right <$> parsePropertyFromText (renderUnfoldedLines [UnfoldedLine l]))
-      pure Occurrence {occurrenceComponent = (), ..}
+      pure
+        Occurrence
+          { occurrenceComponent = (),
+            ..
+          }
   _ -> Nothing
 
 renderOccurrences :: Set (Occurrence ()) -> Text
@@ -1347,7 +1351,11 @@ parseResolved t = case T.splitOn "\n" t of
   (startLine : endDurationLine : _) -> do
     resolvedStart <- goM startLine
     resolvedEnd <- goM endDurationLine
-    pure Resolved {resolvedComponent = (), ..}
+    pure
+      Resolved
+        { resolvedComponent = (),
+          ..
+        }
   _ -> Nothing
   where
     goM :: Text -> Maybe (Maybe Timestamp)

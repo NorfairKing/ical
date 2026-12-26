@@ -4,7 +4,6 @@ disabled-rules:
   - HsNoNarrowingConversion
   - HsOneLetPerBinding
   - HsPrefixNaming
-  - HsRecordFieldPerLine
   - HsShowTypeApplication
   - HsStrictFields
   - HsTestOneSpecPerFile

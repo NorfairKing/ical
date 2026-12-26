@@ -69,10 +69,26 @@ spec = do
     -- @
     propertyTypeExampleSpec
       (mkSimpleContentLineValue "-PT15M")
-      (DurationTime (DurTime {durTimeSign = Negative, durTimeHour = 0, durTimeMinute = 15, durTimeSecond = 0}))
+      ( DurationTime
+          ( DurTime
+              { durTimeSign = Negative,
+                durTimeHour = 0,
+                durTimeMinute = 15,
+                durTimeSecond = 0
+              }
+          )
+      )
     propertyTypeExampleSpec
       (mkSimpleContentLineValue "PT5M")
-      (DurationTime (DurTime {durTimeSign = Positive, durTimeHour = 0, durTimeMinute = 5, durTimeSecond = 0}))
+      ( DurationTime
+          ( DurTime
+              { durTimeSign = Positive,
+                durTimeHour = 0,
+                durTimeMinute = 5,
+                durTimeSecond = 0
+              }
+          )
+      )
     -- [section 3.6.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.6)
     --
     -- @

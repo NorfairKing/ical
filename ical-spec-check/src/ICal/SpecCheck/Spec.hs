@@ -356,7 +356,12 @@ linearHaystack source ws =
 rfcHayWords :: Rfc -> Vector HayWord
 rfcHayWords rfc =
   V.imap
-    (\i w -> HayWord {hayWordText = rfcWordText w, hayWordOrigin = Just (WordRef (rfcName rfc) i)})
+    ( \i w ->
+        HayWord
+          { hayWordText = rfcWordText w,
+            hayWordOrigin = Just (WordRef (rfcName rfc) i)
+          }
+    )
     (rfcWords rfc)
 
 -- | All paths through the haystack that read the needle, in order of where
@@ -492,7 +497,14 @@ addBranch haystack (path, replacement) =
        in haystack
             { haystackWords =
                 haystackWords haystack
-                  V.++ V.map (\t -> HayWord {hayWordText = t, hayWordOrigin = Nothing}) replacement,
+                  V.++ V.map
+                    ( \t ->
+                        HayWord
+                          { hayWordText = t,
+                            hayWordOrigin = Nothing
+                          }
+                    )
+                    replacement,
               haystackNext = next',
               haystackPrev = prev',
               haystackPosition = haystackPosition haystack V.++ V.fromList (map (const position) new)
@@ -507,7 +519,14 @@ spliceLinear ws branches =
         Just start ->
           V.concat
             [ V.take start acc,
-              V.map (\t -> HayWord {hayWordText = t, hayWordOrigin = Nothing}) new,
+              V.map
+                ( \t ->
+                    HayWord
+                      { hayWordText = t,
+                        hayWordOrigin = Nothing
+                      }
+                )
+                new,
               V.drop (start + length path) acc
             ]
    in -- Replacing from the end keeps the earlier paths' positions valid.
@@ -525,14 +544,30 @@ erratumHaystack rfcs erratum = do
   paths <-
     maybe (Left (ErratumSaysNotFound (rfcName rfc) (erratumId erratum))) Right $
       locateErratum rfcs (linearHaystack (SourceRfc (rfcName rfc)) (rfcHayWords rfc)) erratum
-  let plain = map (\t -> HayWord {hayWordText = t, hayWordOrigin = Nothing}) . T.words
+  let plain =
+        map
+          ( \t ->
+              HayWord
+                { hayWordText = t,
+                  hayWordOrigin = Nothing
+                }
+          )
+          . T.words
   let traced :: [Int] -> [ErratumLine] -> [HayWord]
       traced origins = \case
         [] -> []
         (l : ls) -> case l of
           ErratumTextLine ws ->
             let (used, unused) = splitAt (length ws) origins
-             in zipWith (\w o -> HayWord {hayWordText = w, hayWordOrigin = Just (WordRef (rfcName rfc) o)}) ws used
+             in zipWith
+                  ( \w o ->
+                      HayWord
+                        { hayWordText = w,
+                          hayWordOrigin = Just (WordRef (rfcName rfc) o)
+                        }
+                  )
+                  ws
+                  used
                   ++ traced unused ls
           ErratumMarkerLine ws -> plain (T.unwords ws) ++ traced origins ls
           ErratumElisionLine -> plain "..." ++ traced origins ls
