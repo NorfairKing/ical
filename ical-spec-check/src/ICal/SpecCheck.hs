@@ -108,7 +108,7 @@ produceReport Settings {..} = do
   let errataById = M.fromList (map (\e -> (erratumId e, e)) errata)
   unquotedContents <- readTextFile settingUnquotedSections
   let (unquotedParseErrors, unquoted) = case parseUnquotedSections unquotedContents of
-        Left err -> ([err], [])
+        Left err -> ([renderUnquotedSectionsError err], [])
         Right us -> ([], us)
   -- No quote can depend on an erratum for a section that needs no quote, so
   -- such errata are not applied, and need not be understood.
@@ -204,7 +204,7 @@ loadSpecs specDir = do
     base <- T.pack . fromRelFile . fst <$> splitExtension (filename file)
     contents <- readTextFile file
     pure $ case parseErratumId base of
-      Nothing -> Left (ErratumParseError rfc (ErratumId 0) (unwords ["Not an erratum number:", show base]))
+      Nothing -> Left (ErratumFileNotNumbered rfc base)
       Just eid -> case parseErratum rfc eid contents of
         Left err -> Left (ErratumParseError rfc eid err)
         Right erratum -> Right erratum
@@ -413,7 +413,8 @@ sourceLocation Report {..} Mismatch {..} =
 
 renderSpecError :: SpecError -> String
 renderSpecError = \case
-  ErratumParseError rfc eid err -> unwords ["Could not parse", T.unpack (unRfcName rfc), T.unpack (renderErratumId eid), ":", err]
+  ErratumParseError rfc eid err -> unwords ["Could not parse", T.unpack (unRfcName rfc), T.unpack (renderErratumId eid), ":", renderErratumError err]
+  ErratumFileNotNumbered rfc base -> unwords ["The erratum file", show base, "of", T.unpack (unRfcName rfc), "is not named after an erratum number"]
   ErratumSaysNotFound rfc eid ->
     unwords [T.unpack (renderErratumId eid), "says", T.unpack (unRfcName rfc), "says a text that it does not contain"]
   ErratumElisionsDiffer eid -> unwords [T.unpack (renderErratumId eid), "leaves out a different number of parts of the old and the new text"]

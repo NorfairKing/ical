@@ -271,8 +271,8 @@ ciToParamValue c =
 --   ; longer than 75 octets SHOULD be folded according to
 --   ; the folding procedure described above.
 -- @
-parseContentLineFromUnfoldedLine :: UnfoldedLine -> Either String ContentLine
-parseContentLineFromUnfoldedLine (UnfoldedLine t) = left errorBundlePretty $ parse contentLineP "" t
+parseContentLineFromUnfoldedLine :: UnfoldedLine -> Either (ParseErrorBundle Text Void) ContentLine
+parseContentLineFromUnfoldedLine (UnfoldedLine t) = parse contentLineP "" t
 
 -- | What lenient parsing accepts in a content line, although the grammar
 -- forbids it

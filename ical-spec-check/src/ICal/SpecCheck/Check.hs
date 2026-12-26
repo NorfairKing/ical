@@ -1,6 +1,7 @@
 {-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE MultiWayIf #-}
 {-# LANGUAGE OverloadedStrings #-}
+{-# LANGUAGE RecordWildCards #-}
 
 -- | Comparing quotes with the spec texts.
 module ICal.SpecCheck.Check where
@@ -186,23 +187,53 @@ data UnquotedKind
     Postponed
   deriving (Show, Eq)
 
+-- | A line of the unquoted sections file that is not of its form.
+data UnquotedSectionsError = UnquotedSectionsError
+  { unquotedSectionsErrorLineNumber :: !Int,
+    unquotedSectionsErrorLine :: !Text,
+    unquotedSectionsErrorProblem :: !UnquotedSectionsProblem
+  }
+  deriving (Show)
+
+data UnquotedSectionsProblem
+  = UnquotedSectionsProblemNoSection
+  | UnquotedSectionsProblemNoReason
+  deriving (Show)
+
+renderUnquotedSectionsError :: UnquotedSectionsError -> String
+renderUnquotedSectionsError UnquotedSectionsError {..} =
+  unwords
+    [ "Line",
+      show unquotedSectionsErrorLineNumber,
+      case unquotedSectionsErrorProblem of
+        UnquotedSectionsProblemNoSection -> "names no section:"
+        UnquotedSectionsProblemNoReason -> "gives no reason after a colon:",
+      show unquotedSectionsErrorLine
+    ]
+
 -- | Lines of the form @<rfc> <section>: <reason>@, or
 -- @later <rfc> <section>: <reason>@ for a section that is postponed.
 -- Empty lines and lines that start with @#@ are ignored.
-parseUnquotedSections :: Text -> Either String [UnquotedSection]
+parseUnquotedSections :: Text -> Either UnquotedSectionsError [UnquotedSection]
 parseUnquotedSections contents =
-  let parseLine :: (Int, Text) -> Either String (Maybe UnquotedSection)
+  let parseLine :: (Int, Text) -> Either UnquotedSectionsError (Maybe UnquotedSection)
       parseLine (lineNumber, line) =
         let stripped = T.strip line
             (kind, content) = maybe (NeedsNoQuote, stripped) (\rest -> (Postponed, T.strip rest)) (T.stripPrefix "later " stripped)
             (rfcAndSection, afterColon) = T.breakOn ":" content
             (rfc, section) = T.breakOn " " rfcAndSection
             reason = T.strip (T.drop 1 afterColon)
-            lineError problem = Left (unwords ["Line", show lineNumber, problem, show line])
+            lineError problem =
+              Left
+                UnquotedSectionsError
+                  { unquotedSectionsErrorLineNumber = lineNumber,
+                    unquotedSectionsErrorLine = line,
+                    unquotedSectionsErrorProblem = problem
+                  }
          in if
               | T.null content || "#" `T.isPrefixOf` content -> Right Nothing
-              | T.null (T.strip section) -> lineError "names no section:"
-              | T.null reason -> lineError "gives no reason after a colon:"
+              | T.null (T.strip section) -> lineError UnquotedSectionsProblemNoSection
+              | T.null reason -> lineError UnquotedSectionsProblemNoReason
               | otherwise ->
                   Right
                     ( Just

@@ -174,24 +174,39 @@ data Erratum = Erratum
   }
   deriving (Show)
 
+-- | Why an erratum page could not be read.
+data ErratumError
+  = ErratumErrorNoStatus
+  | ErratumErrorUnknownStatus !Text
+  | ErratumErrorNoSection
+  | ErratumErrorPreBlocks !Int
+  deriving (Show)
+
+renderErratumError :: ErratumError -> String
+renderErratumError = \case
+  ErratumErrorNoStatus -> "No status found."
+  ErratumErrorUnknownStatus s -> unwords ["Unknown status:", show s]
+  ErratumErrorNoSection -> "No \"Section ... says:\" found."
+  ErratumErrorPreBlocks n -> unwords ["Expected two or three <pre> blocks, but found", show n]
+
 -- | Parse the part of an erratum page that describes the erratum.
-parseErratum :: RfcName -> ErratumId -> Text -> Either String Erratum
+parseErratum :: RfcName -> ErratumId -> Text -> Either ErratumError Erratum
 parseErratum rfc eid html = do
   let tags = parseTags html
   let texts = filter (not . T.null) [T.strip t | TagText t <- tags]
   statusText <- case dropWhile (/= "Status:") texts of
     (_ : s : _) -> Right s
-    _ -> Left "No status found."
+    _ -> Left ErratumErrorNoStatus
   status <- case statusText of
     "Verified" -> Right ErratumVerified
     "Reported" -> Right ErratumReported
     "Held for Document Update" -> Right ErratumHeldForDocumentUpdate
     "Rejected" -> Right ErratumRejected
-    s -> Left (unwords ["Unknown status:", show s])
+    s -> Left (ErratumErrorUnknownStatus s)
   -- Some errata add a page number after the section, as in
   -- @Section 2.1 (pg 7) says:@.
   section <-
-    maybe (Left "No \"Section ... says:\" found.") Right $
+    maybe (Left ErratumErrorNoSection) Right $
       listToMaybe $
         mapMaybe (fmap (T.takeWhile (/= ' ')) . (T.stripPrefix "Section " >=> T.stripSuffix " says:")) texts
   let pres =
@@ -201,7 +216,7 @@ parseErratum rfc eid html = do
   (says, shouldSay, notes) <- case pres of
     [s, ss] -> Right (s, ss, Nothing)
     [s, ss, n] -> Right (s, ss, Just n)
-    _ -> Left (unwords ["Expected two or three <pre> blocks, but found", show (length pres)])
+    _ -> Left (ErratumErrorPreBlocks (length pres))
   pure
     Erratum
       { erratumId = eid,
@@ -380,7 +395,9 @@ haystackWordSection rfcs haystack i = do
   rfcWordSection <$> rfcWords rfc V.!? ix
 
 data SpecError
-  = ErratumParseError !RfcName !ErratumId !String
+  = ErratumParseError !RfcName !ErratumId !ErratumError
+  | -- | An erratum file whose name is not an erratum number.
+    ErratumFileNotNumbered !RfcName !Text
   | -- | The text that an erratum says the RFC says, does not occur in the RFC.
     ErratumSaysNotFound !RfcName !ErratumId
   | -- | The old and the new text of an erratum leave out different numbers of

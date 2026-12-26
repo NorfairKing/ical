@@ -58,7 +58,7 @@ spec = do
     it "roundtrips with renderContentLineToUnfoldedLine" $
       forAllValid $ \contentLine ->
         case parseContentLineFromUnfoldedLine (renderContentLineToUnfoldedLine contentLine) of
-          Left err -> expectationFailure err
+          Left err -> expectationFailure (errorBundlePretty err)
           Right actual -> actual `shouldBe` contentLine
 
   describe "examples" $ do
@@ -222,11 +222,11 @@ spec = do
          in case (,)
               <$> parseContentLineFromUnfoldedLine actualRendered
               <*> parseContentLineFromUnfoldedLine (UnfoldedLine rendered) of
-              Left err -> expectationFailure err
+              Left err -> expectationFailure (errorBundlePretty err)
               Right (actual, expected) -> actual `shouldBe` expected
       it "parses this example correctly" $
         case parseContentLineFromUnfoldedLine (UnfoldedLine rendered) of
-          Left err -> expectationFailure err
+          Left err -> expectationFailure (errorBundlePretty err)
           Right actual -> actual `shouldBe` contentLine
 
     -- Tests based on example calendars
@@ -238,7 +238,7 @@ spec = do
           contents <- TE.decodeUtf8 <$> SB.readFile (fromRelFile relCalFile)
           unfoldedLines <- shouldConformStrict $ parseUnfoldedLines contents
           case mapM parseContentLineFromUnfoldedLine unfoldedLines of
-            Left err -> expectationFailure err
+            Left err -> expectationFailure (errorBundlePretty err)
             Right contentLines -> shouldBeValid contentLines
 
     let calendarFixableDir = [reldir|test_resources/calendar/fixable|]

@@ -2,6 +2,7 @@
 {-# LANGUAGE DeriveGeneric #-}
 {-# LANGUAGE DerivingVia #-}
 {-# LANGUAGE FlexibleInstances #-}
+{-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE RecordWildCards #-}
 {-# LANGUAGE ScopedTypeVariables #-}
@@ -11,12 +12,15 @@
 module ICal.PropertyType.Binary
   ( Binary (..),
     parseBinary,
+    Base64Error (..),
+    renderBase64Error,
     renderBinary,
   )
 where
 
 import Conformance
 import Control.DeepSeq
+import Data.Bifunctor (bimap)
 import Data.ByteString (ByteString)
 import Data.ByteString.Base64
 import Data.Proxy
@@ -120,21 +124,31 @@ binaryP ContentLineValue {..} = do
     Nothing -> unfixableError $ UnparseableBinary contentLineValueRaw "No ENCODING=BASE64 found for BINARY value" -- TODO: emit fixable error instead
     Just Encoding8Bit -> unfixableError $ UnparseableBinary contentLineValueRaw "ENCODING=8BIT found for BINARY value instead of ENCODING=BASE64" -- TODO: emit fixable error instead
     Just EncodingBase64 -> case parseBinary contentLineValueRaw of
-      Left err -> unfixableError $ UnparseableBinary contentLineValueRaw err
+      Left err -> unfixableError $ UnparseableBinary contentLineValueRaw (renderBase64Error err)
       Right b -> pure b
 
 binaryB :: Binary -> ContentLineValue
 binaryB = insertParam EncodingBase64 . mkSimpleContentLineValue . renderBinary
 
+-- | Why a text is not BASE64
+data Base64Error
+  = -- | The base64 library could not decode it, for the reason it gives
+    Base64ErrorUndecodable !Text
+  deriving (Show, Eq, Ord, Generic)
+
+renderBase64Error :: Base64Error -> Text
+renderBase64Error = \case
+  Base64ErrorUndecodable reason -> reason
+
 #if MIN_VERSION_base64(1,0,0)
-parseBinary :: Text -> Either Text Binary
-parseBinary t = Binary <$> decodeBase64Untyped (TE.encodeUtf8 t)
+parseBinary :: Text -> Either Base64Error Binary
+parseBinary t = bimap Base64ErrorUndecodable Binary (decodeBase64Untyped (TE.encodeUtf8 t))
 
 renderBinary :: Binary -> Text
 renderBinary = extractBase64 . encodeBase64 . unBinary
 #else
-parseBinary :: Text -> Either Text Binary
-parseBinary t = Binary <$> decodeBase64 (TE.encodeUtf8 t)
+parseBinary :: Text -> Either Base64Error Binary
+parseBinary t = bimap Base64ErrorUndecodable Binary (decodeBase64 (TE.encodeUtf8 t))
 
 renderBinary :: Binary -> Text
 renderBinary = encodeBase64 . unBinary

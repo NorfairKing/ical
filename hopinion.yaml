@@ -6,7 +6,6 @@ disabled-rules:
   - HsNoNarrowingConversion
   - HsNoRestatedGenValidDefaults
   - HsNoSemigroupOnText
-  - HsNoStringError
   - HsOneLetPerBinding
   - HsPrefixNaming
   - HsRecordFieldPerLine
