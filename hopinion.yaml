@@ -22,4 +22,3 @@ disabled-rules:
   - HsTestOneSpecPerFile
   - TestGenValidSpecPerGenValid
   - TestNoTestHelpers
-  - TestSydtestOnly
