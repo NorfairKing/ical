@@ -189,7 +189,7 @@ spec = do
             -- triggers quoting as required by vCard.
             --
             -- GEO;X-ADDRESS="Pittsburgh Pirates^n115 Federal St^nPitt
-            --  sburgh, PA 15212":geo:40.446816,-80.00566
+            --  sburgh, PA 15212":geo:40.446816\,-80.00566
             --
             -- The unescaped parameter value (where each line is terminated by a
             -- line break character sequence) is
@@ -209,10 +209,10 @@ spec = do
                           M.fromList
                             [ ("X-ADDRESS", [QuotedParam "Pittsburgh Pirates\n115 Federal St\nPittsburgh, PA 15212"])
                             ],
-                        contentLineValueRaw = "geo:40.446816,-80.00566"
+                        contentLineValueRaw = "geo:40.446816\\,-80.00566"
                       }
                 },
-              "GEO;X-ADDRESS=\"Pittsburgh Pirates^n115 Federal St^nPittsburgh, PA 15212\":geo:40.446816,-80.00566"
+              "GEO;X-ADDRESS=\"Pittsburgh Pirates^n115 Federal St^nPittsburgh, PA 15212\":geo:40.446816\\,-80.00566"
             )
           ]
     forM_ examples $ \(contentLine, rendered) -> do

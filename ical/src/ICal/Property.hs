@@ -4462,7 +4462,7 @@ defaultSequenceNumber = SequenceNumber 0
 --    notation:
 --
 --     rstatus    = "REQUEST-STATUS" rstatparam ":"
---                  statcode ";" statdesc [";" extdata]
+--                  statcode ";" statdesc [";" extdata] CRLF
 --
 --     rstatparam = *(
 --                ;

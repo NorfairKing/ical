@@ -185,6 +185,7 @@ It's already being used in production at https://smos.online and https://social-
 - [x] [4149](https://www.rfc-editor.org/errata/eid4149)
 - [x] [2497](https://www.rfc-editor.org/errata/eid2497)
 - [x] [2038](https://www.rfc-editor.org/errata/eid2038)
+- [x] [2039](https://www.rfc-editor.org/errata/eid2039)
 - [x] [2516](https://www.rfc-editor.org/errata/eid2516)
 - [x] [2527](https://www.rfc-editor.org/errata/eid2527)
 - [x] [3747](https://www.rfc-editor.org/errata/eid3747)
@@ -201,6 +202,7 @@ It's already being used in production at https://smos.online and https://social-
 - [x] [6109](https://www.rfc-editor.org/errata/eid6109)
 - [x] [6316](https://www.rfc-editor.org/errata/eid6316)
 - [x] [7332](https://www.rfc-editor.org/errata/eid7332)
+- [x] [7945](https://www.rfc-editor.org/errata/eid7945)
 - [x] [2495](https://www.rfc-editor.org/errata/eid2495)
 - [x] [4626](https://www.rfc-editor.org/errata/eid4626)
 
@@ -218,7 +220,7 @@ It's already being used in production at https://smos.online and https://social-
 
 #### [Errata](https://www.rfc-editor.org/errata/rfc6868)
 
-- [ ] [4383](https://www.rfc-editor.org/errata/eid4383)
+- [x] [4383](https://www.rfc-editor.org/errata/eid4383)
 
 ### RFC 7986
 
