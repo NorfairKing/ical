@@ -279,8 +279,12 @@ parseContentLineFromUnfoldedLine (UnfoldedLine t) = left errorBundlePretty $ par
 data ContentLineFixableError
   = -- | Control characters, which are removed before parsing
     ContentLineControlCharacters !Text
-  | -- | A property or parameter name with letters outside of ASCII
-    ContentLineNonAsciiName !Text
+  | -- | A property name with letters outside of ASCII, whose content line is
+    -- omitted
+    ContentLineNonAsciiPropertyName !Text
+  | -- | A parameter name with letters outside of ASCII, whose parameter is
+    -- omitted
+    ContentLineNonAsciiParameterName !Text
   | -- | A parameter that occurs more than once, of which only the last
     -- occurrence is kept
     ContentLineDuplicateParameter !ParamName
@@ -290,8 +294,10 @@ instance Exception ContentLineFixableError where
   displayException = \case
     ContentLineControlCharacters cs ->
       unwords ["The content line contained control characters, which were removed:", show cs]
-    ContentLineNonAsciiName n ->
-      unwords ["The name contains letters outside of ASCII:", show n]
+    ContentLineNonAsciiPropertyName n ->
+      unwords ["The property name contains letters outside of ASCII, so its content line was omitted:", show n]
+    ContentLineNonAsciiParameterName n ->
+      unwords ["The parameter name contains letters outside of ASCII, so the parameter was omitted:", show n]
     ContentLineDuplicateParameter n ->
       unwords ["The parameter occurs more than once, so only its last occurrence was kept:", show (CI.original (unParamName n))]
 
@@ -302,31 +308,43 @@ instance Exception ContentLineFixableError where
 -- of each parameter that it MUST NOT occur more than once.
 --
 -- No part of a content line can hold a CONTROL character other than HTAB.
+--
+-- A name with letters outside of ASCII can name no property or parameter
+-- that this library knows, so omitting it loses nothing that this library
+-- would have understood.
 conformContentLineFromUnfoldedLine ::
   UnfoldedLine ->
-  Conform String ContentLineFixableError Void ContentLine
+  Conform String ContentLineFixableError Void (Maybe ContentLine)
 conformContentLineFromUnfoldedLine (UnfoldedLine t) = do
   let isValueChar :: Char -> Bool
       isValueChar = validationIsValid . validateValueChar
   let controls = T.filter (not . isValueChar) t
   unless (T.null controls) $ emitFixableError $ ContentLineControlCharacters controls
   let cleaned = T.filter isValueChar t
-  (name, params, raw) <- conformFromEither $ left errorBundlePretty $ parse contentLinePartsP "" cleaned
-  let names = CI.original (unContentLineName name) : map (CI.original . unParamName . fst) params
-  forM_ (filter (not . T.all Char.isAscii) names) $ \n ->
-    emitFixableError $ ContentLineNonAsciiName n
+  (name, allParams, raw) <- conformFromEither $ left errorBundlePretty $ parse contentLinePartsP "" cleaned
+  let isAsciiName :: CI Text -> Bool
+      isAsciiName = T.all Char.isAscii . CI.original
+  let (params, nonAsciiParams) = partition (isAsciiName . unParamName . fst) allParams
+  forM_ nonAsciiParams $ \(n, _) ->
+    emitFixableError $ ContentLineNonAsciiParameterName (CI.original (unParamName n))
   let counts = M.fromListWith (+) (map (\(n, _) -> (n, 1 :: Int)) params)
   forM_ (M.keys (M.filter (> 1) counts)) $ \n ->
     emitFixableError $ ContentLineDuplicateParameter n
-  pure
-    ContentLine
-      { contentLineName = name,
-        contentLineValue =
-          ContentLineValue
-            { contentLineValueParams = M.fromList params,
-              contentLineValueRaw = raw
+  if isAsciiName (unContentLineName name)
+    then
+      pure $
+        Just
+          ContentLine
+            { contentLineName = name,
+              contentLineValue =
+                ContentLineValue
+                  { contentLineValueParams = M.fromList params,
+                    contentLineValueRaw = raw
+                  }
             }
-      }
+    else do
+      emitFixableError $ ContentLineNonAsciiPropertyName (CI.original (unContentLineName name))
+      pure Nothing
 
 renderContentLineToUnfoldedLine :: ContentLine -> UnfoldedLine
 renderContentLineToUnfoldedLine =
@@ -412,6 +430,7 @@ contentLineValuePartsP = do
 --
 -- This takes the rest of the line without checking for VALUE-CHAR, so it
 -- also accepts the CONTROL characters that VALUE-CHAR leaves out.
+-- Lenient parsing removes those before this parser runs.
 contentLineValueRawP :: P Text
 contentLineValueRawP = takeRest
 
@@ -430,7 +449,7 @@ validateValueChar c =
     c == '\t' || not (Char.ord c < 0x20 || c == '\DEL')
 
 validateNameChar :: Char -> Validation
-validateNameChar c = declare "The character is a name character" $ Char.isAlpha c || Char.isDigit c || c == '-'
+validateNameChar c = declare "The character is a name character" $ Char.isAsciiUpper c || Char.isAsciiLower c || Char.isDigit c || c == '-'
 
 -- [section 3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1)
 --
@@ -441,7 +460,7 @@ validateNameChar c = declare "The character is a name character" $ Char.isAlpha 
 validateVendorIdChar :: Char -> Validation
 validateVendorIdChar c =
   declare "The character is a letter or a digit" $
-    Char.isAlpha c || Char.isDigit c
+    Char.isAsciiUpper c || Char.isAsciiLower c || Char.isDigit c
 
 -- [section 3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1)
 --

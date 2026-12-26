@@ -19,6 +19,7 @@ import Data.GenValidity.Containers
 import Data.GenValidity.Text ()
 import Data.GenValidity.Time ()
 import qualified Data.List.NonEmpty as NE
+import Data.Maybe (catMaybes)
 import qualified Data.Set as S
 import Data.Text (Text)
 import qualified Data.Text as T
@@ -299,7 +300,7 @@ componentScenarioDir dir = scenarioDir dir $ \tzFile ->
     let parseBS bs = runConformStrict $ do
           textContents <- conformFromEither $ left TextDecodingError $ TE.decodeUtf8' bs
           unfoldedLines <- conformMapAll UnfoldingError UnfoldingFixableError absurd $ parseUnfoldedLines textContents
-          contentLines <- conformMapAll ContentLineParseError ContentLineParseFixableError absurd $ mapM conformContentLineFromUnfoldedLine unfoldedLines
+          contentLines <- fmap catMaybes $ conformMapAll ContentLineParseError ContentLineParseFixableError absurd $ mapM conformContentLineFromUnfoldedLine unfoldedLines
           conformMapAll CalendarParseError CalendarParseFixableError CalendarParseWarning $ parseComponentFromContentLines contentLines
 
         renderBS =

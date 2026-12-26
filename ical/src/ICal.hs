@@ -132,6 +132,7 @@ import Control.Arrow (left)
 import Control.Exception
 import Data.ByteString (ByteString)
 import qualified Data.DList as DList
+import Data.Maybe (catMaybes)
 import Data.Text (Text)
 import qualified Data.Text.Encoding as TE
 import qualified Data.Text.Encoding.Error as TE
@@ -245,7 +246,7 @@ parseICalendar ::
     ICalendar
 parseICalendar contents = do
   unfoldedLines <- conformMapAll UnfoldingError UnfoldingFixableError absurd $ parseUnfoldedLines contents
-  contentLines <- conformMapAll ContentLineParseError ContentLineParseFixableError absurd $ mapM conformContentLineFromUnfoldedLine unfoldedLines
+  contentLines <- fmap catMaybes $ conformMapAll ContentLineParseError ContentLineParseFixableError absurd $ mapM conformContentLineFromUnfoldedLine unfoldedLines
   conformMapAll CalendarParseError CalendarParseFixableError CalendarParseWarning $ parseICalendarFromContentLines contentLines
 
 -- | Parse a single @VCALENDAR@
@@ -258,7 +259,7 @@ parseVCalendar ::
     Calendar
 parseVCalendar contents = do
   unfoldedLines <- conformMapAll UnfoldingError UnfoldingFixableError absurd $ parseUnfoldedLines contents
-  contentLines <- conformMapAll ContentLineParseError ContentLineParseFixableError absurd $ mapM conformContentLineFromUnfoldedLine unfoldedLines
+  contentLines <- fmap catMaybes $ conformMapAll ContentLineParseError ContentLineParseFixableError absurd $ mapM conformContentLineFromUnfoldedLine unfoldedLines
   conformMapAll CalendarParseError CalendarParseFixableError CalendarParseWarning $ parseVCalendarFromContentLines contentLines
 
 -- | Render an ICalendar as a ByteString using the UTF8 encoding.
@@ -313,7 +314,7 @@ parseComponentFromText ::
     component
 parseComponentFromText contents = do
   unfoldedLines <- conformMapAll UnfoldingError UnfoldingFixableError absurd $ parseUnfoldedLines contents
-  contentLines <- conformMapAll ContentLineParseError ContentLineParseFixableError absurd $ mapM conformContentLineFromUnfoldedLine unfoldedLines
+  contentLines <- fmap catMaybes $ conformMapAll ContentLineParseError ContentLineParseFixableError absurd $ mapM conformContentLineFromUnfoldedLine unfoldedLines
   conformMapAll CalendarParseError CalendarParseFixableError CalendarParseWarning $ parseComponentFromContentLines contentLines
 
 -- | Render an individual component from Text directly
@@ -345,7 +346,8 @@ parsePropertyFromText contents = do
   case unfoldedLines of
     [] -> unfixableError $ ContentLineParseError "No unfolded lines."
     [unfoldedLine] -> do
-      contentLine <- conformMapAll ContentLineParseError ContentLineParseFixableError absurd $ conformContentLineFromUnfoldedLine unfoldedLine
+      mContentLine <- conformMapAll ContentLineParseError ContentLineParseFixableError absurd $ conformContentLineFromUnfoldedLine unfoldedLine
+      contentLine <- maybe (unfixableError $ ContentLineParseError "The property name contains letters outside of ASCII.") pure mContentLine
       conformMapAll (ContentLineParseError . show) (CalendarParseFixableError . PropertyParseFixableError) absurd $ propertyContentLineP contentLine
     _ -> unfixableError $ ContentLineParseError "More than one unfolded line."
 

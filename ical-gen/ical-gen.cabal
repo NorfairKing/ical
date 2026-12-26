@@ -32,6 +32,7 @@ extra-source-files:
     test_resources/calendar/fixable/lf-only.ics
     test_resources/calendar/fixable/missing-prodid.ics
     test_resources/calendar/fixable/non-ascii-name.ics
+    test_resources/calendar/fixable/non-ascii-parameter-name.ics
     test_resources/calendar/fixable/seattle.cs
     test_resources/calendar/fixable/uid.ics
     test_resources/calendar/fixable/until-and-count.ics

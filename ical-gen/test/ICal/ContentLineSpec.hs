@@ -10,6 +10,7 @@ import Control.Monad
 import qualified Data.ByteString as SB
 import Data.GenValidity.Text
 import qualified Data.Map.Strict as M
+import Data.Maybe (catMaybes)
 import Data.Text (Text)
 import qualified Data.Text as T
 import qualified Data.Text.Encoding as TE
@@ -248,7 +249,7 @@ spec = do
           contents <- TE.decodeUtf8 <$> SB.readFile (fromRelFile relCalFile)
           unfoldedLines <- shouldConformLenient $ parseUnfoldedLines contents
           contentLines <- shouldConformLenient $ mapM conformContentLineFromUnfoldedLine unfoldedLines
-          shouldBeValid contentLines
+          shouldBeValid (catMaybes contentLines)
 
 parseSucceedsSpec :: (Show a, Eq a) => P a -> Text -> a -> Spec
 parseSucceedsSpec parser string expected =
