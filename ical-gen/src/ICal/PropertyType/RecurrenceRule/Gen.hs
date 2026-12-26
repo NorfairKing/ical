@@ -43,7 +43,9 @@ instance GenValid Until where
         UntilDateTimeUTC <$> genImpreciseUTCTime
       ]
 
-instance GenValid Count
+instance GenValid Count where
+  genValid = genValidStructurallyWithoutExtraChecking
+  shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
 
 instance GenValid BySecond where
   shrinkValid = fmap BySecond . shrinkRangeDown (0, 60) . unBySecond

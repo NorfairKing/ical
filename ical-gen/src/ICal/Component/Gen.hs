@@ -36,7 +36,9 @@ import Test.QuickCheck
 import Test.Syd
 import Test.Syd.Validity
 
-instance GenValid ComponentName
+instance GenValid ComponentName where
+  genValid = genValidStructurallyWithoutExtraChecking
+  shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
 
 instance GenValid Component where
   shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
@@ -270,6 +272,7 @@ instance GenValid Observance where
     pure Observance {..}
 
 instance GenValid TimeZoneObservance where
+  genValid = genValidStructurallyWithoutExtraChecking
   shrinkValid = \case
     StandardObservance s -> StandardObservance <$> shrinkValid s
     DaylightObservance d@(Daylight o) ->

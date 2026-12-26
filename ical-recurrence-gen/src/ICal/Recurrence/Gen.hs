@@ -11,14 +11,26 @@ import ICal.PropertyType.Gen ()
 import ICal.PropertyType.RecurrenceRule.Gen ()
 import ICal.Recurrence
 
-instance GenValid Recurrence
+instance GenValid Recurrence where
+  genValid = genValidStructurallyWithoutExtraChecking
+  shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
 
-instance GenValid Timestamp
+instance GenValid Timestamp where
+  genValid = genValidStructurallyWithoutExtraChecking
+  shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
 
-instance GenValid RecurrenceEnd
+instance GenValid RecurrenceEnd where
+  genValid = genValidStructurallyWithoutExtraChecking
+  shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
 
-instance (GenValid component) => GenValid (Recurring component)
+instance (GenValid component) => GenValid (Recurring component) where
+  genValid = genValidStructurallyWithoutExtraChecking
+  shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
 
-instance (GenValid component) => GenValid (Occurrence component)
+instance (GenValid component) => GenValid (Occurrence component) where
+  genValid = genValidStructurallyWithoutExtraChecking
+  shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
 
-instance (GenValid component) => GenValid (Resolved component)
+instance (GenValid component) => GenValid (Resolved component) where
+  genValid = genValidStructurallyWithoutExtraChecking
+  shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
