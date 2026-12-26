@@ -59,6 +59,7 @@ instance GenValid Calendar where
     calendarUID <- genValid
     calendarLastModified <- genValid
     calendarURL <- genValid
+    calendarNames <- genValid
     calendarDescriptions <- genValid
     calendarImages <- genValid
     (a, b, c, d, e) <- genSplit5 s

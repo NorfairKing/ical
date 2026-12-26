@@ -82,6 +82,8 @@ instance GenValid Summary
 
 instance GenValid Description
 
+instance GenValid Name
+
 instance GenValid GeographicPosition where
   genValid =
     GeographicPosition

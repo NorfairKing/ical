@@ -4859,3 +4859,85 @@ makeBinaryImage binary =
       imageAlternateTextRepresentation = Nothing
       imageDisplay = defaultDisplay
    in Image {..}
+
+-- | Name
+--
+-- === [section 5.1 of RFC 7986](https://datatracker.ietf.org/doc/html/rfc7986#section-5.1)
+--
+-- @
+-- Property Name:  NAME
+--
+-- Purpose:  This property specifies the name of the calendar.
+--
+-- Value Type:  TEXT
+--
+-- Property Parameters:  IANA, non-standard, alternate text
+--    representation, and language property parameters can be specified
+--    on this property.
+--
+-- Conformance:  This property can be specified multiple times in an
+--    iCalendar object.  However, each property MUST represent the name
+--    of the calendar in a different language.
+--
+-- Description:  This property is used to specify a name of the
+--    iCalendar object that can be used by calendar user agents when
+--    presenting the calendar data to a user.  Whilst a calendar only
+--    has a single name, multiple language variants can be specified by
+--    including this property multiple times with different "LANGUAGE"
+--    parameter values on each.
+--
+-- Format Definition:  This property is defined by the following
+--    notation:
+--
+-- name       = "NAME" nameparam ":" text CRLF
+--
+-- nameparam  = *(
+--               ;
+--               ; The following are OPTIONAL,
+--               ; but MUST NOT occur more than once.
+--               ;
+--               (";" altrepparam) / (";" languageparam) /
+--               ;
+--               ; The following is OPTIONAL,
+--               ; and MAY occur more than once.
+--               ;
+--               (";" other-param)
+--               ;
+--               )
+--
+-- Example:  The following is an example of this property:
+--
+-- NAME:Company Vacation Days
+-- @
+data Name = Name
+  { nameContents :: !Text,
+    nameAlternateTextRepresentation :: !(Maybe AlternateTextRepresentation),
+    nameLanguage :: !(Maybe Language)
+  }
+  deriving (Show, Eq, Ord, Generic)
+
+instance Validity Name where
+  validate x =
+    mconcat
+      [ genericValidate x,
+        validateTextValue (nameContents x)
+      ]
+
+instance NFData Name
+
+instance IsProperty Name where
+  propertyName Proxy = "NAME"
+  propertyP clv = do
+    nameAlternateTextRepresentation <- propertyParamP clv
+    nameLanguage <- propertyParamP clv
+    wrapPropertyTypeP (\nameContents -> Name {..}) clv
+  propertyB Name {..} =
+    insertMParam nameAlternateTextRepresentation $
+      insertMParam nameLanguage $
+        propertyTypeB nameContents
+
+makeName :: Text -> Name
+makeName nameContents =
+  let nameAlternateTextRepresentation = Nothing
+      nameLanguage = Nothing
+   in Name {..}

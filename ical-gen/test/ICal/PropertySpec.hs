@@ -1543,3 +1543,16 @@ spec = do
             imageDisplay = [DisplayBadge, DisplayThumbnail]
           }
       )
+
+  describe "Name" $ do
+    genValidSpec @Name
+    propertySpec @Name
+
+    -- [RFC 7986 section 5.1](https://datatracker.ietf.org/doc/html/rfc7986#section-5.1)
+    --
+    -- @
+    -- Example:  The following is an example of this property:
+    --
+    -- NAME:Company Vacation Days
+    -- @
+    propertyExampleSpec "NAME:Company Vacation Days" (makeName "Company Vacation Days")
