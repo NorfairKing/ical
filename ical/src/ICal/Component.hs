@@ -185,7 +185,11 @@ data Calendar = Calendar
     -- display time zone. Not part of RFC 5545, but ubiquitous in the wild.
     calendarTimeZoneIdentifier :: !(Maybe CalendarTimeZoneIdentifier),
     -- From [Section 4 of RFC 7986](https://datatracker.ietf.org/doc/html/rfc7986#section-4):
+    --
     -- @
+    -- This section details changes to the syntax defined in iCalendar
+    -- [RFC5545].  New elements are defined in subsequent sections.
+    --
     -- calprops =/ *(
     --              ;
     --              ; The following are OPTIONAL,

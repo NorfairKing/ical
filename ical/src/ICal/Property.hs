@@ -4602,6 +4602,35 @@ instance IsProperty Image where
     imageAlternateTextRepresentation <- propertyParamP clv
     imageDisplay <- fromMaybe defaultDisplay . NE.nonEmpty <$> propertyParamListP clv
 
+    -- [RFC 7986 section 3](https://datatracker.ietf.org/doc/html/rfc7986#section-3)
+    --
+    -- @
+    -- iCalendar defines properties that can have different value types
+    -- indicated by a "VALUE" parameter.  The definition of a property
+    -- specifies a "default" value type that is assumed to be used when no
+    -- "VALUE" parameter is present.  However, this poses a problem to the
+    -- iCalendar parser/generator software that does not know about the
+    -- default values for new properties.  For example, if a new property
+    -- "FOO" were defined with a default value type of URI and a URI value
+    -- with a comma was used, an iCalendar generator not aware of this fact
+    -- would likely treat the property value as "TEXT" and apply backslash
+    -- escaping to the comma in the value, effectively making it an invalid
+    -- URI value.
+    --
+    -- To avoid this problem, this specification recommends that all
+    -- properties not defined in [RFC5545] always include a "VALUE"
+    -- parameter if the type is other than "TEXT".  That is, in the example
+    -- above, the "FOO" property would have a "VALUE=URI" parameter.  This
+    -- allows iCalendar parser/generator software to track the correct types
+    -- of unknown properties.
+    --
+    -- New properties defined in this specification use the term "no
+    -- default" in the "Value Type" definition to indicate that the "VALUE"
+    -- parameter has to be included.
+    -- @
+    --
+    -- IMAGE has no default value type, so its "VALUE" parameter is
+    -- required, and rendering always includes it.
     case mValue of
       Just TypeURI -> wrapPropertyTypeP (\u -> let imageContents = Left u in Image {..}) clv
       Just TypeBinary -> wrapPropertyTypeP (\b -> let imageContents = Right b in Image {..}) clv

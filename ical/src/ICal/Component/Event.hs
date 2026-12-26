@@ -294,16 +294,25 @@ data Event = Event
     eventRelatedTos :: !(Set RelatedTo),
     eventResources :: !(Set Resources),
     eventRecurrenceDateTimes :: !(Set RecurrenceDateTimes),
-    -- RFC 7986:
     -- [RFC 7986 section 4](https://datatracker.ietf.org/doc/html/rfc7986#section-4)
     --
     -- @
-    -- ;
-    -- ; The following are OPTIONAL,
-    -- ; and MAY occur more than once.
-    -- ;
-    -- conference / image
+    -- eventprop =/ *(
+    --              ;
+    --              ; The following are OPTIONAL,
+    --              ; but MUST NOT occur more than once.
+    --              ;
+    --              color /
+    --              ;
+    --              ; The following are OPTIONAL,
+    --              ; and MAY occur more than once.
+    --              ;
+    --              conference / image
+    --              ;
+    --              )
     -- @
+    --
+    -- COLOR and CONFERENCE are not implemented yet.
 
     -- | This property is one of the new properties specified in RFC 7986.
     eventImages :: ![Image],
