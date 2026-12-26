@@ -16,7 +16,7 @@ import Data.Set (Set)
 import qualified Data.Set as S
 import qualified Data.Time as Time
 import qualified Data.Time.Calendar.MonthDay as Time
-import Data.Time.Calendar.OrdinalDate as Time (toOrdinalDate)
+import Data.Time.Calendar.OrdinalDate as Time (isLeapYear, toOrdinalDate)
 import ICal.PropertyType.RecurrenceRule
 import ICal.Recurrence.RecurrenceRule.WeekDate
 
@@ -269,27 +269,27 @@ limitBy func bys b =
     then True
     else any (func b) bys
 
--- This can probably be sped up a lot using the weekdate module
-specificWeekDayIndex :: Time.Day -> (Int, Int) -- (Positive index, Negative index)
+-- | The index of the day among the days of the month with the same weekday,
+-- counted from the start and from the end
+specificWeekDayIndex :: Time.Day -> (Int, Int)
 specificWeekDayIndex d =
-  let (y, month, _) = Time.toGregorian d
-      firstDayOfTheMonth = Time.fromGregorian y month 1
-      lastDayOfTheMonth = Time.fromGregorian y month 31 -- Will be clipped
-      daysOfThisMonth = numberWeekdays [firstDayOfTheMonth .. lastDayOfTheMonth]
-      numberOfThisWeekDayInTheMonth = length $ filter ((== Time.dayOfWeek d) . fst . snd) daysOfThisMonth
-      (_, positiveSpecificWeekDayIndex) = fromJust (lookup d daysOfThisMonth) -- Must be there
-   in (positiveSpecificWeekDayIndex, negate $ numberOfThisWeekDayInTheMonth - positiveSpecificWeekDayIndex + 1)
+  let (y, month, dayOfMonth) = Time.toGregorian d
+   in weekDayIndexIn (Time.gregorianMonthLength y month) dayOfMonth
 
--- This can probably be sped up a lot using the weekdate module
-specificYearWeekDayIndex :: Time.Day -> (Int, Int) -- (Positive index, Negative index)
+-- | The index of the day among the days of the year with the same weekday,
+-- counted from the start and from the end
+specificYearWeekDayIndex :: Time.Day -> (Int, Int)
 specificYearWeekDayIndex d =
-  let (y, _, _) = Time.toGregorian d
-      firstDayOfTheYear = Time.fromGregorian y 01 01
-      lastDayOfTheYear = Time.fromGregorian y 12 31
-      daysOfThisYear = numberWeekdays [firstDayOfTheYear .. lastDayOfTheYear]
-      numberOfThisWeekDayInTheYear = length $ filter ((== Time.dayOfWeek d) . fst . snd) daysOfThisYear
-      (_, positiveSpecificWeekDayIndex) = fromJust (lookup d daysOfThisYear) -- Must be there
-   in (positiveSpecificWeekDayIndex, negate $ numberOfThisWeekDayInTheYear - positiveSpecificWeekDayIndex + 1)
+  let (y, dayOfYear) = Time.toOrdinalDate d
+   in weekDayIndexIn (if Time.isLeapYear y then 366 else 365) dayOfYear
+
+-- | Days with the same weekday are seven days apart, so the index of a day
+-- among them follows from its distance to either end of the period.
+weekDayIndexIn :: Int -> Int -> (Int, Int)
+weekDayIndexIn periodLength dayNumber =
+  ( (dayNumber - 1) `div` 7 + 1,
+    negate ((periodLength - dayNumber) `div` 7 + 1)
+  )
 
 -- Quadruples: Time.Day, Positive index, negative index, day of week
 daysOfMonth :: Integer -> Int -> [(Time.Day, Int, Int, Time.DayOfWeek)]

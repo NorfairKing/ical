@@ -40,7 +40,6 @@ where
 
 import Conformance
 import Control.DeepSeq
-import Control.Monad
 import Data.CaseInsensitive (CI (..))
 import qualified Data.CaseInsensitive as CI
 import Data.Char (isDigit)
@@ -594,9 +593,7 @@ parseRecurrenceRule ::
   Conform PropertyTypeParseError PropertyTypeFixableError Void RecurrenceRule
 parseRecurrenceRule t = do
   let parts = T.splitOn ";" t
-  tups <- forM parts $ \partText -> case T.splitOn "=" partText of
-    [] -> error "cannot happen because T.splitOn never returns an empty list."
-    (k : vs) -> pure (k, T.intercalate "=" vs)
+  let tups = map (fmap (T.drop 1) . T.breakOn "=") parts
   let parsePart :: forall part. (IsRecurrenceRulePart part) => Conform PropertyTypeParseError PropertyTypeFixableError Void part
       parsePart =
         let name = recurrenceRulePartName (Proxy :: Proxy part)
