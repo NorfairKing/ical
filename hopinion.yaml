@@ -21,7 +21,6 @@ disabled-rules:
   - HsStrictFields
   - HsTestOneSpecPerFile
   - TestGenValidSpecPerGenValid
-  - TestMonoidSpecPerWrittenOutMonoid
   - TestNoTestHelpers
   - TestOrdSpecPerWrittenOutOrd
   - TestPersistSpecPerPersistField
