@@ -32,6 +32,50 @@ import ICal.Parameter.ValueDataType
 import ICal.PropertyType.CalAddress
 import ICal.PropertyType.URI
 
+-- [section 3.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2)
+--
+-- @
+-- The general property parameters defined by this memo are defined by
+-- the following notation:
+--
+--   icalparameter = altrepparam       ; Alternate text representation
+--                 / cnparam           ; Common name
+--                 / cutypeparam       ; Calendar user type
+--                 / delfromparam      ; Delegator
+--                 / deltoparam        ; Delegatee
+--                 / dirparam          ; Directory entry
+--                 / encodingparam     ; Inline encoding
+--                 / fmttypeparam      ; Format type
+--                 / fbtypeparam       ; Free/busy time type
+--                 / languageparam     ; Language for text
+--                 / memberparam       ; Group or list membership
+--                 / partstatparam     ; Participation status
+--                 / rangeparam        ; Recurrence identifier range
+--                 / trigrelparam      ; Alarm trigger relationship
+--                 / reltypeparam      ; Relationship type
+--                 / roleparam         ; Participation role
+--                 / rsvpparam         ; RSVP expectation
+--                 / sentbyparam       ; Sent by
+--                 / tzidparam         ; Reference to time zone object
+--                 / valuetypeparam    ; Property value data type
+--                 / other-param
+--
+--   other-param   = (iana-param / x-param)
+--
+--   iana-param  = iana-token "=" param-value *("," param-value)
+--   ; Some other IANA-registered iCalendar parameter.
+--
+--   x-param     = x-name "=" param-value *("," param-value)
+--   ; A non-standard, experimental parameter.
+--
+-- Applications MUST ignore x-param and iana-param values they don't
+-- recognize.
+-- @
+--
+-- Every parameter is kept in the content line, and properties only read
+-- the ones they know, so unknown parameters are ignored and are dropped
+-- when a property is parsed.
+
 -- | Alternate Text Representation
 --
 -- [section 3.2.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.1)

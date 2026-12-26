@@ -18,6 +18,8 @@ spec = describe "Examples from the spec in section 3.8.5.3" $ do
         actual `shouldBe` expected
   it "Daily for 10 occurrences" $ do
     -- @
+    -- Daily for 10 occurrences:
+    --
     -- DTSTART;TZID=America/New_York:19970902T090000
     -- RRULE:FREQ=DAILY;COUNT=10
     --
@@ -32,6 +34,8 @@ spec = describe "Examples from the spec in section 3.8.5.3" $ do
 
   it "Daily until December 24, 1997" $ do
     -- @
+    -- Daily until December 24, 1997:
+    --
     -- DTSTART;TZID=America/New_York:19970902T090000
     -- RRULE:FREQ=DAILY;UNTIL=19971224T000000Z
     --
@@ -100,6 +104,8 @@ spec = describe "Examples from the spec in section 3.8.5.3" $ do
 
   it "Every other day - forever" $ do
     -- @
+    -- Every other day - forever:
+    --
     -- DTSTART;TZID=America/New_York:19970902T090000
     -- RRULE:FREQ=DAILY;INTERVAL=2
     --
@@ -124,6 +130,8 @@ spec = describe "Examples from the spec in section 3.8.5.3" $ do
       S.fromList (map (\d -> LocalTime d (TimeOfDay 09 00 00)) (everySecond [from .. to]))
   it "Every 10 days, 5 occurrences" $ do
     -- @
+    -- Every 10 days, 5 occurrences:
+    --
     -- DTSTART;TZID=America/New_York:19970902T090000
     -- RRULE:FREQ=DAILY;INTERVAL=10;COUNT=5
     --
@@ -146,6 +154,8 @@ spec = describe "Examples from the spec in section 3.8.5.3" $ do
       ]
   it "Every day in January, for 3 years" $ do
     -- @
+    -- Every day in January, for 3 years:
+    --
     -- DTSTART;TZID=America/New_York:19980101T090000
     --
     -- RRULE:FREQ=YEARLY;UNTIL=20000131T140000Z;
@@ -183,6 +193,8 @@ spec = describe "Examples from the spec in section 3.8.5.3" $ do
         )
   it "Weekly for 10 occurrences" $ do
     -- @
+    -- Weekly for 10 occurrences:
+    --
     -- DTSTART;TZID=America/New_York:19970902T090000
     -- RRULE:FREQ=WEEKLY;COUNT=10
     --
@@ -210,6 +222,8 @@ spec = describe "Examples from the spec in section 3.8.5.3" $ do
       ]
   it "Weekly until December 24, 1997" $ do
     -- @
+    -- Weekly until December 24, 1997:
+    --
     -- DTSTART;TZID=America/New_York:19970902T090000
     -- RRULE:FREQ=WEEKLY;UNTIL=19971224T000000Z
     --
@@ -247,6 +261,8 @@ spec = describe "Examples from the spec in section 3.8.5.3" $ do
       ]
   it "Every other week - forever" $ do
     -- @
+    -- Every other week - forever:
+    --
     -- DTSTART;TZID=America/New_York:19970902T090000
     -- RRULE:FREQ=WEEKLY;INTERVAL=2;WKST=SU
     --
@@ -282,6 +298,8 @@ spec = describe "Examples from the spec in section 3.8.5.3" $ do
       ]
   it "Weekly on Tuesday and Thursday for five weeks" $ do
     -- @
+    -- Weekly on Tuesday and Thursday for five weeks:
+    --
     -- DTSTART;TZID=America/New_York:19970902T090000
     -- RRULE:FREQ=WEEKLY;UNTIL=19971007T000000Z;WKST=SU;BYDAY=TU,TH
     --
@@ -324,6 +342,8 @@ spec = describe "Examples from the spec in section 3.8.5.3" $ do
     res2 `shouldBe` res1
   it "Every other week on Monday, Wednesday, and Friday until December 24, 1997, starting on Monday, September 1, 1997" $ do
     -- @
+    -- Every other week on Monday, Wednesday, and Friday until December 24, 1997, starting on Monday, September 1, 1997:
+    --
     -- DTSTART;TZID=America/New_York:19970901T090000
     -- RRULE:FREQ=WEEKLY;INTERVAL=2;UNTIL=19971224T000000Z;WKST=SU;
     --  BYDAY=MO,WE,FR
@@ -381,6 +401,8 @@ spec = describe "Examples from the spec in section 3.8.5.3" $ do
       ]
   it "Every other week on Tuesday and Thursday, for 8 occurrences" $ do
     -- @
+    -- Every other week on Tuesday and Thursday, for 8 occurrences:
+    --
     -- DTSTART;TZID=America/New_York:19970902T090000
     -- RRULE:FREQ=WEEKLY;INTERVAL=2;COUNT=8;WKST=SU;BYDAY=TU,TH
     --
@@ -412,6 +434,8 @@ spec = describe "Examples from the spec in section 3.8.5.3" $ do
       ]
   it "Monthly on the first Friday for 10 occurrences" $ do
     -- @
+    -- Monthly on the first Friday for 10 occurrences:
+    --
     -- DTSTART;TZID=America/New_York:19970905T090000
     -- RRULE:FREQ=MONTHLY;COUNT=10;BYDAY=1FR
     --
@@ -445,6 +469,8 @@ spec = describe "Examples from the spec in section 3.8.5.3" $ do
       ]
   it "Monthly on the first Friday until December 24, 1997" $ do
     -- @
+    -- Monthly on the first Friday until December 24, 1997:
+    --
     -- DTSTART;TZID=America/New_York:19970905T090000
     -- RRULE:FREQ=MONTHLY;UNTIL=19971224T000000Z;BYDAY=1FR
     --
@@ -470,6 +496,8 @@ spec = describe "Examples from the spec in section 3.8.5.3" $ do
       ]
   it "Every other month on the first and last Sunday of the month for 10 occurrences" $ do
     -- @
+    -- Every other month on the first and last Sunday of the month for 10 occurrences:
+    --
     -- DTSTART;TZID=America/New_York:19970907T090000
     -- RRULE:FREQ=MONTHLY;INTERVAL=2;COUNT=10;BYDAY=1SU,-1SU
     --
@@ -504,6 +532,8 @@ spec = describe "Examples from the spec in section 3.8.5.3" $ do
       ]
   it "Monthly on the second-to-last Monday of the month for 6 months" $ do
     -- @
+    -- Monthly on the second-to-last Monday of the month for 6 months:
+    --
     -- DTSTART;TZID=America/New_York:19970922T090000
     -- RRULE:FREQ=MONTHLY;COUNT=6;BYDAY=-2MO
     --
@@ -532,6 +562,8 @@ spec = describe "Examples from the spec in section 3.8.5.3" $ do
       ]
   it "Monthly on the third-to-the-last day of the month, forever" $ do
     -- @
+    -- Monthly on the third-to-the-last day of the month, forever:
+    --
     -- DTSTART;TZID=America/New_York:19970928T090000
     -- RRULE:FREQ=MONTHLY;BYMONTHDAY=-3
     --
@@ -556,6 +588,8 @@ spec = describe "Examples from the spec in section 3.8.5.3" $ do
       ]
   it "Monthly on the 2nd and 15th of the month for 10 occurrences" $ do
     -- @
+    -- Monthly on the 2nd and 15th of the month for 10 occurrences:
+    --
     -- DTSTART;TZID=America/New_York:19970902T090000
     -- RRULE:FREQ=MONTHLY;COUNT=10;BYMONTHDAY=2,15
     --
@@ -584,6 +618,8 @@ spec = describe "Examples from the spec in section 3.8.5.3" $ do
       ]
   it "Monthly on the first and last day of the month for 10 occurrences" $ do
     -- @
+    -- Monthly on the first and last day of the month for 10 occurrences:
+    --
     -- DTSTART;TZID=America/New_York:19970930T090000
     -- RRULE:FREQ=MONTHLY;COUNT=10;BYMONTHDAY=1,-1
     --
@@ -615,6 +651,8 @@ spec = describe "Examples from the spec in section 3.8.5.3" $ do
       ]
   it "Every 18 months on the 10th thru 15th of the month for 10 occurrences" $ do
     -- @
+    -- Every 18 months on the 10th thru 15th of the month for 10 occurrences:
+    --
     -- DTSTART;TZID=America/New_York:19970910T090000
     -- RRULE:FREQ=MONTHLY;INTERVAL=18;COUNT=10;BYMONTHDAY=10,11,12,
     --  13,14,15
@@ -655,6 +693,8 @@ spec = describe "Examples from the spec in section 3.8.5.3" $ do
       ]
   it "Every Tuesday, every other month" $ do
     -- @
+    -- Every Tuesday, every other month:
+    --
     -- DTSTART;TZID=America/New_York:19970902T090000
     -- RRULE:FREQ=MONTHLY;INTERVAL=2;BYDAY=TU
     --
@@ -695,6 +735,8 @@ spec = describe "Examples from the spec in section 3.8.5.3" $ do
       ]
   it "Yearly in June and July for 10 occurrences" $ do
     -- @
+    -- Yearly in June and July for 10 occurrences:
+    --
     -- DTSTART;TZID=America/New_York:19970610T090000
     -- RRULE:FREQ=YEARLY;COUNT=10;BYMONTH=6,7
     --
@@ -732,6 +774,8 @@ spec = describe "Examples from the spec in section 3.8.5.3" $ do
       ]
   it "Every other year on January, February, and March for 10 occurrences" $ do
     -- @
+    -- Every other year on January, February, and March for 10 occurrences:
+    --
     -- DTSTART;TZID=America/New_York:19970310T090000
     -- RRULE:FREQ=YEARLY;INTERVAL=2;COUNT=10;BYMONTH=1,2,3
     --
@@ -766,6 +810,8 @@ spec = describe "Examples from the spec in section 3.8.5.3" $ do
       ]
   it "Every third year on the 1st, 100th, and 200th day for 10 occurrences" $ do
     -- @
+    -- Every third year on the 1st, 100th, and 200th day for 10 occurrences:
+    --
     -- DTSTART;TZID=America/New_York:19970101T090000
     -- RRULE:FREQ=YEARLY;INTERVAL=3;COUNT=10;BYYEARDAY=1,100,200
     --
@@ -807,6 +853,8 @@ spec = describe "Examples from the spec in section 3.8.5.3" $ do
       ]
   it "Every 20th Monday of the year, forever" $ do
     -- @
+    -- Every 20th Monday of the year, forever:
+    --
     -- DTSTART;TZID=America/New_York:19970519T090000
     -- RRULE:FREQ=YEARLY;BYDAY=20MO
     --
@@ -831,6 +879,8 @@ spec = describe "Examples from the spec in section 3.8.5.3" $ do
       ]
   it "Monday of week number 20 (where the default start of the week is Monday), forever" $ do
     -- @
+    -- Monday of week number 20 (where the default start of the week is Monday), forever:
+    --
     -- DTSTART;TZID=America/New_York:19970512T090000
     -- RRULE:FREQ=YEARLY;BYWEEKNO=20;BYDAY=MO
     --
@@ -856,6 +906,8 @@ spec = describe "Examples from the spec in section 3.8.5.3" $ do
       ]
   it "Every Thursday in March, forever" $ do
     -- @
+    -- Every Thursday in March, forever:
+    --
     -- DTSTART;TZID=America/New_York:19970313T090000
     -- RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=TH
     --
@@ -889,6 +941,8 @@ spec = describe "Examples from the spec in section 3.8.5.3" $ do
       ]
   it "Every Thursday, but only during June, July, and August, forever" $ do
     -- @
+    -- Every Thursday, but only during June, July, and August, forever:
+    --
     -- DTSTART;TZID=America/New_York:19970605T090000
     -- RRULE:FREQ=YEARLY;BYDAY=TH;BYMONTH=6,7,8
     --
@@ -955,6 +1009,8 @@ spec = describe "Examples from the spec in section 3.8.5.3" $ do
 
   it "Every Friday the 13th, forever" $ do
     -- @
+    -- Every Friday the 13th, forever:
+    --
     -- DTSTART;TZID=America/New_York:19970902T090000
     -- EXDATE;TZID=America/New_York:19970902T090000
     -- RRULE:FREQ=MONTHLY;BYDAY=FR;BYMONTHDAY=13
@@ -1020,6 +1076,8 @@ spec = describe "Examples from the spec in section 3.8.5.3" $ do
 
   it "The first Saturday that follows the first Sunday of the month, forever" $ do
     -- @
+    -- The first Saturday that follows the first Sunday of the month, forever:
+    --
     -- DTSTART;TZID=America/New_York:19970913T090000
     -- RRULE:FREQ=MONTHLY;BYDAY=SA;BYMONTHDAY=7,8,9,10,11,12,13
     --
@@ -1062,6 +1120,8 @@ spec = describe "Examples from the spec in section 3.8.5.3" $ do
       ]
   it "Every 4 years, the first Tuesday after a Monday in November, forever (U.S. Presidential Election day)" $ do
     -- @
+    -- Every 4 years, the first Tuesday after a Monday in November, forever (U.S. Presidential Election day):
+    --
     -- DTSTART;TZID=America/New_York:19961105T090000
     -- RRULE:FREQ=YEARLY;INTERVAL=4;BYMONTH=11;BYDAY=TU;
     --  BYMONTHDAY=2,3,4,5,6,7,8
@@ -1098,6 +1158,8 @@ spec = describe "Examples from the spec in section 3.8.5.3" $ do
       ]
   it "The third instance into the month of one of Tuesday, Wednesday, or Thursday, for the next 3 months" $ do
     -- @
+    -- The third instance into the month of one of Tuesday, Wednesday, or Thursday, for the next 3 months:
+    --
     -- DTSTART;TZID=America/New_York:19970904T090000
     -- RRULE:FREQ=MONTHLY;COUNT=3;BYDAY=TU,WE,TH;BYSETPOS=3
     --
@@ -1127,6 +1189,8 @@ spec = describe "Examples from the spec in section 3.8.5.3" $ do
       ]
   it "The second-to-last weekday of the month" $ do
     -- @
+    -- The second-to-last weekday of the month:
+    --
     -- DTSTART;TZID=America/New_York:19970929T090000
     -- RRULE:FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-2
     --
@@ -1204,6 +1268,8 @@ spec = describe "Examples from the spec in section 3.8.5.3" $ do
       ]
   it "Every 15 minutes for 6 occurrences" $ do
     -- @
+    -- Every 15 minutes for 6 occurrences:
+    --
     -- DTSTART;TZID=America/New_York:19970902T090000
     -- RRULE:FREQ=MINUTELY;INTERVAL=15;COUNT=6
     --
@@ -1230,6 +1296,8 @@ spec = describe "Examples from the spec in section 3.8.5.3" $ do
       ]
   it "Every hour and a half for 4 occurrences" $ do
     -- @
+    -- Every hour and a half for 4 occurrences:
+    --
     -- DTSTART;TZID=America/New_York:19970902T090000
     -- RRULE:FREQ=MINUTELY;INTERVAL=90;COUNT=4
     --
@@ -1254,6 +1322,8 @@ spec = describe "Examples from the spec in section 3.8.5.3" $ do
       ]
   it "Every 20 minutes from 9:00 AM to 4:40 PM every day" $ do
     -- @
+    -- Every 20 minutes from 9:00 AM to 4:40 PM every day:
+    --
     -- DTSTART;TZID=America/New_York:19970902T090000
     -- RRULE:FREQ=DAILY;BYHOUR=9,10,11,12,13,14,15,16;BYMINUTE=0,20,40
     -- or
@@ -1312,6 +1382,8 @@ spec = describe "Examples from the spec in section 3.8.5.3" $ do
     res2 `shouldBe` res1
   it "An example where the days generated makes a difference because of WKST" $ do
     -- @
+    -- An example where the days generated makes a difference because of WKST:
+    --
     -- DTSTART;TZID=America/New_York:19970805T090000
     -- RRULE:FREQ=WEEKLY;INTERVAL=2;COUNT=4;BYDAY=TU,SU;WKST=MO
     --
@@ -1338,6 +1410,8 @@ spec = describe "Examples from the spec in section 3.8.5.3" $ do
       ]
   it "changing only WKST from MO to SU, yields different results.." $ do
     -- @
+    -- changing only WKST from MO to SU, yields different results...
+    --
     -- DTSTART;TZID=America/New_York:19970805T090000
     -- RRULE:FREQ=WEEKLY;INTERVAL=2;COUNT=4;BYDAY=TU,SU;WKST=SU
     --
@@ -1371,6 +1445,8 @@ spec = describe "Examples from the spec in section 3.8.5.3" $ do
   -- @
   it "An example where an invalid date (i.e., February 30) is ignored" $ do
     -- @
+    -- An example where an invalid date (i.e., February 30) is ignored.
+    --
     -- DTSTART;TZID=America/New_York:20070115T090000
     -- RRULE:FREQ=MONTHLY;BYMONTHDAY=15,30;COUNT=5
     --

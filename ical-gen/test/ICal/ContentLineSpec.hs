@@ -64,7 +64,18 @@ spec = do
     -- Examples from the spec
     let examples :: [(ContentLine, Text)]
         examples =
-          [ -- https://datatracker.ietf.org/doc/html/rfc5545#section-3.1
+          [ -- [section 3.1.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1.1)
+            --
+            -- @
+            -- For example, in the following properties, a SEMICOLON is used to
+            -- separate property parameters from each other and a COMMA character is
+            -- used to separate property values in a value list.
+            --
+            --   ATTENDEE;RSVP=TRUE;ROLE=REQ-PARTICIPANT:mailto:
+            --    jsmith@example.com
+            --
+            --   RDATE;VALUE=DATE:19970304,19970504,19970704,19970904
+            -- @
             ( ContentLine
                 { contentLineName = "ATTENDEE",
                   contentLineValue =
@@ -89,6 +100,14 @@ spec = do
                 },
               "RDATE;VALUE=DATE:19970304,19970504,19970704,19970904"
             ),
+            -- [section 3.1.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1.3)
+            --
+            -- @
+            -- The following example specifies an "ATTACH" property that references
+            -- an attachment external to the iCalendar object with a URI reference:
+            --
+            --   ATTACH:http://example.com/public/quarterly-report.doc
+            -- @
             ( ContentLine
                 { contentLineName = "ATTACH",
                   contentLineValue =
@@ -99,6 +118,13 @@ spec = do
                 },
               "ATTACH:http://example.com/public/quarterly-report.doc"
             ),
+            -- @
+            -- The following example specifies an "ATTACH" property with inline
+            -- binary encoded content information:
+            --
+            --   ATTACH;FMTTYPE=text/plain;ENCODING=BASE64;VALUE=BINARY:VGhlIH
+            --    F1aWNrIGJyb3duIGZveCBqdW1wcyBvdmVyIHRoZSBsYXp5IGRvZy4
+            -- @
             ( ContentLine
                 { contentLineName = "ATTACH",
                   contentLineValue =
@@ -109,10 +135,10 @@ spec = do
                               ("ENCODING", ["BASE64"]),
                               ("VALUE", ["BINARY"])
                             ],
-                        contentLineValueRaw = "http://example.com/public/quarterly-report.doc"
+                        contentLineValueRaw = "VGhlIHF1aWNrIGJyb3duIGZveCBqdW1wcyBvdmVyIHRoZSBsYXp5IGRvZy4"
                       }
                 },
-              "ATTACH;FMTTYPE=text/plain;ENCODING=BASE64;VALUE=BINARY:http://example.com/public/quarterly-report.doc"
+              "ATTACH;FMTTYPE=text/plain;ENCODING=BASE64;VALUE=BINARY:VGhlIHF1aWNrIGJyb3duIGZveCBqdW1wcyBvdmVyIHRoZSBsYXp5IGRvZy4"
             ), -- https://datatracker.ietf.org/doc/html/rfc5545#section-3.1
             ( ContentLine
                 { contentLineName = "DESCRIPTION",

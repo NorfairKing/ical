@@ -2,6 +2,71 @@
 {-# LANGUAGE OverloadedStrings #-}
 {-# OPTIONS_GHC -Wno-duplicate-exports #-}
 
+-- | An implementation of iCalendar, as specified in RFC 5545 and extended by
+-- RFC 6868 and RFC 7986.
+--
+-- The comments quote these specifications verbatim, next to the code that
+-- implements what they quote.
+--
+-- [RFC 5545 section 2](https://datatracker.ietf.org/doc/html/rfc5545#section-2)
+--
+-- @
+-- The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT",
+-- "SHOULD", "SHOULD NOT", "RECOMMENDED", "MAY", and "OPTIONAL" in this
+-- document are to be interpreted as described in [RFC2119].
+--
+-- This memo makes use of both a descriptive prose and a more formal
+-- notation for defining the calendaring and scheduling format.
+--
+-- The notation used in this memo is the ABNF notation of [RFC5234].
+-- Readers intending on implementing the format defined in this memo
+-- should be familiar with this notation in order to properly interpret
+-- the specifications of this memo.
+--
+-- All numeric values used in this memo are given in decimal notation.
+--
+-- All names of properties, property parameters, enumerated property
+-- values, and property parameter values are case-insensitive.  However,
+-- all other property values are case-sensitive, unless otherwise
+-- stated.
+--
+--    Note: All indented editorial notes, such as this one, are intended
+--    to provide the reader with additional information.  The
+--    information is not essential to the building of an implementation
+--    conformant with this memo.  The information is provided to
+--    highlight a particular feature or characteristic of the memo.
+--
+-- The format for the iCalendar object is based on the syntax of the
+-- text/directory media type [RFC2425].  While the iCalendar object is
+-- not a profile of the text/directory media type [RFC2425], it does
+-- reuse a number of the elements from the [RFC2425] specification.
+-- @
+--
+-- [RFC 5545 section 3](https://datatracker.ietf.org/doc/html/rfc5545#section-3)
+--
+-- @
+-- The following sections define the details of a Calendaring and
+-- Scheduling Core Object Specification.  The Calendaring and Scheduling
+-- Core Object is a collection of calendaring and scheduling
+-- information.  Typically, this information will consist of an
+-- iCalendar stream with one or more iCalendar objects.  The body of the
+-- iCalendar object consists of a sequence of calendar properties and
+-- one or more calendar components.
+--
+-- Section 3.1 defines the content line format; Section 3.2 defines the
+-- property parameter format; Section 3.3 defines the data types for
+-- property values; Section 3.4 defines the iCalendar object format;
+-- Section 3.5 defines the iCalendar property format; Section 3.6
+-- defines the calendar component format; Section 3.7 defines calendar
+-- properties; and Section 3.8 defines calendar component properties.
+--
+-- This information is intended to be an integral part of the MIME
+-- content type registration.  In addition, this information can be used
+-- independent of such content registration.  In particular, this memo
+-- has direct applicability for use as a calendaring and scheduling
+-- exchange format in file-, memory-, or network-based transport
+-- mechanisms.
+-- @
 module ICal
   ( -- * Calendar
     ICalendar,
@@ -186,6 +251,13 @@ parseVCalendar contents = do
 --
 -- The "charset" Content-Type parameter MUST be used in MIME transports
 -- to specify the charset being used.
+-- @
+--
+-- [section 6](https://datatracker.ietf.org/doc/html/rfc5545#section-6)
+--
+-- @
+-- Applications MUST generate iCalendar streams in the UTF-8 charset and
+-- MUST accept an iCalendar stream in the UTF-8 or US-ASCII charset.
 -- @
 renderICalendarByteString :: ICalendar -> ByteString
 renderICalendarByteString = TE.encodeUtf8 . renderICalendar

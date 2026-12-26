@@ -82,6 +82,89 @@ import ICal.PropertyType
 
 type ComponentName = Text
 
+-- | A component with all of its properties, whether this library knows them
+-- or not.
+--
+-- [section 3.8.8.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.8.1)
+--
+-- @
+-- Property Name:  An IANA-registered property name
+--
+-- Value Type:  The default value type is TEXT.  The value type can be
+--    set to any value type.
+--
+-- Property Parameters:  Any parameter can be specified on this
+--    property.
+--
+-- Description:  This specification allows other properties registered
+--    with IANA to be specified in any calendar components.  Compliant
+--    applications are expected to be able to parse these other IANA-
+--    registered properties but can ignore them.
+--
+-- Format Definition:  This property is defined by the following
+--    notation:
+--
+--     iana-prop = iana-token *(";" icalparameter) ":" value CRLF
+--
+-- Example:  The following are examples of properties that might be
+--    registered to IANA:
+--
+--     DRESSCODE:CASUAL
+--
+--     NON-SMOKING;VALUE=BOOLEAN:TRUE
+-- @
+--
+-- [section 3.8.8.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.8.2)
+--
+-- @
+-- Property Name:  Any property name with a "X-" prefix
+--
+-- Purpose:  This class of property provides a framework for defining
+--    non-standard properties.
+--
+-- Value Type:  The default value type is TEXT.  The value type can be
+--    set to any value type.
+--
+-- Property Parameters:  IANA, non-standard, and language property
+--    parameters can be specified on this property.
+--
+-- Conformance:  This property can be specified in any calendar
+--    component.
+--
+-- Description:  The MIME Calendaring and Scheduling Content Type
+--    provides a "standard mechanism for doing non-standard things".
+--    This extension support is provided for implementers to "push the
+--    envelope" on the existing version of the memo.  Extension
+--    properties are specified by property and/or property parameter
+--    names that have the prefix text of "X-" (the two-character
+--    sequence: LATIN CAPITAL LETTER X character followed by the HYPHEN-
+--    MINUS character).  It is recommended that vendors concatenate onto
+--    this sentinel another short prefix text to identify the vendor.
+--    This will facilitate readability of the extensions and minimize
+--    possible collision of names between different vendors.  User
+--    agents that support this content type are expected to be able to
+--    parse the extension properties and property parameters but can
+--    ignore them.
+--
+--    At present, there is no registration authority for names of
+--    extension properties and property parameters.  The value type for
+--    this property is TEXT.  Optionally, the value type can be any of
+--    the other valid value types.
+--
+-- Format Definition:  This property is defined by the following
+--    notation:
+--
+--     x-prop = x-name *(";" icalparameter) ":" value CRLF
+--
+-- Example:  The following might be the ABC vendor's extension for an
+--    audio-clip form of subject property:
+--
+--     X-ABC-MMSUBJ;VALUE=URI;FMTTYPE=audio/basic:http://www.example.
+--      org/mysubj.au
+-- @
+--
+-- The specific components, like 'ICal.Component.Event.Event', only keep
+-- the properties they know, so they ignore these.
 data Component = Component
   { componentProperties :: !(Map ContentLineName (NonEmpty ContentLineValue)),
     componentSubcomponents :: !(Map ComponentName (NonEmpty Component))
@@ -459,6 +542,23 @@ listOfPropertiesB ::
   Map ContentLineName (NonEmpty ContentLineValue)
 listOfPropertiesB = M.unionsWith (<>) . map requiredPropertyB
 
+-- | [section 3.1.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1.2)
+--
+-- @
+-- Some properties defined in the iCalendar object can have multiple
+-- values.  The general rule for encoding multi-valued items is to
+-- simply create a new content line for each value, including the
+-- property name.  However, it should be noted that some properties
+-- support encoding multiple values in a single property by separating
+-- the values with a COMMA character.  Individual property definitions
+-- should be consulted for determining whether a specific property
+-- allows multiple values and in which of these two forms.  Multi-valued
+-- properties MUST NOT be used to specify multiple language variants of
+-- the same value.  Calendar applications SHOULD display all values.
+-- @
+--
+-- Nothing checks that multiple values are not language variants of the
+-- same value.
 listOfPropertiesP ::
   forall a.
   (IsProperty a) =>

@@ -139,6 +139,27 @@ mkSimpleContentLineValue value =
 emptyContentLineValue :: ContentLineValue
 emptyContentLineValue = mkSimpleContentLineValue ""
 
+-- | [section 3.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.5)
+--
+-- @
+-- A property is the definition of an individual attribute describing a
+-- calendar object or a calendar component.  A property takes the form
+-- defined by the "contentline" notation defined in Section 3.1.
+--
+-- The following is an example of a property:
+--
+--     DTSTART:19960415T133000Z
+--
+-- This memo imposes no ordering of properties within an iCalendar
+-- object.
+--
+-- Property names, parameter names, and enumerated parameter values are
+-- case-insensitive.  For example, the property name "DUE" is the same
+-- as "due" and "Due", DTSTART;TZID=America/New_York:19980714T120000 is
+-- the same as DtStart;TzID=America/New_York:19980714T120000.
+-- @
+--
+-- Components keep their properties by name, so their order is not kept.
 newtype ContentLineName = ContentLineName {unContentLineName :: CI Text}
   deriving stock (Show, Read, Eq, Ord, Generic)
 
@@ -179,9 +200,20 @@ instance IsString ParamName where
           Left err -> error $ errorBundlePretty err
           Right pn -> pn
 
--- https://datatracker.ietf.org/doc/html/rfc5545#section-3.2
--- "Property parameter values that are not in quoted-strings are case-
--- insensitive."
+-- | [section 3.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2)
+--
+-- @
+-- Property parameter values that contain the COLON, SEMICOLON, or COMMA
+-- character separators MUST be specified as quoted-string text values.
+-- Property parameter values MUST NOT contain the DQUOTE character.  The
+-- DQUOTE character is used as a delimiter for parameter values that
+-- contain restricted characters or URI text.  For example:
+-- [...]
+-- Property parameter values that are not in quoted-strings are case-
+-- insensitive.
+-- @
+--
+-- A DQUOTE in a value is written with the escape from RFC 6868.
 data ParamValue
   = UnquotedParam !(CI Text)
   | QuotedParam Text
@@ -219,6 +251,14 @@ ciToParamValue c =
 -- When parsing a content line, folded lines MUST first be unfolded
 -- according to the unfolding procedure described above.
 -- @
+--
+-- @
+--   ; When parsing a content line, folded lines MUST first
+--   ; be unfolded according to the unfolding procedure
+--   ; described above.  When generating a content line, lines
+--   ; longer than 75 octets SHOULD be folded according to
+--   ; the folding procedure described above.
+-- @
 parseContentLineFromUnfoldedLine :: UnfoldedLine -> Either String ContentLine
 parseContentLineFromUnfoldedLine (UnfoldedLine t) = left errorBundlePretty $ parse contentLineP "" t
 
@@ -228,18 +268,48 @@ renderContentLineToUnfoldedLine =
 
 type P = Parsec Void Text
 
+-- | [section 3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1)
+--
+-- @
+-- The content information associated with an iCalendar object is
+-- formatted using a syntax similar to that defined by [RFC2425].  That
+-- is, the content information consists of CRLF-separated content lines.
+--
+-- The following notation defines the lines of content in an iCalendar
+-- object:
+--
+--   contentline   = name *(";" param ) ":" value CRLF
+--   ; This ABNF is just a general definition for an initial parsing
+--   ; of the content line into its property name, parameter list,
+--   ; and value string
+-- @
 contentLineP :: P ContentLine
 contentLineP = do
   contentLineName <- contentLineNameP
   contentLineValue <- contentLineValueP
   pure ContentLine {..}
 
--- name          = iana-token / x-name
--- iana-token    = 1*(ALPHA / DIGIT / "-")
--- ; iCalendar identifier registered with IANA
+-- @
+--   name          = iana-token / x-name
+--
+--   iana-token    = 1*(ALPHA / DIGIT / "-")
+--   ; iCalendar identifier registered with IANA
+--
+--   x-name        = "X-" [vendorid "-"] 1*(ALPHA / DIGIT / "-")
+--   ; Reserved for experimental use.
+-- @
+--
+-- An x-name is also an iana-token, so one parser reads both.
 contentLineNameP :: P ContentLineName
 contentLineNameP = ContentLineName <$> tokenTextP
 
+-- | [section 3.1.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1.1)
+--
+-- @
+-- Some properties allow a list of parameters.  Each property parameter
+-- in a list of property parameters MUST be separated by a SEMICOLON
+-- character.
+-- @
 contentLineValueP :: P ContentLineValue
 contentLineValueP = do
   contentLineValueParams <- fmap M.fromList $
@@ -250,25 +320,50 @@ contentLineValueP = do
   contentLineValueRaw <- contentLineValueRawP
   pure ContentLineValue {..}
 
+-- @
+--   value         = *VALUE-CHAR
+-- [...]
+--   VALUE-CHAR    = WSP / %x21-7E / NON-US-ASCII
+--   ; Any textual character
+-- @
+--
+-- This takes the rest of the line without checking for VALUE-CHAR, so it
+-- also accepts the CONTROL characters that VALUE-CHAR leaves out.
 contentLineValueRawP :: P Text
 contentLineValueRawP = takeRest
 
--- iana-token    = 1*(ALPHA / DIGIT / "-")
 tokenTextP :: P (CI Text)
 tokenTextP = CI.mk . T.pack <$> some (letterChar <|> digitChar <|> char '-')
 
 validateNameChar :: Char -> Validation
 validateNameChar c = declare "The character is a name character" $ Char.isAlpha c || Char.isDigit c || c == '-'
 
+-- @
+--   vendorid      = 3*(ALPHA / DIGIT)
+--   ; Vendor identification
+-- @
 validateVendorIdChar :: Char -> Validation
 validateVendorIdChar c =
   declare "The character is a letter or a digit" $
     Char.isAlpha c || Char.isDigit c
 
--- param         = param-name "=" param-value *("," param-value)
--- ; Each property defines the specific ABNF for the parameters
--- ; allowed on the property.  Refer to specific properties for
--- ; precise parameter ABNF.
+-- @
+--   param         = param-name "=" param-value *("," param-value)
+--   ; Each property defines the specific ABNF for the parameters
+--   ; allowed on the property.  Refer to specific properties for
+--   ; precise parameter ABNF.
+-- @
+--
+-- [section 3.1.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1.1)
+--
+-- @
+-- Some properties and parameters allow a list of values.  Values in a
+-- list of values MUST be separated by a COMMA character.  There is no
+-- significance to the order of values in a list.  For those parameter
+-- values (such as those that specify URI values) that are specified in
+-- quoted-strings, the individual quoted-strings are separated by a
+-- COMMA character.
+-- @
 paramP :: P (ParamName, NonEmpty ParamValue)
 paramP = do
   name <- paramNameP
@@ -279,21 +374,29 @@ paramP = do
     paramValueP
   pure (name, firstValue :| restOfValues)
 
--- param-name    = iana-token / x-name
+-- @
+--   param-name    = iana-token / x-name
+-- @
 paramNameP :: P ParamName
 paramNameP = ParamName <$> tokenTextP
 
--- param-value   = paramtext / quoted-string
+-- @
+--   param-value   = paramtext / quoted-string
+-- @
 paramValueP :: P ParamValue
 paramValueP =
   try (QuotedParam <$> quotedStringP)
     <|> (UnquotedParam <$> paramTextP)
 
---  paramtext     = *SAFE-CHAR
+-- @
+--   paramtext     = *SAFE-CHAR
+-- @
 paramTextP :: P (CI Text)
 paramTextP = CI.mk . unescapeParamValue . T.pack <$> many safeCharP
 
--- quoted-string = DQUOTE *QSAFE-CHAR DQUOTE
+-- @
+--   quoted-string = DQUOTE *QSAFE-CHAR DQUOTE
+-- @
 quotedStringP :: P Text
 quotedStringP = do
   void $ char' '"'
@@ -301,8 +404,10 @@ quotedStringP = do
   void $ char' '"'
   pure t
 
--- QSAFE-CHAR    = WSP / %x21 / %x23-7E / NON-US-ASCII
--- ; Any character except CONTROL and DQUOTE
+-- @
+--   QSAFE-CHAR    = WSP / %x21 / %x23-7E / NON-US-ASCII
+--   ; Any character except CONTROL and DQUOTE
+-- @
 qSafeCharP :: P Char
 qSafeCharP = satisfy $ validationIsValid . validateQSafeChar
 
@@ -321,9 +426,17 @@ validateQSafeChar c = do
     _ | o >= 0x80 -> True -- NON-US-ASCII
     _ -> False
 
--- SAFE-CHAR     = WSP / %x21 / %x23-2B / %x2D-39 / %x3C-7E
---               / NON-US-ASCII
--- ; Any character except CONTROL, DQUOTE, ";", ":", ","
+-- @
+--   SAFE-CHAR     = WSP / %x21 / %x23-2B / %x2D-39 / %x3C-7E
+--                 / NON-US-ASCII
+--   ; Any character except CONTROL, DQUOTE, ";", ":", ","
+-- [...]
+--   NON-US-ASCII  = UTF8-2 / UTF8-3 / UTF8-4
+--   ; UTF8-2, UTF8-3, and UTF8-4 are defined in [RFC3629]
+--
+--   CONTROL       = %x00-08 / %x0A-1F / %x7F
+--   ; All the controls except HTAB
+-- @
 safeCharP :: P Char
 safeCharP = satisfy $ validationIsValid . validateSafeChar
 
@@ -462,6 +575,16 @@ unescapeParamValue = T.pack . go . T.unpack
       '^' : '\'' : rest -> '"' : go rest
       c : rest -> c : go rest
 
+-- | [section 3.1.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1.1)
+--
+-- @
+-- Property parameters with values containing a COLON character, a
+-- SEMICOLON character or a COMMA character MUST be placed in quoted
+-- text.
+-- @
+--
+-- Control characters are quoted too, although QSAFE-CHAR does not allow
+-- them either.
 haveToQuoteText :: Text -> Bool
 haveToQuoteText = T.any haveToQuoteChar
 

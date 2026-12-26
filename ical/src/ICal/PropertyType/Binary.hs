@@ -95,6 +95,23 @@ instance IsPropertyType Binary where
   propertyTypeP = binaryP
   propertyTypeB = binaryB
 
+-- | [section 3.1.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1.3)
+--
+-- @
+-- Binary content information in an iCalendar object SHOULD be
+-- referenced using a URI within a property value.  That is, the binary
+-- content information SHOULD be placed in an external MIME entity that
+-- can be referenced by a URI from within the iCalendar object.  In
+-- applications where this is not feasible, binary content information
+-- can be included within an iCalendar object, but only after first
+-- encoding it into text using the "BASE64" encoding method defined in
+-- [RFC4648].  Inline binary content SHOULD only be used in applications
+-- whose special circumstances demand that an iCalendar object be
+-- expressed as a single entity.  A property containing inline binary
+-- content information MUST specify the "ENCODING" property parameter.
+-- Binary content information placed external to the iCalendar object
+-- MUST be referenced by a uniform resource identifier (URI).
+-- @
 binaryP ::
   ContentLineValue ->
   Conform PropertyTypeParseError PropertyTypeFixableError Void Binary

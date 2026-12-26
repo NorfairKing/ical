@@ -351,6 +351,12 @@ instance IsPropertyType Text where
   propertyTypeP = pure . unEscapeText . contentLineValueRaw
   propertyTypeB = mkSimpleContentLineValue . escapeText
 
+-- | [section 3.1.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1.1)
+--
+-- @
+-- Some properties and parameters allow a list of values.  Values in a
+-- list of values MUST be separated by a COMMA character.
+-- @
 propertyTypeListP ::
   (IsPropertyType propertyType) =>
   ContentLineValue ->

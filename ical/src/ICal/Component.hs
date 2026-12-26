@@ -41,6 +41,26 @@ import ICal.ContentLine
 import ICal.Parameter
 import ICal.Property
 
+-- | [section 3.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.4)
+--
+-- @
+-- The Calendaring and Scheduling Core Object is a collection of
+-- calendaring and scheduling information.  Typically, this information
+-- will consist of an iCalendar stream with a single iCalendar object.
+-- However, multiple iCalendar objects can be sequentially grouped
+-- together in an iCalendar stream.  The first line and last line of the
+-- iCalendar object MUST contain a pair of iCalendar object delimiter
+-- strings.  The syntax for an iCalendar stream is as follows:
+--
+--     icalstream = 1*icalobject
+--
+--     icalobject = "BEGIN" ":" "VCALENDAR" CRLF
+--                  icalbody
+--                  "END" ":" "VCALENDAR" CRLF
+-- @
+--
+-- A stream without any calendars is accepted, although the grammar asks
+-- for at least one.
 parseICalendarFromContentLines ::
   [ContentLine] ->
   Conform
