@@ -18,8 +18,12 @@ import Test.Syd.Validity
 
 spec :: Spec
 spec = do
-  describe "UnfoldedLine" $
+  describe "UnfoldedLine" $ do
     genValidSpec @UnfoldedLine
+    it "is invalid with a line feed in it" $
+      shouldBeInvalid (UnfoldedLine "a\nb")
+    it "is invalid with a carriage return in it" $
+      shouldBeInvalid (UnfoldedLine "a\rb")
   describe "parseUnfoldedLines" $ do
     it "parses empty text as no lines" $
       shouldConformStrict (parseUnfoldedLines "") `shouldReturn` []

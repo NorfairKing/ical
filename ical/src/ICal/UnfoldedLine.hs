@@ -74,7 +74,13 @@ newtype UnfoldedLine = UnfoldedLine {unUnfoldedLine :: Text}
   deriving stock (Eq, Generic)
   deriving newtype (Show, Read, IsString)
 
-instance Validity UnfoldedLine -- TODO: requirement that it's a single line?
+instance Validity UnfoldedLine where
+  validate ul@(UnfoldedLine t) =
+    mconcat
+      [ genericValidate ul,
+        declare "contains no line break, because it is one line" $
+          T.all (\c -> c /= '\r' && c /= '\n') t
+      ]
 
 data UnfoldingError = NoCRLFAtEndError
   deriving (Show, Eq)
