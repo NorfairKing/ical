@@ -77,11 +77,11 @@ data Report = Report
   { reportRfcs :: !(Map RfcName Rfc),
     reportSpecErrors :: ![SpecError],
     reportUnquotedSectionErrors :: ![String],
-    reportQuoteErrors :: ![(FilePath, QuoteError)],
-    reportLinkProblems :: ![(FilePath, Link, LinkProblem)],
-    reportIncorrect :: ![(FilePath, Quote, Maybe Mismatch)],
+    reportQuoteErrors :: ![(SomeBase File, QuoteError)],
+    reportLinkProblems :: ![(SomeBase File, Link, LinkProblem)],
+    reportIncorrect :: ![(SomeBase File, Quote, Maybe Mismatch)],
     -- | Quotes that do not say correctly where they come from
-    reportMisattributed :: ![(FilePath, Quote, Attribution)],
+    reportMisattributed :: ![(SomeBase File, Quote, Attribution)],
     reportUncovered :: ![Uncovered],
     -- | Sections that will be quoted once their code exists, with how many of
     -- their lines are not quoted yet
@@ -132,7 +132,7 @@ produceReport Settings {..} = do
   cwd <- getCurrentDir
   fileResults <- forM sourceFiles $ \file -> do
     contents <- readTextFile file
-    let shownPath = maybe (fromAbsFile file) fromRelFile (stripProperPrefix cwd file)
+    let shownPath = maybe (Abs file) Rel (stripProperPrefix cwd file)
     let (quoteErrors, quotes) = fileQuotes contents
     let linkProblemsHere =
           [ (shownPath, link, problem)
@@ -265,7 +265,7 @@ renderSummary Report {..} =
           line [fore blue "Spec words:        ", chunk (tshow totalWords)]
         ]
 
-renderLinkProblem :: FilePath -> Link -> LinkProblem -> [Chunk]
+renderLinkProblem :: SomeBase File -> Link -> LinkProblem -> [Chunk]
 renderLinkProblem file link problem =
   let url = fore yellow (chunk (linkUrl link))
    in line $
@@ -276,7 +276,7 @@ renderLinkProblem file link problem =
           UnknownErratum -> [fore red "link to an erratum that is not among the spec texts: ", url]
           LinkTextDisagrees -> [fore red "link text ", fore yellow (chunk (maybe "" (\t -> T.concat ["[", t, "]"]) (linkText link))), fore red " does not name what ", url, fore red " points at"]
 
-renderMisattributed :: FilePath -> Quote -> Attribution -> [Chunk]
+renderMisattributed :: SomeBase File -> Quote -> Attribution -> [Chunk]
 renderMisattributed file quote = \case
   Attributed -> []
   Unattributed places ->
@@ -310,7 +310,7 @@ intercalateChunks sep = \case
 uncurry3 :: (a -> b -> c -> d) -> (a, b, c) -> d
 uncurry3 f (a, b, c) = f a b c
 
-renderIncorrect :: Report -> (FilePath, Quote, Maybe Mismatch) -> [Chunk]
+renderIncorrect :: Report -> (SomeBase File, Quote, Maybe Mismatch) -> [Chunk]
 renderIncorrect report (file, quote, mMismatch) = case mMismatch of
   Nothing -> line [location file (quoteLine quote), fore red "quote does not resemble any spec text"]
   Just mismatch ->
@@ -373,7 +373,6 @@ renderPostponed (UnquotedSection {..}, lineCount) =
 renderUncovered :: Report -> Uncovered -> [Chunk]
 renderUncovered Report {..} Uncovered {..} =
   let rfcLineTexts = maybe V.empty rfcLines (M.lookup uncoveredRfc reportRfcs)
-      fileName = T.unpack (T.append (unRfcName uncoveredRfc) ".txt")
    in concat
         [ line
             [ fore red "Not quoted: ",
@@ -385,7 +384,7 @@ renderUncovered Report {..} Uncovered {..} =
               " lines)"
             ],
           concatMap
-            (\l -> line [location fileName l, chunk (fromMaybe "" (rfcLineTexts V.!? (l - 1)))])
+            (\l -> line [rfcLocation uncoveredRfc l, chunk (fromMaybe "" (rfcLineTexts V.!? (l - 1)))])
             (NE.toList uncoveredLines),
           line []
         ]
@@ -423,8 +422,11 @@ renderSpecError = \case
 renderErratumId :: ErratumId -> Text
 renderErratumId (ErratumId n) = T.pack (unwords ["erratum", show n])
 
-location :: FilePath -> Int -> Chunk
-location file l = fore cyan (chunk (T.pack (concat [file, ":", show l, ": "])))
+location :: SomeBase File -> Int -> Chunk
+location file l = fore cyan (chunk (T.pack (concat [fromSomeFile file, ":", show l, ": "])))
+
+rfcLocation :: RfcName -> Int -> Chunk
+rfcLocation rfc l = fore cyan (chunk (T.pack (concat [T.unpack (unRfcName rfc), ".txt:", show l, ": "])))
 
 line :: [Chunk] -> [Chunk]
 line cs = cs ++ ["\n"]
