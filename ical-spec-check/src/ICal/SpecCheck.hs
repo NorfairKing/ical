@@ -85,9 +85,6 @@ data Report = Report
     -- | Quotes that do not say correctly where they come from
     reportMisattributed :: ![(SomeBase File, Quote, Attribution)],
     reportUncovered :: ![Uncovered],
-    -- | Sections that will be quoted once their code exists, with how many of
-    -- their lines are not quoted yet
-    reportPostponed :: ![(UnquotedSection, Int)],
     reportQuoteCount :: !Int
   }
 
@@ -116,7 +113,7 @@ produceReport Settings {..} = do
   -- such errata are not applied, and need not be understood.
   let isForUnquotedSection e =
         any
-          (\u -> unquotedSectionKind u == UnquotedKindNeedsNoQuote && unquotedSectionRfc u == erratumRfc e && sectionWithin (unquotedSectionId u) (erratumSection e))
+          (\u -> unquotedSectionRfc u == erratumRfc e && sectionWithin (unquotedSectionId u) (erratumSection e))
           unquoted
   let appliedErrata = filter (not . isForUnquotedSection) errata
   let errataByRfc = M.fromListWith (++) (map (\e -> (erratumRfc e, [e])) appliedErrata)
@@ -167,22 +164,12 @@ produceReport Settings {..} = do
         length quotes
       )
   let coverage = M.unionsWith (<>) [c | (_, _, _, _, c, _) <- fileResults]
-  let needsNoQuote = filter ((== UnquotedKindNeedsNoQuote) . unquotedSectionKind) unquoted
-  let postponed = filter ((== UnquotedKindPostponed) . unquotedSectionKind) unquoted
-  let allUncovered = concatMap (\rfc -> uncoveredText needsNoQuote (M.findWithDefault mempty (rfcName rfc) coverage) rfc) (M.elems rfcs)
-  let isPostponedIn u p = unquotedSectionRfc p == uncoveredRfc u && sectionWithin (unquotedSectionId p) (uncoveredSection u)
-  let uncovered = filter (\u -> not (any (isPostponedIn u) postponed)) allUncovered
-  let postponedWithLines = map (\p -> (p, sum [NE.length (uncoveredLines u) | u <- allUncovered, isPostponedIn u p])) postponed
-  let quotedPostponed =
-        [ unwords ["Section", T.unpack (unRfcName (unquotedSectionRfc p)), T.unpack (unSectionId (unquotedSectionId p)), "is quoted completely now, so it is no longer postponed: remove its \"later\" line"]
-        | (p, 0) <- postponedWithLines
-        ]
+  let uncovered = concatMap (\rfc -> uncoveredText unquoted (M.findWithDefault mempty (rfcName rfc) coverage) rfc) (M.elems rfcs)
   pure
     Report
       { reportRfcs = rfcs,
         reportSpecErrors = erratumParseErrors ++ concat rfcHaystackErrorss ++ erratumHaystackErrors,
-        reportUnquotedSectionErrors = unquotedParseErrors ++ unknownUnquoted ++ quotedPostponed,
-        reportPostponed = postponedWithLines,
+        reportUnquotedSectionErrors = unquotedParseErrors ++ unknownUnquoted,
         reportQuoteErrors = concat [e | (e, _, _, _, _, _) <- fileResults],
         reportLinkProblems = concat [u | (_, u, _, _, _, _) <- fileResults],
         reportIncorrect = concat [i | (_, _, i, _, _, _) <- fileResults],
@@ -242,7 +229,6 @@ renderReport report@Report {..} =
       concatMap (renderIncorrect report) reportIncorrect,
       concatMap (uncurry3 renderMisattributed) reportMisattributed,
       concatMap (renderUncovered report) reportUncovered,
-      concatMap renderPostponed reportPostponed,
       line [],
       renderSummary report
     ]
@@ -263,7 +249,6 @@ renderSummary Report {..} =
           line [fore blue "Spec errors:       ", countChunk (length reportSpecErrors + length reportUnquotedSectionErrors)],
           line [fore blue "Unquoted sections: ", countChunk (length reportUncovered)],
           line [fore blue "Unquoted lines:    ", countChunk (sum (map snd uncoveredBySection))],
-          line [fore blue "Postponed:         ", fore yellow (chunk (tshow (length reportPostponed))), " sections, ", fore yellow (chunk (tshow (sum (map snd reportPostponed)))), " lines"],
           line [fore blue "Spec words:        ", chunk (tshow totalWords)]
         ]
 
@@ -358,19 +343,6 @@ wrap width =
                 then reverse current : go len [t] ts
                 else go (used + len) (t : current) ts
    in go 0 []
-
-renderPostponed :: (UnquotedSection, Int) -> [Chunk]
-renderPostponed (UnquotedSection {..}, lineCount) =
-  line
-    [ fore yellow "Postponed: ",
-      chunk (unRfcName unquotedSectionRfc),
-      " section ",
-      fore yellow (chunk (unSectionId unquotedSectionId)),
-      " (",
-      chunk (tshow lineCount),
-      " lines): ",
-      chunk unquotedSectionReason
-    ]
 
 renderUncovered :: Report -> Uncovered -> [Chunk]
 renderUncovered Report {..} Uncovered {..} =

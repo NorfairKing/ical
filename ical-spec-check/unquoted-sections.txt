@@ -2,11 +2,6 @@
 #
 #   <rfc> <section>: <reason>
 #
-# Prefix a line with "later" for a section about something that is not
-# implemented yet.
-# The checker lists those sections on every run, and asks to remove the line
-# once the section is quoted completely.
-#
 # A section includes its subsections.
 # The checker skips the front matter, "Status of This Memo", the copyright
 # notice, the table of contents and the authors' addresses by itself.

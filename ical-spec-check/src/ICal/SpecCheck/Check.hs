@@ -181,16 +181,8 @@ closestMismatch haystacks quote =
 data UnquotedSection = UnquotedSection
   { unquotedSectionRfc :: !RfcName,
     unquotedSectionId :: !SectionId,
-    unquotedSectionKind :: !UnquotedKind,
     unquotedSectionReason :: !Text
   }
-  deriving (Show, Eq)
-
-data UnquotedKind
-  = -- | There is no code to put a quote of the section next to
-    UnquotedKindNeedsNoQuote
-  | -- | The code that the section is about does not exist yet
-    UnquotedKindPostponed
   deriving (Show, Eq)
 
 -- | A line of the unquoted sections file that is not of its form.
@@ -217,15 +209,13 @@ renderUnquotedSectionsError UnquotedSectionsError {..} =
       show @Text unquotedSectionsErrorLine
     ]
 
--- | Lines of the form @<rfc> <section>: <reason>@, or
--- @later <rfc> <section>: <reason>@ for a section that is postponed.
+-- | Lines of the form @<rfc> <section>: <reason>@.
 -- Empty lines and lines that start with @#@ are ignored.
 parseUnquotedSections :: Text -> Either UnquotedSectionsError [UnquotedSection]
 parseUnquotedSections contents =
   let parseLine :: (Int, Text) -> Either UnquotedSectionsError (Maybe UnquotedSection)
       parseLine (lineNumber, line) =
-        let stripped = T.strip line
-            (kind, content) = maybe (UnquotedKindNeedsNoQuote, stripped) (\rest -> (UnquotedKindPostponed, T.strip rest)) (T.stripPrefix "later " stripped)
+        let content = T.strip line
             (rfcAndSection, afterColon) = T.breakOn ":" content
             (rfc, section) = T.breakOn " " rfcAndSection
             reason = T.strip (T.drop 1 afterColon)
@@ -246,7 +236,6 @@ parseUnquotedSections contents =
                         UnquotedSection
                           { unquotedSectionRfc = RfcName rfc,
                             unquotedSectionId = SectionId (T.strip section),
-                            unquotedSectionKind = kind,
                             unquotedSectionReason = reason
                           }
                     )
