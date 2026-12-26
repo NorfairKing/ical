@@ -1606,3 +1606,80 @@ spec = do
     propertyExampleSpec
       "SOURCE;VALUE=URI:https://example.com/holidays.ics"
       (Source "https://example.com/holidays.ics")
+
+  describe "Conference" $ do
+    genValidSpec @Conference
+    propertySpec @Conference
+
+    -- [RFC 7986 section 5.11](https://datatracker.ietf.org/doc/html/rfc7986#section-5.11)
+    --
+    -- @
+    -- Example:  The following are examples of this property:
+    --
+    -- CONFERENCE;VALUE=URI;FEATURE=PHONE,MODERATOR;
+    --  LABEL=Moderator dial-in:tel:+1-412-555-0123,,,654321
+    -- CONFERENCE;VALUE=URI;FEATURE=PHONE;
+    --  LABEL=Attendee dial-in:tel:+1-412-555-0123,,,555123
+    -- CONFERENCE;VALUE=URI;FEATURE=PHONE;
+    --  LABEL=Attendee dial-in:tel:+1-888-555-0456,,,555123
+    -- CONFERENCE;VALUE=URI;FEATURE=CHAT;
+    --  LABEL=Chat room:xmpp:chat-123@conference.example.com
+    -- CONFERENCE;VALUE=URI;FEATURE=AUDIO,VIDEO;
+    --  LABEL=Attendee dial-in:https://chat.example.com/audio?id=123456
+    -- @
+    propertyExampleSpec
+      "CONFERENCE;VALUE=URI;FEATURE=PHONE,MODERATOR;LABEL=Moderator dial-in:tel:+1-412-555-0123,,,654321"
+      ( (makeConference "tel:+1-412-555-0123,,,654321")
+          { conferenceFeatures = [FeaturePhone, FeatureModerator],
+            conferenceLabel = Just "Moderator dial-in"
+          }
+      )
+    propertyExampleSpec
+      "CONFERENCE;VALUE=URI;FEATURE=PHONE;LABEL=Attendee dial-in:tel:+1-412-555-0123,,,555123"
+      ( (makeConference "tel:+1-412-555-0123,,,555123")
+          { conferenceFeatures = [FeaturePhone],
+            conferenceLabel = Just "Attendee dial-in"
+          }
+      )
+    propertyExampleSpec
+      "CONFERENCE;VALUE=URI;FEATURE=PHONE;LABEL=Attendee dial-in:tel:+1-888-555-0456,,,555123"
+      ( (makeConference "tel:+1-888-555-0456,,,555123")
+          { conferenceFeatures = [FeaturePhone],
+            conferenceLabel = Just "Attendee dial-in"
+          }
+      )
+    propertyExampleSpec
+      "CONFERENCE;VALUE=URI;FEATURE=CHAT;LABEL=Chat room:xmpp:chat-123@conference.example.com"
+      ( (makeConference "xmpp:chat-123@conference.example.com")
+          { conferenceFeatures = [FeatureChat],
+            conferenceLabel = Just "Chat room"
+          }
+      )
+    propertyExampleSpec
+      "CONFERENCE;VALUE=URI;FEATURE=AUDIO,VIDEO;LABEL=Attendee dial-in:https://chat.example.com/audio?id=123456"
+      ( (makeConference "https://chat.example.com/audio?id=123456")
+          { conferenceFeatures = [FeatureAudio, FeatureVideo],
+            conferenceLabel = Just "Attendee dial-in"
+          }
+      )
+
+    -- [RFC 7986 section 6.3](https://datatracker.ietf.org/doc/html/rfc7986#section-6.3)
+    --
+    -- @
+    -- CONFERENCE;VALUE=URI;FEATURE=AUDIO:rtsp://audio.example.com/
+    --  event
+    -- CONFERENCE;VALUE=URI;FEATURE=AUDIO,VIDEO:https://video-chat.exam
+    --  ple.com/;group-id=1234
+    -- @
+    propertyExampleSpec
+      "CONFERENCE;VALUE=URI;FEATURE=AUDIO:rtsp://audio.example.com/event"
+      ( (makeConference "rtsp://audio.example.com/event")
+          { conferenceFeatures = [FeatureAudio]
+          }
+      )
+    propertyExampleSpec
+      "CONFERENCE;VALUE=URI;FEATURE=AUDIO,VIDEO:https://video-chat.example.com/;group-id=1234"
+      ( (makeConference "https://video-chat.example.com/;group-id=1234")
+          { conferenceFeatures = [FeatureAudio, FeatureVideo]
+          }
+      )

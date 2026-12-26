@@ -146,6 +146,7 @@ instance GenValid Event where
     eventRelatedTos <- genValid
     eventResources <- genValid
     eventRecurrenceDateTimes <- genValid
+    eventConferences <- genValid
     eventImages <- genValid
     eventAlarms <- genValid
     pure Event {..}
@@ -190,6 +191,7 @@ instance GenValid Todo where
     todoRelatedTos <- genValid
     todoResources <- genValid
     todoRecurrenceDateTimes <- genValid
+    todoConferences <- genValid
     todoImages <- genValid
     todoAlarms <- genValid
 

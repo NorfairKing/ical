@@ -18,6 +18,9 @@
   `VCALENDAR`, as `calendarRefreshInterval` and `calendarSource`. A
   `REFRESH-INTERVAL` that is not positive is invalid.
 
+* The `CONFERENCE` property of RFC 7986 is supported on `VEVENT` and `VTODO`, as
+  `eventConferences` and `todoConferences`.
+
 * Every constructor and record field is named after its type, so a name says
   which type it belongs to. For example, `TypeDate` is now `ValueDataTypeDate`,
   `Daily` is `FrequencyDaily`, `January` is `MonthJanuary`, `QuotedParam` is

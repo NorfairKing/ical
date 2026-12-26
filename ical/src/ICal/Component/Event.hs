@@ -330,8 +330,10 @@ data Event = Event
     --              )
     -- @
     --
-    -- COLOR and CONFERENCE are not implemented yet.
+    -- COLOR is not implemented yet.
 
+    -- | This property is one of the new properties specified in RFC 7986.
+    eventConferences :: ![Conference],
     -- | This property is one of the new properties specified in RFC 7986.
     eventImages :: ![Image],
     -- [section 3.6.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.1)
@@ -405,6 +407,7 @@ vEventP Component {..} = do
   eventRelatedTos <- setOfPropertiesP componentProperties
   eventResources <- setOfPropertiesP componentProperties
   eventRecurrenceDateTimes <- setOfPropertiesP componentProperties
+  eventConferences <- listOfPropertiesP componentProperties
   eventImages <- listOfPropertiesP componentProperties
   eventAlarms <- subComponentsP componentSubcomponents
   pure Event {..}
@@ -448,6 +451,7 @@ vEventB Event {..} =
             setOfPropertiesB eventRelatedTos,
             setOfPropertiesB eventResources,
             setOfPropertiesB eventRecurrenceDateTimes,
+            listOfPropertiesB eventConferences,
             listOfPropertiesB eventImages
           ],
       componentSubcomponents =
@@ -487,6 +491,7 @@ makeEvent uid dateTimeStamp =
       eventRelatedTos = S.empty,
       eventResources = S.empty,
       eventRecurrenceDateTimes = S.empty,
+      eventConferences = [],
       eventImages = [],
       eventAlarms = []
     }

@@ -86,6 +86,10 @@ instance GenValid Name
 
 instance GenValid RefreshInterval
 
+instance GenValid Conference where
+  genValid = genValidStructurallyWithoutExtraChecking
+  shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
+
 instance GenValid Source where
   genValid = genValidStructurallyWithoutExtraChecking
   shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
