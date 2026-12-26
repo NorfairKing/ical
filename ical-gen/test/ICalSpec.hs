@@ -3,6 +3,7 @@
 
 module ICalSpec (spec) where
 
+import Conformance
 import Conformance.TestUtils
 import Control.Exception
 import Control.Monad
@@ -386,6 +387,23 @@ spec = do
           Right ical -> expectationFailure $ unlines ["Should have failed but succeeded in parsing this ical:", ppShow ical]
         errorFile <- replaceExtension ".error" relCalFile
         pure $ pureGoldenStringFile (fromRelFile errorFile) err
+
+  describe "parseVCalendar" $ do
+    let calendarText =
+          T.concat
+            [ "BEGIN:VCALENDAR\r\n",
+              "PRODID:Example\r\n",
+              "VERSION:2.0\r\n",
+              "END:VCALENDAR\r\n"
+            ]
+    it "refuses content lines after the calendar when parsing strictly" $
+      case runConformStrict $ parseVCalendar (T.concat [calendarText, calendarText]) of
+        Left _ -> pure ()
+        Right calendar -> expectationFailure $ ppShow calendar
+    it "omits content lines after the calendar when parsing leniently" $ do
+      calendar <- shouldConformLenient $ parseVCalendar (T.concat [calendarText, calendarText])
+      expected <- shouldConformStrict $ parseVCalendar calendarText
+      calendar `shouldBe` expected
 
   describe "renderVCalendar" $
     it "roundtrips with parseVCalendar" $

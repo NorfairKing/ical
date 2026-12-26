@@ -242,9 +242,10 @@ parseGeneralComponent ::
     CalendarParseFixableError
     CalendarParseWarning
     (ComponentName, Component)
-parseGeneralComponent =
-  -- TODO check that there were no other lines after this.
-  fmap fst . parseGeneralComponentHelper
+parseGeneralComponent cls = do
+  (component, rest) <- parseGeneralComponentHelper cls
+  mapM_ (emitFixableError . TrailingContentLinesOmitted) (NE.nonEmpty rest)
+  pure component
 
 parseGeneralComponentHelper ::
   [ContentLine] ->
@@ -410,6 +411,8 @@ data CalendarParseFixableError
     AlarmRepeatWithoutDurationOmitted !Repeat
   | -- | A DURATION in an alarm without the REPEAT it needs, which is omitted
     AlarmDurationWithoutRepeatOmitted !Duration
+  | -- | Content lines after the end of the component, which are omitted
+    TrailingContentLinesOmitted !(NonEmpty ContentLine)
   deriving (Show, Eq, Ord)
 
 instance Exception CalendarParseFixableError where
@@ -428,6 +431,8 @@ instance Exception CalendarParseFixableError where
       unwords ["An alarm had a REPEAT without a DURATION, so the REPEAT was omitted:", show @Repeat r]
     AlarmDurationWithoutRepeatOmitted d ->
       unwords ["An alarm had a DURATION without a REPEAT, so the DURATION was omitted:", show @Duration d]
+    TrailingContentLinesOmitted cls ->
+      unwords ["There were content lines after the end of the component, so they were omitted:", show @(NonEmpty ContentLine) cls]
 
 data CalendarParseWarning
   = WarnMultipleRecurrenceRules !(Set RecurrenceRule)
