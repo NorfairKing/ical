@@ -19,6 +19,7 @@ let
   sabre-vobject-echo = callPackage ../ical-interop-test/interop-packages/php/sabre-vobject { };
   icalnet-echo = callPackage ../ical-interop-test/interop-packages/dotnet/ical.net { };
   python-vobject-echo = callPackage ../ical-interop-test/interop-packages/python/vobject { };
+  biweekly-echo = callPackage ../ical-interop-test/interop-packages/java/biweekly { };
   icalPackages =
     let
       icalPkg = name:
@@ -63,6 +64,7 @@ let
             sabre-vobject-echo
             icalnet-echo
             python-vobject-echo
+            biweekly-echo
           ];
         in
         overrideCabal (icalPkg "ical-interop-test") (old: {

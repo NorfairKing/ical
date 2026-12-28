@@ -16,6 +16,7 @@ library
   exposed-modules:
       ICal.Interop
       ICal.Interop.Avoid
+      ICal.Interop.Biweekly
       ICal.Interop.Bytes
       ICal.Interop.Dropped
       ICal.Interop.Everywhere
@@ -60,6 +61,7 @@ test-suite ical-interop-test
   type: exitcode-stdio-1.0
   main-is: Spec.hs
   other-modules:
+      BiweeklyInteropSpec
       GoIcalInteropSpec
       GolangIcalInteropSpec
       ICal.Interop.AvoidSpec

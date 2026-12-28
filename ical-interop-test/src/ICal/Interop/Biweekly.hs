@@ -1,0 +1,271 @@
+{-# LANGUAGE LambdaCase #-}
+{-# LANGUAGE OverloadedStrings #-}
+{-# LANGUAGE QuasiQuotes #-}
+
+-- | The Java library biweekly.
+module ICal.Interop.Biweekly
+  ( biweeklyImplementation,
+  )
+where
+
+import qualified Data.CaseInsensitive as CI
+import qualified Data.Char as Char
+import Data.Either (isRight)
+import Data.List.NonEmpty (NonEmpty (..))
+import Data.Maybe (fromMaybe)
+import qualified Data.Set as S
+import qualified Data.Text as T
+import qualified Data.Time as Time
+import ICal
+import ICal.Interop (Implementation (..))
+import ICal.Interop.Avoid
+import ICal.Interop.Everywhere
+import ICal.Interop.Exclusion
+import Path
+
+biweeklyImplementation :: Implementation
+biweeklyImplementation =
+  Implementation
+    { implementationEchoProgram = [relfile|biweekly-echo|],
+      implementationExclusions = biweeklyExclusions,
+      implementationRepairOutput = id
+    }
+
+biweeklyExclusions :: [Exclusion]
+biweeklyExclusions =
+  [ -- biweekly decodes the RFC 6868 escapes ^n, ^' and ^^ in parameter values
+    -- when it parses, but does not encode them when it renders by default, so
+    -- it refuses to render a parameter value with a newline or a double quote,
+    -- and renders a caret as itself, which can start an escape.
+    exclusion
+      "characters that RFC 6868 escapes"
+      ( inEvent ["X-A;X-P=a^^nb:c"]
+          :| [ inEvent ["ATTENDEE;CN=a^'b:mailto:a@example.com"],
+               inEvent ["ATTENDEE;CN=a^nb:mailto:a@example.com"],
+               inEvent ["ATTACH;FMTTYPE=a/b^^n:https://example.com/a"]
+             ]
+      )
+      ( everywhere withoutCaretEscapedCharacters
+          . everywhere (\(RegName name) -> RegName (CI.map (T.map withoutCaretEscape) name))
+      ),
+    -- biweekly converts a date-time whose TZID is empty, or names no VTIMEZONE
+    -- case-sensitively, to UTC as if it were in the time zone of the machine
+    -- it runs on, and keeps the TZID.
+    -- RFC 5545 makes parameter values case-insensitive.
+    exclusion
+      "time zone identifiers that are empty or differ in case"
+      ( withTimeZone
+          [ "TZID:",
+            "BEGIN:STANDARD",
+            "DTSTART:19671029T020000",
+            "TZOFFSETFROM:-0400",
+            "TZOFFSETTO:-0500",
+            "END:STANDARD"
+          ]
+          ["DTSTART;TZID=:20200101T120000"]
+          :| [ withTimeZone
+                 [ "BEGIN:STANDARD",
+                   "DTSTART:19671029T020000",
+                   "TZOFFSETFROM:-0400",
+                   "TZOFFSETTO:-0500",
+                   "END:STANDARD"
+                 ]
+                 ["DTSTART;TZID=TEST:20200101T120000"]
+             ]
+      )
+      ( withExactTimeZoneIdentifierParams
+          . withPlainTimeZoneIdentifiers (\identifier -> not (T.null identifier || T.any isCaretEscaped identifier))
+      ),
+    -- biweekly renders GEO numbers with at most six decimals, and groups the
+    -- digits of numbers from 1000 on with commas.
+    exclusion
+      "GEO numbers with more than six decimals or from 1000 on"
+      ( inEvent ["GEO:1.12345678;2.0"]
+          :| [ inEvent ["GEO:1;1000.5"]
+             ]
+      )
+      (everywhere (\(GeographicPosition latitude longitude) -> GeographicPosition (geographicNumber latitude) (geographicNumber longitude))),
+    -- biweekly renders a REQUEST-STATUS without exception data with an empty
+    -- one.
+    exclusion
+      "a REQUEST-STATUS without exception data"
+      (inEvent ["REQUEST-STATUS:2.0;Success"] :| [])
+      (everywhere (\requestStatus -> requestStatus {requestStatusExceptionData = Just (fromMaybe T.empty (requestStatusExceptionData requestStatus))})),
+    -- biweekly drops an INTERVAL or a COUNT that does not fit in a signed
+    -- 32-bit integer.
+    exclusion
+      "large COUNTs and INTERVALs"
+      ( inEvent ["RRULE:FREQ=DAILY;COUNT=2147483648"]
+          :| [ inEvent ["RRULE:FREQ=DAILY;INTERVAL=2147483648"]
+             ]
+      )
+      ( everywhere (\(Interval i) -> Interval (min i int32Max))
+          . everywhere (\(Count c) -> Count (min c int32Max))
+      ),
+    -- biweekly drops the seconds of a UTC offset.
+    exclusion
+      "the seconds of UTC offsets"
+      (inObservance ["TZOFFSETFROM:-040030"] :| [])
+      (everywhere (\(UTCOffset offset) -> UTCOffset (offset - offset `rem` 60))),
+    -- biweekly drops the VALUE=URI that RFC 7986 requires on an IMAGE with a
+    -- URI.
+    exclusion
+      "IMAGEs with a URI"
+      (inEvent ["IMAGE;VALUE=URI:https://example.com/a.png"] :| [])
+      (everywhere (filter (isRight . imageContents) :: [Image] -> [Image])),
+    -- biweekly escapes semicolons and commas in the URI of a URL, SOURCE or
+    -- TZURL as if it were text.
+    exclusion
+      "separators in URIs"
+      ( inEvent ["URL:https://example.com/a,b"]
+          :| [ inCalendar ["SOURCE;VALUE=URI:https://example.com/a,b"],
+               inTimeZone ["TZURL:https://example.com/a,b"]
+             ]
+      )
+      ( everywhere (\(URL uri) -> URL (withoutTextSpecials uri))
+          . everywhere (\(Source uri) -> Source (withoutTextSpecials uri))
+          . everywhere (\(TimeZoneURL uri) -> TimeZoneURL (withoutTextSpecials uri))
+          . everywhere (\c -> c {conferenceURI = withoutTextSpecials (conferenceURI c)})
+      ),
+    -- biweekly iterates over the onsets of every observance, from its start up
+    -- to the present and to each date-time in that time zone, when it parses a
+    -- calendar.
+    -- It steps through a rule more frequent than daily at least day by day,
+    -- whatever its INTERVAL, which takes longer than the timeout for a time
+    -- zone with a few dozen of those.
+    exclusion
+      "observance rules more frequent than daily"
+      (inObservance ["RRULE:FREQ=SECONDLY"] :| [])
+      (everywhere (\observance -> observance {observanceRecurrenceRules = S.map atMostDaily (observanceRecurrenceRules observance)})),
+    -- biweekly fails an assertion when the year overflows while it iterates
+    -- over the onsets of an observance, which an INTERVAL of more than about
+    -- 10^8 makes it do.
+    exclusion
+      "large INTERVALs in observances"
+      (inObservance ["RRULE:FREQ=MONTHLY;INTERVAL=2147483647"] :| [])
+      (everywhere (\observance -> observance {observanceRecurrenceRules = S.map (\rule -> rule {recurrenceRuleInterval = Interval (min 100000000 (unInterval (recurrenceRuleInterval rule)))}) (observanceRecurrenceRules observance)})),
+    -- biweekly does not finish parsing a VTIMEZONE with some observances that
+    -- repeat weekly at a BYSETPOS among several times of day, such as
+    -- FREQ=WEEKLY;BYHOUR=1,23;BYSETPOS=-1.
+    exclusion
+      "weekly observance rules with BYSETPOS"
+      (inObservance ["RRULE:FREQ=WEEKLY;BYHOUR=1,23;BYSETPOS=-1"] :| [])
+      (everywhere (\observance -> observance {observanceRecurrenceRules = S.map withoutWeeklySetPositions (observanceRecurrenceRules observance)})),
+    -- biweekly renders a date-time in some of the hours after a transition
+    -- between standard and daylight time an hour earlier, even when both have
+    -- the same offset.
+    exclusion
+      "transitions between standard and daylight time"
+      ( withTimeZone
+          [ "BEGIN:STANDARD",
+            "DTSTART:20000101T000000",
+            "TZOFFSETFROM:-0500",
+            "TZOFFSETTO:-0500",
+            "END:STANDARD",
+            "BEGIN:DAYLIGHT",
+            "DTSTART:20100601T053342",
+            "TZOFFSETFROM:-0500",
+            "TZOFFSETTO:-0500",
+            "END:DAYLIGHT"
+          ]
+          ["DTSTART;TZID=Test:20100601T131500"]
+          :| []
+      )
+      (mapReferencedTimeZones withoutDaylightTime),
+    -- biweekly renders a date-time at a leap second as the second after it.
+    exclusion
+      "leap seconds"
+      (inEvent ["DTEND:19970630T235960Z"] :| [])
+      withoutLeapSeconds,
+    -- biweekly renders the year of a DTSTART or an RDATE in an observance
+    -- without leading zeros.
+    exclusion
+      "observances before the year 1000"
+      ( inObservance ["DTSTART:04450101T020000"]
+          :| [ inObservance ["RDATE:04450101T020000"]
+             ]
+      )
+      (\calendar -> calendar {calendarTimeZones = withDays (max (Time.fromGregorian 1000 1 1)) (calendarTimeZones calendar)}),
+    -- biweekly holds date-times as a java.util.Date, by way of a calendar that
+    -- is Julian before the cutover to the Gregorian one, and that has no year
+    -- 0, so it changes the days that these do not have.
+    exclusion
+      "the year 0 and the days that the Gregorian cutover skipped"
+      ( inEvent ["DTEND:15821010T000000Z"]
+          :| [ inEvent ["DTEND:00000101T000000Z"]
+             ]
+      )
+      ( withoutGregorianCutover
+          . withoutYearZero
+      ),
+    -- biweekly renders a VERSION that is no version number as a second one,
+    -- after the VERSION that it supports.
+    exclusion
+      "versions that are no version numbers"
+      (T.replace "VERSION:2.0" "VERSION:a;2.0" (inEvent []) :| [])
+      (\calendar -> if hasVersionNumbers (calendarVersion calendar) then calendar else calendar {calendarVersion = version20})
+  ]
+
+hasVersionNumbers :: Version -> Bool
+hasVersionNumbers version =
+  let isNumber t = not (T.null t) && T.all (\c -> Char.isDigit c || c == '.') t
+   in versionMaximum version == versionMaximum version20
+        && maybe True (isNumber . unVersionIdentifier) (versionMinimum version)
+
+withoutCaretEscapedCharacters :: ParamValue -> ParamValue
+withoutCaretEscapedCharacters = \case
+  ParamValueUnquoted ci -> ParamValueUnquoted (CI.map (T.map withoutCaretEscape) ci)
+  ParamValueQuoted t -> ParamValueQuoted (T.map withoutCaretEscape t)
+
+isCaretEscaped :: Char -> Bool
+isCaretEscaped c = c == '\n' || c == '"' || c == '^'
+
+geographicNumber :: Double -> Double
+geographicNumber d =
+  if abs d < 1000
+    then roundToMicro d
+    else 0
+
+withoutTextSpecials :: URI -> URI
+withoutTextSpecials uri =
+  if T.any (`elem` [';', ',']) (renderURI uri)
+    then fromMaybe uri (parseURI "http://example.com")
+    else uri
+
+withoutCaretEscape :: Char -> Char
+withoutCaretEscape c = if isCaretEscaped c then 'x' else c
+
+-- | Makes every observance a standard one, in a time zone that has both kinds.
+withoutDaylightTime :: TimeZone -> TimeZone
+withoutDaylightTime timeZone =
+  let isStandard :: TimeZoneObservance -> Bool
+      isStandard = \case
+        TimeZoneObservanceStandard _ -> True
+        TimeZoneObservanceDaylight _ -> False
+      asStandard :: TimeZoneObservance -> TimeZoneObservance
+      asStandard = \case
+        TimeZoneObservanceStandard standard -> TimeZoneObservanceStandard standard
+        TimeZoneObservanceDaylight (Daylight observance) -> TimeZoneObservanceStandard (Standard observance)
+   in if any isStandard (timeZoneObservances timeZone)
+        then timeZone {timeZoneObservances = S.map asStandard (timeZoneObservances timeZone)}
+        else timeZone
+
+atMostDaily :: RecurrenceRule -> RecurrenceRule
+atMostDaily rule = case recurrenceRuleFrequency rule of
+  FrequencySecondly -> (withoutByParts rule) {recurrenceRuleFrequency = FrequencyDaily}
+  FrequencyMinutely -> (withoutByParts rule) {recurrenceRuleFrequency = FrequencyDaily}
+  FrequencyHourly -> (withoutByParts rule) {recurrenceRuleFrequency = FrequencyDaily}
+  FrequencyDaily -> rule
+  FrequencyWeekly -> rule
+  FrequencyMonthly -> rule
+  FrequencyYearly -> rule
+
+withoutWeeklySetPositions :: RecurrenceRule -> RecurrenceRule
+withoutWeeklySetPositions rule = case recurrenceRuleFrequency rule of
+  FrequencyWeekly -> rule {recurrenceRuleBySetPos = S.empty}
+  FrequencySecondly -> rule
+  FrequencyMinutely -> rule
+  FrequencyHourly -> rule
+  FrequencyDaily -> rule
+  FrequencyMonthly -> rule
+  FrequencyYearly -> rule
