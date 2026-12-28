@@ -2,6 +2,39 @@
 
 ## ical 0.4.0.0
 
+* Every component keeps the properties that it has no field for, such as
+  `X-` properties, as RFC 5545 section 3.6 allows `x-prop` and `iana-prop` in
+  every component.
+  The new fields are `calendarOtherProperties`, `eventOtherProperties`,
+  `todoOtherProperties`, `journalOtherProperties`,
+  `freebusyOtherProperties`, `timeZoneOtherProperties`,
+  `observanceOtherProperties` and `alarmOtherProperties`.
+  Each such property is an `OtherProperty`, whose `OtherPropertyValue` has
+  the value type that its `VALUE` parameter gives, TEXT by default.
+  Parsing leaves out one whose value does not fit its value type, as the
+  fixable error `CalendarParseFixableErrorUnparsablePropertyOmitted`,
+  which says why.
+  Such a property must not have the name of a property that ical knows,
+  which `knownPropertyNames` lists, because RFC 5545 gives each of those the
+  components that it may occur in. Parsing leaves out such a property in a
+  component that does not allow it, as the fixable error
+  `CalendarParseFixableErrorPropertyNotInComponent`.
+  The `TZID` of a date-time or time in such a property needs a `VTIMEZONE`
+  too. `traverseAlarmTimeZones`, `traverseTimeZoneTimeZones` and
+  `traverseTimeTimeZone` visit the new places where a `TZID` can occur.
+  The value data of a value type that ical does not know must be made of
+  `VALUE-CHAR`s.
+  The parameters of such a property must not include those that parsing its
+  value type reads, which `valueTypeParameterNames` lists, such as the `TZID`
+  of a floating date-time.
+  Parsing omits such a parameter as the fixable error
+  `PropertyTypeFixableErrorParameterOmitted`.
+  A parameter that RFC 5545 or RFC 7986 defines, such as `RSVP`, must have
+  values that its grammar allows, whatever property it is on.
+  Parsing fixes what the parser of that parameter can fix, such as a quoted
+  `PARTSTAT`, and refuses the property otherwise.
+  `Time` and `FloatingPoint` have `Ord` instances.
+
 * A `Calendar` is valid only with a `VTIMEZONE` for every `TZID` parameter
   value in it, as RFC 5545 requires. Parsing a date-time whose `TZID` has no
   `VTIMEZONE` makes it floating, as a fixable error.

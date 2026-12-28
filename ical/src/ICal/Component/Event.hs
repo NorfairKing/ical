@@ -5,6 +5,7 @@
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE RecordWildCards #-}
 {-# LANGUAGE ScopedTypeVariables #-}
+{-# LANGUAGE TypeApplications #-}
 -- The undefined trick binds a pattern without variables.
 {-# OPTIONS_GHC -Wno-unused-pattern-binds #-}
 {-# OPTIONS_GHC -fno-warn-orphans #-}
@@ -13,6 +14,7 @@ module ICal.Component.Event
   ( Event (..),
     makeEvent,
     traverseEventTimeZones,
+    eventPropertyNames,
   )
 where
 
@@ -20,6 +22,8 @@ import Conformance
 import Control.DeepSeq
 import Control.Monad
 import Data.Bitraversable (bitraverse)
+import Data.List.NonEmpty (NonEmpty)
+import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as M
 import Data.Proxy
 import Data.Set (Set)
@@ -30,8 +34,10 @@ import Data.Validity.Time ()
 import GHC.Generics (Generic)
 import ICal.Component.Alarm
 import ICal.Component.Class
+import ICal.ContentLine (ContentLineName)
 import ICal.Parameter (TimeZoneIdentifierParam)
 import ICal.Property
+import ICal.Property.Other (OtherProperty)
 import ICal.PropertyType
 
 -- |
@@ -348,7 +354,9 @@ data Event = Event
     --                  eventprop *alarmc
     --                  "END" ":" "VEVENT" CRLF
     -- @
-    eventAlarms :: ![Alarm]
+    eventAlarms :: ![Alarm],
+    -- | The properties that the event has no field for.
+    eventOtherProperties :: !(Map ContentLineName (NonEmpty OtherProperty))
   }
   deriving (Show, Eq, Ord, Generic)
 
@@ -358,7 +366,8 @@ instance Validity Event where
       [ genericValidate e,
         validateMDateTimeStartRRule eventDateTimeStart eventRecurrenceRules,
         validateMDateTimeStartEndValueType eventDateTimeStart (eventDateTimeEndDuration >>= either (Just . dateTimeEndToEither) (const Nothing)),
-        validateMRecurrenceIdentifierMDateTimeStart eventDateTimeStart eventRecurrenceIdentifier
+        validateMRecurrenceIdentifierMDateTimeStart eventDateTimeStart eventRecurrenceIdentifier,
+        validateOtherProperties eventOtherProperties
       ]
 
 instance NFData Event
@@ -368,6 +377,48 @@ instance IsComponent Event where
   componentP = vEventP
   componentB = vEventB
 
+-- [check:tag EventPropertyNames]
+-- Name every property that the event has a field for,
+-- so that it does not parse into the other properties as well.
+eventPropertyNames :: Set ContentLineName
+eventPropertyNames =
+  S.fromList
+    [ propertyName (Proxy @DateTimeStamp),
+      propertyName (Proxy @UID),
+      propertyName (Proxy @DateTimeStart),
+      propertyName (Proxy @Classification),
+      propertyName (Proxy @Created),
+      propertyName (Proxy @Description),
+      propertyName (Proxy @GeographicPosition),
+      propertyName (Proxy @LastModified),
+      propertyName (Proxy @Location),
+      propertyName (Proxy @Organizer),
+      propertyName (Proxy @Priority),
+      propertyName (Proxy @SequenceNumber),
+      propertyName (Proxy @Status),
+      propertyName (Proxy @Summary),
+      propertyName (Proxy @Transparency),
+      propertyName (Proxy @URL),
+      propertyName (Proxy @RecurrenceIdentifier),
+      propertyName (Proxy @RecurrenceRule),
+      propertyName (Proxy @DateTimeEnd),
+      propertyName (Proxy @Duration),
+      propertyName (Proxy @Attachment),
+      propertyName (Proxy @Attendee),
+      propertyName (Proxy @Categories),
+      propertyName (Proxy @Comment),
+      propertyName (Proxy @Contact),
+      propertyName (Proxy @ExceptionDateTimes),
+      propertyName (Proxy @RequestStatus),
+      propertyName (Proxy @RelatedTo),
+      propertyName (Proxy @Resources),
+      propertyName (Proxy @RecurrenceDateTimes),
+      propertyName (Proxy @Color),
+      propertyName (Proxy @Conference),
+      propertyName (Proxy @Image)
+    ]
+
+-- [check:ref EventPropertyNames]
 vEventP :: Component -> CP Event
 vEventP Component {..} = do
   eventDateTimeStamp <- requiredPropertyP componentProperties
@@ -416,6 +467,7 @@ vEventP Component {..} = do
   eventConferences <- listOfPropertiesP componentProperties
   eventImages <- listOfPropertiesP componentProperties
   eventAlarms <- subComponentsP componentSubcomponents
+  eventOtherProperties <- otherPropertiesP eventPropertyNames componentProperties
   pure Event {..}
 
 vEventB :: Event -> Component
@@ -459,7 +511,8 @@ vEventB Event {..} =
             setOfPropertiesB eventRecurrenceDateTimes,
             optionalPropertyB eventColor,
             listOfPropertiesB eventConferences,
-            listOfPropertiesB eventImages
+            listOfPropertiesB eventImages,
+            otherPropertiesB eventOtherProperties
           ],
       componentSubcomponents =
         M.unionsWith (<>) $
@@ -501,7 +554,8 @@ makeEvent uid dateTimeStamp =
       eventColor = Nothing,
       eventConferences = [],
       eventImages = [],
-      eventAlarms = []
+      eventAlarms = [],
+      eventOtherProperties = M.empty
     }
 
 -- | Visit the time zones of an event, whose date-times become floating when the
@@ -514,14 +568,16 @@ traverseEventTimeZones ::
 traverseEventTimeZones visit event =
   -- The undefined trick makes a new field a compile error here, so that
   -- a new date-time field gets visited too.
-  let Event _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ = undefined
-   in ( \start rid endDuration exdates rdates ->
+  let Event _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ = undefined
+   in ( \start rid endDuration exdates rdates others alarms ->
           event
             { eventDateTimeStart = start,
               eventRecurrenceIdentifier = rid,
               eventDateTimeEndDuration = endDuration,
               eventExceptionDateTimes = exdates,
-              eventRecurrenceDateTimes = rdates
+              eventRecurrenceDateTimes = rdates,
+              eventOtherProperties = others,
+              eventAlarms = alarms
             }
       )
         <$> traverse (traverseDateTimeStartTimeZone visit) (eventDateTimeStart event)
@@ -529,3 +585,5 @@ traverseEventTimeZones visit event =
         <*> traverse (bitraverse (traverseDateTimeEndTimeZone visit) pure) (eventDateTimeEndDuration event)
         <*> (S.fromList <$> traverse (traverseExceptionDateTimesTimeZone visit) (S.toList (eventExceptionDateTimes event)))
         <*> (S.fromList <$> traverse (traverseRecurrenceDateTimesTimeZone visit) (S.toList (eventRecurrenceDateTimes event)))
+        <*> traverseOtherPropertiesTimeZones visit (eventOtherProperties event)
+        <*> traverse (traverseAlarmTimeZones visit) (eventAlarms event)

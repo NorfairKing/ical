@@ -183,11 +183,15 @@ data PropertyTypeFixableError
     PropertyTypeFixableErrorUTCOffsetWithoutSign !Text
   | -- | A UTC offset of "-0000" or "-000000", which was read as no offset
     PropertyTypeFixableErrorUTCOffsetNegativeZero !Text
+  | -- | A parameter that the value type reads, but that the value has no use
+    -- for, which is omitted
+    PropertyTypeFixableErrorParameterOmitted !ParamName !(NonEmpty ParamValue)
   deriving (Show, Eq, Ord)
 
 instance Exception PropertyTypeFixableError where
   displayException = \case
     PropertyTypeFixableErrorParameter ppfe -> displayException ppfe
+    PropertyTypeFixableErrorParameterOmitted name values -> unwords ["A parameter that the value has no use for was omitted:", show @ParamName name, show @(NonEmpty ParamValue) values]
     PropertyTypeFixableErrorUrlTextEncoded t -> unwords ["URL was TEXT-encoded but should not have been:", show @Text t]
     PropertyTypeFixableErrorRecurrenceRuleHasBothUntilAndCount u c ->
       unwords

@@ -5,6 +5,7 @@
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE RecordWildCards #-}
 {-# LANGUAGE ScopedTypeVariables #-}
+{-# LANGUAGE TypeApplications #-}
 -- The undefined trick binds a pattern without variables.
 {-# OPTIONS_GHC -Wno-unused-pattern-binds #-}
 {-# OPTIONS_GHC -fno-warn-orphans #-}
@@ -13,10 +14,13 @@ module ICal.Component.FreeBusy
   ( FreeBusy (..),
     makeFreeBusy,
     traverseFreeBusyTimeZones,
+    freebusyPropertyNames,
   )
 where
 
 import Control.DeepSeq
+import Data.List.NonEmpty (NonEmpty)
+import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as M
 import Data.Proxy
 import Data.Set (Set)
@@ -26,8 +30,10 @@ import Data.Validity.Text ()
 import Data.Validity.Time ()
 import GHC.Generics (Generic)
 import ICal.Component.Class
+import ICal.ContentLine (ContentLineName)
 import ICal.Parameter (TimeZoneIdentifierParam)
 import ICal.Property
+import ICal.Property.Other (OtherProperty)
 
 -- | Free/Busy component
 --
@@ -229,11 +235,18 @@ data FreeBusy = FreeBusy
     freebusyAttendees :: !(Set Attendee),
     freebusyComments :: !(Set Comment),
     freebusyFreeBusyIntervals :: !(Set FreeBusyIntervals),
-    freebusyRequestStatuses :: !(Set RequestStatus)
+    freebusyRequestStatuses :: !(Set RequestStatus),
+    -- | The properties that the free/busy component has no field for.
+    freebusyOtherProperties :: !(Map ContentLineName (NonEmpty OtherProperty))
   }
   deriving (Show, Eq, Ord, Generic)
 
-instance Validity FreeBusy
+instance Validity FreeBusy where
+  validate v@FreeBusy {..} =
+    mconcat
+      [ genericValidate v,
+        validateOtherProperties freebusyOtherProperties
+      ]
 
 instance NFData FreeBusy
 
@@ -242,6 +255,26 @@ instance IsComponent FreeBusy where
   componentP = vFreeBusyP
   componentB = vFreeBusyB
 
+-- [check:tag FreeBusyPropertyNames]
+-- Name every property that the free/busy component has a field for,
+-- so that it does not parse into the other properties as well.
+freebusyPropertyNames :: Set ContentLineName
+freebusyPropertyNames =
+  S.fromList
+    [ propertyName (Proxy @DateTimeStamp),
+      propertyName (Proxy @UID),
+      propertyName (Proxy @Contact),
+      propertyName (Proxy @DateTimeStart),
+      propertyName (Proxy @DateTimeEnd),
+      propertyName (Proxy @Organizer),
+      propertyName (Proxy @URL),
+      propertyName (Proxy @Attendee),
+      propertyName (Proxy @Comment),
+      propertyName (Proxy @FreeBusyIntervals),
+      propertyName (Proxy @RequestStatus)
+    ]
+
+-- [check:ref FreeBusyPropertyNames]
 vFreeBusyP :: Component -> CP FreeBusy
 vFreeBusyP Component {..} = do
   freebusyDateTimeStamp <- requiredPropertyP componentProperties
@@ -258,6 +291,7 @@ vFreeBusyP Component {..} = do
   freebusyFreeBusyIntervals <- setOfPropertiesP componentProperties
   freebusyRequestStatuses <- setOfPropertiesP componentProperties
 
+  freebusyOtherProperties <- otherPropertiesP freebusyPropertyNames componentProperties
   pure FreeBusy {..}
 
 vFreeBusyB :: FreeBusy -> Component
@@ -276,7 +310,8 @@ vFreeBusyB FreeBusy {..} =
             setOfPropertiesB freebusyAttendees,
             setOfPropertiesB freebusyComments,
             setOfPropertiesB freebusyFreeBusyIntervals,
-            setOfPropertiesB freebusyRequestStatuses
+            setOfPropertiesB freebusyRequestStatuses,
+            otherPropertiesB freebusyOtherProperties
           ],
       componentSubcomponents = M.empty
     }
@@ -294,7 +329,8 @@ makeFreeBusy uid dateTimeStamp =
       freebusyAttendees = S.empty,
       freebusyComments = S.empty,
       freebusyFreeBusyIntervals = S.empty,
-      freebusyRequestStatuses = S.empty
+      freebusyRequestStatuses = S.empty,
+      freebusyOtherProperties = M.empty
     }
 
 -- | Visit the time zones of a free/busy component, whose date-times become floating when the
@@ -307,12 +343,14 @@ traverseFreeBusyTimeZones ::
 traverseFreeBusyTimeZones visit freeBusy =
   -- The undefined trick makes a new field a compile error here, so that
   -- a new date-time field gets visited too.
-  let FreeBusy _ _ _ _ _ _ _ _ _ _ _ = undefined
-   in ( \start end ->
+  let FreeBusy _ _ _ _ _ _ _ _ _ _ _ _ = undefined
+   in ( \start end others ->
           freeBusy
             { freebusyDateTimeStart = start,
-              freebusyDateTimeEnd = end
+              freebusyDateTimeEnd = end,
+              freebusyOtherProperties = others
             }
       )
         <$> traverse (traverseDateTimeStartTimeZone visit) (freebusyDateTimeStart freeBusy)
         <*> traverse (traverseDateTimeEndTimeZone visit) (freebusyDateTimeEnd freeBusy)
+        <*> traverseOtherPropertiesTimeZones visit (freebusyOtherProperties freeBusy)

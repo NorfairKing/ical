@@ -5,6 +5,7 @@
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE RecordWildCards #-}
 {-# LANGUAGE ScopedTypeVariables #-}
+{-# LANGUAGE TypeApplications #-}
 -- The undefined trick binds a pattern without variables.
 {-# OPTIONS_GHC -Wno-unused-pattern-binds #-}
 {-# OPTIONS_GHC -fno-warn-orphans #-}
@@ -13,12 +14,15 @@ module ICal.Component.Journal
   ( Journal (..),
     makeJournal,
     traverseJournalTimeZones,
+    journalPropertyNames,
   )
 where
 
 import Conformance
 import Control.DeepSeq
 import Control.Monad
+import Data.List.NonEmpty (NonEmpty)
+import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as M
 import Data.Proxy
 import Data.Set (Set)
@@ -28,8 +32,10 @@ import Data.Validity.Text ()
 import Data.Validity.Time ()
 import GHC.Generics (Generic)
 import ICal.Component.Class
+import ICal.ContentLine (ContentLineName)
 import ICal.Parameter (TimeZoneIdentifierParam)
 import ICal.Property
+import ICal.Property.Other (OtherProperty)
 import ICal.PropertyType
 
 -- | Journal Component
@@ -216,7 +222,9 @@ data Journal = Journal
     --              )
     -- @
     journalColor :: !(Maybe Color),
-    journalImages :: ![Image]
+    journalImages :: ![Image],
+    -- | The properties that the journal has no field for.
+    journalOtherProperties :: !(Map ContentLineName (NonEmpty OtherProperty))
   }
   deriving (Show, Eq, Ord, Generic)
 
@@ -224,7 +232,8 @@ instance Validity Journal where
   validate t@Journal {..} =
     mconcat
       [ genericValidate t,
-        validateMDateTimeStartRRule journalDateTimeStart journalRecurrenceRules
+        validateMDateTimeStartRRule journalDateTimeStart journalRecurrenceRules,
+        validateOtherProperties journalOtherProperties
       ]
 
 instance NFData Journal
@@ -234,6 +243,40 @@ instance IsComponent Journal where
   componentP = vJournalP
   componentB = vJournalB
 
+-- [check:tag JournalPropertyNames]
+-- Name every property that the journal has a field for,
+-- so that it does not parse into the other properties as well.
+journalPropertyNames :: Set ContentLineName
+journalPropertyNames =
+  S.fromList
+    [ propertyName (Proxy @DateTimeStamp),
+      propertyName (Proxy @UID),
+      propertyName (Proxy @Classification),
+      propertyName (Proxy @Created),
+      propertyName (Proxy @DateTimeStart),
+      propertyName (Proxy @LastModified),
+      propertyName (Proxy @Organizer),
+      propertyName (Proxy @RecurrenceIdentifier),
+      propertyName (Proxy @SequenceNumber),
+      propertyName (Proxy @Status),
+      propertyName (Proxy @Summary),
+      propertyName (Proxy @URL),
+      propertyName (Proxy @RecurrenceRule),
+      propertyName (Proxy @Attachment),
+      propertyName (Proxy @Attendee),
+      propertyName (Proxy @Categories),
+      propertyName (Proxy @Comment),
+      propertyName (Proxy @Contact),
+      propertyName (Proxy @Description),
+      propertyName (Proxy @ExceptionDateTimes),
+      propertyName (Proxy @RequestStatus),
+      propertyName (Proxy @RelatedTo),
+      propertyName (Proxy @RecurrenceDateTimes),
+      propertyName (Proxy @Color),
+      propertyName (Proxy @Image)
+    ]
+
+-- [check:ref JournalPropertyNames]
 vJournalP :: Component -> CP Journal
 vJournalP Component {..} = do
   journalDateTimeStamp <- requiredPropertyP componentProperties
@@ -268,6 +311,7 @@ vJournalP Component {..} = do
   journalColor <- optionalPropertyP componentProperties
   journalImages <- listOfPropertiesP componentProperties
 
+  journalOtherProperties <- otherPropertiesP journalPropertyNames componentProperties
   pure Journal {..}
 
 vJournalB :: Journal -> Component
@@ -300,7 +344,8 @@ vJournalB Journal {..} =
             setOfPropertiesB journalRelatedTos,
             setOfPropertiesB journalRecurrenceDateTimes,
             optionalPropertyB journalColor,
-            listOfPropertiesB journalImages
+            listOfPropertiesB journalImages,
+            otherPropertiesB journalOtherProperties
           ],
       componentSubcomponents = mempty
     }
@@ -332,7 +377,8 @@ makeJournal uid dateTimeStamp =
       journalRelatedTos = S.empty,
       journalRecurrenceDateTimes = S.empty,
       journalColor = Nothing,
-      journalImages = []
+      journalImages = [],
+      journalOtherProperties = M.empty
     }
 
 -- | Visit the time zones of a journal, whose date-times become floating when the
@@ -345,16 +391,18 @@ traverseJournalTimeZones ::
 traverseJournalTimeZones visit journal =
   -- The undefined trick makes a new field a compile error here, so that
   -- a new date-time field gets visited too.
-  let Journal _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ = undefined
-   in ( \start rid exdates rdates ->
+  let Journal _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ = undefined
+   in ( \start rid exdates rdates others ->
           journal
             { journalDateTimeStart = start,
               journalRecurrenceIdentifier = rid,
               journalExceptionDateTimes = exdates,
-              journalRecurrenceDateTimes = rdates
+              journalRecurrenceDateTimes = rdates,
+              journalOtherProperties = others
             }
       )
         <$> traverse (traverseDateTimeStartTimeZone visit) (journalDateTimeStart journal)
         <*> traverse (traverseRecurrenceIdentifierTimeZone visit) (journalRecurrenceIdentifier journal)
         <*> (S.fromList <$> traverse (traverseExceptionDateTimesTimeZone visit) (S.toList (journalExceptionDateTimes journal)))
         <*> (S.fromList <$> traverse (traverseRecurrenceDateTimesTimeZone visit) (S.toList (journalRecurrenceDateTimes journal)))
+        <*> traverseOtherPropertiesTimeZones visit (journalOtherProperties journal)

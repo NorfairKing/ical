@@ -6,9 +6,11 @@ module ICal.Component.ClassSpec (spec) where
 import Conformance
 import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.Map.Strict as M
+import qualified Data.Set as S
 import ICal.Component.Class
 import ICal.ContentLine
 import ICal.Property
+import ICal.PropertyType
 import Test.Syd
 
 spec :: Spec
@@ -32,6 +34,21 @@ spec = do
           ( [],
             Notes
               { notesFixableErrors = [CalendarParseFixableErrorUnparsablePropertyOmitted (ContentLine "REQUEST-STATUS" value) (Left (PropertyParseErrorUnReadableStatusCode "x.0;Success"))],
+                notesWarnings = []
+              }
+          )
+  describe "otherPropertiesP" $
+    it "says why it omits a property whose value does not fit its value type" $ do
+      let value =
+            ContentLineValue
+              { contentLineValueParams = M.singleton "VALUE" (ParamValueUnquoted "DATE" :| []),
+                contentLineValueRaw = "a"
+              }
+      runConformLenient (otherPropertiesP S.empty (M.singleton "X-A" (value :| [])))
+        `shouldBe` Right
+          ( M.empty,
+            Notes
+              { notesFixableErrors = [CalendarParseFixableErrorUnparsablePropertyOmitted (ContentLine "X-A" value) (Left (PropertyParseErrorPropertyType (PropertyTypeParseErrorTimeStr "%Y%m%d" "a")))],
                 notesWarnings = []
               }
           )

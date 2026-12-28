@@ -7,14 +7,19 @@
 module ICal.PropertySpec (spec) where
 
 import Conformance
+import Conformance.TestUtils (shouldConformStrict)
 import Data.GenValidity.Text
+import Data.List.NonEmpty (NonEmpty (..))
+import qualified Data.Map.Strict as M
 import qualified Data.Set.NonEmpty as NES
 import qualified Data.Text as T
 import Data.Time
 import Data.Void
+import ICal.ContentLine (ContentLineValue (..), ParamName, ParamValue (..))
 import ICal.Parameter
 import ICal.Property
 import ICal.Property.Gen
+import ICal.Property.Other
 import ICal.PropertyType
 import ICal.PropertyType.Duration.Gen ()
 import Test.QuickCheck (checkCoverage, cover, forAll, oneof)
@@ -1835,3 +1840,121 @@ spec = do
     it "refuses a color that is not a CSS3 color name" $
       runConformStrict (propertyContentLineP "COLOR:#FF0000")
         `shouldBe` (Left (Left (PropertyParseErrorUnknownColor "#FF0000")) :: Either (Either PropertyParseError (Notes PropertyFixableError Void)) Color)
+
+  describe "OtherProperty" $ do
+    genValidSpec @OtherPropertyValue
+    genValidSpec @OtherProperty
+    it "roundtrips through a content line value" $
+      forAllValid $ \otherProperty ->
+        case runConformStrict (otherPropertyP (otherPropertyB otherProperty)) of
+          Left err -> expectationFailure $ show err
+          Right parsed -> parsed `shouldBe` otherProperty
+    it "generates values of value types that ical does not know" $
+      checkCoverage $
+        forAllValid $ \value ->
+          cover 1 (isValueDataTypeOther (otherPropertyValueType value)) "unknown value type" True
+    it "generates parameters that ical knows" $
+      checkCoverage $
+        forAllValid $ \otherProperty ->
+          cover 1 (any (`M.member` otherPropertyParameters otherProperty) (["TZID", "ENCODING", "LANGUAGE"] :: [ParamName])) "known parameter" True
+    -- [section 3.2.17](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.17)
+    --
+    -- @
+    -- rsvpparam = "RSVP" "=" ("TRUE" / "FALSE")
+    -- ; Default is FALSE
+    -- @
+    it "is not valid with a parameter that RFC 5545 defines, with a value outside of its grammar" $
+      shouldBeInvalid
+        OtherProperty
+          { otherPropertyValue = OtherPropertyValueText "x",
+            otherPropertyParameters = M.singleton "RSVP" (ParamValueUnquoted "a" :| [])
+          }
+    it "is not valid with two values of a parameter that RFC 5545 gives one value" $
+      shouldBeInvalid
+        OtherProperty
+          { otherPropertyValue = OtherPropertyValueText "x",
+            otherPropertyParameters = M.singleton "RSVP" (ParamValueUnquoted "TRUE" :| [ParamValueUnquoted "FALSE"])
+          }
+    -- [section 3.2.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.4)
+    --
+    -- @
+    -- delfromparam       = "DELEGATED-FROM" "=" DQUOTE cal-address
+    --                       DQUOTE *("," DQUOTE cal-address DQUOTE)
+    -- @
+    it "is valid with two values of a parameter that RFC 5545 gives a list of values" $
+      shouldBeValid
+        OtherProperty
+          { otherPropertyValue = OtherPropertyValueText "x",
+            otherPropertyParameters = M.singleton "DELEGATED-FROM" (ParamValueQuoted "mailto:a@example.com" :| [ParamValueQuoted "mailto:b@example.com"])
+          }
+    it "refuses a parameter that RFC 5545 defines, with a value outside of its grammar, even when parsing leniently" $
+      fmap
+        fst
+        ( runConformLenient $
+            otherPropertyP
+              ContentLineValue
+                { contentLineValueParams = M.singleton "RSVP" (ParamValueUnquoted "a" :| []),
+                  contentLineValueRaw = "x"
+                }
+        )
+        `shouldBe` Left (PropertyTypeParseErrorParameter (ParameterParseErrorUnknownRSVPExpectation (ParamValueUnquoted "a")))
+    it "unquotes a quoted PARTSTAT when parsing leniently" $
+      fmap
+        fst
+        ( runConformLenient $
+            otherPropertyP
+              ContentLineValue
+                { contentLineValueParams = M.singleton "PARTSTAT" (ParamValueQuoted "ACCEPTED" :| []),
+                  contentLineValueRaw = "x"
+                }
+        )
+        `shouldBe` Right
+          OtherProperty
+            { otherPropertyValue = OtherPropertyValueText "x",
+              otherPropertyParameters = M.singleton "PARTSTAT" (ParamValueUnquoted "ACCEPTED" :| [])
+            }
+    -- [section 3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1)
+    --
+    -- @
+    -- value         = *VALUE-CHAR
+    -- @
+    it "is not valid with a line break in the value of a value type that ical does not know" $
+      shouldBeInvalid (OtherPropertyValueOther (ParamValueUnquoted "X-A") "a\r\nb")
+    it "is not valid with a TZID parameter on a floating date-time" $
+      shouldBeInvalid
+        OtherProperty
+          { otherPropertyValue = OtherPropertyValueDateTime (DateTimeFloating (LocalTime (fromGregorian 2000 1 1) midnight)),
+            otherPropertyParameters = M.singleton "TZID" (ParamValueUnquoted "A" :| [])
+          }
+    it "is not valid with a TZID parameter on a UTC time" $
+      shouldBeInvalid
+        OtherProperty
+          { otherPropertyValue = OtherPropertyValueTime (TimeUTC (TimeOfDay 1 2 3)),
+            otherPropertyParameters = M.singleton "TZID" (ParamValueUnquoted "A" :| [])
+          }
+    describe "a UTC period with a TZID parameter" $ do
+      let withTimeZoneIdentifier =
+            ContentLineValue
+              { contentLineValueParams = M.fromList [("VALUE", ParamValueUnquoted "PERIOD" :| []), ("TZID", ParamValueUnquoted "A" :| [])],
+                contentLineValueRaw = "19970101T180000Z/PT1H"
+              }
+      let withoutTimeZoneIdentifier =
+            ContentLineValue
+              { contentLineValueParams = M.fromList [("VALUE", ParamValueUnquoted "PERIOD" :| [])],
+                contentLineValueRaw = "19970101T180000Z/PT1H"
+              }
+      it "is refused, when parsing strictly" $
+        case runConformStrict (otherPropertyP withTimeZoneIdentifier) of
+          Left _ -> pure ()
+          Right otherProperty -> expectationFailure $ show otherProperty
+      it "omits the TZID, when parsing leniently" $ do
+        expected <- shouldConformStrict (otherPropertyP withoutTimeZoneIdentifier)
+        case runConformLenient (otherPropertyP withTimeZoneIdentifier) of
+          Left err -> expectationFailure $ show err
+          Right (actual, notes) -> do
+            actual `shouldBe` expected
+            notes
+              `shouldBe` Notes
+                { notesFixableErrors = [PropertyTypeFixableErrorParameterOmitted "TZID" (ParamValueUnquoted "A" :| [])],
+                  notesWarnings = []
+                }

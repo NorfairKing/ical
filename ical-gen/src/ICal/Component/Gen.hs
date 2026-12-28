@@ -21,7 +21,9 @@ import Data.GenValidity.CaseInsensitive ()
 import Data.GenValidity.Containers
 import Data.GenValidity.Text ()
 import Data.GenValidity.Time ()
+import Data.List.NonEmpty (NonEmpty)
 import qualified Data.List.NonEmpty as NE
+import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as M
 import Data.Maybe (catMaybes)
 import qualified Data.Set as S
@@ -70,6 +72,7 @@ instance GenValid Calendar where
     calendarDescriptions <- genValid
     calendarCategories <- genValid
     calendarImages <- genValid
+    calendarOtherProperties <- genOtherProperties
     (a, b, c, d, e) <- genSplit5 s
     calendarEvents <- resize a genValid
     calendarTodos <- resize b genValid
@@ -186,6 +189,7 @@ instance GenValid Event where
     eventConferences <- genValid
     eventImages <- genValid
     eventAlarms <- genValid
+    eventOtherProperties <- genOtherProperties
     pure Event {..}
 
 instance GenValid Todo where
@@ -232,6 +236,7 @@ instance GenValid Todo where
     todoConferences <- genValid
     todoImages <- genValid
     todoAlarms <- genValid
+    todoOtherProperties <- genOtherProperties
 
     pure Todo {..}
 
@@ -267,12 +272,11 @@ instance GenValid Journal where
     journalRequestStatusses <- genValid
     journalColor <- genValid
     journalImages <- genValid
+    journalOtherProperties <- genOtherProperties
 
     pure Journal {..}
 
-instance GenValid FreeBusy where
-  genValid = genValidStructurallyWithoutExtraChecking
-  shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
+instance GenValid FreeBusy
 
 instance GenValid Alarm where
   genValid = do
@@ -280,6 +284,7 @@ instance GenValid Alarm where
     alarmTrigger <- genValid
     alarmRepeatDuration <- genValid
     alarmAttachments <- genValid
+    alarmOtherProperties <- genOtherProperties
     case alarmAction of
       ActionAudio -> do
         alarmDescription <- genValid
@@ -312,6 +317,7 @@ instance GenValid Observance where
     observanceComment <- genValid
     observanceRecurrenceDateTimes <- genSetOf (RecurrenceDateTimes . DateTimesFloating . NES.fromList <$> genNonEmptyOf genImpreciseLocalTime)
     observanceTimeZoneName <- genValid
+    observanceOtherProperties <- genOtherProperties
 
     pure Observance {..}
 
@@ -337,6 +343,7 @@ instance GenValid TimeZone where
     timeZoneLastModified <- genValid
     timeZoneURL <- genValid
     timeZoneObservances <- S.fromList . NE.toList <$> genValid
+    timeZoneOtherProperties <- genOtherProperties
     pure TimeZone {..}
 
 componentScenarioDir ::
@@ -423,3 +430,10 @@ componentSpec = do
       let renderedText = renderComponentText (a :: a)
       parsed <- shouldConform $ parseComponentFromText renderedText
       parsed `shouldBe` a
+
+genOtherProperties :: Gen (Map ContentLineName (NonEmpty OtherProperty))
+genOtherProperties =
+  oneof
+    [ pure M.empty,
+      genValid `suchThat` (validationIsValid . validateOtherProperties)
+    ]

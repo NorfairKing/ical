@@ -5,6 +5,8 @@
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE RecordWildCards #-}
 {-# LANGUAGE ScopedTypeVariables #-}
+{-# LANGUAGE TypeApplications #-}
+{-# OPTIONS_GHC -Wno-unused-pattern-binds #-}
 {-# OPTIONS_GHC -fno-warn-orphans #-}
 
 module ICal.Component.Alarm
@@ -12,12 +14,16 @@ module ICal.Component.Alarm
     makeAudioAlarm,
     makeDisplayAlarm,
     makeEmailAlarm,
+    alarmPropertyNames,
+    traverseAlarmTimeZones,
   )
 where
 
 import Conformance
 import Control.DeepSeq
 import Control.Monad
+import Data.List.NonEmpty (NonEmpty)
+import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as M
 import Data.Maybe
 import Data.Proxy
@@ -28,7 +34,10 @@ import Data.Validity.Text ()
 import Data.Validity.Time ()
 import GHC.Generics (Generic)
 import ICal.Component.Class
+import ICal.ContentLine (ContentLineName)
+import ICal.Parameter (TimeZoneIdentifierParam)
 import ICal.Property
+import ICal.Property.Other (OtherProperty)
 import ICal.PropertyType
 
 -- | Alarm
@@ -286,7 +295,9 @@ data Alarm = Alarm
     -- @
     alarmRepeatDuration :: !(Maybe (Repeat, Duration)),
     alarmAttendees :: !(Set Attendee),
-    alarmAttachments :: !(Set Attachment)
+    alarmAttachments :: !(Set Attachment),
+    -- | The properties that the alarm has no field for.
+    alarmOtherProperties :: !(Map ContentLineName (NonEmpty OtherProperty))
   }
   deriving (Show, Eq, Ord, Generic)
 
@@ -386,7 +397,8 @@ instance Validity Alarm where
                 declare "Has a summary" $ isJust alarmSummary,
                 declare "Has attendees" $ not $ S.null alarmAttendees
               ]
-          ActionOther _ -> mempty
+          ActionOther _ -> mempty,
+        validateOtherProperties alarmOtherProperties
       ]
 
 instance NFData Alarm
@@ -396,6 +408,23 @@ instance IsComponent Alarm where
   componentP = vAlarmP
   componentB = vAlarmB
 
+-- [check:tag AlarmPropertyNames]
+-- Name every property that the alarm has a field for,
+-- so that it does not parse into the other properties as well.
+alarmPropertyNames :: Set ContentLineName
+alarmPropertyNames =
+  S.fromList
+    [ propertyName (Proxy @Action),
+      propertyName (Proxy @Trigger),
+      propertyName (Proxy @Description),
+      propertyName (Proxy @Summary),
+      propertyName (Proxy @Repeat),
+      propertyName (Proxy @Duration),
+      propertyName (Proxy @Attendee),
+      propertyName (Proxy @Attachment)
+    ]
+
+-- [check:ref AlarmPropertyNames]
 vAlarmP :: Component -> CP Alarm
 vAlarmP Component {..} = do
   alarmAction <- requiredPropertyP componentProperties
@@ -434,6 +463,7 @@ vAlarmP Component {..} = do
   -- ATTACH
   alarmAttachments <- setOfPropertiesP componentProperties
 
+  alarmOtherProperties <- otherPropertiesP alarmPropertyNames componentProperties
   pure Alarm {..}
 
 vAlarmB :: Alarm -> Component
@@ -455,7 +485,8 @@ vAlarmB Alarm {..} =
                     requiredPropertyB d
                   ],
             setOfPropertiesB alarmAttendees,
-            setOfPropertiesB alarmAttachments
+            setOfPropertiesB alarmAttachments,
+            otherPropertiesB alarmOtherProperties
           ],
       componentSubcomponents = M.empty
     }
@@ -496,6 +527,7 @@ makeAudioAlarm alarmTrigger =
       alarmRepeatDuration = Nothing
       alarmAttendees = S.empty
       alarmAttachments = S.empty
+      alarmOtherProperties = M.empty
    in Alarm {..}
 
 -- [section 3.6.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.6)
@@ -529,6 +561,7 @@ makeDisplayAlarm description alarmTrigger =
       alarmRepeatDuration = Nothing
       alarmAttendees = S.empty
       alarmAttachments = S.empty
+      alarmOtherProperties = M.empty
    in Alarm {..}
 
 -- [section 3.6.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.6)
@@ -568,4 +601,17 @@ makeEmailAlarm description alarmTrigger summary attendee =
       alarmRepeatDuration = Nothing
       alarmAttendees = S.singleton attendee
       alarmAttachments = S.empty
+      alarmOtherProperties = M.empty
    in Alarm {..}
+
+traverseAlarmTimeZones ::
+  (Applicative f) =>
+  (TimeZoneIdentifierParam -> f (Maybe TimeZoneIdentifierParam)) ->
+  Alarm ->
+  f Alarm
+traverseAlarmTimeZones visit alarm =
+  -- The undefined trick makes a new field a compile error here, so that
+  -- a new date-time field gets visited too.
+  let Alarm _ _ _ _ _ _ _ _ = undefined
+   in (\others -> alarm {alarmOtherProperties = others})
+        <$> traverseOtherPropertiesTimeZones visit (alarmOtherProperties alarm)

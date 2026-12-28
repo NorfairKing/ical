@@ -12,6 +12,7 @@ module ICal.PropertyType.Time
   ( Time (..),
     timeP,
     timeB,
+    traverseTimeTimeZone,
 
     -- * Helpers
   )
@@ -171,7 +172,7 @@ data Time
     -- FORM #3: LOCAL TIME AND TIME ZONE REFERENCE
     -- @
     TimeZoned !TimeZoneIdentifierParam !Time.TimeOfDay
-  deriving (Show, Eq, Generic)
+  deriving (Show, Eq, Ord, Generic)
 
 instance Validity Time where
   validate time =
@@ -222,3 +223,15 @@ timeUTCFormatStr = "%H%M%SZ"
 
 timeZonedFormatStr :: String
 timeZonedFormatStr = "%H%M%S"
+
+-- | Visit the time zone of a time, which becomes floating when the visit
+-- gives no time zone.
+traverseTimeTimeZone ::
+  (Applicative f) =>
+  (TimeZoneIdentifierParam -> f (Maybe TimeZoneIdentifierParam)) ->
+  Time ->
+  f Time
+traverseTimeTimeZone visit = \case
+  TimeFloating tod -> pure $ TimeFloating tod
+  TimeUTC tod -> pure $ TimeUTC tod
+  TimeZoned tzid tod -> maybe (TimeFloating tod) (`TimeZoned` tod) <$> visit tzid

@@ -5,6 +5,7 @@
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE RecordWildCards #-}
 {-# LANGUAGE ScopedTypeVariables #-}
+{-# LANGUAGE TypeApplications #-}
 -- The undefined trick binds a pattern without variables.
 {-# OPTIONS_GHC -Wno-unused-pattern-binds #-}
 {-# OPTIONS_GHC -fno-warn-orphans #-}
@@ -13,6 +14,7 @@ module ICal.Component.Todo
   ( Todo (..),
     makeTodo,
     traverseTodoTimeZones,
+    todoPropertyNames,
   )
 where
 
@@ -20,6 +22,8 @@ import Conformance
 import Control.DeepSeq
 import Control.Monad
 import Data.Bitraversable (bitraverse)
+import Data.List.NonEmpty (NonEmpty)
+import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as M
 import Data.Proxy
 import Data.Set (Set)
@@ -30,8 +34,10 @@ import Data.Validity.Time ()
 import GHC.Generics (Generic)
 import ICal.Component.Alarm
 import ICal.Component.Class
+import ICal.ContentLine (ContentLineName)
 import ICal.Parameter (TimeZoneIdentifierParam)
 import ICal.Property
+import ICal.Property.Other (OtherProperty)
 import ICal.PropertyType
 
 -- | To-Do Component
@@ -256,7 +262,9 @@ data Todo = Todo
     --                  todoprop *alarmc
     --                  "END" ":" "VTODO" CRLF
     -- @
-    todoAlarms :: ![Alarm]
+    todoAlarms :: ![Alarm],
+    -- | The properties that the todo has no field for.
+    todoOtherProperties :: !(Map ContentLineName (NonEmpty OtherProperty))
   }
   deriving (Show, Eq, Ord, Generic)
 
@@ -265,7 +273,8 @@ instance Validity Todo where
     mconcat
       [ genericValidate t,
         validateMDateTimeStartRRule todoDateTimeStart todoRecurrenceRules,
-        validateMDateTimeStartEndValueType todoDateTimeStart (todoDateTimeDueDuration >>= either (Just . dateTimeDueToEither) (const Nothing))
+        validateMDateTimeStartEndValueType todoDateTimeStart (todoDateTimeDueDuration >>= either (Just . dateTimeDueToEither) (const Nothing)),
+        validateOtherProperties todoOtherProperties
       ]
 
 instance NFData Todo
@@ -275,6 +284,49 @@ instance IsComponent Todo where
   componentP = vTodoP
   componentB = vTodoB
 
+-- [check:tag TodoPropertyNames]
+-- Name every property that the todo has a field for,
+-- so that it does not parse into the other properties as well.
+todoPropertyNames :: Set ContentLineName
+todoPropertyNames =
+  S.fromList
+    [ propertyName (Proxy @DateTimeStamp),
+      propertyName (Proxy @UID),
+      propertyName (Proxy @Classification),
+      propertyName (Proxy @DateTimeCompleted),
+      propertyName (Proxy @Created),
+      propertyName (Proxy @Description),
+      propertyName (Proxy @DateTimeStart),
+      propertyName (Proxy @GeographicPosition),
+      propertyName (Proxy @LastModified),
+      propertyName (Proxy @Location),
+      propertyName (Proxy @Organizer),
+      propertyName (Proxy @PercentComplete),
+      propertyName (Proxy @Priority),
+      propertyName (Proxy @RecurrenceIdentifier),
+      propertyName (Proxy @SequenceNumber),
+      propertyName (Proxy @Status),
+      propertyName (Proxy @Summary),
+      propertyName (Proxy @URL),
+      propertyName (Proxy @RecurrenceRule),
+      propertyName (Proxy @DateTimeDue),
+      propertyName (Proxy @Duration),
+      propertyName (Proxy @Attachment),
+      propertyName (Proxy @Attendee),
+      propertyName (Proxy @Categories),
+      propertyName (Proxy @Comment),
+      propertyName (Proxy @Contact),
+      propertyName (Proxy @ExceptionDateTimes),
+      propertyName (Proxy @RequestStatus),
+      propertyName (Proxy @RelatedTo),
+      propertyName (Proxy @Resources),
+      propertyName (Proxy @RecurrenceDateTimes),
+      propertyName (Proxy @Color),
+      propertyName (Proxy @Conference),
+      propertyName (Proxy @Image)
+    ]
+
+-- [check:ref TodoPropertyNames]
 vTodoP :: Component -> CP Todo
 vTodoP Component {..} = do
   todoDateTimeStamp <- requiredPropertyP componentProperties
@@ -327,6 +379,7 @@ vTodoP Component {..} = do
   todoImages <- listOfPropertiesP componentProperties
   todoAlarms <- subComponentsP componentSubcomponents
 
+  todoOtherProperties <- otherPropertiesP todoPropertyNames componentProperties
   pure Todo {..}
 
 vTodoB :: Todo -> Component
@@ -370,7 +423,8 @@ vTodoB Todo {..} =
             setOfPropertiesB todoRecurrenceDateTimes,
             optionalPropertyB todoColor,
             listOfPropertiesB todoConferences,
-            listOfPropertiesB todoImages
+            listOfPropertiesB todoImages,
+            otherPropertiesB todoOtherProperties
           ],
       componentSubcomponents =
         M.unionsWith (<>) $
@@ -413,7 +467,8 @@ makeTodo uid dateTimeStamp =
       todoColor = Nothing,
       todoConferences = [],
       todoImages = [],
-      todoAlarms = []
+      todoAlarms = [],
+      todoOtherProperties = M.empty
     }
 
 -- | Visit the time zones of a to-do, whose date-times become floating when the
@@ -426,14 +481,16 @@ traverseTodoTimeZones ::
 traverseTodoTimeZones visit todo =
   -- The undefined trick makes a new field a compile error here, so that
   -- a new date-time field gets visited too.
-  let Todo _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ = undefined
-   in ( \start rid dueDuration exdates rdates ->
+  let Todo _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ = undefined
+   in ( \start rid dueDuration exdates rdates others alarms ->
           todo
             { todoDateTimeStart = start,
               todoRecurrenceIdentifier = rid,
               todoDateTimeDueDuration = dueDuration,
               todoExceptionDateTimes = exdates,
-              todoRecurrenceDateTimes = rdates
+              todoRecurrenceDateTimes = rdates,
+              todoOtherProperties = others,
+              todoAlarms = alarms
             }
       )
         <$> traverse (traverseDateTimeStartTimeZone visit) (todoDateTimeStart todo)
@@ -441,3 +498,5 @@ traverseTodoTimeZones visit todo =
         <*> traverse (bitraverse (traverseDateTimeDueTimeZone visit) pure) (todoDateTimeDueDuration todo)
         <*> (S.fromList <$> traverse (traverseExceptionDateTimesTimeZone visit) (S.toList (todoExceptionDateTimes todo)))
         <*> (S.fromList <$> traverse (traverseRecurrenceDateTimesTimeZone visit) (S.toList (todoRecurrenceDateTimes todo)))
+        <*> traverseOtherPropertiesTimeZones visit (todoOtherProperties todo)
+        <*> traverse (traverseAlarmTimeZones visit) (todoAlarms todo)

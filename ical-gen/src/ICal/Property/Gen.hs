@@ -5,18 +5,25 @@
 module ICal.Property.Gen where
 
 import Conformance
+import qualified Data.CaseInsensitive as CI
 import Data.GenValidity
 import Data.GenValidity.CaseInsensitive ()
-import Data.GenValidity.Containers ()
-import Data.GenValidity.Text ()
+import Data.GenValidity.Containers (genMapOf)
+import Data.GenValidity.Text (genTextBy)
+import Data.List.NonEmpty (NonEmpty (..))
+import qualified Data.List.NonEmpty as NE
+import Data.Proxy (Proxy (..))
 import qualified Data.Set as S
 import qualified Data.Text as T
 import GHC.Stack
 import ICal.ContentLine
-import ICal.ContentLine.Gen (genNameChar, genNonEmptyTextBy)
+import ICal.ContentLine.Gen (genNameChar, genNonEmptyTextBy, genValueChar)
+import ICal.Parameter
 import ICal.Parameter.Gen ()
 import ICal.Property
+import ICal.Property.Other
 import ICal.PropertyType.Gen
+import ICal.PropertyType.RecurrenceRule.Gen ()
 import ICal.UnfoldedLine
 import Test.QuickCheck
 import Test.Syd
@@ -269,3 +276,85 @@ propertySpec = withFrozenCallStack $ do
             case runConformStrict $ propertyContentLineP rendered of
               Left err -> expectationFailure $ show err
               Right actual -> actual `shouldBe` a
+
+instance GenValid OtherPropertyValue where
+  genValid =
+    oneof
+      [ OtherPropertyValueBinary <$> genValid,
+        OtherPropertyValueBoolean <$> genValid,
+        OtherPropertyValueCalendarAddress <$> genValid,
+        OtherPropertyValueDate <$> genValid,
+        OtherPropertyValueDateTime <$> genValid,
+        OtherPropertyValueDuration <$> genValid,
+        OtherPropertyValueFloat <$> genValid,
+        OtherPropertyValueInteger <$> genValid,
+        OtherPropertyValuePeriod <$> genValid,
+        OtherPropertyValueRecur <$> genValid,
+        OtherPropertyValueText <$> genValid,
+        OtherPropertyValueTime <$> genValid,
+        OtherPropertyValueURI <$> genValid,
+        OtherPropertyValueUTCOffset <$> genValid,
+        ( OtherPropertyValueOther . ParamValueUnquoted . CI.mk
+            <$> genNonEmptyTextBy genNameChar
+            <*> genTextBy genValueChar
+        )
+          `suchThat` isValid
+      ]
+
+instance GenValid OtherProperty where
+  genValid = do
+    value <- genValid
+    -- A random name is almost never one of the parameters that RFC 5545 or
+    -- RFC 7986 defines, whose values validity restricts.
+    parameters <-
+      genMapOf (oneof [(,) <$> genValid <*> genValid, genKnownParameter])
+        `suchThat` ( \candidate ->
+                       isValid
+                         OtherProperty
+                           { otherPropertyValue = value,
+                             otherPropertyParameters = candidate
+                           }
+                   )
+    pure
+      OtherProperty
+        { otherPropertyValue = value,
+          otherPropertyParameters = parameters
+        }
+
+-- | A parameter that RFC 5545 or RFC 7986 defines, with values that its
+-- grammar allows.
+--
+-- [check:ref KnownParameters]
+genKnownParameter :: Gen (ParamName, NonEmpty ParamValue)
+genKnownParameter =
+  oneof
+    [ genSingleParameter (Proxy :: Proxy AlternateTextRepresentation),
+      genSingleParameter (Proxy :: Proxy CommonName),
+      genSingleParameter (Proxy :: Proxy CalendarUserType),
+      genListParameter (Proxy :: Proxy Delegator),
+      genListParameter (Proxy :: Proxy Delegatee),
+      genSingleParameter (Proxy :: Proxy DirectoryEntryReference),
+      genSingleParameter (Proxy :: Proxy Encoding),
+      genSingleParameter (Proxy :: Proxy FormatType),
+      genSingleParameter (Proxy :: Proxy FreeBusyTimeType),
+      genSingleParameter (Proxy :: Proxy Language),
+      genListParameter (Proxy :: Proxy Membership),
+      genSingleParameter (Proxy :: Proxy ParticipationStatus),
+      genSingleParameter (Proxy :: Proxy RecurrenceIdentifierRange),
+      genSingleParameter (Proxy :: Proxy AlarmTriggerRelationship),
+      genSingleParameter (Proxy :: Proxy RelationshipType),
+      genSingleParameter (Proxy :: Proxy ParticipationRole),
+      genSingleParameter (Proxy :: Proxy RSVPExpectation),
+      genSingleParameter (Proxy :: Proxy SentBy),
+      genSingleParameter (Proxy :: Proxy TimeZoneIdentifierParam),
+      genListParameter (Proxy :: Proxy Display),
+      genSingleParameter (Proxy :: Proxy Email),
+      genListParameter (Proxy :: Proxy Feature),
+      genSingleParameter (Proxy :: Proxy Label)
+    ]
+
+genSingleParameter :: forall param. (IsParameter param, GenValid param) => Proxy param -> Gen (ParamName, NonEmpty ParamValue)
+genSingleParameter proxy = (\parameter -> (parameterName proxy, parameterB (parameter :: param) :| [])) <$> genValid
+
+genListParameter :: forall param. (IsParameter param, GenValid param) => Proxy param -> Gen (ParamName, NonEmpty ParamValue)
+genListParameter proxy = (\parameters -> (parameterName proxy, NE.map parameterB (parameters :: NonEmpty param))) <$> genValid

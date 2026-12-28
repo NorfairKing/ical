@@ -8,6 +8,8 @@ import Conformance.TestUtils
 import Control.Exception
 import Control.Monad
 import qualified Data.ByteString as SB
+import Data.List.NonEmpty (NonEmpty (..))
+import qualified Data.Map.Strict as M
 import qualified Data.Text as T
 import Data.Time
 import ICal
@@ -542,6 +544,98 @@ spec = do
         Right calendar -> expectationFailure $ ppShow calendar
       calendar <- shouldConformLenient $ parseVCalendar (calendarWithZoneAndStart "DTSTART;TZID=\"europe/zurich\":19960918T143000\r\n")
       expected <- shouldConformStrict $ parseVCalendar (calendarWithZoneAndStart "DTSTART:19960918T143000\r\n")
+      calendar `shouldBe` expected
+    it "keeps the properties that it has no field for" $ do
+      let input =
+            T.concat
+              [ "BEGIN:VCALENDAR\r\n",
+                "PRODID:Example\r\n",
+                "VERSION:2.0\r\n",
+                "X-WR-CALNAME:Example\r\n",
+                "BEGIN:VEVENT\r\n",
+                "DTSTAMP:19960704T120000Z\r\n",
+                "FOO;X-PARAM=a,\"b\":bar\r\n",
+                "UID:0\r\n",
+                "X-EVENT:a\\,b\r\n",
+                "X-EVENT:c\r\n",
+                "BEGIN:VALARM\r\n",
+                "ACTION:AUDIO\r\n",
+                "TRIGGER:-PT5M\r\n",
+                "X-ALARM:a\r\n",
+                "END:VALARM\r\n",
+                "END:VEVENT\r\n",
+                "BEGIN:VFREEBUSY\r\n",
+                "DTSTAMP:19960704T120000Z\r\n",
+                "UID:2\r\n",
+                "X-FREEBUSY:a\r\n",
+                "END:VFREEBUSY\r\n",
+                "BEGIN:VJOURNAL\r\n",
+                "DTSTAMP:19960704T120000Z\r\n",
+                "UID:3\r\n",
+                "X-JOURNAL:a\r\n",
+                "END:VJOURNAL\r\n",
+                "BEGIN:VTIMEZONE\r\n",
+                "TZID:Example\r\n",
+                "X-TIMEZONE:a\r\n",
+                "BEGIN:STANDARD\r\n",
+                "DTSTART:19700101T000000\r\n",
+                "TZOFFSETFROM:+0100\r\n",
+                "TZOFFSETTO:+0100\r\n",
+                "X-OBSERVANCE:a\r\n",
+                "END:STANDARD\r\n",
+                "END:VTIMEZONE\r\n",
+                "BEGIN:VTODO\r\n",
+                "DTSTAMP:19960704T120000Z\r\n",
+                "UID:4\r\n",
+                "X-TODO:a\r\n",
+                "END:VTODO\r\n",
+                "END:VCALENDAR\r\n"
+              ]
+      calendar <- shouldConformStrict $ parseVCalendar input
+      renderVCalendar calendar `textShouldBe` input
+    it "refuses a property that ical knows in a component that does not allow it, when parsing strictly" $
+      case runConformStrict $ parseVCalendar (calendarWithStart "TZOFFSETFROM:+0100\r\n") of
+        Left _ -> pure ()
+        Right calendar -> expectationFailure $ ppShow calendar
+    it "omits a property that ical knows from a component that does not allow it, when parsing leniently" $ do
+      let journal property =
+            T.concat
+              [ "BEGIN:VCALENDAR\r\n",
+                "PRODID:Example\r\n",
+                "VERSION:2.0\r\n",
+                "BEGIN:VJOURNAL\r\n",
+                "DTSTAMP:19960704T120000Z\r\n",
+                property,
+                "UID:0\r\n",
+                "END:VJOURNAL\r\n",
+                "END:VCALENDAR\r\n"
+              ]
+      calendar <- shouldConformLenient $ parseVCalendar (journal "GEO:1.0;2.0\r\n")
+      expected <- shouldConformStrict $ parseVCalendar (journal "")
+      calendar `shouldBe` expected
+    it "parses a property that it has no field for by the value type that its VALUE parameter gives" $ do
+      calendar <- shouldConformStrict $ parseVCalendar (calendarWithStart "X-A;VALUE=DATE;X-B=c:20000101\r\n")
+      map eventOtherProperties (calendarEvents calendar)
+        `shouldBe` [ M.singleton
+                       "X-A"
+                       ( OtherProperty
+                           { otherPropertyValue = OtherPropertyValueDate (Date (fromGregorian 2000 1 1)),
+                             otherPropertyParameters = M.singleton "X-B" (ParamValueUnquoted "c" :| [])
+                           }
+                           :| []
+                       )
+                   ]
+    it "omits a property that it has no field for whose value does not fit its value type, when parsing leniently" $ do
+      calendar <- shouldConformLenient $ parseVCalendar (calendarWithStart "X-A;VALUE=DATE:a\r\n")
+      expected <- shouldConformStrict $ parseVCalendar (calendarWithStart "")
+      calendar `shouldBe` expected
+    it "omits a property that it has no field for whose value type is not a token, when parsing leniently" $ do
+      calendar <- shouldConformLenient $ parseVCalendar (calendarWithStart "X-A;VALUE=\"A B\":a\r\n")
+      expected <- shouldConformStrict $ parseVCalendar (calendarWithStart "")
+      calendar `shouldBe` expected
+    it "makes a date-time floating in a property that it has no field for, when its TZID has no VTIMEZONE" $ do
+      calendar <- shouldConformLenient $ parseVCalendar (calendarWithStart "X-A;VALUE=DATE-TIME;TZID=Europe/Zurich:19960918T143000\r\n")
+      expected <- shouldConformStrict $ parseVCalendar (calendarWithStart "X-A;VALUE=DATE-TIME:19960918T143000\r\n")
       calendar `shouldBe` expected
     -- [section 3.8.3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.3.1)
     --

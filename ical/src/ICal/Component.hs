@@ -5,6 +5,8 @@
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE RecordWildCards #-}
 {-# LANGUAGE ScopedTypeVariables #-}
+{-# LANGUAGE TypeApplications #-}
+{-# OPTIONS_GHC -Wno-unused-pattern-binds #-}
 {-# OPTIONS_GHC -fno-warn-orphans #-}
 
 module ICal.Component
@@ -24,6 +26,7 @@ import Control.DeepSeq
 import Control.Monad
 import Data.DList (DList (..))
 import Data.Functor.Const (Const (..))
+import Data.List.NonEmpty (NonEmpty)
 import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as M
 import Data.Proxy
@@ -43,6 +46,7 @@ import ICal.Component.Todo
 import ICal.ContentLine
 import ICal.Parameter
 import ICal.Property
+import ICal.Property.Other (OtherProperty)
 
 -- | [section 3.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.4)
 --
@@ -230,7 +234,6 @@ data Calendar = Calendar
     calendarCategories :: !(Set Categories),
     -- | This property is one of the new properties specified in RFC 7986.
     calendarImages :: ![Image],
-    -- TODO:
     -- [section 3.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6)
     --
     -- @
@@ -242,6 +245,9 @@ data Calendar = Calendar
     --                ;
     --                )
     -- @
+    calendarOtherProperties :: !(Map ContentLineName (NonEmpty OtherProperty)),
+    -- [section 3.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6)
+    --
     -- @
     --     component  = 1*(eventc / todoc / journalc / freebusyc /
     --                  timezonec / iana-comp / x-comp)
@@ -276,7 +282,8 @@ instance Validity Calendar where
         -- iCalendar object.
         -- @
         declare "No two VTIMEZONEs have TZIDs that one TZID parameter refers to" $
-          length (calendarTimeZones calendar) == S.size (S.fromList (map (tzidParam . timeZoneId) (calendarTimeZones calendar)))
+          length (calendarTimeZones calendar) == S.size (S.fromList (map (tzidParam . timeZoneId) (calendarTimeZones calendar))),
+        validateOtherProperties (calendarOtherProperties calendar)
       ]
 
 instance NFData Calendar
@@ -329,6 +336,7 @@ instance IsComponent Calendar where
     calendarDescriptions <- listOfPropertiesP componentProperties
     calendarCategories <- setOfPropertiesP componentProperties
     calendarImages <- listOfPropertiesP componentProperties
+    calendarOtherProperties <- otherPropertiesP calendarPropertyNames componentProperties
 
     calendarEvents <- subComponentsP componentSubcomponents
     calendarTodos <- subComponentsP componentSubcomponents
@@ -366,7 +374,8 @@ instance IsComponent Calendar where
               listOfPropertiesB calendarNames,
               listOfPropertiesB calendarDescriptions,
               setOfPropertiesB calendarCategories,
-              listOfPropertiesB calendarImages
+              listOfPropertiesB calendarImages,
+              otherPropertiesB calendarOtherProperties
             ],
         componentSubcomponents =
           M.unionsWith
@@ -379,6 +388,30 @@ instance IsComponent Calendar where
             ]
       }
 
+-- [check:tag CalendarPropertyNames]
+-- Name every property that the calendar has a field for,
+-- so that it does not parse into the other properties as well.
+calendarPropertyNames :: Set ContentLineName
+calendarPropertyNames =
+  S.fromList
+    [ propertyName (Proxy @ProductIdentifier),
+      propertyName (Proxy @Version),
+      propertyName (Proxy @CalendarScale),
+      propertyName (Proxy @Method),
+      propertyName (Proxy @CalendarTimeZoneIdentifier),
+      propertyName (Proxy @UID),
+      propertyName (Proxy @LastModified),
+      propertyName (Proxy @URL),
+      propertyName (Proxy @RefreshInterval),
+      propertyName (Proxy @Source),
+      propertyName (Proxy @Color),
+      propertyName (Proxy @Name),
+      propertyName (Proxy @Description),
+      propertyName (Proxy @Categories),
+      propertyName (Proxy @Image)
+    ]
+
+-- [check:ref CalendarPropertyNames]
 makeCalendar :: ProductIdentifier -> Calendar
 makeCalendar prodId =
   Calendar
@@ -397,6 +430,7 @@ makeCalendar prodId =
       calendarDescriptions = [],
       calendarCategories = S.empty,
       calendarImages = [],
+      calendarOtherProperties = M.empty,
       calendarEvents = [],
       calendarTodos = [],
       calendarJournals = [],
@@ -440,15 +474,22 @@ traverseCalendarTimeZones ::
   Calendar ->
   f Calendar
 traverseCalendarTimeZones visit calendar =
-  ( \events todos journals freeBusys ->
-      calendar
-        { calendarEvents = events,
-          calendarTodos = todos,
-          calendarJournals = journals,
-          calendarFreeBusys = freeBusys
-        }
-  )
-    <$> traverse (traverseEventTimeZones visit) (calendarEvents calendar)
-    <*> traverse (traverseTodoTimeZones visit) (calendarTodos calendar)
-    <*> traverse (traverseJournalTimeZones visit) (calendarJournals calendar)
-    <*> traverse (traverseFreeBusyTimeZones visit) (calendarFreeBusys calendar)
+  -- The undefined trick makes a new field a compile error here, so that
+  -- a new field that holds date-times gets visited too.
+  let Calendar _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ = undefined
+   in ( \events todos journals freeBusys timeZones others ->
+          calendar
+            { calendarEvents = events,
+              calendarTodos = todos,
+              calendarJournals = journals,
+              calendarFreeBusys = freeBusys,
+              calendarTimeZones = timeZones,
+              calendarOtherProperties = others
+            }
+      )
+        <$> traverse (traverseEventTimeZones visit) (calendarEvents calendar)
+        <*> traverse (traverseTodoTimeZones visit) (calendarTodos calendar)
+        <*> traverse (traverseJournalTimeZones visit) (calendarJournals calendar)
+        <*> traverse (traverseFreeBusyTimeZones visit) (calendarFreeBusys calendar)
+        <*> traverse (traverseTimeZoneTimeZones visit) (calendarTimeZones calendar)
+        <*> traverseOtherPropertiesTimeZones visit (calendarOtherProperties calendar)

@@ -39,8 +39,13 @@ module ICal.Component.Class
     listOfPropertiesP,
     setOfPropertiesP,
     subComponentsP,
+    otherPropertiesP,
+    traverseOtherPropertiesTimeZones,
+    validateOtherProperties,
+    knownPropertyNames,
 
     -- * Helper functions for writing the builder
+    otherPropertiesB,
     requiredPropertyB,
     optionalPropertyB,
     optionalPropertyWithDefaultB,
@@ -89,6 +94,7 @@ import GHC.Generics (Generic)
 import ICal.ContentLine
 import ICal.Parameter (TimeZoneIdentifierParam)
 import ICal.Property
+import ICal.Property.Other
 import ICal.PropertyType
 
 newtype ComponentName = ComponentName {unComponentName :: Text}
@@ -399,6 +405,7 @@ data CalendarParseFixableError
   | CalendarParseFixableErrorInvalidPropertyOmitted !ContentLine
   | -- | A property that did not parse, which is omitted, with the reason why
     CalendarParseFixableErrorUnparsablePropertyOmitted !ContentLine !(Either PropertyParseError PropertyFixableError)
+  | CalendarParseFixableErrorPropertyNotInComponent !ContentLine
   | -- | A DURATION beside the end that it may not occur with, which is omitted
     CalendarParseFixableErrorDurationOmittedBesideEnd
       !ContentLineName
@@ -434,6 +441,7 @@ instance Exception CalendarParseFixableError where
     CalendarParseFixableErrorInvalidPropertyOmitted cl -> unwords ["Invalid property omitted:", show @ContentLine cl]
     CalendarParseFixableErrorUnparsablePropertyOmitted cl reason ->
       unwords ["Property omitted because it did not parse:", show @ContentLine cl, either displayException displayException reason]
+    CalendarParseFixableErrorPropertyNotInComponent cl -> unwords ["Property that the component does not allow omitted:", show @ContentLine cl]
     CalendarParseFixableErrorDurationOmittedBesideEnd name duration ->
       unwords ["DURATION may not occur together with", show @ContentLineName name, "so it was omitted:", show @Duration duration]
     CalendarParseFixableErrorEndValueTypeFixed name start old new ->
@@ -855,3 +863,132 @@ dateTimeDueToEither = \case
 
 dateTimeDueFromEither :: Either Date DateTime -> DateTimeDue
 dateTimeDueFromEither = either DateTimeDueDate DateTimeDueDateTime
+
+-- | The properties of a component that it has no field for.
+--
+-- [section 3.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6)
+-- allows @iana-prop@ and @x-prop@ in every component, so a component keeps
+-- them.
+-- A property that ical knows but that the component has no field for is not
+-- one of them, so parsing leaves it out as a fixable error.
+otherPropertiesP ::
+  -- | The names of the properties that the component has fields for
+  Set ContentLineName ->
+  Map ContentLineName (NonEmpty ContentLineValue) ->
+  CP (Map ContentLineName (NonEmpty OtherProperty))
+otherPropertiesP fields properties =
+  let otherP :: ContentLineName -> ContentLineValue -> CP (Maybe OtherProperty)
+      otherP name value = do
+        let contentLine = ContentLine name value
+        if S.member name knownPropertyNames
+          then do
+            emitFixableError $ CalendarParseFixableErrorPropertyNotInComponent contentLine
+            pure Nothing
+          else do
+            mOther <-
+              parsedPropertyP contentLine $
+                conformMapAll PropertyParseErrorPropertyType PropertyFixableErrorPropertyType id $
+                  otherPropertyP value
+            case mOther of
+              Just other
+                | not (isValid other) -> do
+                    emitFixableError $ CalendarParseFixableErrorInvalidPropertyOmitted contentLine
+                    pure Nothing
+              _ -> pure mOther
+   in M.mapMaybe NE.nonEmpty
+        <$> M.traverseWithKey
+          (\name values -> catMaybes <$> mapM (otherP name) (NE.toList values))
+          (M.withoutKeys properties fields)
+
+otherPropertiesB ::
+  Map ContentLineName (NonEmpty OtherProperty) ->
+  Map ContentLineName (NonEmpty ContentLineValue)
+otherPropertiesB = M.map (NE.map otherPropertyB)
+
+-- | Another property must not have the name of a property that ical knows,
+-- because RFC 5545 gives each of those the components that it may occur in.
+-- For example:
+--
+-- [section 3.8.1.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.6)
+--
+-- @
+-- Conformance:  This property can be specified in "VEVENT" or "VTODO"
+--    calendar components.
+-- @
+validateOtherProperties :: Map ContentLineName (NonEmpty OtherProperty) -> Validation
+validateOtherProperties others =
+  decorateList (M.keys others) $ \name ->
+    declare "The property is not one that ical knows" $
+      S.notMember name knownPropertyNames
+
+-- [check:tag KnownPropertyNames]
+-- Name every property that ical has a type for, BEGIN and END included,
+-- because a property of the same name is not an @iana-prop@.
+knownPropertyNames :: Set ContentLineName
+knownPropertyNames =
+  S.fromList
+    [ propertyName (Proxy @Begin),
+      propertyName (Proxy @End),
+      propertyName (Proxy @CalendarScale),
+      propertyName (Proxy @Method),
+      propertyName (Proxy @CalendarTimeZoneIdentifier),
+      propertyName (Proxy @ProductIdentifier),
+      propertyName (Proxy @Version),
+      propertyName (Proxy @Attachment),
+      propertyName (Proxy @Categories),
+      propertyName (Proxy @Classification),
+      propertyName (Proxy @Comment),
+      propertyName (Proxy @Description),
+      propertyName (Proxy @GeographicPosition),
+      propertyName (Proxy @Location),
+      propertyName (Proxy @PercentComplete),
+      propertyName (Proxy @Priority),
+      propertyName (Proxy @Resources),
+      propertyName (Proxy @Status),
+      propertyName (Proxy @Summary),
+      propertyName (Proxy @DateTimeCompleted),
+      propertyName (Proxy @DateTimeEnd),
+      propertyName (Proxy @DateTimeDue),
+      propertyName (Proxy @DateTimeStart),
+      propertyName (Proxy @Duration),
+      propertyName (Proxy @FreeBusyIntervals),
+      propertyName (Proxy @Transparency),
+      propertyName (Proxy @TimeZoneIdentifier),
+      propertyName (Proxy @TimeZoneName),
+      propertyName (Proxy @TimeZoneOffsetFrom),
+      propertyName (Proxy @TimeZoneOffsetTo),
+      propertyName (Proxy @TimeZoneURL),
+      propertyName (Proxy @Attendee),
+      propertyName (Proxy @Contact),
+      propertyName (Proxy @Organizer),
+      propertyName (Proxy @RecurrenceIdentifier),
+      propertyName (Proxy @RelatedTo),
+      propertyName (Proxy @URL),
+      propertyName (Proxy @UID),
+      propertyName (Proxy @ExceptionDateTimes),
+      propertyName (Proxy @RecurrenceDateTimes),
+      propertyName (Proxy @RecurrenceRule),
+      propertyName (Proxy @Action),
+      propertyName (Proxy @Repeat),
+      propertyName (Proxy @Trigger),
+      propertyName (Proxy @Created),
+      propertyName (Proxy @DateTimeStamp),
+      propertyName (Proxy @LastModified),
+      propertyName (Proxy @SequenceNumber),
+      propertyName (Proxy @RequestStatus),
+      propertyName (Proxy @Image),
+      propertyName (Proxy @Name),
+      propertyName (Proxy @RefreshInterval),
+      propertyName (Proxy @Source),
+      propertyName (Proxy @Color),
+      propertyName (Proxy @Conference)
+    ]
+
+-- | Visit the time zones of the date-time and time values of the properties
+-- that a component has no field for.
+traverseOtherPropertiesTimeZones ::
+  (Applicative f) =>
+  (TimeZoneIdentifierParam -> f (Maybe TimeZoneIdentifierParam)) ->
+  Map ContentLineName (NonEmpty OtherProperty) ->
+  f (Map ContentLineName (NonEmpty OtherProperty))
+traverseOtherPropertiesTimeZones visit = traverse (traverse (traverseOtherPropertyTimeZone visit))

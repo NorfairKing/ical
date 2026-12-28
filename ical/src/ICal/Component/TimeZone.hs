@@ -6,16 +6,21 @@
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE RecordWildCards #-}
 {-# LANGUAGE ScopedTypeVariables #-}
+{-# LANGUAGE TypeApplications #-}
+{-# OPTIONS_GHC -Wno-unused-pattern-binds #-}
 {-# OPTIONS_GHC -fno-warn-orphans #-}
 
 module ICal.Component.TimeZone
   ( TimeZone (..),
     makeTimeZone,
+    timeZonePropertyNames,
+    traverseTimeZoneTimeZones,
     TimeZoneObservance (..),
     Daylight (..),
     Standard (..),
     Observance (..),
     makeObservance,
+    observancePropertyNames,
     isObservanceRecurrenceDateTimes,
   )
 where
@@ -23,7 +28,9 @@ where
 import Conformance
 import Control.DeepSeq
 import Control.Monad
+import Data.List.NonEmpty (NonEmpty)
 import qualified Data.List.NonEmpty as NE
+import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as M
 import Data.Proxy
 import Data.Set (Set)
@@ -34,7 +41,10 @@ import Data.Validity.Text ()
 import Data.Validity.Time ()
 import GHC.Generics (Generic)
 import ICal.Component.Class
+import ICal.ContentLine (ContentLineName)
+import ICal.Parameter (TimeZoneIdentifierParam)
 import ICal.Property
+import ICal.Property.Other (OtherProperty)
 import ICal.PropertyType.Class
 import ICal.PropertyType.DateTime
 import ICal.PropertyType.DateTimes (DateTimes (..))
@@ -481,7 +491,7 @@ data TimeZone = TimeZone
     -- ;
     -- standardc / daylightc /
     -- @
-    timeZoneObservances :: !(Set TimeZoneObservance)
+    timeZoneObservances :: !(Set TimeZoneObservance),
     -- [section 3.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6)
     --
     -- @
@@ -490,6 +500,7 @@ data TimeZone = TimeZone
     -- ;
     -- x-prop / iana-prop
     -- @
+    timeZoneOtherProperties :: !(Map ContentLineName (NonEmpty OtherProperty))
   }
   deriving (Show, Eq, Ord, Generic)
 
@@ -499,7 +510,8 @@ instance Validity TimeZone where
       [ genericValidate tz,
         declare "there is at least one timezone observance" $
           not $
-            S.null timeZoneObservances
+            S.null timeZoneObservances,
+        validateOtherProperties timeZoneOtherProperties
       ]
 
 instance NFData TimeZone
@@ -515,9 +527,22 @@ makeTimeZone tzid observances =
     { timeZoneId = tzid,
       timeZoneLastModified = Nothing,
       timeZoneURL = Nothing,
-      timeZoneObservances = observances
+      timeZoneObservances = observances,
+      timeZoneOtherProperties = M.empty
     }
 
+-- [check:tag TimeZonePropertyNames]
+-- Name every property that the time zone has a field for,
+-- so that it does not parse into the other properties as well.
+timeZonePropertyNames :: Set ContentLineName
+timeZonePropertyNames =
+  S.fromList
+    [ propertyName (Proxy @TimeZoneIdentifier),
+      propertyName (Proxy @LastModified),
+      propertyName (Proxy @TimeZoneURL)
+    ]
+
+-- [check:ref TimeZonePropertyNames]
 vTimeZoneP :: Component -> CP TimeZone
 vTimeZoneP Component {..} = do
   timeZoneId <- requiredPropertyP componentProperties
@@ -532,6 +557,7 @@ vTimeZoneP Component {..} = do
     Nothing -> unfixableError $ CalendarParseErrorTimeZone TimeZoneParseErrorNoObservances
     Just ne -> pure $ S.fromList $ NE.toList ne
 
+  timeZoneOtherProperties <- otherPropertiesP timeZonePropertyNames componentProperties
   pure TimeZone {..}
 
 vTimeZoneB :: TimeZone -> Component
@@ -541,7 +567,8 @@ vTimeZoneB TimeZone {..} =
         mconcat
           [ requiredPropertyB timeZoneId,
             optionalPropertyB timeZoneLastModified,
-            optionalPropertyB timeZoneURL
+            optionalPropertyB timeZoneURL,
+            otherPropertiesB timeZoneOtherProperties
           ],
       componentSubcomponents =
         M.unionsWith (<>) $
@@ -625,7 +652,9 @@ data Observance = Observance
     -- @
     observanceComment :: !(Set Comment),
     observanceRecurrenceDateTimes :: !(Set RecurrenceDateTimes),
-    observanceTimeZoneName :: !(Set TimeZoneName)
+    observanceTimeZoneName :: !(Set TimeZoneName),
+    -- | The properties that the observance has no field for.
+    observanceOtherProperties :: !(Map ContentLineName (NonEmpty OtherProperty))
   }
   deriving (Show, Eq, Ord, Generic)
 
@@ -636,7 +665,8 @@ instance Validity Observance where
         validateImpreciseLocalTime observanceDateTimeStart,
         validateDateTimeStartRRule (DateTimeStartDateTime (DateTimeFloating observanceDateTimeStart)) observanceRecurrenceRules,
         decorateList (S.toList observanceRecurrenceDateTimes) $ \rdate ->
-          declare "The RDATE is a date with local time" $ isObservanceRecurrenceDateTimes rdate
+          declare "The RDATE is a date with local time" $ isObservanceRecurrenceDateTimes rdate,
+        validateOtherProperties observanceOtherProperties
       ]
 
 instance NFData Observance
@@ -650,9 +680,26 @@ makeObservance start from to =
       observanceRecurrenceRules = S.empty,
       observanceComment = S.empty,
       observanceRecurrenceDateTimes = S.empty,
-      observanceTimeZoneName = S.empty
+      observanceTimeZoneName = S.empty,
+      observanceOtherProperties = M.empty
     }
 
+-- [check:tag ObservancePropertyNames]
+-- Name every property that the observance has a field for,
+-- so that it does not parse into the other properties as well.
+observancePropertyNames :: Set ContentLineName
+observancePropertyNames =
+  S.fromList
+    [ propertyName (Proxy @DateTimeStart),
+      propertyName (Proxy @TimeZoneOffsetTo),
+      propertyName (Proxy @TimeZoneOffsetFrom),
+      propertyName (Proxy @RecurrenceRule),
+      propertyName (Proxy @Comment),
+      propertyName (Proxy @RecurrenceDateTimes),
+      propertyName (Proxy @TimeZoneName)
+    ]
+
+-- [check:ref ObservancePropertyNames]
 observanceP :: Component -> CP Observance
 observanceP Component {..} = do
   -- [section 3.6.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.5)
@@ -695,6 +742,7 @@ observanceP Component {..} = do
   forM_ otherRDates $ \rdate ->
     emitFixableError $ CalendarParseFixableErrorInvalidPropertyOmitted $ propertyContentLineB rdate
   observanceTimeZoneName <- setOfPropertiesP componentProperties
+  observanceOtherProperties <- otherPropertiesP observancePropertyNames componentProperties
   pure Observance {..}
 
 isObservanceRecurrenceDateTimes :: RecurrenceDateTimes -> Bool
@@ -717,7 +765,43 @@ observanceB Observance {..} =
             setOfPropertiesB observanceRecurrenceRules,
             setOfPropertiesB observanceComment,
             setOfPropertiesB observanceRecurrenceDateTimes,
-            setOfPropertiesB observanceTimeZoneName
+            setOfPropertiesB observanceTimeZoneName,
+            otherPropertiesB observanceOtherProperties
           ],
       componentSubcomponents = M.empty
     }
+
+-- | Visit the time zones that a time zone refers to, in the properties that
+-- it and its observances have no field for.
+traverseTimeZoneTimeZones ::
+  (Applicative f) =>
+  (TimeZoneIdentifierParam -> f (Maybe TimeZoneIdentifierParam)) ->
+  TimeZone ->
+  f TimeZone
+traverseTimeZoneTimeZones visit timeZone =
+  -- The undefined trick makes a new field a compile error here, so that
+  -- a new date-time field gets visited too.
+  let TimeZone _ _ _ _ _ = undefined
+      timeZoneObservance = \case
+        TimeZoneObservanceStandard (Standard o) -> TimeZoneObservanceStandard . Standard <$> traverseObservanceTimeZones visit o
+        TimeZoneObservanceDaylight (Daylight o) -> TimeZoneObservanceDaylight . Daylight <$> traverseObservanceTimeZones visit o
+   in ( \others observances ->
+          timeZone
+            { timeZoneOtherProperties = others,
+              timeZoneObservances = S.fromList observances
+            }
+      )
+        <$> traverseOtherPropertiesTimeZones visit (timeZoneOtherProperties timeZone)
+        <*> traverse timeZoneObservance (S.toList (timeZoneObservances timeZone))
+
+traverseObservanceTimeZones ::
+  (Applicative f) =>
+  (TimeZoneIdentifierParam -> f (Maybe TimeZoneIdentifierParam)) ->
+  Observance ->
+  f Observance
+traverseObservanceTimeZones visit observance =
+  -- The undefined trick makes a new field a compile error here, so that
+  -- a new date-time field gets visited too.
+  let Observance _ _ _ _ _ _ _ _ = undefined
+   in (\others -> observance {observanceOtherProperties = others})
+        <$> traverseOtherPropertiesTimeZones visit (observanceOtherProperties observance)

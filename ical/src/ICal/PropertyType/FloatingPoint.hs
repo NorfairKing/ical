@@ -58,7 +58,7 @@ import Text.Read
 --     -3.14
 -- @
 newtype FloatingPoint = FloatingPoint {unFloatingPoint :: Double}
-  deriving (Show, Eq, Generic)
+  deriving (Show, Eq, Ord, Generic)
 
 instance Validity FloatingPoint where
   validate fp@FloatingPoint {..} =

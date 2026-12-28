@@ -26,6 +26,7 @@ library
       ICal.Parameter.Class
       ICal.Parameter.ValueDataType
       ICal.Property
+      ICal.Property.Other
       ICal.PropertyType
       ICal.PropertyType.Binary
       ICal.PropertyType.CalAddress
