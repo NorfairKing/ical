@@ -299,7 +299,7 @@ instance GenValid OtherPropertyValue where
         OtherPropertyValueInteger <$> genValid,
         OtherPropertyValuePeriod <$> genValid,
         OtherPropertyValueRecur <$> genValid,
-        OtherPropertyValueText <$> genValid,
+        (OtherPropertyValueText <$> genValid) `suchThat` isValid,
         OtherPropertyValueTime <$> genValid,
         OtherPropertyValueURI <$> genValid,
         OtherPropertyValueUTCOffset <$> genValid,

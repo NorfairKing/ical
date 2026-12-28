@@ -125,7 +125,7 @@ instance Validity OtherPropertyValue where
           OtherPropertyValueInteger _ -> valid
           OtherPropertyValuePeriod _ -> valid
           OtherPropertyValueRecur _ -> valid
-          OtherPropertyValueText _ -> valid
+          OtherPropertyValueText t -> validateTextValue t
           OtherPropertyValueTime _ -> valid
           OtherPropertyValueURI _ -> valid
           OtherPropertyValueUTCOffset _ -> valid

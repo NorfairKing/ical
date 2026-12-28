@@ -1937,6 +1937,8 @@ spec = do
     -- @
     it "is not valid with a line break in the value of a value type that ical does not know" $
       shouldBeInvalid (OtherPropertyValueOther (ParamValueUnquoted "X-A") "a\r\nb")
+    it "is not valid with a control character in a text value" $
+      shouldBeInvalid (OtherPropertyValueText "a\bb")
     it "is not valid with a TZID parameter on a floating date-time" $
       shouldBeInvalid
         OtherProperty
