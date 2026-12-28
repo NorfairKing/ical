@@ -14,7 +14,7 @@ mkDerivation {
   ];
   testHaskellDepends = [
     base bytestring containers genvalidity-sydtest ical ical-gen path
-    sydtest time unix
+    QuickCheck sydtest text time unix
   ];
   testToolDepends = [ sydtest-discover ];
   license = lib.licenses.mit;

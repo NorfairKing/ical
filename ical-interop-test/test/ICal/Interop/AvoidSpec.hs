@@ -5,10 +5,13 @@ module ICal.Interop.AvoidSpec (spec) where
 
 import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.Set as S
+import qualified Data.Text as T
 import qualified Data.Time as Time
 import ICal
+import ICal.Component.Gen (withTimeZonesFor)
 import ICal.Gen ()
 import ICal.Interop.Avoid
+import Test.QuickCheck (forAll)
 import Test.Syd
 import Test.Syd.Validity
 
@@ -51,6 +54,45 @@ spec = do
 
     it "produces valid calendars" $
       producesValid (withoutGregorianCutover @Calendar)
+
+  describe "withPlainTimeZoneIdentifiers" $ do
+    let start = Time.LocalTime (Time.fromGregorian 2020 1 1) (Time.TimeOfDay 0 0 0)
+    let withTimeZone identifier param =
+          (makeCalendar (ProductIdentifier "x"))
+            { calendarTimeZones =
+                [ makeTimeZone
+                    (TimeZoneIdentifier identifier)
+                    (S.singleton (TimeZoneObservanceStandard (Standard (makeObservance start (TimeZoneOffsetFrom (UTCOffset 0)) (TimeZoneOffsetTo (UTCOffset 0))))))
+                ],
+              calendarEvents =
+                [ (makeEvent (UID "0") (DateTimeStamp (Time.UTCTime (Time.fromGregorian 2020 1 1) 0)))
+                    { eventDateTimeStart = Just (DateTimeStartDateTime (DateTimeZoned (TimeZoneIdentifierParam (ParamValueUnquoted param)) start))
+                    }
+                ]
+            }
+
+    it "keeps a parameter value that differs in case referring to its time zone" $
+      withPlainTimeZoneIdentifiers (T.all (/= '^')) (withTimeZone "a^b" "A^B")
+        `shouldBe` withTimeZone "tz1" "tz1"
+
+    it "keeps an identifier and what refers to it as they are" $
+      withPlainTimeZoneIdentifiers (T.all (/= '^')) (withTimeZone "ab" "AB")
+        `shouldBe` withTimeZone "ab" "AB"
+
+    it "replaces an identifier when a parameter value that refers to it cannot be kept" $
+      withPlainTimeZoneIdentifiers (T.all (/= 'B')) (withTimeZone "ab" "AB")
+        `shouldBe` withTimeZone "tz1" "tz1"
+
+    it "does not replace an identifier by one that another time zone has" $ do
+      let timeZonesOf identifier = calendarTimeZones (withTimeZone identifier "x")
+      let withTimeZones identifiers = (makeCalendar (ProductIdentifier "x")) {calendarTimeZones = concatMap timeZonesOf identifiers}
+      withPlainTimeZoneIdentifiers (T.all (/= '^')) (withTimeZones ["TZ1", "^"])
+        `shouldBe` withTimeZones ["TZ1", "tz2"]
+
+    it "produces valid calendars" $
+      forAllValid $ \generated ->
+        forAll (withTimeZonesFor generated) $ \calendar ->
+          shouldBeValid (withPlainTimeZoneIdentifiers (const False) calendar)
 
   describe "mapReferencedTimeZones" $
     it "changes a time zone that a quoted parameter value refers to, and no other" $ do

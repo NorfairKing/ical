@@ -38,6 +38,7 @@ tests:
     - -rtsopts
     - -with-rtsopts=-N
     dependencies:
+    - QuickCheck
     - bytestring
     - containers
     - genvalidity-sydtest
@@ -46,5 +47,6 @@ tests:
     - ical-interop-test
     - path
     - sydtest
+    - text
     - time
     - unix

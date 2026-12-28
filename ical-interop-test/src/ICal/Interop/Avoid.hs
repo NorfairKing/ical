@@ -36,13 +36,13 @@ module ICal.Interop.Avoid
 where
 
 import qualified Data.CaseInsensitive as CI
-import qualified Data.Char as Char
 import Data.Either (fromRight)
-import Data.List (find)
+import Data.List (find, partition)
 import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.List.NonEmpty as NE
 import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as M
+import qualified Data.Set as S
 import Data.Text (Text)
 import qualified Data.Text as T
 import qualified Data.Time as Time
@@ -152,20 +152,33 @@ withoutByParts rule =
 -- | Replaces the time zone identifiers that an implementation cannot keep,
 -- in VTIMEZONEs and TZID parameters alike, by plain ones, so that they keep
 -- referring to each other.
+-- A parameter can differ in case from the identifier that it refers to, so an
+-- identifier is only kept if everything that refers to it can be kept too.
 -- It has to come before the other changes to text, if those would change an
 -- identifier that it keeps.
 withPlainTimeZoneIdentifiers :: (Text -> Bool) -> Calendar -> Calendar
-withPlainTimeZoneIdentifiers keep =
-  everywhere (\(TimeZoneIdentifier t) -> TimeZoneIdentifier (plainTimeZoneIdentifier keep t))
-    . everywhere (tzidParam . TimeZoneIdentifier . plainTimeZoneIdentifier keep . CI.original . paramValueCI . unTimeZoneIdentifierParam)
-
--- | Replaces an identifier that is not to be kept by the code points of its
--- characters, as at most sixty ASCII letters and digits.
-plainTimeZoneIdentifier :: (Text -> Bool) -> Text -> Text
-plainTimeZoneIdentifier keep t =
-  if keep t
-    then t
-    else T.pack (take 60 (concat ["tz", concatMap (show @Int . Char.ord) (T.unpack t)]))
+withPlainTimeZoneIdentifiers canKeep calendar =
+  let identifiers = map timeZoneId (calendarTimeZones calendar)
+      params = S.toList (calendarTimeZoneIdentifierParams calendar)
+      isKept :: TimeZoneIdentifier -> Bool
+      isKept identifier =
+        all canKeep $
+          unTimeZoneIdentifier identifier
+            : [ CI.original (paramValueCI (unTimeZoneIdentifierParam param))
+              | param <- params,
+                timeZoneIdentifierParamRefersTo param identifier
+              ]
+      (kept, replaced) = partition isKept identifiers
+      plainIdentifiers =
+        filter
+          (`notElem` map (CI.mk . unTimeZoneIdentifier) kept)
+          [CI.mk (T.pack (concat ["tz", show @Int number])) | number <- [1 ..]]
+      replacements = M.fromList (zip replaced (map (TimeZoneIdentifier . CI.original) plainIdentifiers))
+      replaceParam :: TimeZoneIdentifierParam -> TimeZoneIdentifierParam
+      replaceParam param =
+        maybe param tzidParam $
+          find (timeZoneIdentifierParamRefersTo param) identifiers >>= (`M.lookup` replacements)
+   in everywhere (\identifier -> M.findWithDefault identifier identifier replacements) (everywhere replaceParam calendar)
 
 -- | Writes each TZID parameter exactly like the TZID of the VTIMEZONE that it
 -- refers to, for implementations that compare them case-sensitively.
