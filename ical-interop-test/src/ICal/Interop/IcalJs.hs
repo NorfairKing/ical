@@ -1,0 +1,104 @@
+{-# LANGUAGE OverloadedStrings #-}
+{-# LANGUAGE QuasiQuotes #-}
+
+-- | The JavaScript library ical.js.
+module ICal.Interop.IcalJs
+  ( icalJsImplementation,
+  )
+where
+
+import qualified Data.ByteString as SB
+import Data.List.NonEmpty (NonEmpty (..))
+import ICal
+import ICal.Interop (Implementation (..))
+import ICal.Interop.Avoid
+import ICal.Interop.Everywhere
+import ICal.Interop.Exclusion
+import Path
+
+icalJsImplementation :: Implementation
+icalJsImplementation =
+  Implementation
+    { implementationEchoProgram = [relfile|icaljs-echo|],
+      implementationExclusions = icalJsExclusions,
+      implementationRepairOutput = withFinalCRLF
+    }
+
+icalJsExclusions :: [Exclusion]
+icalJsExclusions =
+  [ -- ical.js takes the values of a parameter that it does not know as one
+    -- value if one of them is empty, and keeps only the first of them if they
+    -- are quoted.
+    exclusion
+      "more than one value of an unknown parameter"
+      ( inEvent ["X-A;X-P=a,,b:c"]
+          :| [ inEvent ["X-A;X-P=\"a\",\"b\":c"]
+             ]
+      )
+      withOneValuePerOtherParameter,
+    -- ical.js takes an escaped backslash at the end of a value in a list,
+    -- followed by the comma that separates it from the next one, as a
+    -- backslash and an escaped comma.
+    -- It does the same with the semicolon after the description of a
+    -- REQUEST-STATUS.
+    exclusion
+      "escaped backslashes before separators"
+      ( inEvent ["CATEGORIES:a\\\\,b"]
+          :| [ inEvent ["RESOURCES:a\\\\,b"],
+               inEvent ["REQUEST-STATUS:2.0;a\\\\;b"]
+             ]
+      )
+      withoutBackslashesBeforeSeparators,
+    -- ical.js parses a parameter with multiple quoted values, such as
+    -- DELEGATED-FROM="mailto:a","mailto:b", into a broken property value.
+    exclusion
+      "more than one quoted value of a parameter"
+      ( inEvent ["ATTENDEE;DELEGATED-FROM=\"mailto:a\",\"mailto:b\":mailto:c@example.com"]
+          :| [ inEvent ["ATTENDEE;DELEGATED-TO=\"mailto:a\",\"mailto:b\":mailto:c@example.com"],
+               inEvent ["ATTENDEE;MEMBER=\"mailto:a\",\"mailto:b\":mailto:c@example.com"]
+             ]
+      )
+      (everywhere withOneCalendarAddressPerParameter),
+    -- ical.js quotes a parameter with multiple values as one value.
+    exclusion
+      "more than one unquoted value of a parameter"
+      ( inEvent ["IMAGE;VALUE=URI;DISPLAY=BADGE,THUMBNAIL:https://example.com/a.png"]
+          :| [ inEvent ["CONFERENCE;VALUE=URI;FEATURE=AUDIO,VIDEO:https://example.com/a"]
+             ]
+      )
+      withOneDisplayAndFeature,
+    -- ical.js holds COUNT and INTERVAL as JavaScript numbers, which lose
+    -- precision past 2^53, but the grammar bounds neither.
+    exclusion
+      "COUNTs and INTERVALs beyond 2^53"
+      ( inEvent ["RRULE:FREQ=DAILY;COUNT=9007199254740993"]
+          :| [ inEvent ["RRULE:FREQ=DAILY;INTERVAL=9007199254740993"]
+             ]
+      )
+      ( everywhere (\(Interval i) -> Interval (min i maxSafeInteger))
+          . everywhere (\(Count c) -> Count (min c maxSafeInteger))
+      ),
+    -- ical.js renders a FLOAT or a GEO number of a magnitude from 1e21 on, or
+    -- below 1e-6, with an exponent, which their grammars do not allow.
+    exclusion
+      "numbers with an exponent"
+      ( inEvent ["X-A;VALUE=FLOAT:0.0000001"]
+          :| [ inEvent ["X-A;VALUE=FLOAT:1000000000000000000000.0"],
+               inEvent ["GEO:1;0.0000001"]
+             ]
+      )
+      ( everywhere (withFloatsBetween 1e-6 1e21)
+          . everywhere (withGeographicPositionsBetween 1e-6 1e21)
+      )
+  ]
+
+maxSafeInteger :: Word
+maxSafeInteger = 2 ^ (53 :: Int) - 1
+
+-- | ical.js renders a calendar without the CRLF that ends its last line,
+-- which RFC 5545 requires of every content line.
+withFinalCRLF :: SB.ByteString -> SB.ByteString
+withFinalCRLF output =
+  if "\r\n" `SB.isSuffixOf` output
+    then output
+    else SB.concat [output, "\r\n"]

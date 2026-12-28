@@ -10,6 +10,7 @@ self: super:
 let
   python-echo = callPackage ../ical-interop-test/interop-packages/python/icalendar { };
   libical-echo = callPackage ../ical-interop-test/interop-packages/c/libical { };
+  icaljs-echo = callPackage ../ical-interop-test/interop-packages/javascript/ical.js { };
   icalPackages =
     let
       icalPkg = name:
@@ -45,6 +46,7 @@ let
           interop-inputs = [
             python-echo
             libical-echo
+            icaljs-echo
           ];
         in
         overrideCabal (icalPkg "ical-interop-test") (old: {

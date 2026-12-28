@@ -20,6 +20,7 @@ library
       ICal.Interop.Dropped
       ICal.Interop.Everywhere
       ICal.Interop.Exclusion
+      ICal.Interop.IcalJs
       ICal.Interop.Libical
       ICal.Interop.Normalise
       ICal.Interop.Python
@@ -56,6 +57,7 @@ test-suite ical-interop-test
       ICal.Interop.LibicalSpec
       ICal.Interop.NormaliseSpec
       ICal.InteropSpec
+      IcalJsInteropSpec
       LibicalInteropSpec
       PythonInteropSpec
       Paths_ical_interop_test
