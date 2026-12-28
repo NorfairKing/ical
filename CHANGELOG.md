@@ -66,6 +66,7 @@
   were in UTC, as the fixable error `PropertyFixableErrorDateTimeNotUTC`.
   `utcDateTimeP` parses such a date-time.
 
+* A `GEO` latitude of -90, the South Pole, is valid.
 * `GEO` renders its floats without an exponent, as the `float` grammar
   requires: `0.05` instead of `5.0e-2`.
 * `GEO` and `FLOAT` values parse with a leading `+`, as the grammar allows.

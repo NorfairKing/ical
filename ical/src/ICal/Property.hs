@@ -1186,7 +1186,7 @@ instance Validity GeographicPosition where
   validate gp@GeographicPosition {..} =
     mconcat
       [ genericValidate gp,
-        declare "The latitude is between -90 and 90" $ -90 < geographicPositionLat && geographicPositionLat <= 90,
+        declare "The latitude is between -90 and 90" $ -90 <= geographicPositionLat && geographicPositionLat <= 90,
         validateNotNaN geographicPositionLon,
         validateNotInfinite geographicPositionLon
       ]

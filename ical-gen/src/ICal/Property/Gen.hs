@@ -99,9 +99,9 @@ instance GenValid GeographicPosition where
   genValid =
     GeographicPosition
       <$> frequency
-        [ (4, choose (-90, 90) `suchThat` (> -90)),
-          (4, genValid `suchThat` (\latitude -> -90 < latitude && latitude <= 90)),
-          (1, pure 90)
+        [ (4, choose (-90, 90)),
+          (4, genValid `suchThat` (\latitude -> -90 <= latitude && latitude <= 90)),
+          (1, elements [-90, 90])
         ]
       <*> genValid `suchThat` (\longitude -> not (isNaN longitude || isInfinite longitude))
   shrinkValid (GeographicPosition lat lon) =

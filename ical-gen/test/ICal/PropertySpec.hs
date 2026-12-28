@@ -446,9 +446,50 @@ spec = do
       checkCoverage $
         forAllValid $ \(GeographicPosition lat lon) ->
           cover 1 (lat == 90) "north pole" $
-            cover 1 (lat /= 0 && abs lat < 1e-3) "latitude near the equator" $
-              cover 1 (abs lon > 360) "far longitude" True
+            cover 1 (lat == -90) "south pole" $
+              cover 1 (lat /= 0 && abs lat < 1e-3) "latitude near the equator" $
+                cover 1 (abs lon > 360) "far longitude" True
+    it "is valid at both poles" $ do
+      shouldBeValid
+        ( GeographicPosition
+            { geographicPositionLat = 90,
+              geographicPositionLon = 0
+            }
+        )
+      shouldBeValid
+        ( GeographicPosition
+            { geographicPositionLat = -90,
+              geographicPositionLon = 0
+            }
+        )
+    it "is not valid beyond a pole" $ do
+      shouldBeInvalid
+        ( GeographicPosition
+            { geographicPositionLat = 90.5,
+              geographicPositionLon = 0
+            }
+        )
+      shouldBeInvalid
+        ( GeographicPosition
+            { geographicPositionLat = -90.5,
+              geographicPositionLon = 0
+            }
+        )
     propertySpec @GeographicPosition
+    -- [section 3.8.1.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.6)
+    --
+    -- @
+    --    Any spatial address with a latitude of +90 (90) or -90 degrees
+    --    will specify the position at the North or South Pole,
+    --    respectively.
+    -- @
+    propertyExampleSpec
+      "GEO:-90.0;0.0"
+      ( GeographicPosition
+          { geographicPositionLat = -90,
+            geographicPositionLon = 0
+          }
+      )
     propertyExampleSpec
       "GEO:37.386013;-122.082932"
       ( GeographicPosition
