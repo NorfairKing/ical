@@ -1,0 +1,1 @@
+Property omitted because it did not parse: ContentLine {contentLineName = ContentLineName {unContentLineName = "URL"}, contentLineValue = ContentLineValue {contentLineValueParams = fromList [], contentLineValueRaw = "/relative/path"}} Unparseable URI "/relative/path"

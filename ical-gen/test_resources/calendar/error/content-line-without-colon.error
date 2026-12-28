@@ -1,0 +1,6 @@
+1:8:
+  |
+1 | SUMMARY
+  |        ^
+unexpected end of input
+expecting '-', ':', ';', digit, or letter

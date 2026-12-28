@@ -87,6 +87,22 @@ spec = do
       forAllValid $ \unfoldedLine ->
         let physicalLines = T.splitOn "\r\n" (renderUnfoldedLines [unfoldedLine])
          in filter ((> 75) . SB.length . TE.encodeUtf8) physicalLines `shouldBe` []
+    it "fits as many characters on a line as their UTF-8 encoding allows" $ do
+      let charactersPerLine c =
+            map T.length $
+              T.splitOn "\r\n " $
+                T.dropEnd 2 $
+                  renderUnfoldedLines [UnfoldedLine (T.replicate 80 (T.singleton c))]
+      map
+        charactersPerLine
+        ['\x7f', '\x80', '\x7ff', '\x800', '\xffff', '\x10000']
+        `shouldBe` [ [73, 7],
+                     [36, 36, 8],
+                     [36, 36, 8],
+                     [24, 24, 24, 8],
+                     [24, 24, 24, 8],
+                     [18, 18, 18, 18, 8]
+                   ]
     it "produces the same folded line as before" $
       pureGoldenTextFile
         "test_resources/unfolded-lines.txt"

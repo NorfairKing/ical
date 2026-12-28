@@ -1,0 +1,35 @@
+Invalid uri in a parameter
+"no uri"
+
+Could not parse time value: "yesterday"
+using format string: "%Y%m%d"
+
+Unexpected value type.
+actual:    ValueDataTypeText
+expected:  ValueDataTypeURI
+
+Unparseable BINARY: "not base64"
+"%%%"
+
+Unparseable BOOLEAN "foo"
+Unparseable INTEGER "foo"
+Unparseable URI "foo"
+Unparseable UTC Offset "foo"
+Unparseable Period "foo"
+Unparseable Floating point number "foo"
+Recurrence rule part not found: "FREQ"
+Recurrence rule part BYHOUR value out of range: "24"
+Unknown FREQ value: "FORTNIGHTLY"
+Unreadable INTERVAL value: "foo"
+Unreadable COUNT value: "foo"
+Unreadable BYSECOND value: "foo"
+Unreadable BYMINUTE value: "foo"
+Unreadable BYHOUR value: "foo"
+Unreadable BYDAY value: "foo"
+Unreadable BYMONTHDAY value: "foo"
+Unreadable BYYEARDAY value: "foo"
+Unreadable BYWEEKNO value: "foo"
+Unreadable BYMONTH value: "foo"
+Unreadable BYSETPOS value: "foo"
+Unknown day of week value: "foo"
+Expected at least one value, but the list of values is empty.

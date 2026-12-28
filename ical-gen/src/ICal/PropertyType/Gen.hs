@@ -180,6 +180,22 @@ propertyTypeExampleSpec clv value = withFrozenCallStack $ do
   propertyTypeParseExampleSpec clv value
   propertyTypeRenderExampleSpec clv value
 
+-- | Even lenient parsing must refuse this value, with exactly this error.
+propertyTypeRefusesSpec ::
+  forall a.
+  (HasCallStack, Show a, IsPropertyType a) =>
+  ContentLineValue ->
+  PropertyTypeParseError ->
+  Spec
+propertyTypeRefusesSpec input expected = withFrozenCallStack $
+  it "refuses this example with the right error" $
+    context (show input) $
+      case runConformLenient (propertyTypeP input) of
+        Left err -> err `shouldBe` expected
+        Right (value, _) ->
+          expectationFailure $
+            unlines ["Should have refused this value but parsed it into:", ppShow (value :: a)]
+
 propertyTypeSpec ::
   forall a.
   (HasCallStack, Show a, Eq a, GenValid a, IsPropertyType a) =>

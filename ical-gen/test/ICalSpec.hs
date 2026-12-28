@@ -361,20 +361,50 @@ spec = do
 
   let calendarFixableDir = [reldir|test_resources/calendar/fixable|]
   scenarioDirRecur calendarFixableDir $ \rf -> do
-    let calFile = fromRelFile (calendarFixableDir </> rf)
-    it "cannot parse this calendar strictly" $ do
-      contents <- SB.readFile calFile
-      case runConformStrict $ parseICalendarByteString contents of
-        Left _ -> pure ()
-        Right ical -> expectationFailure $ unlines ["Should have failed but succeeded in parsing this ical:", ppShow ical]
+    let relCalFile = calendarFixableDir </> rf
+    when (fileExtension relCalFile == Just ".ics") $ do
+      it "cannot parse this calendar strictly" $ do
+        contents <- SB.readFile $ fromRelFile relCalFile
+        case runConformStrict $ parseICalendarByteString contents of
+          Left _ -> pure ()
+          Right ical -> expectationFailure $ unlines ["Should have failed but succeeded in parsing this ical:", ppShow ical]
 
-    it "can parse this calendar leniently and turn it into something valid that can be parsed strictly" $ do
-      contents <- SB.readFile calFile
-      ical <- shouldConformLenient $ parseICalendarByteString contents
-      shouldBeValid ical
-      let rendered = renderICalendarByteString ical
-      ical' <- shouldConformStrict $ parseICalendarByteString rendered
-      ical' `shouldBe` ical
+      it "can parse this calendar leniently and turn it into something valid that can be parsed strictly" $ do
+        contents <- SB.readFile $ fromRelFile relCalFile
+        ical <- shouldConformLenient $ parseICalendarByteString contents
+        shouldBeValid ical
+        let rendered = renderICalendarByteString ical
+        ical' <- shouldConformStrict $ parseICalendarByteString rendered
+        ical' `shouldBe` ical
+
+      it "makes the same fixes to this calendar as before" $ do
+        contents <- SB.readFile $ fromRelFile relCalFile
+        fixesFile <- replaceExtension ".fixes" relCalFile
+        case runConformLenient $ parseICalendarByteString contents of
+          Left err -> expectationFailure $ displayException err
+          Right (_, Notes fixableErrors warnings) ->
+            pure $
+              pureGoldenStringFile (fromRelFile fixesFile) $
+                unlines $
+                  concat [map displayException fixableErrors, map displayException warnings]
+
+      it "turns this calendar into the same calendar as before" $ do
+        contents <- SB.readFile $ fromRelFile relCalFile
+        fixedFile <- replaceExtension ".fixed" relCalFile
+        ical <- shouldConformLenient $ parseICalendarByteString contents
+        pure $ pureGoldenByteStringFile (fromRelFile fixedFile) (renderICalendarByteString ical)
+
+  let calendarWarningDir = [reldir|test_resources/calendar/warning|]
+  scenarioDirRecur calendarWarningDir $ \rf -> do
+    let relCalFile = calendarWarningDir </> rf
+    when (fileExtension relCalFile == Just ".ics") $
+      it "gives the same warnings about this calendar as before" $ do
+        contents <- SB.readFile $ fromRelFile relCalFile
+        warningsFile <- replaceExtension ".warnings" relCalFile
+        case runConform $ parseICalendarByteString contents of
+          Left err -> expectationFailure $ displayException err
+          Right (_, warnings) ->
+            pure $ pureGoldenStringFile (fromRelFile warningsFile) $ unlines $ map displayException warnings
 
   let calendarErrorDir = [reldir|test_resources/calendar/error|]
   scenarioDirRecur calendarErrorDir $ \rf -> do

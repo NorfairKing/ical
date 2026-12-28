@@ -1,0 +1,1 @@
+Document uses LF line endings beside CRLF ones, so they were read as line breaks too.

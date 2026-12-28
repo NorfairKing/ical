@@ -1,0 +1,5 @@
+Multiple values of optional property: ContentLineName {unContentLineName = "CLASS"}
+ContentLineValue {contentLineValueParams = fromList [], contentLineValueRaw = "PRIVATE"}
+ContentLineValue {contentLineValueParams = fromList [], contentLineValueRaw = "PUBLIC"}
+ContentLineValue {contentLineValueParams = fromList [], contentLineValueRaw = "CONFIDENTIAL"}
+

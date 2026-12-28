@@ -8,6 +8,7 @@ module ICal.PropertySpec (spec) where
 
 import Conformance
 import Conformance.TestUtils (shouldConformStrict)
+import Control.Exception (displayException)
 import Data.GenValidity.Text
 import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.Map.Strict as M
@@ -32,6 +33,8 @@ spec = do
   describe "CalendarScale" $ do
     genValidSpec @CalendarScale
     propertySpec @CalendarScale
+    propertyRefusesSpec @CalendarScale "CALSCALE:JULIAN" (PropertyParseErrorUnknownCalendarScale "JULIAN")
+    propertyRefusesSpec @CalendarScale "METHOD:GREGORIAN" (PropertyParseErrorMismatchedPropertyName "CALSCALE" "METHOD")
 
     -- [section 3.7.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.7.1)
     --
@@ -105,6 +108,7 @@ spec = do
   describe "Attachment" $ do
     genValidSpec @Attachment
     propertySpec @Attachment
+    propertyRefusesSpec @Attachment "ATTACH;VALUE=TEXT:foo" (PropertyParseErrorValueMismatch "ATTACH" (Just ValueDataTypeText) (Just ValueDataTypeURI) [ValueDataTypeBinary])
     -- From Section 3.1.3 with [Erratum 5602](https://www.rfc-editor.org/errata/eid5602):
     --
     -- @
@@ -216,6 +220,7 @@ spec = do
   describe "RecurrenceIdentifier" $ do
     genValidSpec @RecurrenceIdentifier
     propertySpec @RecurrenceIdentifier
+    propertyRefusesSpec @RecurrenceIdentifier "RECURRENCE-ID;VALUE=TEXT:foo" (PropertyParseErrorValueMismatch "RECURRENCE-ID" (Just ValueDataTypeText) (Just ValueDataTypeDateTime) [ValueDataTypeDate])
     -- [section 3.8.4.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4.4)
     --
     -- @
@@ -330,6 +335,7 @@ spec = do
   describe "DateTimeDue" $ do
     genValidSpec @DateTimeDue
     propertySpec @DateTimeDue
+    propertyRefusesSpec @DateTimeDue "DUE;VALUE=TEXT:foo" (PropertyParseErrorValueMismatch "DUE" (Just ValueDataTypeText) (Just ValueDataTypeDateTime) [ValueDataTypeDate])
 
     -- [section 3.8.2.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.3)
     --
@@ -343,6 +349,7 @@ spec = do
   describe "DateTimeStart" $ do
     genValidSpec @DateTimeStart
     propertySpec @DateTimeStart
+    propertyRefusesSpec @DateTimeStart "DTSTART;VALUE=TEXT:foo" (PropertyParseErrorValueMismatch "DTSTART" (Just ValueDataTypeText) (Just ValueDataTypeDateTime) [ValueDataTypeDate])
     propertyExampleSpec
       "DTSTART:19980118T073000Z"
       (DateTimeStartDateTime (DateTimeUTC (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 1998 01 18) (WholeTimeOfDay 07 30 00)))))
@@ -513,6 +520,7 @@ spec = do
             geographicPositionLon = 0
           }
       )
+    propertyRefusesSpec @GeographicPosition "GEO:somewhere" (PropertyParseErrorUnReadableGeographicPosition "somewhere")
     propertyExampleSpec
       "GEO:37.386013;-122.082932"
       ( GeographicPosition
@@ -595,6 +603,7 @@ spec = do
   describe "Status" $ do
     genValidSpec @Status
     propertySpec @Status
+    propertyRefusesSpec @Status "STATUS:WAITING" (PropertyParseErrorUnknownStatus "WAITING")
     -- From the spec:
     -- [section 3.8.1.11](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.11)
     --
@@ -609,6 +618,9 @@ spec = do
   describe "PercentComplete" $ do
     genValidSpec @PercentComplete
     propertySpec @PercentComplete
+    propertyRefusesSpec @PercentComplete "PERCENT-COMPLETE:101" (PropertyParseErrorIntegerOutOfRange "PERCENT-COMPLETE" 101)
+    propertyRefusesSpec @PercentComplete "PERCENT-COMPLETE:256" (PropertyParseErrorIntegerOutOfRange "PERCENT-COMPLETE" 256)
+    propertyRefusesSpec @PercentComplete "PERCENT-COMPLETE:-1" (PropertyParseErrorIntegerOutOfRange "PERCENT-COMPLETE" (-1))
 
     -- [section 3.8.1.8](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.8)
     --
@@ -665,6 +677,7 @@ spec = do
   describe "DateTimeEnd" $ do
     genValidSpec @DateTimeEnd
     propertySpec @DateTimeEnd
+    propertyRefusesSpec @DateTimeEnd "DTEND;VALUE=TEXT:foo" (PropertyParseErrorValueMismatch "DTEND" (Just ValueDataTypeText) (Just ValueDataTypeDateTime) [ValueDataTypeDate])
 
     -- From the spec:
     -- [section 3.8.2.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.2)
@@ -935,6 +948,7 @@ spec = do
   describe "Transparency" $ do
     genValidSpec @Transparency
     propertySpec @Transparency
+    propertyRefusesSpec @Transparency "TRANSP:GLASS" (PropertyParseErrorUnknownTransparency "GLASS")
 
     -- [section 3.8.2.7](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.7)
     --
@@ -1293,6 +1307,7 @@ spec = do
   describe "ExceptionDateTimes" $ do
     genValidSpec @ExceptionDateTimes
     propertySpec @ExceptionDateTimes
+    propertyRefusesSpec @ExceptionDateTimes "EXDATE;VALUE=TEXT:foo" (PropertyParseErrorValueMismatch "EXDATE" (Just ValueDataTypeText) (Just ValueDataTypeDateTime) [ValueDataTypeDate])
 
     -- From the spec:
     -- [section 3.8.5.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.1)
@@ -1328,6 +1343,7 @@ spec = do
   describe "RecurrenceDateTimes" $ do
     genValidSpec @RecurrenceDateTimes
     propertySpec @RecurrenceDateTimes
+    propertyRefusesSpec @RecurrenceDateTimes "RDATE;VALUE=TEXT:foo" (PropertyParseErrorValueMismatch "RDATE" (Just ValueDataTypeText) (Just ValueDataTypeDateTime) [ValueDataTypePeriod, ValueDataTypeDate])
 
     -- From the spec:
     -- [section 3.8.5.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.2)
@@ -1470,6 +1486,7 @@ spec = do
   describe "Trigger" $ do
     genValidSpec @Trigger
     propertySpec @Trigger
+    propertyRefusesSpec @Trigger "TRIGGER;VALUE=TEXT:foo" (PropertyParseErrorValueMismatch "TRIGGER" (Just ValueDataTypeText) (Just ValueDataTypeDuration) [ValueDataTypeDateTime])
     -- [section 3.8.6.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.6.3)
     --
     -- @
@@ -1548,6 +1565,8 @@ spec = do
     genValidSpec @RequestStatusCode
     genValidSpec @RequestStatusLevel
     propertySpec @RequestStatus
+    propertyRefusesSpec @RequestStatus "REQUEST-STATUS:success;Success" (PropertyParseErrorUnReadableStatusCode "success;Success")
+    propertyRefusesSpec @RequestStatus "REQUEST-STATUS:2.0" (PropertyParseErrorUnReadableStatusCode "2.0")
 
     -- statcode   = 1*DIGIT 1*2("." 1*DIGIT)
     it "does not parse a code that is not numeric" $
@@ -1625,6 +1644,8 @@ spec = do
   describe "Image" $ do
     genValidSpec @Image
     propertySpec @Image
+    propertyRefusesSpec @Image "IMAGE;VALUE=TEXT:foo" (PropertyParseErrorValueMismatch "IMAGE" (Just ValueDataTypeText) Nothing [ValueDataTypeURI, ValueDataTypeBinary])
+    propertyRefusesSpec @Image "IMAGE:https://example.com/a.png" (PropertyParseErrorValueMismatch "IMAGE" Nothing Nothing [ValueDataTypeURI, ValueDataTypeBinary])
 
     -- [RFC 7986 section 5.10](https://datatracker.ietf.org/doc/html/rfc7986#section-5.10)
     --
@@ -1830,6 +1851,7 @@ spec = do
   describe "Color" $ do
     genValidSpec @Color
     propertySpec @Color
+    propertyRefusesSpec @Color "COLOR:octarine" (PropertyParseErrorUnknownColor "octarine")
 
     it "is invalid for a name that is not a CSS3 color name" $
       shouldBeInvalid (Color "#ff0000")
@@ -1978,3 +2000,22 @@ spec = do
                 { notesFixableErrors = [PropertyTypeFixableErrorParameterOmitted "TZID" (ParamValueUnquoted "A" :| [])],
                   notesWarnings = []
                 }
+
+  describe "displayException" $
+    it "renders every PropertyParseError the same way as before" $
+      pureGoldenStringFile "test_resources/error/property-parse-error.txt" $
+        unlines $
+          map
+            (displayException @PropertyParseError)
+            [ PropertyParseErrorPropertyType PropertyTypeParseErrorEmptyList,
+              PropertyParseErrorMismatchedPropertyName "CALSCALE" "METHOD",
+              PropertyParseErrorUnknownCalendarScale "JULIAN",
+              PropertyParseErrorUnReadableGeographicPosition "somewhere",
+              PropertyParseErrorUnknownStatus "WAITING",
+              PropertyParseErrorUnknownTransparency "GLASS",
+              PropertyParseErrorUnknownColor "octarine",
+              PropertyParseErrorValueMismatch "ATTACH" (Just ValueDataTypeText) (Just ValueDataTypeURI) [ValueDataTypeBinary],
+              PropertyParseErrorValueMismatch "IMAGE" Nothing Nothing [ValueDataTypeURI, ValueDataTypeBinary],
+              PropertyParseErrorUnReadableStatusCode "success",
+              PropertyParseErrorIntegerOutOfRange "PERCENT-COMPLETE" 101
+            ]

@@ -228,6 +228,22 @@ parameterRenderExampleSpec expected value = withFrozenCallStack $ do
       let actual = parameterB value
        in actual `shouldBe` expected
 
+-- | Even lenient parsing must refuse this parameter, with exactly this error.
+parameterRefusesSpec ::
+  forall a.
+  (HasCallStack, Show a, IsParameter a) =>
+  ParamValue ->
+  ParameterParseError ->
+  Spec
+parameterRefusesSpec input expected = withFrozenCallStack $
+  it "refuses this example with the right error" $
+    context (show input) $
+      case runConformLenient (parameterP input) of
+        Left err -> err `shouldBe` expected
+        Right (value, _) ->
+          expectationFailure $
+            unlines ["Should have refused this value but parsed it into:", ppShow (value :: a)]
+
 parameterSpec ::
   forall a.
   (Show a, Eq a, GenValid a, IsParameter a) =>

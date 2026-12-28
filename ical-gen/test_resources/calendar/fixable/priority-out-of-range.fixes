@@ -1,0 +1,1 @@
+The priority 10 is outside of the range 0 to 9, so it was clamped to 9

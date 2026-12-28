@@ -18,6 +18,7 @@ spec = do
   describe "FloatingPoint" $ do
     genValidSpec @FloatingPoint
     propertyTypeSpec @FloatingPoint
+    propertyTypeRefusesSpec @FloatingPoint (mkSimpleContentLineValue "pi") (PropertyTypeParseErrorUnparseableFloatingPoint "pi")
     propertyTypeExampleSpec
       (mkSimpleContentLineValue "7.8")
       (FloatingPoint 7.8000)

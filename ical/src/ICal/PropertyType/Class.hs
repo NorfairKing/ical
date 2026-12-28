@@ -39,6 +39,7 @@ module ICal.PropertyType.Class
     validateTextValue,
     unEscapeText,
     splitOnCommas,
+    readSizedMaybe,
 
     -- * Validation Helpers
   )
@@ -46,6 +47,7 @@ where
 
 import Conformance
 import Control.Exception
+import Data.Bits (Bits, toIntegralSized)
 import Data.CaseInsensitive (CI)
 import qualified Data.Char as Char
 import Data.Int
@@ -124,7 +126,7 @@ instance Exception PropertyTypeParseError where
         ]
     PropertyTypeParseErrorUnexpectedValueType actual expected ->
       unlines
-        [ "Uxpected value type.",
+        [ "Unexpected value type.",
           unwords ["actual:   ", show @ValueDataType actual],
           unwords ["expected: ", show @ValueDataType expected]
         ]
@@ -275,13 +277,20 @@ instance IsPropertyType Int32 where
   propertyTypeP clv =
     let t = contentLineValueRaw clv
         s = T.unpack t
-        go s' = case readMaybe s' of
+        go s' = case readSizedMaybe s' of
           Nothing -> unfixableError $ PropertyTypeParseErrorUnparseableInteger t
           Just i -> pure i
      in case s of
           '+' : rest -> go rest
           _ -> go s
   propertyTypeB = mkSimpleContentLineValue . T.pack . show @Int32
+
+-- | Read an integer that has to fit in its type.
+--
+-- The 'Read' instances of the fixed-width types wrap a number that does not fit
+-- around into a different one.
+readSizedMaybe :: (Integral a, Bits a) => String -> Maybe a
+readSizedMaybe s = readMaybe s >>= (toIntegralSized :: (Integral b, Bits b) => Integer -> Maybe b)
 
 -- | Boolean
 --

@@ -1,7 +1,10 @@
+{-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE TypeApplications #-}
 
 module ICal.PropertyType.BinarySpec (spec) where
 
+import ICal.ContentLine
+import ICal.Parameter
 import ICal.PropertyType
 import ICal.PropertyType.Gen
 import Test.Syd
@@ -12,6 +15,8 @@ spec = do
   describe "Binary" $ do
     genValidSpec @Binary
     propertyTypeSpec @Binary
+    propertyTypeRefusesSpec @Binary (mkSimpleContentLineValue "Zm9v") (PropertyTypeParseErrorUnparseableBinary "Zm9v" "No ENCODING=BASE64 found for BINARY value")
+    propertyTypeRefusesSpec @Binary (insertParam Encoding8Bit (mkSimpleContentLineValue "Zm9v")) (PropertyTypeParseErrorUnparseableBinary "Zm9v" "ENCODING=8BIT found for BINARY value instead of ENCODING=BASE64")
 
   describe "parseBinary" $
     it "roundtrips with renderBinary" $

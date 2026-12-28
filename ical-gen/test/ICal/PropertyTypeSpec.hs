@@ -5,11 +5,13 @@
 
 module ICal.PropertyTypeSpec (spec) where
 
+import Control.Exception (displayException)
 import Data.GenValidity.Text
 import Data.Int
 import Data.Text (Text)
 import qualified Data.Text as T
 import ICal.ContentLine
+import ICal.Parameter
 import ICal.PropertyType.Class
 import ICal.PropertyType.Gen
 import Test.QuickCheck
@@ -29,6 +31,8 @@ spec = do
 
   describe "Integer" $ do
     propertyTypeSpec @Int32
+    propertyTypeRefusesSpec @Int32 (mkSimpleContentLineValue "many") (PropertyTypeParseErrorUnparseableInteger "many")
+    propertyTypeRefusesSpec @Int32 (mkSimpleContentLineValue "2147483648") (PropertyTypeParseErrorUnparseableInteger "2147483648")
     propertyTypeExampleSpec
       (mkSimpleContentLineValue "4")
       (4 :: Int32)
@@ -44,6 +48,7 @@ spec = do
 
   describe "Boolean" $ do
     propertyTypeSpec @Bool
+    propertyTypeRefusesSpec @Bool (mkSimpleContentLineValue "MAYBE") (PropertyTypeParseErrorUnparseableBoolean "MAYBE")
     propertyTypeExampleSpec
       (mkSimpleContentLineValue "TRUE")
       True
@@ -73,3 +78,37 @@ spec = do
     it "roundtrips with escapeText for fancy characters" $
       forAll fancyCharacters $ \text ->
         unEscapeText (escapeText text) `shouldBe` text
+
+  describe "displayException" $
+    it "renders every PropertyTypeParseError the same way as before" $
+      pureGoldenStringFile "test_resources/error/property-type-parse-error.txt" $
+        unlines $
+          map
+            (displayException @PropertyTypeParseError)
+            [ PropertyTypeParseErrorParameter (ParameterParseErrorInvalidURI "no uri"),
+              PropertyTypeParseErrorTimeStr "%Y%m%d" "yesterday",
+              PropertyTypeParseErrorUnexpectedValueType ValueDataTypeText ValueDataTypeURI,
+              PropertyTypeParseErrorUnparseableBinary "%%%" "not base64",
+              PropertyTypeParseErrorUnparseableBoolean "foo",
+              PropertyTypeParseErrorUnparseableInteger "foo",
+              PropertyTypeParseErrorUnparseableURI "foo",
+              PropertyTypeParseErrorUnparseableUTCOffset "foo",
+              PropertyTypeParseErrorUnparseablePeriod "foo",
+              PropertyTypeParseErrorUnparseableFloatingPoint "foo",
+              PropertyTypeParseErrorRecurrenceRulePartNotFound "FREQ",
+              PropertyTypeParseErrorRecurrenceRulePartOutOfRange "BYHOUR" "24",
+              PropertyTypeParseErrorUnknownFrequency "FORTNIGHTLY",
+              PropertyTypeParseErrorUnReadableInterval "foo",
+              PropertyTypeParseErrorUnReadableCount "foo",
+              PropertyTypeParseErrorUnReadableBySecond "foo",
+              PropertyTypeParseErrorUnReadableByMinute "foo",
+              PropertyTypeParseErrorUnReadableByHour "foo",
+              PropertyTypeParseErrorUnReadableByDay "foo",
+              PropertyTypeParseErrorUnReadableByMonthDay "foo",
+              PropertyTypeParseErrorUnReadableByYearDay "foo",
+              PropertyTypeParseErrorUnReadableByWeekNo "foo",
+              PropertyTypeParseErrorUnReadableByMonth "foo",
+              PropertyTypeParseErrorUnReadableBySetPos "foo",
+              PropertyTypeParseErrorUnReadableDayOfWeek "foo",
+              PropertyTypeParseErrorEmptyList
+            ]

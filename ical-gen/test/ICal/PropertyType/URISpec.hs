@@ -18,6 +18,7 @@ spec = do
   describe "URI" $ do
     genValidSpec @URI
     propertyTypeSpec @URI
+    propertyTypeRefusesSpec @URI (mkSimpleContentLineValue "no uri") (PropertyTypeParseErrorUnparseableURI "no uri")
 
     -- uri = <As defined in Section 3 of [RFC3986]>
     -- which requires a scheme, so a relative reference is not a URI.

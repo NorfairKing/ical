@@ -1,0 +1,5 @@
+Multiple values of optional property: ContentLineName {unContentLineName = "SUMMARY"}
+ContentLineValue {contentLineValueParams = fromList [], contentLineValueRaw = "First"}
+ContentLineValue {contentLineValueParams = fromList [], contentLineValueRaw = "Second"}
+ContentLineValue {contentLineValueParams = fromList [], contentLineValueRaw = "Third"}
+

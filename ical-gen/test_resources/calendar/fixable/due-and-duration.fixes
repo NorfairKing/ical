@@ -1,0 +1,1 @@
+DURATION may not occur together with ContentLineName {unContentLineName = "DUE"} so it was omitted: DurationTime (DurTime {durTimeSign = SignPositive, durTimeHour = 1, durTimeMinute = 0, durTimeSecond = 0})

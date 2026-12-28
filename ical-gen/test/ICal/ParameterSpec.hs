@@ -6,6 +6,7 @@
 module ICal.ParameterSpec (spec) where
 
 import Conformance
+import Control.Exception (displayException)
 import Control.Monad (unless)
 import Data.Proxy (Proxy (..))
 import ICal.ContentLine
@@ -19,6 +20,8 @@ spec = do
   describe "AlternateTextRepresentation" $ do
     genValidSpec @AlternateTextRepresentation
     parameterSpec @AlternateTextRepresentation
+    parameterRefusesSpec @AlternateTextRepresentation (ParamValueQuoted "no uri") (ParameterParseErrorInvalidURI "no uri")
+    parameterRefusesSpec @AlternateTextRepresentation (ParamValueUnquoted "jane") (ParameterParseErrorUnquotedParameterFound "jane")
     -- [section 3.2.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.1)
     --
     -- @
@@ -189,6 +192,8 @@ spec = do
   describe "Delegator" $ do
     genValidSpec @Delegator
     parameterSpec @Delegator
+    parameterRefusesSpec @Delegator (ParamValueQuoted "no address") (ParameterParseErrorInvalidCalAddress "no address")
+    parameterRefusesSpec @Delegator (ParamValueUnquoted "jane") (ParameterParseErrorUnquotedParameterFound "jane")
 
     -- [section 3.2.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.4)
     --
@@ -201,6 +206,8 @@ spec = do
   describe "Delegatee" $ do
     genValidSpec @Delegatee
     parameterSpec @Delegatee
+    parameterRefusesSpec @Delegatee (ParamValueQuoted "no address") (ParameterParseErrorInvalidCalAddress "no address")
+    parameterRefusesSpec @Delegatee (ParamValueUnquoted "jane") (ParameterParseErrorUnquotedParameterFound "jane")
 
     -- [section 3.2.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.5)
     --
@@ -213,6 +220,8 @@ spec = do
   describe "DirectoryEntryReference" $ do
     genValidSpec @DirectoryEntryReference
     parameterSpec @DirectoryEntryReference
+    parameterRefusesSpec @DirectoryEntryReference (ParamValueQuoted "no uri") (ParameterParseErrorInvalidURI "no uri")
+    parameterRefusesSpec @DirectoryEntryReference (ParamValueUnquoted "jane") (ParameterParseErrorUnquotedParameterFound "jane")
 
     -- [section 3.2.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.6)
     --
@@ -238,6 +247,7 @@ spec = do
                 notesWarnings = []
               }
           )
+    parameterRefusesSpec @Encoding "7BIT" (ParameterParseErrorUnknownEncoding "7BIT")
     -- From the spec:
     -- [section 3.2.7](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.7)
     --
@@ -397,6 +407,8 @@ spec = do
   describe "Membership" $ do
     genValidSpec @Membership
     parameterSpec @Membership
+    parameterRefusesSpec @Membership (ParamValueQuoted "no address") (ParameterParseErrorInvalidCalAddress "no address")
+    parameterRefusesSpec @Membership (ParamValueUnquoted "jane") (ParameterParseErrorUnquotedParameterFound "jane")
 
     -- [section 3.2.11](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.11)
     --
@@ -470,6 +482,7 @@ spec = do
                 notesWarnings = []
               }
           )
+    parameterRefusesSpec @RecurrenceIdentifierRange "THISANDPRIOR" (ParameterParseErrorUnknownRecurrenceIdentifierRange "THISANDPRIOR")
 
     -- [section 3.2.13](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.13)
     --
@@ -496,6 +509,7 @@ spec = do
                 notesWarnings = []
               }
           )
+    parameterRefusesSpec @AlarmTriggerRelationship "MIDDLE" (ParameterParseErrorUnknownAlarmTriggerRelationship "MIDDLE")
 
     parameterExampleSpec "START" AlarmTriggerRelationshipStart
     parameterExampleSpec "END" AlarmTriggerRelationshipEnd
@@ -600,6 +614,7 @@ spec = do
                 notesWarnings = []
               }
           )
+    parameterRefusesSpec @RSVPExpectation "MAYBE" (ParameterParseErrorUnknownRSVPExpectation "MAYBE")
 
     -- [section 3.2.17](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.17)
     --
@@ -614,6 +629,8 @@ spec = do
   describe "SentBy" $ do
     genValidSpec @SentBy
     parameterSpec @SentBy
+    parameterRefusesSpec @SentBy (ParamValueQuoted "no address") (ParameterParseErrorInvalidCalAddress "no address")
+    parameterRefusesSpec @SentBy (ParamValueUnquoted "jane") (ParameterParseErrorUnquotedParameterFound "jane")
 
     -- [section 3.2.18](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.18)
     --
@@ -793,3 +810,19 @@ spec = do
     parameterExampleSpec
       (ParamValueQuoted "Web video chat, access code=76543")
       (Label (ParamValueQuoted "Web video chat, access code=76543"))
+
+  describe "displayException" $
+    it "renders every ParameterParseError the same way as before" $
+      pureGoldenStringFile "test_resources/error/parameter-parse-error.txt" $
+        unlines $
+          map
+            (displayException @ParameterParseError)
+            [ ParameterParseErrorUnquotedParameterFound "jane",
+              ParameterParseErrorUnknownEncoding "7BIT",
+              ParameterParseErrorUnknownRecurrenceIdentifierRange "THISANDPRIOR",
+              ParameterParseErrorUnknownRSVPExpectation "MAYBE",
+              ParameterParseErrorUnknownAlarmTriggerRelationship "MIDDLE",
+              ParameterParseErrorInvalidCalAddress "no address",
+              ParameterParseErrorInvalidURI "no uri",
+              ParameterParseErrorInvalidValue "no value"
+            ]

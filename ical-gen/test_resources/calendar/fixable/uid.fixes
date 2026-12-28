@@ -1,0 +1,4 @@
+Property omitted because it did not parse: ContentLine {contentLineName = ContentLineName {unContentLineName = "CREATED"}, contentLineValue = ContentLineValue {contentLineValueParams = fromList [], contentLineValueRaw = "Foobarinvali"}} Could not parse time value: "Foobarinvali"
+using format string: "%0Y%m%dT%H%M%SZ"
+
+There was no VTIMEZONE for a TZID, so its date-times became floating: ParamValueUnquoted "Europe/Berlin"

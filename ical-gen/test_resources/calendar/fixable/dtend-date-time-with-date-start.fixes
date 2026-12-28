@@ -1,0 +1,1 @@
+The value type of ContentLineName {unContentLineName = "DTEND"} did not match the value type of DTSTART, so it was changed: DateTimeStartDate (Date {unDate = 1996-09-18}) Right (DateTimeUTC (WholeUTCTime {wholeUTCTimeDay = 1996-09-20, wholeUTCTimeSecondOfDay = 79200})) Left (Date {unDate = 1996-09-21})

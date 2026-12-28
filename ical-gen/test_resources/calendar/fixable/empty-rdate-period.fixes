@@ -1,0 +1,1 @@
+Property omitted because it did not parse: ContentLine {contentLineName = ContentLineName {unContentLineName = "RDATE"}, contentLineValue = ContentLineValue {contentLineValueParams = fromList [(ParamName {unParamName = "VALUE"},ParamValueUnquoted "PERIOD" :| [])], contentLineValueRaw = ""}} Unparseable Period ""

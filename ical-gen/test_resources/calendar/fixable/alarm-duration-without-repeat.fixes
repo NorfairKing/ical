@@ -1,0 +1,1 @@
+An alarm had a DURATION without a REPEAT, so the DURATION was omitted: DurationTime (DurTime {durTimeSign = SignPositive, durTimeHour = 0, durTimeMinute = 15, durTimeSecond = 0})

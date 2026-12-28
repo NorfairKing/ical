@@ -28,6 +28,7 @@ spec = do
             cover 1 (offset `mod` 60 /= 0) "seconds" $
               cover 1 (abs offset == utcOffsetAbsBound - 1) "bound" True
     propertyTypeSpec @UTCOffset
+    propertyTypeRefusesSpec @UTCOffset (mkSimpleContentLineValue "one") (PropertyTypeParseErrorUnparseableUTCOffset "one")
 
     propertyTypeExampleSpec
       (mkSimpleContentLineValue "-0500")

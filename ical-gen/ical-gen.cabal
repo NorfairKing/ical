@@ -13,58 +13,238 @@ extra-source-files:
     test_resources/alarm/spec-3.6.6-1
     test_resources/alarm/spec-3.6.6-2
     test_resources/alarm/spec-3.6.6-3
+    test_resources/calendar/error/alarm-display-without-description.error
+    test_resources/calendar/error/alarm-display-without-description.ics
+    test_resources/calendar/error/alarm-email-without-attendees.error
+    test_resources/calendar/error/alarm-email-without-attendees.ics
+    test_resources/calendar/error/alarm-email-without-description.error
+    test_resources/calendar/error/alarm-email-without-description.ics
+    test_resources/calendar/error/alarm-email-without-summary.error
+    test_resources/calendar/error/alarm-email-without-summary.ics
+    test_resources/calendar/error/alarm-trigger-unknown-related.error
+    test_resources/calendar/error/alarm-trigger-unknown-related.ics
+    test_resources/calendar/error/alarm-trigger-unparseable-duration.error
+    test_resources/calendar/error/alarm-trigger-unparseable-duration.ics
+    test_resources/calendar/error/alarm-trigger-value-type.error
+    test_resources/calendar/error/alarm-trigger-value-type.ics
+    test_resources/calendar/error/content-line-without-colon.error
+    test_resources/calendar/error/content-line-without-colon.ics
+    test_resources/calendar/error/dtstamp-unparseable.error
+    test_resources/calendar/error/dtstamp-unparseable.ics
+    test_resources/calendar/error/dtstamp-value-type.error
+    test_resources/calendar/error/dtstamp-value-type.ics
     test_resources/calendar/error/empty.error
     test_resources/calendar/error/empty.ics
+    test_resources/calendar/error/missing-begin.error
+    test_resources/calendar/error/missing-begin.ics
     test_resources/calendar/error/missing-end-event.error
     test_resources/calendar/error/missing-end-event.ics
     test_resources/calendar/error/missing-end.error
     test_resources/calendar/error/missing-end.ics
+    test_resources/calendar/error/missing-line-break-at-the-end.error
+    test_resources/calendar/error/missing-line-break-at-the-end.ics
     test_resources/calendar/error/missing-prodid.error
     test_resources/calendar/error/missing-prodid.ics
+    test_resources/calendar/error/not-utf-8.error
+    test_resources/calendar/error/not-utf-8.ics
+    test_resources/calendar/error/timezone-dtstart-date.error
+    test_resources/calendar/error/timezone-dtstart-date.ics
+    test_resources/calendar/error/timezone-dtstart-utc.error
+    test_resources/calendar/error/timezone-dtstart-utc.ics
+    test_resources/calendar/error/timezone-dtstart-zoned.error
+    test_resources/calendar/error/timezone-dtstart-zoned.ics
+    test_resources/calendar/error/timezone-offset-unparseable.error
+    test_resources/calendar/error/timezone-offset-unparseable.ics
     test_resources/calendar/error/timezone-without-observances.error
     test_resources/calendar/error/timezone-without-observances.ics
+    test_resources/calendar/fixable/alarm-duration-without-repeat.fixed
+    test_resources/calendar/fixable/alarm-duration-without-repeat.fixes
     test_resources/calendar/fixable/alarm-duration-without-repeat.ics
+    test_resources/calendar/fixable/alarm-repeat-without-duration.fixed
+    test_resources/calendar/fixable/alarm-repeat-without-duration.fixes
     test_resources/calendar/fixable/alarm-repeat-without-duration.ics
+    test_resources/calendar/fixable/completed-floating.fixed
+    test_resources/calendar/fixable/completed-floating.fixes
     test_resources/calendar/fixable/completed-floating.ics
+    test_resources/calendar/fixable/control-character-in-parameter.fixed
+    test_resources/calendar/fixable/control-character-in-parameter.fixes
     test_resources/calendar/fixable/control-character-in-parameter.ics
+    test_resources/calendar/fixable/control-character.fixed
+    test_resources/calendar/fixable/control-character.fixes
     test_resources/calendar/fixable/control-character.ics
+    test_resources/calendar/fixable/dtend-and-duration.fixed
+    test_resources/calendar/fixable/dtend-and-duration.fixes
     test_resources/calendar/fixable/dtend-and-duration.ics
+    test_resources/calendar/fixable/dtend-date-time-with-date-start.fixed
+    test_resources/calendar/fixable/dtend-date-time-with-date-start.fixes
     test_resources/calendar/fixable/dtend-date-time-with-date-start.ics
+    test_resources/calendar/fixable/dtend-date-with-date-time-start.fixed
+    test_resources/calendar/fixable/dtend-date-with-date-time-start.fixes
     test_resources/calendar/fixable/dtend-date-with-date-time-start.ics
+    test_resources/calendar/fixable/dtend-date-with-floating-start.fixed
+    test_resources/calendar/fixable/dtend-date-with-floating-start.fixes
+    test_resources/calendar/fixable/dtend-date-with-floating-start.ics
+    test_resources/calendar/fixable/dtend-date-with-zoned-start.fixed
+    test_resources/calendar/fixable/dtend-date-with-zoned-start.fixes
+    test_resources/calendar/fixable/dtend-date-with-zoned-start.ics
+    test_resources/calendar/fixable/dtend-midnight-with-date-start.fixed
+    test_resources/calendar/fixable/dtend-midnight-with-date-start.fixes
+    test_resources/calendar/fixable/dtend-midnight-with-date-start.ics
+    test_resources/calendar/fixable/dtstamp-floating.fixed
+    test_resources/calendar/fixable/dtstamp-floating.fixes
     test_resources/calendar/fixable/dtstamp-floating.ics
+    test_resources/calendar/fixable/dtstamp-zoned.fixed
+    test_resources/calendar/fixable/dtstamp-zoned.fixes
     test_resources/calendar/fixable/dtstamp-zoned.ics
+    test_resources/calendar/fixable/due-and-duration.fixed
+    test_resources/calendar/fixable/due-and-duration.fixes
     test_resources/calendar/fixable/due-and-duration.ics
+    test_resources/calendar/fixable/due-date-time-with-date-start.fixed
+    test_resources/calendar/fixable/due-date-time-with-date-start.fixes
     test_resources/calendar/fixable/due-date-time-with-date-start.ics
+    test_resources/calendar/fixable/due-date-with-date-time-start.fixed
+    test_resources/calendar/fixable/due-date-with-date-time-start.fixes
     test_resources/calendar/fixable/due-date-with-date-time-start.ics
+    test_resources/calendar/fixable/duplicate-parameter.fixed
+    test_resources/calendar/fixable/duplicate-parameter.fixes
     test_resources/calendar/fixable/duplicate-parameter.ics
+    test_resources/calendar/fixable/empty-exdate-date.fixed
+    test_resources/calendar/fixable/empty-exdate-date.fixes
     test_resources/calendar/fixable/empty-exdate-date.ics
+    test_resources/calendar/fixable/empty-exdate.fixed
+    test_resources/calendar/fixable/empty-exdate.fixes
     test_resources/calendar/fixable/empty-exdate.ics
+    test_resources/calendar/fixable/empty-freebusy.fixed
+    test_resources/calendar/fixable/empty-freebusy.fixes
     test_resources/calendar/fixable/empty-freebusy.ics
+    test_resources/calendar/fixable/empty-rdate-date.fixed
+    test_resources/calendar/fixable/empty-rdate-date.fixes
     test_resources/calendar/fixable/empty-rdate-date.ics
+    test_resources/calendar/fixable/empty-rdate-period.fixed
+    test_resources/calendar/fixable/empty-rdate-period.fixes
     test_resources/calendar/fixable/empty-rdate-period.ics
+    test_resources/calendar/fixable/empty-rdate.fixed
+    test_resources/calendar/fixable/empty-rdate.fixes
     test_resources/calendar/fixable/empty-rdate.ics
+    test_resources/calendar/fixable/fmttype-without-subtype.fixed
+    test_resources/calendar/fixable/fmttype-without-subtype.fixes
     test_resources/calendar/fixable/fmttype-without-subtype.ics
+    test_resources/calendar/fixable/freebusy-zero-duration.fixed
+    test_resources/calendar/fixable/freebusy-zero-duration.fixes
     test_resources/calendar/fixable/freebusy-zero-duration.ics
+    test_resources/calendar/fixable/invalid-until.fixed
+    test_resources/calendar/fixable/invalid-until.fixes
     test_resources/calendar/fixable/invalid-until.ics
+    test_resources/calendar/fixable/lf-only-with-carriage-return.fixed
+    test_resources/calendar/fixable/lf-only-with-carriage-return.fixes
+    test_resources/calendar/fixable/lf-only-with-carriage-return.ics
+    test_resources/calendar/fixable/lf-only.fixed
+    test_resources/calendar/fixable/lf-only.fixes
     test_resources/calendar/fixable/lf-only.ics
+    test_resources/calendar/fixable/lone-carriage-return.fixed
+    test_resources/calendar/fixable/lone-carriage-return.fixes
+    test_resources/calendar/fixable/lone-carriage-return.ics
+    test_resources/calendar/fixable/lone-line-feed.fixed
+    test_resources/calendar/fixable/lone-line-feed.fixes
+    test_resources/calendar/fixable/lone-line-feed.ics
+    test_resources/calendar/fixable/method-not-iana-token.fixed
+    test_resources/calendar/fixable/method-not-iana-token.fixes
     test_resources/calendar/fixable/method-not-iana-token.ics
+    test_resources/calendar/fixable/missing-prodid.fixed
+    test_resources/calendar/fixable/missing-prodid.fixes
     test_resources/calendar/fixable/missing-prodid.ics
+    test_resources/calendar/fixable/multiple-of-required-property.fixed
+    test_resources/calendar/fixable/multiple-of-required-property.fixes
+    test_resources/calendar/fixable/multiple-of-required-property.ics
+    test_resources/calendar/fixable/multiple-parameter-values.fixed
+    test_resources/calendar/fixable/multiple-parameter-values.fixes
+    test_resources/calendar/fixable/multiple-parameter-values.ics
+    test_resources/calendar/fixable/non-ascii-name.fixed
+    test_resources/calendar/fixable/non-ascii-name.fixes
     test_resources/calendar/fixable/non-ascii-name.ics
+    test_resources/calendar/fixable/non-ascii-parameter-name.fixed
+    test_resources/calendar/fixable/non-ascii-parameter-name.fixes
     test_resources/calendar/fixable/non-ascii-parameter-name.ics
+    test_resources/calendar/fixable/observance-rdate-date.fixed
+    test_resources/calendar/fixable/observance-rdate-date.fixes
     test_resources/calendar/fixable/observance-rdate-date.ics
+    test_resources/calendar/fixable/observance-rdate-utc.fixed
+    test_resources/calendar/fixable/observance-rdate-utc.fixes
     test_resources/calendar/fixable/observance-rdate-utc.ics
+    test_resources/calendar/fixable/partstat-not-a-token.fixed
+    test_resources/calendar/fixable/partstat-not-a-token.fixes
     test_resources/calendar/fixable/partstat-not-a-token.ics
+    test_resources/calendar/fixable/priority-negative.fixed
+    test_resources/calendar/fixable/priority-negative.fixes
+    test_resources/calendar/fixable/priority-negative.ics
+    test_resources/calendar/fixable/priority-out-of-range.fixed
+    test_resources/calendar/fixable/priority-out-of-range.fixes
+    test_resources/calendar/fixable/priority-out-of-range.ics
+    test_resources/calendar/fixable/properties-omitted.fixed
+    test_resources/calendar/fixable/properties-omitted.fixes
+    test_resources/calendar/fixable/properties-omitted.ics
+    test_resources/calendar/fixable/rdate-zero-duration.fixed
+    test_resources/calendar/fixable/rdate-zero-duration.fixes
     test_resources/calendar/fixable/rdate-zero-duration.ics
+    test_resources/calendar/fixable/relative-attach.fixed
+    test_resources/calendar/fixable/relative-attach.fixes
     test_resources/calendar/fixable/relative-attach.ics
+    test_resources/calendar/fixable/relative-attendee.fixed
+    test_resources/calendar/fixable/relative-attendee.fixes
     test_resources/calendar/fixable/relative-attendee.ics
+    test_resources/calendar/fixable/relative-organizer.fixed
+    test_resources/calendar/fixable/relative-organizer.fixes
     test_resources/calendar/fixable/relative-organizer.ics
+    test_resources/calendar/fixable/relative-url.fixed
+    test_resources/calendar/fixable/relative-url.fixes
     test_resources/calendar/fixable/relative-url.ics
+    test_resources/calendar/fixable/request-status-code-not-numeric.fixed
+    test_resources/calendar/fixable/request-status-code-not-numeric.fixes
     test_resources/calendar/fixable/request-status-code-not-numeric.ics
-    test_resources/calendar/fixable/seattle.cs
+    test_resources/calendar/fixable/request-status-unescaped-semicolon.fixed
+    test_resources/calendar/fixable/request-status-unescaped-semicolon.fixes
+    test_resources/calendar/fixable/request-status-unescaped-semicolon.ics
+    test_resources/calendar/fixable/seattle.fixed
+    test_resources/calendar/fixable/seattle.fixes
+    test_resources/calendar/fixable/seattle.ics
+    test_resources/calendar/fixable/trailing-white-space-without-crlf.fixed
+    test_resources/calendar/fixable/trailing-white-space-without-crlf.fixes
+    test_resources/calendar/fixable/trailing-white-space-without-crlf.ics
+    test_resources/calendar/fixable/tzid-without-vtimezone-event.fixed
+    test_resources/calendar/fixable/tzid-without-vtimezone-event.fixes
+    test_resources/calendar/fixable/tzid-without-vtimezone-event.ics
+    test_resources/calendar/fixable/tzid-without-vtimezone-freebusy.fixed
+    test_resources/calendar/fixable/tzid-without-vtimezone-freebusy.fixes
+    test_resources/calendar/fixable/tzid-without-vtimezone-freebusy.ics
+    test_resources/calendar/fixable/tzid-without-vtimezone-journal.fixed
+    test_resources/calendar/fixable/tzid-without-vtimezone-journal.fixes
+    test_resources/calendar/fixable/tzid-without-vtimezone-journal.ics
+    test_resources/calendar/fixable/tzid-without-vtimezone-todo.fixed
+    test_resources/calendar/fixable/tzid-without-vtimezone-todo.fixes
+    test_resources/calendar/fixable/tzid-without-vtimezone-todo.ics
+    test_resources/calendar/fixable/tzid-without-vtimezone.fixed
+    test_resources/calendar/fixable/tzid-without-vtimezone.fixes
     test_resources/calendar/fixable/tzid-without-vtimezone.ics
+    test_resources/calendar/fixable/uid.fixed
+    test_resources/calendar/fixable/uid.fixes
     test_resources/calendar/fixable/uid.ics
+    test_resources/calendar/fixable/until-and-count.fixed
+    test_resources/calendar/fixable/until-and-count.fixes
     test_resources/calendar/fixable/until-and-count.ics
+    test_resources/calendar/fixable/until-date-floating-start.fixed
+    test_resources/calendar/fixable/until-date-floating-start.fixes
+    test_resources/calendar/fixable/until-date-floating-start.ics
+    test_resources/calendar/fixable/until-date-utc-start.fixed
+    test_resources/calendar/fixable/until-date-utc-start.fixes
+    test_resources/calendar/fixable/until-date-utc-start.ics
+    test_resources/calendar/fixable/until-date-zoned-start.fixed
+    test_resources/calendar/fixable/until-date-zoned-start.fixes
+    test_resources/calendar/fixable/until-date-zoned-start.ics
+    test_resources/calendar/fixable/uri-with-encoded-comma.fixed
+    test_resources/calendar/fixable/uri-with-encoded-comma.fixes
     test_resources/calendar/fixable/uri-with-encoded-comma.ics
+    test_resources/calendar/fixable/without-crlf.fixed
+    test_resources/calendar/fixable/without-crlf.fixes
     test_resources/calendar/fixable/without-crlf.ics
     test_resources/calendar/valid/daily-bysetpos.ics
     test_resources/calendar/valid/dash.ics
@@ -90,6 +270,7 @@ extra-source-files:
     test_resources/calendar/valid/spec-4-4.ics
     test_resources/calendar/valid/spec-4-5.ics
     test_resources/calendar/valid/spec-4-6.ics
+    test_resources/calendar/valid/two-calendars.ics
     test_resources/calendar/valid/uid.ics
     test_resources/calendar/valid/visit.ics
     test_resources/calendar/valid/zoned-border.ics
@@ -97,6 +278,21 @@ extra-source-files:
     test_resources/calendar/valid/zoned-rdate.ics
     test_resources/calendar/valid/zoned-recurring.ics
     test_resources/calendar/valid/zoned.ics
+    test_resources/calendar/warning/multiple-of-optional-property-with-default.ics
+    test_resources/calendar/warning/multiple-of-optional-property-with-default.warnings
+    test_resources/calendar/warning/multiple-of-optional-property.ics
+    test_resources/calendar/warning/multiple-of-optional-property.warnings
+    test_resources/calendar/warning/multiple-rrules-event.ics
+    test_resources/calendar/warning/multiple-rrules-event.warnings
+    test_resources/calendar/warning/multiple-rrules-journal.ics
+    test_resources/calendar/warning/multiple-rrules-journal.warnings
+    test_resources/calendar/warning/multiple-rrules-timezone.ics
+    test_resources/calendar/warning/multiple-rrules-timezone.warnings
+    test_resources/calendar/warning/multiple-rrules-todo.ics
+    test_resources/calendar/warning/multiple-rrules-todo.warnings
+    test_resources/error/parameter-parse-error.txt
+    test_resources/error/property-parse-error.txt
+    test_resources/error/property-type-parse-error.txt
     test_resources/event/dash.ics
     test_resources/event/spec-3.6.1-1
     test_resources/event/spec-3.6.1-2

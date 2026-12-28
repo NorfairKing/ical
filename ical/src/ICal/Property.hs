@@ -22,6 +22,7 @@ module ICal.Property where
 import Conformance
 import Control.DeepSeq
 import Control.Exception
+import Control.Monad (mfilter)
 import Data.Bits (Bits, toIntegralSized)
 import qualified Data.CaseInsensitive as CI
 import qualified Data.Char as Char
@@ -175,16 +176,15 @@ viaPropertyTypeP func clv = do
 -- | Parse an INTEGER property into a representation that holds fewer values
 -- than INTEGER does
 --
--- A value that does not fit is refused, rather than wrapped around into a
--- different value.
+-- A value that does not fit, or that the property does not allow, is refused.
 narrowIntegerPropertyP ::
-  (Integral narrow, Bits narrow) =>
+  (Integral narrow, Bits narrow, Validity property) =>
   ContentLineName ->
   (narrow -> property) ->
   (ContentLineValue -> Conform PropertyParseError PropertyFixableError Void property)
-narrowIntegerPropertyP name func = viaPropertyTypeP $ \i -> case toIntegralSized (i :: Int32) of
+narrowIntegerPropertyP name func = viaPropertyTypeP $ \i -> case mfilter isValid (func <$> toIntegralSized (i :: Int32)) of
   Nothing -> unfixableError $ PropertyParseErrorIntegerOutOfRange name i
-  Just n -> pure (func n)
+  Just property -> pure property
 
 wrapPropertyTypeP ::
   (IsPropertyType propertyType) =>

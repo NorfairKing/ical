@@ -1,0 +1,1 @@
+Property omitted because it did not parse: ContentLine {contentLineName = ContentLineName {unContentLineName = "ATTENDEE"}, contentLineValue = ContentLineValue {contentLineValueParams = fromList [(ParamName {unParamName = "PARTSTAT"},ParamValueQuoted "NOT A TOKEN" :| [])], contentLineValueRaw = "mailto:a@example.com"}} Invalid parameter value: ParamValueUnquoted "NOT A TOKEN"

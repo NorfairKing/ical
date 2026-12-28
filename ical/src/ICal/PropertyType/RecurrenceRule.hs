@@ -63,7 +63,6 @@ import ICal.PropertyType.Class
 import ICal.PropertyType.Date
 import ICal.PropertyType.DateTime
 import ICal.WholeTime
-import Text.Read
 
 deriving instance Bounded Time.DayOfWeek -- Silly that this doesn't exist.
 
@@ -903,7 +902,7 @@ instance IsRecurrenceRulePart Interval where
 
 intervalP :: Text -> Conform PropertyTypeParseError PropertyTypeFixableError Void Interval
 intervalP t =
-  case readMaybe (T.unpack t) of
+  case readSizedMaybe (T.unpack t) of
     Nothing -> unfixableError $ PropertyTypeParseErrorUnReadableInterval t
     Just w -> requireInRange "INTERVAL" t $ Interval w
 
@@ -1026,7 +1025,7 @@ instance IsRecurrenceRulePart Count where
 
 countP :: Text -> Conform PropertyTypeParseError PropertyTypeFixableError Void Count
 countP t =
-  case readMaybe (T.unpack t) of
+  case readSizedMaybe (T.unpack t) of
     Nothing -> unfixableError $ PropertyTypeParseErrorUnReadableCount t
     Just w -> pure $ Count w
 
@@ -1060,7 +1059,7 @@ instance IsRecurrenceRulePart (Set BySecond) where
 
 bySecondP :: Text -> Conform PropertyTypeParseError PropertyTypeFixableError Void BySecond
 bySecondP t =
-  case readMaybe (T.unpack t) of
+  case readSizedMaybe (T.unpack t) of
     Nothing -> unfixableError $ PropertyTypeParseErrorUnReadableBySecond t
     Just w -> requireInRange "BYSECOND" t $ BySecond w
 
@@ -1094,7 +1093,7 @@ instance IsRecurrenceRulePart (Set ByMinute) where
 
 byMinuteP :: Text -> Conform PropertyTypeParseError PropertyTypeFixableError Void ByMinute
 byMinuteP t =
-  case readMaybe (T.unpack t) of
+  case readSizedMaybe (T.unpack t) of
     Nothing -> unfixableError $ PropertyTypeParseErrorUnReadableByMinute t
     Just w -> requireInRange "BYMINUTE" t $ ByMinute w
 
@@ -1128,7 +1127,7 @@ instance IsRecurrenceRulePart (Set ByHour) where
 
 byHourP :: Text -> Conform PropertyTypeParseError PropertyTypeFixableError Void ByHour
 byHourP t =
-  case readMaybe (T.unpack t) of
+  case readSizedMaybe (T.unpack t) of
     Nothing -> unfixableError $ PropertyTypeParseErrorUnReadableByHour t
     Just w -> requireInRange "BYHOUR" t $ ByHour w
 
@@ -1217,7 +1216,7 @@ specificP ci =
   let t = CI.original ci
       signedP negated rest =
         let (digits, dayText) = T.span isDigit rest
-         in case readMaybe (T.unpack digits) of
+         in case readSizedMaybe (T.unpack digits) of
               Nothing -> unfixableError $ PropertyTypeParseErrorUnReadableByDay t
               Just i -> do
                 dow <- parseDayOfWeek (CI.mk dayText)
@@ -1282,7 +1281,7 @@ instance IsRecurrenceRulePart (Set ByMonthDay) where
 
 byMonthDayP :: Text -> Conform PropertyTypeParseError PropertyTypeFixableError Void ByMonthDay
 byMonthDayP t =
-  case readMaybe (T.unpack t) of
+  case readSizedMaybe (T.unpack t) of
     Nothing -> unfixableError $ PropertyTypeParseErrorUnReadableByMonthDay t
     Just w -> requireInRange "BYMONTHDAY" t $ ByMonthDay w
 
@@ -1318,7 +1317,7 @@ instance IsRecurrenceRulePart (Set ByYearDay) where
 
 byYearDayP :: Text -> Conform PropertyTypeParseError PropertyTypeFixableError Void ByYearDay
 byYearDayP t =
-  case readMaybe (T.unpack t) of
+  case readSizedMaybe (T.unpack t) of
     Nothing -> unfixableError $ PropertyTypeParseErrorUnReadableByYearDay t
     Just w -> requireInRange "BYYEARDAY" t $ ByYearDay w
 
@@ -1363,7 +1362,7 @@ instance IsRecurrenceRulePart (Set ByWeekNo) where
 
 byWeekNoP :: Text -> Conform PropertyTypeParseError PropertyTypeFixableError Void ByWeekNo
 byWeekNoP t =
-  case readMaybe (T.unpack t) of
+  case readSizedMaybe (T.unpack t) of
     Nothing -> unfixableError $ PropertyTypeParseErrorUnReadableByWeekNo t
     Just w -> requireInRange "BYWEEKNO" t $ ByWeekNo w
 
@@ -1388,7 +1387,7 @@ instance IsRecurrenceRulePart (Set ByMonth) where
   recurrenceRulePartB = setB byMonthB
 
 byMonthP :: Text -> Conform PropertyTypeParseError PropertyTypeFixableError Void ByMonth
-byMonthP t = case readMaybe (T.unpack t) >>= monthNoToMonth of
+byMonthP t = case readSizedMaybe (T.unpack t) >>= monthNoToMonth of
   Nothing -> unfixableError $ PropertyTypeParseErrorUnReadableByMonth t
   Just w -> pure $ ByMonth w
 
@@ -1437,7 +1436,7 @@ instance IsRecurrenceRulePart (Set BySetPos) where
 
 bySetPosP :: Text -> Conform PropertyTypeParseError PropertyTypeFixableError Void BySetPos
 bySetPosP t =
-  case readMaybe (T.unpack t) of
+  case readSizedMaybe (T.unpack t) of
     Nothing -> unfixableError $ PropertyTypeParseErrorUnReadableBySetPos t
     Just w -> requireInRange "BYSETPOS" t $ BySetPos w
 

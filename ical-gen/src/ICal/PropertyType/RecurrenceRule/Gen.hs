@@ -17,6 +17,7 @@ import Data.Set (Set)
 import qualified Data.Set as S
 import Data.Text (Text)
 import GHC.Stack
+import ICal.PropertyType.Class (PropertyTypeParseError)
 import ICal.PropertyType.Gen
 import ICal.PropertyType.RecurrenceRule
 import ICal.Shrink.Gen
@@ -220,11 +221,12 @@ recurrenceRulePartRefusesSpec ::
   forall a.
   (HasCallStack, Show a, IsRecurrenceRulePart a) =>
   Text ->
+  PropertyTypeParseError ->
   Spec
-recurrenceRulePartRefusesSpec text = withFrozenCallStack $
-  it (unwords ["refuses", show text]) $
-    case runConform (recurrenceRulePartP text) of
-      Left _ -> pure ()
+recurrenceRulePartRefusesSpec text expected = withFrozenCallStack $
+  it (unwords ["refuses", show text, "with the right error"]) $
+    case runConformLenient (recurrenceRulePartP text) of
+      Left err -> err `shouldBe` expected
       Right (part, _) ->
         expectationFailure $
           unlines ["Should have refused this value but parsed it into:", ppShow (part :: a)]

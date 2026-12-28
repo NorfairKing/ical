@@ -1,0 +1,1 @@
+UntilTypeGuess DateTimeStartDateTime (DateTimeUTC (WholeUTCTime {wholeUTCTimeDay = 2020-01-01, wholeUTCTimeSecondOfDay = 36000})) UntilDate (Date {unDate = 2020-01-03}) UntilDateTimeUTC (WholeUTCTime {wholeUTCTimeDay = 2020-01-03, wholeUTCTimeSecondOfDay = 36000})

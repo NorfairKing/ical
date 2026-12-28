@@ -1,0 +1,23 @@
+An unquoted parameter value found where a quoted one was expected.
+value:
+"jane"
+
+Unknown ENCODING Value:
+ParamValueUnquoted "7BIT"
+
+Unknown RANGE Value:
+ParamValueUnquoted "THISANDPRIOR"
+
+Unknown RSVP Value:
+ParamValueUnquoted "MAYBE"
+
+Unknown RELATED Value:
+ParamValueUnquoted "MIDDLE"
+
+Invalid cal-address in a parameter
+"no address"
+
+Invalid uri in a parameter
+"no uri"
+
+Invalid parameter value: ParamValueUnquoted "no value"

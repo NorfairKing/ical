@@ -1,0 +1,1 @@
+Unparseable Duration ParseErrorBundle {bundleErrors = TrivialError 0 (Just (Tokens ('s' :| ""))) (fromList [Tokens ('+' :| ""),Tokens ('-' :| ""),Tokens ('P' :| "")]) :| [], bundlePosState = PosState {pstateInput = "soon", pstateOffset = 0, pstateSourcePos = SourcePos {sourceName = "", sourceLine = Pos 1, sourceColumn = Pos 1}, pstateTabWidth = Pos 8, pstateLinePrefix = ""}}
