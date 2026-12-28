@@ -26,12 +26,15 @@ stdenv.mkDerivation {
   buildPhase = ''
     javac -Werror -cp ${classpath} -d classes Echo.java
   '';
+  # biweekly holds a floating date-time as an instant in the time zone of the
+  # machine, and so moves one that this time zone skips by an hour.
+  # UTC skips none.
   installPhase = ''
     mkdir -p $out/bin $out/share
     cp -r classes $out/share/classes
     cat > $out/bin/biweekly-echo <<SCRIPT
     #!/bin/sh
-    exec ${jre_headless}/bin/java -cp $out/share/classes:${classpath} Echo
+    exec ${jre_headless}/bin/java -Duser.timezone=UTC -cp $out/share/classes:${classpath} Echo
     SCRIPT
     chmod +x $out/bin/biweekly-echo
   '';

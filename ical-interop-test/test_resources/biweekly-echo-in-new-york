@@ -1,0 +1,3 @@
+#!/bin/sh
+# Runs biweekly-echo on a machine in a time zone that skips an hour each spring.
+TZ=America/New_York exec biweekly-echo

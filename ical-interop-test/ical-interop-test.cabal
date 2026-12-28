@@ -10,6 +10,7 @@ license:        MIT
 license-file:   LICENSE
 build-type:     Simple
 extra-source-files:
+    test_resources/biweekly-echo-in-new-york
     test_resources/slow-echo
 
 library
@@ -65,6 +66,7 @@ test-suite ical-interop-test
       GoIcalInteropSpec
       GolangIcalInteropSpec
       ICal.Interop.AvoidSpec
+      ICal.Interop.BiweeklySpec
       ICal.Interop.DroppedSpec
       ICal.Interop.LibicalSpec
       ICal.Interop.NormaliseSpec

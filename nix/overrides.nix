@@ -71,9 +71,9 @@ let
           buildDepends = (old.buildDepends or [ ]) ++ interop-inputs;
           passthru.interop-inputs = interop-inputs;
           # The source distribution that the package builds from does not keep
-          # the executable bit of the echo program that the tests start.
+          # the executable bit of the echo programs that the tests start.
           preCheck = (old.preCheck or "") + ''
-            chmod +x test_resources/slow-echo
+            chmod +x test_resources/*
           '';
         });
     };
