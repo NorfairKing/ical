@@ -10,9 +10,8 @@ import Data.GenValidity.CaseInsensitive ()
 import Data.GenValidity.Containers ()
 import Data.GenValidity.Text ()
 import Data.GenValidity.Time ()
-import Data.GenValidity.URI ()
+import Data.GenValidity.URI (genURI)
 import ICal.PropertyType
 
 instance GenValid CalAddress where
-  genValid = genValidStructurallyWithoutExtraChecking
-  shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
+  genValid = CalAddress <$> genURI

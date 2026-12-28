@@ -25,7 +25,7 @@ where
 import Conformance
 import Control.DeepSeq
 import Data.Proxy
-import Data.Set (Set)
+import Data.Set.NonEmpty (NESet)
 import Data.Text (Text)
 import qualified Data.Text as T
 import qualified Data.Time as Time
@@ -86,10 +86,10 @@ instance IsPropertyType Date where
   propertyTypeP = dateP
   propertyTypeB = dateB
 
-instance IsPropertyType (Set Date) where
+instance IsPropertyType (NESet Date) where
   propertyTypeValueType Proxy = ValueDataTypeDate
-  propertyTypeP = propertyTypeSetP
-  propertyTypeB = propertyTypeSetB
+  propertyTypeP = propertyTypeNESetP
+  propertyTypeB = propertyTypeNESetB
 
 diffDates :: Date -> Date -> Integer
 diffDates (Date a) (Date b) = Time.diffDays a b

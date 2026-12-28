@@ -5,11 +5,14 @@
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE RecordWildCards #-}
 {-# LANGUAGE ScopedTypeVariables #-}
+-- The undefined trick binds a pattern without variables.
+{-# OPTIONS_GHC -Wno-unused-pattern-binds #-}
 {-# OPTIONS_GHC -fno-warn-orphans #-}
 
 module ICal.Component.Journal
   ( Journal (..),
     makeJournal,
+    traverseJournalTimeZones,
   )
 where
 
@@ -25,6 +28,7 @@ import Data.Validity.Text ()
 import Data.Validity.Time ()
 import GHC.Generics (Generic)
 import ICal.Component.Class
+import ICal.Parameter (TimeZoneIdentifierParam)
 import ICal.Property
 import ICal.PropertyType
 
@@ -330,3 +334,27 @@ makeJournal uid dateTimeStamp =
       journalColor = Nothing,
       journalImages = []
     }
+
+-- | Visit the time zones of a journal, whose date-times become floating when the
+-- visit gives no time zone.
+traverseJournalTimeZones ::
+  (Applicative f) =>
+  (TimeZoneIdentifierParam -> f (Maybe TimeZoneIdentifierParam)) ->
+  Journal ->
+  f Journal
+traverseJournalTimeZones visit journal =
+  -- The undefined trick makes a new field a compile error here, so that
+  -- a new date-time field gets visited too.
+  let Journal _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ = undefined
+   in ( \start rid exdates rdates ->
+          journal
+            { journalDateTimeStart = start,
+              journalRecurrenceIdentifier = rid,
+              journalExceptionDateTimes = exdates,
+              journalRecurrenceDateTimes = rdates
+            }
+      )
+        <$> traverse (traverseDateTimeStartTimeZone visit) (journalDateTimeStart journal)
+        <*> traverse (traverseRecurrenceIdentifierTimeZone visit) (journalRecurrenceIdentifier journal)
+        <*> (S.fromList <$> traverse (traverseExceptionDateTimesTimeZone visit) (S.toList (journalExceptionDateTimes journal)))
+        <*> (S.fromList <$> traverse (traverseRecurrenceDateTimesTimeZone visit) (S.toList (journalRecurrenceDateTimes journal)))

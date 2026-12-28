@@ -13,6 +13,7 @@ import Data.Time (DayOfWeek (..), LocalTime (..), TimeOfDay (..), fromGregorian,
 import ICal
 import ICal.PropertyType.Gen
 import ICal.PropertyType.RecurrenceRule.Gen
+import Test.QuickCheck (checkCoverage, cover)
 import Test.Syd
 import Test.Syd.Validity
 
@@ -22,6 +23,10 @@ spec = do
     genValidSpec @Frequency
   describe "Interval" $ do
     genValidSpec @Interval
+    it "generates intervals of any size" $
+      checkCoverage $
+        forAllValid $ \interval ->
+          cover 1 (unInterval interval > 1000) "large interval" True
     recurrenceRulePartSpec @Interval
     recurrenceRulePartExampleSpec "1" (Interval 1)
     -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
@@ -190,6 +195,10 @@ spec = do
 
   describe "BySetPos" $ do
     genValidSpec @BySetPos
+    it "generates the set positions at the bounds" $
+      checkCoverage $
+        forAllValid $ \setPos ->
+          cover 1 (abs (unBySetPos setPos) == 366) "bound" True
     recurrenceRulePartSpec @(Set BySetPos)
     recurrenceRulePartExampleSpec @(Set BySetPos) "1" [BySetPos 1]
     -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
@@ -218,6 +227,16 @@ spec = do
     genValidSpec @WeekStart
   describe "RecurrenceRule" $ do
     genValidSpec @RecurrenceRule
+    it "generates rules without BY parts" $
+      checkCoverage $
+        forAllValid $ \rule ->
+          let plainRule =
+                (makeRecurrenceRule (recurrenceRuleFrequency rule))
+                  { recurrenceRuleInterval = recurrenceRuleInterval rule,
+                    recurrenceRuleUntilCount = recurrenceRuleUntilCount rule,
+                    recurrenceRuleWeekStart = recurrenceRuleWeekStart rule
+                  }
+           in cover 5 (rule == plainRule) "no BY parts" True
     propertyTypeSpec @RecurrenceRule
     propertyTypeExampleSpec
       (mkSimpleContentLineValue "FREQ=YEARLY;INTERVAL=2;BYMINUTE=30;BYHOUR=8,9;BYDAY=SU;BYMONTH=1")

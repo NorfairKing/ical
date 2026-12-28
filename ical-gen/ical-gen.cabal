@@ -23,21 +23,43 @@ extra-source-files:
     test_resources/calendar/error/timezone-without-observances.ics
     test_resources/calendar/fixable/alarm-duration-without-repeat.ics
     test_resources/calendar/fixable/alarm-repeat-without-duration.ics
+    test_resources/calendar/fixable/completed-floating.ics
     test_resources/calendar/fixable/control-character-in-parameter.ics
     test_resources/calendar/fixable/control-character.ics
     test_resources/calendar/fixable/dtend-and-duration.ics
     test_resources/calendar/fixable/dtend-date-time-with-date-start.ics
     test_resources/calendar/fixable/dtend-date-with-date-time-start.ics
+    test_resources/calendar/fixable/dtstamp-floating.ics
+    test_resources/calendar/fixable/dtstamp-zoned.ics
     test_resources/calendar/fixable/due-and-duration.ics
     test_resources/calendar/fixable/due-date-time-with-date-start.ics
     test_resources/calendar/fixable/due-date-with-date-time-start.ics
     test_resources/calendar/fixable/duplicate-parameter.ics
+    test_resources/calendar/fixable/empty-exdate-date.ics
+    test_resources/calendar/fixable/empty-exdate.ics
+    test_resources/calendar/fixable/empty-freebusy.ics
+    test_resources/calendar/fixable/empty-rdate-date.ics
+    test_resources/calendar/fixable/empty-rdate-period.ics
+    test_resources/calendar/fixable/empty-rdate.ics
+    test_resources/calendar/fixable/fmttype-without-subtype.ics
+    test_resources/calendar/fixable/freebusy-zero-duration.ics
     test_resources/calendar/fixable/invalid-until.ics
     test_resources/calendar/fixable/lf-only.ics
+    test_resources/calendar/fixable/method-not-iana-token.ics
     test_resources/calendar/fixable/missing-prodid.ics
     test_resources/calendar/fixable/non-ascii-name.ics
     test_resources/calendar/fixable/non-ascii-parameter-name.ics
+    test_resources/calendar/fixable/observance-rdate-date.ics
+    test_resources/calendar/fixable/observance-rdate-utc.ics
+    test_resources/calendar/fixable/partstat-not-a-token.ics
+    test_resources/calendar/fixable/rdate-zero-duration.ics
+    test_resources/calendar/fixable/relative-attach.ics
+    test_resources/calendar/fixable/relative-attendee.ics
+    test_resources/calendar/fixable/relative-organizer.ics
+    test_resources/calendar/fixable/relative-url.ics
+    test_resources/calendar/fixable/request-status-code-not-numeric.ics
     test_resources/calendar/fixable/seattle.cs
+    test_resources/calendar/fixable/tzid-without-vtimezone.ics
     test_resources/calendar/fixable/uid.ics
     test_resources/calendar/fixable/until-and-count.ics
     test_resources/calendar/fixable/uri-with-encoded-comma.ics
@@ -130,6 +152,7 @@ library
     , genvalidity-text
     , genvalidity-time
     , ical
+    , nonempty-containers
     , path
     , sydtest
     , text
@@ -141,6 +164,7 @@ test-suite ical-test
   main-is: Spec.hs
   other-modules:
       ICal.Component.AlarmSpec
+      ICal.Component.ClassSpec
       ICal.Component.EventSpec
       ICal.Component.FreeBusySpec
       ICal.Component.JournalSpec
@@ -185,6 +209,7 @@ test-suite ical-test
     , ical-gen
     , megaparsec
     , network-uri
+    , nonempty-containers
     , path
     , sydtest
     , text

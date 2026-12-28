@@ -19,11 +19,15 @@ where
 
 import Conformance
 import Control.DeepSeq
+import qualified Data.CaseInsensitive as CI
+import qualified Data.Char as Char
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.Proxy
 import Data.String
+import Data.Text (Text)
+import qualified Data.Text as T
 import Data.Validity
-import Data.Validity.Text ()
+import Data.Validity.Text (decorateText)
 import Data.Validity.Time ()
 import GHC.Generics (Generic)
 import ICal.ContentLine
@@ -229,34 +233,48 @@ data CalendarUserType
   | CalendarUserTypeResource
   | CalendarUserTypeRoom
   | CalendarUserTypeUnknown
+  | -- | An x-name or iana-token that ical does not know, which applications
+    -- treat as UNKNOWN.
+    CalendarUserTypeOther !ParamValue
   deriving stock (Show, Eq, Ord, Generic)
 
-instance Validity CalendarUserType
+instance Validity CalendarUserType where
+  validate cut =
+    mconcat
+      [ genericValidate cut,
+        case cut of
+          CalendarUserTypeIndividual -> valid
+          CalendarUserTypeGroup -> valid
+          CalendarUserTypeResource -> valid
+          CalendarUserTypeRoom -> valid
+          CalendarUserTypeUnknown -> valid
+          CalendarUserTypeOther pv ->
+            validateOtherToken
+              (map parameterB [CalendarUserTypeIndividual, CalendarUserTypeGroup, CalendarUserTypeResource, CalendarUserTypeRoom, CalendarUserTypeUnknown])
+              pv
+      ]
 
 instance NFData CalendarUserType
 
 instance IsParameter CalendarUserType where
   parameterName Proxy = "CUTYPE"
   parameterP =
-    pure . \case
-      "INDIVIDUAL" -> CalendarUserTypeIndividual
-      "GROUP" -> CalendarUserTypeGroup
-      "RESOURCE" -> CalendarUserTypeResource
-      "ROOM" -> CalendarUserTypeRoom
-      "UNKNOWN" -> CalendarUserTypeUnknown
-      -- [section 3.2.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.3)
-      --
-      -- @
-      --    Applications MUST treat x-name and iana-token values they don't
-      --    recognize the same way as they would the UNKNOWN value.
-      -- @
-      _ -> CalendarUserTypeUnknown
+    validUnquotedParameterP
+      ( \pv -> case paramValueCI pv of
+          "INDIVIDUAL" -> CalendarUserTypeIndividual
+          "GROUP" -> CalendarUserTypeGroup
+          "RESOURCE" -> CalendarUserTypeResource
+          "ROOM" -> CalendarUserTypeRoom
+          "UNKNOWN" -> CalendarUserTypeUnknown
+          _ -> CalendarUserTypeOther pv
+      )
   parameterB = \case
     CalendarUserTypeIndividual -> "INDIVIDUAL"
     CalendarUserTypeGroup -> "GROUP"
     CalendarUserTypeResource -> "RESOURCE"
     CalendarUserTypeRoom -> "ROOM"
     CalendarUserTypeUnknown -> "UNKNOWN"
+    CalendarUserTypeOther pv -> pv
 
 -- [section 3.2.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.3)
 --
@@ -450,10 +468,11 @@ instance NFData Encoding
 
 instance IsParameter Encoding where
   parameterName Proxy = "ENCODING"
-  parameterP = \case
-    "8BIT" -> pure Encoding8Bit
-    "BASE64" -> pure EncodingBase64
-    pv -> unfixableError $ ParameterParseErrorUnknownEncoding pv
+  parameterP quoted =
+    unquotedParameterValueP (parameterName (Proxy :: Proxy Encoding)) quoted >>= \case
+      "8BIT" -> pure Encoding8Bit
+      "BASE64" -> pure EncodingBase64
+      pv -> unfixableError $ ParameterParseErrorUnknownEncoding pv
   parameterB = \case
     Encoding8Bit -> "8BIT"
     EncodingBase64 -> "BASE64"
@@ -490,11 +509,11 @@ defaultEncoding = Encoding8Bit
 --     ATTACH;FMTTYPE=application/msword:ftp://example.com/pub/docs/
 --      agenda.doc
 -- @
--- The spec gives this a media type, which is kept as it was written, without
--- parsing it.
-newtype FormatType = FormatType {unFormatType :: ParamValue}
-  deriving stock (Show, Eq, Ord, Generic)
-  deriving newtype (IsString)
+data FormatType = FormatType
+  { formatTypeName :: !RegName,
+    formatTypeSubtypeName :: !RegName
+  }
+  deriving (Show, Eq, Ord, Generic)
 
 instance Validity FormatType
 
@@ -502,8 +521,46 @@ instance NFData FormatType
 
 instance IsParameter FormatType where
   parameterName Proxy = "FMTTYPE"
-  parameterP = pure . FormatType
-  parameterB = unFormatType
+
+  -- fmttypeparam = "FMTTYPE" "=" type-name "/" subtype-name
+  parameterP quoted = do
+    pv <- unquotedParameterValueP (parameterName (Proxy :: Proxy FormatType)) quoted
+    case T.splitOn "/" (CI.original (paramValueCI pv)) of
+      [typeName, subtypeName] -> do
+        let formatType =
+              FormatType
+                { formatTypeName = RegName (CI.mk typeName),
+                  formatTypeSubtypeName = RegName (CI.mk subtypeName)
+                }
+        if isValid formatType
+          then pure formatType
+          else unfixableError $ ParameterParseErrorInvalidValue pv
+      _ -> unfixableError $ ParameterParseErrorInvalidValue pv
+  parameterB (FormatType typeName subtypeName) =
+    ciToParamValue $
+      CI.mk $
+        T.intercalate "/" [CI.original (unRegName typeName), CI.original (unRegName subtypeName)]
+
+-- | @reg-name = 1*127reg-name-chars@, from section 4.2 of RFC 4288, which
+-- compares media types case-insensitively.
+newtype RegName = RegName {unRegName :: CI.CI Text}
+  deriving (Show, Eq, Ord, Generic)
+
+instance Validity RegName where
+  validate regName =
+    mconcat
+      [ genericValidate regName,
+        declare "The name has from 1 to 127 characters" $
+          T.length (CI.original (unRegName regName)) >= 1 && T.length (CI.original (unRegName regName)) <= 127,
+        decorateText (CI.original (unRegName regName)) $ \c ->
+          declare "The character is a reg-name-char" $ isRegNameChar c
+      ]
+
+instance NFData RegName
+
+isRegNameChar :: Char -> Bool
+isRegNameChar c =
+  Char.isAsciiUpper c || Char.isAsciiLower c || Char.isDigit c || c `elem` ("!#$&.+-^_" :: String)
 
 -- | Free/Busy Time Type
 --
@@ -547,33 +604,45 @@ data FreeBusyTimeType
   | FreeBusyTimeTypeBusy
   | FreeBusyTimeTypeBusyUnavailable
   | FreeBusyTimeTypeBusyTentative
+  | -- | An x-name or iana-token that ical does not know, which applications
+    -- treat as BUSY.
+    FreeBusyTimeTypeOther !ParamValue
   deriving stock (Show, Eq, Ord, Generic)
 
-instance Validity FreeBusyTimeType
+instance Validity FreeBusyTimeType where
+  validate fbt =
+    mconcat
+      [ genericValidate fbt,
+        case fbt of
+          FreeBusyTimeTypeFree -> valid
+          FreeBusyTimeTypeBusy -> valid
+          FreeBusyTimeTypeBusyUnavailable -> valid
+          FreeBusyTimeTypeBusyTentative -> valid
+          FreeBusyTimeTypeOther pv ->
+            validateOtherToken
+              (map parameterB [FreeBusyTimeTypeFree, FreeBusyTimeTypeBusy, FreeBusyTimeTypeBusyUnavailable, FreeBusyTimeTypeBusyTentative])
+              pv
+      ]
 
 instance NFData FreeBusyTimeType
 
 instance IsParameter FreeBusyTimeType where
   parameterName Proxy = "FBTYPE"
   parameterP =
-    pure . \case
-      "FREE" -> FreeBusyTimeTypeFree
-      "BUSY" -> FreeBusyTimeTypeBusy
-      "BUSY-UNAVAILABLE" -> FreeBusyTimeTypeBusyUnavailable
-      "BUSY-TENTATIVE" -> FreeBusyTimeTypeBusyTentative
-      -- [section 3.2.9](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.9)
-      --
-      -- @
-      --    Applications MUST treat x-name
-      --    and iana-token values they don't recognize the same way as they
-      --    would the BUSY value.
-      -- @
-      _ -> FreeBusyTimeTypeBusy
+    validUnquotedParameterP
+      ( \pv -> case paramValueCI pv of
+          "FREE" -> FreeBusyTimeTypeFree
+          "BUSY" -> FreeBusyTimeTypeBusy
+          "BUSY-UNAVAILABLE" -> FreeBusyTimeTypeBusyUnavailable
+          "BUSY-TENTATIVE" -> FreeBusyTimeTypeBusyTentative
+          _ -> FreeBusyTimeTypeOther pv
+      )
   parameterB = \case
     FreeBusyTimeTypeFree -> "FREE"
     FreeBusyTimeTypeBusy -> "BUSY"
     FreeBusyTimeTypeBusyUnavailable -> "BUSY-UNAVAILABLE"
     FreeBusyTimeTypeBusyTentative -> "BUSY-TENTATIVE"
+    FreeBusyTimeTypeOther pv -> pv
 
 -- [section 3.2.9](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.9)
 --
@@ -766,24 +835,40 @@ data ParticipationStatus
   | ParticipationStatusOther !ParamValue
   deriving stock (Show, Eq, Ord, Generic)
 
-instance Validity ParticipationStatus
+instance Validity ParticipationStatus where
+  validate ps =
+    mconcat
+      [ genericValidate ps,
+        case ps of
+          ParticipationStatusNeedsAction -> valid
+          ParticipationStatusAccepted -> valid
+          ParticipationStatusDeclined -> valid
+          ParticipationStatusTentative -> valid
+          ParticipationStatusDelegated -> valid
+          ParticipationStatusCompleted -> valid
+          ParticipationStatusInProcess -> valid
+          ParticipationStatusOther pv ->
+            validateOtherToken
+              (map parameterB [ParticipationStatusNeedsAction, ParticipationStatusAccepted, ParticipationStatusDeclined, ParticipationStatusTentative, ParticipationStatusDelegated, ParticipationStatusCompleted, ParticipationStatusInProcess])
+              pv
+      ]
 
 instance NFData ParticipationStatus
 
 instance IsParameter ParticipationStatus where
   parameterName Proxy = "PARTSTAT"
   parameterP =
-    pure
-      . ( \pv -> case paramValueCI pv of
-            "NEEDS-ACTION" -> ParticipationStatusNeedsAction
-            "ACCEPTED" -> ParticipationStatusAccepted
-            "DECLINED" -> ParticipationStatusDeclined
-            "TENTATIVE" -> ParticipationStatusTentative
-            "DELEGATED" -> ParticipationStatusDelegated
-            "COMPLETED" -> ParticipationStatusCompleted
-            "IN-PROCESS" -> ParticipationStatusInProcess
-            _ -> ParticipationStatusOther pv
-        )
+    validUnquotedParameterP
+      ( \pv -> case paramValueCI pv of
+          "NEEDS-ACTION" -> ParticipationStatusNeedsAction
+          "ACCEPTED" -> ParticipationStatusAccepted
+          "DECLINED" -> ParticipationStatusDeclined
+          "TENTATIVE" -> ParticipationStatusTentative
+          "DELEGATED" -> ParticipationStatusDelegated
+          "COMPLETED" -> ParticipationStatusCompleted
+          "IN-PROCESS" -> ParticipationStatusInProcess
+          _ -> ParticipationStatusOther pv
+      )
   parameterB = \case
     ParticipationStatusNeedsAction -> "NEEDS-ACTION"
     ParticipationStatusAccepted -> "ACCEPTED"
@@ -855,9 +940,10 @@ instance NFData RecurrenceIdentifierRange
 
 instance IsParameter RecurrenceIdentifierRange where
   parameterName Proxy = "RANGE"
-  parameterP = \case
-    "THISANDFUTURE" -> pure RecurrenceIdentifierRangeThisAndFuture
-    pv -> unfixableError $ ParameterParseErrorUnknownRecurrenceIdentifierRange pv
+  parameterP quoted =
+    unquotedParameterValueP (parameterName (Proxy :: Proxy RecurrenceIdentifierRange)) quoted >>= \case
+      "THISANDFUTURE" -> pure RecurrenceIdentifierRangeThisAndFuture
+      pv -> unfixableError $ ParameterParseErrorUnknownRecurrenceIdentifierRange pv
   parameterB = \case
     RecurrenceIdentifierRangeThisAndFuture -> "THISANDFUTURE"
 
@@ -903,10 +989,11 @@ instance NFData AlarmTriggerRelationship
 
 instance IsParameter AlarmTriggerRelationship where
   parameterName Proxy = "RELATED"
-  parameterP = \case
-    "START" -> pure AlarmTriggerRelationshipStart
-    "END" -> pure AlarmTriggerRelationshipEnd
-    pv -> unfixableError $ ParameterParseErrorUnknownAlarmTriggerRelationship pv
+  parameterP quoted =
+    unquotedParameterValueP (parameterName (Proxy :: Proxy AlarmTriggerRelationship)) quoted >>= \case
+      "START" -> pure AlarmTriggerRelationshipStart
+      "END" -> pure AlarmTriggerRelationshipEnd
+      pv -> unfixableError $ ParameterParseErrorUnknownAlarmTriggerRelationship pv
   parameterB = \case
     AlarmTriggerRelationshipStart -> "START"
     AlarmTriggerRelationshipEnd -> "END"
@@ -964,30 +1051,42 @@ data RelationshipType
   = RelationshipTypeParent
   | RelationshipTypeChild
   | RelationshipTypeSibling
+  | -- | An x-name or iana-token that ical does not know, which applications
+    -- treat as PARENT.
+    RelationshipTypeOther !ParamValue
   deriving stock (Show, Eq, Ord, Generic)
 
-instance Validity RelationshipType
+instance Validity RelationshipType where
+  validate rt =
+    mconcat
+      [ genericValidate rt,
+        case rt of
+          RelationshipTypeParent -> valid
+          RelationshipTypeChild -> valid
+          RelationshipTypeSibling -> valid
+          RelationshipTypeOther pv ->
+            validateOtherToken
+              (map parameterB [RelationshipTypeParent, RelationshipTypeChild, RelationshipTypeSibling])
+              pv
+      ]
 
 instance NFData RelationshipType
 
 instance IsParameter RelationshipType where
   parameterName Proxy = "RELTYPE"
   parameterP =
-    pure . \case
-      "PARENT" -> RelationshipTypeParent
-      "CHILD" -> RelationshipTypeChild
-      "SIBLING" -> RelationshipTypeSibling
-      -- [section 3.2.15](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.15)
-      --
-      -- @
-      --    Applications MUST treat x-name and iana-token values they don't
-      --    recognize the same way as they would the PARENT value.
-      -- @
-      _ -> RelationshipTypeParent
+    validUnquotedParameterP
+      ( \pv -> case paramValueCI pv of
+          "PARENT" -> RelationshipTypeParent
+          "CHILD" -> RelationshipTypeChild
+          "SIBLING" -> RelationshipTypeSibling
+          _ -> RelationshipTypeOther pv
+      )
   parameterB = \case
     RelationshipTypeParent -> "PARENT"
     RelationshipTypeChild -> "CHILD"
     RelationshipTypeSibling -> "SIBLING"
+    RelationshipTypeOther pv -> pv
 
 -- [section 3.2.15](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.15)
 --
@@ -1045,21 +1144,34 @@ data ParticipationRole
   | ParticipationRoleOther !ParamValue
   deriving stock (Show, Eq, Ord, Generic)
 
-instance Validity ParticipationRole
+instance Validity ParticipationRole where
+  validate pr =
+    mconcat
+      [ genericValidate pr,
+        case pr of
+          ParticipationRoleChair -> valid
+          ParticipationRoleRequiredParticipant -> valid
+          ParticipationRoleOptionalParticipant -> valid
+          ParticipationRoleNonParticipant -> valid
+          ParticipationRoleOther pv ->
+            validateOtherToken
+              (map parameterB [ParticipationRoleChair, ParticipationRoleRequiredParticipant, ParticipationRoleOptionalParticipant, ParticipationRoleNonParticipant])
+              pv
+      ]
 
 instance NFData ParticipationRole
 
 instance IsParameter ParticipationRole where
   parameterName Proxy = "ROLE"
   parameterP =
-    pure
-      . ( \case
-            "CHAIR" -> ParticipationRoleChair
-            "REQ-PARTICIPANT" -> ParticipationRoleRequiredParticipant
-            "OPT-PARTICIPANT" -> ParticipationRoleOptionalParticipant
-            "NON-PARTICIPANT" -> ParticipationRoleNonParticipant
-            pv -> ParticipationRoleOther pv
-        )
+    validUnquotedParameterP
+      ( \pv -> case paramValueCI pv of
+          "CHAIR" -> ParticipationRoleChair
+          "REQ-PARTICIPANT" -> ParticipationRoleRequiredParticipant
+          "OPT-PARTICIPANT" -> ParticipationRoleOptionalParticipant
+          "NON-PARTICIPANT" -> ParticipationRoleNonParticipant
+          _ -> ParticipationRoleOther pv
+      )
   parameterB = \case
     ParticipationRoleChair -> "CHAIR"
     ParticipationRoleRequiredParticipant -> "REQ-PARTICIPANT"
@@ -1116,10 +1228,11 @@ instance NFData RSVPExpectation
 
 instance IsParameter RSVPExpectation where
   parameterName Proxy = "RSVP"
-  parameterP = \case
-    "TRUE" -> pure RSVPExpectationTrue
-    "FALSE" -> pure RSVPExpectationFalse
-    pv -> unfixableError $ ParameterParseErrorUnknownRSVPExpectation pv
+  parameterP quoted =
+    unquotedParameterValueP (parameterName (Proxy :: Proxy RSVPExpectation)) quoted >>= \case
+      "TRUE" -> pure RSVPExpectationTrue
+      "FALSE" -> pure RSVPExpectationFalse
+      pv -> unfixableError $ ParameterParseErrorUnknownRSVPExpectation pv
   parameterB = \case
     RSVPExpectationTrue -> "TRUE"
     RSVPExpectationFalse -> "FALSE"
@@ -1331,19 +1444,32 @@ data Display
   | DisplayOther !ParamValue
   deriving stock (Show, Eq, Ord, Generic)
 
-instance Validity Display
+instance Validity Display where
+  validate d =
+    mconcat
+      [ genericValidate d,
+        case d of
+          DisplayBadge -> valid
+          DisplayGraphic -> valid
+          DisplayFullSize -> valid
+          DisplayThumbnail -> valid
+          DisplayOther pv ->
+            validateOtherToken
+              (map parameterB [DisplayBadge, DisplayGraphic, DisplayFullSize, DisplayThumbnail])
+              pv
+      ]
 
 instance NFData Display
 
 instance IsParameter Display where
   parameterName Proxy = "DISPLAY"
   parameterP =
-    pure . \case
+    validUnquotedParameterP $ \pv -> case paramValueCI pv of
       "BADGE" -> DisplayBadge
       "GRAPHIC" -> DisplayGraphic
       "FULLSIZE" -> DisplayFullSize
       "THUMBNAIL" -> DisplayThumbnail
-      pv -> DisplayOther pv
+      _ -> DisplayOther pv
   parameterB = \case
     DisplayBadge -> "BADGE"
     DisplayGraphic -> "GRAPHIC"
@@ -1461,14 +1587,30 @@ data Feature
   | FeatureOther !ParamValue
   deriving stock (Show, Eq, Ord, Generic)
 
-instance Validity Feature
+instance Validity Feature where
+  validate f =
+    mconcat
+      [ genericValidate f,
+        case f of
+          FeatureAudio -> valid
+          FeatureChat -> valid
+          FeatureFeed -> valid
+          FeatureModerator -> valid
+          FeaturePhone -> valid
+          FeatureScreen -> valid
+          FeatureVideo -> valid
+          FeatureOther pv ->
+            validateOtherToken
+              (map parameterB [FeatureAudio, FeatureChat, FeatureFeed, FeatureModerator, FeaturePhone, FeatureScreen, FeatureVideo])
+              pv
+      ]
 
 instance NFData Feature
 
 instance IsParameter Feature where
   parameterName Proxy = "FEATURE"
   parameterP =
-    pure . \case
+    validUnquotedParameterP $ \pv -> case paramValueCI pv of
       "AUDIO" -> FeatureAudio
       "CHAT" -> FeatureChat
       "FEED" -> FeatureFeed
@@ -1476,7 +1618,7 @@ instance IsParameter Feature where
       "PHONE" -> FeaturePhone
       "SCREEN" -> FeatureScreen
       "VIDEO" -> FeatureVideo
-      pv -> FeatureOther pv
+      _ -> FeatureOther pv
   parameterB = \case
     FeatureAudio -> "AUDIO"
     FeatureChat -> "CHAT"

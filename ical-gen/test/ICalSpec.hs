@@ -59,13 +59,11 @@ spec = do
                 [ ( makeEvent
                       (UID "19970610T172345Z-AF23B2@example.com")
                       ( DateTimeStamp
-                          ( DateTimeUTC
-                              ( localTimeToUTC
-                                  utc
-                                  ( LocalTime
-                                      (fromGregorian 1997 06 10)
-                                      (TimeOfDay 17 23 45)
-                                  )
+                          ( localTimeToUTC
+                              utc
+                              ( LocalTime
+                                  (fromGregorian 1997 06 10)
+                                  (TimeOfDay 17 23 45)
                               )
                           )
                       )
@@ -404,6 +402,202 @@ spec = do
       calendar <- shouldConformLenient $ parseVCalendar (T.concat [calendarText, calendarText])
       expected <- shouldConformStrict $ parseVCalendar calendarText
       calendar `shouldBe` expected
+    -- [section 3.6.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.5)
+    --
+    -- @
+    -- An individual "VTIMEZONE" calendar component MUST be specified for
+    -- each unique "TZID" parameter value specified in the iCalendar
+    -- object.
+    -- @
+    let calendarWithStart start =
+          T.concat
+            [ "BEGIN:VCALENDAR\r\n",
+              "PRODID:Example\r\n",
+              "VERSION:2.0\r\n",
+              "BEGIN:VEVENT\r\n",
+              "DTSTAMP:19960704T120000Z\r\n",
+              "UID:0\r\n",
+              start,
+              "END:VEVENT\r\n",
+              "END:VCALENDAR\r\n"
+            ]
+    it "is not valid with a TZID without a VTIMEZONE" $
+      shouldBeInvalid $
+        (makeCalendar (ProductIdentifier "Example"))
+          { calendarEvents =
+              [ (makeEvent (UID "0") (DateTimeStamp (UTCTime (fromGregorian 1996 7 4) 43200)))
+                  { eventDateTimeStart =
+                      Just $
+                        DateTimeStartDateTime $
+                          DateTimeZoned
+                            (TimeZoneIdentifierParam "Europe/Zurich")
+                            (LocalTime (fromGregorian 1996 9 18) (TimeOfDay 14 30 0))
+                  }
+              ]
+          }
+    it "refuses a TZID without a VTIMEZONE when parsing strictly" $
+      case runConformStrict $ parseVCalendar (calendarWithStart "DTSTART;TZID=Europe/Zurich:19960918T143000\r\n") of
+        Left _ -> pure ()
+        Right calendar -> expectationFailure $ ppShow calendar
+    it "makes a date-time floating when its TZID has no VTIMEZONE, when parsing leniently" $ do
+      calendar <- shouldConformLenient $ parseVCalendar (calendarWithStart "DTSTART;TZID=Europe/Zurich:19960918T143000\r\n")
+      expected <- shouldConformStrict $ parseVCalendar (calendarWithStart "DTSTART:19960918T143000\r\n")
+      calendar `shouldBe` expected
+    it "keeps the quotes of a TZID that refers to its VTIMEZONE" $ do
+      let calendarWithZoneAndStart start =
+            T.concat
+              [ "BEGIN:VCALENDAR\r\n",
+                "PRODID:Example\r\n",
+                "VERSION:2.0\r\n",
+                "BEGIN:VEVENT\r\n",
+                "DTSTAMP:19960704T120000Z\r\n",
+                "UID:0\r\n",
+                start,
+                "END:VEVENT\r\n",
+                "BEGIN:VTIMEZONE\r\n",
+                "TZID:Europe/Zurich\r\n",
+                "BEGIN:STANDARD\r\n",
+                "DTSTART:19700101T000000\r\n",
+                "TZOFFSETFROM:+0100\r\n",
+                "TZOFFSETTO:+0100\r\n",
+                "END:STANDARD\r\n",
+                "END:VTIMEZONE\r\n",
+                "END:VCALENDAR\r\n"
+              ]
+      calendar <- shouldConformStrict $ parseVCalendar (calendarWithZoneAndStart "DTSTART;TZID=\"Europe/Zurich\":19960918T143000\r\n")
+      expected <- shouldConformStrict $ parseVCalendar (calendarWithZoneAndStart "DTSTART;TZID=Europe/Zurich:19960918T143000\r\n")
+      shouldBeValid calendar
+      renderVCalendar calendar `shouldBe` T.replace "DTSTART;TZID=Europe/Zurich" "DTSTART;TZID=\"Europe/Zurich\"" (renderVCalendar expected)
+    it "refers to a VTIMEZONE whose TZID differs only in case, unquoted" $ do
+      let calendarWithZoneAndStart start =
+            T.concat
+              [ "BEGIN:VCALENDAR\r\n",
+                "PRODID:Example\r\n",
+                "VERSION:2.0\r\n",
+                "BEGIN:VEVENT\r\n",
+                "DTSTAMP:19960704T120000Z\r\n",
+                "UID:0\r\n",
+                start,
+                "END:VEVENT\r\n",
+                "BEGIN:VTIMEZONE\r\n",
+                "TZID:Europe/Zurich\r\n",
+                "BEGIN:STANDARD\r\n",
+                "DTSTART:19700101T000000\r\n",
+                "TZOFFSETFROM:+0100\r\n",
+                "TZOFFSETTO:+0100\r\n",
+                "END:STANDARD\r\n",
+                "END:VTIMEZONE\r\n",
+                "END:VCALENDAR\r\n"
+              ]
+      calendar <- shouldConformStrict $ parseVCalendar (calendarWithZoneAndStart "DTSTART;TZID=europe/zurich:19960918T143000\r\n")
+      expected <- shouldConformStrict $ parseVCalendar (calendarWithZoneAndStart "DTSTART;TZID=Europe/Zurich:19960918T143000\r\n")
+      calendar `shouldBe` expected
+    it "keeps the case of a TZID that differs from its VTIMEZONE only in case, unquoted" $ do
+      let calendarWithZoneAndStart start =
+            T.concat
+              [ "BEGIN:VCALENDAR\r\n",
+                "PRODID:Example\r\n",
+                "VERSION:2.0\r\n",
+                "BEGIN:VEVENT\r\n",
+                "DTSTAMP:19960704T120000Z\r\n",
+                "UID:0\r\n",
+                start,
+                "END:VEVENT\r\n",
+                "BEGIN:VTIMEZONE\r\n",
+                "TZID:Europe/Zurich\r\n",
+                "BEGIN:STANDARD\r\n",
+                "DTSTART:19700101T000000\r\n",
+                "TZOFFSETFROM:+0100\r\n",
+                "TZOFFSETTO:+0100\r\n",
+                "END:STANDARD\r\n",
+                "END:VTIMEZONE\r\n",
+                "END:VCALENDAR\r\n"
+              ]
+      calendar <- shouldConformStrict $ parseVCalendar (calendarWithZoneAndStart "DTSTART;TZID=europe/zurich:19960918T143000\r\n")
+      expected <- shouldConformStrict $ parseVCalendar (calendarWithZoneAndStart "DTSTART;TZID=Europe/Zurich:19960918T143000\r\n")
+      renderVCalendar calendar `shouldBe` T.replace "DTSTART;TZID=Europe/Zurich" "DTSTART;TZID=europe/zurich" (renderVCalendar expected)
+    it "does not refer to a VTIMEZONE whose TZID differs in case, quoted" $ do
+      let calendarWithZoneAndStart start =
+            T.concat
+              [ "BEGIN:VCALENDAR\r\n",
+                "PRODID:Example\r\n",
+                "VERSION:2.0\r\n",
+                "BEGIN:VEVENT\r\n",
+                "DTSTAMP:19960704T120000Z\r\n",
+                "UID:0\r\n",
+                start,
+                "END:VEVENT\r\n",
+                "BEGIN:VTIMEZONE\r\n",
+                "TZID:Europe/Zurich\r\n",
+                "BEGIN:STANDARD\r\n",
+                "DTSTART:19700101T000000\r\n",
+                "TZOFFSETFROM:+0100\r\n",
+                "TZOFFSETTO:+0100\r\n",
+                "END:STANDARD\r\n",
+                "END:VTIMEZONE\r\n",
+                "END:VCALENDAR\r\n"
+              ]
+      case runConformStrict $ parseVCalendar (calendarWithZoneAndStart "DTSTART;TZID=\"europe/zurich\":19960918T143000\r\n") of
+        Left _ -> pure ()
+        Right calendar -> expectationFailure $ ppShow calendar
+      calendar <- shouldConformLenient $ parseVCalendar (calendarWithZoneAndStart "DTSTART;TZID=\"europe/zurich\":19960918T143000\r\n")
+      expected <- shouldConformStrict $ parseVCalendar (calendarWithZoneAndStart "DTSTART:19960918T143000\r\n")
+      calendar `shouldBe` expected
+    -- [section 3.8.3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.3.1)
+    --
+    -- @
+    -- This property specifies the text value that uniquely
+    -- identifies the "VTIMEZONE" calendar component in the scope of an
+    -- iCalendar object.
+    -- @
+    let calendarWithTimeZones tzids start =
+          T.concat
+            [ "BEGIN:VCALENDAR\r\n",
+              "PRODID:Example\r\n",
+              "VERSION:2.0\r\n",
+              T.concat
+                [ T.concat
+                    [ "BEGIN:VTIMEZONE\r\n",
+                      "TZID:",
+                      tzid,
+                      "\r\n",
+                      "BEGIN:STANDARD\r\n",
+                      "DTSTART:19671029T020000\r\n",
+                      "TZOFFSETFROM:-0400\r\n",
+                      "TZOFFSETTO:-0500\r\n",
+                      "END:STANDARD\r\n",
+                      "END:VTIMEZONE\r\n"
+                    ]
+                | tzid <- tzids
+                ],
+              "BEGIN:VEVENT\r\n",
+              "DTSTAMP:19960704T120000Z\r\n",
+              "UID:0\r\n",
+              start,
+              "END:VEVENT\r\n",
+              "END:VCALENDAR\r\n"
+            ]
+    it "is not valid with two VTIMEZONEs with the same TZID" $ do
+      calendar <- shouldConformStrict $ parseVCalendar (calendarWithTimeZones ["A"] "")
+      shouldBeInvalid calendar {calendarTimeZones = calendarTimeZones calendar ++ calendarTimeZones calendar}
+    it "refuses two VTIMEZONEs with the same TZID, when parsing strictly" $
+      case runConformStrict $ parseVCalendar (calendarWithTimeZones ["A", "A"] "") of
+        Left _ -> pure ()
+        Right calendar -> expectationFailure $ ppShow calendar
+    it "omits a VTIMEZONE whose TZID another one has, when parsing leniently" $ do
+      calendar <- shouldConformLenient $ parseVCalendar (calendarWithTimeZones ["A", "A"] "")
+      expected <- shouldConformStrict $ parseVCalendar (calendarWithTimeZones ["A"] "")
+      calendar `shouldBe` expected
+    -- [section 3.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2)
+    --
+    -- @
+    -- Property parameter values that are not in quoted-strings are case-
+    -- insensitive.
+    -- @
+    it "refuses two VTIMEZONEs whose TZIDs differ in case only, when parsing strictly" $
+      case runConformStrict $ parseVCalendar (calendarWithTimeZones ["a", "A"] "") of
+        Left _ -> pure ()
+        Right calendar -> expectationFailure $ ppShow calendar
 
   describe "renderVCalendar" $
     it "roundtrips with parseVCalendar" $

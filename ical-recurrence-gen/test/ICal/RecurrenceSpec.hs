@@ -243,10 +243,13 @@ spec = do
         -- but computing the recurrence set never needed it before, so a
         -- calendar that refers to a time zone it does not define has to keep
         -- recurring rather than becoming an unfixable error.
+        -- Such a calendar is not valid, and parsing makes its date-times
+        -- floating, so this one loses its time zone after parsing.
         --
         -- The instances stay zoned and unresolved here, so this asserts the
         -- starts rather than resolving them.
-        calendar <- shouldConform $ parseVCalendar (calendarWith [] ["DTSTART;TZID=Nowhere/Undefined:20200101T010000", "RRULE:FREQ=DAILY;UNTIL=20200105T000000Z"])
+        parsed <- shouldConform $ parseVCalendar (calendarWith plusOne ["DTSTART;TZID=Test/PlusOne:20200101T010000", "RRULE:FREQ=DAILY;UNTIL=20200105T000000Z"])
+        let calendar = parsed {calendarTimeZones = []}
         occurrences <-
           shouldConform $
             runCalendarR limit calendar $
@@ -987,6 +990,40 @@ spec = do
             ]
         )
         `shouldReturn` [RecurrenceFixableErrorMultipleSeries (UID "test")]
+  describe "runCalendarR" $
+    it "supplies the VTIMEZONE that a quoted TZID refers to" $ do
+      calendar <-
+        shouldConform $
+          parseVCalendar $
+            T.intercalate "\r\n" $
+              concat
+                [ ["BEGIN:VCALENDAR", "PRODID:test", "VERSION:2.0"],
+                  [ "BEGIN:VTIMEZONE",
+                    "TZID:Test/PlusOne",
+                    "BEGIN:STANDARD",
+                    "DTSTART:19700101T000000",
+                    "TZOFFSETFROM:+0100",
+                    "TZOFFSETTO:+0100",
+                    "TZNAME:P1",
+                    "END:STANDARD",
+                    "END:VTIMEZONE"
+                  ],
+                  [ "BEGIN:VEVENT",
+                    "DTSTAMP:20200101T000000Z",
+                    "UID:quoted",
+                    "DTSTART;TZID=\"Test/PlusOne\":20200101T010000",
+                    "END:VEVENT"
+                  ],
+                  ["END:VCALENDAR", ""]
+                ]
+      starts <-
+        shouldConform $
+          runCalendarR limit calendar $ do
+            recurrence <- recurCalendar limit calendar
+            traverse
+              (fmap (S.fromList . map resolvedStart) . mapM resolveOccurrence . S.toList)
+              (calendarRecurrenceEvents recurrence)
+      starts `shouldBe` M.singleton (UID "quoted") (S.singleton (Just (TimestampUTCTime (UTCTime (fromGregorian 2020 01 01) 0))))
   describe "recurCalendar" $
     it "recurs the events, to-dos and journals of one UID as three recurrence sets" $ do
       -- [section 3.8.4.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4.4)

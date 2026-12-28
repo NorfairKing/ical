@@ -12,15 +12,20 @@ import Control.Arrow (left)
 import Control.Exception
 import Data.Bifunctor (first)
 import qualified Data.ByteString as SB
+import qualified Data.CaseInsensitive as CI
+import Data.Containers.ListUtils (nubOrdOn)
 import qualified Data.DList as DList
+import Data.Functor.Identity (Identity (..))
 import Data.GenValidity
 import Data.GenValidity.CaseInsensitive ()
 import Data.GenValidity.Containers
 import Data.GenValidity.Text ()
 import Data.GenValidity.Time ()
 import qualified Data.List.NonEmpty as NE
+import qualified Data.Map.Strict as M
 import Data.Maybe (catMaybes)
 import qualified Data.Set as S
+import qualified Data.Set.NonEmpty as NES
 import Data.Text (Text)
 import qualified Data.Text as T
 import qualified Data.Text.Encoding as TE
@@ -49,7 +54,6 @@ instance GenValid Component where
     pure Component {..}
 
 instance GenValid Calendar where
-  shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
   genValid = sized $ \s -> do
     calendarProductIdentifier <- genValid
     calendarVersion <- genValid
@@ -72,7 +76,38 @@ instance GenValid Calendar where
     calendarJournals <- resize c genValid
     calendarFreeBusys <- resize d genValid
     calendarTimeZones <- resize e genValid
-    pure Calendar {..}
+    withTimeZonesFor Calendar {..}
+
+-- | Make a calendar valid with respect to RFC 5545 sections 3.6.5 and 3.8.3.1,
+-- by keeping one VTIMEZONE per TZID and pointing each TZID at one of them, the
+-- way a calendar is written: time zones first, then what refers to them.
+-- A calendar that refers to a time zone but has no VTIMEZONE gets some first.
+-- A TZID parameter may differ in case or quoting from the TZID it refers to.
+withTimeZonesFor :: Calendar -> Gen Calendar
+withTimeZonesFor generated = do
+  timeZones <-
+    if null (calendarTimeZones generated) && not (S.null (calendarTimeZoneIdentifierParams generated))
+      then NE.toList <$> genValid
+      else pure (calendarTimeZones generated)
+  let calendar = generated {calendarTimeZones = nubOrdOn (tzidParam . timeZoneId) timeZones}
+  let referred = S.toList (calendarTimeZoneIdentifierParams calendar)
+  let timeZoneIdentifiers = map timeZoneId (calendarTimeZones calendar)
+  chosen <- case NE.nonEmpty timeZoneIdentifiers of
+    Nothing -> pure M.empty
+    Just identifiers -> M.fromList . zip referred <$> vectorOf (length referred) (elements (NE.toList identifiers) >>= genReferringVariant)
+  pure $ runIdentity $ traverseCalendarTimeZones (\tzid -> Identity (M.lookup tzid chosen)) calendar
+
+-- | A TZID parameter value that refers to a VTIMEZONE with the given TZID.
+-- Unquoted values refer to it whatever their case, and quoted ones may quote
+-- it needlessly.
+genReferringVariant :: TimeZoneIdentifier -> Gen TimeZoneIdentifierParam
+genReferringVariant identifier = do
+  changeCase <- elements [id, T.toUpper, T.toLower]
+  let candidates =
+        [ TimeZoneIdentifierParam (ParamValueUnquoted (CI.mk (changeCase (unTimeZoneIdentifier identifier)))),
+          TimeZoneIdentifierParam (ParamValueQuoted (unTimeZoneIdentifier identifier))
+        ]
+  elements $ tzidParam identifier : filter (\param -> isValid param && timeZoneIdentifierParamRefersTo param identifier) candidates
 
 fixUntilCount :: DateTimeStart -> RecurrenceRule -> Gen RecurrenceRule
 fixUntilCount dateTimeStart rrule =
@@ -275,7 +310,7 @@ instance GenValid Observance where
     observanceRecurrenceRules <- genSetOf $ genValid >>= fixUntilCount (DateTimeStartDateTime (DateTimeFloating observanceDateTimeStart))
 
     observanceComment <- genValid
-    observanceRecurrenceDateTimes <- genValid
+    observanceRecurrenceDateTimes <- genSetOf (RecurrenceDateTimes . DateTimesFloating . NES.fromList <$> genNonEmptyOf genImpreciseLocalTime)
     observanceTimeZoneName <- genValid
 
     pure Observance {..}

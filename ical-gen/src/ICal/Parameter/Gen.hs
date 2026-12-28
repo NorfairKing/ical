@@ -8,16 +8,19 @@ module ICal.Parameter.Gen where
 
 import Conformance
 import Conformance.TestUtils
+import qualified Data.CaseInsensitive as CI
 import Data.GenValidity
 import Data.GenValidity.CaseInsensitive ()
 import Data.GenValidity.Text ()
 import Data.GenValidity.Time ()
+import qualified Data.Text as T
 import GHC.Stack
 import ICal.ContentLine
-import ICal.ContentLine.Gen ()
+import ICal.ContentLine.Gen (genNameChar, genNonEmptyTextBy)
 import ICal.Parameter
 import ICal.PropertyType.CalAddress.Gen ()
 import ICal.PropertyType.URI.Gen ()
+import Test.QuickCheck
 import Test.Syd
 import Test.Syd.Validity
 
@@ -30,8 +33,15 @@ instance GenValid CommonName where
   shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
 
 instance GenValid CalendarUserType where
-  genValid = genValidStructurallyWithoutExtraChecking
-  shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
+  genValid =
+    oneof
+      [ pure CalendarUserTypeIndividual,
+        pure CalendarUserTypeGroup,
+        pure CalendarUserTypeResource,
+        pure CalendarUserTypeRoom,
+        pure CalendarUserTypeUnknown,
+        (CalendarUserTypeOther . ParamValueUnquoted . CI.mk <$> genNonEmptyTextBy genNameChar) `suchThat` isValid
+      ]
 
 instance GenValid Delegator where
   genValid = genValidStructurallyWithoutExtraChecking
@@ -53,9 +63,20 @@ instance GenValid FormatType where
   genValid = genValidStructurallyWithoutExtraChecking
   shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
 
+instance GenValid RegName where
+  genValid =
+    RegName . CI.mk
+      <$> genNonEmptyTextBy (elements (filter isRegNameChar ['\0' .. '\DEL'])) `suchThat` ((<= 127) . T.length)
+
 instance GenValid FreeBusyTimeType where
-  genValid = genValidStructurallyWithoutExtraChecking
-  shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
+  genValid =
+    oneof
+      [ pure FreeBusyTimeTypeFree,
+        pure FreeBusyTimeTypeBusy,
+        pure FreeBusyTimeTypeBusyUnavailable,
+        pure FreeBusyTimeTypeBusyTentative,
+        (FreeBusyTimeTypeOther . ParamValueUnquoted . CI.mk <$> genNonEmptyTextBy genNameChar) `suchThat` isValid
+      ]
 
 instance GenValid Language where
   genValid = genValidStructurallyWithoutExtraChecking
@@ -66,8 +87,17 @@ instance GenValid Membership where
   shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
 
 instance GenValid ParticipationStatus where
-  genValid = genValidStructurallyWithoutExtraChecking
-  shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
+  genValid =
+    oneof
+      [ pure ParticipationStatusNeedsAction,
+        pure ParticipationStatusAccepted,
+        pure ParticipationStatusDeclined,
+        pure ParticipationStatusTentative,
+        pure ParticipationStatusDelegated,
+        pure ParticipationStatusCompleted,
+        pure ParticipationStatusInProcess,
+        (ParticipationStatusOther . ParamValueUnquoted . CI.mk <$> genNonEmptyTextBy genNameChar) `suchThat` isValid
+      ]
 
 instance GenValid RecurrenceIdentifierRange where
   genValid = genValidStructurallyWithoutExtraChecking
@@ -78,12 +108,23 @@ instance GenValid AlarmTriggerRelationship where
   shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
 
 instance GenValid RelationshipType where
-  genValid = genValidStructurallyWithoutExtraChecking
-  shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
+  genValid =
+    oneof
+      [ pure RelationshipTypeParent,
+        pure RelationshipTypeChild,
+        pure RelationshipTypeSibling,
+        (RelationshipTypeOther . ParamValueUnquoted . CI.mk <$> genNonEmptyTextBy genNameChar) `suchThat` isValid
+      ]
 
 instance GenValid ParticipationRole where
-  genValid = genValidStructurallyWithoutExtraChecking
-  shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
+  genValid =
+    oneof
+      [ pure ParticipationRoleChair,
+        pure ParticipationRoleRequiredParticipant,
+        pure ParticipationRoleOptionalParticipant,
+        pure ParticipationRoleNonParticipant,
+        (ParticipationRoleOther . ParamValueUnquoted . CI.mk <$> genNonEmptyTextBy genNameChar) `suchThat` isValid
+      ]
 
 instance GenValid RSVPExpectation where
   genValid = genValidStructurallyWithoutExtraChecking
@@ -104,25 +145,57 @@ instance GenValid TimeZoneIdentifierParam where
     TimeZoneIdentifierParam "C" -> [TimeZoneIdentifierParam "UTC", TimeZoneIdentifierParam "A", TimeZoneIdentifierParam "B"]
     TimeZoneIdentifierParam _ -> [TimeZoneIdentifierParam "UTC", TimeZoneIdentifierParam "A", TimeZoneIdentifierParam "B", TimeZoneIdentifierParam "C"]
 
+-- [check:ref KnownValueDataTypes]
 instance GenValid ValueDataType where
-  genValid = genValidStructurallyWithoutExtraChecking
-  shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
+  genValid =
+    oneof
+      [ pure ValueDataTypeBinary,
+        pure ValueDataTypeBoolean,
+        pure ValueDataTypeCalendarAddress,
+        pure ValueDataTypeDate,
+        pure ValueDataTypeDateTime,
+        pure ValueDataTypeDuration,
+        pure ValueDataTypeFloat,
+        pure ValueDataTypeInteger,
+        pure ValueDataTypePeriod,
+        pure ValueDataTypeRecur,
+        pure ValueDataTypeText,
+        pure ValueDataTypeTime,
+        pure ValueDataTypeURI,
+        pure ValueDataTypeUTCOffset,
+        (ValueDataTypeOther . ParamValueUnquoted . CI.mk <$> genNonEmptyTextBy genNameChar) `suchThat` isValid
+      ]
 
 instance GenValid Email where
   genValid = genValidStructurallyWithoutExtraChecking
   shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
 
 instance GenValid Feature where
-  genValid = genValidStructurallyWithoutExtraChecking
-  shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
+  genValid =
+    oneof
+      [ pure FeatureAudio,
+        pure FeatureChat,
+        pure FeatureFeed,
+        pure FeatureModerator,
+        pure FeaturePhone,
+        pure FeatureScreen,
+        pure FeatureVideo,
+        (FeatureOther . ParamValueUnquoted . CI.mk <$> genNonEmptyTextBy genNameChar) `suchThat` isValid
+      ]
 
 instance GenValid Label where
   genValid = genValidStructurallyWithoutExtraChecking
   shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
 
 instance GenValid Display where
-  genValid = genValidStructurallyWithoutExtraChecking
-  shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
+  genValid =
+    oneof
+      [ pure DisplayBadge,
+        pure DisplayGraphic,
+        pure DisplayFullSize,
+        pure DisplayThumbnail,
+        (DisplayOther . ParamValueUnquoted . CI.mk <$> genNonEmptyTextBy genNameChar) `suchThat` isValid
+      ]
 
 parameterExampleSpec ::
   (Show parameter, Eq parameter, IsParameter parameter, HasCallStack) =>

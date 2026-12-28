@@ -1,23 +1,33 @@
 {-# LANGUAGE DeriveGeneric #-}
+{-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE RecordWildCards #-}
 
 module ICal.PropertyType.FloatingPoint
   ( FloatingPoint (..),
+    parseFloat,
+    renderFloat,
   )
 where
 
 import Conformance
+import Control.Applicative ((<|>))
 import Control.DeepSeq
+import Control.Monad (when)
+import qualified Data.Char as Char
+import Data.List (isPrefixOf, isSuffixOf, stripPrefix)
+import Data.Maybe (fromMaybe)
 import Data.Proxy
+import Data.Text (Text)
 import qualified Data.Text as T
 import Data.Validity
 import Data.Validity.Text ()
 import Data.Validity.Time ()
+import Data.Void
 import GHC.Generics (Generic)
 import ICal.ContentLine
 import ICal.Parameter
 import ICal.PropertyType.Class
-import Text.Printf
+import Numeric (showFFloat)
 import Text.Read
 
 -- | Floating point number
@@ -62,8 +72,44 @@ instance NFData FloatingPoint
 
 instance IsPropertyType FloatingPoint where
   propertyTypeValueType Proxy = ValueDataTypeFloat
-  propertyTypeP ContentLineValue {..} = do
-    case readMaybe (T.unpack contentLineValueRaw) of
-      Nothing -> unfixableError $ PropertyTypeParseErrorUnparseableFloatingPoint contentLineValueRaw
-      Just f -> pure (FloatingPoint f)
-  propertyTypeB = mkSimpleContentLineValue . T.pack . printf "%f" . unFloatingPoint
+  propertyTypeP ContentLineValue {..} = FloatingPoint <$> parseFloat contentLineValueRaw
+  propertyTypeB = mkSimpleContentLineValue . renderFloat . unFloatingPoint
+
+-- | @float = (["+"] / "-") 1*DIGIT ["." 1*DIGIT]@
+--
+-- Anything else that Haskell's 'read' reads as a finite number, such as @1e5@,
+-- is a fixable error.
+parseFloat :: Text -> Conform PropertyTypeParseError PropertyTypeFixableError Void Double
+parseFloat t = do
+  let unsigned = fromMaybe t (T.stripPrefix "+" t <|> T.stripPrefix "-" t)
+  let isDigits :: Text -> Bool
+      isDigits digits = not (T.null digits) && T.all Char.isDigit digits
+  let inGrammar = case T.splitOn "." unsigned of
+        [whole] -> isDigits whole
+        [whole, fraction] -> isDigits whole && isDigits fraction
+        _ -> False
+  let s = T.unpack t
+  let withoutPlus = fromMaybe s (stripPrefix "+" s)
+  let (sign, magnitude) = case withoutPlus of
+        '-' : rest -> ("-", rest)
+        _ -> ("", withoutPlus)
+  let completeDot :: String -> String
+      completeDot digits =
+        concat
+          [ if "." `isPrefixOf` digits then "0" else "",
+            digits,
+            if "." `isSuffixOf` digits then "0" else ""
+          ]
+  let readable =
+        if any Char.isDigit magnitude
+          then concat [sign, completeDot magnitude]
+          else withoutPlus
+  case readMaybe readable of
+    Just d | not (isNaN d) && not (isInfinite d) -> do
+      when (not inGrammar) $ emitFixableError $ PropertyTypeFixableErrorFloatNotInGrammar t
+      pure d
+    _ -> unfixableError $ PropertyTypeParseErrorUnparseableFloatingPoint t
+
+-- | Renders without an exponent, which the grammar does not allow.
+renderFloat :: Double -> Text
+renderFloat d = T.pack (showFFloat Nothing d "")

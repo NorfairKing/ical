@@ -5,17 +5,21 @@
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE RecordWildCards #-}
 {-# LANGUAGE ScopedTypeVariables #-}
+-- The undefined trick binds a pattern without variables.
+{-# OPTIONS_GHC -Wno-unused-pattern-binds #-}
 {-# OPTIONS_GHC -fno-warn-orphans #-}
 
 module ICal.Component.Todo
   ( Todo (..),
     makeTodo,
+    traverseTodoTimeZones,
   )
 where
 
 import Conformance
 import Control.DeepSeq
 import Control.Monad
+import Data.Bitraversable (bitraverse)
 import qualified Data.Map.Strict as M
 import Data.Proxy
 import Data.Set (Set)
@@ -26,6 +30,7 @@ import Data.Validity.Time ()
 import GHC.Generics (Generic)
 import ICal.Component.Alarm
 import ICal.Component.Class
+import ICal.Parameter (TimeZoneIdentifierParam)
 import ICal.Property
 import ICal.PropertyType
 
@@ -410,3 +415,29 @@ makeTodo uid dateTimeStamp =
       todoImages = [],
       todoAlarms = []
     }
+
+-- | Visit the time zones of a to-do, whose date-times become floating when the
+-- visit gives no time zone.
+traverseTodoTimeZones ::
+  (Applicative f) =>
+  (TimeZoneIdentifierParam -> f (Maybe TimeZoneIdentifierParam)) ->
+  Todo ->
+  f Todo
+traverseTodoTimeZones visit todo =
+  -- The undefined trick makes a new field a compile error here, so that
+  -- a new date-time field gets visited too.
+  let Todo _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ = undefined
+   in ( \start rid dueDuration exdates rdates ->
+          todo
+            { todoDateTimeStart = start,
+              todoRecurrenceIdentifier = rid,
+              todoDateTimeDueDuration = dueDuration,
+              todoExceptionDateTimes = exdates,
+              todoRecurrenceDateTimes = rdates
+            }
+      )
+        <$> traverse (traverseDateTimeStartTimeZone visit) (todoDateTimeStart todo)
+        <*> traverse (traverseRecurrenceIdentifierTimeZone visit) (todoRecurrenceIdentifier todo)
+        <*> traverse (bitraverse (traverseDateTimeDueTimeZone visit) pure) (todoDateTimeDueDuration todo)
+        <*> (S.fromList <$> traverse (traverseExceptionDateTimesTimeZone visit) (S.toList (todoExceptionDateTimes todo)))
+        <*> (S.fromList <$> traverse (traverseRecurrenceDateTimesTimeZone visit) (S.toList (todoRecurrenceDateTimes todo)))

@@ -10,6 +10,7 @@ import ICal.ContentLine
 import ICal.PropertyType.Duration
 import ICal.PropertyType.Duration.Gen ()
 import ICal.PropertyType.Gen
+import Test.QuickCheck (checkCoverage, cover)
 import Test.Syd
 import Test.Syd.Validity
 
@@ -22,6 +23,10 @@ spec = do
     genValidSpec @DurTime
     genValidSpec @DurWeek
     genValidSpec @Duration
+    it "generates durations of any size" $
+      checkCoverage $
+        forAllValid $ \duration ->
+          cover 1 (abs (durationNominalDiffTime duration) > 1000 * 86400) "over a thousand days" True
     propertyTypeSpec @Duration
   describe "durationP" $ do
     -- From the spec:

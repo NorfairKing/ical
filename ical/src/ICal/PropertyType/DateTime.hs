@@ -12,6 +12,7 @@
 module ICal.PropertyType.DateTime
   ( DateTime (..),
     dateTimeDate,
+    traverseDateTimeTimeZone,
     parseDateTimeFloating,
     parseDateTimeUTC,
     renderDateTimeUTC,
@@ -218,6 +219,18 @@ instance IsPropertyType DateTime where
   propertyTypeValueType Proxy = ValueDataTypeDateTime
   propertyTypeP = dateTimeP
   propertyTypeB = dateTimeB
+
+-- | Visit the time zone of a date-time, which becomes floating when the visit
+-- gives no time zone.
+traverseDateTimeTimeZone ::
+  (Applicative f) =>
+  (TimeZoneIdentifierParam -> f (Maybe TimeZoneIdentifierParam)) ->
+  DateTime ->
+  f DateTime
+traverseDateTimeTimeZone visit = \case
+  DateTimeFloating lt -> pure $ DateTimeFloating lt
+  DateTimeUTC u -> pure $ DateTimeUTC u
+  DateTimeZoned tzid lt -> maybe (DateTimeFloating lt) (`DateTimeZoned` lt) <$> visit tzid
 
 -- | Get the date of a datetime
 --

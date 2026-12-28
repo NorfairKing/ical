@@ -23,6 +23,7 @@ import Conformance
 import Control.DeepSeq
 import Control.Monad
 import Data.DList (DList (..))
+import Data.Functor.Const (Const (..))
 import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as M
 import Data.Proxy
@@ -253,7 +254,30 @@ data Calendar = Calendar
   }
   deriving (Show, Eq, Generic)
 
-instance Validity Calendar
+instance Validity Calendar where
+  validate calendar =
+    mconcat
+      [ genericValidate calendar,
+        -- [section 3.6.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.5)
+        --
+        -- @
+        -- An individual "VTIMEZONE" calendar component MUST be specified for
+        -- each unique "TZID" parameter value specified in the iCalendar
+        -- object.
+        -- @
+        decorateList (S.toList (calendarTimeZoneIdentifierParams calendar)) $ \tzid ->
+          declare "There is a VTIMEZONE for this TZID" $
+            any (timeZoneIdentifierParamRefersTo tzid . timeZoneId) (calendarTimeZones calendar),
+        -- [section 3.8.3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.3.1)
+        --
+        -- @
+        -- This property specifies the text value that uniquely
+        -- identifies the "VTIMEZONE" calendar component in the scope of an
+        -- iCalendar object.
+        -- @
+        declare "No two VTIMEZONEs have TZIDs that one TZID parameter refers to" $
+          length (calendarTimeZones calendar) == S.size (S.fromList (map (tzidParam . timeZoneId) (calendarTimeZones calendar)))
+      ]
 
 instance NFData Calendar
 
@@ -310,9 +334,18 @@ instance IsComponent Calendar where
     calendarTodos <- subComponentsP componentSubcomponents
     calendarJournals <- subComponentsP componentSubcomponents
     calendarFreeBusys <- subComponentsP componentSubcomponents
-    calendarTimeZones <- subComponentsP componentSubcomponents
+    calendarTimeZones <- subComponentsP componentSubcomponents >>= uniqueTimeZonesP
 
-    pure $ Calendar {..}
+    let calendar = Calendar {..}
+    traverseCalendarTimeZones
+      ( \tzid ->
+          if any (timeZoneIdentifierParamRefersTo tzid . timeZoneId) calendarTimeZones
+            then pure (Just tzid)
+            else do
+              emitFixableError $ CalendarParseFixableErrorTimeZoneIdentifierWithoutTimeZone tzid
+              pure Nothing
+      )
+      calendar
 
   componentB Calendar {..} =
     Component
@@ -371,8 +404,51 @@ makeCalendar prodId =
       calendarTimeZones = []
     }
 
-calendarTimeZoneMap :: Calendar -> Map TimeZoneIdentifierParam TimeZone
-calendarTimeZoneMap = makeTimeZoneMap . calendarTimeZones
+-- | Omit, with a fixable error, each VTIMEZONE that a TZID parameter value
+-- for an earlier one would also refer to.
+uniqueTimeZonesP :: [TimeZone] -> CP [TimeZone]
+uniqueTimeZonesP timeZones = do
+  let keep :: (Set TimeZoneIdentifierParam, [TimeZone]) -> TimeZone -> CP (Set TimeZoneIdentifierParam, [TimeZone])
+      keep (seen, kept) timeZone = do
+        let tzid = tzidParam (timeZoneId timeZone)
+        if S.member tzid seen
+          then do
+            emitFixableError $ CalendarParseFixableErrorDuplicateTimeZoneOmitted tzid
+            pure (seen, kept)
+          else pure (S.insert tzid seen, timeZone : kept)
+  reverse . snd <$> foldM keep (S.empty, []) timeZones
 
-makeTimeZoneMap :: [TimeZone] -> Map TimeZoneIdentifierParam TimeZone
-makeTimeZoneMap = M.fromList . map (\tz -> (tzidParam $ timeZoneId tz, tz))
+-- | The VTIMEZONE that each TZID parameter value in a calendar refers to.
+calendarTimeZoneMap :: Calendar -> Map TimeZoneIdentifierParam TimeZone
+calendarTimeZoneMap calendar =
+  M.fromList
+    [ (tzid, timeZone)
+    | tzid <- S.toList (calendarTimeZoneIdentifierParams calendar),
+      timeZone <- take 1 (filter (timeZoneIdentifierParamRefersTo tzid . timeZoneId) (calendarTimeZones calendar))
+    ]
+
+-- | The TZID parameter values of the date-times in a calendar.
+calendarTimeZoneIdentifierParams :: Calendar -> Set TimeZoneIdentifierParam
+calendarTimeZoneIdentifierParams =
+  getConst . traverseCalendarTimeZones (Const . S.singleton)
+
+-- | Visit the time zones of a calendar, whose date-times become floating when
+-- the visit gives no time zone.
+traverseCalendarTimeZones ::
+  (Applicative f) =>
+  (TimeZoneIdentifierParam -> f (Maybe TimeZoneIdentifierParam)) ->
+  Calendar ->
+  f Calendar
+traverseCalendarTimeZones visit calendar =
+  ( \events todos journals freeBusys ->
+      calendar
+        { calendarEvents = events,
+          calendarTodos = todos,
+          calendarJournals = journals,
+          calendarFreeBusys = freeBusys
+        }
+  )
+    <$> traverse (traverseEventTimeZones visit) (calendarEvents calendar)
+    <*> traverse (traverseTodoTimeZones visit) (calendarTodos calendar)
+    <*> traverse (traverseJournalTimeZones visit) (calendarJournals calendar)
+    <*> traverse (traverseFreeBusyTimeZones visit) (calendarFreeBusys calendar)

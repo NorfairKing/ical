@@ -68,7 +68,7 @@ where
 import Conformance
 import Control.DeepSeq
 import Control.Exception
-import Control.Monad (when)
+import Control.Monad (forM, when)
 import Data.DList (DList (..))
 import qualified Data.DList as DList
 import Data.List.NonEmpty (NonEmpty (..))
@@ -87,6 +87,7 @@ import Data.Validity.Time ()
 import Data.Void
 import GHC.Generics (Generic)
 import ICal.ContentLine
+import ICal.Parameter (TimeZoneIdentifierParam)
 import ICal.Property
 import ICal.PropertyType
 
@@ -396,6 +397,8 @@ data CalendarParseFixableError
       !Until
   | CalendarParseFixableErrorMoreThanOneRequiredPropertyValue !ContentLineName !ContentLineValue !ContentLineValue ![ContentLineValue]
   | CalendarParseFixableErrorInvalidPropertyOmitted !ContentLine
+  | -- | A property that did not parse, which is omitted, with the reason why
+    CalendarParseFixableErrorUnparsablePropertyOmitted !ContentLine !(Either PropertyParseError PropertyFixableError)
   | -- | A DURATION beside the end that it may not occur with, which is omitted
     CalendarParseFixableErrorDurationOmittedBesideEnd
       !ContentLineName
@@ -413,6 +416,12 @@ data CalendarParseFixableError
     CalendarParseFixableErrorAlarmDurationWithoutRepeatOmitted !Duration
   | -- | Content lines after the end of the component, which are omitted
     CalendarParseFixableErrorTrailingContentLinesOmitted !(NonEmpty ContentLine)
+  | -- | A TZID without a VTIMEZONE in the calendar, whose date-times became
+    -- floating
+    CalendarParseFixableErrorTimeZoneIdentifierWithoutTimeZone !TimeZoneIdentifierParam
+  | -- | A VTIMEZONE whose TZID refers to the same VTIMEZONE as an earlier
+    -- one's, which is omitted
+    CalendarParseFixableErrorDuplicateTimeZoneOmitted !TimeZoneIdentifierParam
   deriving (Show, Eq, Ord)
 
 instance Exception CalendarParseFixableError where
@@ -423,6 +432,8 @@ instance Exception CalendarParseFixableError where
     CalendarParseFixableErrorMoreThanOneRequiredPropertyValue name v1 v2 vRest ->
       unlines $ unwords ["Multiple values of required property, guessing the first:", show @ContentLineName name] : map (show @ContentLineValue) (v1 : v2 : vRest)
     CalendarParseFixableErrorInvalidPropertyOmitted cl -> unwords ["Invalid property omitted:", show @ContentLine cl]
+    CalendarParseFixableErrorUnparsablePropertyOmitted cl reason ->
+      unwords ["Property omitted because it did not parse:", show @ContentLine cl, either displayException displayException reason]
     CalendarParseFixableErrorDurationOmittedBesideEnd name duration ->
       unwords ["DURATION may not occur together with", show @ContentLineName name, "so it was omitted:", show @Duration duration]
     CalendarParseFixableErrorEndValueTypeFixed name start old new ->
@@ -433,6 +444,10 @@ instance Exception CalendarParseFixableError where
       unwords ["An alarm had a DURATION without a REPEAT, so the DURATION was omitted:", show @Duration d]
     CalendarParseFixableErrorTrailingContentLinesOmitted cls ->
       unwords ["There were content lines after the end of the component, so they were omitted:", show @(NonEmpty ContentLine) cls]
+    CalendarParseFixableErrorTimeZoneIdentifierWithoutTimeZone tzid ->
+      unwords ["There was no VTIMEZONE for a TZID, so its date-times became floating:", show @TimeZoneIdentifierParam tzid]
+    CalendarParseFixableErrorDuplicateTimeZoneOmitted tzid ->
+      unwords ["There was more than one VTIMEZONE for a TZID, so all but the first were omitted:", show @TimeZoneIdentifierParam tzid]
 
 data CalendarParseWarning
   = CalendarParseWarningMultipleRecurrenceRules !(Set RecurrenceRule)
@@ -545,6 +560,25 @@ optionalPropertyWithDefaultB defaultValue value =
     then mempty
     else requiredPropertyB value
 
+-- | Run a parser for a content line, or omit the content line as a fixable
+-- error that says why when it does not parse.
+parsedPropertyP ::
+  ContentLine ->
+  Conform PropertyParseError PropertyFixableError Void a ->
+  CP (Maybe a)
+parsedPropertyP contentLine parser = do
+  errOrProperty <-
+    conformMapAll CalendarParseErrorProperty CalendarParseFixableErrorProperty absurd $
+      tryConformDetailed parser
+  case errOrProperty of
+    Left haltReason -> do
+      let reason = case haltReason of
+            HaltedBecauseOfUnfixableError err -> Left err
+            HaltedBecauseOfStrictness err -> Right err
+      emitFixableError $ CalendarParseFixableErrorUnparsablePropertyOmitted contentLine reason
+      pure Nothing
+    Right property -> pure (Just property)
+
 optionalPropertyP ::
   forall a.
   ( Validity a,
@@ -559,15 +593,14 @@ optionalPropertyP m = case M.lookup name m of
       Nothing -> pure ()
       Just (secondValue :| lastValues) ->
         emitWarning $ CalendarParseWarningMoreThanOneOptionalPropertyValue name value secondValue lastValues
-    mPValue <-
-      tryConform $
-        conformMapAll CalendarParseErrorProperty CalendarParseFixableErrorProperty absurd $
-          propertyContentLineP (ContentLine name value)
-    case mPValue of
-      Just pValue | isValid pValue -> pure (Just pValue)
-      _ -> do
-        emitFixableError $ CalendarParseFixableErrorInvalidPropertyOmitted (ContentLine name value)
-        pure Nothing
+    let contentLine = ContentLine name value
+    mProperty <- parsedPropertyP contentLine (propertyContentLineP contentLine)
+    case mProperty of
+      Just property
+        | not (isValid property) -> do
+            emitFixableError $ CalendarParseFixableErrorInvalidPropertyOmitted contentLine
+            pure Nothing
+      _ -> pure mProperty
   where
     name = propertyName (Proxy :: Proxy a)
 
@@ -609,7 +642,9 @@ listOfPropertiesP ::
   CP [a]
 listOfPropertiesP m = do
   let values = maybe [] NE.toList $ M.lookup name m
-  mapM (conformMapAll CalendarParseErrorProperty CalendarParseFixableErrorProperty absurd . propertyContentLineP) (map (ContentLine name) values)
+  fmap catMaybes $ forM values $ \value -> do
+    let contentLine = ContentLine name value
+    parsedPropertyP contentLine (propertyContentLineP contentLine)
   where
     name = propertyName (Proxy :: Proxy a)
 

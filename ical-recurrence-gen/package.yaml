@@ -42,6 +42,7 @@ tests:
     - conformance
     - conformance-gen
     - containers
+    - nonempty-containers
     - genvalidity-sydtest
     - genvalidity-time
     - ical

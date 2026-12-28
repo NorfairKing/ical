@@ -6,6 +6,7 @@
 module ICal.PropertyType.PeriodSpec (spec) where
 
 import qualified Data.Map.Strict as M
+import Data.Set.NonEmpty (NESet)
 import Data.Time
 import ICal.ContentLine
 import ICal.PropertyType.Duration
@@ -18,6 +19,19 @@ spec :: Spec
 spec = do
   genValidSpec @Period
   propertyTypeSpec @Period
+  propertyTypeSpec @(NESet Period)
+  -- period-start = date-time "/" dur-value
+  -- ; period of time consisting of a start and positive duration
+  it "is not valid with a zero duration" $
+    shouldBeInvalid $
+      PeriodStartDuration
+        (UTCTime (fromGregorian 1997 01 01) (timeOfDayToTime (TimeOfDay 18 00 00)))
+        ( DurationWeek
+            DurWeek
+              { durWeekSign = SignPositive,
+                durWeekWeek = 0
+              }
+        )
   -- From the spec:
   -- [section 3.3.9](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.9)
   --

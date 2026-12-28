@@ -24,6 +24,7 @@ import Control.DeepSeq
 import Control.Exception
 import Data.Bits (Bits, toIntegralSized)
 import qualified Data.CaseInsensitive as CI
+import qualified Data.Char as Char
 import Data.Int
 import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.List.NonEmpty as NE
@@ -31,12 +32,13 @@ import Data.Maybe
 import Data.Proxy
 import Data.Set (Set)
 import qualified Data.Set as S
+import Data.Set.NonEmpty (NESet)
 import Data.String
 import Data.Text (Text)
 import qualified Data.Text as T
 import qualified Data.Time as Time
 import Data.Validity hiding (Location)
-import Data.Validity.Text ()
+import Data.Validity.Text (decorateText)
 import Data.Validity.Time ()
 import Data.Void
 import Data.Word
@@ -44,7 +46,6 @@ import GHC.Generics (Generic)
 import ICal.ContentLine
 import ICal.Parameter
 import ICal.PropertyType
-import Text.Read
 
 data PropertyParseError
   = PropertyParseErrorPropertyType !PropertyTypeParseError
@@ -93,6 +94,12 @@ data PropertyFixableError
   = PropertyFixableErrorPropertyType !PropertyTypeFixableError
   | -- | A priority outside of its range, which is clamped to the nearest bound
     PropertyFixableErrorPriorityClamped !Int32 !Priority
+  | -- | Exception data of a request status with unescaped semicolons, which are
+    -- kept as part of the exception data
+    PropertyFixableErrorRequestStatusUnescapedSemicolon !Text
+  | -- | A date-time that must be in UTC, but is not, which is read as if it
+    -- were in UTC
+    PropertyFixableErrorDateTimeNotUTC !DateTime
   deriving (Show, Eq, Ord)
 
 instance Exception PropertyFixableError where
@@ -100,6 +107,10 @@ instance Exception PropertyFixableError where
     PropertyFixableErrorPropertyType ptfe -> displayException ptfe
     PropertyFixableErrorPriorityClamped i p ->
       unwords ["The priority", show @Int32 i, "is outside of the range 0 to 9, so it was clamped to", show @Word8 (unPriority p)]
+    PropertyFixableErrorRequestStatusUnescapedSemicolon t ->
+      unwords ["The exception data of a request status contains unescaped semicolons:", show @Text t]
+    PropertyFixableErrorDateTimeNotUTC dt ->
+      unwords ["The date-time must be in UTC, but is not, so it was read as if it were in UTC:", show @DateTime dt]
 
 -- | Calendar Properties
 --
@@ -178,13 +189,28 @@ wrapPropertyTypeP ::
   (ContentLineValue -> Conform PropertyParseError PropertyFixableError Void property)
 wrapPropertyTypeP func = viaPropertyTypeP (pure . func)
 
-viaPropertyTypeListP ::
+-- | A date-time that the spec requires to be in UTC.
+--
+-- Parsing one that is not reads it as if it were in UTC, as a fixable error.
+utcDateTimeP :: ContentLineValue -> Conform PropertyParseError PropertyFixableError Void Time.UTCTime
+utcDateTimeP clv = do
+  dateTime <- conformMapAll PropertyParseErrorPropertyType PropertyFixableErrorPropertyType id $ propertyTypeP clv
+  case dateTime of
+    DateTimeUTC u -> pure u
+    DateTimeFloating lt -> do
+      emitFixableError $ PropertyFixableErrorDateTimeNotUTC dateTime
+      pure $ Time.localTimeToUTC Time.utc lt
+    DateTimeZoned _ lt -> do
+      emitFixableError $ PropertyFixableErrorDateTimeNotUTC dateTime
+      pure $ Time.localTimeToUTC Time.utc lt
+
+viaPropertyTypeNonEmptyP ::
   forall propertyType property.
   (IsPropertyType propertyType) =>
-  ([propertyType] -> Conform PropertyParseError PropertyFixableError Void property) ->
+  (NonEmpty propertyType -> Conform PropertyParseError PropertyFixableError Void property) ->
   (ContentLineValue -> Conform PropertyParseError PropertyFixableError Void property)
-viaPropertyTypeListP func clv = do
-  propertyType <- conformMapAll PropertyParseErrorPropertyType PropertyFixableErrorPropertyType id $ propertyTypeListP clv
+viaPropertyTypeNonEmptyP func clv = do
+  propertyType <- conformMapAll PropertyParseErrorPropertyType PropertyFixableErrorPropertyType id $ propertyTypeNonEmptyP clv
   func propertyType
 
 propertyParamP ::
@@ -370,7 +396,9 @@ instance Validity Method where
   validate x =
     mconcat
       [ genericValidate x,
-        validateTextValue (unMethod x)
+        -- metvalue = iana-token
+        declare "The method is not empty" $ not $ T.null $ unMethod x,
+        decorateText (unMethod x) validateNameChar
       ]
 
 instance NFData Method
@@ -738,8 +766,7 @@ instance IsProperty Attachment where
 --    the categories listed in each property value.
 -- @
 data Categories = Categories
-  { -- The spec requires at least one category, which this list does not.
-    categories :: ![Text],
+  { categories :: !(NonEmpty Text),
     categoriesLanguage :: !(Maybe Language)
   }
   deriving (Show, Eq, Ord, Generic)
@@ -748,25 +775,21 @@ instance Validity Categories where
   validate cs@Categories {..} =
     mconcat
       [ genericValidate cs,
-        decorateList categories $ \category ->
-          mconcat
-            [ declare "The category is a nonempty text" $ not $ T.null category,
-              validateTextValue category
-            ]
+        decorateList (NE.toList categories) validateTextValue
       ]
 
 instance NFData Categories
 
 instance IsProperty Categories where
   propertyName Proxy = "CATEGORIES"
-  propertyP clv = flip viaPropertyTypeListP clv $ \categories -> do
+  propertyP clv = flip viaPropertyTypeNonEmptyP clv $ \categories -> do
     categoriesLanguage <- propertyParamP clv
     pure Categories {..}
   propertyB Categories {..} =
     insertMParam categoriesLanguage $
-      propertyTypeListB categories
+      propertyTypeNonEmptyB categories
 
-makeCategories :: [Text] -> Categories
+makeCategories :: NonEmpty Text -> Categories
 makeCategories categories =
   let categoriesLanguage = Nothing
    in Categories {..}
@@ -1172,11 +1195,7 @@ instance NFData GeographicPosition
 
 instance IsProperty GeographicPosition where
   propertyName Proxy = "GEO"
-  propertyP =
-    viaPropertyTypeP
-      ( \t ->
-          maybe (unfixableError $ PropertyParseErrorUnReadableGeographicPosition t) pure $ parseGeographicPosition t
-      )
+  propertyP = viaPropertyTypeP parseGeographicPosition
   propertyB = mkSimpleContentLineValue . renderGeographicPosition
 
 -- | [section 3.1.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1.1)
@@ -1186,22 +1205,18 @@ instance IsProperty GeographicPosition where
 -- structured property values MUST have their value parts separated by a
 -- SEMICOLON character.
 -- @
-parseGeographicPosition :: Text -> Maybe GeographicPosition
+parseGeographicPosition :: Text -> Conform PropertyParseError PropertyFixableError Void GeographicPosition
 parseGeographicPosition t = case T.splitOn ";" t of
   [latText, lonText] -> do
-    geographicPositionLat <- readMaybe (T.unpack latText)
-    geographicPositionLon <- readMaybe (T.unpack lonText)
+    let floatP = conformMapAll PropertyParseErrorPropertyType PropertyFixableErrorPropertyType id . parseFloat
+    geographicPositionLat <- floatP latText
+    geographicPositionLon <- floatP lonText
     pure GeographicPosition {..}
-  _ -> Nothing
+  _ -> unfixableError $ PropertyParseErrorUnReadableGeographicPosition t
 
 renderGeographicPosition :: GeographicPosition -> Text
 renderGeographicPosition GeographicPosition {..} =
-  T.pack $
-    (concat :: [String] -> String)
-      [ show @Double geographicPositionLat,
-        ";" :: String,
-        show @Double geographicPositionLon
-      ]
+  T.intercalate ";" [renderFloat geographicPositionLat, renderFloat geographicPositionLon]
 
 -- | Location
 --
@@ -1519,8 +1534,7 @@ defaultPriority = Priority 0
 --     registered language.
 -- @
 data Resources = Resources
-  { -- The spec requires at least one resource, which this list does not.
-    resources :: ![Text],
+  { resources :: !(NonEmpty Text),
     resourcesLanguage :: !(Maybe Language)
   }
   deriving (Show, Eq, Ord, Generic)
@@ -1529,25 +1543,21 @@ instance Validity Resources where
   validate cs@Resources {..} =
     mconcat
       [ genericValidate cs,
-        decorateList resources $ \category ->
-          mconcat
-            [ declare "The category is a nonempty text" $ not $ T.null category,
-              validateTextValue category
-            ]
+        decorateList (NE.toList resources) validateTextValue
       ]
 
 instance NFData Resources
 
 instance IsProperty Resources where
   propertyName Proxy = "RESOURCES"
-  propertyP clv = flip viaPropertyTypeListP clv $ \resources -> do
+  propertyP clv = flip viaPropertyTypeNonEmptyP clv $ \resources -> do
     resourcesLanguage <- propertyParamP clv
     pure Resources {..}
   propertyB Resources {..} =
     insertMParam resourcesLanguage $
-      propertyTypeListB resources
+      propertyTypeNonEmptyB resources
 
-makeResources :: [Text] -> Resources
+makeResources :: NonEmpty Text -> Resources
 makeResources resources =
   let resourcesLanguage = Nothing
    in Resources {..}
@@ -1801,18 +1811,22 @@ makeSummary summaryContents =
 --
 --  COMPLETED:19960401T150000Z
 -- @
--- The spec requires a UTC time, which this type does not.
-newtype DateTimeCompleted = DateTimeCompleted {unDateTimeCompleted :: DateTime}
+newtype DateTimeCompleted = DateTimeCompleted {unDateTimeCompleted :: Time.UTCTime}
   deriving (Show, Eq, Ord, Generic)
 
-instance Validity DateTimeCompleted
+instance Validity DateTimeCompleted where
+  validate x =
+    mconcat
+      [ genericValidate x,
+        validateImpreciseUTCTime (unDateTimeCompleted x)
+      ]
 
 instance NFData DateTimeCompleted
 
 instance IsProperty DateTimeCompleted where
   propertyName Proxy = "COMPLETED"
-  propertyP = wrapPropertyTypeP DateTimeCompleted
-  propertyB = propertyTypeB . unDateTimeCompleted
+  propertyP = fmap DateTimeCompleted . utcDateTimeP
+  propertyB = dateTimeUTCB . unDateTimeCompleted
 
 -- | Date Time End
 --
@@ -1908,6 +1922,17 @@ instance IsProperty DateTimeEnd where
     -- @
     DateTimeEndDate date -> typedPropertyTypeB date
 
+-- | Visit the time zone of an end, which becomes floating when the visit
+-- gives no time zone.
+traverseDateTimeEndTimeZone ::
+  (Applicative f) =>
+  (TimeZoneIdentifierParam -> f (Maybe TimeZoneIdentifierParam)) ->
+  DateTimeEnd ->
+  f DateTimeEnd
+traverseDateTimeEndTimeZone visit = \case
+  DateTimeEndDate d -> pure $ DateTimeEndDate d
+  DateTimeEndDateTime dt -> DateTimeEndDateTime <$> traverseDateTimeTimeZone visit dt
+
 -- | Date Time Due
 --
 -- === [section 3.8.2.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.3)
@@ -1998,6 +2023,17 @@ instance IsProperty DateTimeDue where
     -- Value Type:  The default value type is DATE-TIME.
     -- @
     DateTimeDueDate date -> typedPropertyTypeB date
+
+-- | Visit the time zone of a due date-time, which becomes floating when the
+-- visit gives no time zone.
+traverseDateTimeDueTimeZone ::
+  (Applicative f) =>
+  (TimeZoneIdentifierParam -> f (Maybe TimeZoneIdentifierParam)) ->
+  DateTimeDue ->
+  f DateTimeDue
+traverseDateTimeDueTimeZone visit = \case
+  DateTimeDueDate d -> pure $ DateTimeDueDate d
+  DateTimeDueDateTime dt -> DateTimeDueDateTime <$> traverseDateTimeTimeZone visit dt
 
 -- | Date-Time Start
 --
@@ -2096,6 +2132,17 @@ instance IsProperty DateTimeStart where
     -- Value Type:  The default value type is DATE-TIME.
     -- @
     DateTimeStartDate date -> typedPropertyTypeB date
+
+-- | Visit the time zone of a start, which becomes floating when the visit
+-- gives no time zone.
+traverseDateTimeStartTimeZone ::
+  (Applicative f) =>
+  (TimeZoneIdentifierParam -> f (Maybe TimeZoneIdentifierParam)) ->
+  DateTimeStart ->
+  f DateTimeStart
+traverseDateTimeStartTimeZone visit = \case
+  DateTimeStartDate d -> pure $ DateTimeStartDate d
+  DateTimeStartDateTime dt -> DateTimeStartDateTime <$> traverseDateTimeTimeZone visit dt
 
 -- | Duration
 --
@@ -2212,8 +2259,7 @@ instance IsProperty Duration where
 --      ,19970308T230000Z/19970309T000000Z
 -- @
 data FreeBusyIntervals = FreeBusyIntervals
-  { -- The spec requires at least one period, which this list does not.
-    freeBusyIntervals :: ![Period],
+  { freeBusyIntervals :: !(NonEmpty Period),
     freeBusyIntervalsType :: !FreeBusyTimeType
   }
   deriving (Show, Eq, Ord, Generic)
@@ -2224,14 +2270,14 @@ instance NFData FreeBusyIntervals
 
 instance IsProperty FreeBusyIntervals where
   propertyName Proxy = "FREEBUSY"
-  propertyP clv = flip viaPropertyTypeListP clv $ \freeBusyIntervals -> do
+  propertyP clv = flip viaPropertyTypeNonEmptyP clv $ \freeBusyIntervals -> do
     freeBusyIntervalsType <- propertyParamWithDefaultP defaultFreeBusyTimeType clv
     pure FreeBusyIntervals {..}
   propertyB FreeBusyIntervals {..} =
     insertParam freeBusyIntervalsType $
-      propertyTypeListB freeBusyIntervals
+      propertyTypeNonEmptyB freeBusyIntervals
 
-makeFreeBusyIntervals :: [Period] -> FreeBusyIntervals
+makeFreeBusyIntervals :: NonEmpty Period -> FreeBusyIntervals
 makeFreeBusyIntervals freeBusyIntervals =
   let freeBusyIntervalsType = defaultFreeBusyTimeType
    in FreeBusyIntervals {..}
@@ -2405,6 +2451,21 @@ instance IsProperty TimeZoneIdentifier where
 
 tzidParam :: TimeZoneIdentifier -> TimeZoneIdentifierParam
 tzidParam = TimeZoneIdentifierParam . ciToParamValue . CI.mk . unTimeZoneIdentifier
+
+-- | Whether a TZID parameter value refers to the VTIMEZONE with this
+-- identifier.
+--
+-- [section 3.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2)
+--
+-- @
+-- Property parameter values that are not in quoted-strings are case-
+-- insensitive.
+-- @
+timeZoneIdentifierParamRefersTo :: TimeZoneIdentifierParam -> TimeZoneIdentifier -> Bool
+timeZoneIdentifierParamRefersTo (TimeZoneIdentifierParam pv) (TimeZoneIdentifier t) =
+  case pv of
+    ParamValueUnquoted ci -> ci == CI.mk t
+    ParamValueQuoted q -> q == t
 
 -- | Timezone Name
 --
@@ -3236,6 +3297,17 @@ instance IsProperty RecurrenceIdentifier where
     RecurrenceIdentifierDateTime mRecurrenceRangeIdentifier dt -> insertMParam mRecurrenceRangeIdentifier $ propertyTypeB dt
     RecurrenceIdentifierDate mRecurrenceRangeIdentifier d -> insertMParam mRecurrenceRangeIdentifier $ typedPropertyTypeB d
 
+-- | Visit the time zone of a recurrence identifier, which becomes floating
+-- when the visit gives no time zone.
+traverseRecurrenceIdentifierTimeZone ::
+  (Applicative f) =>
+  (TimeZoneIdentifierParam -> f (Maybe TimeZoneIdentifierParam)) ->
+  RecurrenceIdentifier ->
+  f RecurrenceIdentifier
+traverseRecurrenceIdentifierTimeZone visit = \case
+  RecurrenceIdentifierDate range d -> pure $ RecurrenceIdentifierDate range d
+  RecurrenceIdentifierDateTime range dt -> RecurrenceIdentifierDateTime range <$> traverseDateTimeTimeZone visit dt
+
 validateMRecurrenceIdentifierMDateTimeStart :: Maybe DateTimeStart -> Maybe RecurrenceIdentifier -> Validation
 validateMRecurrenceIdentifierMDateTimeStart mdts mrid = case (,) <$> mdts <*> mrid of
   Nothing -> valid
@@ -3716,7 +3788,7 @@ instance IsProperty UID where
 -- @
 data ExceptionDateTimes
   = ExceptionDateTimes !DateTimes
-  | ExceptionDateTimesDates !(Set Date)
+  | ExceptionDateTimesDates !(NESet Date)
   deriving (Show, Eq, Ord, Generic)
 
 instance Validity ExceptionDateTimes
@@ -3746,6 +3818,17 @@ instance IsProperty ExceptionDateTimes where
     -- Value Type:  The default value type for this property is DATE-TIME.
     -- @
     ExceptionDateTimesDates ds -> typedPropertyTypeB ds
+
+-- | Visit the time zone of exception date-times, which become floating when
+-- the visit gives no time zone.
+traverseExceptionDateTimesTimeZone ::
+  (Applicative f) =>
+  (TimeZoneIdentifierParam -> f (Maybe TimeZoneIdentifierParam)) ->
+  ExceptionDateTimes ->
+  f ExceptionDateTimes
+traverseExceptionDateTimesTimeZone visit = \case
+  ExceptionDateTimes dts -> ExceptionDateTimes <$> traverseDateTimesTimeZone visit dts
+  ExceptionDateTimesDates ds -> pure $ ExceptionDateTimesDates ds
 
 -- | Recurrence Date-Times
 --
@@ -3852,8 +3935,8 @@ instance IsProperty ExceptionDateTimes where
 -- @
 data RecurrenceDateTimes
   = RecurrenceDateTimes !DateTimes
-  | RecurrenceDateTimesDates !(Set Date)
-  | RecurrenceDateTimesPeriods !(Set Period)
+  | RecurrenceDateTimesDates !(NESet Date)
+  | RecurrenceDateTimesPeriods !(NESet Period)
   deriving (Show, Eq, Ord, Generic)
 
 instance Validity RecurrenceDateTimes
@@ -3885,6 +3968,18 @@ instance IsProperty RecurrenceDateTimes where
     -- @
     RecurrenceDateTimesDates ds -> typedPropertyTypeB ds
     RecurrenceDateTimesPeriods ps -> typedPropertyTypeB ps
+
+-- | Visit the time zone of recurrence date-times, which become floating when
+-- the visit gives no time zone.
+traverseRecurrenceDateTimesTimeZone ::
+  (Applicative f) =>
+  (TimeZoneIdentifierParam -> f (Maybe TimeZoneIdentifierParam)) ->
+  RecurrenceDateTimes ->
+  f RecurrenceDateTimes
+traverseRecurrenceDateTimesTimeZone visit = \case
+  RecurrenceDateTimes dts -> RecurrenceDateTimes <$> traverseDateTimesTimeZone visit dts
+  RecurrenceDateTimesDates ds -> pure $ RecurrenceDateTimesDates ds
+  RecurrenceDateTimesPeriods ps -> pure $ RecurrenceDateTimesPeriods ps
 
 -- | Recurrence Rule
 --
@@ -4376,18 +4471,22 @@ instance IsProperty Created where
 --
 --     DTSTAMP:19971210T080000Z
 -- @
--- The spec requires a UTC time, which this type does not.
-newtype DateTimeStamp = DateTimeStamp {unDateTimeStamp :: DateTime}
+newtype DateTimeStamp = DateTimeStamp {unDateTimeStamp :: Time.UTCTime}
   deriving (Show, Eq, Ord, Generic)
 
-instance Validity DateTimeStamp
+instance Validity DateTimeStamp where
+  validate x =
+    mconcat
+      [ genericValidate x,
+        validateImpreciseUTCTime (unDateTimeStamp x)
+      ]
 
 instance NFData DateTimeStamp
 
 instance IsProperty DateTimeStamp where
   propertyName Proxy = "DTSTAMP"
-  propertyP = wrapPropertyTypeP DateTimeStamp
-  propertyB = propertyTypeB . unDateTimeStamp
+  propertyP = fmap DateTimeStamp . utcDateTimeP
+  propertyB = dateTimeUTCB . unDateTimeStamp
 
 -- | Last Modified
 --
@@ -4663,11 +4762,9 @@ defaultSequenceNumber = SequenceNumber 0
 --      mailto:jsmith@example.com
 -- @
 data RequestStatus = RequestStatus
-  { -- The spec gives the code the form 1*DIGIT 1*2("." 1*DIGIT), which this
-    -- text does not.
-    requestStatusCode :: !Text,
+  { requestStatusCode :: !RequestStatusCode,
     requestStatusDescription :: !Text,
-    requestStatusExceptions :: ![Text],
+    requestStatusExceptionData :: !(Maybe Text),
     requestStatusLanguage :: !(Maybe Language)
   }
   deriving (Show, Eq, Ord, Generic)
@@ -4676,9 +4773,8 @@ instance Validity RequestStatus where
   validate x@RequestStatus {..} =
     mconcat
       [ genericValidate x,
-        validateTextValue requestStatusCode,
         validateTextValue requestStatusDescription,
-        decorateList requestStatusExceptions validateTextValue
+        maybe valid validateTextValue requestStatusExceptionData
       ]
 
 instance NFData RequestStatus
@@ -4687,8 +4783,19 @@ instance IsProperty RequestStatus where
   propertyName Proxy = "REQUEST-STATUS"
   propertyP clv = do
     let t = contentLineValueRaw clv
-    case map unEscapeText (splitOnSemicolons t) of
-      requestStatusCode : requestStatusDescription : requestStatusExceptions -> do
+    case splitOnSemicolons t of
+      code : description : exceptionData -> do
+        requestStatusCode <- case parseRequestStatusCode (unEscapeText code) of
+          Nothing -> unfixableError $ PropertyParseErrorUnReadableStatusCode t
+          Just c -> pure c
+        let requestStatusDescription = unEscapeText description
+        requestStatusExceptionData <- case exceptionData of
+          [] -> pure Nothing
+          [d] -> pure (Just (unEscapeText d))
+          _ -> do
+            let d = T.intercalate ";" exceptionData
+            emitFixableError $ PropertyFixableErrorRequestStatusUnescapedSemicolon d
+            pure (Just (unEscapeText d))
         requestStatusLanguage <- propertyParamP clv
         pure RequestStatus {..}
       _ -> unfixableError $ PropertyParseErrorUnReadableStatusCode t
@@ -4696,11 +4803,59 @@ instance IsProperty RequestStatus where
     insertMParam requestStatusLanguage $
       mkSimpleContentLineValue $
         T.intercalate ";" $
-          map escapeText (requestStatusCode : requestStatusDescription : requestStatusExceptions)
+          map escapeText (renderRequestStatusCode requestStatusCode : requestStatusDescription : maybeToList requestStatusExceptionData)
 
-makeRequestStatus :: Text -> Text -> [Text] -> RequestStatus
-makeRequestStatus requestStatusCode requestStatusDescription requestStatusExceptions =
+-- | @statcode = 1*DIGIT 1*2("." 1*DIGIT)@
+data RequestStatusCode = RequestStatusCode
+  { requestStatusCodeClass :: !RequestStatusLevel,
+    requestStatusCodeSubclass :: !RequestStatusLevel,
+    requestStatusCodeDetail :: !(Maybe RequestStatusLevel)
+  }
+  deriving (Show, Eq, Ord, Generic)
+
+instance Validity RequestStatusCode
+
+instance NFData RequestStatusCode
+
+-- | @1*DIGIT@, kept as written so that a code renders as it was parsed, leading
+-- zeros included.
+newtype RequestStatusLevel = RequestStatusLevel {unRequestStatusLevel :: Text}
+  deriving (Show, Eq, Ord, Generic)
+
+instance Validity RequestStatusLevel where
+  validate level@(RequestStatusLevel digits) =
+    mconcat
+      [ genericValidate level,
+        declare "The level has a digit" $ not $ T.null digits,
+        decorateText digits $ \c -> declare "The character is a digit" $ Char.isDigit c
+      ]
+
+instance NFData RequestStatusLevel
+
+parseRequestStatusCode :: Text -> Maybe RequestStatusCode
+parseRequestStatusCode code = do
+  let parseLevel :: Text -> Maybe RequestStatusLevel
+      parseLevel digits =
+        let level = RequestStatusLevel digits
+         in if isValid level then Just level else Nothing
+  levels <- mapM parseLevel (T.splitOn "." code)
+  case levels of
+    [requestStatusCodeClass, requestStatusCodeSubclass] -> do
+      let requestStatusCodeDetail = Nothing
+      pure RequestStatusCode {..}
+    [requestStatusCodeClass, requestStatusCodeSubclass, detail] -> do
+      let requestStatusCodeDetail = Just detail
+      pure RequestStatusCode {..}
+    _ -> Nothing
+
+renderRequestStatusCode :: RequestStatusCode -> Text
+renderRequestStatusCode RequestStatusCode {..} =
+  T.intercalate "." (map unRequestStatusLevel (requestStatusCodeClass : requestStatusCodeSubclass : maybeToList requestStatusCodeDetail))
+
+makeRequestStatus :: RequestStatusCode -> Text -> RequestStatus
+makeRequestStatus requestStatusCode requestStatusDescription =
   let requestStatusLanguage = Nothing
+      requestStatusExceptionData = Nothing
    in RequestStatus {..}
 
 -- Split on semicolons, but not escaped semicolons.

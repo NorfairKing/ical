@@ -6,6 +6,7 @@
 {-# LANGUAGE ScopedTypeVariables #-}
 {-# LANGUAGE TypeApplications #-}
 {-# LANGUAGE TypeFamilies #-}
+{-# OPTIONS_GHC -fno-warn-orphans #-}
 
 module ICal.PropertyType.Class
   ( PropertyTypeParseError (..),
@@ -18,7 +19,10 @@ module ICal.PropertyType.Class
     typedPropertyTypeP,
     propertyTypeListP,
     propertyTypeSetP,
+    propertyTypeNonEmptyP,
+    propertyTypeNESetP,
     parseTimesSetText,
+    parseTimesNESetText,
     parseTimesListText,
     parseTimeStr,
 
@@ -26,6 +30,8 @@ module ICal.PropertyType.Class
     typedPropertyTypeB,
     propertyTypeListB,
     propertyTypeSetB,
+    propertyTypeNonEmptyB,
+    propertyTypeNESetB,
 
     -- ** Other
     proxyOf,
@@ -46,9 +52,13 @@ import Control.Exception
 import Data.CaseInsensitive (CI)
 import qualified Data.Char as Char
 import Data.Int
+import Data.List.NonEmpty (NonEmpty (..))
+import qualified Data.List.NonEmpty as NE
 import Data.Proxy
 import Data.Set (Set)
 import qualified Data.Set as S
+import Data.Set.NonEmpty (NESet)
+import qualified Data.Set.NonEmpty as NES
 import Data.Text (Text)
 import qualified Data.Text as T
 import Data.Time as Time
@@ -104,6 +114,7 @@ data PropertyTypeParseError
   | PropertyTypeParseErrorUnReadableByMonth !Text
   | PropertyTypeParseErrorUnReadableBySetPos !Text
   | PropertyTypeParseErrorUnReadableDayOfWeek !(CI Text)
+  | PropertyTypeParseErrorEmptyList
   deriving (Show, Eq, Ord)
 
 instance Exception PropertyTypeParseError where
@@ -148,6 +159,7 @@ instance Exception PropertyTypeParseError where
     PropertyTypeParseErrorUnReadableByMonth s -> unwords ["Unreadable BYMONTH value:", show @Text s]
     PropertyTypeParseErrorUnReadableBySetPos s -> unwords ["Unreadable BYSETPOS value:", show @Text s]
     PropertyTypeParseErrorUnReadableDayOfWeek s -> unwords ["Unknown day of week value:", show @(CI Text) s]
+    PropertyTypeParseErrorEmptyList -> "Expected at least one value, but the list of values is empty."
 
 data PropertyTypeFixableError
   = PropertyTypeFixableErrorParameter !ParameterParseFixableError
@@ -165,6 +177,12 @@ data PropertyTypeFixableError
     -- types that would say it better are defined in a module that imports this
     -- one.
     PropertyTypeFixableErrorRecurrenceRuleHasBothUntilAndCount !Text !Text
+  | -- | A float outside the grammar, which was read as Haskell reads a number
+    PropertyTypeFixableErrorFloatNotInGrammar !Text
+  | -- | A UTC offset without a sign, which was read as ahead of UTC
+    PropertyTypeFixableErrorUTCOffsetWithoutSign !Text
+  | -- | A UTC offset of "-0000" or "-000000", which was read as no offset
+    PropertyTypeFixableErrorUTCOffsetNegativeZero !Text
   deriving (Show, Eq, Ord)
 
 instance Exception PropertyTypeFixableError where
@@ -179,6 +197,12 @@ instance Exception PropertyTypeFixableError where
           show @Text c,
           "but must specify at most one of them. Kept the COUNT."
         ]
+    PropertyTypeFixableErrorFloatNotInGrammar t ->
+      unwords ["The float is not in the form that the grammar allows, so it was read as Haskell reads a number:", show @Text t]
+    PropertyTypeFixableErrorUTCOffsetWithoutSign t ->
+      unwords ["The UTC offset has no sign, so it was read as ahead of UTC:", show @Text t]
+    PropertyTypeFixableErrorUTCOffsetNegativeZero t ->
+      unwords ["The UTC offset is a negative zero, which is not allowed, so it was read as no offset:", show @Text t]
 
 -- | Property type
 --
@@ -411,6 +435,44 @@ propertyTypeSetB ::
   ContentLineValue
 propertyTypeSetB = propertyTypeListB . S.toList
 
+-- | A list of values that the grammar requires at least one value of, such as
+-- @text *("," text)@.
+--
+-- An empty value is a list of one empty value, which is a text but not, for
+-- example, a date-time.
+propertyTypeNonEmptyP ::
+  (IsPropertyType propertyType) =>
+  ContentLineValue ->
+  Conform PropertyTypeParseError PropertyTypeFixableError Void (NonEmpty propertyType)
+propertyTypeNonEmptyP clv =
+  case splitOnCommas (contentLineValueRaw clv) of
+    [] -> unfixableError PropertyTypeParseErrorEmptyList
+    raw : raws -> mapM (\r -> typedPropertyTypeP (clv {contentLineValueRaw = r})) (raw :| raws)
+
+propertyTypeNonEmptyB ::
+  (IsPropertyType propertyType) =>
+  NonEmpty propertyType ->
+  ContentLineValue
+propertyTypeNonEmptyB = propertyTypeListB . NE.toList
+
+-- | Not in validity-containers.
+-- [allow:HsValidateExtendsGeneric] NESet has no Generic instance, and its
+-- invariants are those of the Set it holds.
+instance (Ord a, Validity a) => Validity (NESet a) where
+  validate = validate . NES.toSet
+
+propertyTypeNESetP ::
+  (Ord propertyType, IsPropertyType propertyType) =>
+  ContentLineValue ->
+  Conform PropertyTypeParseError PropertyTypeFixableError Void (NESet propertyType)
+propertyTypeNESetP = fmap NES.fromList . propertyTypeNonEmptyP
+
+propertyTypeNESetB ::
+  (IsPropertyType propertyType) =>
+  NESet propertyType ->
+  ContentLineValue
+propertyTypeNESetB = propertyTypeNonEmptyB . NES.toList
+
 typedPropertyTypeP ::
   forall propertyType.
   (IsPropertyType propertyType) =>
@@ -528,3 +590,8 @@ parseTimesListText formatStr t =
 
 parseTimesSetText :: (Ord t, Time.ParseTime t) => String -> Text -> Conform PropertyTypeParseError void void' (Set t)
 parseTimesSetText formatStr t = S.fromList <$> parseTimesListText formatStr t
+
+parseTimesNESetText :: (Ord t, Time.ParseTime t) => String -> Text -> Conform PropertyTypeParseError void void' (NESet t)
+parseTimesNESetText formatStr t = do
+  times <- parseTimesListText formatStr t
+  maybe (unfixableError PropertyTypeParseErrorEmptyList) (pure . NES.fromList) (NE.nonEmpty times)

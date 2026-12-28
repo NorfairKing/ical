@@ -152,6 +152,7 @@ test-suite ical-recurrence-test
     , ical-gen
     , ical-recurrence
     , ical-recurrence-gen
+    , nonempty-containers
     , path
     , sydtest
     , text

@@ -2,6 +2,134 @@
 
 ## ical 0.4.0.0
 
+* A `Calendar` is valid only with a `VTIMEZONE` for every `TZID` parameter
+  value in it, as RFC 5545 requires. Parsing a date-time whose `TZID` has no
+  `VTIMEZONE` makes it floating, as a fixable error.
+  The fixable error is `CalendarParseFixableErrorTimeZoneIdentifierWithoutTimeZone`.
+* An unquoted `TZID` parameter value refers to a `VTIMEZONE` whose `TZID`
+  differs from it only in case, because RFC 5545 section 3.2 makes unquoted
+  parameter values case-insensitive, and parsing keeps the case it is written
+  in. A quoted one refers only to a
+  `VTIMEZONE` with exactly its `TZID`, as erratum 5505 allows quoting it, and
+  parsing keeps its quotes.
+  `calendarTimeZoneMap` now maps each `TZID` parameter value in a calendar to
+  the `VTIMEZONE` it refers to, instead of each `VTIMEZONE` to its own `TZID`.
+  `timeZoneIdentifierParamRefersTo` decides which `VTIMEZONE` a `TZID`
+  refers to.
+* `traverseCalendarTimeZones` and `calendarTimeZoneIdentifierParams` visit
+  and collect the `TZID` parameter values of a calendar.
+  `traverseEventTimeZones`, `traverseTodoTimeZones`,
+  `traverseJournalTimeZones` and `traverseFreeBusyTimeZones` visit those of a
+  component, and `traverseDateTimeTimeZone`, `traverseDateTimesTimeZone` and
+  the `traverse...TimeZone` functions of `ICal.Property` visit those of a
+  property.
+* A `Calendar` is valid only if no two of its `VTIMEZONE`s have `TZID`s that
+  the same `TZID` parameter value would refer to, as RFC 5545 section 3.8.3.1
+  says that the `TZID` identifies the `VTIMEZONE`.
+  Because unquoted parameter values are case-insensitive, this includes
+  `TZID`s that differ in case only.
+  Parsing omits all but the first such `VTIMEZONE`, as the fixable error
+  `CalendarParseFixableErrorDuplicateTimeZoneOmitted`.
+
+* A `FormatType` holds a `formatTypeName` and a `formatTypeSubtypeName`,
+  each a `RegName`, as `type-name "/" subtype-name` requires. A `RegName` has
+  at most 127 `reg-name-chars` and compares case-insensitively, as media types
+  do. `FormatType` no longer has an `IsString` instance.
+* The `Other` constructors of `ParticipationStatus`, `ParticipationRole`,
+  `Display`, `Feature` and `ValueDataType` hold an unquoted `x-name` or
+  `iana-token` that no other constructor represents, as their grammars
+  require. Parsing a property with any other value of these parameters omits
+  it as a fixable error.
+  `validParameterP` parses a parameter that must be valid, and fails with
+  `ParameterParseErrorInvalidValue` otherwise.
+  `knownValueDataTypes` lists the value types that RFC 5545 defines.
+* `CalendarUserType`, `FreeBusyTimeType` and `RelationshipType` have `Other`
+  constructors too, so an unknown `CUTYPE`, `FBTYPE` or `RELTYPE` value is
+  kept as written. Parsing used to replace it with `UNKNOWN`, `BUSY` or
+  `PARENT`, which RFC 5545 says to treat it as, and did the same to a quoted
+  known value.
+* Parsing a quoted value of `VALUE`, `PARTSTAT`, `ROLE`, `DISPLAY`, `FEATURE`,
+  `FMTTYPE`, `CUTYPE`, `FBTYPE`, `RELTYPE`, `ENCODING`, `RANGE`, `RELATED` or
+  `RSVP`, whose grammars have no quotes, unquotes it as the fixable
+  error `ParameterParseFixableErrorQuotedValue`, which names the parameter.
+  So `ROLE="CHAIR"` parses leniently as `ParticipationRoleChair`.
+  `validUnquotedParameterP` and `unquotedParameterValueP` parse such values.
+
+* An `Observance` is valid only with `RDATE`s of local date-times, as RFC 5545
+  requires. Parsing any other `RDATE` in an observance omits it as a fixable
+  error.
+  `isObservanceRecurrenceDateTimes` tells whether `RDATE`s are valid in an
+  observance.
+
+* `DateTimeStamp` and `DateTimeCompleted` hold a `UTCTime`, because `DTSTAMP`
+  and `COMPLETED` must be in UTC. Parsing one that is not reads it as if it
+  were in UTC, as the fixable error `PropertyFixableErrorDateTimeNotUTC`.
+  `utcDateTimeP` parses such a date-time.
+
+* `GEO` renders its floats without an exponent, as the `float` grammar
+  requires: `0.05` instead of `5.0e-2`.
+* `GEO` and `FLOAT` values parse with a leading `+`, as the grammar allows.
+  `parseFloat` and `renderFloat` parse and render them.
+  Parsing a float outside the grammar, such as `1e1`, `.5` or `5.`, reads it
+  as Haskell reads a number, with a missing whole part or fraction read as
+  zero, as the fixable error
+  `PropertyTypeFixableErrorFloatNotInGrammar`, which `parseFloat` reports.
+
+* `requestStatusCode` is a `RequestStatusCode`, which holds the levels of
+  `1*DIGIT 1*2("." 1*DIGIT)`, each a `RequestStatusLevel` of the digits as
+  written, so `2.01` renders as `2.01`. Parsing a `REQUEST-STATUS` with any
+  other code omits it as a fixable error.
+* `requestStatusExceptions :: [Text]` is now
+  `requestStatusExceptionData :: Maybe Text`, because the grammar allows at
+  most one `extdata`. Parsing unescaped semicolons in it keeps them, as the
+  fixable error `PropertyFixableErrorRequestStatusUnescapedSemicolon`.
+* `makeRequestStatus` takes only the required code and description.
+
+* A `PeriodStartDuration` has a positive duration, as the grammar requires:
+  a zero duration is not valid. Parsing a period that is not valid, including
+  one whose start is not before its end, omits its property as a fixable
+  error.
+
+* A `URI` or `CalAddress` has a scheme, as RFC 3986 section 3 requires of a
+  URI. Parsing a property with a relative reference omits it as a fixable
+  error.
+* Parsing a property that can occur more than once, such as `ATTENDEE` or
+  `RDATE`, omits it as a fixable error when it cannot be parsed, as it
+  already did for properties that can occur at most once.
+  Parsing either kind omits a property that does not parse as the fixable
+  error `CalendarParseFixableErrorUnparsablePropertyOmitted`, which says why.
+  A property that can occur at most once and parses but is not valid is still
+  omitted as `CalendarParseFixableErrorInvalidPropertyOmitted`.
+
+* A `Method` is an `iana-token`, as the grammar requires. Parsing a `METHOD`
+  with any other value omits it as a fixable error.
+
+* `CATEGORIES` and `RESOURCES` hold at least one text, as the grammar requires:
+  `categories` and `resources` are `NonEmpty`s, and `makeCategories` and
+  `makeResources` take a `NonEmpty Text`. A text may be empty, so
+  `CATEGORIES:` holds one empty category.
+
+* A `UTCOffset` is less than a day, as the grammar requires an hour of at most
+  23. Parsing an offset with an hour above 23, or a minute or second above 59,
+  fails.
+  Parsing an offset without a sign reads it as ahead of UTC, as the fixable
+  error `PropertyTypeFixableErrorUTCOffsetWithoutSign`. Parsing `-0000` or
+  `-000000`, which RFC 5545 does not allow, reads it as no offset, as the
+  fixable error `PropertyTypeFixableErrorUTCOffsetNegativeZero`.
+  `parseUTCOffset` is a `Conform` parser that reports these.
+
+* `RDATE`, `EXDATE` and `FREEBUSY` hold at least one value, as the grammar
+  requires: `DateTimes`, `RecurrenceDateTimes` and `ExceptionDateTimes` hold
+  `NESet`s, `freeBusyIntervals` is a `NonEmpty`, and `DateTimesEmpty` is gone.
+  Parsing one of these properties without a value omits it as a fixable error,
+  from `PropertyTypeParseErrorEmptyList`.
+  `makeFreeBusyIntervals` takes a `NonEmpty Period`.
+  `propertyTypeNonEmptyP`, `propertyTypeNonEmptyB`, `propertyTypeNESetP`,
+  `propertyTypeNESetB`, `parseTimesNESetText` and `viaPropertyTypeNonEmptyP`
+  parse and render these lists.
+  `NESet` has a `Validity` instance, and `NESet Date` and `NESet Period` have
+  `IsPropertyType` instances.
+
 * The `EMAIL` parameter of RFC 7986 is supported on `ATTENDEE` and `ORGANIZER`,
   as `attendeeEmail` and `organizerEmail`.
 

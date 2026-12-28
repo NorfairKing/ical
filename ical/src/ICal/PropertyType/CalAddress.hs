@@ -53,7 +53,12 @@ import qualified Network.URI as Network
 newtype CalAddress = CalAddress {unCalAddress :: Network.URI} -- Consider not making this a newtype.
   deriving (Show, Eq, Ord, Generic)
 
-instance Validity CalAddress
+instance Validity CalAddress where
+  validate ca =
+    mconcat
+      [ genericValidate ca,
+        validate $ URI $ unCalAddress ca
+      ]
 
 instance NFData CalAddress
 

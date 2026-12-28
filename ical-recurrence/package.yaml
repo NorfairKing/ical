@@ -11,6 +11,7 @@ library:
   dependencies:
   - conformance
   - containers
+  - nonempty-containers
   - mtl
   - time
   - validity

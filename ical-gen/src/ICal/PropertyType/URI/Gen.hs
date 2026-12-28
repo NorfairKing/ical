@@ -3,9 +3,8 @@
 module ICal.PropertyType.URI.Gen where
 
 import Data.GenValidity
-import Data.GenValidity.URI ()
+import Data.GenValidity.URI (genURI)
 import ICal.PropertyType.URI
 
 instance GenValid URI where
-  genValid = genValidStructurallyWithoutExtraChecking
-  shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
+  genValid = URI <$> genURI

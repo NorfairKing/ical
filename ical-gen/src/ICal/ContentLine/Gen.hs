@@ -34,7 +34,7 @@ genNonEmptyTextBy :: Gen Char -> Gen Text
 genNonEmptyTextBy gen = genTextBy gen `suchThat` (not . T.null)
 
 genNameChar :: Gen Char
-genNameChar = genValid `suchThat` (validationIsValid . validateNameChar)
+genNameChar = elements (concat [['A' .. 'Z'], ['a' .. 'z'], ['0' .. '9'], "-"])
 
 instance GenValid ParamValue where
   genValid =

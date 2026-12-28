@@ -19,6 +19,14 @@ spec = do
     genValidSpec @URI
     propertyTypeSpec @URI
 
+    -- uri = <As defined in Section 3 of [RFC3986]>
+    -- which requires a scheme, so a relative reference is not a URI.
+    it "is not valid for a relative reference" $ do
+      ref <- maybe (expectationFailure "could not parse relative reference") pure $ Network.parseRelativeReference "relative/path"
+      shouldBeInvalid (URI ref)
+    it "does not parse a relative reference" $
+      parseURI "relative/path" `shouldBe` Nothing
+
     uri1 <- liftIO $ maybe (expectationFailure "could not parse URI") pure $ Network.parseURI "http://example.com/my-report.txt"
 
     propertyTypeExampleSpec

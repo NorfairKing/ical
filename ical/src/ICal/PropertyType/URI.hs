@@ -64,7 +64,14 @@ import qualified Network.URI as Network
 newtype URI = URI {unURI :: Network.URI} -- Consider not making this a newtype.
   deriving (Show, Eq, Ord, Generic)
 
-instance Validity URI
+instance Validity URI where
+  validate u =
+    mconcat
+      [ genericValidate u,
+        -- uri = <As defined in Section 3 of [RFC3986]>
+        -- which requires a scheme, unlike a relative reference.
+        declare "The URI has a scheme" $ not $ null $ Network.uriScheme $ unURI u
+      ]
 
 instance NFData URI
 
@@ -111,7 +118,7 @@ instance IsPropertyType URI where
   propertyTypeB = mkSimpleContentLineValue . renderURI
 
 parseURI :: Text -> Maybe URI
-parseURI = fmap URI . Network.parseURIReference . T.unpack
+parseURI = fmap URI . Network.parseURI . T.unpack
 
 renderURI :: URI -> Text
 renderURI = T.pack . dangerousURIToString . unURI

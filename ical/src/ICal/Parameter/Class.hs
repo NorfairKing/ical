@@ -20,6 +20,9 @@ import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as M
 import Data.Proxy
 import Data.Text (Text)
+import qualified Data.Text as T
+import Data.Validity
+import Data.Validity.Text (decorateText)
 import Data.Validity.Time ()
 import Data.Void
 import ICal.ContentLine
@@ -41,6 +44,7 @@ data ParameterParseError
   | ParameterParseErrorUnknownAlarmTriggerRelationship !ParamValue
   | ParameterParseErrorInvalidCalAddress !Text
   | ParameterParseErrorInvalidURI !Text
+  | ParameterParseErrorInvalidValue !ParamValue
   deriving (Show, Eq, Ord)
 
 instance Exception ParameterParseError where
@@ -76,6 +80,8 @@ instance Exception ParameterParseError where
         [ "Invalid cal-address in a parameter",
           show @Text t
         ]
+    ParameterParseErrorInvalidValue pv ->
+      unwords ["Invalid parameter value:", show @ParamValue pv]
     ParameterParseErrorInvalidURI t ->
       unlines
         [ "Invalid uri in a parameter",
@@ -84,6 +90,7 @@ instance Exception ParameterParseError where
 
 data ParameterParseFixableError
   = ParameterParseFixableErrorMultipleParametersFound !(NonEmpty ParamValue)
+  | ParameterParseFixableErrorQuotedValue !ParamName !Text
   deriving (Show, Eq, Ord)
 
 instance Exception ParameterParseFixableError where
@@ -94,6 +101,49 @@ instance Exception ParameterParseFixableError where
           "values:",
           show @(NonEmpty ParamValue) values
         ]
+    ParameterParseFixableErrorQuotedValue name value ->
+      unlines
+        [ "A parameter value is quoted where the grammar has no quotes.",
+          "parameter:",
+          show @ParamName name,
+          "value:",
+          show @Text value
+        ]
+
+-- | Parses a parameter whose value the grammar restricts more than
+-- @param-value@ does, by requiring the parsed parameter to be valid.
+validParameterP ::
+  (Validity param) =>
+  (ParamValue -> param) ->
+  ParamValue ->
+  Conform ParameterParseError ParameterParseFixableError Void param
+validParameterP func pv =
+  let param = func pv
+   in if isValid param
+        then pure param
+        else unfixableError $ ParameterParseErrorInvalidValue pv
+
+-- | Like 'validParameterP', for a parameter whose grammar has no quotes.
+validUnquotedParameterP ::
+  forall param.
+  (Validity param, IsParameter param) =>
+  (ParamValue -> param) ->
+  ParamValue ->
+  Conform ParameterParseError ParameterParseFixableError Void param
+validUnquotedParameterP func pv =
+  unquotedParameterValueP (parameterName (Proxy :: Proxy param)) pv >>= validParameterP func
+
+-- | Unquote the value of a parameter whose grammar has no quotes, as a
+-- fixable error.
+unquotedParameterValueP ::
+  ParamName ->
+  ParamValue ->
+  Conform ParameterParseError ParameterParseFixableError Void ParamValue
+unquotedParameterValueP name pv = case pv of
+  ParamValueUnquoted _ -> pure pv
+  ParamValueQuoted t -> do
+    emitFixableError $ ParameterParseFixableErrorQuotedValue name t
+    pure $ ParamValueUnquoted $ CI.mk t
 
 -- | Parameters
 --
@@ -223,3 +273,18 @@ anySingleParamB func a =
    in if haveToQuoteText o
         then ParamValueQuoted o
         else ParamValueUnquoted ci
+
+-- | @x-name / iana-token@, other than the values that a constructor of its own
+-- represents.
+validateOtherToken :: [ParamValue] -> ParamValue -> Validation
+validateOtherToken known pv =
+  let t = CI.original (paramValueCI pv)
+   in mconcat
+        [ declare "The value is not quoted" $ case pv of
+            ParamValueUnquoted _ -> True
+            ParamValueQuoted _ -> False,
+          declare "The value is not empty" $ not $ T.null t,
+          decorateText t validateNameChar,
+          declare "The value is not one of the known values" $
+            paramValueCI pv `notElem` map paramValueCI known
+        ]

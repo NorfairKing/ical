@@ -5,9 +5,13 @@
 
 module ICal.PropertyType.UTCOffsetSpec (spec) where
 
+import Conformance
+import qualified Data.Text as T
 import ICal.ContentLine
+import ICal.PropertyType.Class
 import ICal.PropertyType.Gen
 import ICal.PropertyType.UTCOffset
+import Test.QuickCheck (checkCoverage, cover)
 import Test.Syd
 import Test.Syd.Validity
 
@@ -15,6 +19,12 @@ spec :: Spec
 spec = do
   describe "UTCOffset" $ do
     genValidSpec @UTCOffset
+    it "generates offsets of whole hours, whole minutes and seconds, and the bounds" $
+      checkCoverage $
+        forAllValid $ \(UTCOffset offset) ->
+          cover 30 (offset `mod` 3600 == 0) "whole hours" $
+            cover 1 (offset `mod` 60 /= 0) "seconds" $
+              cover 1 (abs offset == utcOffsetAbsBound - 1) "bound" True
     propertyTypeSpec @UTCOffset
 
     propertyTypeExampleSpec
@@ -23,3 +33,59 @@ spec = do
     propertyTypeExampleSpec
       (mkSimpleContentLineValue "+0100")
       (UTCOffset 3600)
+
+  describe "renderUTCOffset" $
+    -- time-hour = 2DIGIT ;00-23
+    it "renders an hour of at most 23" $
+      forAllValid $ \offset ->
+        T.take 2 (T.drop 1 (renderUTCOffset offset)) `shouldSatisfy` (<= "23")
+
+  describe "parseUTCOffset" $ do
+    it "does not parse an hour of 24" $
+      runConformLenient (parseUTCOffset "-245440") `shouldBe` Left (PropertyTypeParseErrorUnparseableUTCOffset "-245440")
+    it "does not parse a minute of 60" $
+      runConformLenient (parseUTCOffset "+0160") `shouldBe` Left (PropertyTypeParseErrorUnparseableUTCOffset "+0160")
+    it "does not parse a second of 60" $
+      runConformLenient (parseUTCOffset "+010060") `shouldBe` Left (PropertyTypeParseErrorUnparseableUTCOffset "+010060")
+    it "does not parse a space for a digit" $
+      runConformLenient (parseUTCOffset "+ 500") `shouldBe` Left (PropertyTypeParseErrorUnparseableUTCOffset "+ 500")
+    -- The PLUS SIGN character MUST be specified for positive
+    -- UTC offsets (i.e., ahead of UTC).
+    it "refuses an offset without a sign, when parsing strictly" $
+      runConformStrict (parseUTCOffset "0500")
+        `shouldBe` Left
+          ( Right
+              Notes
+                { notesFixableErrors = [PropertyTypeFixableErrorUTCOffsetWithoutSign "0500"],
+                  notesWarnings = []
+                }
+          )
+    it "reads an offset without a sign as ahead of UTC, when parsing leniently" $
+      runConformLenient (parseUTCOffset "0500")
+        `shouldBe` Right
+          ( UTCOffset 18000,
+            Notes
+              { notesFixableErrors = [PropertyTypeFixableErrorUTCOffsetWithoutSign "0500"],
+                notesWarnings = []
+              }
+          )
+    -- The
+    -- value of "-0000" and "-000000" are not allowed.
+    it "refuses -0000, when parsing strictly" $
+      runConformStrict (parseUTCOffset "-0000")
+        `shouldBe` Left
+          ( Right
+              Notes
+                { notesFixableErrors = [PropertyTypeFixableErrorUTCOffsetNegativeZero "-0000"],
+                  notesWarnings = []
+                }
+          )
+    it "reads -000000 as no offset, when parsing leniently" $
+      runConformLenient (parseUTCOffset "-000000")
+        `shouldBe` Right
+          ( UTCOffset 0,
+            Notes
+              { notesFixableErrors = [PropertyTypeFixableErrorUTCOffsetNegativeZero "-000000"],
+                notesWarnings = []
+              }
+          )

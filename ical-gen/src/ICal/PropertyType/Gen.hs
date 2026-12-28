@@ -14,6 +14,9 @@ import Data.GenValidity.Containers ()
 import Data.GenValidity.Text ()
 import Data.GenValidity.Time ()
 import Data.GenValidity.URI ()
+import Data.Maybe (mapMaybe)
+import Data.Set.NonEmpty (NESet)
+import qualified Data.Set.NonEmpty as NES
 import Data.Time (LocalTime (..), TimeOfDay (..), UTCTime (..), localTimeToUTC, secondsToDiffTime, utc, utcToLocalTime)
 import GHC.Stack
 import ICal.ContentLine
@@ -26,6 +29,11 @@ import ICal.PropertyType.URI.Gen ()
 import Test.QuickCheck
 import Test.Syd
 import Test.Syd.Validity
+
+-- | Not in genvalidity-containers.
+instance (Ord a, GenValid a) => GenValid (NESet a) where
+  genValid = NES.fromList <$> genValid
+  shrinkValid = mapMaybe NES.nonEmptySet . shrinkValid . NES.toSet
 
 instance GenValid Binary where
   genValid = genValidStructurallyWithoutExtraChecking
@@ -151,7 +159,13 @@ clampMaybe lower upper value =
 instance GenValid UTCOffset where
   genValid =
     let inclusiveBound = utcOffsetAbsBound - 1
-     in UTCOffset <$> choose (-inclusiveBound, inclusiveBound)
+     in UTCOffset
+          <$> frequency
+            [ (4, (* 3600) <$> choose (-23, 23)),
+              (2, (* 60) <$> choose (-(24 * 60 - 1), 24 * 60 - 1)),
+              (1, choose (-inclusiveBound, inclusiveBound)),
+              (1, elements [-inclusiveBound, inclusiveBound])
+            ]
   shrinkValid =
     let inclusiveBound = utcOffsetAbsBound - 1
      in fmap UTCOffset . shrinkRange2 (-inclusiveBound, 0) (0, inclusiveBound) . unUTCOffset

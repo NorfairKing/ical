@@ -5,17 +5,21 @@
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE RecordWildCards #-}
 {-# LANGUAGE ScopedTypeVariables #-}
+-- The undefined trick binds a pattern without variables.
+{-# OPTIONS_GHC -Wno-unused-pattern-binds #-}
 {-# OPTIONS_GHC -fno-warn-orphans #-}
 
 module ICal.Component.Event
   ( Event (..),
     makeEvent,
+    traverseEventTimeZones,
   )
 where
 
 import Conformance
 import Control.DeepSeq
 import Control.Monad
+import Data.Bitraversable (bitraverse)
 import qualified Data.Map.Strict as M
 import Data.Proxy
 import Data.Set (Set)
@@ -26,6 +30,7 @@ import Data.Validity.Time ()
 import GHC.Generics (Generic)
 import ICal.Component.Alarm
 import ICal.Component.Class
+import ICal.Parameter (TimeZoneIdentifierParam)
 import ICal.Property
 import ICal.PropertyType
 
@@ -498,3 +503,29 @@ makeEvent uid dateTimeStamp =
       eventImages = [],
       eventAlarms = []
     }
+
+-- | Visit the time zones of an event, whose date-times become floating when the
+-- visit gives no time zone.
+traverseEventTimeZones ::
+  (Applicative f) =>
+  (TimeZoneIdentifierParam -> f (Maybe TimeZoneIdentifierParam)) ->
+  Event ->
+  f Event
+traverseEventTimeZones visit event =
+  -- The undefined trick makes a new field a compile error here, so that
+  -- a new date-time field gets visited too.
+  let Event _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ = undefined
+   in ( \start rid endDuration exdates rdates ->
+          event
+            { eventDateTimeStart = start,
+              eventRecurrenceIdentifier = rid,
+              eventDateTimeEndDuration = endDuration,
+              eventExceptionDateTimes = exdates,
+              eventRecurrenceDateTimes = rdates
+            }
+      )
+        <$> traverse (traverseDateTimeStartTimeZone visit) (eventDateTimeStart event)
+        <*> traverse (traverseRecurrenceIdentifierTimeZone visit) (eventRecurrenceIdentifier event)
+        <*> traverse (bitraverse (traverseDateTimeEndTimeZone visit) pure) (eventDateTimeEndDuration event)
+        <*> (S.fromList <$> traverse (traverseExceptionDateTimesTimeZone visit) (S.toList (eventExceptionDateTimes event)))
+        <*> (S.fromList <$> traverse (traverseRecurrenceDateTimesTimeZone visit) (S.toList (eventRecurrenceDateTimes event)))

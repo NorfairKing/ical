@@ -10,7 +10,11 @@ import qualified Data.DList as DList
 import qualified Data.Text as T
 import ICal.Component
 import ICal.Component.Gen
+import ICal.ContentLine (ParamValue (..))
 import ICal.ContentLine.Gen
+import ICal.Parameter (TimeZoneIdentifierParam (..))
+import ICal.Property (TimeZoneIdentifier (..), timeZoneIdentifierParamRefersTo)
+import Test.QuickCheck (checkCoverage, cover, forAll)
 import Test.Syd
 import Test.Syd.Validity
 
@@ -31,3 +35,16 @@ spec = do
   describe "Calendar" $ do
     genValidSpec @Calendar
     componentSpec @Calendar
+
+  describe "genReferringVariant" $ do
+    it "gives a valid TZID parameter value that refers to the VTIMEZONE" $
+      forAllValid $ \identifier ->
+        forAll (genReferringVariant identifier) $ \param -> do
+          shouldBeValid param
+          timeZoneIdentifierParamRefersTo param identifier `shouldBe` True
+    it "changes the case or adds quotes" $
+      checkCoverage $
+        forAll (genReferringVariant (TimeZoneIdentifier "Europe/Zurich")) $ \param ->
+          cover 10 (show param == show (TimeZoneIdentifierParam (ParamValueUnquoted "EUROPE/ZURICH"))) "another case" $
+            cover 10 (show param == show (TimeZoneIdentifierParam (ParamValueQuoted "Europe/Zurich"))) "quoted" $
+              timeZoneIdentifierParamRefersTo param (TimeZoneIdentifier "Europe/Zurich") `shouldBe` True

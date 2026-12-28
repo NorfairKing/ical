@@ -5,6 +5,8 @@
 
 module ICal.ParameterSpec (spec) where
 
+import Conformance
+import Data.Proxy (Proxy (..))
 import ICal.ContentLine
 import ICal.Parameter
 import ICal.Parameter.Gen
@@ -143,6 +145,26 @@ spec = do
   describe "CalendarUserType" $ do
     genValidSpec @CalendarUserType
     parameterSpec @CalendarUserType
+    it "refuses a quoted value, when parsing strictly" $
+      case runConformStrict (parameterP @CalendarUserType (ParamValueQuoted "GROUP")) of
+        Left _ -> pure ()
+        Right value -> expectationFailure $ show value
+    it "unquotes a quoted value, when parsing leniently" $
+      runConformLenient (parameterP @CalendarUserType (ParamValueQuoted "GROUP"))
+        `shouldBe` Right
+          ( CalendarUserTypeGroup,
+            Notes
+              { notesFixableErrors = [ParameterParseFixableErrorQuotedValue (parameterName (Proxy :: Proxy CalendarUserType)) "GROUP"],
+                notesWarnings = []
+              }
+          )
+    it "is not valid with a quoted other value" $
+      shouldBeInvalid (CalendarUserTypeOther (ParamValueQuoted "X-CUSTOM"))
+    it "is not valid with an empty other value" $
+      shouldBeInvalid (CalendarUserTypeOther "")
+    it "is not valid with an other value that is a known value" $
+      shouldBeInvalid (CalendarUserTypeOther "GROUP")
+    parameterExampleSpec "X-CUSTOM" (CalendarUserTypeOther "X-CUSTOM")
 
     -- [section 3.2.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.3)
     --
@@ -192,6 +214,19 @@ spec = do
   describe "Encoding" $ do
     genValidSpec @Encoding
     parameterSpec @Encoding
+    it "refuses a quoted value, when parsing strictly" $
+      case runConformStrict (parameterP @Encoding (ParamValueQuoted "BASE64")) of
+        Left _ -> pure ()
+        Right value -> expectationFailure $ show value
+    it "unquotes a quoted value, when parsing leniently" $
+      runConformLenient (parameterP @Encoding (ParamValueQuoted "BASE64"))
+        `shouldBe` Right
+          ( EncodingBase64,
+            Notes
+              { notesFixableErrors = [ParameterParseFixableErrorQuotedValue (parameterName (Proxy :: Proxy Encoding)) "BASE64"],
+                notesWarnings = []
+              }
+          )
     -- From the spec:
     -- [section 3.2.7](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.7)
     --
@@ -203,7 +238,30 @@ spec = do
 
   describe "FormatType" $ do
     genValidSpec @FormatType
+    genValidSpec @RegName
     parameterSpec @FormatType
+    -- fmttypeparam = "FMTTYPE" "=" type-name "/" subtype-name
+    it "does not parse without a subtype" $
+      case runConformStrict (parameterP @FormatType "text") of
+        Left _ -> pure ()
+        Right formatType -> expectationFailure (show formatType)
+    it "refuses a quoted value, when parsing strictly" $
+      case runConformStrict (parameterP @FormatType (ParamValueQuoted "text/plain")) of
+        Left _ -> pure ()
+        Right formatType -> expectationFailure $ show formatType
+    it "unquotes a quoted value, when parsing leniently" $
+      runConformLenient (parameterP @FormatType (ParamValueQuoted "text/plain"))
+        `shouldBe` Right
+          ( FormatType (RegName "text") (RegName "plain"),
+            Notes
+              { notesFixableErrors = [ParameterParseFixableErrorQuotedValue (parameterName (Proxy :: Proxy FormatType)) "text/plain"],
+                notesWarnings = []
+              }
+          )
+    it "is not valid with a space" $
+      shouldBeInvalid (FormatType (RegName "text") (RegName " plain"))
+    it "is valid with a type and a subtype" $
+      shouldBeValid (FormatType (RegName "application") (RegName "vnd.ms-excel"))
     -- From the spec:
     -- [section 3.2.8](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.8)
     --
@@ -213,7 +271,7 @@ spec = do
     --     ATTACH;FMTTYPE=application/msword:ftp://example.com/pub/docs/
     --      agenda.doc
     -- @
-    parameterExampleSpec "application/msword" (FormatType "application/msword")
+    parameterExampleSpec "application/msword" (FormatType (RegName "application") (RegName "msword"))
 
     -- [section 3.8.1.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.1)
     --
@@ -221,7 +279,7 @@ spec = do
     -- ATTACH;FMTTYPE=application/postscript:ftp://example.com/pub/
     --  reports/r-960812.ps
     -- @
-    parameterExampleSpec "application/postscript" (FormatType "application/postscript")
+    parameterExampleSpec "application/postscript" (FormatType (RegName "application") (RegName "postscript"))
 
     -- [section 3.8.8.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.8.2)
     --
@@ -229,7 +287,7 @@ spec = do
     -- X-ABC-MMSUBJ;VALUE=URI;FMTTYPE=audio/basic:http://www.example.
     --  org/mysubj.au
     -- @
-    parameterExampleSpec "audio/basic" (FormatType "audio/basic")
+    parameterExampleSpec "audio/basic" (FormatType (RegName "audio") (RegName "basic"))
 
     -- [section 3.1.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1.3)
     --
@@ -237,7 +295,7 @@ spec = do
     -- ATTACH;FMTTYPE=text/plain;ENCODING=BASE64;VALUE=BINARY:VGhlIH
     --  F1aWNrIGJyb3duIGZveCBqdW1wcyBvdmVyIHRoZSBsYXp5IGRvZy4
     -- @
-    parameterExampleSpec "text/plain" (FormatType "text/plain")
+    parameterExampleSpec "text/plain" (FormatType (RegName "text") (RegName "plain"))
     -- [section 3.3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.1)
     --
     -- @
@@ -251,11 +309,31 @@ spec = do
     --  AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
     --  AAAAAAAAAAAA
     -- @
-    parameterExampleSpec "image/vnd.microsoft.icon" (FormatType "image/vnd.microsoft.icon")
+    parameterExampleSpec "image/vnd.microsoft.icon" (FormatType (RegName "image") (RegName "vnd.microsoft.icon"))
 
   describe "FreeBusyTimeType" $ do
     genValidSpec @FreeBusyTimeType
     parameterSpec @FreeBusyTimeType
+    it "refuses a quoted value, when parsing strictly" $
+      case runConformStrict (parameterP @FreeBusyTimeType (ParamValueQuoted "FREE")) of
+        Left _ -> pure ()
+        Right value -> expectationFailure $ show value
+    it "unquotes a quoted value, when parsing leniently" $
+      runConformLenient (parameterP @FreeBusyTimeType (ParamValueQuoted "FREE"))
+        `shouldBe` Right
+          ( FreeBusyTimeTypeFree,
+            Notes
+              { notesFixableErrors = [ParameterParseFixableErrorQuotedValue (parameterName (Proxy :: Proxy FreeBusyTimeType)) "FREE"],
+                notesWarnings = []
+              }
+          )
+    it "is not valid with a quoted other value" $
+      shouldBeInvalid (FreeBusyTimeTypeOther (ParamValueQuoted "X-CUSTOM"))
+    it "is not valid with an empty other value" $
+      shouldBeInvalid (FreeBusyTimeTypeOther "")
+    it "is not valid with an other value that is a known value" $
+      shouldBeInvalid (FreeBusyTimeTypeOther "FREE")
+    parameterExampleSpec "X-CUSTOM" (FreeBusyTimeTypeOther "X-CUSTOM")
 
     -- [section 3.2.9](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.9)
     --
@@ -313,8 +391,25 @@ spec = do
     parameterExampleSpec (ParamValueQuoted "mailto:projectA@example.org") (Membership "mailto:projectA@example.org")
 
   describe "ParticipationStatus" $ do
+    it "is not valid with a quoted other value" $
+      shouldBeInvalid (ParticipationStatusOther (ParamValueQuoted "X-CUSTOM"))
+    it "refuses a quoted value, when parsing strictly" $
+      case runConformStrict (parameterP @ParticipationStatus (ParamValueQuoted "ACCEPTED")) of
+        Left _ -> pure ()
+        Right value -> expectationFailure $ show value
+    it "unquotes a quoted value, when parsing leniently" $
+      runConformLenient (parameterP @ParticipationStatus (ParamValueQuoted "X-CUSTOM"))
+        `shouldBe` Right
+          ( ParticipationStatusOther (ParamValueUnquoted "X-CUSTOM"),
+            Notes
+              { notesFixableErrors = [ParameterParseFixableErrorQuotedValue (parameterName (Proxy :: Proxy ParticipationStatus)) "X-CUSTOM"],
+                notesWarnings = []
+              }
+          )
     genValidSpec @ParticipationStatus
     parameterSpec @ParticipationStatus
+    it "is not valid with an empty other value" $
+      shouldBeInvalid (ParticipationStatusOther "")
 
     -- [section 3.2.12](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.12)
     --
@@ -327,10 +422,22 @@ spec = do
     parameterExampleSpec "DECLINED" ParticipationStatusDeclined
     parameterExampleSpec "TENTATIVE" ParticipationStatusTentative
     parameterExampleSpec "DELEGATED" ParticipationStatusDelegated
-
   describe "RecurrenceIdentifierRange" $ do
     genValidSpec @RecurrenceIdentifierRange
     parameterSpec @RecurrenceIdentifierRange
+    it "refuses a quoted value, when parsing strictly" $
+      case runConformStrict (parameterP @RecurrenceIdentifierRange (ParamValueQuoted "THISANDFUTURE")) of
+        Left _ -> pure ()
+        Right value -> expectationFailure $ show value
+    it "unquotes a quoted value, when parsing leniently" $
+      runConformLenient (parameterP @RecurrenceIdentifierRange (ParamValueQuoted "THISANDFUTURE"))
+        `shouldBe` Right
+          ( RecurrenceIdentifierRangeThisAndFuture,
+            Notes
+              { notesFixableErrors = [ParameterParseFixableErrorQuotedValue (parameterName (Proxy :: Proxy RecurrenceIdentifierRange)) "THISANDFUTURE"],
+                notesWarnings = []
+              }
+          )
 
     -- [section 3.2.13](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.13)
     --
@@ -344,6 +451,19 @@ spec = do
   describe "AlarmTriggerRelationship" $ do
     genValidSpec @AlarmTriggerRelationship
     parameterSpec @AlarmTriggerRelationship
+    it "refuses a quoted value, when parsing strictly" $
+      case runConformStrict (parameterP @AlarmTriggerRelationship (ParamValueQuoted "END")) of
+        Left _ -> pure ()
+        Right value -> expectationFailure $ show value
+    it "unquotes a quoted value, when parsing leniently" $
+      runConformLenient (parameterP @AlarmTriggerRelationship (ParamValueQuoted "END"))
+        `shouldBe` Right
+          ( AlarmTriggerRelationshipEnd,
+            Notes
+              { notesFixableErrors = [ParameterParseFixableErrorQuotedValue (parameterName (Proxy :: Proxy AlarmTriggerRelationship)) "END"],
+                notesWarnings = []
+              }
+          )
 
     parameterExampleSpec "START" AlarmTriggerRelationshipStart
     parameterExampleSpec "END" AlarmTriggerRelationshipEnd
@@ -351,6 +471,26 @@ spec = do
   describe "RelationshipType" $ do
     genValidSpec @RelationshipType
     parameterSpec @RelationshipType
+    it "refuses a quoted value, when parsing strictly" $
+      case runConformStrict (parameterP @RelationshipType (ParamValueQuoted "CHILD")) of
+        Left _ -> pure ()
+        Right value -> expectationFailure $ show value
+    it "unquotes a quoted value, when parsing leniently" $
+      runConformLenient (parameterP @RelationshipType (ParamValueQuoted "CHILD"))
+        `shouldBe` Right
+          ( RelationshipTypeChild,
+            Notes
+              { notesFixableErrors = [ParameterParseFixableErrorQuotedValue (parameterName (Proxy :: Proxy RelationshipType)) "CHILD"],
+                notesWarnings = []
+              }
+          )
+    it "is not valid with a quoted other value" $
+      shouldBeInvalid (RelationshipTypeOther (ParamValueQuoted "X-CUSTOM"))
+    it "is not valid with an empty other value" $
+      shouldBeInvalid (RelationshipTypeOther "")
+    it "is not valid with an other value that is a known value" $
+      shouldBeInvalid (RelationshipTypeOther "CHILD")
+    parameterExampleSpec "X-CUSTOM" (RelationshipTypeOther "X-CUSTOM")
 
     -- [section 3.2.15](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.15)
     --
@@ -365,8 +505,25 @@ spec = do
     parameterExampleSpec "SIBLING" RelationshipTypeSibling
 
   describe "ParticipationRole" $ do
+    it "is not valid with a quoted other value" $
+      shouldBeInvalid (ParticipationRoleOther (ParamValueQuoted "X-CUSTOM"))
+    it "refuses a quoted value, when parsing strictly" $
+      case runConformStrict (parameterP @ParticipationRole (ParamValueQuoted "CHAIR")) of
+        Left _ -> pure ()
+        Right value -> expectationFailure $ show value
+    it "unquotes a quoted value, when parsing leniently" $
+      runConformLenient (parameterP @ParticipationRole (ParamValueQuoted "X-CUSTOM"))
+        `shouldBe` Right
+          ( ParticipationRoleOther (ParamValueUnquoted "X-CUSTOM"),
+            Notes
+              { notesFixableErrors = [ParameterParseFixableErrorQuotedValue (parameterName (Proxy :: Proxy ParticipationRole)) "X-CUSTOM"],
+                notesWarnings = []
+              }
+          )
     genValidSpec @ParticipationRole
     parameterSpec @ParticipationRole
+    it "is not valid with an empty other value" $
+      shouldBeInvalid (ParticipationRoleOther "")
 
     -- [section 3.2.16](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.16)
     --
@@ -378,10 +535,22 @@ spec = do
     parameterExampleSpec "CHAIR" ParticipationRoleChair
     parameterExampleSpec "REQ-PARTICIPANT" ParticipationRoleRequiredParticipant
     parameterExampleSpec "OPT-PARTICIPANT" ParticipationRoleOptionalParticipant
-
   describe "RSVPExpectation" $ do
     genValidSpec @RSVPExpectation
     parameterSpec @RSVPExpectation
+    it "refuses a quoted value, when parsing strictly" $
+      case runConformStrict (parameterP @RSVPExpectation (ParamValueQuoted "TRUE")) of
+        Left _ -> pure ()
+        Right value -> expectationFailure $ show value
+    it "unquotes a quoted value, when parsing leniently" $
+      runConformLenient (parameterP @RSVPExpectation (ParamValueQuoted "TRUE"))
+        `shouldBe` Right
+          ( RSVPExpectationTrue,
+            Notes
+              { notesFixableErrors = [ParameterParseFixableErrorQuotedValue (parameterName (Proxy :: Proxy RSVPExpectation)) "TRUE"],
+                notesWarnings = []
+              }
+          )
 
     -- [section 3.2.17](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.17)
     --
@@ -424,13 +593,65 @@ spec = do
   describe "ValueDataType" $ do
     genValidSpec @ValueDataType
     parameterSpec @ValueDataType
+    it "lists every value type that ical knows" $
+      forAllValid $ \valueType ->
+        (valueType `elem` knownValueDataTypes) `shouldBe` not (isValueDataTypeOther valueType)
 
     parameterExampleSpec "DATE" ValueDataTypeDate
     parameterExampleSpec "DATE-TIME" ValueDataTypeDateTime
+    -- valuetype  = ("BINARY" / ... / x-name / iana-token)
+    it "is not valid with an empty other value" $
+      shouldBeInvalid (ValueDataTypeOther "")
+    it "is not valid with an other value that is not a token" $
+      shouldBeInvalid (ValueDataTypeOther "A B")
+    it "is not valid with an other value that is a known value" $
+      shouldBeInvalid (ValueDataTypeOther "TEXT")
+    it "is valid with an x-name" $
+      shouldBeValid (ValueDataTypeOther "X-CUSTOM")
+    -- valuetypeparam = "VALUE" "=" valuetype
+    it "is not valid with a quoted other value" $
+      shouldBeInvalid (ValueDataTypeOther (ParamValueQuoted "X-CUSTOM"))
+    it "refuses a quoted value type, when parsing strictly" $
+      case runConformStrict (parameterP @ValueDataType (ParamValueQuoted "DATE")) of
+        Left _ -> pure ()
+        Right valueType -> expectationFailure $ show valueType
+    it "unquotes a quoted value type, when parsing leniently" $
+      runConformLenient (parameterP @ValueDataType (ParamValueQuoted "X-CUSTOM"))
+        `shouldBe` Right
+          ( ValueDataTypeOther (ParamValueUnquoted "X-CUSTOM"),
+            Notes
+              { notesFixableErrors = [ParameterParseFixableErrorQuotedValue (parameterName (Proxy :: Proxy ValueDataType)) "X-CUSTOM"],
+                notesWarnings = []
+              }
+          )
 
   describe "Display" $ do
+    it "is not valid with a quoted other value" $
+      shouldBeInvalid (DisplayOther (ParamValueQuoted "X-CUSTOM"))
+    it "refuses a quoted value, when parsing strictly" $
+      case runConformStrict (parameterP @Display (ParamValueQuoted "BADGE")) of
+        Left _ -> pure ()
+        Right value -> expectationFailure $ show value
+    it "unquotes a quoted value, when parsing leniently" $
+      runConformLenient (parameterP @Display (ParamValueQuoted "X-CUSTOM"))
+        `shouldBe` Right
+          ( DisplayOther (ParamValueUnquoted "X-CUSTOM"),
+            Notes
+              { notesFixableErrors = [ParameterParseFixableErrorQuotedValue (parameterName (Proxy :: Proxy Display)) "X-CUSTOM"],
+                notesWarnings = []
+              }
+          )
     genValidSpec @Display
     parameterSpec @Display
+    -- displayval =/ ("BADGE" / "GRAPHIC" / "FULLSIZE" / "THUMBNAIL" / x-name / iana-token)
+    it "is not valid with an empty other value" $
+      shouldBeInvalid (DisplayOther "")
+    it "is not valid with an other value that is not a token" $
+      shouldBeInvalid (DisplayOther "A B")
+    it "is not valid with an other value that is a known value" $
+      shouldBeInvalid (DisplayOther "BADGE")
+    it "is valid with an x-name" $
+      shouldBeValid (DisplayOther "X-CUSTOM")
 
     -- RFC 7986:
     -- [RFC 7986 section 6.1](https://datatracker.ietf.org/doc/html/rfc7986#section-6.1)
@@ -443,7 +664,6 @@ spec = do
     -- @
     parameterExampleSpec "BADGE" DisplayBadge
     parameterExampleSpec "THUMBNAIL" DisplayThumbnail
-
   describe "Email" $ do
     genValidSpec @Email
     parameterSpec @Email
@@ -459,8 +679,25 @@ spec = do
     parameterExampleSpec "cyrus@example.com" (Email "cyrus@example.com")
 
   describe "Feature" $ do
+    it "is not valid with a quoted other value" $
+      shouldBeInvalid (FeatureOther (ParamValueQuoted "X-CUSTOM"))
+    it "refuses a quoted value, when parsing strictly" $
+      case runConformStrict (parameterP @Feature (ParamValueQuoted "AUDIO")) of
+        Left _ -> pure ()
+        Right value -> expectationFailure $ show value
+    it "unquotes a quoted value, when parsing leniently" $
+      runConformLenient (parameterP @Feature (ParamValueQuoted "X-CUSTOM"))
+        `shouldBe` Right
+          ( FeatureOther (ParamValueUnquoted "X-CUSTOM"),
+            Notes
+              { notesFixableErrors = [ParameterParseFixableErrorQuotedValue (parameterName (Proxy :: Proxy Feature)) "X-CUSTOM"],
+                notesWarnings = []
+              }
+          )
     genValidSpec @Feature
     parameterSpec @Feature
+    it "is not valid with an empty other value" $
+      shouldBeInvalid (FeatureOther "")
 
     -- [RFC 7986 section 6.3](https://datatracker.ietf.org/doc/html/rfc7986#section-6.3)
     --
@@ -472,7 +709,6 @@ spec = do
     -- @
     parameterExampleSpec "AUDIO" FeatureAudio
     parameterExampleSpec "VIDEO" FeatureVideo
-
   describe "Label" $ do
     genValidSpec @Label
     parameterSpec @Label

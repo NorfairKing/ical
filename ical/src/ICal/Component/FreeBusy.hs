@@ -5,11 +5,14 @@
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE RecordWildCards #-}
 {-# LANGUAGE ScopedTypeVariables #-}
+-- The undefined trick binds a pattern without variables.
+{-# OPTIONS_GHC -Wno-unused-pattern-binds #-}
 {-# OPTIONS_GHC -fno-warn-orphans #-}
 
 module ICal.Component.FreeBusy
   ( FreeBusy (..),
     makeFreeBusy,
+    traverseFreeBusyTimeZones,
   )
 where
 
@@ -23,6 +26,7 @@ import Data.Validity.Text ()
 import Data.Validity.Time ()
 import GHC.Generics (Generic)
 import ICal.Component.Class
+import ICal.Parameter (TimeZoneIdentifierParam)
 import ICal.Property
 
 -- | Free/Busy component
@@ -292,3 +296,23 @@ makeFreeBusy uid dateTimeStamp =
       freebusyFreeBusyIntervals = S.empty,
       freebusyRequestStatuses = S.empty
     }
+
+-- | Visit the time zones of a free/busy component, whose date-times become floating when the
+-- visit gives no time zone.
+traverseFreeBusyTimeZones ::
+  (Applicative f) =>
+  (TimeZoneIdentifierParam -> f (Maybe TimeZoneIdentifierParam)) ->
+  FreeBusy ->
+  f FreeBusy
+traverseFreeBusyTimeZones visit freeBusy =
+  -- The undefined trick makes a new field a compile error here, so that
+  -- a new date-time field gets visited too.
+  let FreeBusy _ _ _ _ _ _ _ _ _ _ _ = undefined
+   in ( \start end ->
+          freeBusy
+            { freebusyDateTimeStart = start,
+              freebusyDateTimeEnd = end
+            }
+      )
+        <$> traverse (traverseDateTimeStartTimeZone visit) (freebusyDateTimeStart freeBusy)
+        <*> traverse (traverseDateTimeEndTimeZone visit) (freebusyDateTimeEnd freeBusy)

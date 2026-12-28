@@ -4,8 +4,8 @@
 , genvalidity-containers, genvalidity-criterion
 , genvalidity-network-uri, genvalidity-sydtest, genvalidity-text
 , genvalidity-time, genvalidity-vector, ical, lib, megaparsec
-, network-uri, path, QuickCheck, sydtest, sydtest-discover, text
-, time
+, network-uri, nonempty-containers, path, QuickCheck, sydtest
+, sydtest-discover, text, time
 }:
 mkDerivation {
   pname = "ical-gen";
@@ -16,12 +16,13 @@ mkDerivation {
     containers dlist genvalidity genvalidity-bytestring
     genvalidity-case-insensitive genvalidity-containers
     genvalidity-network-uri genvalidity-sydtest genvalidity-text
-    genvalidity-time ical path QuickCheck sydtest text time
+    genvalidity-time ical nonempty-containers path QuickCheck sydtest
+    text time
   ];
   testHaskellDepends = [
     base bytestring conformance conformance-gen containers dlist
     genvalidity-sydtest genvalidity-text ical megaparsec network-uri
-    path QuickCheck sydtest text time
+    nonempty-containers path QuickCheck sydtest text time
   ];
   testToolDepends = [ sydtest-discover ];
   benchmarkHaskellDepends = [

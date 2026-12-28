@@ -18,6 +18,8 @@ where
 
 import Conformance
 import Control.DeepSeq
+import Control.Monad (when)
+import qualified Data.Char as Char
 import Data.Int
 import Data.Proxy
 import Data.Text (Text)
@@ -26,6 +28,7 @@ import qualified Data.Time as Time
 import Data.Validity
 import Data.Validity.Text ()
 import Data.Validity.Time ()
+import Data.Void
 import GHC.Generics (Generic)
 import ICal.ContentLine
 import ICal.Parameter
@@ -74,42 +77,57 @@ instance Validity UTCOffset where
   validate uo@(UTCOffset offsetSeconds) =
     mconcat
       [ genericValidate uo,
-        declare "the offset is in a sensible range" $
+        -- time-hour = 2DIGIT ;00-23
+        declare "the offset is less than a day" $
           -utcOffsetAbsBound < offsetSeconds && offsetSeconds < utcOffsetAbsBound
       ]
 
+-- | Exclusive, because the time-hour of an offset is at most 23.
 utcOffsetAbsBound :: Int32
-utcOffsetAbsBound = ((24 * 60) + 60) * 60 + 60
+utcOffsetAbsBound = 24 * 60 * 60
 
 instance NFData UTCOffset
 
 instance IsPropertyType UTCOffset where
   propertyTypeValueType Proxy = ValueDataTypeUTCOffset
-  propertyTypeP ContentLineValue {..} = do
-    let t = contentLineValueRaw
-    maybe (unfixableError $ PropertyTypeParseErrorUnparseableUTCOffset t) pure $ parseUTCOffset t
+  propertyTypeP ContentLineValue {..} = parseUTCOffset contentLineValueRaw
   propertyTypeB = mkSimpleContentLineValue . renderUTCOffset
 
-parseUTCOffset :: Text -> Maybe UTCOffset
-parseUTCOffset =
-  ( \str ->
-      let goOn = \case
-            [h1, h2, m1, m2] -> do
-              h <- readMaybe [h1, h2]
-              m <- readMaybe [m1, m2]
-              pure $ (h * 60 + m) * 60
-            [h1, h2, m1, m2, s1, s2] -> do
-              h <- readMaybe [h1, h2]
-              m <- readMaybe [m1, m2]
-              s <- readMaybe [s1, s2]
-              pure $ (h * 60 + m) * 60 + s
-            _ -> Nothing
-       in UTCOffset <$> case str of
-            ('+' : rest) -> goOn rest
-            ('-' : rest) -> negate <$> goOn rest
-            _ -> goOn str
-  )
-    . T.unpack
+-- | @utc-offset = time-numzone@, where a missing sign and a negative zero are
+-- fixable errors.
+parseUTCOffset :: Text -> Conform PropertyTypeParseError PropertyTypeFixableError Void UTCOffset
+parseUTCOffset t = do
+  let readBounded :: Int32 -> String -> Maybe Int32
+      readBounded bound digits =
+        if all Char.isDigit digits
+          then do
+            n <- readMaybe digits
+            if n <= bound then pure n else Nothing
+          else Nothing
+  let unsignedP :: String -> Conform PropertyTypeParseError PropertyTypeFixableError Void Int32
+      unsignedP str =
+        maybe (unfixableError $ PropertyTypeParseErrorUnparseableUTCOffset t) pure $ case str of
+          [h1, h2, m1, m2] -> do
+            h <- readBounded 23 [h1, h2]
+            m <- readBounded 59 [m1, m2]
+            pure $ (h * 60 + m) * 60
+          [h1, h2, m1, m2, s1, s2] -> do
+            h <- readBounded 23 [h1, h2]
+            m <- readBounded 59 [m1, m2]
+            -- The time-second, if present, MUST NOT be 60
+            s <- readBounded 59 [s1, s2]
+            pure $ (h * 60 + m) * 60 + s
+          _ -> Nothing
+  UTCOffset <$> case T.unpack t of
+    ('+' : rest) -> unsignedP rest
+    ('-' : rest) -> do
+      offset <- unsignedP rest
+      when (offset == 0) $ emitFixableError $ PropertyTypeFixableErrorUTCOffsetNegativeZero t
+      pure $ negate offset
+    str -> do
+      offset <- unsignedP str
+      emitFixableError $ PropertyTypeFixableErrorUTCOffsetWithoutSign t
+      pure offset
 
 renderUTCOffset :: UTCOffset -> Text
 renderUTCOffset =

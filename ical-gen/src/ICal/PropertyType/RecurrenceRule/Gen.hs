@@ -8,19 +8,18 @@ module ICal.PropertyType.RecurrenceRule.Gen where
 
 import Conformance
 import Conformance.TestUtils
-import Data.Bits (toIntegralSized)
 import Data.GenValidity
 import Data.GenValidity.CaseInsensitive ()
 import Data.GenValidity.Containers
 import Data.GenValidity.Text ()
 import Data.GenValidity.Time ()
-import Data.Maybe (fromMaybe)
+import Data.Set (Set)
 import qualified Data.Set as S
 import Data.Text (Text)
 import GHC.Stack
 import ICal.PropertyType.Gen
 import ICal.PropertyType.RecurrenceRule
-import Test.QuickCheck (Gen, choose, oneof, sized)
+import Test.QuickCheck (Gen, choose, elements, frequency, oneof, suchThat)
 import Test.Syd
 import Test.Syd.Validity
 
@@ -34,8 +33,8 @@ instance GenValid Frequency where
   genValid = genValidStructurallyWithoutExtraChecking
 
 instance GenValid Interval where
-  shrinkValid = fmap Interval . shrinkValid . unInterval
-  genValid = Interval <$> sized (\s -> choose (1, max 1 (fromMaybe 1 (toIntegralSized s)))) -- no point in generating huge intervals
+  shrinkValid = fmap Interval . filter (/= 0) . shrinkValid . unInterval
+  genValid = Interval <$> genValid `suchThat` (/= 0)
 
 instance GenValid Until where
   genValid =
@@ -121,58 +120,57 @@ instance GenValid WeekStart where
 instance GenValid BySetPos where
   genValid =
     BySetPos
-      <$> sized
-        ( \s ->
-            oneof
-              [ choose (1, max 1 s),
-                choose (min (-1) (-s), -1)
-              ]
-        )
+      <$> oneof
+        [ choose (1, 366),
+          choose (-366, -1),
+          elements [-366, -1, 1, 366]
+        ]
 
 instance GenValid RecurrenceRule where
   genValid = do
     recurrenceRuleFrequency <- genValid
     recurrenceRuleInterval <- genValid
     recurrenceRuleUntilCount <- genValid
-    recurrenceRuleBySecond <- genValid
-    recurrenceRuleByMinute <- genValid
-    recurrenceRuleByHour <- genValid
+    recurrenceRuleBySecond <- genByPart genValid
+    recurrenceRuleByMinute <- genByPart genValid
+    recurrenceRuleByHour <- genByPart genValid
     recurrenceRuleByDay <-
-      genSetOf
-        ( case recurrenceRuleFrequency of
-            FrequencyMonthly -> genValid
-            FrequencyYearly -> genValid
-            FrequencySecondly -> ByDayEvery <$> genValid
-            FrequencyMinutely -> ByDayEvery <$> genValid
-            FrequencyHourly -> ByDayEvery <$> genValid
-            FrequencyDaily -> ByDayEvery <$> genValid
-            FrequencyWeekly -> ByDayEvery <$> genValid
-        )
+      genByPart $
+        genSetOf
+          ( case recurrenceRuleFrequency of
+              FrequencyMonthly -> genValid
+              FrequencyYearly -> genValid
+              FrequencySecondly -> ByDayEvery <$> genValid
+              FrequencyMinutely -> ByDayEvery <$> genValid
+              FrequencyHourly -> ByDayEvery <$> genValid
+              FrequencyDaily -> ByDayEvery <$> genValid
+              FrequencyWeekly -> ByDayEvery <$> genValid
+          )
     recurrenceRuleByMonthDay <- case recurrenceRuleFrequency of
       FrequencyWeekly -> pure S.empty
-      FrequencySecondly -> genValid
-      FrequencyMinutely -> genValid
-      FrequencyHourly -> genValid
-      FrequencyDaily -> genValid
-      FrequencyMonthly -> genValid
-      FrequencyYearly -> genValid
+      FrequencySecondly -> genByPart genValid
+      FrequencyMinutely -> genByPart genValid
+      FrequencyHourly -> genByPart genValid
+      FrequencyDaily -> genByPart genValid
+      FrequencyMonthly -> genByPart genValid
+      FrequencyYearly -> genByPart genValid
     recurrenceRuleByYearDay <- case recurrenceRuleFrequency of
       FrequencyDaily -> pure S.empty
       FrequencyWeekly -> pure S.empty
       FrequencyMonthly -> pure S.empty
-      FrequencySecondly -> genValid
-      FrequencyMinutely -> genValid
-      FrequencyHourly -> genValid
-      FrequencyYearly -> genValid
+      FrequencySecondly -> genByPart genValid
+      FrequencyMinutely -> genByPart genValid
+      FrequencyHourly -> genByPart genValid
+      FrequencyYearly -> genByPart genValid
     recurrenceRuleByWeekNo <- case recurrenceRuleFrequency of
-      FrequencyYearly -> genValid
+      FrequencyYearly -> genByPart genValid
       FrequencySecondly -> pure S.empty
       FrequencyMinutely -> pure S.empty
       FrequencyHourly -> pure S.empty
       FrequencyDaily -> pure S.empty
       FrequencyWeekly -> pure S.empty
       FrequencyMonthly -> pure S.empty
-    recurrenceRuleByMonth <- genValid
+    recurrenceRuleByMonth <- genByPart genValid
     recurrenceRuleWeekStart <- genValid
     recurrenceRuleBySetPos <-
       let anyOtherBySpecified =
@@ -188,9 +186,14 @@ instance GenValid RecurrenceRule where
                 S.null recurrenceRuleByMonth
               ]
        in if anyOtherBySpecified
-            then genValid
+            then genByPart genValid
             else pure S.empty
     pure RecurrenceRule {..}
+
+-- | Most recurrence rules have few BY parts, so leave each one out more often
+-- than not.
+genByPart :: Gen (Set a) -> Gen (Set a)
+genByPart gen = frequency [(3, pure S.empty), (1, gen)]
 
 recurrenceRulePartExampleSpec ::
   (HasCallStack, Show a, Eq a, IsRecurrenceRulePart a) =>

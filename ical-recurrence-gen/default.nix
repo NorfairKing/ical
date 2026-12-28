@@ -1,8 +1,8 @@
 { mkDerivation, base, bytestring, conformance, conformance-gen
 , containers, genvalidity, genvalidity-containers
 , genvalidity-sydtest, genvalidity-time, ical, ical-gen
-, ical-recurrence, lib, path, path-io, QuickCheck, sydtest
-, sydtest-discover, text, time
+, ical-recurrence, lib, nonempty-containers, path, path-io
+, QuickCheck, sydtest, sydtest-discover, text, time
 }:
 mkDerivation {
   pname = "ical-recurrence-gen";
@@ -16,7 +16,7 @@ mkDerivation {
   testHaskellDepends = [
     base bytestring conformance conformance-gen containers
     genvalidity-sydtest genvalidity-time ical ical-gen ical-recurrence
-    path QuickCheck sydtest text time
+    nonempty-containers path QuickCheck sydtest text time
   ];
   testToolDepends = [ sydtest-discover ];
   license = lib.licenses.mit;

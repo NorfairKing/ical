@@ -3,6 +3,7 @@
 
 module ICal.Recurrence.RecurrenceDateTimesSpec (spec) where
 
+import qualified Data.Set.NonEmpty as NES
 import Data.Time
 import ICal.Property
 import ICal.PropertyType
@@ -33,7 +34,7 @@ spec = do
     exampleSpec
       Nothing
       Nothing
-      [RecurrenceDateTimes (DateTimesUTC [UTCTime (fromGregorian 1997 07 14) (timeOfDayToTime (TimeOfDay 23 00 00))])]
+      [RecurrenceDateTimes (DateTimesUTC $ NES.fromList [UTCTime (fromGregorian 1997 07 14) (timeOfDayToTime (TimeOfDay 23 00 00))])]
       [ Occurrence
           { occurrenceComponent = (),
             occurrenceStart =
@@ -50,7 +51,7 @@ spec = do
     exampleSpec
       Nothing
       Nothing
-      [RecurrenceDateTimes (DateTimesZoned "America/New_York" [LocalTime (fromGregorian 1997 07 14) (TimeOfDay 08 30 00)])]
+      [RecurrenceDateTimes (DateTimesZoned "America/New_York" $ NES.fromList [LocalTime (fromGregorian 1997 07 14) (TimeOfDay 08 30 00)])]
       [ Occurrence
           { occurrenceComponent = (),
             occurrenceStart =
@@ -68,7 +69,7 @@ spec = do
     exampleSpec
       Nothing
       Nothing
-      [ RecurrenceDateTimesPeriods
+      [ RecurrenceDateTimesPeriods . NES.fromList $
           [ PeriodStartEnd
               (UTCTime (fromGregorian 1996 04 03) (timeOfDayToTime (TimeOfDay 02 00 00)))
               (UTCTime (fromGregorian 1996 04 03) (timeOfDayToTime (TimeOfDay 04 00 00))),
@@ -120,7 +121,7 @@ spec = do
     exampleSpec
       Nothing
       Nothing
-      [ RecurrenceDateTimesDates
+      [ RecurrenceDateTimesDates . NES.fromList $
           [ Date $ fromGregorian 1997 01 01,
             Date $ fromGregorian 1997 01 20,
             Date $ fromGregorian 1997 02 17,
@@ -209,7 +210,7 @@ spec = do
     exampleSpec
       Nothing
       Nothing
-      [ RecurrenceDateTimesDates
+      [ RecurrenceDateTimesDates . NES.fromList $
           [ Date $ fromGregorian 1997 03 04,
             Date $ fromGregorian 1997 05 04,
             Date $ fromGregorian 1997 07 04,
@@ -256,7 +257,7 @@ spec = do
     exampleSpec
       (Just (DateTimeStartDateTime (DateTimeFloating (LocalTime (fromGregorian 1974 01 06) (TimeOfDay 02 00 00)))))
       Nothing
-      [RecurrenceDateTimes (DateTimesFloating [LocalTime (fromGregorian 1975 02 23) (TimeOfDay 02 00 00)])]
+      [RecurrenceDateTimes (DateTimesFloating $ NES.fromList [LocalTime (fromGregorian 1975 02 23) (TimeOfDay 02 00 00)])]
       [ Occurrence
           { occurrenceComponent = (),
             occurrenceStart = Just (DateTimeStartDateTime (DateTimeFloating (LocalTime (fromGregorian 1975 02 23) (TimeOfDay 02 00 00)))),

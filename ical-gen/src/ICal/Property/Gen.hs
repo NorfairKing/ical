@@ -1,5 +1,4 @@
 {-# LANGUAGE AllowAmbiguousTypes #-}
-{-# LANGUAGE RecordWildCards #-}
 {-# LANGUAGE ScopedTypeVariables #-}
 {-# OPTIONS_GHC -fno-warn-orphans #-}
 
@@ -14,16 +13,17 @@ import qualified Data.Set as S
 import qualified Data.Text as T
 import GHC.Stack
 import ICal.ContentLine
+import ICal.ContentLine.Gen (genNameChar, genNonEmptyTextBy)
 import ICal.Parameter.Gen ()
 import ICal.Property
-import ICal.PropertyType (validateTextValue)
 import ICal.PropertyType.Gen
 import ICal.UnfoldedLine
 import Test.QuickCheck
 import Test.Syd
 import Test.Syd.Validity
 
-instance GenValid Method
+instance GenValid Method where
+  genValid = Method <$> genNonEmptyTextBy genNameChar
 
 instance GenValid CalendarTimeZoneIdentifier
 
@@ -39,11 +39,7 @@ instance GenValid Attachment where
   genValid = genValidStructurallyWithoutExtraChecking
   shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
 
-instance GenValid Categories where
-  genValid = do
-    categories <- genListOf (genValid `suchThat` (\t -> not (T.null t) && validationIsValid (validateTextValue t)))
-    categoriesLanguage <- genValid
-    pure Categories {..}
+instance GenValid Categories
 
 instance GenValid RecurrenceIdentifier where
   genValid = genValidStructurallyWithoutExtraChecking
@@ -54,12 +50,12 @@ instance GenValid UID
 instance GenValid TimeZoneIdentifier
 
 instance GenValid DateTimeStamp where
-  genValid = genValidStructurallyWithoutExtraChecking
-  shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
+  genValid = DateTimeStamp <$> genImpreciseUTCTime
+  shrinkValid = fmap DateTimeStamp . shrinkImpreciseUTCTime . unDateTimeStamp
 
 instance GenValid DateTimeCompleted where
-  genValid = genValidStructurallyWithoutExtraChecking
-  shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
+  genValid = DateTimeCompleted <$> genImpreciseUTCTime
+  shrinkValid = fmap DateTimeCompleted . shrinkImpreciseUTCTime . unDateTimeCompleted
 
 instance GenValid DateTimeDue where
   genValid = genValidStructurallyWithoutExtraChecking
@@ -102,8 +98,12 @@ instance GenValid Source where
 instance GenValid GeographicPosition where
   genValid =
     GeographicPosition
-      <$> choose (-90, 90)
-      <*> choose (-360, 360) -- Could have any value that's not written in scientific notation. This is probably good enough.
+      <$> frequency
+        [ (4, choose (-90, 90) `suchThat` (> -90)),
+          (4, genValid `suchThat` (\latitude -> -90 < latitude && latitude <= 90)),
+          (1, pure 90)
+        ]
+      <*> genValid `suchThat` (\longitude -> not (isNaN longitude || isInfinite longitude))
   shrinkValid (GeographicPosition lat lon) =
     GeographicPosition
       <$> shrinkRange2 (-90, 0) (0, 90) lat
@@ -121,11 +121,7 @@ instance GenValid PercentComplete where
 instance GenValid Priority where
   genValid = Priority <$> choose (0, 9)
 
-instance GenValid Resources where
-  genValid = do
-    resources <- genListOf (genValid `suchThat` (\t -> not (T.null t) && validationIsValid (validateTextValue t)))
-    resourcesLanguage <- genValid
-    pure Resources {..}
+instance GenValid Resources
 
 instance GenValid Status where
   genValid = genValidStructurallyWithoutExtraChecking
@@ -194,6 +190,13 @@ instance GenValid SequenceNumber where
   shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
 
 instance GenValid RequestStatus
+
+instance GenValid RequestStatusCode where
+  genValid = genValidStructurallyWithoutExtraChecking
+  shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
+
+instance GenValid RequestStatusLevel where
+  genValid = RequestStatusLevel <$> genNonEmptyTextBy (elements ['0' .. '9'])
 
 instance GenValid Image where
   genValid = genValidStructurallyWithoutExtraChecking

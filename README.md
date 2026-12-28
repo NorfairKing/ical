@@ -19,6 +19,8 @@ It's already being used in production at https://smos.online and https://social-
 * Strict RFC Compliance
 * Being able to deal with some of other implementors' failures to comply with the spec
 
+Values have exact representations internally, ical renders only valid iCalendar, and it parses invalid iCalendar by fixing it, with a fixable error that strict parsing refuses.
+
 ## Implementation checklist
 
 ### RFC 5545

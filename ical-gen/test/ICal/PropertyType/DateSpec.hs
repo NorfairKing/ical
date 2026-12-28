@@ -9,6 +9,7 @@ module ICal.PropertyType.DateSpec (spec) where
 import Conformance
 import Data.Either
 import qualified Data.Map.Strict as M
+import Data.Set.NonEmpty (NESet)
 import Data.Time (fromGregorian)
 import Data.Void
 import ICal.ContentLine
@@ -22,6 +23,10 @@ spec = do
   describe "Date" $ do
     genValidSpec @Date
     propertyTypeSpec @Date
+
+  describe "NESet Date" $ do
+    genValidSpec @(NESet Date)
+    propertyTypeSpec @(NESet Date)
 
   describe "dateP" $ do
     it "renders this date correctly" $

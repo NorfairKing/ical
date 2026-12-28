@@ -56,6 +56,7 @@ import qualified Data.Map.Strict as M
 import Data.Maybe
 import Data.Set (Set)
 import qualified Data.Set as S
+import qualified Data.Set.NonEmpty as NES
 import qualified Data.Time as Time
 import ICal
 import ICal.PropertyType.DateTimes as DateTimes
@@ -755,11 +756,11 @@ recurRecurrenceDateTimes component dateTimeStart endOrDuration recurrenceDateTim
             RecurrenceDateTimesDates dates ->
               mapM
                 (withNewStart . DateTimeStartDate)
-                (S.toList dates)
+                (NE.toList (NES.toList dates))
             RecurrenceDateTimes dateTimes ->
               mapM
                 (withNewStart . DateTimeStartDateTime)
-                (S.toList (DateTimes.toSet dateTimes))
+                (NE.toList (NES.toList (DateTimes.toSet dateTimes)))
             RecurrenceDateTimesPeriods periods ->
               pure $
                 map
@@ -777,7 +778,7 @@ recurRecurrenceDateTimes component dateTimeStart endOrDuration recurrenceDateTim
                             occurrenceEnd = Just (Right duration)
                           }
                   )
-                  (S.toList periods)
+                  (NE.toList (NES.toList periods))
 
 -- TODO about why we need the start date
 -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
@@ -877,8 +878,8 @@ removeExceptionInstants exceptionSet occurrences
 
 exceptionInstants :: ExceptionDateTimes -> R [Timestamp]
 exceptionInstants = \case
-  ExceptionDateTimes dateTimes -> catMaybes <$> mapM tryResolveDateTime (S.toList (DateTimes.toSet dateTimes))
-  ExceptionDateTimesDates dates -> pure $ map resolveDate $ S.toList dates
+  ExceptionDateTimes dateTimes -> catMaybes <$> mapM tryResolveDateTime (NE.toList (NES.toList (DateTimes.toSet dateTimes)))
+  ExceptionDateTimesDates dates -> pure $ map resolveDate $ NE.toList (NES.toList dates)
 
 -- | Resolve a 'DateTimeStart' to an instant if the time zone it names is known
 --
@@ -909,10 +910,10 @@ removeExceptionDatetimes exceptions = S.filter $ \occurrence ->
     Nothing -> True
     Just start -> case start of
       DateTimeStartDateTime dateTime -> case exceptions of
-        ExceptionDateTimes dateTimes -> not $ dateTime `S.member` DateTimes.toSet dateTimes
+        ExceptionDateTimes dateTimes -> not $ dateTime `NES.member` DateTimes.toSet dateTimes
         ExceptionDateTimesDates _ -> True
       DateTimeStartDate date -> case exceptions of
-        ExceptionDateTimesDates dates -> not $ date `S.member` dates
+        ExceptionDateTimesDates dates -> not $ date `NES.member` dates
         ExceptionDateTimes _ -> True
 
 resolveEndOrDurationDate ::

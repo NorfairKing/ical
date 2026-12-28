@@ -8,7 +8,7 @@ module ICal.PropertySpec (spec) where
 
 import Conformance
 import Data.GenValidity.Text
-import qualified Data.Set as S
+import qualified Data.Set.NonEmpty as NES
 import qualified Data.Text as T
 import Data.Time
 import Data.Void
@@ -17,7 +17,7 @@ import ICal.Property
 import ICal.Property.Gen
 import ICal.PropertyType
 import ICal.PropertyType.Duration.Gen ()
-import Test.QuickCheck (forAll, oneof)
+import Test.QuickCheck (checkCoverage, cover, forAll, oneof)
 import Test.Syd
 import Test.Syd.Validity hiding (Location)
 
@@ -39,6 +39,11 @@ spec = do
   describe "Method" $ do
     genValidSpec @Method
     propertySpec @Method
+    -- metvalue   = iana-token
+    it "is not valid when empty" $
+      shouldBeInvalid (Method "")
+    it "is not valid with a space" $
+      shouldBeInvalid (Method "REQ UEST")
     -- [section 3.7.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.7.2)
     --
     -- @
@@ -103,7 +108,7 @@ spec = do
     -- @
     propertyExampleSpec
       "ATTACH;FMTTYPE=text/plain;ENCODING=BASE64;VALUE=BINARY:VGhlIHF1aWNrIGJyb3duIGZveCBqdW1wcyBvdmVyIHRoZSBsYXp5IGRvZy4="
-      (AttachmentBinary (Just "text/plain") "VGhlIHF1aWNrIGJyb3duIGZveCBqdW1wcyBvdmVyIHRoZSBsYXp5IGRvZy4=")
+      (AttachmentBinary (Just (FormatType (RegName "text") (RegName "plain"))) "VGhlIHF1aWNrIGJyb3duIGZveCBqdW1wcyBvdmVyIHRoZSBsYXp5IGRvZy4=")
 
     -- [section 3.8.1.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.1)
     --
@@ -120,7 +125,7 @@ spec = do
       (AttachmentURI Nothing "CID:jsmith.part3.960817T083000.xyzMail@example.com")
     propertyExampleSpec
       "ATTACH;FMTTYPE=application/postscript:ftp://example.com/pub/reports/r-960812.ps"
-      (AttachmentURI (Just "application/postscript") "ftp://example.com/pub/reports/r-960812.ps")
+      (AttachmentURI (Just (FormatType (RegName "application") (RegName "postscript"))) "ftp://example.com/pub/reports/r-960812.ps")
 
     -- [section 3.3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.1)
     --
@@ -141,7 +146,7 @@ spec = do
     propertyExampleSpec
       "ATTACH;FMTTYPE=image/vnd.microsoft.icon;ENCODING=BASE64;VALUE=BINARY:AAABAAEAEBAQAAEABAAoAQAAFgAAACgAAAAQAAAAIAAAAAEABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAAAAgIAAAICAgADAwMAA////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMwAAAAAAABNEMQAAAAAAAkQgAAAAAAJEREQgAAACECQ0QgEgAAQxQzM0E0AABERCRCREQAADRDJEJEQwAAAhA0QwEQAAAAAEREAAAAAAAAREQAAAAAAAAkQgAAAAAAAAMgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
       ( AttachmentBinary
-          (Just "image/vnd.microsoft.icon")
+          (Just (FormatType (RegName "image") (RegName "vnd.microsoft.icon")))
           "AAABAAEAEBAQAAEABAAoAQAAFgAAACgAAAAQAAAAIAAAAAEABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAAAAgIAAAICAgADAwMAA////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMwAAAAAAABNEMQAAAAAAAkQgAAAAAAJEREQgAAACECQ0QgEgAAQxQzM0E0AABERCRCREQAADRDJEJEQwAAAhA0QwEQAAAAAEREAAAAAAAAREQAAAAAAAAkQgAAAAAAAAMgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
       )
 
@@ -160,6 +165,9 @@ spec = do
     -- @
     propertyExampleSpec "CATEGORIES:APPOINTMENT,EDUCATION" (makeCategories ["APPOINTMENT", "EDUCATION"])
     propertyExampleSpec "CATEGORIES:MEETING" (makeCategories ["MEETING"])
+    -- categories = "CATEGORIES" catparam ":" text *("," text) CRLF
+    -- holds at least one text, which may be empty.
+    propertyExampleSpec "CATEGORIES:" (makeCategories [""])
 
     -- [section 3.6.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.1)
     --
@@ -278,23 +286,23 @@ spec = do
     --
     --  COMPLETED:19960401T150000Z
     -- @
-    propertyExampleSpec "COMPLETED:19960401T150000Z" (DateTimeCompleted (DateTimeUTC (localTimeToUTC utc (LocalTime (fromGregorian 1996 04 01) (TimeOfDay 15 00 00)))))
+    propertyExampleSpec "COMPLETED:19960401T150000Z" (DateTimeCompleted (localTimeToUTC utc (LocalTime (fromGregorian 1996 04 01) (TimeOfDay 15 00 00))))
 
   describe "DateTimeStamp" $ do
     genValidSpec @DateTimeStamp
     propertySpec @DateTimeStamp
     propertyParseExampleSpec
       "DTSTAMP;VALUE=DATE-TIME:19971210T080000Z"
-      (DateTimeStamp (DateTimeUTC (localTimeToUTC utc (LocalTime (fromGregorian 1997 12 10) (TimeOfDay 08 00 00)))))
+      (DateTimeStamp (localTimeToUTC utc (LocalTime (fromGregorian 1997 12 10) (TimeOfDay 08 00 00))))
     propertyExampleSpec
       "DTSTAMP:19971210T080000Z"
-      (DateTimeStamp (DateTimeUTC (localTimeToUTC utc (LocalTime (fromGregorian 1997 12 10) (TimeOfDay 08 00 00)))))
+      (DateTimeStamp (localTimeToUTC utc (LocalTime (fromGregorian 1997 12 10) (TimeOfDay 08 00 00))))
     propertyParseExampleSpec
       "DTSTAMP;VALUE=DATE-TIME:18581117T000000Z"
-      (DateTimeStamp (DateTimeUTC (localTimeToUTC utc (LocalTime (fromGregorian 1858 11 17) (TimeOfDay 00 00 00)))))
+      (DateTimeStamp (localTimeToUTC utc (LocalTime (fromGregorian 1858 11 17) (TimeOfDay 00 00 00))))
     propertyExampleSpec
       "DTSTAMP:18581117T000000Z"
-      (DateTimeStamp (DateTimeUTC (localTimeToUTC utc (LocalTime (fromGregorian 1858 11 17) (TimeOfDay 00 00 00)))))
+      (DateTimeStamp (localTimeToUTC utc (LocalTime (fromGregorian 1858 11 17) (TimeOfDay 00 00 00))))
 
   describe "DateTimeDue" $ do
     genValidSpec @DateTimeDue
@@ -335,6 +343,9 @@ spec = do
     propertyExampleSpec
       "RESOURCES:EASEL,PROJECTOR,VCR"
       (makeResources ["EASEL", "PROJECTOR", "VCR"])
+    -- resources  = "RESOURCES" resrcparam ":" text *("," text) CRLF
+    -- holds at least one text, which may be empty.
+    propertyExampleSpec "RESOURCES:" (makeResources [""])
     propertyExampleSpec
       "RESOURCES;LANGUAGE=fr:Nettoyeur haute pression"
       ( (makeResources ["Nettoyeur haute pression"])
@@ -431,6 +442,12 @@ spec = do
 
   describe "GeographicPosition" $ do
     genValidSpec @GeographicPosition
+    it "generates positions at the bounds and far longitudes" $
+      checkCoverage $
+        forAllValid $ \(GeographicPosition lat lon) ->
+          cover 1 (lat == 90) "north pole" $
+            cover 1 (lat /= 0 && abs lat < 1e-3) "latitude near the equator" $
+              cover 1 (abs lon > 360) "far longitude" True
     propertySpec @GeographicPosition
     propertyExampleSpec
       "GEO:37.386013;-122.082932"
@@ -439,6 +456,33 @@ spec = do
             geographicPositionLon = -122.082932
           }
       )
+    -- float      = (["+"] / "-") 1*DIGIT ["." 1*DIGIT]
+    propertyExampleSpec
+      "GEO:0.05;-0.000001"
+      ( GeographicPosition
+          { geographicPositionLat = 0.05,
+            geographicPositionLon = -0.000001
+          }
+      )
+    propertyParseExampleSpec
+      "GEO:+37.386013;+122.082932"
+      ( GeographicPosition
+          { geographicPositionLat = 37.386013,
+            geographicPositionLon = 122.082932
+          }
+      )
+    it "reads an exponent, when parsing leniently" $
+      runConformLenient (propertyContentLineP "GEO:1e1;1")
+        `shouldBe` Right
+          ( GeographicPosition
+              { geographicPositionLat = 10,
+                geographicPositionLon = 1
+              },
+            Notes
+              { notesFixableErrors = [PropertyFixableErrorPropertyType (PropertyTypeFixableErrorFloatNotInGrammar "1e1")],
+                notesWarnings = []
+              }
+          )
 
   describe "LastModified" $ do
     genValidSpec @LastModified
@@ -1197,7 +1241,7 @@ spec = do
     let val =
           ExceptionDateTimes
             ( DateTimesUTC
-                ( S.fromList
+                ( NES.fromList
                     [ UTCTime
                         (fromGregorian 1996 4 2)
                         (timeOfDayToTime (TimeOfDay 01 00 00)),
@@ -1257,7 +1301,7 @@ spec = do
     let ex1 =
           RecurrenceDateTimes $
             DateTimesUTC
-              ( S.fromList
+              ( NES.fromList
                   [ UTCTime
                       (fromGregorian 1997 7 14)
                       (timeOfDayToTime (TimeOfDay 12 30 00))
@@ -1274,7 +1318,7 @@ spec = do
           RecurrenceDateTimes $
             DateTimesZoned
               "America/New_York"
-              ( S.fromList
+              ( NES.fromList
                   [LocalTime (fromGregorian 1997 7 14) (TimeOfDay 08 30 00)]
               )
 
@@ -1289,7 +1333,7 @@ spec = do
     --      19960404T010000Z/PT3H
     let ex3 =
           RecurrenceDateTimesPeriods
-            ( S.fromList
+            ( NES.fromList
                 [ PeriodStartEnd (UTCTime (fromGregorian 1996 04 03) (timeOfDayToTime (TimeOfDay 02 00 00))) (UTCTime (fromGregorian 1996 04 03) (timeOfDayToTime (TimeOfDay 04 00 00))),
                   PeriodStartDuration
                     (UTCTime (fromGregorian 1996 04 04) (timeOfDayToTime (TimeOfDay 01 00 00)))
@@ -1311,7 +1355,7 @@ spec = do
     --      19970526,19970704,19970901,19971014,19971128,19971129,19971225
     let ex4 =
           RecurrenceDateTimesDates $
-            S.fromList
+            NES.fromList
               [ Date (fromGregorian 1997 1 1),
                 Date (fromGregorian 1997 1 20),
                 Date (fromGregorian 1997 2 17),
@@ -1437,7 +1481,42 @@ spec = do
 
   describe "RequestStatus" $ do
     genValidSpec @RequestStatus
+    genValidSpec @RequestStatusCode
+    genValidSpec @RequestStatusLevel
     propertySpec @RequestStatus
+
+    -- statcode   = 1*DIGIT 1*2("." 1*DIGIT)
+    it "does not parse a code that is not numeric" $
+      case runConformStrict (propertyContentLineP @RequestStatus "REQUEST-STATUS:x.0;Success") of
+        Left _ -> pure ()
+        Right requestStatus -> expectationFailure (show requestStatus)
+    it "does not parse a code without a dot" $
+      case runConformStrict (propertyContentLineP @RequestStatus "REQUEST-STATUS:2;Success") of
+        Left _ -> pure ()
+        Right requestStatus -> expectationFailure (show requestStatus)
+    it "does not parse a code with three dots" $
+      case runConformStrict (propertyContentLineP @RequestStatus "REQUEST-STATUS:2.0.0.0;Success") of
+        Left _ -> pure ()
+        Right requestStatus -> expectationFailure (show requestStatus)
+    propertyExampleSpec
+      "REQUEST-STATUS:3.1.1;Success"
+      (makeRequestStatus (RequestStatusCode (RequestStatusLevel "3") (RequestStatusLevel "1") (Just (RequestStatusLevel "1"))) "Success")
+    -- Each level of the code is its digits, so it renders as it was written.
+    propertyExampleSpec
+      "REQUEST-STATUS:2.01;Success"
+      (makeRequestStatus (RequestStatusCode (RequestStatusLevel "2") (RequestStatusLevel "01") Nothing) "Success")
+    -- statcode ";" statdesc [";" extdata]
+    -- extdata    = text
+    it "keeps unescaped semicolons in the exception data, with a fixable error" $
+      case runConformLenient $ propertyContentLineP "REQUEST-STATUS:3.1;Invalid property value;RRULE:FREQ=WEEKLY;INTERVAL=2" of
+        Left err -> expectationFailure $ show err
+        Right (actual, notes) -> do
+          actual `shouldBe` (makeRequestStatus (RequestStatusCode (RequestStatusLevel "3") (RequestStatusLevel "1") Nothing) "Invalid property value") {requestStatusExceptionData = Just "RRULE:FREQ=WEEKLY;INTERVAL=2"}
+          notes
+            `shouldBe` Notes
+              { notesFixableErrors = [PropertyFixableErrorRequestStatusUnescapedSemicolon "RRULE:FREQ=WEEKLY;INTERVAL=2"],
+                notesWarnings = []
+              }
 
     describe "splitOnSemicolons" $ do
       it "can split two empty strings" $
@@ -1465,19 +1544,19 @@ spec = do
     -- @
     propertyExampleSpec
       "REQUEST-STATUS:2.0;Success"
-      (makeRequestStatus "2.0" "Success" [])
+      (makeRequestStatus (RequestStatusCode (RequestStatusLevel "2") (RequestStatusLevel "0") Nothing) "Success")
     propertyExampleSpec
       "REQUEST-STATUS:3.1;Invalid property value;DTSTART:96-Apr-01"
-      (makeRequestStatus "3.1" "Invalid property value" ["DTSTART:96-Apr-01"])
+      ((makeRequestStatus (RequestStatusCode (RequestStatusLevel "3") (RequestStatusLevel "1") Nothing) "Invalid property value") {requestStatusExceptionData = Just "DTSTART:96-Apr-01"})
     propertyExampleSpec
       "REQUEST-STATUS:2.8; Success\\, repeating event ignored. Scheduled as a single event.;RRULE:FREQ=WEEKLY\\;INTERVAL=2"
-      (makeRequestStatus "2.8" " Success, repeating event ignored. Scheduled as a single event." ["RRULE:FREQ=WEEKLY;INTERVAL=2"])
+      ((makeRequestStatus (RequestStatusCode (RequestStatusLevel "2") (RequestStatusLevel "8") Nothing) " Success, repeating event ignored. Scheduled as a single event.") {requestStatusExceptionData = Just "RRULE:FREQ=WEEKLY;INTERVAL=2"})
     propertyExampleSpec
       "REQUEST-STATUS:4.1;Event conflict.  Date-time is busy."
-      (makeRequestStatus "4.1" "Event conflict.  Date-time is busy." [])
+      (makeRequestStatus (RequestStatusCode (RequestStatusLevel "4") (RequestStatusLevel "1") Nothing) "Event conflict.  Date-time is busy.")
     propertyExampleSpec
       "REQUEST-STATUS:3.7;Invalid calendar user;ATTENDEE:mailto:jsmith@example.com"
-      (makeRequestStatus "3.7" "Invalid calendar user" ["ATTENDEE:mailto:jsmith@example.com"])
+      ((makeRequestStatus (RequestStatusCode (RequestStatusLevel "3") (RequestStatusLevel "7") Nothing) "Invalid calendar user") {requestStatusExceptionData = Just "ATTENDEE:mailto:jsmith@example.com"})
 
   describe "Image" $ do
     genValidSpec @Image
@@ -1495,7 +1574,7 @@ spec = do
       "IMAGE;VALUE=URI;DISPLAY=BADGE;FMTTYPE=image/png:http://example.com/images/party.png"
       ( Image
           { imageContents = Left "http://example.com/images/party.png",
-            imageFormatType = Just "image/png",
+            imageFormatType = Just (FormatType (RegName "image") (RegName "png")),
             imageAlternateTextRepresentation = Nothing,
             imageDisplay = [DisplayBadge]
           }
@@ -1504,7 +1583,7 @@ spec = do
       "IMAGE;VALUE=URI;FMTTYPE=image/png:http://example.com/images/party.png"
       ( Image
           { imageContents = Left "http://example.com/images/party.png",
-            imageFormatType = Just "image/png",
+            imageFormatType = Just (FormatType (RegName "image") (RegName "png")),
             imageAlternateTextRepresentation = Nothing,
             imageDisplay = [DisplayBadge]
           }
@@ -1529,7 +1608,7 @@ spec = do
       "IMAGE;VALUE=URI;DISPLAY=BADGE,THUMBNAIL;FMTTYPE=image/png:https://example.com/images/weather-cloudy.png"
       ( Image
           { imageContents = Left "https://example.com/images/weather-cloudy.png",
-            imageFormatType = Just "image/png",
+            imageFormatType = Just (FormatType (RegName "image") (RegName "png")),
             imageAlternateTextRepresentation = Nothing,
             imageDisplay = [DisplayBadge, DisplayThumbnail]
           }
@@ -1538,7 +1617,7 @@ spec = do
       "IMAGE;VALUE=URI;DISPLAY=BADGE,THUMBNAIL;FMTTYPE=image/png:https://example.com/images/weather-cloudy.png"
       ( Image
           { imageContents = Left "https://example.com/images/weather-cloudy.png",
-            imageFormatType = Just "image/png",
+            imageFormatType = Just (FormatType (RegName "image") (RegName "png")),
             imageAlternateTextRepresentation = Nothing,
             imageDisplay = [DisplayBadge, DisplayThumbnail]
           }

@@ -61,6 +61,10 @@ import ICal.Parameter.Class
 --    token values that they don't recognize without attempting to
 --    interpret or parse the value data.
 -- @
+--
+-- [check:tag KnownValueDataTypes] A new value type needs a case in
+-- 'valueDataTypeFromParamValue', an entry in 'knownValueDataTypes' and a
+-- case in the generator of 'ValueDataType'.
 data ValueDataType
   = ValueDataTypeBinary
   | ValueDataTypeBoolean
@@ -88,31 +92,40 @@ data ValueDataType
     ValueDataTypeOther !ParamValue
   deriving stock (Show, Eq, Ord, Generic)
 
-instance Validity ValueDataType
+instance Validity ValueDataType where
+  validate vdt =
+    mconcat
+      [ genericValidate vdt,
+        case vdt of
+          ValueDataTypeOther pv ->
+            validateOtherToken (map parameterB knownValueDataTypes) pv
+          ValueDataTypeBinary -> valid
+          ValueDataTypeBoolean -> valid
+          ValueDataTypeCalendarAddress -> valid
+          ValueDataTypeDate -> valid
+          ValueDataTypeDateTime -> valid
+          ValueDataTypeDuration -> valid
+          ValueDataTypeFloat -> valid
+          ValueDataTypeInteger -> valid
+          ValueDataTypePeriod -> valid
+          ValueDataTypeRecur -> valid
+          ValueDataTypeText -> valid
+          ValueDataTypeTime -> valid
+          ValueDataTypeURI -> valid
+          ValueDataTypeUTCOffset -> valid
+      ]
 
 instance NFData ValueDataType
 
 instance IsParameter ValueDataType where
   parameterName Proxy = "VALUE"
-  parameterP =
-    pure
-      . ( \pv -> case paramValueCI pv of
-            "BINARY" -> ValueDataTypeBinary
-            "BOOLEAN" -> ValueDataTypeBoolean
-            "CAL-ADDRESS" -> ValueDataTypeCalendarAddress
-            "DATE" -> ValueDataTypeDate
-            "DATE-TIME" -> ValueDataTypeDateTime
-            "DURATION" -> ValueDataTypeDuration
-            "FLOAT" -> ValueDataTypeFloat
-            "INTEGER" -> ValueDataTypeInteger
-            "PERIOD" -> ValueDataTypePeriod
-            "RECUR" -> ValueDataTypeRecur
-            "TEXT" -> ValueDataTypeText
-            "TIME" -> ValueDataTypeTime
-            "URI" -> ValueDataTypeURI
-            "UTC-OFFSET" -> ValueDataTypeUTCOffset
-            _ -> ValueDataTypeOther pv
-        )
+
+  -- [section 3.2.20](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.20)
+  --
+  -- @
+  -- valuetypeparam = "VALUE" "=" valuetype
+  -- @
+  parameterP = validUnquotedParameterP valueDataTypeFromParamValue
   parameterB = \case
     ValueDataTypeBinary -> "BINARY"
     ValueDataTypeBoolean -> "BOOLEAN"
@@ -129,3 +142,61 @@ instance IsParameter ValueDataType where
     ValueDataTypeURI -> "URI"
     ValueDataTypeUTCOffset -> "UTC-OFFSET"
     ValueDataTypeOther pv -> pv
+
+-- [check:ref KnownValueDataTypes]
+valueDataTypeFromParamValue :: ParamValue -> ValueDataType
+valueDataTypeFromParamValue pv = case paramValueCI pv of
+  "BINARY" -> ValueDataTypeBinary
+  "BOOLEAN" -> ValueDataTypeBoolean
+  "CAL-ADDRESS" -> ValueDataTypeCalendarAddress
+  "DATE" -> ValueDataTypeDate
+  "DATE-TIME" -> ValueDataTypeDateTime
+  "DURATION" -> ValueDataTypeDuration
+  "FLOAT" -> ValueDataTypeFloat
+  "INTEGER" -> ValueDataTypeInteger
+  "PERIOD" -> ValueDataTypePeriod
+  "RECUR" -> ValueDataTypeRecur
+  "TEXT" -> ValueDataTypeText
+  "TIME" -> ValueDataTypeTime
+  "URI" -> ValueDataTypeURI
+  "UTC-OFFSET" -> ValueDataTypeUTCOffset
+  _ -> ValueDataTypeOther pv
+
+-- | The value types that RFC 5545 defines.
+--
+-- [check:ref KnownValueDataTypes]
+knownValueDataTypes :: [ValueDataType]
+knownValueDataTypes =
+  [ ValueDataTypeBinary,
+    ValueDataTypeBoolean,
+    ValueDataTypeCalendarAddress,
+    ValueDataTypeDate,
+    ValueDataTypeDateTime,
+    ValueDataTypeDuration,
+    ValueDataTypeFloat,
+    ValueDataTypeInteger,
+    ValueDataTypePeriod,
+    ValueDataTypeRecur,
+    ValueDataTypeText,
+    ValueDataTypeTime,
+    ValueDataTypeURI,
+    ValueDataTypeUTCOffset
+  ]
+
+isValueDataTypeOther :: ValueDataType -> Bool
+isValueDataTypeOther = \case
+  ValueDataTypeOther _ -> True
+  ValueDataTypeBinary -> False
+  ValueDataTypeBoolean -> False
+  ValueDataTypeCalendarAddress -> False
+  ValueDataTypeDate -> False
+  ValueDataTypeDateTime -> False
+  ValueDataTypeDuration -> False
+  ValueDataTypeFloat -> False
+  ValueDataTypeInteger -> False
+  ValueDataTypePeriod -> False
+  ValueDataTypeRecur -> False
+  ValueDataTypeText -> False
+  ValueDataTypeTime -> False
+  ValueDataTypeURI -> False
+  ValueDataTypeUTCOffset -> False

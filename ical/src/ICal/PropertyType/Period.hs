@@ -9,7 +9,7 @@ module ICal.PropertyType.Period (Period (..)) where
 import Conformance
 import Control.DeepSeq
 import Data.Data
-import Data.Set (Set)
+import Data.Set.NonEmpty (NESet)
 import qualified Data.Text as T
 import qualified Data.Time as Time
 import Data.Validity
@@ -93,7 +93,7 @@ instance Validity Period where
               start < end
           PeriodStartDuration _ duration ->
             declare "The duration is positive" $
-              durationSign duration == SignPositive
+              durationNominalDiffTime duration > 0
       ]
 
 instance NFData Period
@@ -108,9 +108,12 @@ instance IsPropertyType Period where
         endOrDuration <-
           (Left <$> parseDateTimeUTC endOrDurationStr)
             `altConform` (Right <$> parseDuration endOrDurationStr)
-        pure $ case endOrDuration of
-          Left end -> PeriodStartEnd startDateTime end
-          Right duration -> PeriodStartDuration startDateTime duration
+        let period = case endOrDuration of
+              Left end -> PeriodStartEnd startDateTime end
+              Right duration -> PeriodStartDuration startDateTime duration
+        if isValid period
+          then pure period
+          else unfixableError $ PropertyTypeParseErrorUnparseablePeriod t
       _ -> unfixableError $ PropertyTypeParseErrorUnparseablePeriod t
   propertyTypeB =
     mkSimpleContentLineValue
@@ -126,7 +129,7 @@ instance IsPropertyType Period where
               ]
         )
 
-instance IsPropertyType (Set Period) where
+instance IsPropertyType (NESet Period) where
   propertyTypeValueType Proxy = ValueDataTypePeriod
-  propertyTypeP = propertyTypeSetP
-  propertyTypeB = propertyTypeSetB
+  propertyTypeP = propertyTypeNESetP
+  propertyTypeB = propertyTypeNESetB

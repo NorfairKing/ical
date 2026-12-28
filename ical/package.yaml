@@ -16,6 +16,7 @@ library:
   - deepseq
   - dlist
   - megaparsec
+  - nonempty-containers
   - network-uri
   - text
   - time

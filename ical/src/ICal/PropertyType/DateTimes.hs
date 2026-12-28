@@ -3,7 +3,6 @@
 {-# LANGUAGE FlexibleInstances #-}
 {-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE OverloadedLists #-}
-{-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE RecordWildCards #-}
 {-# LANGUAGE ScopedTypeVariables #-}
 {-# LANGUAGE TypeFamilies #-}
@@ -14,15 +13,16 @@ module ICal.PropertyType.DateTimes
     dateTimesB,
     dateTimesP,
     toSet,
+    traverseDateTimesTimeZone,
   )
 where
 
 import Conformance
 import Control.DeepSeq
 import Data.Proxy
-import Data.Set
 import qualified Data.Set as S
-import qualified Data.Text as T
+import Data.Set.NonEmpty (NESet)
+import qualified Data.Set.NonEmpty as NES
 import qualified Data.Time as Time
 import Data.Validity
 import Data.Validity.Text ()
@@ -35,10 +35,9 @@ import ICal.PropertyType.Class
 import ICal.PropertyType.DateTime
 
 data DateTimes
-  = DateTimesEmpty
-  | DateTimesFloating !(Set Time.LocalTime)
-  | DateTimesUTC !(Set Time.UTCTime)
-  | DateTimesZoned !TimeZoneIdentifierParam !(Set Time.LocalTime)
+  = DateTimesFloating !(NESet Time.LocalTime)
+  | DateTimesUTC !(NESet Time.UTCTime)
+  | DateTimesZoned !TimeZoneIdentifierParam !(NESet Time.LocalTime)
   deriving (Show, Eq, Ord, Generic)
 
 instance Validity DateTimes where
@@ -46,22 +45,12 @@ instance Validity DateTimes where
     mconcat
       [ genericValidate dt,
         case dt of
-          DateTimesEmpty -> mempty
           DateTimesFloating ls ->
-            mconcat
-              [ declare "The set is nonempty" $ not $ S.null ls,
-                decorateList (S.toList ls) $ \l -> validateImpreciseLocalTime l
-              ]
+            decorateList (S.toList (NES.toSet ls)) $ \l -> validateImpreciseLocalTime l
           DateTimesUTC us ->
-            mconcat
-              [ declare "The set is nonempty" $ not $ S.null us,
-                decorateList (S.toList us) $ \u -> validateImpreciseUTCTime u
-              ]
+            decorateList (S.toList (NES.toSet us)) $ \u -> validateImpreciseUTCTime u
           DateTimesZoned _ ls ->
-            mconcat
-              [ declare "The set is nonempty" $ not $ S.null ls,
-                decorateList (S.toList ls) $ \l -> validateImpreciseLocalTime l
-              ]
+            decorateList (S.toList (NES.toSet ls)) $ \l -> validateImpreciseLocalTime l
       ]
 
 instance NFData DateTimes
@@ -73,23 +62,32 @@ instance IsPropertyType DateTimes where
 
 dateTimesP :: ContentLineValue -> Conform PropertyTypeParseError PropertyTypeFixableError Void DateTimes
 dateTimesP ContentLineValue {..} =
-  if T.null contentLineValueRaw
-    then pure DateTimesEmpty
-    else case lookupParam contentLineValueParams of
-      Nothing ->
-        (DateTimesUTC <$> parseTimesSetText dateTimeUTCFormatStr contentLineValueRaw)
-          `altConform` (DateTimesFloating <$> parseTimesSetText dateTimeFloatingFormatStr contentLineValueRaw)
-      Just conformTzid ->
-        DateTimesZoned
-          <$> conformMapAll PropertyTypeParseErrorParameter PropertyTypeFixableErrorParameter id conformTzid
-          <*> parseTimesSetText dateTimeZonedFormatStr contentLineValueRaw
+  case lookupParam contentLineValueParams of
+    Nothing ->
+      (DateTimesUTC <$> parseTimesNESetText dateTimeUTCFormatStr contentLineValueRaw)
+        `altConform` (DateTimesFloating <$> parseTimesNESetText dateTimeFloatingFormatStr contentLineValueRaw)
+    Just conformTzid ->
+      DateTimesZoned
+        <$> conformMapAll PropertyTypeParseErrorParameter PropertyTypeFixableErrorParameter id conformTzid
+        <*> parseTimesNESetText dateTimeZonedFormatStr contentLineValueRaw
 
 dateTimesB :: DateTimes -> ContentLineValue
-dateTimesB = propertyTypeSetB . toSet
+dateTimesB = propertyTypeNESetB . toSet
 
-toSet :: DateTimes -> Set DateTime
+toSet :: DateTimes -> NESet DateTime
 toSet = \case
-  DateTimesEmpty -> S.empty
-  DateTimesFloating lts -> S.map DateTimeFloating lts
-  DateTimesUTC us -> S.map DateTimeUTC us
-  DateTimesZoned tzid lts -> S.map (DateTimeZoned tzid) lts
+  DateTimesFloating lts -> NES.map DateTimeFloating lts
+  DateTimesUTC us -> NES.map DateTimeUTC us
+  DateTimesZoned tzid lts -> NES.map (DateTimeZoned tzid) lts
+
+-- | Visit the time zone of date-times, which become floating when the visit
+-- gives no time zone.
+traverseDateTimesTimeZone ::
+  (Applicative f) =>
+  (TimeZoneIdentifierParam -> f (Maybe TimeZoneIdentifierParam)) ->
+  DateTimes ->
+  f DateTimes
+traverseDateTimesTimeZone visit = \case
+  DateTimesFloating lts -> pure $ DateTimesFloating lts
+  DateTimesUTC us -> pure $ DateTimesUTC us
+  DateTimesZoned tzid lts -> maybe (DateTimesFloating lts) (`DateTimesZoned` lts) <$> visit tzid

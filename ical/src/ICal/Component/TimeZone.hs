@@ -16,6 +16,7 @@ module ICal.Component.TimeZone
     Standard (..),
     Observance (..),
     makeObservance,
+    isObservanceRecurrenceDateTimes,
   )
 where
 
@@ -36,6 +37,7 @@ import ICal.Component.Class
 import ICal.Property
 import ICal.PropertyType.Class
 import ICal.PropertyType.DateTime
+import ICal.PropertyType.DateTimes (DateTimes (..))
 import ICal.PropertyType.RecurrenceRule
 
 -- |
@@ -632,7 +634,9 @@ instance Validity Observance where
     mconcat
       [ genericValidate o,
         validateImpreciseLocalTime observanceDateTimeStart,
-        validateDateTimeStartRRule (DateTimeStartDateTime (DateTimeFloating observanceDateTimeStart)) observanceRecurrenceRules
+        validateDateTimeStartRRule (DateTimeStartDateTime (DateTimeFloating observanceDateTimeStart)) observanceRecurrenceRules,
+        decorateList (S.toList observanceRecurrenceDateTimes) $ \rdate ->
+          declare "The RDATE is a date with local time" $ isObservanceRecurrenceDateTimes rdate
       ]
 
 instance NFData Observance
@@ -677,9 +681,29 @@ observanceP Component {..} = do
       CalendarParseWarningMultipleRecurrenceRules observanceRecurrenceRules
 
   observanceComment <- setOfPropertiesP componentProperties
-  observanceRecurrenceDateTimes <- setOfPropertiesP componentProperties
+  -- [section 3.6.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.5)
+  --
+  -- @
+  -- The "RDATE" property can also be used to define the onset of the
+  -- observance by giving the individual onset date and times.  "RDATE"
+  -- in this usage MUST be specified as a date with local time value,
+  -- relative to the UTC offset specified in the "TZOFFSETFROM"
+  -- property.
+  -- @
+  rdates <- setOfPropertiesP componentProperties
+  let (observanceRecurrenceDateTimes, otherRDates) = S.partition isObservanceRecurrenceDateTimes rdates
+  forM_ otherRDates $ \rdate ->
+    emitFixableError $ CalendarParseFixableErrorInvalidPropertyOmitted $ propertyContentLineB rdate
   observanceTimeZoneName <- setOfPropertiesP componentProperties
   pure Observance {..}
+
+isObservanceRecurrenceDateTimes :: RecurrenceDateTimes -> Bool
+isObservanceRecurrenceDateTimes = \case
+  RecurrenceDateTimes (DateTimesFloating _) -> True
+  RecurrenceDateTimes (DateTimesUTC _) -> False
+  RecurrenceDateTimes (DateTimesZoned _ _) -> False
+  RecurrenceDateTimesDates _ -> False
+  RecurrenceDateTimesPeriods _ -> False
 
 observanceB :: Observance -> Component
 observanceB Observance {..} =

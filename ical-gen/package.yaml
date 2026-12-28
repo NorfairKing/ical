@@ -17,6 +17,7 @@ library:
   - conformance
   - conformance-gen
   - containers
+  - nonempty-containers
   - dlist
   - genvalidity
   - genvalidity-bytestring
@@ -71,6 +72,7 @@ tests:
     - ical-gen
     - megaparsec
     - network-uri
+    - nonempty-containers
     - path
     - sydtest
     - text
