@@ -1,0 +1,20 @@
+GEM
+  remote: https://rubygems.org/
+  specs:
+    base64 (0.3.0)
+    icalendar (2.14.0)
+      base64
+      ice_cube (~> 0.16)
+      logger
+    ice_cube (0.18.0)
+    logger (1.7.0)
+
+PLATFORMS
+  ruby
+  x86_64-linux
+
+DEPENDENCIES
+  icalendar (= 2.14.0)
+
+BUNDLED WITH
+   2.6.9

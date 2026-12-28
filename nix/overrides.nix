@@ -13,6 +13,7 @@ let
   icaljs-echo = callPackage ../ical-interop-test/interop-packages/javascript/ical.js { };
   ical4j-echo = callPackage ../ical-interop-test/interop-packages/java/ical4j { };
   rust-icalendar-echo = callPackage ../ical-interop-test/interop-packages/rust/icalendar { };
+  ruby-icalendar-echo = callPackage ../ical-interop-test/interop-packages/ruby/icalendar { };
   icalPackages =
     let
       icalPkg = name:
@@ -51,6 +52,7 @@ let
             icaljs-echo
             ical4j-echo
             rust-icalendar-echo
+            ruby-icalendar-echo
           ];
         in
         overrideCabal (icalPkg "ical-interop-test") (old: {

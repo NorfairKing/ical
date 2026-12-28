@@ -25,6 +25,7 @@ library
       ICal.Interop.Libical
       ICal.Interop.Normalise
       ICal.Interop.Python
+      ICal.Interop.RubyIcalendar
       ICal.Interop.RustIcalendar
   other-modules:
       Paths_ical_interop_test
@@ -64,6 +65,7 @@ test-suite ical-interop-test
       IcalJsInteropSpec
       LibicalInteropSpec
       PythonInteropSpec
+      RubyIcalendarInteropSpec
       RustIcalendarInteropSpec
       Paths_ical_interop_test
   hs-source-dirs:
