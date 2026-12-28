@@ -11,6 +11,7 @@ let
   python-echo = callPackage ../ical-interop-test/interop-packages/python/icalendar { };
   libical-echo = callPackage ../ical-interop-test/interop-packages/c/libical { };
   icaljs-echo = callPackage ../ical-interop-test/interop-packages/javascript/ical.js { };
+  ical4j-echo = callPackage ../ical-interop-test/interop-packages/java/ical4j { };
   icalPackages =
     let
       icalPkg = name:
@@ -47,6 +48,7 @@ let
             python-echo
             libical-echo
             icaljs-echo
+            ical4j-echo
           ];
         in
         overrideCabal (icalPkg "ical-interop-test") (old: {
