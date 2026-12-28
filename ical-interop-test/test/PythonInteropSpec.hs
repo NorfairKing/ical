@@ -5,4 +5,4 @@ import ICal.Interop.Python
 import Test.Syd
 
 spec :: Spec
-spec = echoSpec pythonImplementation
+spec = interoperabilitySpec pythonImplementation

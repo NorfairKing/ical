@@ -5,4 +5,4 @@ import ICal.Interop.Biweekly
 import Test.Syd
 
 spec :: Spec
-spec = echoSpec biweeklyImplementation
+spec = interoperabilitySpec biweeklyImplementation

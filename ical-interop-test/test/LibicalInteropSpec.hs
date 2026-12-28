@@ -5,4 +5,4 @@ import ICal.Interop.Libical
 import Test.Syd
 
 spec :: Spec
-spec = echoSpec libicalImplementation
+spec = interoperabilitySpec libicalImplementation

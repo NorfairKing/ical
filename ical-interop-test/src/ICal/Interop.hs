@@ -5,7 +5,7 @@
 
 module ICal.Interop
   ( Implementation (..),
-    echoSpec,
+    interoperabilitySpec,
     exclusionExampleTest,
     withEcho,
     echoCalendar,
@@ -62,8 +62,8 @@ data Implementation = Implementation
 --
 -- Keeping one process alive for all inputs makes shrinking feasible for
 -- implementations in languages with a slow start-up.
-echoSpec :: Implementation -> Spec
-echoSpec implementation@Implementation {..} = do
+interoperabilitySpec :: Implementation -> Spec
+interoperabilitySpec implementation@Implementation {..} = do
   -- An 'aroundAll' per test lets the tests run in parallel, each with its
   -- own process.
   -- 'around' would start a process per example and turn off shrinking.

@@ -5,4 +5,4 @@ import ICal.Interop.SabreVObject
 import Test.Syd
 
 spec :: Spec
-spec = echoSpec sabreVObjectImplementation
+spec = interoperabilitySpec sabreVObjectImplementation

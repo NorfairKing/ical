@@ -5,4 +5,4 @@ import ICal.Interop.GolangIcal
 import Test.Syd
 
 spec :: Spec
-spec = echoSpec golangIcalImplementation
+spec = interoperabilitySpec golangIcalImplementation

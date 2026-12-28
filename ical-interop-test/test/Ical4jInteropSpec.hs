@@ -5,4 +5,4 @@ import ICal.Interop.Ical4j
 import Test.Syd
 
 spec :: Spec
-spec = echoSpec ical4jImplementation
+spec = interoperabilitySpec ical4jImplementation

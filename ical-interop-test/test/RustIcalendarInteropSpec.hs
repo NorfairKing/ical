@@ -5,4 +5,4 @@ import ICal.Interop.RustIcalendar
 import Test.Syd
 
 spec :: Spec
-spec = echoSpec rustIcalendarImplementation
+spec = interoperabilitySpec rustIcalendarImplementation

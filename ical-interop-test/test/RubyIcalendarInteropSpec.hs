@@ -5,4 +5,4 @@ import ICal.Interop.RubyIcalendar
 import Test.Syd
 
 spec :: Spec
-spec = echoSpec rubyIcalendarImplementation
+spec = interoperabilitySpec rubyIcalendarImplementation
