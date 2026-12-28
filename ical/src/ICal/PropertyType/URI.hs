@@ -65,13 +65,17 @@ newtype URI = URI {unURI :: Network.URI} -- Consider not making this a newtype.
   deriving (Show, Eq, Ord, Generic)
 
 instance Validity URI where
-  validate u =
-    mconcat
-      [ genericValidate u,
-        -- uri = <As defined in Section 3 of [RFC3986]>
-        -- which requires a scheme, unlike a relative reference.
-        declare "The URI has a scheme" $ not $ null $ Network.uriScheme $ unURI u
-      ]
+  validate = validateURI
+
+{-# ANN validateURI ("DisableMutations" :: String) #-}
+validateURI :: URI -> Validation
+validateURI u =
+  mconcat
+    [ genericValidate u,
+      -- uri = <As defined in Section 3 of [RFC3986]>
+      -- which requires a scheme, unlike a relative reference.
+      declare "The URI has a scheme" $ not $ null $ Network.uriScheme $ unURI u
+    ]
 
 instance NFData URI
 

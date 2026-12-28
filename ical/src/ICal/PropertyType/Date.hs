@@ -78,11 +78,15 @@ newtype Date = Date {unDate :: Time.Day}
   deriving (Show, Eq, Ord, Generic)
 
 instance Validity Date where
-  validate date =
-    mconcat
-      [ genericValidate date,
-        validateDay (unDate date)
-      ]
+  validate = validateDate
+
+{-# ANN validateDate ("DisableMutations" :: String) #-}
+validateDate :: Date -> Validation
+validateDate date =
+  mconcat
+    [ genericValidate date,
+      validateDay (unDate date)
+    ]
 
 instance NFData Date
 

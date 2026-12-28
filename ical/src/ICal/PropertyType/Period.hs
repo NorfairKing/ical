@@ -84,24 +84,28 @@ data Period
   deriving (Show, Eq, Ord, Generic)
 
 instance Validity Period where
-  validate p =
-    mconcat
-      [ genericValidate p,
-        case p of
-          PeriodStartEnd start end ->
-            mconcat
-              [ validateImpreciseUTCTime start,
-                validateImpreciseUTCTime end,
-                declare "The start is before the end" $
-                  start < end
-              ]
-          PeriodStartDuration start duration ->
-            mconcat
-              [ validateImpreciseUTCTime start,
-                declare "The duration is positive" $
-                  durationNominalDiffTime duration > 0
-              ]
-      ]
+  validate = validatePeriod
+
+{-# ANN validatePeriod ("DisableMutations" :: String) #-}
+validatePeriod :: Period -> Validation
+validatePeriod p =
+  mconcat
+    [ genericValidate p,
+      case p of
+        PeriodStartEnd start end ->
+          mconcat
+            [ validateImpreciseUTCTime start,
+              validateImpreciseUTCTime end,
+              declare "The start is before the end" $
+                start < end
+            ]
+        PeriodStartDuration start duration ->
+          mconcat
+            [ validateImpreciseUTCTime start,
+              declare "The duration is positive" $
+                durationNominalDiffTime duration > 0
+            ]
+    ]
 
 instance NFData Period
 

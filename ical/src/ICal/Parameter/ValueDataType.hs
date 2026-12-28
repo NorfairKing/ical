@@ -93,27 +93,31 @@ data ValueDataType
   deriving stock (Show, Eq, Ord, Generic)
 
 instance Validity ValueDataType where
-  validate vdt =
-    mconcat
-      [ genericValidate vdt,
-        case vdt of
-          ValueDataTypeOther pv ->
-            validateOtherToken (map parameterB knownValueDataTypes) pv
-          ValueDataTypeBinary -> valid
-          ValueDataTypeBoolean -> valid
-          ValueDataTypeCalendarAddress -> valid
-          ValueDataTypeDate -> valid
-          ValueDataTypeDateTime -> valid
-          ValueDataTypeDuration -> valid
-          ValueDataTypeFloat -> valid
-          ValueDataTypeInteger -> valid
-          ValueDataTypePeriod -> valid
-          ValueDataTypeRecur -> valid
-          ValueDataTypeText -> valid
-          ValueDataTypeTime -> valid
-          ValueDataTypeURI -> valid
-          ValueDataTypeUTCOffset -> valid
-      ]
+  validate = validateValueDataType
+
+{-# ANN validateValueDataType ("DisableMutations" :: String) #-}
+validateValueDataType :: ValueDataType -> Validation
+validateValueDataType vdt =
+  mconcat
+    [ genericValidate vdt,
+      case vdt of
+        ValueDataTypeOther pv ->
+          validateOtherToken (map parameterB knownValueDataTypes) pv
+        ValueDataTypeBinary -> valid
+        ValueDataTypeBoolean -> valid
+        ValueDataTypeCalendarAddress -> valid
+        ValueDataTypeDate -> valid
+        ValueDataTypeDateTime -> valid
+        ValueDataTypeDuration -> valid
+        ValueDataTypeFloat -> valid
+        ValueDataTypeInteger -> valid
+        ValueDataTypePeriod -> valid
+        ValueDataTypeRecur -> valid
+        ValueDataTypeText -> valid
+        ValueDataTypeTime -> valid
+        ValueDataTypeURI -> valid
+        ValueDataTypeUTCOffset -> valid
+    ]
 
 instance NFData ValueDataType
 

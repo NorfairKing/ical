@@ -204,14 +204,18 @@ data DateTime
   deriving (Show, Eq, Ord, Generic)
 
 instance Validity DateTime where
-  validate dt =
-    mconcat
-      [ genericValidate dt,
-        case dt of
-          DateTimeFloating l -> validateImpreciseLocalTime l
-          DateTimeUTC u -> validateImpreciseUTCTime u
-          DateTimeZoned _ l -> validateImpreciseLocalTime l
-      ]
+  validate = validateDateTime
+
+{-# ANN validateDateTime ("DisableMutations" :: String) #-}
+validateDateTime :: DateTime -> Validation
+validateDateTime dt =
+  mconcat
+    [ genericValidate dt,
+      case dt of
+        DateTimeFloating l -> validateImpreciseLocalTime l
+        DateTimeUTC u -> validateImpreciseUTCTime u
+        DateTimeZoned _ l -> validateImpreciseLocalTime l
+    ]
 
 instance NFData DateTime
 

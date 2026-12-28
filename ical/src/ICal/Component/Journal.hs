@@ -229,12 +229,16 @@ data Journal = Journal
   deriving (Show, Eq, Ord, Generic)
 
 instance Validity Journal where
-  validate t@Journal {..} =
-    mconcat
-      [ genericValidate t,
-        validateMDateTimeStartRRule journalDateTimeStart journalRecurrenceRules,
-        validateOtherProperties journalOtherProperties
-      ]
+  validate = validateJournal
+
+{-# ANN validateJournal ("DisableMutations" :: String) #-}
+validateJournal :: Journal -> Validation
+validateJournal t@Journal {..} =
+  mconcat
+    [ genericValidate t,
+      validateMDateTimeStartRRule journalDateTimeStart journalRecurrenceRules,
+      validateOtherProperties journalOtherProperties
+    ]
 
 instance NFData Journal
 

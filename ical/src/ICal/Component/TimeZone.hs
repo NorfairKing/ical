@@ -507,14 +507,18 @@ data TimeZone = TimeZone
   deriving (Show, Eq, Ord, Generic)
 
 instance Validity TimeZone where
-  validate tz@TimeZone {..} =
-    mconcat
-      [ genericValidate tz,
-        declare "there is at least one timezone observance" $
-          not $
-            S.null timeZoneObservances,
-        validateOtherProperties timeZoneOtherProperties
-      ]
+  validate = validateTimeZone
+
+{-# ANN validateTimeZone ("DisableMutations" :: String) #-}
+validateTimeZone :: TimeZone -> Validation
+validateTimeZone tz@TimeZone {..} =
+  mconcat
+    [ genericValidate tz,
+      declare "there is at least one timezone observance" $
+        not $
+          S.null timeZoneObservances,
+      validateOtherProperties timeZoneOtherProperties
+    ]
 
 instance NFData TimeZone
 
@@ -661,29 +665,33 @@ data Observance = Observance
   deriving (Show, Eq, Ord, Generic)
 
 instance Validity Observance where
-  validate o@Observance {..} =
-    mconcat
-      [ genericValidate o,
-        validateImpreciseLocalTime observanceDateTimeStart,
-        -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
-        --
-        -- @
-        -- In the case of the "STANDARD" and "DAYLIGHT"
-        -- sub-components the UNTIL rule part MUST always be specified as a
-        -- date with UTC time.
-        -- @
-        decorateList (S.toList observanceRecurrenceRules) $ \recurrenceRule ->
-          declare "The UNTIL is a date with UTC time" $
-            case recurrenceRuleUntilCount recurrenceRule of
-              Just (Left (UntilDateTimeUTC _)) -> True
-              Just (Left (UntilDateTimeFloating _)) -> False
-              Just (Left (UntilDate _)) -> False
-              Just (Right _) -> True
-              Nothing -> True,
-        decorateList (S.toList observanceRecurrenceDateTimes) $ \rdate ->
-          declare "The RDATE is a date with local time" $ isObservanceRecurrenceDateTimes rdate,
-        validateOtherProperties observanceOtherProperties
-      ]
+  validate = validateObservance
+
+{-# ANN validateObservance ("DisableMutations" :: String) #-}
+validateObservance :: Observance -> Validation
+validateObservance o@Observance {..} =
+  mconcat
+    [ genericValidate o,
+      validateImpreciseLocalTime observanceDateTimeStart,
+      -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+      --
+      -- @
+      -- In the case of the "STANDARD" and "DAYLIGHT"
+      -- sub-components the UNTIL rule part MUST always be specified as a
+      -- date with UTC time.
+      -- @
+      decorateList (S.toList observanceRecurrenceRules) $ \recurrenceRule ->
+        declare "The UNTIL is a date with UTC time" $
+          case recurrenceRuleUntilCount recurrenceRule of
+            Just (Left (UntilDateTimeUTC _)) -> True
+            Just (Left (UntilDateTimeFloating _)) -> False
+            Just (Left (UntilDate _)) -> False
+            Just (Right _) -> True
+            Nothing -> True,
+      decorateList (S.toList observanceRecurrenceDateTimes) $ \rdate ->
+        declare "The RDATE is a date with local time" $ isObservanceRecurrenceDateTimes rdate,
+      validateOtherProperties observanceOtherProperties
+    ]
 
 instance NFData Observance
 

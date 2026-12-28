@@ -41,17 +41,21 @@ data DateTimes
   deriving (Show, Eq, Ord, Generic)
 
 instance Validity DateTimes where
-  validate dt =
-    mconcat
-      [ genericValidate dt,
-        case dt of
-          DateTimesFloating ls ->
-            decorateList (S.toList (NES.toSet ls)) $ \l -> validateImpreciseLocalTime l
-          DateTimesUTC us ->
-            decorateList (S.toList (NES.toSet us)) $ \u -> validateImpreciseUTCTime u
-          DateTimesZoned _ ls ->
-            decorateList (S.toList (NES.toSet ls)) $ \l -> validateImpreciseLocalTime l
-      ]
+  validate = validateDateTimes
+
+{-# ANN validateDateTimes ("DisableMutations" :: String) #-}
+validateDateTimes :: DateTimes -> Validation
+validateDateTimes dt =
+  mconcat
+    [ genericValidate dt,
+      case dt of
+        DateTimesFloating ls ->
+          decorateList (S.toList (NES.toSet ls)) $ \l -> validateImpreciseLocalTime l
+        DateTimesUTC us ->
+          decorateList (S.toList (NES.toSet us)) $ \u -> validateImpreciseUTCTime u
+        DateTimesZoned _ ls ->
+          decorateList (S.toList (NES.toSet ls)) $ \l -> validateImpreciseLocalTime l
+    ]
 
 instance NFData DateTimes
 

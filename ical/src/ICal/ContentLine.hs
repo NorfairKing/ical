@@ -132,11 +132,15 @@ data ContentLineValue = ContentLineValue
   deriving stock (Show, Read, Eq, Ord, Generic)
 
 instance Validity ContentLineValue where
-  validate clv@ContentLineValue {..} =
-    mconcat
-      [ genericValidate clv,
-        decorateText contentLineValueRaw validateValueChar
-      ]
+  validate = validateContentLineValue
+
+{-# ANN validateContentLineValue ("DisableMutations" :: String) #-}
+validateContentLineValue :: ContentLineValue -> Validation
+validateContentLineValue clv@ContentLineValue {..} =
+  mconcat
+    [ genericValidate clv,
+      decorateText contentLineValueRaw validateValueChar
+    ]
 
 instance NFData ContentLineValue
 
@@ -175,12 +179,16 @@ newtype ContentLineName = ContentLineName {unContentLineName :: CI Text}
   deriving stock (Show, Read, Eq, Ord, Generic)
 
 instance Validity ContentLineName where
-  validate cln@(ContentLineName t) =
-    mconcat
-      [ genericValidate cln,
-        declare "The name is not empty" $ not $ T.null $ CI.original t,
-        decorateText (CI.original t) validateNameChar
-      ]
+  validate = validateContentLineName
+
+{-# ANN validateContentLineName ("DisableMutations" :: String) #-}
+validateContentLineName :: ContentLineName -> Validation
+validateContentLineName cln@(ContentLineName t) =
+  mconcat
+    [ genericValidate cln,
+      declare "The name is not empty" $ not $ T.null $ CI.original t,
+      decorateText (CI.original t) validateNameChar
+    ]
 
 instance NFData ContentLineName
 
@@ -195,12 +203,16 @@ newtype ParamName = ParamName {unParamName :: CI Text}
   deriving stock (Show, Read, Eq, Ord, Generic)
 
 instance Validity ParamName where
-  validate pn@(ParamName t) =
-    mconcat
-      [ genericValidate pn,
-        declare "The name is not empty" $ not $ T.null $ CI.original t,
-        decorateText (CI.original t) validateNameChar
-      ]
+  validate = validateParamName
+
+{-# ANN validateParamName ("DisableMutations" :: String) #-}
+validateParamName :: ParamName -> Validation
+validateParamName pn@(ParamName t) =
+  mconcat
+    [ genericValidate pn,
+      declare "The name is not empty" $ not $ T.null $ CI.original t,
+      decorateText (CI.original t) validateNameChar
+    ]
 
 instance NFData ParamName
 
@@ -231,15 +243,19 @@ data ParamValue
   deriving stock (Show, Read, Eq, Ord, Generic)
 
 instance Validity ParamValue where
-  validate pv =
-    mconcat
-      [ genericValidate pv,
-        case pv of
-          ParamValueUnquoted c ->
-            decorateText (escapeParamValue (CI.original c)) validateSafeChar
-          ParamValueQuoted t ->
-            decorateText (escapeParamValue t) validateQSafeChar
-      ]
+  validate = validateParamValue
+
+{-# ANN validateParamValue ("DisableMutations" :: String) #-}
+validateParamValue :: ParamValue -> Validation
+validateParamValue pv =
+  mconcat
+    [ genericValidate pv,
+      case pv of
+        ParamValueUnquoted c ->
+          decorateText (escapeParamValue (CI.original c)) validateSafeChar
+        ParamValueQuoted t ->
+          decorateText (escapeParamValue t) validateQSafeChar
+    ]
 
 instance NFData ParamValue
 

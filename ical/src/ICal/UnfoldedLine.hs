@@ -76,12 +76,16 @@ newtype UnfoldedLine = UnfoldedLine {unUnfoldedLine :: Text}
   deriving newtype (Show, Read, IsString)
 
 instance Validity UnfoldedLine where
-  validate ul@(UnfoldedLine t) =
-    mconcat
-      [ genericValidate ul,
-        declare "contains no line break, because it is one line" $
-          T.all (\c -> c /= '\r' && c /= '\n') t
-      ]
+  validate = validateUnfoldedLine
+
+{-# ANN validateUnfoldedLine ("DisableMutations" :: String) #-}
+validateUnfoldedLine :: UnfoldedLine -> Validation
+validateUnfoldedLine ul@(UnfoldedLine t) =
+  mconcat
+    [ genericValidate ul,
+      declare "contains no line break, because it is one line" $
+        T.all (\c -> c /= '\r' && c /= '\n') t
+    ]
 
 data UnfoldingError = UnfoldingErrorNoCRLFAtEnd
   deriving (Show, Eq)

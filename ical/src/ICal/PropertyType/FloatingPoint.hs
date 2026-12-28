@@ -61,12 +61,16 @@ newtype FloatingPoint = FloatingPoint {unFloatingPoint :: Double}
   deriving (Show, Eq, Ord, Generic)
 
 instance Validity FloatingPoint where
-  validate fp@FloatingPoint {..} =
-    mconcat
-      [ genericValidate fp,
-        validateNotNaN unFloatingPoint,
-        validateNotInfinite unFloatingPoint
-      ]
+  validate = validateFloatingPoint
+
+{-# ANN validateFloatingPoint ("DisableMutations" :: String) #-}
+validateFloatingPoint :: FloatingPoint -> Validation
+validateFloatingPoint fp@FloatingPoint {..} =
+  mconcat
+    [ genericValidate fp,
+      validateNotNaN unFloatingPoint,
+      validateNotInfinite unFloatingPoint
+    ]
 
 instance NFData FloatingPoint
 

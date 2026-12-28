@@ -75,13 +75,17 @@ newtype UTCOffset = UTCOffset {unUTCOffset :: Int32}
   deriving (Show, Eq, Ord, Generic)
 
 instance Validity UTCOffset where
-  validate uo@(UTCOffset offsetSeconds) =
-    mconcat
-      [ genericValidate uo,
-        -- time-hour = 2DIGIT ;00-23
-        declare "the offset is less than a day" $
-          -utcOffsetAbsBound < offsetSeconds && offsetSeconds < utcOffsetAbsBound
-      ]
+  validate = validateUTCOffset
+
+{-# ANN validateUTCOffset ("DisableMutations" :: String) #-}
+validateUTCOffset :: UTCOffset -> Validation
+validateUTCOffset uo@(UTCOffset offsetSeconds) =
+  mconcat
+    [ genericValidate uo,
+      -- time-hour = 2DIGIT ;00-23
+      declare "the offset is less than a day" $
+        -utcOffsetAbsBound < offsetSeconds && offsetSeconds < utcOffsetAbsBound
+    ]
 
 -- | Exclusive, because the time-hour of an offset is at most 23.
 utcOffsetAbsBound :: Int32

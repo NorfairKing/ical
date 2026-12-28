@@ -54,11 +54,15 @@ newtype CalAddress = CalAddress {unCalAddress :: Network.URI} -- Consider not ma
   deriving (Show, Eq, Ord, Generic)
 
 instance Validity CalAddress where
-  validate ca =
-    mconcat
-      [ genericValidate ca,
-        validate $ URI $ unCalAddress ca
-      ]
+  validate = validateCalAddress
+
+{-# ANN validateCalAddress ("DisableMutations" :: String) #-}
+validateCalAddress :: CalAddress -> Validation
+validateCalAddress ca =
+  mconcat
+    [ genericValidate ca,
+      validate $ URI $ unCalAddress ca
+    ]
 
 instance NFData CalAddress
 

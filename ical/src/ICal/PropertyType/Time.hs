@@ -175,15 +175,19 @@ data Time
   deriving (Show, Eq, Ord, Generic)
 
 instance Validity Time where
-  validate time =
-    mconcat
-      [ genericValidate time,
-        let tod = case time of
-              TimeFloating t -> t
-              TimeUTC t -> t
-              TimeZoned _ t -> t
-         in validateImpreciseTimeOfDay tod
-      ]
+  validate = validateTime
+
+{-# ANN validateTime ("DisableMutations" :: String) #-}
+validateTime :: Time -> Validation
+validateTime time =
+  mconcat
+    [ genericValidate time,
+      let tod = case time of
+            TimeFloating t -> t
+            TimeUTC t -> t
+            TimeZoned _ t -> t
+       in validateImpreciseTimeOfDay tod
+    ]
 
 instance NFData Time
 

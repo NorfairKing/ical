@@ -270,25 +270,29 @@ data Todo = Todo
   deriving (Show, Eq, Ord, Generic)
 
 instance Validity Todo where
-  validate t@Todo {..} =
-    mconcat
-      [ genericValidate t,
-        validateMDateTimeStartRRule todoDateTimeStart todoRecurrenceRules,
-        validateMDateTimeStartEndValueType todoDateTimeStart (todoDateTimeDueDuration >>= either (Just . dateTimeDueToEither) (const Nothing)),
-        -- [section 3.6.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.2)
-        --
-        -- @
-        --                ; If 'duration' appear in a 'todoprop',
-        --                ; then 'dtstart' MUST also appear in
-        --                ; the same 'todoprop'.
-        -- @
-        declare "There is a DTSTART when there is a DURATION" $
-          case todoDateTimeDueDuration of
-            Just (Right _) -> isJust todoDateTimeStart
-            Just (Left _) -> True
-            Nothing -> True,
-        validateOtherProperties todoOtherProperties
-      ]
+  validate = validateTodo
+
+{-# ANN validateTodo ("DisableMutations" :: String) #-}
+validateTodo :: Todo -> Validation
+validateTodo t@Todo {..} =
+  mconcat
+    [ genericValidate t,
+      validateMDateTimeStartRRule todoDateTimeStart todoRecurrenceRules,
+      validateMDateTimeStartEndValueType todoDateTimeStart (todoDateTimeDueDuration >>= either (Just . dateTimeDueToEither) (const Nothing)),
+      -- [section 3.6.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.2)
+      --
+      -- @
+      --                ; If 'duration' appear in a 'todoprop',
+      --                ; then 'dtstart' MUST also appear in
+      --                ; the same 'todoprop'.
+      -- @
+      declare "There is a DTSTART when there is a DURATION" $
+        case todoDateTimeDueDuration of
+          Just (Right _) -> isJust todoDateTimeStart
+          Just (Left _) -> True
+          Nothing -> True,
+      validateOtherProperties todoOtherProperties
+    ]
 
 instance NFData Todo
 

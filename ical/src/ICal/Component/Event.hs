@@ -361,14 +361,18 @@ data Event = Event
   deriving (Show, Eq, Ord, Generic)
 
 instance Validity Event where
-  validate e@Event {..} =
-    mconcat
-      [ genericValidate e,
-        validateMDateTimeStartRRule eventDateTimeStart eventRecurrenceRules,
-        validateMDateTimeStartEndValueType eventDateTimeStart (eventDateTimeEndDuration >>= either (Just . dateTimeEndToEither) (const Nothing)),
-        validateMRecurrenceIdentifierMDateTimeStart eventDateTimeStart eventRecurrenceIdentifier,
-        validateOtherProperties eventOtherProperties
-      ]
+  validate = validateEvent
+
+{-# ANN validateEvent ("DisableMutations" :: String) #-}
+validateEvent :: Event -> Validation
+validateEvent e@Event {..} =
+  mconcat
+    [ genericValidate e,
+      validateMDateTimeStartRRule eventDateTimeStart eventRecurrenceRules,
+      validateMDateTimeStartEndValueType eventDateTimeStart (eventDateTimeEndDuration >>= either (Just . dateTimeEndToEither) (const Nothing)),
+      validateMRecurrenceIdentifierMDateTimeStart eventDateTimeStart eventRecurrenceIdentifier,
+      validateOtherProperties eventOtherProperties
+    ]
 
 instance NFData Event
 

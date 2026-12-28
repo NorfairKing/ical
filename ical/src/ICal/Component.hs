@@ -261,37 +261,41 @@ data Calendar = Calendar
   deriving (Show, Eq, Generic)
 
 instance Validity Calendar where
-  validate calendar =
-    mconcat
-      [ genericValidate calendar,
-        -- [section 3.6.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.5)
-        --
-        -- @
-        -- An individual "VTIMEZONE" calendar component MUST be specified for
-        -- each unique "TZID" parameter value specified in the iCalendar
-        -- object.
-        -- @
-        decorateList (S.toList (calendarTimeZoneIdentifierParams calendar)) $ \tzid ->
-          declare "There is a VTIMEZONE for this TZID" $
-            any (timeZoneIdentifierParamRefersTo tzid . timeZoneId) (calendarTimeZones calendar),
-        -- [section 3.8.3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.3.1)
-        --
-        -- @
-        -- This property specifies the text value that uniquely
-        -- identifies the "VTIMEZONE" calendar component in the scope of an
-        -- iCalendar object.
-        -- @
-        declare "No two VTIMEZONEs have TZIDs that one TZID parameter refers to" $
-          length (calendarTimeZones calendar) == S.size (S.fromList (map (tzidParam . timeZoneId) (calendarTimeZones calendar))),
-        -- [section 3.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6)
-        --
-        -- @
-        --     component  = 1*(eventc / todoc / journalc / freebusyc /
-        --                  timezonec / iana-comp / x-comp)
-        -- @
-        declare "The calendar has at least one component" $ calendarHasComponents calendar,
-        validateOtherProperties (calendarOtherProperties calendar)
-      ]
+  validate = validateCalendar
+
+{-# ANN validateCalendar ("DisableMutations" :: String) #-}
+validateCalendar :: Calendar -> Validation
+validateCalendar calendar =
+  mconcat
+    [ genericValidate calendar,
+      -- [section 3.6.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.5)
+      --
+      -- @
+      -- An individual "VTIMEZONE" calendar component MUST be specified for
+      -- each unique "TZID" parameter value specified in the iCalendar
+      -- object.
+      -- @
+      decorateList (S.toList (calendarTimeZoneIdentifierParams calendar)) $ \tzid ->
+        declare "There is a VTIMEZONE for this TZID" $
+          any (timeZoneIdentifierParamRefersTo tzid . timeZoneId) (calendarTimeZones calendar),
+      -- [section 3.8.3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.3.1)
+      --
+      -- @
+      -- This property specifies the text value that uniquely
+      -- identifies the "VTIMEZONE" calendar component in the scope of an
+      -- iCalendar object.
+      -- @
+      declare "No two VTIMEZONEs have TZIDs that one TZID parameter refers to" $
+        length (calendarTimeZones calendar) == S.size (S.fromList (map (tzidParam . timeZoneId) (calendarTimeZones calendar))),
+      -- [section 3.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6)
+      --
+      -- @
+      --     component  = 1*(eventc / todoc / journalc / freebusyc /
+      --                  timezonec / iana-comp / x-comp)
+      -- @
+      declare "The calendar has at least one component" $ calendarHasComponents calendar,
+      validateOtherProperties (calendarOtherProperties calendar)
+    ]
 
 instance NFData Calendar
 

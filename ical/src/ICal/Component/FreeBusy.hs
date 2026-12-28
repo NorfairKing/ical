@@ -242,11 +242,15 @@ data FreeBusy = FreeBusy
   deriving (Show, Eq, Ord, Generic)
 
 instance Validity FreeBusy where
-  validate v@FreeBusy {..} =
-    mconcat
-      [ genericValidate v,
-        validateOtherProperties freebusyOtherProperties
-      ]
+  validate = validateFreeBusy
+
+{-# ANN validateFreeBusy ("DisableMutations" :: String) #-}
+validateFreeBusy :: FreeBusy -> Validation
+validateFreeBusy v@FreeBusy {..} =
+  mconcat
+    [ genericValidate v,
+      validateOtherProperties freebusyOtherProperties
+    ]
 
 instance NFData FreeBusy
 

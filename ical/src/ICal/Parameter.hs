@@ -239,20 +239,24 @@ data CalendarUserType
   deriving stock (Show, Eq, Ord, Generic)
 
 instance Validity CalendarUserType where
-  validate cut =
-    mconcat
-      [ genericValidate cut,
-        case cut of
-          CalendarUserTypeIndividual -> valid
-          CalendarUserTypeGroup -> valid
-          CalendarUserTypeResource -> valid
-          CalendarUserTypeRoom -> valid
-          CalendarUserTypeUnknown -> valid
-          CalendarUserTypeOther pv ->
-            validateOtherToken
-              (map parameterB [CalendarUserTypeIndividual, CalendarUserTypeGroup, CalendarUserTypeResource, CalendarUserTypeRoom, CalendarUserTypeUnknown])
-              pv
-      ]
+  validate = validateCalendarUserType
+
+{-# ANN validateCalendarUserType ("DisableMutations" :: String) #-}
+validateCalendarUserType :: CalendarUserType -> Validation
+validateCalendarUserType cut =
+  mconcat
+    [ genericValidate cut,
+      case cut of
+        CalendarUserTypeIndividual -> valid
+        CalendarUserTypeGroup -> valid
+        CalendarUserTypeResource -> valid
+        CalendarUserTypeRoom -> valid
+        CalendarUserTypeUnknown -> valid
+        CalendarUserTypeOther pv ->
+          validateOtherToken
+            (map parameterB [CalendarUserTypeIndividual, CalendarUserTypeGroup, CalendarUserTypeResource, CalendarUserTypeRoom, CalendarUserTypeUnknown])
+            pv
+    ]
 
 instance NFData CalendarUserType
 
@@ -547,14 +551,18 @@ newtype RegName = RegName {unRegName :: CI.CI Text}
   deriving (Show, Eq, Ord, Generic)
 
 instance Validity RegName where
-  validate regName =
-    mconcat
-      [ genericValidate regName,
-        declare "The name has from 1 to 127 characters" $
-          T.length (CI.original (unRegName regName)) >= 1 && T.length (CI.original (unRegName regName)) <= 127,
-        decorateText (CI.original (unRegName regName)) $ \c ->
-          declare "The character is a reg-name-char" $ isRegNameChar c
-      ]
+  validate = validateRegName
+
+{-# ANN validateRegName ("DisableMutations" :: String) #-}
+validateRegName :: RegName -> Validation
+validateRegName regName =
+  mconcat
+    [ genericValidate regName,
+      declare "The name has from 1 to 127 characters" $
+        T.length (CI.original (unRegName regName)) >= 1 && T.length (CI.original (unRegName regName)) <= 127,
+      decorateText (CI.original (unRegName regName)) $ \c ->
+        declare "The character is a reg-name-char" $ isRegNameChar c
+    ]
 
 instance NFData RegName
 
@@ -610,19 +618,23 @@ data FreeBusyTimeType
   deriving stock (Show, Eq, Ord, Generic)
 
 instance Validity FreeBusyTimeType where
-  validate fbt =
-    mconcat
-      [ genericValidate fbt,
-        case fbt of
-          FreeBusyTimeTypeFree -> valid
-          FreeBusyTimeTypeBusy -> valid
-          FreeBusyTimeTypeBusyUnavailable -> valid
-          FreeBusyTimeTypeBusyTentative -> valid
-          FreeBusyTimeTypeOther pv ->
-            validateOtherToken
-              (map parameterB [FreeBusyTimeTypeFree, FreeBusyTimeTypeBusy, FreeBusyTimeTypeBusyUnavailable, FreeBusyTimeTypeBusyTentative])
-              pv
-      ]
+  validate = validateFreeBusyTimeType
+
+{-# ANN validateFreeBusyTimeType ("DisableMutations" :: String) #-}
+validateFreeBusyTimeType :: FreeBusyTimeType -> Validation
+validateFreeBusyTimeType fbt =
+  mconcat
+    [ genericValidate fbt,
+      case fbt of
+        FreeBusyTimeTypeFree -> valid
+        FreeBusyTimeTypeBusy -> valid
+        FreeBusyTimeTypeBusyUnavailable -> valid
+        FreeBusyTimeTypeBusyTentative -> valid
+        FreeBusyTimeTypeOther pv ->
+          validateOtherToken
+            (map parameterB [FreeBusyTimeTypeFree, FreeBusyTimeTypeBusy, FreeBusyTimeTypeBusyUnavailable, FreeBusyTimeTypeBusyTentative])
+            pv
+    ]
 
 instance NFData FreeBusyTimeType
 
@@ -836,22 +848,26 @@ data ParticipationStatus
   deriving stock (Show, Eq, Ord, Generic)
 
 instance Validity ParticipationStatus where
-  validate ps =
-    mconcat
-      [ genericValidate ps,
-        case ps of
-          ParticipationStatusNeedsAction -> valid
-          ParticipationStatusAccepted -> valid
-          ParticipationStatusDeclined -> valid
-          ParticipationStatusTentative -> valid
-          ParticipationStatusDelegated -> valid
-          ParticipationStatusCompleted -> valid
-          ParticipationStatusInProcess -> valid
-          ParticipationStatusOther pv ->
-            validateOtherToken
-              (map parameterB [ParticipationStatusNeedsAction, ParticipationStatusAccepted, ParticipationStatusDeclined, ParticipationStatusTentative, ParticipationStatusDelegated, ParticipationStatusCompleted, ParticipationStatusInProcess])
-              pv
-      ]
+  validate = validateParticipationStatus
+
+{-# ANN validateParticipationStatus ("DisableMutations" :: String) #-}
+validateParticipationStatus :: ParticipationStatus -> Validation
+validateParticipationStatus ps =
+  mconcat
+    [ genericValidate ps,
+      case ps of
+        ParticipationStatusNeedsAction -> valid
+        ParticipationStatusAccepted -> valid
+        ParticipationStatusDeclined -> valid
+        ParticipationStatusTentative -> valid
+        ParticipationStatusDelegated -> valid
+        ParticipationStatusCompleted -> valid
+        ParticipationStatusInProcess -> valid
+        ParticipationStatusOther pv ->
+          validateOtherToken
+            (map parameterB [ParticipationStatusNeedsAction, ParticipationStatusAccepted, ParticipationStatusDeclined, ParticipationStatusTentative, ParticipationStatusDelegated, ParticipationStatusCompleted, ParticipationStatusInProcess])
+            pv
+    ]
 
 instance NFData ParticipationStatus
 
@@ -1057,18 +1073,22 @@ data RelationshipType
   deriving stock (Show, Eq, Ord, Generic)
 
 instance Validity RelationshipType where
-  validate rt =
-    mconcat
-      [ genericValidate rt,
-        case rt of
-          RelationshipTypeParent -> valid
-          RelationshipTypeChild -> valid
-          RelationshipTypeSibling -> valid
-          RelationshipTypeOther pv ->
-            validateOtherToken
-              (map parameterB [RelationshipTypeParent, RelationshipTypeChild, RelationshipTypeSibling])
-              pv
-      ]
+  validate = validateRelationshipType
+
+{-# ANN validateRelationshipType ("DisableMutations" :: String) #-}
+validateRelationshipType :: RelationshipType -> Validation
+validateRelationshipType rt =
+  mconcat
+    [ genericValidate rt,
+      case rt of
+        RelationshipTypeParent -> valid
+        RelationshipTypeChild -> valid
+        RelationshipTypeSibling -> valid
+        RelationshipTypeOther pv ->
+          validateOtherToken
+            (map parameterB [RelationshipTypeParent, RelationshipTypeChild, RelationshipTypeSibling])
+            pv
+    ]
 
 instance NFData RelationshipType
 
@@ -1145,19 +1165,23 @@ data ParticipationRole
   deriving stock (Show, Eq, Ord, Generic)
 
 instance Validity ParticipationRole where
-  validate pr =
-    mconcat
-      [ genericValidate pr,
-        case pr of
-          ParticipationRoleChair -> valid
-          ParticipationRoleRequiredParticipant -> valid
-          ParticipationRoleOptionalParticipant -> valid
-          ParticipationRoleNonParticipant -> valid
-          ParticipationRoleOther pv ->
-            validateOtherToken
-              (map parameterB [ParticipationRoleChair, ParticipationRoleRequiredParticipant, ParticipationRoleOptionalParticipant, ParticipationRoleNonParticipant])
-              pv
-      ]
+  validate = validateParticipationRole
+
+{-# ANN validateParticipationRole ("DisableMutations" :: String) #-}
+validateParticipationRole :: ParticipationRole -> Validation
+validateParticipationRole pr =
+  mconcat
+    [ genericValidate pr,
+      case pr of
+        ParticipationRoleChair -> valid
+        ParticipationRoleRequiredParticipant -> valid
+        ParticipationRoleOptionalParticipant -> valid
+        ParticipationRoleNonParticipant -> valid
+        ParticipationRoleOther pv ->
+          validateOtherToken
+            (map parameterB [ParticipationRoleChair, ParticipationRoleRequiredParticipant, ParticipationRoleOptionalParticipant, ParticipationRoleNonParticipant])
+            pv
+    ]
 
 instance NFData ParticipationRole
 
@@ -1445,19 +1469,23 @@ data Display
   deriving stock (Show, Eq, Ord, Generic)
 
 instance Validity Display where
-  validate d =
-    mconcat
-      [ genericValidate d,
-        case d of
-          DisplayBadge -> valid
-          DisplayGraphic -> valid
-          DisplayFullSize -> valid
-          DisplayThumbnail -> valid
-          DisplayOther pv ->
-            validateOtherToken
-              (map parameterB [DisplayBadge, DisplayGraphic, DisplayFullSize, DisplayThumbnail])
-              pv
-      ]
+  validate = validateDisplay
+
+{-# ANN validateDisplay ("DisableMutations" :: String) #-}
+validateDisplay :: Display -> Validation
+validateDisplay d =
+  mconcat
+    [ genericValidate d,
+      case d of
+        DisplayBadge -> valid
+        DisplayGraphic -> valid
+        DisplayFullSize -> valid
+        DisplayThumbnail -> valid
+        DisplayOther pv ->
+          validateOtherToken
+            (map parameterB [DisplayBadge, DisplayGraphic, DisplayFullSize, DisplayThumbnail])
+            pv
+    ]
 
 instance NFData Display
 
@@ -1588,22 +1616,26 @@ data Feature
   deriving stock (Show, Eq, Ord, Generic)
 
 instance Validity Feature where
-  validate f =
-    mconcat
-      [ genericValidate f,
-        case f of
-          FeatureAudio -> valid
-          FeatureChat -> valid
-          FeatureFeed -> valid
-          FeatureModerator -> valid
-          FeaturePhone -> valid
-          FeatureScreen -> valid
-          FeatureVideo -> valid
-          FeatureOther pv ->
-            validateOtherToken
-              (map parameterB [FeatureAudio, FeatureChat, FeatureFeed, FeatureModerator, FeaturePhone, FeatureScreen, FeatureVideo])
-              pv
-      ]
+  validate = validateFeature
+
+{-# ANN validateFeature ("DisableMutations" :: String) #-}
+validateFeature :: Feature -> Validation
+validateFeature f =
+  mconcat
+    [ genericValidate f,
+      case f of
+        FeatureAudio -> valid
+        FeatureChat -> valid
+        FeatureFeed -> valid
+        FeatureModerator -> valid
+        FeaturePhone -> valid
+        FeatureScreen -> valid
+        FeatureVideo -> valid
+        FeatureOther pv ->
+          validateOtherToken
+            (map parameterB [FeatureAudio, FeatureChat, FeatureFeed, FeatureModerator, FeaturePhone, FeatureScreen, FeatureVideo])
+            pv
+    ]
 
 instance NFData Feature
 

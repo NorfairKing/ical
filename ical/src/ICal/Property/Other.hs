@@ -54,19 +54,23 @@ data OtherProperty = OtherProperty
   deriving (Show, Eq, Ord, Generic)
 
 instance Validity OtherProperty where
-  validate otherProperty@OtherProperty {..} =
-    mconcat
-      [ genericValidate otherProperty,
-        declare "The parameters do not include those that the value takes" $
-          M.disjoint otherPropertyParameters (contentLineValueParams (otherPropertyValueB otherPropertyValue)),
-        declare "The parameters do not include those that the value type reads" $
-          S.disjoint (M.keysSet otherPropertyParameters) (valueTypeParameterNames (otherPropertyValueType otherPropertyValue)),
-        declare "The parameters do not include VALUE" $
-          M.notMember (parameterName (Proxy :: Proxy ValueDataType)) otherPropertyParameters,
-        decorateList (M.toList otherPropertyParameters) $ \(name, values) ->
-          declare "A parameter that RFC 5545 or RFC 7986 defines has values that its grammar allows" $
-            maybe True (\parser -> isRight (runConformStrict (parser values))) (M.lookup name knownParameterParsers)
-      ]
+  validate = validateOtherProperty
+
+{-# ANN validateOtherProperty ("DisableMutations" :: String) #-}
+validateOtherProperty :: OtherProperty -> Validation
+validateOtherProperty otherProperty@OtherProperty {..} =
+  mconcat
+    [ genericValidate otherProperty,
+      declare "The parameters do not include those that the value takes" $
+        M.disjoint otherPropertyParameters (contentLineValueParams (otherPropertyValueB otherPropertyValue)),
+      declare "The parameters do not include those that the value type reads" $
+        S.disjoint (M.keysSet otherPropertyParameters) (valueTypeParameterNames (otherPropertyValueType otherPropertyValue)),
+      declare "The parameters do not include VALUE" $
+        M.notMember (parameterName (Proxy :: Proxy ValueDataType)) otherPropertyParameters,
+      decorateList (M.toList otherPropertyParameters) $ \(name, values) ->
+        declare "A parameter that RFC 5545 or RFC 7986 defines has values that its grammar allows" $
+          maybe True (\parser -> isRight (runConformStrict (parser values))) (M.lookup name knownParameterParsers)
+    ]
 
 instance NFData OtherProperty
 
@@ -104,32 +108,36 @@ data OtherPropertyValue
   deriving (Show, Eq, Ord, Generic)
 
 instance Validity OtherPropertyValue where
-  validate value =
-    mconcat
-      [ genericValidate value,
-        case value of
-          OtherPropertyValueOther valueType raw ->
-            mconcat
-              [ declare "The value type is not one that ical knows" $
-                  either (const False) isValueDataTypeOther $
-                    runConformStrict (parameterP valueType :: Conform ParameterParseError ParameterParseFixableError Void ValueDataType),
-                decorateText raw validateValueChar
-              ]
-          OtherPropertyValueBinary _ -> valid
-          OtherPropertyValueBoolean _ -> valid
-          OtherPropertyValueCalendarAddress _ -> valid
-          OtherPropertyValueDate _ -> valid
-          OtherPropertyValueDateTime _ -> valid
-          OtherPropertyValueDuration _ -> valid
-          OtherPropertyValueFloat _ -> valid
-          OtherPropertyValueInteger _ -> valid
-          OtherPropertyValuePeriod _ -> valid
-          OtherPropertyValueRecur _ -> valid
-          OtherPropertyValueText t -> validateTextValue t
-          OtherPropertyValueTime _ -> valid
-          OtherPropertyValueURI _ -> valid
-          OtherPropertyValueUTCOffset _ -> valid
-      ]
+  validate = validateOtherPropertyValue
+
+{-# ANN validateOtherPropertyValue ("DisableMutations" :: String) #-}
+validateOtherPropertyValue :: OtherPropertyValue -> Validation
+validateOtherPropertyValue value =
+  mconcat
+    [ genericValidate value,
+      case value of
+        OtherPropertyValueOther valueType raw ->
+          mconcat
+            [ declare "The value type is not one that ical knows" $
+                either (const False) isValueDataTypeOther $
+                  runConformStrict (parameterP valueType :: Conform ParameterParseError ParameterParseFixableError Void ValueDataType),
+              decorateText raw validateValueChar
+            ]
+        OtherPropertyValueBinary _ -> valid
+        OtherPropertyValueBoolean _ -> valid
+        OtherPropertyValueCalendarAddress _ -> valid
+        OtherPropertyValueDate _ -> valid
+        OtherPropertyValueDateTime _ -> valid
+        OtherPropertyValueDuration _ -> valid
+        OtherPropertyValueFloat _ -> valid
+        OtherPropertyValueInteger _ -> valid
+        OtherPropertyValuePeriod _ -> valid
+        OtherPropertyValueRecur _ -> valid
+        OtherPropertyValueText t -> validateTextValue t
+        OtherPropertyValueTime _ -> valid
+        OtherPropertyValueURI _ -> valid
+        OtherPropertyValueUTCOffset _ -> valid
+    ]
 
 instance NFData OtherPropertyValue
 

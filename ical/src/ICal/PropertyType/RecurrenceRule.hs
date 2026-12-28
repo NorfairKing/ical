@@ -568,65 +568,69 @@ data RecurrenceRule = RecurrenceRule
   deriving stock (Show, Eq, Ord, Generic)
 
 instance Validity RecurrenceRule where
-  validate rule@RecurrenceRule {..} =
-    mconcat
-      [ genericValidate rule,
-        decorateList (S.toList recurrenceRuleByDay) $ \bd ->
-          declare "The BYDAY rule part MUST NOT be specified with a numeric value when the FREQ rule part is not set to MONTHLY or YEARLY." $
-            let care = case bd of
-                  ByDayEvery _ -> True
-                  ByDaySpecific _ _ -> False
-             in case recurrenceRuleFrequency of
-                  FrequencyMonthly -> True
-                  FrequencyYearly -> True
-                  FrequencySecondly -> care
-                  FrequencyMinutely -> care
-                  FrequencyHourly -> care
-                  FrequencyDaily -> care
-                  FrequencyWeekly -> care,
-        declare "The BYMONTHDAY rule part MUST NOT be specified when the FREQ rule part is set to WEEKLY" $
-          case recurrenceRuleFrequency of
-            FrequencyWeekly -> S.null recurrenceRuleByMonthDay
-            FrequencySecondly -> True
-            FrequencyMinutely -> True
-            FrequencyHourly -> True
-            FrequencyDaily -> True
-            FrequencyMonthly -> True
-            FrequencyYearly -> True,
-        declare "The BYYEARDAY rule part MUST NOT be specified when the FREQ rule part is set to DAILY, WEEKLY, or MONTHLY." $
-          case recurrenceRuleFrequency of
-            FrequencyDaily -> S.null recurrenceRuleByYearDay
-            FrequencyWeekly -> S.null recurrenceRuleByYearDay
-            FrequencyMonthly -> S.null recurrenceRuleByYearDay
-            FrequencySecondly -> True
-            FrequencyMinutely -> True
-            FrequencyHourly -> True
-            FrequencyYearly -> True,
-        declare "The BYWEEKNO rule part MUST NOT be used when the FREQ rule part is set to anything other than YEARLY." $
-          case recurrenceRuleFrequency of
-            FrequencyYearly -> True
-            FrequencySecondly -> null recurrenceRuleByWeekNo
-            FrequencyMinutely -> null recurrenceRuleByWeekNo
-            FrequencyHourly -> null recurrenceRuleByWeekNo
-            FrequencyDaily -> null recurrenceRuleByWeekNo
-            FrequencyWeekly -> null recurrenceRuleByWeekNo
-            FrequencyMonthly -> null recurrenceRuleByWeekNo,
-        declare "the BYSETPOST rule part MUST only be used in conjunction with another BYxxx rule part." $
-          if S.null recurrenceRuleBySetPos
-            then True
-            else
-              any
-                not
-                [ S.null recurrenceRuleBySecond,
-                  S.null recurrenceRuleByMinute,
-                  S.null recurrenceRuleByHour,
-                  S.null recurrenceRuleByDay,
-                  S.null recurrenceRuleByMonthDay,
-                  S.null recurrenceRuleByYearDay,
-                  S.null recurrenceRuleByWeekNo,
-                  S.null recurrenceRuleByMonth
-                ]
-      ]
+  validate = validateRecurrenceRule
+
+{-# ANN validateRecurrenceRule ("DisableMutations" :: String) #-}
+validateRecurrenceRule :: RecurrenceRule -> Validation
+validateRecurrenceRule rule@RecurrenceRule {..} =
+  mconcat
+    [ genericValidate rule,
+      decorateList (S.toList recurrenceRuleByDay) $ \bd ->
+        declare "The BYDAY rule part MUST NOT be specified with a numeric value when the FREQ rule part is not set to MONTHLY or YEARLY." $
+          let care = case bd of
+                ByDayEvery _ -> True
+                ByDaySpecific _ _ -> False
+           in case recurrenceRuleFrequency of
+                FrequencyMonthly -> True
+                FrequencyYearly -> True
+                FrequencySecondly -> care
+                FrequencyMinutely -> care
+                FrequencyHourly -> care
+                FrequencyDaily -> care
+                FrequencyWeekly -> care,
+      declare "The BYMONTHDAY rule part MUST NOT be specified when the FREQ rule part is set to WEEKLY" $
+        case recurrenceRuleFrequency of
+          FrequencyWeekly -> S.null recurrenceRuleByMonthDay
+          FrequencySecondly -> True
+          FrequencyMinutely -> True
+          FrequencyHourly -> True
+          FrequencyDaily -> True
+          FrequencyMonthly -> True
+          FrequencyYearly -> True,
+      declare "The BYYEARDAY rule part MUST NOT be specified when the FREQ rule part is set to DAILY, WEEKLY, or MONTHLY." $
+        case recurrenceRuleFrequency of
+          FrequencyDaily -> S.null recurrenceRuleByYearDay
+          FrequencyWeekly -> S.null recurrenceRuleByYearDay
+          FrequencyMonthly -> S.null recurrenceRuleByYearDay
+          FrequencySecondly -> True
+          FrequencyMinutely -> True
+          FrequencyHourly -> True
+          FrequencyYearly -> True,
+      declare "The BYWEEKNO rule part MUST NOT be used when the FREQ rule part is set to anything other than YEARLY." $
+        case recurrenceRuleFrequency of
+          FrequencyYearly -> True
+          FrequencySecondly -> null recurrenceRuleByWeekNo
+          FrequencyMinutely -> null recurrenceRuleByWeekNo
+          FrequencyHourly -> null recurrenceRuleByWeekNo
+          FrequencyDaily -> null recurrenceRuleByWeekNo
+          FrequencyWeekly -> null recurrenceRuleByWeekNo
+          FrequencyMonthly -> null recurrenceRuleByWeekNo,
+      declare "the BYSETPOST rule part MUST only be used in conjunction with another BYxxx rule part." $
+        if S.null recurrenceRuleBySetPos
+          then True
+          else
+            any
+              not
+              [ S.null recurrenceRuleBySecond,
+                S.null recurrenceRuleByMinute,
+                S.null recurrenceRuleByHour,
+                S.null recurrenceRuleByDay,
+                S.null recurrenceRuleByMonthDay,
+                S.null recurrenceRuleByYearDay,
+                S.null recurrenceRuleByWeekNo,
+                S.null recurrenceRuleByMonth
+              ]
+    ]
 
 instance NFData RecurrenceRule
 
@@ -883,7 +887,11 @@ newtype Interval = Interval {unInterval :: Word}
   deriving stock (Show, Eq, Ord, Generic)
 
 instance Validity Interval where
-  validate i@(Interval w) = mconcat [genericValidate i, declare "The interval is not zero" $ w /= 0]
+  validate = validateInterval
+
+{-# ANN validateInterval ("DisableMutations" :: String) #-}
+validateInterval :: Interval -> Validation
+validateInterval i@(Interval w) = mconcat [genericValidate i, declare "The interval is not zero" $ w /= 0]
 
 instance NFData Interval
 
@@ -974,14 +982,18 @@ data Until
   deriving (Show, Eq, Ord, Generic)
 
 instance Validity Until where
-  validate u =
-    mconcat
-      [ genericValidate u,
-        case u of
-          UntilDate _ -> valid
-          UntilDateTimeFloating lt -> validateImpreciseLocalTime lt
-          UntilDateTimeUTC ut -> validateImpreciseUTCTime ut
-      ]
+  validate = validateUntil
+
+{-# ANN validateUntil ("DisableMutations" :: String) #-}
+validateUntil :: Until -> Validation
+validateUntil u =
+  mconcat
+    [ genericValidate u,
+      case u of
+        UntilDate _ -> valid
+        UntilDateTimeFloating lt -> validateImpreciseLocalTime lt
+        UntilDateTimeUTC ut -> validateImpreciseUTCTime ut
+    ]
 
 instance NFData Until
 
@@ -1039,12 +1051,16 @@ newtype BySecond = BySecond {unBySecond :: Word}
   deriving (Show, Eq, Ord, Generic)
 
 instance Validity BySecond where
-  validate s@(BySecond w) =
-    mconcat
-      [ genericValidate s,
-        declare "Valid values are 0 to 60." $
-          w >= 0 && w <= 60
-      ]
+  validate = validateBySecond
+
+{-# ANN validateBySecond ("DisableMutations" :: String) #-}
+validateBySecond :: BySecond -> Validation
+validateBySecond s@(BySecond w) =
+  mconcat
+    [ genericValidate s,
+      declare "Valid values are 0 to 60." $
+        w >= 0 && w <= 60
+    ]
 
 instance NFData BySecond
 
@@ -1069,12 +1085,16 @@ newtype ByMinute = ByMinute {unByMinute :: Word}
   deriving (Show, Eq, Ord, Generic)
 
 instance Validity ByMinute where
-  validate s@(ByMinute w) =
-    mconcat
-      [ genericValidate s,
-        declare "Valid values are 0 to 59." $
-          w >= 0 && w <= 59
-      ]
+  validate = validateByMinute
+
+{-# ANN validateByMinute ("DisableMutations" :: String) #-}
+validateByMinute :: ByMinute -> Validation
+validateByMinute s@(ByMinute w) =
+  mconcat
+    [ genericValidate s,
+      declare "Valid values are 0 to 59." $
+        w >= 0 && w <= 59
+    ]
 
 instance NFData ByMinute
 
@@ -1099,12 +1119,16 @@ newtype ByHour = ByHour {unByHour :: Word}
   deriving (Show, Eq, Ord, Generic)
 
 instance Validity ByHour where
-  validate s@(ByHour w) =
-    mconcat
-      [ genericValidate s,
-        declare "Valid values are 0 to 23." $
-          w >= 0 && w <= 23
-      ]
+  validate = validateByHour
+
+{-# ANN validateByHour ("DisableMutations" :: String) #-}
+validateByHour :: ByHour -> Validation
+validateByHour s@(ByHour w) =
+  mconcat
+    [ genericValidate s,
+      declare "Valid values are 0 to 23." $
+        w >= 0 && w <= 23
+    ]
 
 instance NFData ByHour
 
@@ -1144,27 +1168,31 @@ data ByDay
   deriving stock (Show, Eq, Ord, Generic)
 
 instance Validity ByDay where
-  validate bd =
-    mconcat
-      [ genericValidate bd,
-        case bd of
-          ByDayEvery _ -> valid
-          -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
-          --
-          -- @
-          --     ordwk       = 1*2DIGIT       ;1 to 53
-          -- @
-          --
-          -- Not the tighter bound that a MONTHLY rule would allow, because the
-          -- ordinal means an offset within the year for a YEARLY rule and this
-          -- type does not know the frequency.  'Validity RecurrenceRule' is
-          -- where a restriction that depends on the frequency belongs.
-          ByDaySpecific i _ ->
-            mconcat
-              [ declare "The specific weekday number is not zero" $ i /= 0,
-                declare "The specific weekday number is between -53 and 53" $ i >= -53 && i <= 53
-              ]
-      ]
+  validate = validateByDay
+
+{-# ANN validateByDay ("DisableMutations" :: String) #-}
+validateByDay :: ByDay -> Validation
+validateByDay bd =
+  mconcat
+    [ genericValidate bd,
+      case bd of
+        ByDayEvery _ -> valid
+        -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+        --
+        -- @
+        --     ordwk       = 1*2DIGIT       ;1 to 53
+        -- @
+        --
+        -- Not the tighter bound that a MONTHLY rule would allow, because the
+        -- ordinal means an offset within the year for a YEARLY rule and this
+        -- type does not know the frequency.  'Validity RecurrenceRule' is
+        -- where a restriction that depends on the frequency belongs.
+        ByDaySpecific i _ ->
+          mconcat
+            [ declare "The specific weekday number is not zero" $ i /= 0,
+              declare "The specific weekday number is between -53 and 53" $ i >= -53 && i <= 53
+            ]
+    ]
 
 instance NFData ByDay
 
@@ -1245,12 +1273,16 @@ newtype ByMonthDay = ByMonthDay {unByMonthDay :: Int}
   deriving (Show, Eq, Ord, Generic)
 
 instance Validity ByMonthDay where
-  validate md@(ByMonthDay i) =
-    mconcat
-      [ genericValidate md,
-        declare "Valid values are 1 to 31 or -31 to -1." $
-          i /= 0 && i >= -31 && i <= 31
-      ]
+  validate = validateByMonthDay
+
+{-# ANN validateByMonthDay ("DisableMutations" :: String) #-}
+validateByMonthDay :: ByMonthDay -> Validation
+validateByMonthDay md@(ByMonthDay i) =
+  mconcat
+    [ genericValidate md,
+      declare "Valid values are 1 to 31 or -31 to -1." $
+        i /= 0 && i >= -31 && i <= 31
+    ]
 
 instance NFData ByMonthDay
 
@@ -1277,12 +1309,16 @@ newtype ByYearDay = ByYearDay {unByYearDay :: Int}
   deriving (Show, Eq, Ord, Generic)
 
 instance Validity ByYearDay where
-  validate md@(ByYearDay i) =
-    mconcat
-      [ genericValidate md,
-        declare "Valid values are 1 to 366 or -366 to -1." $
-          i /= 0 && i >= -366 && i <= 366
-      ]
+  validate = validateByYearDay
+
+{-# ANN validateByYearDay ("DisableMutations" :: String) #-}
+validateByYearDay :: ByYearDay -> Validation
+validateByYearDay md@(ByYearDay i) =
+  mconcat
+    [ genericValidate md,
+      declare "Valid values are 1 to 366 or -366 to -1." $
+        i /= 0 && i >= -366 && i <= 366
+    ]
 
 instance NFData ByYearDay
 
@@ -1318,12 +1354,16 @@ newtype ByWeekNo = ByWeekNo {unByWeekNo :: Int}
   deriving (Show, Eq, Ord, Generic)
 
 instance Validity ByWeekNo where
-  validate bwn@(ByWeekNo i) =
-    mconcat
-      [ genericValidate bwn,
-        declare "Valid values are 1 to 53 or -53 to -1." $
-          i /= 0 && i >= -53 && i <= 53
-      ]
+  validate = validateByWeekNo
+
+{-# ANN validateByWeekNo ("DisableMutations" :: String) #-}
+validateByWeekNo :: ByWeekNo -> Validation
+validateByWeekNo bwn@(ByWeekNo i) =
+  mconcat
+    [ genericValidate bwn,
+      declare "Valid values are 1 to 53 or -53 to -1." $
+        i /= 0 && i >= -53 && i <= 53
+    ]
 
 instance NFData ByWeekNo
 
@@ -1388,12 +1428,16 @@ newtype BySetPos = BySetPos {unBySetPos :: Int}
   deriving (Show, Eq, Ord, Generic)
 
 instance Validity BySetPos where
-  validate sp@(BySetPos w) =
-    mconcat
-      [ genericValidate sp,
-        declare "Valid values are 1 to 366 or -366 to -1." $
-          w /= 0 && w >= -366 && w <= 366
-      ]
+  validate = validateBySetPos
+
+{-# ANN validateBySetPos ("DisableMutations" :: String) #-}
+validateBySetPos :: BySetPos -> Validation
+validateBySetPos sp@(BySetPos w) =
+  mconcat
+    [ genericValidate sp,
+      declare "Valid values are 1 to 366 or -366 to -1." $
+        w /= 0 && w >= -366 && w <= 366
+    ]
 
 instance NFData BySetPos
 
@@ -1459,7 +1503,11 @@ data Month
   deriving (Show, Eq, Ord, Enum, Bounded, Generic)
 
 instance Validity Month where
-  validate = trivialValidation
+  validate = validateMonth
+
+{-# ANN validateMonth ("DisableMutations" :: String) #-}
+validateMonth :: Month -> Validation
+validateMonth = trivialValidation
 
 instance NFData Month
 

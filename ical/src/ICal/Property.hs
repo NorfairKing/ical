@@ -395,13 +395,17 @@ newtype Method = Method {unMethod :: Text}
   deriving (Show, Eq, Ord, Generic)
 
 instance Validity Method where
-  validate x =
-    mconcat
-      [ genericValidate x,
-        -- metvalue = iana-token
-        declare "The method is not empty" $ not $ T.null $ unMethod x,
-        decorateText (unMethod x) validateNameChar
-      ]
+  validate = validateMethod
+
+{-# ANN validateMethod ("DisableMutations" :: String) #-}
+validateMethod :: Method -> Validation
+validateMethod x =
+  mconcat
+    [ genericValidate x,
+      -- metvalue = iana-token
+      declare "The method is not empty" $ not $ T.null $ unMethod x,
+      decorateText (unMethod x) validateNameChar
+    ]
 
 instance NFData Method
 
@@ -424,11 +428,15 @@ newtype CalendarTimeZoneIdentifier = CalendarTimeZoneIdentifier {unCalendarTimeZ
   deriving (Show, Eq, Ord, Generic)
 
 instance Validity CalendarTimeZoneIdentifier where
-  validate x =
-    mconcat
-      [ genericValidate x,
-        validateTextValue (unCalendarTimeZoneIdentifier x)
-      ]
+  validate = validateCalendarTimeZoneIdentifier
+
+{-# ANN validateCalendarTimeZoneIdentifier ("DisableMutations" :: String) #-}
+validateCalendarTimeZoneIdentifier :: CalendarTimeZoneIdentifier -> Validation
+validateCalendarTimeZoneIdentifier x =
+  mconcat
+    [ genericValidate x,
+      validateTextValue (unCalendarTimeZoneIdentifier x)
+    ]
 
 instance NFData CalendarTimeZoneIdentifier
 
@@ -491,11 +499,15 @@ newtype ProductIdentifier = ProductIdentifier {unProductIdentifier :: Text}
   deriving (Show, Eq, Ord, Generic)
 
 instance Validity ProductIdentifier where
-  validate x =
-    mconcat
-      [ genericValidate x,
-        validateTextValue (unProductIdentifier x)
-      ]
+  validate = validateProductIdentifier
+
+{-# ANN validateProductIdentifier ("DisableMutations" :: String) #-}
+validateProductIdentifier :: ProductIdentifier -> Validation
+validateProductIdentifier x =
+  mconcat
+    [ genericValidate x,
+      validateTextValue (unProductIdentifier x)
+    ]
 
 instance NFData ProductIdentifier
 
@@ -606,14 +618,18 @@ newtype VersionIdentifier = VersionIdentifier {unVersionIdentifier :: Text}
   deriving (Show, Eq, Ord, Generic)
 
 instance Validity VersionIdentifier where
-  validate identifier@(VersionIdentifier t) =
-    mconcat
-      [ genericValidate identifier,
-        declare "The identifier is not empty" $ not $ T.null t,
-        decorateText t $ \c ->
-          declare "The character is a VALUE-CHAR other than a semicolon" $
-            c == ' ' || c == '\t' || (c >= '!' && c /= '\DEL' && c /= ';')
-      ]
+  validate = validateVersionIdentifier
+
+{-# ANN validateVersionIdentifier ("DisableMutations" :: String) #-}
+validateVersionIdentifier :: VersionIdentifier -> Validation
+validateVersionIdentifier identifier@(VersionIdentifier t) =
+  mconcat
+    [ genericValidate identifier,
+      declare "The identifier is not empty" $ not $ T.null t,
+      decorateText t $ \c ->
+        declare "The character is a VALUE-CHAR other than a semicolon" $
+          c == ' ' || c == '\t' || (c >= '!' && c /= '\DEL' && c /= ';')
+    ]
 
 instance NFData VersionIdentifier
 
@@ -831,11 +847,15 @@ data Categories = Categories
   deriving (Show, Eq, Ord, Generic)
 
 instance Validity Categories where
-  validate cs@Categories {..} =
-    mconcat
-      [ genericValidate cs,
-        decorateList (NE.toList categories) validateTextValue
-      ]
+  validate = validateCategories
+
+{-# ANN validateCategories ("DisableMutations" :: String) #-}
+validateCategories :: Categories -> Validation
+validateCategories cs@Categories {..} =
+  mconcat
+    [ genericValidate cs,
+      decorateList (NE.toList categories) validateTextValue
+    ]
 
 instance NFData Categories
 
@@ -913,15 +933,19 @@ data Classification
   deriving (Show, Eq, Ord, Generic)
 
 instance Validity Classification where
-  validate x =
-    mconcat
-      [ genericValidate x,
-        case x of
-          ClassificationOther other -> validateTextValue other
-          ClassificationPublic -> valid
-          ClassificationPrivate -> valid
-          ClassificationConfidential -> valid
-      ]
+  validate = validateClassification
+
+{-# ANN validateClassification ("DisableMutations" :: String) #-}
+validateClassification :: Classification -> Validation
+validateClassification x =
+  mconcat
+    [ genericValidate x,
+      case x of
+        ClassificationOther other -> validateTextValue other
+        ClassificationPublic -> valid
+        ClassificationPrivate -> valid
+        ClassificationConfidential -> valid
+    ]
 
 instance NFData Classification
 
@@ -1010,11 +1034,15 @@ data Comment = Comment
   deriving (Show, Eq, Ord, Generic)
 
 instance Validity Comment where
-  validate x =
-    mconcat
-      [ genericValidate x,
-        validateTextValue (commentContents x)
-      ]
+  validate = validateComment
+
+{-# ANN validateComment ("DisableMutations" :: String) #-}
+validateComment :: Comment -> Validation
+validateComment x =
+  mconcat
+    [ genericValidate x,
+      validateTextValue (commentContents x)
+    ]
 
 instance NFData Comment
 
@@ -1124,11 +1152,15 @@ data Description = Description
   deriving (Show, Eq, Ord, Generic)
 
 instance Validity Description where
-  validate x =
-    mconcat
-      [ genericValidate x,
-        validateTextValue (descriptionContents x)
-      ]
+  validate = validateDescription
+
+{-# ANN validateDescription ("DisableMutations" :: String) #-}
+validateDescription :: Description -> Validation
+validateDescription x =
+  mconcat
+    [ genericValidate x,
+      validateTextValue (descriptionContents x)
+    ]
 
 instance NFData Description
 
@@ -1242,13 +1274,17 @@ data GeographicPosition = GeographicPosition
   deriving (Show, Eq, Ord, Generic)
 
 instance Validity GeographicPosition where
-  validate gp@GeographicPosition {..} =
-    mconcat
-      [ genericValidate gp,
-        declare "The latitude is between -90 and 90" $ -90 <= geographicPositionLat && geographicPositionLat <= 90,
-        validateNotNaN geographicPositionLon,
-        validateNotInfinite geographicPositionLon
-      ]
+  validate = validateGeographicPosition
+
+{-# ANN validateGeographicPosition ("DisableMutations" :: String) #-}
+validateGeographicPosition :: GeographicPosition -> Validation
+validateGeographicPosition gp@GeographicPosition {..} =
+  mconcat
+    [ genericValidate gp,
+      declare "The latitude is between -90 and 90" $ -90 <= geographicPositionLat && geographicPositionLat <= 90,
+      validateNotNaN geographicPositionLon,
+      validateNotInfinite geographicPositionLon
+    ]
 
 instance NFData GeographicPosition
 
@@ -1339,11 +1375,15 @@ data Location = Location
   deriving (Show, Eq, Ord, Generic)
 
 instance Validity Location where
-  validate x =
-    mconcat
-      [ genericValidate x,
-        validateTextValue (locationContents x)
-      ]
+  validate = validateLocation
+
+{-# ANN validateLocation ("DisableMutations" :: String) #-}
+validateLocation :: Location -> Validation
+validateLocation x =
+  mconcat
+    [ genericValidate x,
+      validateTextValue (locationContents x)
+    ]
 
 instance NFData Location
 
@@ -1416,11 +1456,15 @@ newtype PercentComplete = PercentComplete {unPercentComplete :: Word8}
   deriving (Show, Eq, Ord, Generic)
 
 instance Validity PercentComplete where
-  validate pc@(PercentComplete i) =
-    mconcat
-      [ genericValidate pc,
-        declare "the percentage is between 0 and 100" $ 0 <= i && i <= 100
-      ]
+  validate = validatePercentComplete
+
+{-# ANN validatePercentComplete ("DisableMutations" :: String) #-}
+validatePercentComplete :: PercentComplete -> Validation
+validatePercentComplete pc@(PercentComplete i) =
+  mconcat
+    [ genericValidate pc,
+      declare "the percentage is between 0 and 100" $ 0 <= i && i <= 100
+    ]
 
 instance NFData PercentComplete
 
@@ -1505,11 +1549,15 @@ newtype Priority = Priority {unPriority :: Word8}
   deriving (Show, Eq, Ord, Generic)
 
 instance Validity Priority where
-  validate p@(Priority i) =
-    mconcat
-      [ genericValidate p,
-        declare "the priority is between 0 and 9" $ i <= 9
-      ]
+  validate = validatePriority
+
+{-# ANN validatePriority ("DisableMutations" :: String) #-}
+validatePriority :: Priority -> Validation
+validatePriority p@(Priority i) =
+  mconcat
+    [ genericValidate p,
+      declare "the priority is between 0 and 9" $ i <= 9
+    ]
 
 instance NFData Priority
 
@@ -1599,11 +1647,15 @@ data Resources = Resources
   deriving (Show, Eq, Ord, Generic)
 
 instance Validity Resources where
-  validate cs@Resources {..} =
-    mconcat
-      [ genericValidate cs,
-        decorateList (NE.toList resources) validateTextValue
-      ]
+  validate = validateResources
+
+{-# ANN validateResources ("DisableMutations" :: String) #-}
+validateResources :: Resources -> Validation
+validateResources cs@Resources {..} =
+  mconcat
+    [ genericValidate cs,
+      decorateList (NE.toList resources) validateTextValue
+    ]
 
 instance NFData Resources
 
@@ -1803,11 +1855,15 @@ data Summary = Summary
   deriving (Show, Eq, Ord, Generic)
 
 instance Validity Summary where
-  validate x =
-    mconcat
-      [ genericValidate x,
-        validateTextValue (summaryContents x)
-      ]
+  validate = validateSummary
+
+{-# ANN validateSummary ("DisableMutations" :: String) #-}
+validateSummary :: Summary -> Validation
+validateSummary x =
+  mconcat
+    [ genericValidate x,
+      validateTextValue (summaryContents x)
+    ]
 
 instance NFData Summary
 
@@ -1874,11 +1930,15 @@ newtype DateTimeCompleted = DateTimeCompleted {unDateTimeCompleted :: Time.UTCTi
   deriving (Show, Eq, Ord, Generic)
 
 instance Validity DateTimeCompleted where
-  validate x =
-    mconcat
-      [ genericValidate x,
-        validateImpreciseUTCTime (unDateTimeCompleted x)
-      ]
+  validate = validateDateTimeCompleted
+
+{-# ANN validateDateTimeCompleted ("DisableMutations" :: String) #-}
+validateDateTimeCompleted :: DateTimeCompleted -> Validation
+validateDateTimeCompleted x =
+  mconcat
+    [ genericValidate x,
+      validateImpreciseUTCTime (unDateTimeCompleted x)
+    ]
 
 instance NFData DateTimeCompleted
 
@@ -2495,11 +2555,15 @@ newtype TimeZoneIdentifier = TimeZoneIdentifier {unTimeZoneIdentifier :: Text}
   deriving (Show, Eq, Ord, Generic)
 
 instance Validity TimeZoneIdentifier where
-  validate x =
-    mconcat
-      [ genericValidate x,
-        validateTextValue (unTimeZoneIdentifier x)
-      ]
+  validate = validateTimeZoneIdentifier
+
+{-# ANN validateTimeZoneIdentifier ("DisableMutations" :: String) #-}
+validateTimeZoneIdentifier :: TimeZoneIdentifier -> Validation
+validateTimeZoneIdentifier x =
+  mconcat
+    [ genericValidate x,
+      validateTextValue (unTimeZoneIdentifier x)
+    ]
 
 instance NFData TimeZoneIdentifier
 
@@ -2580,11 +2644,15 @@ data TimeZoneName = TimeZoneName
   deriving (Show, Eq, Ord, Generic)
 
 instance Validity TimeZoneName where
-  validate x =
-    mconcat
-      [ genericValidate x,
-        validateTextValue (timeZoneNameContents x)
-      ]
+  validate = validateTimeZoneName
+
+{-# ANN validateTimeZoneName ("DisableMutations" :: String) #-}
+validateTimeZoneName :: TimeZoneName -> Validation
+validateTimeZoneName x =
+  mconcat
+    [ genericValidate x,
+      validateTextValue (timeZoneNameContents x)
+    ]
 
 instance NFData TimeZoneName
 
@@ -3068,11 +3136,15 @@ data Contact = Contact
   deriving (Show, Eq, Ord, Generic)
 
 instance Validity Contact where
-  validate x =
-    mconcat
-      [ genericValidate x,
-        validateTextValue (contactInfo x)
-      ]
+  validate = validateContact
+
+{-# ANN validateContact ("DisableMutations" :: String) #-}
+validateContact :: Contact -> Validation
+validateContact x =
+  mconcat
+    [ genericValidate x,
+      validateTextValue (contactInfo x)
+    ]
 
 instance NFData Contact
 
@@ -3468,11 +3540,15 @@ data RelatedTo = RelatedTo
   deriving (Show, Eq, Ord, Generic)
 
 instance Validity RelatedTo where
-  validate x =
-    mconcat
-      [ genericValidate x,
-        validateTextValue (relatedToRelative x)
-      ]
+  validate = validateRelatedTo
+
+{-# ANN validateRelatedTo ("DisableMutations" :: String) #-}
+validateRelatedTo :: RelatedTo -> Validation
+validateRelatedTo x =
+  mconcat
+    [ genericValidate x,
+      validateTextValue (relatedToRelative x)
+    ]
 
 instance NFData RelatedTo
 
@@ -3669,11 +3745,15 @@ newtype UID = UID {unUID :: Text}
   deriving (Show, Eq, Ord, Generic)
 
 instance Validity UID where
-  validate x =
-    mconcat
-      [ genericValidate x,
-        validateTextValue (unUID x)
-      ]
+  validate = validateUID
+
+{-# ANN validateUID ("DisableMutations" :: String) #-}
+validateUID :: UID -> Validation
+validateUID x =
+  mconcat
+    [ genericValidate x,
+      validateTextValue (unUID x)
+    ]
 
 instance NFData UID
 
@@ -4184,15 +4264,19 @@ data Action
   deriving (Show, Eq, Ord, Generic)
 
 instance Validity Action where
-  validate x =
-    mconcat
-      [ genericValidate x,
-        case x of
-          ActionOther other -> validateTextValue other
-          ActionAudio -> valid
-          ActionDisplay -> valid
-          ActionEmail -> valid
-      ]
+  validate = validateAction
+
+{-# ANN validateAction ("DisableMutations" :: String) #-}
+validateAction :: Action -> Validation
+validateAction x =
+  mconcat
+    [ genericValidate x,
+      case x of
+        ActionOther other -> validateTextValue other
+        ActionAudio -> valid
+        ActionDisplay -> valid
+        ActionEmail -> valid
+    ]
 
 instance NFData Action
 
@@ -4464,11 +4548,15 @@ newtype Created = Created {unCreated :: Time.UTCTime}
   deriving (Show, Eq, Ord, Generic)
 
 instance Validity Created where
-  validate c@Created {..} =
-    mconcat
-      [ genericValidate c,
-        validateImpreciseUTCTime unCreated
-      ]
+  validate = validateCreated
+
+{-# ANN validateCreated ("DisableMutations" :: String) #-}
+validateCreated :: Created -> Validation
+validateCreated c@Created {..} =
+  mconcat
+    [ genericValidate c,
+      validateImpreciseUTCTime unCreated
+    ]
 
 instance NFData Created
 
@@ -4534,11 +4622,15 @@ newtype DateTimeStamp = DateTimeStamp {unDateTimeStamp :: Time.UTCTime}
   deriving (Show, Eq, Ord, Generic)
 
 instance Validity DateTimeStamp where
-  validate x =
-    mconcat
-      [ genericValidate x,
-        validateImpreciseUTCTime (unDateTimeStamp x)
-      ]
+  validate = validateDateTimeStamp
+
+{-# ANN validateDateTimeStamp ("DisableMutations" :: String) #-}
+validateDateTimeStamp :: DateTimeStamp -> Validation
+validateDateTimeStamp x =
+  mconcat
+    [ genericValidate x,
+      validateImpreciseUTCTime (unDateTimeStamp x)
+    ]
 
 instance NFData DateTimeStamp
 
@@ -4602,11 +4694,15 @@ newtype LastModified = LastModified {unLastModified :: Time.UTCTime}
   deriving (Show, Eq, Ord, Generic)
 
 instance Validity LastModified where
-  validate c@LastModified {..} =
-    mconcat
-      [ genericValidate c,
-        validateImpreciseUTCTime unLastModified
-      ]
+  validate = validateLastModified
+
+{-# ANN validateLastModified ("DisableMutations" :: String) #-}
+validateLastModified :: LastModified -> Validation
+validateLastModified c@LastModified {..} =
+  mconcat
+    [ genericValidate c,
+      validateImpreciseUTCTime unLastModified
+    ]
 
 instance NFData LastModified
 
@@ -4829,12 +4925,16 @@ data RequestStatus = RequestStatus
   deriving (Show, Eq, Ord, Generic)
 
 instance Validity RequestStatus where
-  validate x@RequestStatus {..} =
-    mconcat
-      [ genericValidate x,
-        validateTextValue requestStatusDescription,
-        maybe valid validateTextValue requestStatusExceptionData
-      ]
+  validate = validateRequestStatus
+
+{-# ANN validateRequestStatus ("DisableMutations" :: String) #-}
+validateRequestStatus :: RequestStatus -> Validation
+validateRequestStatus x@RequestStatus {..} =
+  mconcat
+    [ genericValidate x,
+      validateTextValue requestStatusDescription,
+      maybe valid validateTextValue requestStatusExceptionData
+    ]
 
 instance NFData RequestStatus
 
@@ -4882,12 +4982,16 @@ newtype RequestStatusLevel = RequestStatusLevel {unRequestStatusLevel :: Text}
   deriving (Show, Eq, Ord, Generic)
 
 instance Validity RequestStatusLevel where
-  validate level@(RequestStatusLevel digits) =
-    mconcat
-      [ genericValidate level,
-        declare "The level has a digit" $ not $ T.null digits,
-        decorateText digits $ \c -> declare "The character is a digit" $ Char.isDigit c
-      ]
+  validate = validateRequestStatusLevel
+
+{-# ANN validateRequestStatusLevel ("DisableMutations" :: String) #-}
+validateRequestStatusLevel :: RequestStatusLevel -> Validation
+validateRequestStatusLevel level@(RequestStatusLevel digits) =
+  mconcat
+    [ genericValidate level,
+      declare "The level has a digit" $ not $ T.null digits,
+      decorateText digits $ \c -> declare "The character is a digit" $ Char.isDigit c
+    ]
 
 instance NFData RequestStatusLevel
 
@@ -5153,11 +5257,15 @@ data Name = Name
   deriving (Show, Eq, Ord, Generic)
 
 instance Validity Name where
-  validate x =
-    mconcat
-      [ genericValidate x,
-        validateTextValue (nameContents x)
-      ]
+  validate = validateName
+
+{-# ANN validateName ("DisableMutations" :: String) #-}
+validateName :: Name -> Validation
+validateName x =
+  mconcat
+    [ genericValidate x,
+      validateTextValue (nameContents x)
+    ]
 
 instance NFData Name
 
@@ -5232,11 +5340,15 @@ newtype RefreshInterval = RefreshInterval {unRefreshInterval :: Duration}
   deriving (Show, Eq, Ord, Generic)
 
 instance Validity RefreshInterval where
-  validate ri@(RefreshInterval d) =
-    mconcat
-      [ genericValidate ri,
-        declare "the duration is positive" $ durationNominalDiffTime d > 0
-      ]
+  validate = validateRefreshInterval
+
+{-# ANN validateRefreshInterval ("DisableMutations" :: String) #-}
+validateRefreshInterval :: RefreshInterval -> Validation
+validateRefreshInterval ri@(RefreshInterval d) =
+  mconcat
+    [ genericValidate ri,
+      declare "the duration is positive" $ durationNominalDiffTime d > 0
+    ]
 
 instance NFData RefreshInterval
 
@@ -5336,11 +5448,15 @@ newtype Color = Color {unColor :: Text}
   deriving (Show, Eq, Ord, Generic)
 
 instance Validity Color where
-  validate c@(Color t) =
-    mconcat
-      [ genericValidate c,
-        declare "the color is a lower case CSS3 color name" $ S.member t cssColorNames
-      ]
+  validate = validateColor
+
+{-# ANN validateColor ("DisableMutations" :: String) #-}
+validateColor :: Color -> Validation
+validateColor c@(Color t) =
+  mconcat
+    [ genericValidate c,
+      declare "the color is a lower case CSS3 color name" $ S.member t cssColorNames
+    ]
 
 instance NFData Color
 

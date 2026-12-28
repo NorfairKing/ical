@@ -302,104 +302,108 @@ data Alarm = Alarm
   deriving (Show, Eq, Ord, Generic)
 
 instance Validity Alarm where
-  validate alarm@Alarm {..} =
-    mconcat
-      [ genericValidate alarm,
-        case alarmAction of
-          -- [section 3.6.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.6)
-          --
-          -- @
-          --     audioprop  = *(
-          --                ;
-          --                ; 'action' and 'trigger' are both REQUIRED,
-          --                ; but MUST NOT occur more than once.
-          --                ;
-          --                action / trigger /
-          --                ;
-          --                ; 'duration' and 'repeat' are both OPTIONAL,
-          --                ; and MUST NOT occur more than once each;
-          --                ; but if one occurs, so MUST the other.
-          --                ;
-          --                duration / repeat /
-          --                ;
-          --                ; The following is OPTIONAL,
-          --                ; but MUST NOT occur more than once.
-          --                ;
-          --                attach /
-          --                ;
-          --                ; The following is OPTIONAL,
-          --                ; and MAY occur more than once.
-          --                ;
-          --                x-prop / iana-prop
-          --                ;
-          --                )
-          -- @
-          ActionAudio -> mempty
-          -- [section 3.6.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.6)
-          --
-          -- @
-          --     dispprop   = *(
-          --                ;
-          --                ; The following are REQUIRED,
-          --                ; but MUST NOT occur more than once.
-          --                ;
-          --                action / description / trigger /
-          --                ;
-          --                ; 'duration' and 'repeat' are both OPTIONAL,
-          --                ; and MUST NOT occur more than once each;
-          --                ; but if one occurs, so MUST the other.
-          --                ;
-          --                duration / repeat /
-          --                ;
-          --                ; The following is OPTIONAL,
-          --                ; and MAY occur more than once.
-          --                ;
-          --                x-prop / iana-prop
-          --                ;
-          --                )
-          -- @
-          ActionDisplay ->
-            mconcat
-              [ declare "Has a description" $ isJust alarmDescription
-              ]
-          -- [section 3.6.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.6)
-          --
-          -- @
-          --     emailprop  = *(
-          --                ;
-          --                ; The following are all REQUIRED,
-          --                ; but MUST NOT occur more than once.
-          --                ;
-          --                action / description / trigger / summary /
-          --
-          --                ;
-          --                ; The following is REQUIRED,
-          --                ; and MAY occur more than once.
-          --                ;
-          --                attendee /
-          --                ;
-          --                ; 'duration' and 'repeat' are both OPTIONAL,
-          --                ; and MUST NOT occur more than once each;
-          --                ; but if one occurs, so MUST the other.
-          --                ;
-          --                duration / repeat /
-          --                ;
-          --                ; The following are OPTIONAL,
-          --                ; and MAY occur more than once.
-          --                ;
-          --                attach / x-prop / iana-prop
-          --                ;
-          --                )
-          -- @
-          ActionEmail ->
-            mconcat
-              [ declare "Has a description" $ isJust alarmDescription,
-                declare "Has a summary" $ isJust alarmSummary,
-                declare "Has attendees" $ not $ S.null alarmAttendees
-              ]
-          ActionOther _ -> mempty,
-        validateOtherProperties alarmOtherProperties
-      ]
+  validate = validateAlarm
+
+{-# ANN validateAlarm ("DisableMutations" :: String) #-}
+validateAlarm :: Alarm -> Validation
+validateAlarm alarm@Alarm {..} =
+  mconcat
+    [ genericValidate alarm,
+      case alarmAction of
+        -- [section 3.6.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.6)
+        --
+        -- @
+        --     audioprop  = *(
+        --                ;
+        --                ; 'action' and 'trigger' are both REQUIRED,
+        --                ; but MUST NOT occur more than once.
+        --                ;
+        --                action / trigger /
+        --                ;
+        --                ; 'duration' and 'repeat' are both OPTIONAL,
+        --                ; and MUST NOT occur more than once each;
+        --                ; but if one occurs, so MUST the other.
+        --                ;
+        --                duration / repeat /
+        --                ;
+        --                ; The following is OPTIONAL,
+        --                ; but MUST NOT occur more than once.
+        --                ;
+        --                attach /
+        --                ;
+        --                ; The following is OPTIONAL,
+        --                ; and MAY occur more than once.
+        --                ;
+        --                x-prop / iana-prop
+        --                ;
+        --                )
+        -- @
+        ActionAudio -> mempty
+        -- [section 3.6.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.6)
+        --
+        -- @
+        --     dispprop   = *(
+        --                ;
+        --                ; The following are REQUIRED,
+        --                ; but MUST NOT occur more than once.
+        --                ;
+        --                action / description / trigger /
+        --                ;
+        --                ; 'duration' and 'repeat' are both OPTIONAL,
+        --                ; and MUST NOT occur more than once each;
+        --                ; but if one occurs, so MUST the other.
+        --                ;
+        --                duration / repeat /
+        --                ;
+        --                ; The following is OPTIONAL,
+        --                ; and MAY occur more than once.
+        --                ;
+        --                x-prop / iana-prop
+        --                ;
+        --                )
+        -- @
+        ActionDisplay ->
+          mconcat
+            [ declare "Has a description" $ isJust alarmDescription
+            ]
+        -- [section 3.6.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.6)
+        --
+        -- @
+        --     emailprop  = *(
+        --                ;
+        --                ; The following are all REQUIRED,
+        --                ; but MUST NOT occur more than once.
+        --                ;
+        --                action / description / trigger / summary /
+        --
+        --                ;
+        --                ; The following is REQUIRED,
+        --                ; and MAY occur more than once.
+        --                ;
+        --                attendee /
+        --                ;
+        --                ; 'duration' and 'repeat' are both OPTIONAL,
+        --                ; and MUST NOT occur more than once each;
+        --                ; but if one occurs, so MUST the other.
+        --                ;
+        --                duration / repeat /
+        --                ;
+        --                ; The following are OPTIONAL,
+        --                ; and MAY occur more than once.
+        --                ;
+        --                attach / x-prop / iana-prop
+        --                ;
+        --                )
+        -- @
+        ActionEmail ->
+          mconcat
+            [ declare "Has a description" $ isJust alarmDescription,
+              declare "Has a summary" $ isJust alarmSummary,
+              declare "Has attendees" $ not $ S.null alarmAttendees
+            ]
+        ActionOther _ -> mempty,
+      validateOtherProperties alarmOtherProperties
+    ]
 
 instance NFData Alarm
 
