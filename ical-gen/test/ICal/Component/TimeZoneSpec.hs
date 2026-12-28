@@ -1,15 +1,16 @@
+{-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE QuasiQuotes #-}
 {-# LANGUAGE TypeApplications #-}
 
 module ICal.Component.TimeZoneSpec (spec) where
 
+import Conformance.TestUtils
 import qualified Data.Set as S
 import qualified Data.Set.NonEmpty as NES
+import qualified Data.Text as T
 import Data.Time (LocalTime (..), TimeOfDay (..), UTCTime (..), fromGregorian)
-import ICal.Component
+import ICal
 import ICal.Component.Gen
-import ICal.Property
-import ICal.PropertyType
 import Path
 import Test.Syd
 import Test.Syd.Validity
@@ -37,6 +38,50 @@ spec = do
   describe "Standard" $ do
     genValidSpec @Standard
     componentSpec @Standard
+    -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+    --
+    -- @
+    -- In the case of the "STANDARD" and "DAYLIGHT"
+    -- sub-components the UNTIL rule part MUST always be specified as a
+    -- date with UTC time.
+    -- @
+    it "refuses a floating UNTIL, when parsing strictly" $ do
+      let rendered =
+            T.concat
+              [ "BEGIN:STANDARD\r\n",
+                "DTSTART:19701025T030000\r\n",
+                "RRULE:FREQ=YEARLY;UNTIL=19961027T030000;BYDAY=-1SU;BYMONTH=10\r\n",
+                "TZOFFSETFROM:+0200\r\n",
+                "TZOFFSETTO:+0100\r\n",
+                "END:STANDARD\r\n"
+              ]
+      case runConformStrict (parseComponentFromText @Standard rendered) of
+        Left _ -> pure ()
+        Right standard -> expectationFailure $ show standard
+    it "converts a floating UNTIL to UTC by TZOFFSETFROM, when parsing leniently" $ do
+      expected <-
+        shouldConformStrict $
+          parseComponentFromText @Standard $
+            T.concat
+              [ "BEGIN:STANDARD\r\n",
+                "DTSTART:19701025T030000\r\n",
+                "RRULE:FREQ=YEARLY;UNTIL=19961027T010000Z;BYDAY=-1SU;BYMONTH=10\r\n",
+                "TZOFFSETFROM:+0200\r\n",
+                "TZOFFSETTO:+0100\r\n",
+                "END:STANDARD\r\n"
+              ]
+      standard <-
+        shouldConformLenient $
+          parseComponentFromText @Standard $
+            T.concat
+              [ "BEGIN:STANDARD\r\n",
+                "DTSTART:19701025T030000\r\n",
+                "RRULE:FREQ=YEARLY;UNTIL=19961027T030000;BYDAY=-1SU;BYMONTH=10\r\n",
+                "TZOFFSETFROM:+0200\r\n",
+                "TZOFFSETTO:+0100\r\n",
+                "END:STANDARD\r\n"
+              ]
+      standard `shouldBe` expected
 
   describe "Daylight" $ do
     genValidSpec @Daylight

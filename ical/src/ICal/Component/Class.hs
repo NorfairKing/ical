@@ -411,6 +411,9 @@ instance Exception TimeZoneParseError where
 data CalendarParseFixableError
   = CalendarParseFixableErrorProperty !PropertyFixableError
   | CalendarParseFixableErrorMissingProductIdentifier !ProductIdentifier
+  | -- | The UNTIL of an observance in local time, converted to UTC by its
+    -- TZOFFSETFROM
+    CalendarParseFixableErrorObservanceUntilNotUTC !TimeZoneOffsetFrom !Until !Until
   | CalendarParseFixableErrorUntilTypeGuess
       !DateTimeStart
       -- Old 'UNTIL'
@@ -453,6 +456,13 @@ instance Exception CalendarParseFixableError where
   displayException = \case
     CalendarParseFixableErrorProperty fe -> displayException fe
     CalendarParseFixableErrorMissingProductIdentifier prodid -> unwords ["Missing PRODID, added", show @ProductIdentifier prodid]
+    CalendarParseFixableErrorObservanceUntilNotUTC offsetFrom until1 until2 ->
+      unlines
+        [ "The UNTIL of a STANDARD or DAYLIGHT rule must be in UTC, so it was converted using TZOFFSETFROM:",
+          show @TimeZoneOffsetFrom offsetFrom,
+          show @Until until1,
+          show @Until until2
+        ]
     CalendarParseFixableErrorUntilTypeGuess dateTimeStart until1 until2 -> unwords ["UntilTypeGuess", show @DateTimeStart dateTimeStart, show @Until until1, show @Until until2]
     CalendarParseFixableErrorMoreThanOneRequiredPropertyValue name v1 v2 vRest ->
       unlines $ unwords ["Multiple values of required property, guessing the first:", show @ContentLineName name] : map (show @ContentLineValue) (v1 : v2 : vRest)
@@ -760,7 +770,7 @@ validateDateTimeStartRRule dateTimeStart recurrenceRules =
                   (DateTimeFloating _, UntilDateTimeFloating _) -> True
                   (DateTimeUTC _, UntilDateTimeFloating _) -> False
                   (DateTimeZoned _ _, UntilDateTimeFloating _) -> False
-                  (DateTimeFloating _, UntilDateTimeUTC _) -> True
+                  (DateTimeFloating _, UntilDateTimeUTC _) -> False
                   (DateTimeUTC _, UntilDateTimeUTC _) -> True
                   (DateTimeZoned _ _, UntilDateTimeUTC _) -> True
       _ -> mempty
@@ -804,6 +814,12 @@ fixUntil mDateTimeStart rrule =
     Just dateTimeStart ->
       case recurrenceRuleUntilCount rrule of
         Just (Left u) -> case (dateTimeStart, u) of
+          -- A floating time has no zone to convert to, so this reads the UTC
+          -- clock time as the floating time it most likely meant.
+          (DateTimeStartDateTime (DateTimeFloating _), UntilDateTimeUTC ut) -> do
+            let newUntil = UntilDateTimeFloating (Time.utcToLocalTime Time.utc ut)
+            emitFixableError $ CalendarParseFixableErrorUntilTypeGuess dateTimeStart u newUntil
+            pure $ rrule {recurrenceRuleUntilCount = Just $ Left newUntil}
           (DateTimeStartDateTime dt, UntilDate (Date ud)) -> do
             let newUntil = case dt of
                   -- This guess is somewhat sensible.

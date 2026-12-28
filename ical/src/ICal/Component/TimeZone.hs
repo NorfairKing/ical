@@ -46,9 +46,11 @@ import ICal.Parameter (TimeZoneIdentifierParam)
 import ICal.Property
 import ICal.Property.Other (OtherProperty)
 import ICal.PropertyType.Class
+import ICal.PropertyType.Date (Date (..))
 import ICal.PropertyType.DateTime
 import ICal.PropertyType.DateTimes (DateTimes (..))
 import ICal.PropertyType.RecurrenceRule
+import ICal.PropertyType.UTCOffset (utcOffsetNominalDiffTime)
 
 -- |
 --
@@ -663,7 +665,21 @@ instance Validity Observance where
     mconcat
       [ genericValidate o,
         validateImpreciseLocalTime observanceDateTimeStart,
-        validateDateTimeStartRRule (DateTimeStartDateTime (DateTimeFloating observanceDateTimeStart)) observanceRecurrenceRules,
+        -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+        --
+        -- @
+        -- In the case of the "STANDARD" and "DAYLIGHT"
+        -- sub-components the UNTIL rule part MUST always be specified as a
+        -- date with UTC time.
+        -- @
+        decorateList (S.toList observanceRecurrenceRules) $ \recurrenceRule ->
+          declare "The UNTIL is a date with UTC time" $
+            case recurrenceRuleUntilCount recurrenceRule of
+              Just (Left (UntilDateTimeUTC _)) -> True
+              Just (Left (UntilDateTimeFloating _)) -> False
+              Just (Left (UntilDate _)) -> False
+              Just (Right _) -> True
+              Nothing -> True,
         decorateList (S.toList observanceRecurrenceDateTimes) $ \rdate ->
           declare "The RDATE is a date with local time" $ isObservanceRecurrenceDateTimes rdate,
         validateOtherProperties observanceOtherProperties
@@ -722,7 +738,7 @@ observanceP Component {..} = do
   observanceTimeZoneOffsetFrom <- requiredPropertyP componentProperties
   observanceRecurrenceRules <-
     S.fromList
-      <$> (listOfPropertiesP componentProperties >>= traverse (fixUntil (Just dtstart)))
+      <$> (listOfPropertiesP componentProperties >>= traverse (fixObservanceUntil observanceDateTimeStart observanceTimeZoneOffsetFrom))
   when (S.size observanceRecurrenceRules > 1) $
     emitWarning $
       CalendarParseWarningMultipleRecurrenceRules observanceRecurrenceRules
@@ -805,3 +821,27 @@ traverseObservanceTimeZones visit observance =
   let Observance _ _ _ _ _ _ _ _ = undefined
    in (\others -> observance {observanceOtherProperties = others})
         <$> traverseOtherPropertiesTimeZones visit (observanceOtherProperties observance)
+
+-- | Put the UNTIL of an observance's rule in UTC.
+--
+-- An UNTIL in local time is relative to TZOFFSETFROM, like the onsets it
+-- bounds, so converting it is exact.
+-- An UNTIL date gets the local time of DTSTART, which is a guess.
+fixObservanceUntil :: Time.LocalTime -> TimeZoneOffsetFrom -> RecurrenceRule -> CP RecurrenceRule
+fixObservanceUntil start offsetFrom rrule =
+  case recurrenceRuleUntilCount rrule of
+    Just (Left u) -> do
+      let offsetSeconds = utcOffsetNominalDiffTime (unTimeZoneOffsetFrom offsetFrom)
+      let toUTC :: Time.LocalTime -> Time.UTCTime
+          toUTC = Time.localTimeToUTC Time.utc . Time.addLocalTime (negate offsetSeconds)
+      let mNewUntil = case u of
+            UntilDateTimeUTC _ -> Nothing
+            UntilDateTimeFloating lt -> Just $ UntilDateTimeUTC $ toUTC lt
+            UntilDate date -> Just $ UntilDateTimeUTC $ toUTC $ Time.LocalTime (unDate date) (Time.localTimeOfDay start)
+      case mNewUntil of
+        Nothing -> pure rrule
+        Just newUntil -> do
+          emitFixableError $ CalendarParseFixableErrorObservanceUntilNotUTC offsetFrom u newUntil
+          pure $ rrule {recurrenceRuleUntilCount = Just $ Left newUntil}
+    Just (Right _) -> pure rrule
+    Nothing -> pure rrule

@@ -2,6 +2,12 @@
 
 ## ical 0.4.0.0
 
+* The UNTIL of a recurrence rule follows RFC 5545 section 3.3.10 more closely.
+  With a floating DTSTART, a UTC UNTIL is no longer valid, and lenient parsing
+  reads its UTC clock time as floating, which is a guess.
+  In a STANDARD or DAYLIGHT observance, the UNTIL must be in UTC, and lenient
+  parsing converts a local UNTIL by TZOFFSETFROM, reporting
+  `CalendarParseFixableErrorObservanceUntilNotUTC`.
 * Dates and date-times are valid only in years that four digits can write,
   0 to 9999, as the `date-fullyear = 4DIGIT` grammar requires, and years before
   1000 render with leading zeros. `validateDay` checks the year.
@@ -244,6 +250,9 @@
 
 ## ical-recurrence 0.4.0.0
 
+* The last onset of a STANDARD or DAYLIGHT observance at a UTC UNTIL is no
+  longer dropped in a time zone ahead of UTC: the UNTIL is compared with the
+  onsets in their local time, relative to TZOFFSETFROM.
 * Every constructor is named after its type, as in ical 0.4.0.0. For example,
   `StartEndMismatch` is now `RecurrenceErrorStartEndMismatch`.
 

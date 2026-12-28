@@ -89,3 +89,7 @@ spec = do
                 notesWarnings = []
               }
           )
+
+  describe "utcOffsetNominalDiffTime" $
+    it "keeps the seconds of an offset" $
+      utcOffsetNominalDiffTime (UTCOffset (-3601)) `shouldBe` (-3601)

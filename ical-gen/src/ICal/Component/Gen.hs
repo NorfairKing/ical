@@ -143,9 +143,10 @@ fixUntilCount dateTimeStart rrule =
               UntilDateTimeFloating _ -> updateUntil . UntilDate <$> genValid
               UntilDateTimeUTC _ -> updateUntil . UntilDate <$> genValid
             DateTimeStartDateTime dt -> case (dt, u) of
-              (DateTimeFloating _, UntilDate _) -> do
-                u' <- oneof [UntilDateTimeFloating <$> genImpreciseLocalTime, UntilDateTimeUTC <$> genImpreciseUTCTime]
-                pure $ updateUntil u'
+              (DateTimeFloating _, UntilDate _) ->
+                updateUntil . UntilDateTimeFloating <$> genImpreciseLocalTime
+              (DateTimeFloating _, UntilDateTimeUTC _) ->
+                updateUntil . UntilDateTimeFloating <$> genImpreciseLocalTime
               (DateTimeUTC _, UntilDate _) -> do
                 ut <- genImpreciseUTCTime
                 pure $ updateUntil $ UntilDateTimeUTC ut
@@ -160,6 +161,19 @@ fixUntilCount dateTimeStart rrule =
                 pure $ updateUntil $ UntilDateTimeUTC ut
               _ -> pure rrule
     _ -> pure rrule
+
+fixObservanceUntilCount :: RecurrenceRule -> Gen RecurrenceRule
+fixObservanceUntilCount rrule =
+  let withUTCUntil :: Gen RecurrenceRule
+      withUTCUntil = do
+        ut <- genImpreciseUTCTime
+        pure $ rrule {recurrenceRuleUntilCount = Just $ Left $ UntilDateTimeUTC ut}
+   in case recurrenceRuleUntilCount rrule of
+        Just (Left (UntilDateTimeUTC _)) -> pure rrule
+        Just (Left (UntilDateTimeFloating _)) -> withUTCUntil
+        Just (Left (UntilDate _)) -> withUTCUntil
+        Just (Right _) -> pure rrule
+        Nothing -> pure rrule
 
 instance GenValid Event where
   genValid = do
@@ -340,7 +354,7 @@ instance GenValid Observance where
     observanceDateTimeStart <- genImpreciseLocalTime
     observanceTimeZoneOffsetTo <- genValid
     observanceTimeZoneOffsetFrom <- genValid
-    observanceRecurrenceRules <- genSetOf $ genValid >>= fixUntilCount (DateTimeStartDateTime (DateTimeFloating observanceDateTimeStart))
+    observanceRecurrenceRules <- genSetOf $ genValid >>= fixObservanceUntilCount
 
     observanceComment <- genValid
     observanceRecurrenceDateTimes <- genSetOf (RecurrenceDateTimes . DateTimesFloating . NES.fromList <$> genNonEmptyOf genImpreciseLocalTime)

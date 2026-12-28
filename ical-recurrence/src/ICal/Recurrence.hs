@@ -1280,7 +1280,7 @@ observanceOccurrences limit Observance {..} = do
         Recurrence
           { recurrenceExceptionDateTimes = S.empty,
             recurrenceRecurrenceDateTimes = observanceRecurrenceDateTimes,
-            recurrenceRecurrenceRules = observanceRecurrenceRules
+            recurrenceRecurrenceRules = S.map (localiseObservanceUntil observanceTimeZoneOffsetFrom) observanceRecurrenceRules
           }
   -- An observance is not a component and has no UID, so there is nothing for
   -- its instances to carry.
@@ -1305,3 +1305,20 @@ observanceOccurrences limit Observance {..} = do
             DateTimeFloating lt -> Just lt
 
   pure $ S.fromList $ mapMaybe go $ S.toList occurrences
+
+-- | Put the UTC UNTIL of an observance's rule in the local time of its onsets.
+--
+-- The onsets of an observance are in local time relative to TZOFFSETFROM, and
+-- 'ICal.Recurrence.RecurrenceRule.lessThanUntil' would otherwise compare them
+-- with a UTC bound as if they were in UTC.
+localiseObservanceUntil :: TimeZoneOffsetFrom -> RecurrenceRule -> RecurrenceRule
+localiseObservanceUntil offsetFrom recurrenceRule =
+  case recurrenceRuleUntilCount recurrenceRule of
+    Just (Left (UntilDateTimeUTC ut)) ->
+      let offsetSeconds = utcOffsetNominalDiffTime (unTimeZoneOffsetFrom offsetFrom)
+          localTime = Time.addLocalTime offsetSeconds (Time.utcToLocalTime Time.utc ut)
+       in recurrenceRule {recurrenceRuleUntilCount = Just (Left (UntilDateTimeFloating localTime))}
+    Just (Left (UntilDateTimeFloating _)) -> recurrenceRule
+    Just (Left (UntilDate _)) -> recurrenceRule
+    Just (Right _) -> recurrenceRule
+    Nothing -> recurrenceRule

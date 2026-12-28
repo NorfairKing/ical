@@ -5,7 +5,9 @@ module ICal.Recurrence.TimeZoneSpec (spec) where
 
 import Conformance.TestUtils
 import Control.Monad
+import qualified Data.Text as T
 import qualified Data.Time as Time
+import ICal (parseComponentFromText)
 import ICal.Component
 import ICal.Component.Gen ()
 import ICal.Parameter (TimeZoneIdentifierParam)
@@ -58,6 +60,40 @@ spec = do
                 actual `shouldBe` lt
 
   describe "resolveDateTime" $ do
+    -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+    --
+    -- @
+    -- If the value
+    -- specified by UNTIL is synchronized with the specified recurrence,
+    -- this DATE or DATE-TIME becomes the last instance of the
+    -- recurrence.
+    -- @
+    it "keeps the onset at a UTC UNTIL of an observance in a zone ahead of UTC" $ do
+      tz <-
+        shouldConformStrict $
+          parseComponentFromText $
+            T.concat
+              [ "BEGIN:VTIMEZONE\r\n",
+                "TZID:Europe/Example\r\n",
+                "BEGIN:STANDARD\r\n",
+                "DTSTART:19701025T030000\r\n",
+                "RRULE:FREQ=YEARLY;UNTIL=19961027T010000Z;BYDAY=-1SU;BYMONTH=10\r\n",
+                "TZOFFSETFROM:+0200\r\n",
+                "TZOFFSETTO:+0100\r\n",
+                "END:STANDARD\r\n",
+                "BEGIN:DAYLIGHT\r\n",
+                "DTSTART:19700329T020000\r\n",
+                "RRULE:FREQ=YEARLY;BYDAY=-1SU;BYMONTH=3\r\n",
+                "TZOFFSETFROM:+0100\r\n",
+                "TZOFFSETTO:+0200\r\n",
+                "END:DAYLIGHT\r\n",
+                "END:VTIMEZONE\r\n"
+              ]
+      resolved <-
+        shouldConform $
+          resolveLocalTime tz (Time.LocalTime (Time.fromGregorian 1996 11 15) (Time.TimeOfDay 12 0 0))
+      resolved `shouldBe` Time.UTCTime (Time.fromGregorian 1996 11 15) (11 * 60 * 60)
+
     it "Works for any single-standard-observance timezone just like the time library would" $
       forAllValid $ \tzid ->
         forAllValid $ \start ->

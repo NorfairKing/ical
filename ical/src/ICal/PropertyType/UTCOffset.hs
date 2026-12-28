@@ -10,6 +10,7 @@ module ICal.PropertyType.UTCOffset
 
     -- * Computation
     utcOffsetTimeZone,
+    utcOffsetNominalDiffTime,
 
     -- * Helpers
     utcOffsetAbsBound,
@@ -151,3 +152,10 @@ renderUTCOffset =
 
 utcOffsetTimeZone :: UTCOffset -> Time.TimeZone
 utcOffsetTimeZone (UTCOffset w) = Time.minutesToTimeZone $ fromIntegral w `quot` 60
+
+-- | The offset from UTC, with its seconds.
+utcOffsetNominalDiffTime :: UTCOffset -> Time.NominalDiffTime
+utcOffsetNominalDiffTime =
+  let integerToNominalDiffTime :: Integer -> Time.NominalDiffTime
+      integerToNominalDiffTime = fromInteger
+   in integerToNominalDiffTime . toInteger . unUTCOffset
