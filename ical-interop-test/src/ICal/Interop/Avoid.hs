@@ -1,0 +1,387 @@
+{-# LANGUAGE LambdaCase #-}
+{-# LANGUAGE TypeApplications #-}
+
+-- | Changes to generated calendars that avoid bugs which more than one
+-- implementation has.
+module ICal.Interop.Avoid
+  ( int32Max,
+    withoutLeapSeconds,
+    withoutYearZero,
+    withoutGregorianCutover,
+    withDays,
+    withoutHoursAndSecondsOnly,
+    withoutWholeDaysOfHours,
+    withoutByParts,
+    withPlainTimeZoneIdentifiers,
+    withExactTimeZoneIdentifierParams,
+    withoutSurroundingWhitespace,
+    withOneCalendarAddressPerParameter,
+    withOneDisplayAndFeature,
+    mapReferencedTimeZones,
+    withoutUnicodeLineBreaks,
+    roundToMicro,
+    withoutBackslashes,
+    withOneValuePerOtherParameter,
+    withoutBackslashesBeforeSeparators,
+    xNamedOtherProperties,
+    xNamed,
+    withoutOtherPropertiesOfType,
+    mapOtherPropertyText,
+    mapOtherPropertyUnknownValue,
+    withFloatsBetween,
+    withGeographicPositionsBetween,
+    withDurationNumbersAtMost,
+    withPeriodsEndingBeforeYear10000,
+  )
+where
+
+import qualified Data.CaseInsensitive as CI
+import qualified Data.Char as Char
+import Data.Either (fromRight)
+import Data.List (find)
+import Data.List.NonEmpty (NonEmpty (..))
+import qualified Data.List.NonEmpty as NE
+import Data.Map.Strict (Map)
+import qualified Data.Map.Strict as M
+import Data.Text (Text)
+import qualified Data.Text as T
+import qualified Data.Time as Time
+import Data.Typeable (Typeable)
+import ICal
+import ICal.Interop.Everywhere
+import ICal.Interop.Normalise (normaliseDuration)
+import Numeric (showFFloat)
+
+-- | The largest value of a signed 32-bit integer, for implementations that
+-- bound unbounded numbers by it.
+int32Max :: Word
+int32Max = 2 ^ (31 :: Int) - 1
+
+-- | Replaces the leap second, which RFC 5545 allows, by the second before it.
+withoutLeapSeconds :: Calendar -> Calendar
+withoutLeapSeconds =
+  everywhere (\tod -> tod {Time.todSec = min 59 (Time.todSec tod)})
+    . everywhere (\lt -> lt {Time.localTimeOfDay = (Time.localTimeOfDay lt) {Time.todSec = min 59 (Time.todSec (Time.localTimeOfDay lt))}})
+    . everywhere (\u -> u {Time.utctDayTime = min 86399 (Time.utctDayTime u)})
+    . everywhere (\(BySecond s) -> BySecond (min 59 s))
+
+-- | Moves every day in the year 0, which RFC 5545 allows because it only asks
+-- for four digits, to the first day of the year 1, for implementations whose
+-- calendar starts there.
+withoutYearZero :: (Typeable a, Everywhere a) => a -> a
+withoutYearZero = withDays (max (Time.fromGregorian 1 1 1))
+
+-- | Moves the days that the switch from the Julian to the Gregorian calendar
+-- skipped to the first day after it, for implementations that use the Julian
+-- calendar before that switch.
+-- RFC 5545 section 3.3.4 says that a DATE is a date in the Gregorian calendar.
+withoutGregorianCutover :: (Typeable a, Everywhere a) => a -> a
+withoutGregorianCutover =
+  withDays $ \day ->
+    if day >= Time.fromGregorian 1582 10 5 && day < Time.fromGregorian 1582 10 15
+      then Time.fromGregorian 1582 10 15
+      else day
+
+-- | Changes every day, on its own or in a date-time.
+--
+-- A change that maps two days to the same day can leave a period without an
+-- end after its start, which is not valid, so such a period gets a duration
+-- of a second instead.
+withDays :: (Typeable a, Everywhere a) => (Time.Day -> Time.Day) -> a -> a
+withDays changeDay =
+  everywhere withEndAfterStart
+    . everywhere changeDay
+    . everywhere (\lt -> lt {Time.localDay = changeDay (Time.localDay lt)})
+    . everywhere (\u -> u {Time.utctDay = changeDay (Time.utctDay u)})
+
+withEndAfterStart :: Period -> Period
+withEndAfterStart = \case
+  PeriodStartEnd start end ->
+    if start < end
+      then PeriodStartEnd start end
+      else
+        PeriodStartDuration start $
+          DurationTime
+            DurTime
+              { durTimeSign = SignPositive,
+                durTimeHour = 0,
+                durTimeMinute = 0,
+                durTimeSecond = 1
+              }
+  PeriodStartDuration start duration -> PeriodStartDuration start duration
+
+-- | Adds a minute to a duration of hours and seconds without minutes, which
+-- some implementations render as @PT1H1S@, which the grammar does not allow.
+withoutHoursAndSecondsOnly :: Duration -> Duration
+withoutHoursAndSecondsOnly = \case
+  DurationDate d ->
+    DurationDate $
+      if durDateHour d /= 0 && durDateMinute d == 0 && durDateSecond d /= 0
+        then d {durDateMinute = 1}
+        else d
+  DurationTime t ->
+    DurationTime $
+      if durTimeHour t /= 0 && durTimeMinute t == 0 && durTimeSecond t /= 0
+        then t {durTimeMinute = 1}
+        else t
+  DurationWeek w -> DurationWeek w
+
+-- | Drops whole days of hours from a duration, for implementations that
+-- trade 24 exact hours for a nominal day, which is not always as long.
+-- A duration of only whole days of hours becomes an hour instead of zero,
+-- because the duration of a period must be positive.
+withoutWholeDaysOfHours :: Duration -> Duration
+withoutWholeDaysOfHours duration = case normaliseDuration duration of
+  DurationDate durDate -> DurationDate durDate {durDateHour = durDateHour durDate `rem` 24}
+  DurationTime durTime ->
+    let withoutDays = durTime {durTimeHour = durTimeHour durTime `rem` 24}
+     in DurationTime $
+          if durationNominalDiffTime (DurationTime withoutDays) == 0 && durTimeHour durTime /= 0
+            then withoutDays {durTimeHour = 1}
+            else withoutDays
+  DurationWeek durWeek -> DurationWeek durWeek
+
+-- | Keeps only the frequency, interval, and end of a recurrence rule.
+withoutByParts :: RecurrenceRule -> RecurrenceRule
+withoutByParts rule =
+  (makeRecurrenceRule (recurrenceRuleFrequency rule))
+    { recurrenceRuleInterval = recurrenceRuleInterval rule,
+      recurrenceRuleUntilCount = recurrenceRuleUntilCount rule
+    }
+
+-- | Replaces the time zone identifiers that an implementation cannot keep,
+-- in VTIMEZONEs and TZID parameters alike, by plain ones, so that they keep
+-- referring to each other.
+-- It has to come before the other changes to text, if those would change an
+-- identifier that it keeps.
+withPlainTimeZoneIdentifiers :: (Text -> Bool) -> Calendar -> Calendar
+withPlainTimeZoneIdentifiers keep =
+  everywhere (\(TimeZoneIdentifier t) -> TimeZoneIdentifier (plainTimeZoneIdentifier keep t))
+    . everywhere (tzidParam . TimeZoneIdentifier . plainTimeZoneIdentifier keep . CI.original . paramValueCI . unTimeZoneIdentifierParam)
+
+-- | Replaces an identifier that is not to be kept by the code points of its
+-- characters, as at most sixty ASCII letters and digits.
+plainTimeZoneIdentifier :: (Text -> Bool) -> Text -> Text
+plainTimeZoneIdentifier keep t =
+  if keep t
+    then t
+    else T.pack (take 60 (concat ["tz", concatMap (show @Int . Char.ord) (T.unpack t)]))
+
+-- | Writes each TZID parameter exactly like the TZID of the VTIMEZONE that it
+-- refers to, for implementations that compare them case-sensitively.
+withExactTimeZoneIdentifierParams :: Calendar -> Calendar
+withExactTimeZoneIdentifierParams calendar =
+  let identifiers = map timeZoneId (calendarTimeZones calendar)
+      exact :: TimeZoneIdentifierParam -> TimeZoneIdentifierParam
+      exact param = maybe param tzidParam (find (timeZoneIdentifierParamRefersTo param) identifiers)
+   in everywhere exact calendar
+
+-- | Changes only the time zones that a date-time refers to, so that an
+-- implementation still gets the others as they are.
+mapReferencedTimeZones :: (TimeZone -> TimeZone) -> Calendar -> Calendar
+mapReferencedTimeZones change calendar =
+  let referenced = calendarTimeZoneIdentifierParams calendar
+      changeReferenced :: TimeZone -> TimeZone
+      changeReferenced timeZone =
+        if any (`timeZoneIdentifierParamRefersTo` timeZoneId timeZone) referenced
+          then change timeZone
+          else timeZone
+   in calendar {calendarTimeZones = map changeReferenced (calendarTimeZones calendar)}
+
+-- | Rounds to six decimals, for implementations that render no more.
+roundToMicro :: Double -> Double
+roundToMicro d = fromRight d (runConformStrict (parseFloat (T.pack (showFFloat (Just 6) d ""))))
+
+-- | Replaces the line breaks that TEXT allows, for implementations that split
+-- lines wherever Unicode has a line break.
+withoutUnicodeLineBreaks :: Text -> Text
+withoutUnicodeLineBreaks =
+  T.map
+    ( \c ->
+        if c `elem` ['\x85', '\x2028', '\x2029']
+          then ' '
+          else c
+    )
+
+withoutBackslashes :: ParamValue -> ParamValue
+withoutBackslashes = \case
+  ParamValueUnquoted ci -> ParamValueUnquoted (CI.map (T.filter (/= '\\')) ci)
+  ParamValueQuoted t -> ParamValueQuoted (T.filter (/= '\\') t)
+
+-- | Keeps only the first value of each parameter of a property that ical has
+-- no field for, for implementations that take its values as one.
+withOneValuePerOtherParameter :: Calendar -> Calendar
+withOneValuePerOtherParameter =
+  everywhere (M.map (\(value :| _) -> value :| []) :: Map ParamName (NonEmpty ParamValue) -> Map ParamName (NonEmpty ParamValue))
+
+-- | Keeps only the first value of DELEGATED-FROM, DELEGATED-TO and MEMBER,
+-- for implementations that break a list of quoted values.
+withOneCalendarAddressPerParameter :: Attendee -> Attendee
+withOneCalendarAddressPerParameter attendee =
+  attendee
+    { attendeeDelegators = take 1 (attendeeDelegators attendee),
+      attendeeDelegatees = take 1 (attendeeDelegatees attendee),
+      attendeeMemberships = take 1 (attendeeMemberships attendee)
+    }
+
+-- | Strips only the ASCII whitespace that a text can hold, which is what
+-- C's @isspace@ and Java's @trim@ take for whitespace.
+withoutSurroundingWhitespace :: Text -> Text
+withoutSurroundingWhitespace = T.dropAround (`elem` [' ', '\t'])
+
+-- | Keeps only the first value of DISPLAY and FEATURE, for implementations
+-- that quote a list of values as one value.
+withOneDisplayAndFeature :: Calendar -> Calendar
+withOneDisplayAndFeature =
+  everywhere (\i -> i {imageDisplay = NE.head (imageDisplay i) :| []})
+    . everywhere (\c -> c {conferenceFeatures = take 1 (conferenceFeatures c)})
+
+-- | Gives every property that ical has no field for an @X-@ name in upper
+-- case, for implementations that reject other names.
+xNamedOtherProperties :: Map ContentLineName (NonEmpty OtherProperty) -> Map ContentLineName (NonEmpty OtherProperty)
+xNamedOtherProperties = M.mapKeysWith (<>) xNamed
+
+xNamed :: ContentLineName -> ContentLineName
+xNamed (ContentLineName name) =
+  let original = CI.original name
+   in ContentLineName $
+        CI.mk $
+          if T.toUpper (T.take 2 original) == T.pack "X-"
+            then T.concat [T.pack "X-", T.drop 2 original]
+            else T.concat [T.pack "X-", original]
+
+-- | Removes the backslashes at the end of each value of a CATEGORIES or
+-- RESOURCES but the last, and at the end of the description of a
+-- REQUEST-STATUS, for implementations that take the escaped backslash and
+-- the separator after it as a backslash and an escaped separator.
+withoutBackslashesBeforeSeparators :: Calendar -> Calendar
+withoutBackslashesBeforeSeparators =
+  everywhere (\c -> c {categories = withoutBackslashBeforeComma (categories c)})
+    . everywhere (\r -> r {resources = withoutBackslashBeforeComma (resources r)})
+    . everywhere (\rs -> rs {requestStatusDescription = T.dropWhileEnd (== '\\') (requestStatusDescription rs)})
+
+withoutBackslashBeforeComma :: NonEmpty Text -> NonEmpty Text
+withoutBackslashBeforeComma values =
+  let lastValue :| before = NE.reverse values
+   in NE.prependList (reverse (map (T.dropWhileEnd (== '\\')) before)) (lastValue :| [])
+
+-- | Leaves out the other properties whose value has a value type that an
+-- implementation does not handle.
+withoutOtherPropertiesOfType ::
+  (ValueDataType -> Bool) ->
+  Map ContentLineName (NonEmpty OtherProperty) ->
+  Map ContentLineName (NonEmpty OtherProperty)
+withoutOtherPropertiesOfType isAvoided =
+  M.mapMaybe (NE.nonEmpty . NE.filter (not . isAvoided . otherPropertyValueType . otherPropertyValue))
+
+-- | Changes the text of an other property of value type TEXT.
+mapOtherPropertyText :: (Text -> Text) -> OtherPropertyValue -> OtherPropertyValue
+mapOtherPropertyText f = \case
+  OtherPropertyValueText t -> OtherPropertyValueText (f t)
+  v@(OtherPropertyValueBinary _) -> v
+  v@(OtherPropertyValueBoolean _) -> v
+  v@(OtherPropertyValueCalendarAddress _) -> v
+  v@(OtherPropertyValueDate _) -> v
+  v@(OtherPropertyValueDateTime _) -> v
+  v@(OtherPropertyValueDuration _) -> v
+  v@(OtherPropertyValueFloat _) -> v
+  v@(OtherPropertyValueInteger _) -> v
+  v@(OtherPropertyValuePeriod _) -> v
+  v@(OtherPropertyValueRecur _) -> v
+  v@(OtherPropertyValueTime _) -> v
+  v@(OtherPropertyValueURI _) -> v
+  v@(OtherPropertyValueUTCOffset _) -> v
+  v@(OtherPropertyValueOther _ _) -> v
+
+-- | Changes the value data of an other property of a value type that RFC
+-- 5545 does not define.
+mapOtherPropertyUnknownValue :: (Text -> Text) -> OtherPropertyValue -> OtherPropertyValue
+mapOtherPropertyUnknownValue f = \case
+  OtherPropertyValueOther valueType raw -> OtherPropertyValueOther valueType (f raw)
+  v@(OtherPropertyValueText _) -> v
+  v@(OtherPropertyValueBinary _) -> v
+  v@(OtherPropertyValueBoolean _) -> v
+  v@(OtherPropertyValueCalendarAddress _) -> v
+  v@(OtherPropertyValueDate _) -> v
+  v@(OtherPropertyValueDateTime _) -> v
+  v@(OtherPropertyValueDuration _) -> v
+  v@(OtherPropertyValueFloat _) -> v
+  v@(OtherPropertyValueInteger _) -> v
+  v@(OtherPropertyValuePeriod _) -> v
+  v@(OtherPropertyValueRecur _) -> v
+  v@(OtherPropertyValueTime _) -> v
+  v@(OtherPropertyValueURI _) -> v
+  v@(OtherPropertyValueUTCOffset _) -> v
+
+-- | Replaces a FLOAT outside of a range of magnitudes by zero, for
+-- implementations that render those with an exponent, which the grammar of
+-- FLOAT does not allow.
+withFloatsBetween ::
+  -- | The smallest magnitude that is rendered without an exponent
+  Double ->
+  -- | The magnitude from which on it is rendered with an exponent
+  Double ->
+  FloatingPoint ->
+  FloatingPoint
+withFloatsBetween smallest largest (FloatingPoint d) =
+  FloatingPoint (magnitudeBetween smallest largest d)
+
+-- | Replaces a latitude or longitude outside of a range of magnitudes by zero,
+-- like 'withFloatsBetween', for the numbers of GEO.
+withGeographicPositionsBetween ::
+  -- | The smallest magnitude that is rendered without an exponent
+  Double ->
+  -- | The magnitude from which on it is rendered with an exponent
+  Double ->
+  GeographicPosition ->
+  GeographicPosition
+withGeographicPositionsBetween smallest largest (GeographicPosition latitude longitude) =
+  GeographicPosition
+    (magnitudeBetween smallest largest latitude)
+    (magnitudeBetween smallest largest longitude)
+
+magnitudeBetween :: Double -> Double -> Double -> Double
+magnitudeBetween smallest largest d =
+  if d == 0 || (abs d >= smallest && abs d < largest)
+    then d
+    else 0
+
+-- | Bounds each number of a duration, for implementations that hold those
+-- numbers in a bounded type, which RFC 5545 does not bound.
+withDurationNumbersAtMost ::
+  -- | The largest number of weeks
+  Word ->
+  -- | The largest number of days, hours, minutes or seconds
+  Word ->
+  Duration ->
+  Duration
+withDurationNumbersAtMost weeks others = \case
+  DurationDate d ->
+    DurationDate
+      d
+        { durDateDay = min others (durDateDay d),
+          durDateHour = min others (durDateHour d),
+          durDateMinute = min others (durDateMinute d),
+          durDateSecond = min others (durDateSecond d)
+        }
+  DurationTime t ->
+    DurationTime
+      t
+        { durTimeHour = min others (durTimeHour t),
+          durTimeMinute = min others (durTimeMinute t),
+          durTimeSecond = min others (durTimeSecond t)
+        }
+  DurationWeek w -> DurationWeek w {durWeekWeek = min weeks (durWeekWeek w)}
+
+-- | Ends a period of a start and a duration at the last second of the year
+-- 9999 if it would end later, for implementations that compute that end as a
+-- date-time, which has four digits for the year.
+-- RFC 5545 bounds neither the duration of a period nor its end.
+withPeriodsEndingBeforeYear10000 :: Period -> Period
+withPeriodsEndingBeforeYear10000 = \case
+  PeriodStartEnd start end -> PeriodStartEnd start end
+  PeriodStartDuration start duration ->
+    let lastSecond = Time.UTCTime (Time.fromGregorian 9999 12 31) 86399
+     in if start >= lastSecond || Time.addUTCTime (durationNominalDiffTime duration) start <= lastSecond
+          then PeriodStartDuration start duration
+          else PeriodStartEnd start lastSecond

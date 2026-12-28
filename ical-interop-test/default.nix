@@ -1,17 +1,21 @@
-{ mkDerivation, base, bytestring, genvalidity-sydtest, ical
-, ical-gen, lib, path, path-io, process, sydtest, sydtest-discover
-, text, timeout
+{ mkDerivation, base, bytestring, case-insensitive, conformance
+, containers, genvalidity-sydtest, ical, ical-gen, lib, network-uri
+, nonempty-containers, path, QuickCheck, sydtest, sydtest-discover
+, text, time, transformers, typed-process, unix
 }:
 mkDerivation {
   pname = "ical-interop-test";
   version = "0.0.0.0";
   src = ./.;
-  libraryHaskellDepends = [ base ];
+  libraryHaskellDepends = [
+    base bytestring case-insensitive conformance containers
+    genvalidity-sydtest ical ical-gen network-uri nonempty-containers
+    path QuickCheck sydtest text time transformers typed-process
+  ];
   testHaskellDepends = [
-    base bytestring genvalidity-sydtest ical ical-gen path path-io
-    process sydtest text timeout
+    base bytestring containers genvalidity-sydtest ical ical-gen path
+    sydtest time unix
   ];
   testToolDepends = [ sydtest-discover ];
-  doHaddock = false;
   license = lib.licenses.mit;
 }

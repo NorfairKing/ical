@@ -1,0 +1,6 @@
+#!/bin/sh
+# Answers requests of the [ref:EchoProtocol] whose text starts with "O" by
+# echoing them, but only after a second, so that a test can interrupt a
+# request.
+sleep 1
+exec cat

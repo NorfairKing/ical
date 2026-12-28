@@ -1,7 +1,6 @@
 { lib
 , haskell
 , symlinkJoin
-, vcal
 , callPackage
 , ...
 }:
@@ -9,7 +8,6 @@ with lib;
 with haskell.lib;
 self: super:
 let
-  python-echo = callPackage ../ical-interop-test/interop-packages/python { };
   icalPackages =
     let
       icalPkg = name:
@@ -43,20 +41,21 @@ let
       ical-interop-test =
         let
           interop-inputs = [
-            vcal
-            python-echo
           ];
         in
         overrideCabal (icalPkg "ical-interop-test") (old: {
           buildDepends = (old.buildDepends or [ ]) ++ interop-inputs;
           passthru.interop-inputs = interop-inputs;
+          # The source distribution that the package builds from does not keep
+          # the executable bit of the echo program that the tests start.
+          preCheck = (old.preCheck or "") + ''
+            chmod +x test_resources/slow-echo
+          '';
         });
     };
 in
 {
   inherit icalPackages;
-  # Tests fail
-  timeout = unmarkBroken (dontCheck super.timeout);
   icalRelease = symlinkJoin {
     name = "ical-release";
     paths = attrValues self.icalPackages;

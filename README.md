@@ -21,6 +21,36 @@ It's already being used in production at https://smos.online and https://social-
 
 Values have exact representations internally, ical renders only valid iCalendar, and it parses invalid iCalendar by fixing it, with a fixable error that strict parsing refuses.
 
+## Interoperability tests
+
+`ical-interop-test` renders generated calendars, has other implementations
+parse them and render them back, and tests that the result means the calendar
+it started with.
+Each implementation is an echo program in
+`ical-interop-test/interop-packages/<language>/<library>`, which the nix
+development shell puts on the `PATH`.
+The programs follow the protocol that `ICal.Interop` documents.
+
+Each implementation has bugs of its own.
+Its module, `ICal.Interop.<Implementation>`, changes the generated calendars
+to avoid them, with an `Exclusion` per bug.
+Each exclusion holds examples that trigger the bug.
+The tests fail when the implementation round-trips an example without the
+exclusion, so that we remove the exclusion once the bug is fixed.
+
+Run them with:
+
+```
+nix develop
+cabal test ical-interop-test
+```
+
+Other seeds than the default find other bugs:
+
+```
+cabal test ical-interop-test --test-options="--seed 3"
+```
+
 ## Implementation checklist
 
 ### RFC 5545

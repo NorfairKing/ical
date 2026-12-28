@@ -9,20 +9,50 @@ version:        0.0.0.0
 license:        MIT
 license-file:   LICENSE
 build-type:     Simple
+extra-source-files:
+    test_resources/slow-echo
 
 library
+  exposed-modules:
+      ICal.Interop
+      ICal.Interop.Avoid
+      ICal.Interop.Bytes
+      ICal.Interop.Dropped
+      ICal.Interop.Everywhere
+      ICal.Interop.Exclusion
+      ICal.Interop.Normalise
   other-modules:
       Paths_ical_interop_test
+  hs-source-dirs:
+      src
   build-depends:
-      base >=4.7 && <5
+      QuickCheck
+    , base >=4.7 && <5
+    , bytestring
+    , case-insensitive
+    , conformance
+    , containers
+    , genvalidity-sydtest
+    , ical
+    , ical-gen
+    , network-uri
+    , nonempty-containers
+    , path
+    , sydtest
+    , text
+    , time
+    , transformers
+    , typed-process
   default-language: Haskell2010
 
 test-suite ical-interop-test
   type: exitcode-stdio-1.0
   main-is: Spec.hs
   other-modules:
-      PythonInteropSpec
-      VCalSpec
+      ICal.Interop.AvoidSpec
+      ICal.Interop.DroppedSpec
+      ICal.Interop.NormaliseSpec
+      ICal.InteropSpec
       Paths_ical_interop_test
   hs-source-dirs:
       test
@@ -32,13 +62,13 @@ test-suite ical-interop-test
   build-depends:
       base >=4.7 && <5
     , bytestring
+    , containers
     , genvalidity-sydtest
     , ical
     , ical-gen
+    , ical-interop-test
     , path
-    , path-io
-    , process
     , sydtest
-    , text
-    , timeout
+    , time
+    , unix
   default-language: Haskell2010

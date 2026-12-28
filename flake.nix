@@ -159,9 +159,9 @@
         doBenchmark = true;
         buildInputs = with pkgs; [
           cabal-install
-          vcal
           zlib
-        ] ++ self.checks.${system}.pre-commit.enabledPackages;
+        ] ++ haskellPackages.ical-interop-test.interop-inputs
+        ++ self.checks.${system}.pre-commit.enabledPackages;
         shellHook = self.checks.${system}.pre-commit.shellHook;
       };
     };

@@ -1,0 +1,347 @@
+{-# LANGUAGE LambdaCase #-}
+{-# LANGUAGE RecordWildCards #-}
+{-# LANGUAGE ScopedTypeVariables #-}
+{-# LANGUAGE TupleSections #-}
+{-# LANGUAGE TypeApplications #-}
+
+module ICal.Interop
+  ( Implementation (..),
+    echoSpec,
+    withEcho,
+    echoCalendar,
+    EchoResponse (..),
+    ignoringAlreadyReaped,
+  )
+where
+
+import Conformance (HaltReason)
+import Control.Concurrent.MVar
+import Control.Exception (IOException, bracket, catch, mask, onException, throwIO, try)
+import Control.Monad (forM_)
+import qualified Data.ByteString as SB
+import qualified Data.List.NonEmpty as NE
+import Data.Text (Text)
+import qualified Data.Text as T
+import qualified Data.Text.Encoding as TE
+import qualified Data.Text.Encoding.Error as TE
+import ICal
+import ICal.Component.Gen (withTimeZonesFor)
+import ICal.Interop.Dropped
+import ICal.Interop.Exclusion
+import ICal.Interop.Normalise
+import Path
+import System.IO
+import System.IO.Error (isDoesNotExistError)
+import System.Process.Typed
+import System.Timeout
+import Test.QuickCheck (forAll)
+import Test.Syd
+import Test.Syd.Validity
+
+-- | An external implementation of iCalendar, and what it takes to test it.
+data Implementation = Implementation
+  { -- | Looked up on the PATH; it implements the [ref:EchoProtocol].
+    implementationEchoProgram :: !(Path Rel File),
+    -- | Change the generated calendars to stay clear of the bugs we know
+    -- the implementation has, the last one first.
+    implementationExclusions :: ![Exclusion],
+    -- | Repairs what the implementation renders, for the bugs we know it has
+    -- that no change to its input avoids.
+    implementationRepairOutput :: !(SB.ByteString -> SB.ByteString)
+  }
+
+-- | Test that an external implementation parses every calendar we render,
+-- and that what it renders back means the calendar we started with.
+--
+-- [tag:EchoProtocol]
+-- The program reads iCalendar streams from stdin, each one terminated by a
+-- NUL byte, which cannot occur in an iCalendar stream.
+-- For each, it writes a response to stdout, also terminated by a NUL byte:
+--
+-- * @O@ followed by the calendars it parsed, rendered again;
+-- * @E@ followed by an error message if it could not parse the stream.
+--
+-- Keeping one process alive for all inputs makes shrinking feasible for
+-- implementations in languages with a slow start-up.
+echoSpec :: Implementation -> Spec
+echoSpec implementation@Implementation {..} = do
+  -- An 'aroundAll' per test lets the tests run in parallel, each with its
+  -- own process.
+  -- 'around' would start a process per example and turn off shrinking.
+  let roundTrips :: (Show a, GenValid a) => String -> (a -> Calendar) -> Spec
+      roundTrips description toCalendar =
+        aroundAll (withEcho implementationEchoProgram) $
+          itWithOuter (unwords ["round-trips", description, "through", fromRelFile implementationEchoProgram]) $ \echo ->
+            forAllValid $ \generated ->
+              -- A component on its own may refer to time zones that only
+              -- a calendar defines.
+              forAll (withTimeZonesFor (toCalendar generated)) $ \calendar ->
+                do
+                  let avoided = avoidAll implementationExclusions calendar
+                  -- An exclusion that breaks validity would otherwise show up as
+                  -- a bug in the external implementation.
+                  shouldBeValid avoided
+                  echoRoundTrip echo implementationRepairOutput avoided >>= shouldBeFaithful
+  -- One component at a time keeps the counterexamples small enough to shrink.
+  -- A calendar needs a component, and the smallest is an event with only
+  -- its required properties.
+  roundTrips "calendar properties" $ \(calendar, uid, dateTimeStamp) ->
+    calendar
+      { calendarEvents = [makeEvent uid dateTimeStamp],
+        calendarTodos = [],
+        calendarJournals = [],
+        calendarFreeBusys = [],
+        calendarTimeZones = []
+      }
+  roundTrips "events" $ \(productIdentifier, event) ->
+    (makeCalendar productIdentifier) {calendarEvents = [event]}
+  roundTrips "to-dos" $ \(productIdentifier, todo) ->
+    (makeCalendar productIdentifier) {calendarTodos = [todo]}
+  roundTrips "journals" $ \(productIdentifier, journal) ->
+    (makeCalendar productIdentifier) {calendarJournals = [journal]}
+  roundTrips "free/busy components" $ \(productIdentifier, freeBusy) ->
+    (makeCalendar productIdentifier) {calendarFreeBusys = [freeBusy]}
+  roundTrips "time zones" $ \(productIdentifier, timeZone) ->
+    (makeCalendar productIdentifier) {calendarTimeZones = [timeZone]}
+  -- Shrinking a whole calendar takes longer than the test timeout.
+  modifyMaxShrinks (const 0) $ roundTrips "whole calendars" id
+  describe (unwords ["the exclusions for", fromRelFile implementationEchoProgram]) $
+    forM_ (eachWithoutIt implementationExclusions) $ \(this, others) ->
+      describe (exclusionName this) $
+        forM_ (NE.zip (NE.fromList [1 :: Int ..]) (exclusionExamples this)) $ \(number, example) ->
+          it (unwords ["needs the exclusion for example", show @Int number]) $
+            exclusionExampleTest implementation others example
+
+-- | Test that the implementation does not round-trip an example of an
+-- exclusion without that exclusion, and does with it.
+--
+-- The other exclusions apply to the example either way, because an exclusion
+-- is only needed for what the others leave.
+exclusionExampleTest ::
+  Implementation ->
+  -- | The other exclusions
+  [Exclusion] ->
+  Text ->
+  IO ()
+exclusionExampleTest Implementation {..} others example =
+  context (unlines ["example:", T.unpack example]) $ do
+    calendar <- case runConform (parseICalendar example) of
+      Right ([calendar], _) -> pure calendar
+      Right (calendars, _) -> expectationFailure $ unwords ["Expected one calendar in the example, got", show @Int (length calendars)]
+      Left err -> expectationFailure $ unlines ["Could not parse the example:", show @(HaltReason ICalParseError ICalParseFixableError) err]
+    -- Implementations keep state between calendars, such as the time zones
+    -- that they parsed, so each round trip gets its own process.
+    let roundTripWith :: [Exclusion] -> IO RoundTrip
+        roundTripWith exclusions =
+          withEcho implementationEchoProgram $ \echo ->
+            echoRoundTrip echo implementationRepairOutput (avoidAll exclusions calendar)
+    withoutThis <- roundTripWith others
+    case withoutThis of
+      RoundTripFailed _ -> pure ()
+      RoundTripFaithful ->
+        expectationFailure $
+          unlines
+            [ "The implementation round-trips this without the exclusion:",
+              T.unpack (renderICalendar [avoidAll others calendar]),
+              "If it no longer has the bug, remove the exclusion that avoids it."
+            ]
+    context "with the exclusion" $
+      roundTripWith implementationExclusions >>= shouldBeFaithful
+
+-- | What became of a calendar that an implementation parsed and rendered.
+data RoundTrip
+  = RoundTripFaithful
+  | RoundTripFailed !RoundTripFailure
+
+data RoundTripFailure = RoundTripFailure
+  { -- | The input, and the output if there was any, for a test failure.
+    roundTripFailureContext :: ![String],
+    roundTripFailureReason :: !RoundTripFailureReason
+  }
+
+data RoundTripFailureReason
+  = -- | There was no output, or we could not parse it.
+    RoundTripFailureReasonMessage !String
+  | -- | The output means something else than the input.
+    RoundTripFailureReasonDifference
+      -- | What the output means
+      ![Calendar]
+      -- | What the input means
+      ![Calendar]
+  | -- | The implementation renders its own output in another way.
+    RoundTripFailureReasonUnstable
+      -- | What it rendered for its own output
+      !T.Text
+      -- | Its own output
+      !T.Text
+
+shouldBeFaithful :: RoundTrip -> IO ()
+shouldBeFaithful = \case
+  RoundTripFaithful -> pure ()
+  RoundTripFailed failure ->
+    foldr context (failForReason (roundTripFailureReason failure)) (roundTripFailureContext failure)
+
+failForReason :: RoundTripFailureReason -> IO ()
+failForReason = \case
+  RoundTripFailureReasonMessage message -> expectationFailure message
+  RoundTripFailureReasonDifference actual expected -> do
+    -- The rendered text gives a more readable diff.
+    renderICalendar actual `textShouldBe` renderICalendar expected
+    actual `shouldBe` expected
+  RoundTripFailureReasonUnstable outputAgain output -> outputAgain `textShouldBe` output
+
+echoRoundTrip :: Echo -> (SB.ByteString -> SB.ByteString) -> Calendar -> IO RoundTrip
+echoRoundTrip echo repairOutput calendar = do
+  let input = renderICalendarByteString [calendar]
+  let inputContext = unlines ["input:", decodeLeniently input]
+  let failed contexts reason =
+        RoundTripFailed
+          RoundTripFailure
+            { roundTripFailureContext = inputContext : contexts,
+              roundTripFailureReason = reason
+            }
+  echoed <- echoRendered echo input
+  case repairOutput <$> echoed of
+    Left reason -> pure $ failed [] reason
+    Right output -> do
+      let failedWithOutput = failed [unlines ["output:", decodeLeniently output]]
+      -- Warnings are about what the calendar means, such as multiple RRULEs,
+      -- which the input may already have.
+      case runConform (parseICalendarByteString output) of
+        Left err -> pure $ failedWithOutput $ RoundTripFailureReasonMessage $ unlines ["Could not parse the output:", show @(HaltReason ICalParseError ICalParseFixableError) err]
+        Right (calendars, _) -> do
+          let actual = map normalise calendars
+          -- RFC 5545 lets an implementation drop the properties that it does
+          -- not know.
+          let expected = [normalise (withoutDroppedOtherProperties actual (normalise calendar))]
+          if actual /= expected
+            then pure $ failedWithOutput $ RoundTripFailureReasonDifference actual expected
+            else do
+              -- What the implementation renders, it should render the same way
+              -- when it parses it again.
+              -- This needs no normalisation, and does not involve our parser.
+              echoedAgain <- echoRendered echo output
+              pure $ case repairOutput <$> echoedAgain of
+                Left reason -> failedWithOutput reason
+                Right outputAgain -> do
+                  -- The order of properties and components carries no meaning.
+                  let ordered = normaliseContentOrder . decodeText
+                  if ordered outputAgain == ordered output
+                    then RoundTripFaithful
+                    else failedWithOutput (RoundTripFailureReasonUnstable (ordered outputAgain) (ordered output))
+
+-- | The calendars that the external implementation renders back, or why there
+-- are none.
+echoRendered :: Echo -> SB.ByteString -> IO (Either RoundTripFailureReason SB.ByteString)
+echoRendered echo input = do
+  let program = fromRelFile (echoProgram echo)
+  response <- echoCalendar echo input
+  pure $ case response of
+    EchoResponseTimedOut -> Left $ RoundTripFailureReasonMessage $ unwords [program, "timed out."]
+    EchoResponseCrashed -> Left $ RoundTripFailureReasonMessage $ unwords [program, "crashed or broke the protocol."]
+    EchoResponseRejected message -> Left $ RoundTripFailureReasonMessage $ unlines [unwords [program, "could not parse the input:"], decodeLeniently message]
+    EchoResponseRendered output -> Right output
+
+data Echo = Echo
+  { -- | Looked up on the PATH.
+    echoProgram :: !(Path Rel File),
+    -- | Replaced by a fresh process when the current one stops responding.
+    -- Only one test uses it, so the lock only guards against a restart.
+    echoProcess :: !(MVar EchoProcess)
+  }
+
+type EchoProcess = Process Handle Handle ()
+
+withEcho :: Path Rel File -> (Echo -> IO a) -> IO a
+withEcho program =
+  bracket
+    (startEchoProcess program >>= fmap (Echo program) . newMVar)
+    (\Echo {..} -> readMVar echoProcess >>= stopEchoProcess)
+
+-- | Stops a process that we no longer need.
+--
+-- When the process exits just as typed-process stops it, the thread that
+-- waits for it can reap it and be cancelled before it records the exit code.
+-- typed-process then waits for the process a second time, which fails with
+-- ECHILD: https://github.com/fpco/typed-process/issues/69
+stopEchoProcess :: EchoProcess -> IO ()
+stopEchoProcess = ignoringAlreadyReaped . stopProcess
+
+-- | Ignores the failure to wait for a process that is no longer a child, such
+-- as one that was reaped already.
+ignoringAlreadyReaped :: IO () -> IO ()
+ignoringAlreadyReaped action =
+  action `catch` \e ->
+    if isDoesNotExistError e
+      then pure ()
+      else throwIO e
+
+startEchoProcess :: Path Rel File -> IO EchoProcess
+startEchoProcess program =
+  startProcess $
+    setStdin createPipe $
+      setStdout createPipe $
+        proc (fromRelFile program) []
+
+data EchoResponse
+  = EchoResponseRendered !SB.ByteString
+  | EchoResponseRejected !SB.ByteString
+  | EchoResponseTimedOut
+  | EchoResponseCrashed
+  deriving (Show, Eq)
+
+echoCalendar :: Echo -> SB.ByteString -> IO EchoResponse
+echoCalendar Echo {..} input = mask $ \restore -> do
+  process <- takeMVar echoProcess
+  let restart = do
+        stopEchoProcess process
+        startEchoProcess echoProgram
+  -- An interruption from outside, such as the timeout of a test, leaves the
+  -- process in the middle of this request, so its next response would
+  -- belong to this request instead of the next one.
+  result <-
+    restore
+      ( try $ timeout echoTimeoutMicroseconds $ do
+          SB.hPut (getStdin process) (SB.snoc input 0)
+          hFlush (getStdin process)
+          readResponse (getStdout process)
+      )
+      `onException` (restart >>= putMVar echoProcess)
+  (process', response) <- case result of
+    Right (Just (Just response)) -> pure (process, response)
+    Right Nothing -> (,EchoResponseTimedOut) <$> restart
+    Right (Just Nothing) -> (,EchoResponseCrashed) <$> restart
+    Left (_ :: IOException) -> (,EchoResponseCrashed) <$> restart
+  putMVar echoProcess process'
+  pure response
+
+-- | Read one response of the [ref:EchoProtocol].
+--
+-- Nothing follows a response until we send the next input, so the response
+-- ends at the end of a chunk.
+readResponse :: Handle -> IO (Maybe EchoResponse)
+readResponse h = do
+  let go :: [SB.ByteString] -> IO (Maybe EchoResponse)
+      go chunks = do
+        chunk <- SB.hGetSome h 65536
+        case SB.unsnoc chunk of
+          Nothing -> pure Nothing
+          Just (rest, 0) -> pure $ parseResponse $ SB.concat $ reverse $ rest : chunks
+          Just _ -> go (chunk : chunks)
+  go []
+
+parseResponse :: SB.ByteString -> Maybe EchoResponse
+parseResponse response = case SB.uncons response of
+  Just (0x4f, rendered) -> Just $ EchoResponseRendered rendered
+  Just (0x45, message) -> Just $ EchoResponseRejected message
+  _ -> Nothing
+
+-- | Long enough for a slow implementation on a loaded machine.
+echoTimeoutMicroseconds :: Int
+echoTimeoutMicroseconds = 10 * 1000 * 1000
+
+decodeLeniently :: SB.ByteString -> String
+decodeLeniently = T.unpack . decodeText
+
+decodeText :: SB.ByteString -> T.Text
+decodeText = TE.decodeUtf8With TE.lenientDecode

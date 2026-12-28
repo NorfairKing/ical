@@ -2,10 +2,31 @@ name: ical-interop-test
 version: 0.0.0.0
 license: MIT
 
+extra-source-files:
+- test_resources/**/*
+
 dependencies:
 - base >= 4.7 && < 5
 
-library: {}
+library:
+  source-dirs: src
+  dependencies:
+  - QuickCheck
+  - bytestring
+  - case-insensitive
+  - conformance
+  - containers
+  - genvalidity-sydtest
+  - ical
+  - ical-gen
+  - network-uri
+  - nonempty-containers
+  - path
+  - sydtest
+  - text
+  - time
+  - transformers
+  - typed-process
 
 tests:
   ical-interop-test:
@@ -18,12 +39,12 @@ tests:
     - -with-rtsopts=-N
     dependencies:
     - bytestring
+    - containers
     - genvalidity-sydtest
     - ical
     - ical-gen
+    - ical-interop-test
     - path
-    - path-io
-    - process
     - sydtest
-    - text
-    - timeout
+    - time
+    - unix
