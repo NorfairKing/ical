@@ -11,6 +11,7 @@ license-file:   LICENSE
 build-type:     Simple
 extra-source-files:
     test_resources/biweekly-echo-in-new-york
+    test_resources/crashing-echo
     test_resources/picky-echo
     test_resources/slow-echo
     test_resources/stubborn-echo

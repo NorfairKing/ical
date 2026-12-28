@@ -40,6 +40,11 @@ spec = do
           timeout 500000 (timeout 100000 (echoCalendar echo "Ofirst"))
       interrupted `shouldBe` Just Nothing
 
+    it "reports how a program stopped" $
+      withEcho [relfile|test_resources/crashing-echo|] $ \echo -> do
+        response <- echoCalendar echo "Ofirst"
+        response `shouldBe` EchoResponseCrashed "It ended its output, and stopped with ExitFailure 3."
+
   describe "exclusionExampleTest" $ do
     let withoutColor =
           exclusion

@@ -1,0 +1,5 @@
+#!/bin/sh
+# Stops in the middle of a request, instead of implementing the
+# [ref:EchoProtocol].
+head -c 1 > /dev/null
+exit 3

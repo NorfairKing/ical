@@ -225,8 +225,8 @@ withoutTimeZoneIdentifierParameter p =
 
 stripUnquoted :: ParamValue -> ParamValue
 stripUnquoted = \case
-  ParamValueUnquoted ci -> ParamValueUnquoted (CI.map T.strip ci)
-  ParamValueQuoted t -> ParamValueQuoted (if haveToQuoteText t then t else T.strip t)
+  ParamValueUnquoted ci -> ParamValueUnquoted (CI.map withoutSurroundingWhitespace ci)
+  ParamValueQuoted t -> ParamValueQuoted (if haveToQuoteText t then t else withoutSurroundingWhitespace t)
 
 -- | libical folds a line between its CR and LF when the rest of the line,
 -- with its CRLF, is exactly 75 octets without a semicolon, colon or space.

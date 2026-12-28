@@ -4,7 +4,11 @@ module ICal.Interop.LibicalSpec (spec) where
 
 import qualified Data.ByteString as SB
 import qualified Data.ByteString.Char8 as SB8
+import qualified Data.Set as S
+import qualified Data.Time as Time
+import ICal
 import ICal.Interop
+import ICal.Interop.Exclusion
 import ICal.Interop.Libical
 import Test.Syd
 
@@ -32,6 +36,25 @@ spec = do
       withSortedByDay "SUMMARY:a\nEND:VEVENT"
         `shouldBe` "SUMMARY:a\nEND:VEVENT"
 
+  describe "libicalImplementation" $
+    -- libical only strips the whitespace of ASCII.
+    it "leaves a time zone identifier of other whitespace alone" $ do
+      let start = Time.LocalTime (Time.fromGregorian 2020 1 1) (Time.TimeOfDay 0 0 0)
+      let calendar =
+            (makeCalendar (ProductIdentifier "x"))
+              { calendarTimeZones =
+                  [ makeTimeZone
+                      (TimeZoneIdentifier "\8239")
+                      (S.singleton (TimeZoneObservanceStandard (Standard (makeObservance start (TimeZoneOffsetFrom (UTCOffset 0)) (TimeZoneOffsetTo (UTCOffset 0))))))
+                  ],
+                calendarEvents =
+                  [ (makeEvent (UID "0") (DateTimeStamp (Time.UTCTime (Time.fromGregorian 2020 1 1) 0)))
+                      { eventDateTimeStart = Just (DateTimeStartDateTime (DateTimeZoned (TimeZoneIdentifierParam (ParamValueUnquoted "\8239")) start))
+                      }
+                  ]
+              }
+      avoidAll (implementationExclusions libicalImplementation) calendar `shouldBe` calendar
+
   describe "libical-echo" $
     it "survives more errors than it has space for" $
       withEcho (implementationEchoProgram libicalImplementation) $ \echo -> do
@@ -41,4 +64,4 @@ spec = do
           EchoResponseRendered _ -> expectationFailure "Expected errors."
           EchoResponseRejected errors -> SB.length errors `shouldBe` 65535
           EchoResponseTimedOut -> expectationFailure "Expected errors, got a timeout."
-          EchoResponseCrashed -> expectationFailure "Expected errors, got a crash."
+          EchoResponseCrashed how -> expectationFailure $ unwords ["Expected errors, got a crash:", how]

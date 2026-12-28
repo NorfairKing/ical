@@ -188,7 +188,8 @@ data RoundTripFailureReason
 -- | Why an implementation gave no output.
 data NoOutput
   = NoOutputTimedOut
-  | NoOutputCrashed
+  | -- | With how it did
+    NoOutputCrashed !String
   | -- | With its error message
     NoOutputRejected !String
 
@@ -196,7 +197,7 @@ failureSymptom :: RoundTripFailure -> Symptom
 failureSymptom failure = case roundTripFailureReason failure of
   RoundTripFailureReasonNoOutput noOutput -> case noOutput of
     NoOutputTimedOut -> SymptomTimesOut
-    NoOutputCrashed -> SymptomCrashes
+    NoOutputCrashed _ -> SymptomCrashes
     NoOutputRejected _ -> SymptomRejects
   RoundTripFailureReasonInvalid _ -> SymptomRendersInvalid
   RoundTripFailureReasonDifference _ _ -> SymptomChanges
@@ -223,7 +224,7 @@ failForReason = \case
 failForNoOutput :: String -> NoOutput -> IO ()
 failForNoOutput request = \case
   NoOutputTimedOut -> expectationFailure $ unwords ["The implementation timed out on", request]
-  NoOutputCrashed -> expectationFailure $ unwords ["The implementation crashed or broke the protocol on", request]
+  NoOutputCrashed how -> expectationFailure $ unlines [unwords ["The implementation crashed or broke the protocol on", request], how]
   NoOutputRejected message -> expectationFailure $ unlines [unwords ["The implementation could not parse or render", request], message]
 
 echoRoundTrip :: Echo -> (SB.ByteString -> SB.ByteString) -> Calendar -> IO RoundTrip
@@ -273,7 +274,7 @@ echoRendered echo input = do
   response <- echoCalendar echo input
   pure $ case response of
     EchoResponseTimedOut -> Left NoOutputTimedOut
-    EchoResponseCrashed -> Left NoOutputCrashed
+    EchoResponseCrashed how -> Left $ NoOutputCrashed how
     EchoResponseRejected message -> Left $ NoOutputRejected $ decodeLeniently message
     EchoResponseRendered output -> Right output
 
@@ -334,7 +335,8 @@ data EchoResponse
   = EchoResponseRendered !SB.ByteString
   | EchoResponseRejected !SB.ByteString
   | EchoResponseTimedOut
-  | EchoResponseCrashed
+  | -- | With how it did
+    EchoResponseCrashed !String
   deriving (Show, Eq)
 
 -- | The response to one request.
@@ -356,16 +358,39 @@ echoCalendar Echo {..} input = mask $ \restore -> do
       ( try $ timeout echoTimeoutMicroseconds $ do
           SB.hPut (getStdin process) (SB.snoc input 0)
           hFlush (getStdin process)
-          readResponse (getStdout process)
+          response <- readResponse (getStdout process)
+          case response of
+            Just parsed -> pure parsed
+            Nothing -> crashedResponse process "It ended its output"
       )
       `onException` putMVar echoState (EchoStateStale process)
   let (state', response) = case result of
-        Right (Just (Just parsed)) -> (EchoStateReady process, parsed)
+        Right (Just parsed) -> (stateAfter process parsed, parsed)
         Right Nothing -> (EchoStateStale process, EchoResponseTimedOut)
-        Right (Just Nothing) -> (EchoStateStale process, EchoResponseCrashed)
-        Left (_ :: IOException) -> (EchoStateStale process, EchoResponseCrashed)
+        Left e -> (EchoStateStale process, EchoResponseCrashed (show @IOException e))
   putMVar echoState state'
   pure response
+
+-- | A process that broke the protocol cannot get another request.
+stateAfter :: EchoProcess -> EchoResponse -> EchoState
+stateAfter process = \case
+  EchoResponseRendered _ -> EchoStateReady process
+  EchoResponseRejected _ -> EchoStateReady process
+  EchoResponseTimedOut -> EchoStateStale process
+  EchoResponseCrashed _ -> EchoStateStale process
+
+crashedResponse :: EchoProcess -> String -> IO EchoResponse
+crashedResponse process how = do
+  -- A process can end its output before it stops.
+  exitCode <- timeout 1000000 (waitExitCode process)
+  pure $
+    EchoResponseCrashed $
+      concat
+        [ how,
+          case exitCode of
+            Just code -> concat [", and stopped with ", show @ExitCode code, "."]
+            Nothing -> ", but kept running."
+        ]
 
 -- | Read one response of the [ref:EchoProtocol].
 --
@@ -378,15 +403,15 @@ readResponse h = do
         chunk <- SB.hGetSome h 65536
         case SB.unsnoc chunk of
           Nothing -> pure Nothing
-          Just (rest, 0) -> pure $ parseResponse $ SB.concat $ reverse $ rest : chunks
+          Just (rest, 0) -> pure $ Just $ parseResponse $ SB.concat $ reverse $ rest : chunks
           Just _ -> go (chunk : chunks)
   go []
 
-parseResponse :: SB.ByteString -> Maybe EchoResponse
+parseResponse :: SB.ByteString -> EchoResponse
 parseResponse response = case SB.uncons response of
-  Just (0x4f, rendered) -> Just $ EchoResponseRendered rendered
-  Just (0x45, message) -> Just $ EchoResponseRejected message
-  _ -> Nothing
+  Just (0x4f, rendered) -> EchoResponseRendered rendered
+  Just (0x45, message) -> EchoResponseRejected message
+  _ -> EchoResponseCrashed $ unwords ["Its response starts with neither O nor E:", decodeLeniently response]
 
 -- | Long enough for a slow implementation on a loaded machine.
 echoTimeoutMicroseconds :: Int
