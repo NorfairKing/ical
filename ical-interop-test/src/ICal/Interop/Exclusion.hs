@@ -4,6 +4,14 @@
 module ICal.Interop.Exclusion
   ( Exclusion (..),
     exclusion,
+    ExclusionExample (..),
+    Symptom (..),
+    changes,
+    rejects,
+    crashes,
+    timesOut,
+    rendersInvalid,
+    rendersUnstably,
     avoidAll,
     eachWithoutIt,
     inCalendar,
@@ -31,12 +39,55 @@ data Exclusion = Exclusion
     -- | Calendars that the implementation does not round-trip because of the
     -- bug, so that the tests notice when a new version of it no longer has
     -- the bug.
-    exclusionExamples :: !(NonEmpty Text),
+    exclusionExamples :: !(NonEmpty ExclusionExample),
     exclusionAvoid :: !(Calendar -> Calendar)
   }
 
-exclusion :: String -> NonEmpty Text -> (Calendar -> Calendar) -> Exclusion
+exclusion :: String -> NonEmpty ExclusionExample -> (Calendar -> Calendar) -> Exclusion
 exclusion = Exclusion
+
+-- | A calendar that triggers a bug.
+--
+-- The symptom tells the bug from any other failure, such as a timeout on a
+-- busy machine, which would hide that a new version no longer has the bug.
+data ExclusionExample = ExclusionExample
+  { exclusionExampleSymptom :: !Symptom,
+    exclusionExampleCalendar :: !Text
+  }
+
+-- | What an implementation does with a calendar that it does not round-trip.
+data Symptom
+  = -- | It renders a calendar that means something else.
+    SymptomChanges
+  | -- | It reports that it cannot parse or render the calendar.
+    SymptomRejects
+  | -- | It stops without a response.
+    SymptomCrashes
+  | -- | It takes too long to respond.
+    SymptomTimesOut
+  | -- | It renders something that we cannot parse.
+    SymptomRendersInvalid
+  | -- | It fails on what it rendered, or renders that in another way.
+    SymptomRendersUnstably
+  deriving (Show, Eq)
+
+changes :: Text -> ExclusionExample
+changes = ExclusionExample SymptomChanges
+
+rejects :: Text -> ExclusionExample
+rejects = ExclusionExample SymptomRejects
+
+crashes :: Text -> ExclusionExample
+crashes = ExclusionExample SymptomCrashes
+
+timesOut :: Text -> ExclusionExample
+timesOut = ExclusionExample SymptomTimesOut
+
+rendersInvalid :: Text -> ExclusionExample
+rendersInvalid = ExclusionExample SymptomRendersInvalid
+
+rendersUnstably :: Text -> ExclusionExample
+rendersUnstably = ExclusionExample SymptomRendersUnstably
 
 -- | Applies the last exclusion first.
 avoidAll :: [Exclusion] -> Calendar -> Calendar

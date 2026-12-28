@@ -45,8 +45,8 @@ icalNetExclusions =
     -- sides of the fold.
     exclusion
       "characters outside of the Basic Multilingual Plane at a fold"
-      ( inEvent ["SUMMARY:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\x1f600\&b"]
-          :| [ inEvent ["SUMMARY:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\x1f600\&b"]
+      ( changes (inEvent ["SUMMARY:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\x1f600\&b"])
+          :| [ changes (inEvent ["SUMMARY:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\x1f600\&b"])
              ]
       )
       withoutFoldedSurrogatePairs,
@@ -54,39 +54,38 @@ icalNetExclusions =
     -- but the grammar bounds none of them.
     exclusion
       "large COUNTs, INTERVALs and numbers in durations"
-      ( inEvent ["RRULE:FREQ=DAILY;COUNT=2147483648"]
-          :| [ inEvent ["RRULE:FREQ=DAILY;INTERVAL=2147483648"],
-               inEvent ["DURATION:P2147483648D"]
+      ( rejects (inEvent ["RRULE:FREQ=DAILY;COUNT=2147483648"])
+          :| [ rejects (inEvent ["RRULE:FREQ=DAILY;INTERVAL=2147483648"]),
+               rejects (inEvent ["DURATION:P2147483648D"])
              ]
       )
-      ( everywhere (\(Interval i) -> Interval (min i int32Max))
-          . everywhere (\(Count c) -> Count (min c int32Max))
+      ( withIntervalsAndCountsAtMost int32Max int32Max
           . everywhere (withDurationNumbersAtMost int32Max int32Max)
       ),
     -- Ical.Net rejects a COUNT of zero, which the grammar allows.
     exclusion
       "a COUNT of zero"
-      (inEvent ["RRULE:FREQ=DAILY;COUNT=0"] :| [])
+      (rejects (inEvent ["RRULE:FREQ=DAILY;COUNT=0"]) :| [])
       (everywhere (\(Count c) -> Count (max 1 c))),
     -- Ical.Net renders a duration of hours and seconds without minutes, such
     -- as PT1H1S, which the grammar does not allow.
     exclusion
       "hours and seconds without minutes"
-      (inEvent ["DURATION:PT1H0M1S"] :| [])
+      (rendersInvalid (inEvent ["DURATION:PT1H0M1S"]) :| [])
       (everywhere withoutHoursAndSecondsOnly),
     -- Ical.Net renders a GEO number with six decimals, and with fifteen
     -- significant digits.
     exclusion
       "more than six decimals in GEO"
-      (inEvent ["GEO:1.12345678;2.0"] :| [])
+      (changes (inEvent ["GEO:1.12345678;2.0"]) :| [])
       (everywhere (\(GeographicPosition latitude longitude) -> GeographicPosition (sixDecimals latitude) (sixDecimals longitude))),
     -- Ical.Net decodes the binary value of a property that it does not
     -- model, such as IMAGE, as UTF-8 text, so it replaces the bytes that are
     -- not UTF-8, and escapes the text before it encodes it again.
     exclusion
       "binary data that is not plain text"
-      ( inEvent ["IMAGE;VALUE=BINARY;ENCODING=BASE64:/w=="]
-          :| [ inEvent ["X-A;VALUE=BINARY;ENCODING=BASE64:LA=="]
+      ( changes (inEvent ["IMAGE;VALUE=BINARY;ENCODING=BASE64:/w=="])
+          :| [ changes (inEvent ["X-A;VALUE=BINARY;ENCODING=BASE64:LA=="])
              ]
       )
       ( everywhere (\i -> i {imageContents = fmap utf8Binary (imageContents i)})
@@ -96,19 +95,19 @@ icalNetExclusions =
     -- whatever its value type.
     exclusion
       "ENCODING on values that are not binary"
-      (inEvent ["X-A;ENCODING=BASE64;VALUE=INTEGER:1234"] :| [])
+      (rendersInvalid (inEvent ["X-A;ENCODING=BASE64;VALUE=INTEGER:1234"]) :| [])
       (everywhere (\p -> p {otherPropertyParameters = M.delete (parameterName (Proxy :: Proxy Encoding)) (otherPropertyParameters p)})),
     -- Ical.Net escapes the value of a property that it does not model, such
     -- as IMAGE, and of ORGANIZER, as if it were TEXT, whatever its value
     -- type.
     exclusion
       "separators in values that are not TEXT"
-      ( inEvent ["IMAGE;VALUE=URI:https://example.com/a,b"]
-          :| [ inEvent ["CONFERENCE;VALUE=URI:https://example.com/a,b"],
-               inCalendar ["SOURCE;VALUE=URI:https://example.com/a,b"],
-               inEvent ["ORGANIZER:mailto:a,b@example.com"],
-               inEvent ["X-A;VALUE=URI:https://example.com/a,b"],
-               inEvent ["X-A;VALUE=X-FOO:a,b"]
+      ( rendersInvalid (inEvent ["IMAGE;VALUE=URI:https://example.com/a,b"])
+          :| [ rendersInvalid (inEvent ["CONFERENCE;VALUE=URI:https://example.com/a,b"]),
+               rendersInvalid (inCalendar ["SOURCE;VALUE=URI:https://example.com/a,b"]),
+               rendersInvalid (inEvent ["ORGANIZER:mailto:a,b@example.com"]),
+               rendersInvalid (inEvent ["X-A;VALUE=URI:https://example.com/a,b"]),
+               changes (inEvent ["X-A;VALUE=X-FOO:a,b"])
              ]
       )
       ( everywhere (\i -> i {imageContents = either (Left . withoutTextSpecials) Right (imageContents i)})
@@ -120,18 +119,18 @@ icalNetExclusions =
     -- A RECUR value cannot do without semicolons.
     exclusion
       "RECUR values of unknown properties"
-      (inEvent ["X-A;VALUE=RECUR:FREQ=DAILY;COUNT=1"] :| [])
+      (rendersInvalid (inEvent ["X-A;VALUE=RECUR:FREQ=DAILY;COUNT=1"]) :| [])
       (everywhere (withoutOtherPropertiesOfType (== ValueDataTypeRecur))),
     -- Ical.Net mangles a REQUEST-STATUS with an empty description or
     -- exception data, or with a code that it cannot read as one digit
     -- followed by ints without leading zeros.
     exclusion
       "unusual parts of a REQUEST-STATUS"
-      ( inEvent ["REQUEST-STATUS:2.0;"]
-          :| [ inEvent ["REQUEST-STATUS:2.0;a;"],
-               inEvent ["REQUEST-STATUS:2.0;a;\x1680"],
-               inEvent ["REQUEST-STATUS:12.0;a"],
-               inEvent ["REQUEST-STATUS:2.01;a"]
+      ( changes (inEvent ["REQUEST-STATUS:2.0;"])
+          :| [ changes (inEvent ["REQUEST-STATUS:2.0;a;"]),
+               changes (inEvent ["REQUEST-STATUS:2.0;a;\x1680"]),
+               rendersInvalid (inEvent ["REQUEST-STATUS:12.0;a"]),
+               changes (inEvent ["REQUEST-STATUS:2.01;a"])
              ]
       )
       (everywhere (S.filter icalNetReadsRequestStatus)),
@@ -139,49 +138,51 @@ icalNetExclusions =
     -- floating.
     exclusion
       "empty time zone identifiers"
-      ( withTimeZone
-          [ "TZID:",
-            "BEGIN:STANDARD",
-            "DTSTART:19671029T020000",
-            "TZOFFSETFROM:-0400",
-            "TZOFFSETTO:-0500",
-            "END:STANDARD"
-          ]
-          ["DTSTART;TZID=:20200101T120000"]
+      ( changes
+          ( withTimeZone
+              [ "TZID:",
+                "BEGIN:STANDARD",
+                "DTSTART:19671029T020000",
+                "TZOFFSETFROM:-0400",
+                "TZOFFSETTO:-0500",
+                "END:STANDARD"
+              ]
+              ["DTSTART;TZID=:20200101T120000"]
+          )
           :| []
       )
       (withPlainTimeZoneIdentifiers (not . T.null)),
     -- Ical.Net rejects a leap second, which RFC 5545 allows.
     exclusion
       "leap seconds"
-      (inEvent ["DTEND:19970630T235960Z"] :| [])
+      (rejects (inEvent ["DTEND:19970630T235960Z"]) :| [])
       withoutLeapSeconds,
     -- Ical.Net holds date-times as a .NET DateTime, which starts at the year 1.
     exclusion
       "the year 0"
-      (inEvent ["DTEND:00000101T000000Z"] :| [])
+      (rejects (inEvent ["DTEND:00000101T000000Z"]) :| [])
       withoutYearZero,
     -- Ical.Net drops the FREEBUSY properties of a VFREEBUSY.
     exclusion
       "the FREEBUSY property"
-      (inFreeBusy ["FREEBUSY:19970308T160000Z/PT3H"] :| [])
+      (changes (inFreeBusy ["FREEBUSY:19970308T160000Z/PT3H"]) :| [])
       (everywhere (\f -> f {freebusyFreeBusyIntervals = S.empty})),
     -- Ical.Net replaces an empty UID by a new one.
     exclusion
       "an empty UID"
-      (T.replace "UID:0" "UID:" (inEvent []) :| [])
+      (changes (T.replace "UID:0" "UID:" (inEvent [])) :| [])
       (everywhere (\(UID u) -> UID (if T.null u then "empty" else u))),
     -- Ical.Net drops a URI that System.Uri rejects.
     exclusion
       "URIs that System.Uri rejects"
-      (inEvent ["URL:http://[v1.a]/"] :| [])
+      (changes (inEvent ["URL:http://[v1.a]/"]) :| [])
       (everywhere (\(URI u) -> URI (dotnetAcceptedURI u))),
     -- Ical.Net reads a calendar user address as a mailto URI: it puts
     -- "mailto:" before one of another scheme, or drops it.
     exclusion
       "calendar user addresses that are not mailto URIs"
-      ( inEvent ["ATTENDEE:https://example.com/a"]
-          :| [ inEvent ["ORGANIZER:urn:x"]
+      ( changes (inEvent ["ATTENDEE:https://example.com/a"])
+          :| [ rendersInvalid (inEvent ["ORGANIZER:urn:x"])
              ]
       )
       (everywhere (\(CalAddress u) -> CalAddress (mailtoURI u))),
@@ -189,12 +190,12 @@ icalNetExclusions =
     -- quoted value.
     exclusion
       "more than one value of a parameter"
-      ( inEvent ["X-A;X-P=a,b:c"]
-          :| [ inEvent ["ATTENDEE;DELEGATED-FROM=\"mailto:a@example.com\",\"mailto:b@example.com\":mailto:c@example.com"],
-               inEvent ["ATTENDEE;DELEGATED-TO=\"mailto:a@example.com\",\"mailto:b@example.com\":mailto:c@example.com"],
-               inEvent ["ATTENDEE;MEMBER=\"mailto:a@example.com\",\"mailto:b@example.com\":mailto:c@example.com"],
-               inEvent ["IMAGE;VALUE=URI;DISPLAY=BADGE,THUMBNAIL:https://example.com/a.png"],
-               inEvent ["CONFERENCE;VALUE=URI;FEATURE=AUDIO,VIDEO:https://example.com/a"]
+      ( changes (inEvent ["X-A;X-P=a,b:c"])
+          :| [ changes (inEvent ["ATTENDEE;DELEGATED-FROM=\"mailto:a@example.com\",\"mailto:b@example.com\":mailto:c@example.com"]),
+               changes (inEvent ["ATTENDEE;DELEGATED-TO=\"mailto:a@example.com\",\"mailto:b@example.com\":mailto:c@example.com"]),
+               changes (inEvent ["ATTENDEE;MEMBER=\"mailto:a@example.com\",\"mailto:b@example.com\":mailto:c@example.com"]),
+               rendersInvalid (inEvent ["IMAGE;VALUE=URI;DISPLAY=BADGE,THUMBNAIL:https://example.com/a.png"]),
+               rendersInvalid (inEvent ["CONFERENCE;VALUE=URI;FEATURE=AUDIO,VIDEO:https://example.com/a"])
              ]
       )
       ( withOneValuePerOtherParameter
@@ -204,7 +205,7 @@ icalNetExclusions =
     -- Ical.Net reads a parameter value of only whitespace as an empty one.
     exclusion
       "parameter values of only whitespace"
-      (inEvent ["ATTENDEE;CN=\" \":mailto:a@example.com"] :| [])
+      (changes (inEvent ["ATTENDEE;CN=\" \":mailto:a@example.com"]) :| [])
       (everywhere withoutWhitespaceOnlyValue)
   ]
 

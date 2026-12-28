@@ -36,20 +36,20 @@ rustIcalendarExclusions =
     -- as one value.
     exclusion
       "more than one value of an unknown parameter"
-      (inEvent ["X-A;X-P=a,b:c"] :| [])
+      (changes (inEvent ["X-A;X-P=a,b:c"]) :| [])
       withOneValuePerOtherParameter,
     -- The crate escapes the commas, semicolons and backslashes in the value of
     -- a property of a value type that it does not know, as if it were TEXT,
     -- but RFC 5545 requires an application to keep such a value as it is.
     exclusion
       "separators in unknown value types"
-      (inEvent ["X-A;VALUE=X-FOO:a;b"] :| [])
+      (changes (inEvent ["X-A;VALUE=X-FOO:a;b"]) :| [])
       (everywhere (mapOtherPropertyUnknownValue (T.filter (`notElem` [',', ';', '\\'])))),
     -- The crate escapes the semicolons that separate the parts of a
     -- REQUEST-STATUS.
     exclusion
       "REQUEST-STATUS"
-      (inEvent ["REQUEST-STATUS:2.0;Success"] :| [])
+      (rendersInvalid (inEvent ["REQUEST-STATUS:2.0;Success"]) :| [])
       (everywhere (const S.empty :: Set RequestStatus -> Set RequestStatus)),
     -- The crate keeps one property per name, except for the names it lists
     -- as able to occur more than once, which leaves out some that RFC 5545
@@ -57,12 +57,12 @@ rustIcalendarExclusions =
     -- RELATED-TO.
     exclusion
       "properties that occur more than once"
-      ( inEvent ["RRULE:FREQ=DAILY", "RRULE:FREQ=WEEKLY"]
-          :| [ inEvent ["RELATED-TO:a", "RELATED-TO:b"],
-               inObservance ["TZNAME:a", "TZNAME:b"],
-               inJournal ["DESCRIPTION:a", "DESCRIPTION:b"],
-               inEvent ["IMAGE;VALUE=URI:https://example.com/a", "IMAGE;VALUE=URI:https://example.com/b"],
-               inEvent ["CONFERENCE;VALUE=URI:https://example.com/a", "CONFERENCE;VALUE=URI:https://example.com/b"]
+      ( changes (inEvent ["RRULE:FREQ=DAILY", "RRULE:FREQ=WEEKLY"])
+          :| [ changes (inEvent ["RELATED-TO:a", "RELATED-TO:b"]),
+               changes (inObservance ["TZNAME:a", "TZNAME:b"]),
+               changes (inJournal ["DESCRIPTION:a", "DESCRIPTION:b"]),
+               changes (inEvent ["IMAGE;VALUE=URI:https://example.com/a", "IMAGE;VALUE=URI:https://example.com/b"]),
+               changes (inEvent ["CONFERENCE;VALUE=URI:https://example.com/a", "CONFERENCE;VALUE=URI:https://example.com/b"])
              ]
       )
       ( everywhere (S.take 1 :: Set RecurrenceRule -> Set RecurrenceRule)
@@ -75,8 +75,8 @@ rustIcalendarExclusions =
     -- The crate quotes a parameter with multiple values as one value.
     exclusion
       "more than one value of a parameter"
-      ( inEvent ["IMAGE;VALUE=URI;DISPLAY=BADGE,THUMBNAIL:https://example.com/a.png"]
-          :| [ inEvent ["CONFERENCE;VALUE=URI;FEATURE=AUDIO,VIDEO:https://example.com/a"]
+      ( rendersInvalid (inEvent ["IMAGE;VALUE=URI;DISPLAY=BADGE,THUMBNAIL:https://example.com/a.png"])
+          :| [ rendersInvalid (inEvent ["CONFERENCE;VALUE=URI;FEATURE=AUDIO,VIDEO:https://example.com/a"])
              ]
       )
       withOneDisplayAndFeature

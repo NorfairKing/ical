@@ -30,6 +30,6 @@ golangIcalExclusions =
     -- REQUEST-STATUS.
     exclusion
       "REQUEST-STATUS"
-      (inEvent ["REQUEST-STATUS:2.0;Success"] :| [])
+      (rendersInvalid (inEvent ["REQUEST-STATUS:2.0;Success"]) :| [])
       (everywhere (const S.empty :: Set RequestStatus -> Set RequestStatus))
   ]

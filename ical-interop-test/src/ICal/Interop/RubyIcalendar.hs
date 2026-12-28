@@ -18,7 +18,6 @@ import qualified Data.List.NonEmpty as NE
 import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as M
 import Data.Maybe (fromMaybe, isJust)
-import qualified Data.Set as S
 import Data.Text (Text)
 import qualified Data.Text as T
 import qualified Data.Time as Time
@@ -45,14 +44,14 @@ rubyIcalendarExclusions =
     -- does not know.
     exclusion
       "empty values of an unknown parameter"
-      (inEvent ["X-A;X-P=a,,b:c"] :| [])
+      (changes (inEvent ["X-A;X-P=a,,b:c"]) :| [])
       (everywhere withoutEmptyValuesInLists),
     -- The gem adds a TZID=UTC parameter to an EXDATE or RDATE that lists more
     -- than one UTC date-time.
     exclusion
       "more than one UTC date-time in EXDATE and RDATE"
-      ( inEvent ["EXDATE:20070914T221958Z,20390201T080040Z"]
-          :| [ inEvent ["RDATE:20070914T221958Z,20390201T080040Z"]
+      ( rendersInvalid (inEvent ["EXDATE:20070914T221958Z,20390201T080040Z"])
+          :| [ rendersInvalid (inEvent ["RDATE:20070914T221958Z,20390201T080040Z"])
              ]
       )
       ( everywhere normaliseExceptionDateTimes
@@ -61,41 +60,41 @@ rubyIcalendarExclusions =
     -- The gem renders a zero duration as "P".
     exclusion
       "zero durations"
-      (inEvent ["DURATION:PT0S"] :| [])
+      (rendersInvalid (inEvent ["DURATION:PT0S"]) :| [])
       (everywhere withoutZeroDuration),
     -- The gem drops leap seconds.
     exclusion
       "leap seconds"
-      (inEvent ["DTEND:19970630T235960Z"] :| [])
+      (changes (inEvent ["DTEND:19970630T235960Z"]) :| [])
       withoutLeapSeconds,
     -- The gem holds dates as a Ruby Date, which uses the Julian calendar until
     -- the cutover to the Gregorian one, so it rejects the days in between.
     exclusion
       "the days that the Gregorian cutover skipped"
-      (inEvent ["DTEND:15821010T000000Z"] :| [])
+      (rejects (inEvent ["DTEND:15821010T000000Z"]) :| [])
       withoutGregorianCutover,
     -- The gem reads the recurrence rules of time zone observances with
     -- ice_cube, which rejects BYWEEKNO and BYDAY occurrences beyond five.
     exclusion
       "BYxxx parts in observances"
-      ( inObservance ["RRULE:FREQ=YEARLY;BYWEEKNO=1"]
-          :| [ inObservance ["RRULE:FREQ=YEARLY;BYDAY=6SU"]
+      ( rejects (inObservance ["RRULE:FREQ=YEARLY;BYWEEKNO=1"])
+          :| [ rejects (inObservance ["RRULE:FREQ=YEARLY;BYDAY=6SU"])
              ]
       )
-      (everywhere (\o -> o {observanceRecurrenceRules = S.map withoutByParts (observanceRecurrenceRules o)})),
+      (mapObservanceRules withoutByParts),
     -- ice_cube steps through every occurrence of an observance from its start
     -- to find the offset of a date-time, which takes longer than the timeout
     -- for a rule more frequent than yearly over decades.
     exclusion
       "observance rules more frequent than yearly"
-      (inObservance ["RRULE:FREQ=MINUTELY"] :| [])
-      (everywhere (\o -> o {observanceRecurrenceRules = S.map (\rule -> rule {recurrenceRuleFrequency = max FrequencyYearly (recurrenceRuleFrequency rule)}) (observanceRecurrenceRules o)})),
+      (timesOut (inObservance ["RRULE:FREQ=MINUTELY"]) :| [])
+      (mapObservanceRules (\rule -> rule {recurrenceRuleFrequency = FrequencyYearly})),
     -- Even for a yearly rule, the thousands of years up to the last date-times
     -- that RFC 5545 allows take about a second each time.
     exclusion
       "zoned date-times far in the future"
-      ( withTimeZone yearlyObservances ["DTSTART;TZID=Test:99990101T120000"]
-          :| [ withTimeZone yearlyObservances ["DTSTART:19960918T143000Z", "RDATE;TZID=Test:99990101T120000"]
+      ( timesOut (withTimeZone yearlyObservances ["DTSTART;TZID=Test:99990101T120000"])
+          :| [ timesOut (withTimeZone yearlyObservances ["DTSTART:19960918T143000Z", "RDATE;TZID=Test:99990101T120000"])
              ]
       )
       ( everywhere zonedDateTimeBefore2100
@@ -104,31 +103,31 @@ rubyIcalendarExclusions =
     -- The gem renders a duration of hours and seconds without minutes.
     exclusion
       "hours and seconds without minutes"
-      (inEvent ["DURATION:PT1H0M1S"] :| [])
+      (rendersInvalid (inEvent ["DURATION:PT1H0M1S"]) :| [])
       (everywhere withoutHoursAndSecondsOnly),
     -- The gem drops the VALUE=URI parameter of an IMAGE, which has no default
     -- value type.
     exclusion
       "IMAGEs with a URI"
-      (inEvent ["IMAGE;VALUE=URI;DISPLAY=BADGE:https://example.com/a.png"] :| [])
+      (rendersInvalid (inEvent ["IMAGE;VALUE=URI;DISPLAY=BADGE:https://example.com/a.png"]) :| [])
       (everywhere (filter (isRight . imageContents))),
     -- The gem drops the semicolon before an empty REQUEST-STATUS
     -- description.
     exclusion
       "an empty description in REQUEST-STATUS"
-      (inEvent ["REQUEST-STATUS:2.0;"] :| [])
+      (rendersInvalid (inEvent ["REQUEST-STATUS:2.0;"]) :| [])
       (everywhere (\rs -> rs {requestStatusDescription = nonEmptyDescription (requestStatusDescription rs)})),
     -- The gem drops the empty exception data of a REQUEST-STATUS.
     exclusion
       "empty exception data in REQUEST-STATUS"
-      (inEvent ["REQUEST-STATUS:2.0;Success;"] :| [])
+      (changes (inEvent ["REQUEST-STATUS:2.0;Success;"]) :| [])
       (everywhere (\rs -> rs {requestStatusExceptionData = nonEmptyDescription <$> requestStatusExceptionData rs})),
     -- The gem drops an empty CATEGORIES or RESOURCES value, and crashes on
     -- more than one.
     exclusion
       "empty CATEGORIES and RESOURCES"
-      ( inEvent ["CATEGORIES:a,"]
-          :| [ inEvent ["RESOURCES:a,"]
+      ( changes (inEvent ["CATEGORIES:a,"])
+          :| [ changes (inEvent ["RESOURCES:a,"])
              ]
       )
       ( everywhere (\c -> c {categories = nonEmptyDescription <$> categories c})
@@ -142,9 +141,9 @@ rubyIcalendarExclusions =
     -- This can leave a text empty, which the changes above then replace.
     exclusion
       "escaped backslashes before separators"
-      ( inEvent ["CATEGORIES:a\\\\,b"]
-          :| [ inEvent ["RESOURCES:a\\\\,b"],
-               inEvent ["REQUEST-STATUS:2.0;a\\\\;b"]
+      ( changes (inEvent ["CATEGORIES:a\\\\,b"])
+          :| [ changes (inEvent ["RESOURCES:a\\\\,b"]),
+               changes (inEvent ["REQUEST-STATUS:2.0;a\\\\;b"])
              ]
       )
       withoutBackslashesBeforeSeparators,
@@ -157,23 +156,23 @@ rubyIcalendarExclusions =
     -- The URIs in parameters stay as they are.
     exclusion
       "URIs that Ruby rewrites"
-      ( inEvent ["URL:http://example.com:080/"]
-          :| [ inEvent ["URL:http://example.com:80/"],
-               inEvent ["URL:http://@example.com/"],
-               inEvent ["URL:http://example.com/?a'b"],
-               inEvent ["URL:http://example.com/a,b;c"],
-               inEvent ["URL:mailto:/a?b"],
-               inEvent ["URL:file:/a"],
-               inEvent ["URL:ftp:?a"],
-               inEvent ["URL:ftp://example.com//a"],
-               inTimeZone ["TZURL:http://example.com:080/"],
-               inCalendar ["SOURCE;VALUE=URI:http://example.com:080/"],
-               inEvent ["CONFERENCE;VALUE=URI:http://example.com:080/"],
-               inEvent ["ATTACH:http://example.com:080/"],
-               inEvent ["ATTENDEE:http://example.com:080/"],
-               inEvent ["ORGANIZER:http://example.com:080/"],
-               inEvent ["X-A;VALUE=URI:http://example.com:080/"],
-               inEvent ["X-A;VALUE=CAL-ADDRESS:http://example.com:080/"]
+      ( changes (inEvent ["URL:http://example.com:080/"])
+          :| [ changes (inEvent ["URL:http://example.com:80/"]),
+               changes (inEvent ["URL:http://@example.com/"]),
+               changes (inEvent ["URL:http://example.com/?a'b"]),
+               changes (inEvent ["URL:http://example.com/a,b;c"]),
+               changes (inEvent ["URL:mailto:/a?b"]),
+               changes (inEvent ["URL:file:/a"]),
+               changes (inEvent ["URL:ftp:?a"]),
+               changes (inEvent ["URL:ftp://example.com//a"]),
+               changes (inTimeZone ["TZURL:http://example.com:080/"]),
+               changes (inCalendar ["SOURCE;VALUE=URI:http://example.com:080/"]),
+               changes (inEvent ["CONFERENCE;VALUE=URI:http://example.com:080/"]),
+               changes (inEvent ["ATTACH:http://example.com:080/"]),
+               changes (inEvent ["ATTENDEE:http://example.com:080/"]),
+               changes (inEvent ["ORGANIZER:http://example.com:080/"]),
+               changes (inEvent ["X-A;VALUE=URI:http://example.com:080/"]),
+               changes (inEvent ["X-A;VALUE=CAL-ADDRESS:http://example.com:080/"])
              ]
       )
       ( everywhere (\(URI u) -> URI (rubyStableURI u))
@@ -183,21 +182,23 @@ rubyIcalendarExclusions =
     -- the value TEXT.
     exclusion
       "unknown value types"
-      (inEvent ["X-A;VALUE=X-FOO:a;b"] :| [])
+      (changes (inEvent ["X-A;VALUE=X-FOO:a;b"]) :| [])
       (everywhere (withoutOtherPropertiesOfType isValueDataTypeOther)),
     -- ice_cube steps through the years of a rule in an observance, and fails
     -- when it lands on a day that the Gregorian cutover skipped.
     exclusion
       "observances before the Gregorian cutover"
-      ( withTimeZone
-          [ "BEGIN:STANDARD",
-            "DTSTART:13671002T175427",
-            "RRULE:FREQ=YEARLY",
-            "TZOFFSETFROM:-0400",
-            "TZOFFSETTO:-0500",
-            "END:STANDARD"
-          ]
-          ["DTSTART;TZID=Test:20200101T120000"]
+      ( rejects
+          ( withTimeZone
+              [ "BEGIN:STANDARD",
+                "DTSTART:13671002T175427",
+                "RRULE:FREQ=YEARLY",
+                "TZOFFSETFROM:-0400",
+                "TZOFFSETTO:-0500",
+                "END:STANDARD"
+              ]
+              ["DTSTART;TZID=Test:20200101T120000"]
+          )
           :| []
       )
       (everywhere (\o -> o {observanceDateTimeStart = withDays (max (Time.fromGregorian 1583 1 1)) (observanceDateTimeStart o)})),
@@ -205,9 +206,9 @@ rubyIcalendarExclusions =
     -- below 1e-4, with an exponent, which their grammars do not allow.
     exclusion
       "numbers with an exponent"
-      ( inEvent ["X-A;VALUE=FLOAT:0.00001"]
-          :| [ inEvent ["X-A;VALUE=FLOAT:1000000000000000.0"],
-               inEvent ["GEO:1;0.00001"]
+      ( rendersInvalid (inEvent ["X-A;VALUE=FLOAT:0.00001"])
+          :| [ rendersInvalid (inEvent ["X-A;VALUE=FLOAT:1000000000000000.0"]),
+               rendersInvalid (inEvent ["GEO:1;0.00001"])
              ]
       )
       ( everywhere (withFloatsBetween 1e-4 1e15)
@@ -226,7 +227,7 @@ yearlyObservances =
         "RRULE:FREQ=YEARLY",
         "END:STANDARD"
       ]
-    | year <- [1950 .. 1989]
+    | year <- [1870 .. 1989]
     ]
 
 zonedDateTimeBefore2100 :: DateTime -> DateTime

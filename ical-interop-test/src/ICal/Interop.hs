@@ -6,6 +6,7 @@
 module ICal.Interop
   ( Implementation (..),
     echoSpec,
+    exclusionExampleTest,
     withEcho,
     echoCalendar,
     EchoResponse (..),
@@ -19,7 +20,6 @@ import Control.Exception (IOException, bracket, catch, mask, onException, throwI
 import Control.Monad (forM_)
 import qualified Data.ByteString as SB
 import qualified Data.List.NonEmpty as NE
-import Data.Text (Text)
 import qualified Data.Text as T
 import qualified Data.Text.Encoding as TE
 import qualified Data.Text.Encoding.Error as TE
@@ -112,12 +112,12 @@ echoSpec implementation@Implementation {..} = do
   describe (unwords ["the exclusions for", fromRelFile implementationEchoProgram]) $
     forM_ (eachWithoutIt implementationExclusions) $ \(this, others) ->
       describe (exclusionName this) $
-        forM_ (NE.zip (NE.fromList [1 :: Int ..]) (exclusionExamples this)) $ \(number, example) ->
+        forM_ (zip [1 :: Int ..] (NE.toList (exclusionExamples this))) $ \(number, example) ->
           it (unwords ["needs the exclusion for example", show @Int number]) $
             exclusionExampleTest implementation others example
 
--- | Test that the implementation does not round-trip an example of an
--- exclusion without that exclusion, and does with it.
+-- | Test that the implementation has the symptom of an example of an
+-- exclusion without that exclusion, and round-trips the example with it.
 --
 -- The other exclusions apply to the example either way, because an exclusion
 -- is only needed for what the others leave.
@@ -125,11 +125,11 @@ exclusionExampleTest ::
   Implementation ->
   -- | The other exclusions
   [Exclusion] ->
-  Text ->
+  ExclusionExample ->
   IO ()
-exclusionExampleTest Implementation {..} others example =
-  context (unlines ["example:", T.unpack example]) $ do
-    calendar <- case runConform (parseICalendar example) of
+exclusionExampleTest Implementation {..} others ExclusionExample {..} =
+  context (unlines ["example:", T.unpack exclusionExampleCalendar]) $ do
+    calendar <- case runConform (parseICalendar exclusionExampleCalendar) of
       Right ([calendar], _) -> pure calendar
       Right (calendars, _) -> expectationFailure $ unwords ["Expected one calendar in the example, got", show @Int (length calendars)]
       Left err -> expectationFailure $ unlines ["Could not parse the example:", show @(HaltReason ICalParseError ICalParseFixableError) err]
@@ -141,7 +141,9 @@ exclusionExampleTest Implementation {..} others example =
             echoRoundTrip echo implementationRepairOutput (avoidAll exclusions calendar)
     withoutThis <- roundTripWith others
     case withoutThis of
-      RoundTripFailed _ -> pure ()
+      RoundTripFailed failure ->
+        context "without the exclusion" $
+          foldr context (failureSymptom failure `shouldBe` exclusionExampleSymptom) (roundTripFailureContext failure)
       RoundTripFaithful ->
         expectationFailure $
           unlines
@@ -164,20 +166,42 @@ data RoundTripFailure = RoundTripFailure
   }
 
 data RoundTripFailureReason
-  = -- | There was no output, or we could not parse it.
-    RoundTripFailureReasonMessage !String
+  = -- | The implementation gave no output for the input.
+    RoundTripFailureReasonNoOutput !NoOutput
+  | -- | We could not parse the output.
+    RoundTripFailureReasonInvalid !String
   | -- | The output means something else than the input.
     RoundTripFailureReasonDifference
       -- | What the output means
       ![Calendar]
       -- | What the input means
       ![Calendar]
+  | -- | The implementation gave no output for its own output.
+    RoundTripFailureReasonNoOutputAgain !NoOutput
   | -- | The implementation renders its own output in another way.
     RoundTripFailureReasonUnstable
       -- | What it rendered for its own output
       !T.Text
       -- | Its own output
       !T.Text
+
+-- | Why an implementation gave no output.
+data NoOutput
+  = NoOutputTimedOut
+  | NoOutputCrashed
+  | -- | With its error message
+    NoOutputRejected !String
+
+failureSymptom :: RoundTripFailure -> Symptom
+failureSymptom failure = case roundTripFailureReason failure of
+  RoundTripFailureReasonNoOutput noOutput -> case noOutput of
+    NoOutputTimedOut -> SymptomTimesOut
+    NoOutputCrashed -> SymptomCrashes
+    NoOutputRejected _ -> SymptomRejects
+  RoundTripFailureReasonInvalid _ -> SymptomRendersInvalid
+  RoundTripFailureReasonDifference _ _ -> SymptomChanges
+  RoundTripFailureReasonNoOutputAgain _ -> SymptomRendersUnstably
+  RoundTripFailureReasonUnstable _ _ -> SymptomRendersUnstably
 
 shouldBeFaithful :: RoundTrip -> IO ()
 shouldBeFaithful = \case
@@ -187,12 +211,20 @@ shouldBeFaithful = \case
 
 failForReason :: RoundTripFailureReason -> IO ()
 failForReason = \case
-  RoundTripFailureReasonMessage message -> expectationFailure message
+  RoundTripFailureReasonNoOutput noOutput -> failForNoOutput "the input" noOutput
+  RoundTripFailureReasonInvalid message -> expectationFailure $ unlines ["Could not parse the output:", message]
   RoundTripFailureReasonDifference actual expected -> do
     -- The rendered text gives a more readable diff.
     renderICalendar actual `textShouldBe` renderICalendar expected
     actual `shouldBe` expected
+  RoundTripFailureReasonNoOutputAgain noOutput -> failForNoOutput "its own output" noOutput
   RoundTripFailureReasonUnstable outputAgain output -> outputAgain `textShouldBe` output
+
+failForNoOutput :: String -> NoOutput -> IO ()
+failForNoOutput request = \case
+  NoOutputTimedOut -> expectationFailure $ unwords ["The implementation timed out on", request]
+  NoOutputCrashed -> expectationFailure $ unwords ["The implementation crashed or broke the protocol on", request]
+  NoOutputRejected message -> expectationFailure $ unlines [unwords ["The implementation could not parse or render", request], message]
 
 echoRoundTrip :: Echo -> (SB.ByteString -> SB.ByteString) -> Calendar -> IO RoundTrip
 echoRoundTrip echo repairOutput calendar = do
@@ -206,13 +238,13 @@ echoRoundTrip echo repairOutput calendar = do
             }
   echoed <- echoRendered echo input
   case repairOutput <$> echoed of
-    Left reason -> pure $ failed [] reason
+    Left noOutput -> pure $ failed [] $ RoundTripFailureReasonNoOutput noOutput
     Right output -> do
       let failedWithOutput = failed [unlines ["output:", decodeLeniently output]]
       -- Warnings are about what the calendar means, such as multiple RRULEs,
       -- which the input may already have.
       case runConform (parseICalendarByteString output) of
-        Left err -> pure $ failedWithOutput $ RoundTripFailureReasonMessage $ unlines ["Could not parse the output:", show @(HaltReason ICalParseError ICalParseFixableError) err]
+        Left err -> pure $ failedWithOutput $ RoundTripFailureReasonInvalid $ show @(HaltReason ICalParseError ICalParseFixableError) err
         Right (calendars, _) -> do
           let actual = map normalise calendars
           -- RFC 5545 lets an implementation drop the properties that it does
@@ -226,7 +258,7 @@ echoRoundTrip echo repairOutput calendar = do
               -- This needs no normalisation, and does not involve our parser.
               echoedAgain <- echoRendered echo output
               pure $ case repairOutput <$> echoedAgain of
-                Left reason -> failedWithOutput reason
+                Left noOutput -> failedWithOutput $ RoundTripFailureReasonNoOutputAgain noOutput
                 Right outputAgain -> do
                   -- The order of properties and components carries no meaning.
                   let ordered = normaliseContentOrder . decodeText
@@ -236,14 +268,13 @@ echoRoundTrip echo repairOutput calendar = do
 
 -- | The calendars that the external implementation renders back, or why there
 -- are none.
-echoRendered :: Echo -> SB.ByteString -> IO (Either RoundTripFailureReason SB.ByteString)
+echoRendered :: Echo -> SB.ByteString -> IO (Either NoOutput SB.ByteString)
 echoRendered echo input = do
-  let program = fromRelFile (echoProgram echo)
   response <- echoCalendar echo input
   pure $ case response of
-    EchoResponseTimedOut -> Left $ RoundTripFailureReasonMessage $ unwords [program, "timed out."]
-    EchoResponseCrashed -> Left $ RoundTripFailureReasonMessage $ unwords [program, "crashed or broke the protocol."]
-    EchoResponseRejected message -> Left $ RoundTripFailureReasonMessage $ unlines [unwords [program, "could not parse the input:"], decodeLeniently message]
+    EchoResponseTimedOut -> Left NoOutputTimedOut
+    EchoResponseCrashed -> Left NoOutputCrashed
+    EchoResponseRejected message -> Left $ NoOutputRejected $ decodeLeniently message
     EchoResponseRendered output -> Right output
 
 data Echo = Echo

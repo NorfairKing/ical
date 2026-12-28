@@ -30,6 +30,6 @@ goIcalExclusions =
     -- once.
     exclusion
       "more than one RRULE"
-      (inEvent ["RRULE:FREQ=DAILY", "RRULE:FREQ=WEEKLY"] :| [])
+      (rejects (inEvent ["RRULE:FREQ=DAILY", "RRULE:FREQ=WEEKLY"]) :| [])
       (everywhere (\event -> event {eventRecurrenceRules = S.take 1 (eventRecurrenceRules event)}))
   ]

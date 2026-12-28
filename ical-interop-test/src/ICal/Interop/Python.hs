@@ -40,15 +40,15 @@ icalendarExclusions =
     -- REQUEST-STATUS.
     exclusion
       "REQUEST-STATUS"
-      (inEvent ["REQUEST-STATUS:2.0;Success"] :| [])
+      (rendersInvalid (inEvent ["REQUEST-STATUS:2.0;Success"]) :| [])
       (everywhere (const S.empty :: Set RequestStatus -> Set RequestStatus)),
     -- icalendar parses a property named N or ADR by the grammar that
     -- vCard gives it, in any component, but iCalendar defines no such
     -- property, so it is an iana-prop or x-prop whose value is TEXT by default.
     exclusion
       "properties named N and ADR"
-      ( inEvent ["N:a"]
-          :| [ inEvent ["ADR:a"]
+      ( rejects (inEvent ["N:a"])
+          :| [ rejects (inEvent ["ADR:a"])
              ]
       )
       (everywhere (\m -> M.withoutKeys m (S.fromList ["N", "ADR"]) :: Map ContentLineName (NonEmpty OtherProperty))),
@@ -58,9 +58,9 @@ icalendarExclusions =
     -- does not define as it is.
     exclusion
       "the value types N, ADR and GEO"
-      ( inEvent ["X-A;VALUE=N:x"]
-          :| [ inEvent ["X-A;VALUE=ADR:x"],
-               inEvent ["X-A;VALUE=GEO:x"]
+      ( rejects (inEvent ["X-A;VALUE=N:x"])
+          :| [ rejects (inEvent ["X-A;VALUE=ADR:x"]),
+               rejects (inEvent ["X-A;VALUE=GEO:x"])
              ]
       )
       (everywhere (withoutOtherPropertiesOfType (`elem` map (ValueDataTypeOther . ParamValueUnquoted) ["N", "ADR", "GEO"]))),
@@ -68,9 +68,9 @@ icalendarExclusions =
     -- below 1e-4, with an exponent, which their grammars do not allow.
     exclusion
       "numbers with an exponent"
-      ( inEvent ["X-A;VALUE=FLOAT:0.00001"]
-          :| [ inEvent ["X-A;VALUE=FLOAT:10000000000000000.0"],
-               inEvent ["GEO:1;0.00001"]
+      ( rendersInvalid (inEvent ["X-A;VALUE=FLOAT:0.00001"])
+          :| [ rendersInvalid (inEvent ["X-A;VALUE=FLOAT:10000000000000000.0"]),
+               rendersInvalid (inEvent ["GEO:1;0.00001"])
              ]
       )
       ( everywhere (withFloatsBetween 1e-4 1e16)
@@ -79,19 +79,19 @@ icalendarExclusions =
     -- icalendar computes the end of a period of a start and a duration.
     exclusion
       "periods that end after the year 9999"
-      (inEvent ["RDATE;VALUE=PERIOD:19810214T051007Z/P3000000D"] :| [])
+      (rejects (inEvent ["RDATE;VALUE=PERIOD:19810214T051007Z/P3000000D"]) :| [])
       (everywhere withPeriodsEndingBeforeYear10000),
     -- icalendar holds a duration as a Python timedelta, which is shorter than
     -- a billion days, but the grammar bounds no duration.
     exclusion
       "durations of a billion days"
-      (inEvent ["DURATION:P1000000000D"] :| [])
+      (rejects (inEvent ["DURATION:P1000000000D"]) :| [])
       (everywhere (withDurationNumbersAtMost 100000000 100000000)),
     -- dateutil, which icalendar uses for time zones, rejects any
     -- parameter on TZNAME.
     exclusion
       "parameters on TZNAME"
-      (inObservance ["TZNAME;LANGUAGE=en:EST"] :| [])
+      (rejects (inObservance ["TZNAME;LANGUAGE=en:EST"]) :| [])
       (everywhere (\name -> name {timeZoneNameLanguage = Nothing})),
     -- dateutil also rejects a property of a time zone or an observance that it
     -- does not know, unless its name starts with "X-".
@@ -99,8 +99,8 @@ icalendarExclusions =
     -- does not know.
     exclusion
       "unknown properties in time zones"
-      ( inObservance ["FOO:a"]
-          :| [ inTimeZone ["FOO:a"]
+      ( rejects (inObservance ["FOO:a"])
+          :| [ rejects (inTimeZone ["FOO:a"])
              ]
       )
       (\c -> c {calendarTimeZones = map (everywhere xNamedOtherProperties) (calendarTimeZones c)}),
@@ -108,77 +108,77 @@ icalendarExclusions =
     -- grammar bounds neither.
     exclusion
       "large COUNTs and INTERVALs"
-      ( inEvent ["RRULE:FREQ=DAILY;COUNT=2147483648"]
-          :| [ inEvent ["RRULE:FREQ=DAILY;INTERVAL=2147483648"]
+      ( rejects (inEvent ["RRULE:FREQ=DAILY;COUNT=2147483648"])
+          :| [ rejects (inEvent ["RRULE:FREQ=DAILY;INTERVAL=2147483648"])
              ]
       )
-      ( everywhere (\(Interval i) -> Interval (min i int32Max))
-          . everywhere (\(Count c) -> Count (min c int32Max))
-      ),
+      (withIntervalsAndCountsAtMost int32Max int32Max),
     -- icalendar strips the whitespace around parameter values.
     exclusion
       "whitespace around parameter values"
-      (inEvent ["ATTENDEE;CN= a :mailto:a@example.com"] :| [])
+      (changes (inEvent ["ATTENDEE;CN= a :mailto:a@example.com"]) :| [])
       (everywhere (mapParamValue T.strip)),
     -- icalendar joins the values of RESOURCES into one value.
     exclusion
       "more than one value in RESOURCES"
-      (inEvent ["RESOURCES:a,b"] :| [])
+      (changes (inEvent ["RESOURCES:a,b"]) :| [])
       (everywhere (\r -> r {resources = NE.head (resources r) :| []})),
     -- dateutil, which icalendar uses for time zones, rejects RRULEs whose
     -- BYxxx parts select no dates.
     exclusion
       "observance rules that select no dates"
-      ( withTimeZone
-          [ "BEGIN:STANDARD",
-            "DTSTART:19671029T020000",
-            "TZOFFSETFROM:-0400",
-            "TZOFFSETTO:-0500",
-            "RRULE:FREQ=HOURLY;INTERVAL=24;BYHOUR=5",
-            "END:STANDARD",
-            "BEGIN:STANDARD",
-            "DTSTART:19800101T000000",
-            "TZOFFSETFROM:-0500",
-            "TZOFFSETTO:-0400",
-            "END:STANDARD"
-          ]
-          ["DTSTART;TZID=Test:20200101T120000"]
+      ( rejects
+          ( withTimeZone
+              [ "BEGIN:STANDARD",
+                "DTSTART:19671029T020000",
+                "TZOFFSETFROM:-0400",
+                "TZOFFSETTO:-0500",
+                "RRULE:FREQ=HOURLY;INTERVAL=24;BYHOUR=5",
+                "END:STANDARD",
+                "BEGIN:STANDARD",
+                "DTSTART:19800101T000000",
+                "TZOFFSETFROM:-0500",
+                "TZOFFSETTO:-0400",
+                "END:STANDARD"
+              ]
+              ["DTSTART;TZID=Test:20200101T120000"]
+          )
           :| []
       )
-      (everywhere (\o -> o {observanceRecurrenceRules = S.map withoutByParts (observanceRecurrenceRules o)})),
+      (mapObservanceRules withoutByParts),
     -- icalendar trades 24 exact hours for a nominal day in durations.
     exclusion
       "24 hours in a duration"
-      (inEvent ["DURATION:PT24H"] :| [])
+      (changes (inEvent ["DURATION:PT24H"]) :| [])
       (everywhere withoutWholeDaysOfHours),
     -- icalendar takes a backslash before a colon or a semicolon in a
     -- parameter value as an escape, and renders a quoted value that ends in a
     -- backslash without quotes, but paramtext allows a backslash.
     exclusion
       "backslashes in parameter values"
-      (inEvent ["ATTENDEE;CN=a\\;ROLE=CHAIR:mailto:a@example.com"] :| [])
+      (changes (inEvent ["ATTENDEE;CN=a\\;ROLE=CHAIR:mailto:a@example.com"]) :| [])
       (everywhere withoutBackslashes),
     -- icalendar drops a U+FEFF, the byte order mark, at the start of a text
     -- value.
     exclusion
       "a leading byte order mark"
-      (inEvent ["SUMMARY:\xfeff\&a"] :| [])
+      (changes (inEvent ["SUMMARY:\xfeff\&a"]) :| [])
       (everywhere (T.dropWhile (== '\xFEFF'))),
     -- icalendar hands the text of a VTIMEZONE to dateutil, which splits it
     -- into lines wherever Python sees a line break, and that includes the
     -- characters U+0085, U+2028 and U+2029 that TEXT allows.
     exclusion
       "Unicode line breaks in time zones"
-      ( inObservance ["TZNAME:a\x2029\&b"]
-          :| [ inObservance ["COMMENT:a\x85\&b"]
+      ( rejects (inObservance ["TZNAME:a\x2029\&b"])
+          :| [ rejects (inObservance ["COMMENT:a\x85\&b"])
              ]
       )
       (everywhere (everywhere withoutUnicodeLineBreaks :: TimeZone -> TimeZone)),
     -- Python's datetime has no leap seconds, and starts at the year 1.
     exclusion
       "leap seconds and the year 0"
-      ( inEvent ["DTEND:19970630T235960Z"]
-          :| [ inEvent ["DTEND:00000101T000000Z"]
+      ( rejects (inEvent ["DTEND:19970630T235960Z"])
+          :| [ rejects (inEvent ["DTEND:00000101T000000Z"])
              ]
       )
       ( withoutLeapSeconds
@@ -192,24 +192,28 @@ icalendarExclusions =
     -- breaking the link between TZIDs and VTIMEZONEs.
     exclusion
       "time zone identifiers that cannot be file names"
-      ( withTimeZone
-          [ "TZID:",
-            "BEGIN:STANDARD",
-            "DTSTART:19671029T020000",
-            "TZOFFSETFROM:-0400",
-            "TZOFFSETTO:-0500",
-            "END:STANDARD"
-          ]
-          ["DTSTART;TZID=:20200101T120000"]
-          :| [ withTimeZone
-                 [ "TZID:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-                   "BEGIN:STANDARD",
-                   "DTSTART:19671029T020000",
-                   "TZOFFSETFROM:-0400",
-                   "TZOFFSETTO:-0500",
-                   "END:STANDARD"
-                 ]
-                 ["DTSTART;TZID=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:20200101T120000"]
+      ( rejects
+          ( withTimeZone
+              [ "TZID:",
+                "BEGIN:STANDARD",
+                "DTSTART:19671029T020000",
+                "TZOFFSETFROM:-0400",
+                "TZOFFSETTO:-0500",
+                "END:STANDARD"
+              ]
+              ["DTSTART;TZID=:20200101T120000"]
+          )
+          :| [ rejects
+                 ( withTimeZone
+                     [ T.append "TZID:" (T.replicate 300 "a"),
+                       "BEGIN:STANDARD",
+                       "DTSTART:19671029T020000",
+                       "TZOFFSETFROM:-0400",
+                       "TZOFFSETTO:-0500",
+                       "END:STANDARD"
+                     ]
+                     [T.concat ["DTSTART;TZID=", T.replicate 300 "a", ":20200101T120000"]]
+                 )
              ]
       )
       ( withPlainTimeZoneIdentifiers

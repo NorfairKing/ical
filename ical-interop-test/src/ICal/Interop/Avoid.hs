@@ -12,6 +12,8 @@ module ICal.Interop.Avoid
     withoutHoursAndSecondsOnly,
     withoutWholeDaysOfHours,
     withoutByParts,
+    mapObservanceRules,
+    withIntervalsAndCountsAtMost,
     withPlainTimeZoneIdentifiers,
     withExactTimeZoneIdentifierParams,
     withoutSurroundingWhitespace,
@@ -148,6 +150,25 @@ withoutByParts rule =
     { recurrenceRuleInterval = recurrenceRuleInterval rule,
       recurrenceRuleUntilCount = recurrenceRuleUntilCount rule
     }
+
+-- | Changes the recurrence rules of time zones only.
+mapObservanceRules :: (RecurrenceRule -> RecurrenceRule) -> Calendar -> Calendar
+mapObservanceRules change =
+  everywhere $ \observance ->
+    observance {observanceRecurrenceRules = S.map change (observanceRecurrenceRules observance)}
+
+-- | Bounds INTERVAL and COUNT, for implementations that hold them in a bounded
+-- type.
+withIntervalsAndCountsAtMost ::
+  -- | The largest INTERVAL
+  Word ->
+  -- | The largest COUNT
+  Word ->
+  Calendar ->
+  Calendar
+withIntervalsAndCountsAtMost largestInterval largestCount =
+  everywhere (\(Interval interval) -> Interval (min interval largestInterval))
+    . everywhere (\(Count count) -> Count (min count largestCount))
 
 -- | Replaces the time zone identifiers that an implementation cannot keep,
 -- in VTIMEZONEs and TZID parameters alike, by plain ones, so that they keep

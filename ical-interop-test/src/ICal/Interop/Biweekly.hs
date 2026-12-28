@@ -39,10 +39,10 @@ biweeklyExclusions =
     -- and renders a caret as itself, which can start an escape.
     exclusion
       "characters that RFC 6868 escapes"
-      ( inEvent ["X-A;X-P=a^^nb:c"]
-          :| [ inEvent ["ATTENDEE;CN=a^'b:mailto:a@example.com"],
-               inEvent ["ATTENDEE;CN=a^nb:mailto:a@example.com"],
-               inEvent ["ATTACH;FMTTYPE=a/b^^n:https://example.com/a"]
+      ( changes (inEvent ["X-A;X-P=a^^nb:c"])
+          :| [ rejects (inEvent ["ATTENDEE;CN=a^'b:mailto:a@example.com"]),
+               rejects (inEvent ["ATTENDEE;CN=a^nb:mailto:a@example.com"]),
+               rendersInvalid (inEvent ["ATTACH;FMTTYPE=a/b^^n:https://example.com/a"])
              ]
       )
       ( everywhere withoutCaretEscapedCharacters
@@ -54,23 +54,27 @@ biweeklyExclusions =
     -- RFC 5545 makes parameter values case-insensitive.
     exclusion
       "time zone identifiers that are empty or differ in case"
-      ( withTimeZone
-          [ "TZID:",
-            "BEGIN:STANDARD",
-            "DTSTART:19671029T020000",
-            "TZOFFSETFROM:-0400",
-            "TZOFFSETTO:-0500",
-            "END:STANDARD"
-          ]
-          ["DTSTART;TZID=:20200101T120000"]
-          :| [ withTimeZone
-                 [ "BEGIN:STANDARD",
-                   "DTSTART:19671029T020000",
-                   "TZOFFSETFROM:-0400",
-                   "TZOFFSETTO:-0500",
-                   "END:STANDARD"
-                 ]
-                 ["DTSTART;TZID=TEST:20200101T120000"]
+      ( rendersInvalid
+          ( withTimeZone
+              [ "TZID:",
+                "BEGIN:STANDARD",
+                "DTSTART:19671029T020000",
+                "TZOFFSETFROM:-0400",
+                "TZOFFSETTO:-0500",
+                "END:STANDARD"
+              ]
+              ["DTSTART;TZID=:20200101T120000"]
+          )
+          :| [ rendersInvalid
+                 ( withTimeZone
+                     [ "BEGIN:STANDARD",
+                       "DTSTART:19671029T020000",
+                       "TZOFFSETFROM:-0400",
+                       "TZOFFSETTO:-0500",
+                       "END:STANDARD"
+                     ]
+                     ["DTSTART;TZID=TEST:20200101T120000"]
+                 )
              ]
       )
       ( withExactTimeZoneIdentifierParams
@@ -80,8 +84,8 @@ biweeklyExclusions =
     -- digits of numbers from 1000 on with commas.
     exclusion
       "GEO numbers with more than six decimals or from 1000 on"
-      ( inEvent ["GEO:1.12345678;2.0"]
-          :| [ inEvent ["GEO:1;1000.5"]
+      ( changes (inEvent ["GEO:1.12345678;2.0"])
+          :| [ rendersInvalid (inEvent ["GEO:1;1000.5"])
              ]
       )
       (everywhere (\(GeographicPosition latitude longitude) -> GeographicPosition (geographicNumber latitude) (geographicNumber longitude))),
@@ -89,37 +93,35 @@ biweeklyExclusions =
     -- one.
     exclusion
       "a REQUEST-STATUS without exception data"
-      (inEvent ["REQUEST-STATUS:2.0;Success"] :| [])
+      (changes (inEvent ["REQUEST-STATUS:2.0;Success"]) :| [])
       (everywhere (\requestStatus -> requestStatus {requestStatusExceptionData = Just (fromMaybe T.empty (requestStatusExceptionData requestStatus))})),
     -- biweekly drops an INTERVAL or a COUNT that does not fit in a signed
     -- 32-bit integer.
     exclusion
       "large COUNTs and INTERVALs"
-      ( inEvent ["RRULE:FREQ=DAILY;COUNT=2147483648"]
-          :| [ inEvent ["RRULE:FREQ=DAILY;INTERVAL=2147483648"]
+      ( changes (inEvent ["RRULE:FREQ=DAILY;COUNT=2147483648"])
+          :| [ changes (inEvent ["RRULE:FREQ=DAILY;INTERVAL=2147483648"])
              ]
       )
-      ( everywhere (\(Interval i) -> Interval (min i int32Max))
-          . everywhere (\(Count c) -> Count (min c int32Max))
-      ),
+      (withIntervalsAndCountsAtMost int32Max int32Max),
     -- biweekly drops the seconds of a UTC offset.
     exclusion
       "the seconds of UTC offsets"
-      (inObservance ["TZOFFSETFROM:-040030"] :| [])
+      (changes (inObservance ["TZOFFSETFROM:-040030"]) :| [])
       (everywhere (\(UTCOffset offset) -> UTCOffset (offset - offset `rem` 60))),
     -- biweekly drops the VALUE=URI that RFC 7986 requires on an IMAGE with a
     -- URI.
     exclusion
       "IMAGEs with a URI"
-      (inEvent ["IMAGE;VALUE=URI:https://example.com/a.png"] :| [])
+      (rendersInvalid (inEvent ["IMAGE;VALUE=URI:https://example.com/a.png"]) :| [])
       (everywhere (filter (isRight . imageContents) :: [Image] -> [Image])),
     -- biweekly escapes semicolons and commas in the URI of a URL, SOURCE or
     -- TZURL as if it were text.
     exclusion
       "separators in URIs"
-      ( inEvent ["URL:https://example.com/a,b"]
-          :| [ inCalendar ["SOURCE;VALUE=URI:https://example.com/a,b"],
-               inTimeZone ["TZURL:https://example.com/a,b"]
+      ( rendersInvalid (inEvent ["URL:https://example.com/a,b"])
+          :| [ rendersInvalid (inCalendar ["SOURCE;VALUE=URI:https://example.com/a,b"]),
+               rendersInvalid (inTimeZone ["TZURL:https://example.com/a,b"])
              ]
       )
       ( everywhere (\(URL uri) -> URL (withoutTextSpecials uri))
@@ -130,59 +132,63 @@ biweeklyExclusions =
     -- biweekly iterates over the onsets of every observance, from its start up
     -- to the present and to each date-time in that time zone, when it parses a
     -- calendar.
+    -- It keeps all of them, so it runs out of memory on a rule that recurs
+    -- often enough.
     -- It steps through a rule more frequent than daily at least day by day,
     -- whatever its INTERVAL, which takes longer than the timeout for a time
     -- zone with a few dozen of those.
     exclusion
       "observance rules more frequent than daily"
-      (inObservance ["RRULE:FREQ=SECONDLY"] :| [])
-      (everywhere (\observance -> observance {observanceRecurrenceRules = S.map atMostDaily (observanceRecurrenceRules observance)})),
+      (crashes (inObservance ["RRULE:FREQ=SECONDLY"]) :| [])
+      (mapObservanceRules atMostDaily),
     -- biweekly fails an assertion when the year overflows while it iterates
     -- over the onsets of an observance, which an INTERVAL of more than about
     -- 10^8 makes it do.
     exclusion
       "large INTERVALs in observances"
-      (inObservance ["RRULE:FREQ=MONTHLY;INTERVAL=2147483647"] :| [])
-      (everywhere (\observance -> observance {observanceRecurrenceRules = S.map (\rule -> rule {recurrenceRuleInterval = Interval (min 100000000 (unInterval (recurrenceRuleInterval rule)))}) (observanceRecurrenceRules observance)})),
-    -- biweekly does not finish parsing a VTIMEZONE with some observances that
+      (crashes (inObservance ["RRULE:FREQ=MONTHLY;INTERVAL=2147483647"]) :| [])
+      (mapObservanceRules (everywhere (\(Interval i) -> Interval (min 100000000 i)))),
+    -- biweekly runs out of memory on a VTIMEZONE with some observances that
     -- repeat weekly at a BYSETPOS among several times of day, such as
     -- FREQ=WEEKLY;BYHOUR=1,23;BYSETPOS=-1.
     exclusion
       "weekly observance rules with BYSETPOS"
-      (inObservance ["RRULE:FREQ=WEEKLY;BYHOUR=1,23;BYSETPOS=-1"] :| [])
-      (everywhere (\observance -> observance {observanceRecurrenceRules = S.map withoutWeeklySetPositions (observanceRecurrenceRules observance)})),
+      (crashes (inObservance ["RRULE:FREQ=WEEKLY;BYHOUR=1,23;BYSETPOS=-1"]) :| [])
+      (mapObservanceRules withoutWeeklySetPositions),
     -- biweekly renders a date-time in some of the hours after a transition
     -- between standard and daylight time an hour earlier, even when both have
     -- the same offset.
     exclusion
       "transitions between standard and daylight time"
-      ( withTimeZone
-          [ "BEGIN:STANDARD",
-            "DTSTART:20000101T000000",
-            "TZOFFSETFROM:-0500",
-            "TZOFFSETTO:-0500",
-            "END:STANDARD",
-            "BEGIN:DAYLIGHT",
-            "DTSTART:20100601T053342",
-            "TZOFFSETFROM:-0500",
-            "TZOFFSETTO:-0500",
-            "END:DAYLIGHT"
-          ]
-          ["DTSTART;TZID=Test:20100601T131500"]
+      ( changes
+          ( withTimeZone
+              [ "BEGIN:STANDARD",
+                "DTSTART:20000101T000000",
+                "TZOFFSETFROM:-0500",
+                "TZOFFSETTO:-0500",
+                "END:STANDARD",
+                "BEGIN:DAYLIGHT",
+                "DTSTART:20100601T053342",
+                "TZOFFSETFROM:-0500",
+                "TZOFFSETTO:-0500",
+                "END:DAYLIGHT"
+              ]
+              ["DTSTART;TZID=Test:20100601T131500"]
+          )
           :| []
       )
       (mapReferencedTimeZones withoutDaylightTime),
     -- biweekly renders a date-time at a leap second as the second after it.
     exclusion
       "leap seconds"
-      (inEvent ["DTEND:19970630T235960Z"] :| [])
+      (changes (inEvent ["DTEND:19970630T235960Z"]) :| [])
       withoutLeapSeconds,
     -- biweekly renders the year of a DTSTART or an RDATE in an observance
     -- without leading zeros.
     exclusion
       "observances before the year 1000"
-      ( inObservance ["DTSTART:04450101T020000"]
-          :| [ inObservance ["RDATE:04450101T020000"]
+      ( rendersInvalid (inObservance ["DTSTART:04450101T020000"])
+          :| [ rendersInvalid (inObservance ["RDATE:04450101T020000"])
              ]
       )
       (\calendar -> calendar {calendarTimeZones = withDays (max (Time.fromGregorian 1000 1 1)) (calendarTimeZones calendar)}),
@@ -191,8 +197,8 @@ biweeklyExclusions =
     -- 0, so it changes the days that these do not have.
     exclusion
       "the year 0 and the days that the Gregorian cutover skipped"
-      ( inEvent ["DTEND:15821010T000000Z"]
-          :| [ inEvent ["DTEND:00000101T000000Z"]
+      ( changes (inEvent ["DTEND:15821010T000000Z"])
+          :| [ changes (inEvent ["DTEND:00000101T000000Z"])
              ]
       )
       ( withoutGregorianCutover
@@ -202,7 +208,7 @@ biweeklyExclusions =
     -- after the VERSION that it supports.
     exclusion
       "versions that are no version numbers"
-      (T.replace "VERSION:2.0" "VERSION:a;2.0" (inEvent []) :| [])
+      (rendersInvalid (T.replace "VERSION:2.0" "VERSION:a;2.0" (inEvent [])) :| [])
       (\calendar -> if hasVersionNumbers (calendarVersion calendar) then calendar else calendar {calendarVersion = version20})
   ]
 

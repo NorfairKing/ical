@@ -1,0 +1,3 @@
+#!/bin/sh
+# Implements the [ref:EchoProtocol], but rejects a calendar with a COLOR.
+exec sed --null-data --unbuffered -e '/COLOR:/{s/.*/EI do not know COLOR/;b}' -e 's/^/O/'

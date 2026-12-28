@@ -46,15 +46,17 @@ ical4jExclusions =
     -- refers to it.
     exclusion
       "time zone identifiers outside of ASCII that differ in case"
-      ( withTimeZone
-          [ "TZID:\xa7bb",
-            "BEGIN:STANDARD",
-            "DTSTART:19671029T020000",
-            "TZOFFSETFROM:-0400",
-            "TZOFFSETTO:-0500",
-            "END:STANDARD"
-          ]
-          ["DTSTART;TZID=\xa7ba:19960918T143000"]
+      ( rendersInvalid
+          ( withTimeZone
+              [ "TZID:\xa7bb",
+                "BEGIN:STANDARD",
+                "DTSTART:19671029T020000",
+                "TZOFFSETFROM:-0400",
+                "TZOFFSETTO:-0500",
+                "END:STANDARD"
+              ]
+              ["DTSTART;TZID=\xa7ba:19960918T143000"]
+          )
           :| []
       )
       withExactTimeZoneIdentifierParams,
@@ -63,8 +65,8 @@ ical4jExclusions =
     -- empty.
     exclusion
       "more than one value of an unknown parameter"
-      ( inEvent ["X-A;X-P=\"a\",\"b\":c"]
-          :| [ inEvent ["X-A;X-P=a,,b:c"]
+      ( changes (inEvent ["X-A;X-P=\"a\",\"b\":c"])
+          :| [ changes (inEvent ["X-A;X-P=a,,b:c"])
              ]
       )
       withOneValuePerOtherParameter,
@@ -74,22 +76,22 @@ ical4jExclusions =
     -- it does not know.
     exclusion
       "GAP parameters"
-      (inEvent ["X-A;GAP=a:x"] :| [])
+      (rejects (inEvent ["X-A;GAP=a:x"]) :| [])
       (everywhere (\p -> p {otherPropertyParameters = M.delete (ParamName (CI.mk "GAP")) (otherPropertyParameters p)})),
     -- ical4j drops the TZID parameter of every property in an observance,
     -- which makes a date-time or time in a property that it does not know
     -- floating.
     exclusion
       "TZID on the properties of an observance"
-      (inObservance ["X-A;VALUE=TIME;TZID=Test:010203"] :| [])
-      (everywhere (\o -> o {observanceOtherProperties = runIdentity (traverseOtherPropertiesTimeZones (const (Identity Nothing)) (observanceOtherProperties o))})),
+      (changes (inObservance ["X-A;VALUE=TIME;TZID=Test:010203"]) :| [])
+      (everywhere withoutTimeZonesInOtherProperties),
     -- ical4j rejects the iana-token values of DISPLAY and FEATURE that it does
     -- not know, and the x-names that start with a lower-case "x-", which
     -- RFC 7986 allows.
     exclusion
       "unknown values of DISPLAY and FEATURE"
-      ( inEvent ["IMAGE;VALUE=URI;DISPLAY=FOO:https://example.com/a.png"]
-          :| [ inEvent ["CONFERENCE;VALUE=URI;FEATURE=x-foo:https://example.com/a"]
+      ( rejects (inEvent ["IMAGE;VALUE=URI;DISPLAY=FOO:https://example.com/a.png"])
+          :| [ rejects (inEvent ["CONFERENCE;VALUE=URI;FEATURE=x-foo:https://example.com/a"])
              ]
       )
       ( everywhere ical4jDisplay
@@ -99,9 +101,9 @@ ical4jExclusions =
     -- of RFC 3986, and rejects some URIs that RFC 3986 allows.
     exclusion
       "URIs that RFC 2396 does not allow"
-      ( inEvent ["URL:http://[v1.a]/"]
-          :| [ inEvent ["URL:a:"],
-               inEvent ["ORGANIZER:a:"]
+      ( rejects (inEvent ["URL:http://[v1.a]/"])
+          :| [ rejects (inEvent ["URL:a:"]),
+               rejects (inEvent ["ORGANIZER:a:"])
              ]
       )
       javaAcceptedURIs,
@@ -109,14 +111,14 @@ ical4jExclusions =
     -- too, unless their name starts with "X-".
     exclusion
       "the known parameters of unknown properties"
-      ( inEvent ["FOO;DISPLAY=a:x"]
-          :| [ inEvent ["FOO;FEATURE=a:x"],
-               inEvent ["FOO;ALTREP=\"http://[v6.3]\":x"],
-               inEvent ["FOO;DIR=\"http://[v6.3]\":x"],
-               inEvent ["FOO;SENT-BY=\"http://[v6.3]\":x"],
-               inEvent ["FOO;DELEGATED-FROM=\"http://[v6.3]\":x"],
-               inEvent ["FOO;DELEGATED-TO=\"http://[v6.3]\":x"],
-               inEvent ["FOO;MEMBER=\"http://[v6.3]\":x"]
+      ( rejects (inEvent ["FOO;DISPLAY=a:x"])
+          :| [ rejects (inEvent ["FOO;FEATURE=a:x"]),
+               rejects (inEvent ["FOO;ALTREP=\"http://[v6.3]\":x"]),
+               rejects (inEvent ["FOO;DIR=\"http://[v6.3]\":x"]),
+               rejects (inEvent ["FOO;SENT-BY=\"http://[v6.3]\":x"]),
+               rejects (inEvent ["FOO;DELEGATED-FROM=\"http://[v6.3]\":x"]),
+               rejects (inEvent ["FOO;DELEGATED-TO=\"http://[v6.3]\":x"]),
+               rejects (inEvent ["FOO;MEMBER=\"http://[v6.3]\":x"])
              ]
       )
       ( everywhere (overOtherPropertyParameter (Proxy :: Proxy Display) (NE.map ical4jDisplay))
@@ -132,28 +134,28 @@ ical4jExclusions =
     -- which the grammar of GEO does not allow.
     exclusion
       "small GEO numbers"
-      (inEvent ["GEO:1;0.0000001"] :| [])
+      (rendersInvalid (inEvent ["GEO:1;0.0000001"]) :| [])
       (everywhere (withGeographicPositionsBetween 1e-6 (1 / 0))),
     -- ical4j renders a period of a start and a duration as a start and an end,
     -- with as many digits for the year of its end as it needs.
     exclusion
       "periods that end after the year 9999"
-      (inFreeBusy ["FREEBUSY:19810214T051007Z/P3000000D"] :| [])
+      (rendersInvalid (inFreeBusy ["FREEBUSY:19810214T051007Z/P3000000D"]) :| [])
       (everywhere withPeriodsEndingBeforeYear10000),
     -- ical4j builds the zone rules of a VTIMEZONE by stepping through the
     -- occurrences of its observances, with the year in an int, which one step
     -- of a large INTERVAL overflows, but the grammar bounds no INTERVAL.
     exclusion
       "large INTERVALs in observances"
-      (inObservance ["RRULE:FREQ=YEARLY;INTERVAL=2147483647"] :| [])
-      (everywhere (\o -> o {observanceRecurrenceRules = S.map (\rule -> rule {recurrenceRuleInterval = Interval (min 100000000 (unInterval (recurrenceRuleInterval rule)))}) (observanceRecurrenceRules o)})),
+      (rejects (inObservance ["RRULE:FREQ=YEARLY;INTERVAL=2147483647"]) :| [])
+      (mapObservanceRules (everywhere (\(Interval i) -> Interval (min 100000000 i)))),
     -- ical4j holds the number of days of a duration as an int, and so its
     -- number of weeks times seven, and its other numbers in a long of seconds,
     -- but the grammar bounds none of them.
     exclusion
       "large numbers in durations"
-      ( inEvent ["DURATION:P2147483648D"]
-          :| [ inEvent ["DURATION:P306783379W"]
+      ( rejects (inEvent ["DURATION:P2147483648D"])
+          :| [ rejects (inEvent ["DURATION:P306783379W"])
              ]
       )
       (everywhere (withDurationNumbersAtMost (int32Max `div` 7) int32Max)),
@@ -161,33 +163,33 @@ ical4jExclusions =
     -- neither.
     exclusion
       "large COUNTs and INTERVALs"
-      ( inEvent ["RRULE:FREQ=DAILY;COUNT=2147483648"]
-          :| [ inEvent ["RRULE:FREQ=DAILY;INTERVAL=2147483648"]
+      ( rejects (inEvent ["RRULE:FREQ=DAILY;COUNT=2147483648"])
+          :| [ rejects (inEvent ["RRULE:FREQ=DAILY;INTERVAL=2147483648"])
              ]
       )
-      ( everywhere (\(Interval i) -> Interval (min i int32Max))
-          . everywhere (\(Count c) -> Count (min c int32Max))
-      ),
+      (withIntervalsAndCountsAtMost int32Max int32Max),
     -- ical4j moves a local time in the gap of a time zone transition to after
     -- the gap, which keeps the instant but changes the value, and with it the
     -- local times that a recurrence rule of that value recurs at.
     exclusion
       "date-times in the gap of a transition"
-      ( withTimeZone
-          [ "BEGIN:STANDARD",
-            "DTSTART:19701025T030000",
-            "TZOFFSETFROM:+0200",
-            "TZOFFSETTO:+0100",
-            "RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU",
-            "END:STANDARD",
-            "BEGIN:DAYLIGHT",
-            "DTSTART:19700329T020000",
-            "TZOFFSETFROM:+0100",
-            "TZOFFSETTO:+0200",
-            "RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU",
-            "END:DAYLIGHT"
-          ]
-          ["DTSTART;TZID=Test:20210328T023000"]
+      ( changes
+          ( withTimeZone
+              [ "BEGIN:STANDARD",
+                "DTSTART:19701025T030000",
+                "TZOFFSETFROM:+0200",
+                "TZOFFSETTO:+0100",
+                "RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU",
+                "END:STANDARD",
+                "BEGIN:DAYLIGHT",
+                "DTSTART:19700329T020000",
+                "TZOFFSETFROM:+0100",
+                "TZOFFSETTO:+0200",
+                "RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU",
+                "END:DAYLIGHT"
+              ]
+              ["DTSTART;TZID=Test:20210328T023000"]
+          )
           :| []
       )
       (mapReferencedTimeZones withoutTransitions),
@@ -195,33 +197,33 @@ ical4jExclusions =
     -- 18 hours, but RFC 5545 allows up to 23:59:59.
     exclusion
       "UTC offsets beyond 18 hours"
-      (inObservance ["TZOFFSETTO:+1900"] :| [])
+      (rejects (inObservance ["TZOFFSETTO:+1900"]) :| [])
       (everywhere (\(UTCOffset o) -> UTCOffset (max (-zoneOffsetMax) (min zoneOffsetMax o)))),
     -- ical4j holds times as java.time values, which have no leap seconds.
     exclusion
       "leap seconds"
-      (inEvent ["DTEND:19970630T235960Z"] :| [])
+      (rejects (inEvent ["DTEND:19970630T235960Z"]) :| [])
       withoutLeapSeconds,
     -- ical4j parses the year as a year of an era, which starts at 1.
     exclusion
       "the year 0"
-      (inEvent ["DTEND:00000101T000000Z"] :| [])
+      (rejects (inEvent ["DTEND:00000101T000000Z"]) :| [])
       withoutYearZero,
     -- ical4j renders a duration of hours and seconds without minutes.
     exclusion
       "hours and seconds without minutes"
-      (inEvent ["DURATION:PT1H0M1S"] :| [])
+      (rendersInvalid (inEvent ["DURATION:PT1H0M1S"]) :| [])
       (everywhere withoutHoursAndSecondsOnly),
     -- ical4j trades 24 exact hours for a nominal day in durations.
     exclusion
       "24 hours in a duration"
-      (inEvent ["DURATION:PT24H"] :| [])
+      (changes (inEvent ["DURATION:PT24H"]) :| [])
       (everywhere withoutWholeDaysOfHours),
     -- ical4j quotes a parameter with multiple values as one value.
     exclusion
       "more than one value of a parameter"
-      ( inEvent ["IMAGE;VALUE=URI;DISPLAY=BADGE,THUMBNAIL:https://example.com/a.png"]
-          :| [ inEvent ["CONFERENCE;VALUE=URI;FEATURE=AUDIO,VIDEO:https://example.com/a"]
+      ( rendersInvalid (inEvent ["IMAGE;VALUE=URI;DISPLAY=BADGE,THUMBNAIL:https://example.com/a.png"])
+          :| [ rendersInvalid (inEvent ["CONFERENCE;VALUE=URI;FEATURE=AUDIO,VIDEO:https://example.com/a"])
              ]
       )
       withOneDisplayAndFeature,
@@ -229,9 +231,9 @@ ical4jExclusions =
     -- RESOURCES or VERSION.
     exclusion
       "whitespace around CATEGORIES, RESOURCES and VERSION"
-      ( inEvent ["CATEGORIES:\ta"]
-          :| [ inEvent ["RESOURCES:\ta"],
-               T.replace "VERSION:2.0" "VERSION:2.0;a\t" (inEvent [])
+      ( changes (inEvent ["CATEGORIES:\ta"])
+          :| [ changes (inEvent ["RESOURCES:\ta"]),
+               changes (T.replace "VERSION:2.0" "VERSION:2.0;a\t" (inEvent []))
              ]
       )
       ( everywhere (\c -> c {categories = NE.map withoutSurroundingWhitespace (categories c)})
@@ -242,14 +244,24 @@ ical4jExclusions =
     -- changes other whitespace-only values.
     exclusion
       "empty and whitespace-only text"
-      ( inEvent ["CATEGORIES:a,"]
-          :| [ inEvent ["SUMMARY:\t"]
+      ( changes (inEvent ["CATEGORIES:a,"])
+          :| [ changes (inEvent ["SUMMARY:\t"])
              ]
       )
       ( everywhere nonEmptyText
           . withPlainTimeZoneIdentifiers (not . T.null . T.strip)
       )
   ]
+
+withoutTimeZonesInOtherProperties :: Observance -> Observance
+withoutTimeZonesInOtherProperties observance =
+  observance
+    { observanceOtherProperties =
+        runIdentity $
+          traverseOtherPropertiesTimeZones
+            (const (Identity Nothing))
+            (observanceOtherProperties observance)
+    }
 
 upperCaseXName :: ParamValue -> Bool
 upperCaseXName = \case

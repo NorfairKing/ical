@@ -40,21 +40,21 @@ sabreVObjectExclusions =
     -- which the grammar of FLOAT does not allow.
     exclusion
       "numbers with an exponent or more than 14 digits"
-      ( inEvent ["X-A;VALUE=FLOAT:100000000000000.0"]
-          :| [ inEvent ["X-A;VALUE=FLOAT:0.00001"],
-               inEvent ["X-A;VALUE=FLOAT:1.123456789012345678"],
-               inEvent ["GEO:1;0.00001"]
+      ( rendersInvalid (inEvent ["X-A;VALUE=FLOAT:100000000000000.0"])
+          :| [ rendersInvalid (inEvent ["X-A;VALUE=FLOAT:0.00001"]),
+               changes (inEvent ["X-A;VALUE=FLOAT:1.123456789012345678"]),
+               rendersInvalid (inEvent ["GEO:1;0.00001"])
              ]
       )
       ( everywhere (withFloatsBetween 1e-4 1e14 . (\(FloatingPoint d) -> FloatingPoint (phpSignificantDigits d)))
-          . everywhere (withGeographicPositionsBetween 1e-4 1e14 . (\(GeographicPosition latitude longitude) -> GeographicPosition (phpSignificantDigits latitude) (phpSignificantDigits longitude)))
+          . everywhere (withGeographicPositionsBetween 1e-4 1e14 . phpGeographicPosition)
       ),
     -- sabre/vobject quotes a parameter value with a "+" or a "^", also for
     -- FMTTYPE, whose grammar has no quotes.
     exclusion
       "a plus or a caret in FMTTYPE"
-      ( inEvent ["ATTACH;FMTTYPE=image/svg+xml:https://example.com/a"]
-          :| [ inEvent ["X-A;FMTTYPE=image/svg+xml:a"]
+      ( rendersInvalid (inEvent ["ATTACH;FMTTYPE=image/svg+xml:https://example.com/a"])
+          :| [ rendersInvalid (inEvent ["X-A;FMTTYPE=image/svg+xml:a"])
              ]
       )
       ( everywhere (\(RegName name) -> RegName (CI.map withoutPlusOrCaret name))
@@ -64,8 +64,8 @@ sabreVObjectExclusions =
     -- the semicolons in CAL-ADDRESS values too.
     exclusion
       "separators in URIs"
-      ( inEvent ["URL:https://example.com/a,b"]
-          :| [ inEvent ["ORGANIZER:mailto:a;c@example.com"]
+      ( rendersInvalid (inEvent ["URL:https://example.com/a,b"])
+          :| [ rendersInvalid (inEvent ["ORGANIZER:mailto:a;c@example.com"])
              ]
       )
       ( everywhere (\(URI u) -> URI (replacedURICharacters "," u))
@@ -75,7 +75,7 @@ sabreVObjectExclusions =
     -- type that it does not know, as if it were TEXT.
     exclusion
       "separators in unknown value types"
-      (inEvent ["X-A;VALUE=X-FOO:a;b"] :| [])
+      (changes (inEvent ["X-A;VALUE=X-FOO:a;b"]) :| [])
       (everywhere (mapOtherPropertyUnknownValue (T.map withoutBackslashOrSemicolon))),
     -- sabre/vobject drops the values of a parameter that repeat its first value
     -- exactly before any other value, and the empty values of a parameter with
@@ -84,14 +84,14 @@ sabreVObjectExclusions =
     -- a vCard 2.1 parameter without a name, so it renders PS="" as TYPE=PS.
     exclusion
       "repeated and quoted empty values of a parameter"
-      ( inEvent ["X-A;X-P=a,a,b:c"]
-          :| [ inEvent ["X-A;X-P=a,\"\":c"],
-               inEvent ["X-A;PS=\"\":x"],
-               inEvent ["IMAGE;VALUE=URI;DISPLAY=BADGE,BADGE,GRAPHIC:https://example.com/a"],
-               inEvent ["CONFERENCE;VALUE=URI;FEATURE=AUDIO,AUDIO,VIDEO:https://example.com/a"],
-               inEvent ["ATTENDEE;DELEGATED-FROM=\"mailto:a@example.com\",\"mailto:a@example.com\",\"mailto:b@example.com\":mailto:c@example.com"],
-               inEvent ["ATTENDEE;DELEGATED-TO=\"mailto:a@example.com\",\"mailto:a@example.com\",\"mailto:b@example.com\":mailto:c@example.com"],
-               inEvent ["ATTENDEE;MEMBER=\"mailto:a@example.com\",\"mailto:a@example.com\",\"mailto:b@example.com\":mailto:c@example.com"]
+      ( changes (inEvent ["X-A;X-P=a,a,b:c"])
+          :| [ changes (inEvent ["X-A;X-P=a,\"\":c"]),
+               changes (inEvent ["X-A;PS=\"\":x"]),
+               changes (inEvent ["IMAGE;VALUE=URI;DISPLAY=BADGE,BADGE,GRAPHIC:https://example.com/a"]),
+               changes (inEvent ["CONFERENCE;VALUE=URI;FEATURE=AUDIO,AUDIO,VIDEO:https://example.com/a"]),
+               changes (inEvent ["ATTENDEE;DELEGATED-FROM=\"mailto:a@example.com\",\"mailto:a@example.com\",\"mailto:b@example.com\":mailto:c@example.com"]),
+               changes (inEvent ["ATTENDEE;DELEGATED-TO=\"mailto:a@example.com\",\"mailto:a@example.com\",\"mailto:b@example.com\":mailto:c@example.com"]),
+               changes (inEvent ["ATTENDEE;MEMBER=\"mailto:a@example.com\",\"mailto:a@example.com\",\"mailto:b@example.com\":mailto:c@example.com"])
              ]
       )
       ( everywhere (fmap sabreParameterValues :: Map ParamName (NonEmpty ParamValue) -> Map ParamName (NonEmpty ParamValue))
@@ -105,11 +105,11 @@ sabreVObjectExclusions =
     -- empty components of the vCard properties of those names.
     exclusion
       "properties named N and ADR"
-      ( inEvent ["N:a"]
-          :| [ inEvent ["ADR:a"]
+      ( changes (inEvent ["N:a"])
+          :| [ changes (inEvent ["ADR:a"])
              ]
       )
-      (everywhere (M.mapKeysWith (<>) xNamedVCardStructuredName :: Map ContentLineName (NonEmpty OtherProperty) -> Map ContentLineName (NonEmpty OtherProperty)))
+      (everywhere xNamedVCardStructuredNames)
   ]
 
 formatTypeWithoutPlusOrCaret :: ParamName -> NonEmpty ParamValue -> NonEmpty ParamValue
@@ -117,6 +117,11 @@ formatTypeWithoutPlusOrCaret name values =
   if name == "FMTTYPE"
     then NE.map (ciToParamValue . CI.map withoutPlusOrCaret . paramValueCI) values
     else values
+
+xNamedVCardStructuredNames ::
+  Map ContentLineName (NonEmpty OtherProperty) ->
+  Map ContentLineName (NonEmpty OtherProperty)
+xNamedVCardStructuredNames = M.mapKeysWith (<>) xNamedVCardStructuredName
 
 xNamedVCardStructuredName :: ContentLineName -> ContentLineName
 xNamedVCardStructuredName name =
@@ -151,6 +156,10 @@ replacedURICharacters characters u =
   let replace :: Char -> Char
       replace c = if c `elem` characters then '!' else c
    in fromMaybe u (Network.parseURI (map replace (Network.uriToString id u "")))
+
+phpGeographicPosition :: GeographicPosition -> GeographicPosition
+phpGeographicPosition (GeographicPosition latitude longitude) =
+  GeographicPosition (phpSignificantDigits latitude) (phpSignificantDigits longitude)
 
 phpSignificantDigits :: Double -> Double
 phpSignificantDigits d =

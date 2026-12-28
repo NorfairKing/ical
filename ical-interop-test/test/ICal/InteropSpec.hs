@@ -3,8 +3,13 @@
 
 module ICal.InteropSpec (spec) where
 
+import Control.Exception (SomeException)
 import Control.Monad (void)
+import Data.List.NonEmpty (NonEmpty (..))
+import ICal
 import ICal.Interop
+import ICal.Interop.Everywhere
+import ICal.Interop.Exclusion
 import Path
 import System.IO.Error (isUserError)
 import System.Posix.Process (getProcessStatus)
@@ -34,3 +39,26 @@ spec = do
         withEcho [relfile|test_resources/stubborn-echo|] $ \echo ->
           timeout 500000 (timeout 100000 (echoCalendar echo "Ofirst"))
       interrupted `shouldBe` Just Nothing
+
+  describe "exclusionExampleTest" $ do
+    let withoutColor =
+          exclusion
+            "COLOR"
+            (rejects (inEvent ["COLOR:red"]) :| [])
+            (everywhere (const Nothing :: Maybe Color -> Maybe Color))
+    let implementation =
+          Implementation
+            { implementationEchoProgram = [relfile|test_resources/picky-echo|],
+              implementationExclusions = [withoutColor],
+              implementationRepairOutput = id
+            }
+    let testExample = exclusionExampleTest implementation []
+
+    it "passes for an example with the symptom that it states" $
+      testExample (rejects (inEvent ["COLOR:red"]))
+
+    it "fails for an example with another symptom than it states" $
+      testExample (changes (inEvent ["COLOR:red"])) `shouldThrow` (const True :: SomeException -> Bool)
+
+    it "fails for an example that needs no exclusion" $
+      testExample (rejects (inEvent ["SUMMARY:red"])) `shouldThrow` (const True :: SomeException -> Bool)

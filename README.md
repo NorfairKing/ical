@@ -34,9 +34,10 @@ The programs follow the protocol that `ICal.Interop` documents.
 Each implementation has bugs of its own.
 Its module, `ICal.Interop.<Implementation>`, changes the generated calendars
 to avoid them, with an `Exclusion` per bug.
-Each exclusion holds examples that trigger the bug.
-The tests fail when the implementation round-trips an example without the
-exclusion, so that we remove the exclusion once the bug is fixed.
+Each exclusion holds examples that trigger the bug, and states what goes wrong
+with each of them.
+The tests fail when anything else happens to an example without the exclusion,
+so that we remove the exclusion once the bug is fixed.
 
 Run them with:
 

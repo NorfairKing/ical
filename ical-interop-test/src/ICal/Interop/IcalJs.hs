@@ -9,7 +9,6 @@ where
 
 import qualified Data.ByteString as SB
 import Data.List.NonEmpty (NonEmpty (..))
-import ICal
 import ICal.Interop (Implementation (..))
 import ICal.Interop.Avoid
 import ICal.Interop.Everywhere
@@ -31,8 +30,8 @@ icalJsExclusions =
     -- are quoted.
     exclusion
       "more than one value of an unknown parameter"
-      ( inEvent ["X-A;X-P=a,,b:c"]
-          :| [ inEvent ["X-A;X-P=\"a\",\"b\":c"]
+      ( changes (inEvent ["X-A;X-P=a,,b:c"])
+          :| [ changes (inEvent ["X-A;X-P=\"a\",\"b\":c"])
              ]
       )
       withOneValuePerOtherParameter,
@@ -43,9 +42,9 @@ icalJsExclusions =
     -- REQUEST-STATUS.
     exclusion
       "escaped backslashes before separators"
-      ( inEvent ["CATEGORIES:a\\\\,b"]
-          :| [ inEvent ["RESOURCES:a\\\\,b"],
-               inEvent ["REQUEST-STATUS:2.0;a\\\\;b"]
+      ( changes (inEvent ["CATEGORIES:a\\\\,b"])
+          :| [ changes (inEvent ["RESOURCES:a\\\\,b"]),
+               changes (inEvent ["REQUEST-STATUS:2.0;a\\\\;b"])
              ]
       )
       withoutBackslashesBeforeSeparators,
@@ -53,17 +52,17 @@ icalJsExclusions =
     -- DELEGATED-FROM="mailto:a","mailto:b", into a broken property value.
     exclusion
       "more than one quoted value of a parameter"
-      ( inEvent ["ATTENDEE;DELEGATED-FROM=\"mailto:a\",\"mailto:b\":mailto:c@example.com"]
-          :| [ inEvent ["ATTENDEE;DELEGATED-TO=\"mailto:a\",\"mailto:b\":mailto:c@example.com"],
-               inEvent ["ATTENDEE;MEMBER=\"mailto:a\",\"mailto:b\":mailto:c@example.com"]
+      ( rendersInvalid (inEvent ["ATTENDEE;DELEGATED-FROM=\"mailto:a\",\"mailto:b\":mailto:c@example.com"])
+          :| [ rendersInvalid (inEvent ["ATTENDEE;DELEGATED-TO=\"mailto:a\",\"mailto:b\":mailto:c@example.com"]),
+               rendersInvalid (inEvent ["ATTENDEE;MEMBER=\"mailto:a\",\"mailto:b\":mailto:c@example.com"])
              ]
       )
       (everywhere withOneCalendarAddressPerParameter),
     -- ical.js quotes a parameter with multiple values as one value.
     exclusion
       "more than one unquoted value of a parameter"
-      ( inEvent ["IMAGE;VALUE=URI;DISPLAY=BADGE,THUMBNAIL:https://example.com/a.png"]
-          :| [ inEvent ["CONFERENCE;VALUE=URI;FEATURE=AUDIO,VIDEO:https://example.com/a"]
+      ( rendersInvalid (inEvent ["IMAGE;VALUE=URI;DISPLAY=BADGE,THUMBNAIL:https://example.com/a.png"])
+          :| [ rendersInvalid (inEvent ["CONFERENCE;VALUE=URI;FEATURE=AUDIO,VIDEO:https://example.com/a"])
              ]
       )
       withOneDisplayAndFeature,
@@ -71,20 +70,18 @@ icalJsExclusions =
     -- precision past 2^53, but the grammar bounds neither.
     exclusion
       "COUNTs and INTERVALs beyond 2^53"
-      ( inEvent ["RRULE:FREQ=DAILY;COUNT=9007199254740993"]
-          :| [ inEvent ["RRULE:FREQ=DAILY;INTERVAL=9007199254740993"]
+      ( changes (inEvent ["RRULE:FREQ=DAILY;COUNT=9007199254740993"])
+          :| [ changes (inEvent ["RRULE:FREQ=DAILY;INTERVAL=9007199254740993"])
              ]
       )
-      ( everywhere (\(Interval i) -> Interval (min i maxSafeInteger))
-          . everywhere (\(Count c) -> Count (min c maxSafeInteger))
-      ),
+      (withIntervalsAndCountsAtMost maxSafeInteger maxSafeInteger),
     -- ical.js renders a FLOAT or a GEO number of a magnitude from 1e21 on, or
     -- below 1e-6, with an exponent, which their grammars do not allow.
     exclusion
       "numbers with an exponent"
-      ( inEvent ["X-A;VALUE=FLOAT:0.0000001"]
-          :| [ inEvent ["X-A;VALUE=FLOAT:1000000000000000000000.0"],
-               inEvent ["GEO:1;0.0000001"]
+      ( rendersInvalid (inEvent ["X-A;VALUE=FLOAT:0.0000001"])
+          :| [ rendersInvalid (inEvent ["X-A;VALUE=FLOAT:1000000000000000000000.0"]),
+               rendersInvalid (inEvent ["GEO:1;0.0000001"])
              ]
       )
       ( everywhere (withFloatsBetween 1e-6 1e21)

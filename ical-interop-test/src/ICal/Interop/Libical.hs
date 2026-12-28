@@ -44,8 +44,8 @@ libicalExclusions =
     -- a status code, and replaces the description with its own.
     exclusion
       "REQUEST-STATUS"
-      ( inEvent ["REQUEST-STATUS:2.0.1;Success"]
-          :| [ inEvent ["REQUEST-STATUS:9.9;Something"]
+      ( changes (inEvent ["REQUEST-STATUS:2.0.1;Success"])
+          :| [ rejects (inEvent ["REQUEST-STATUS:9.9;Something"])
              ]
       )
       (everywhere (const S.empty :: Set RequestStatus -> Set RequestStatus)),
@@ -54,9 +54,9 @@ libicalExclusions =
     -- The link between a TZID and its VTIMEZONE has to survive the change.
     exclusion
       "whitespace around values and empty values"
-      ( inEvent ["SUMMARY:  a  "]
-          :| [ inEvent ["SUMMARY:"],
-               inEvent ["CATEGORIES:a ,b"]
+      ( changes (inEvent ["SUMMARY:  a  "])
+          :| [ rejects (inEvent ["SUMMARY:"]),
+               changes (inEvent ["CATEGORIES:a ,b"])
              ]
       )
       ( everywhere (\t -> let stripped = withoutSurroundingWhitespace t in if T.null stripped then "empty" else stripped)
@@ -68,8 +68,8 @@ libicalExclusions =
     -- This can leave a text empty, which the change above then replaces.
     exclusion
       "separators in CATEGORIES and RESOURCES"
-      ( inEvent ["CATEGORIES:a\\,b"]
-          :| [ inEvent ["RESOURCES:a\\,b"]
+      ( changes (inEvent ["CATEGORIES:a\\,b"])
+          :| [ changes (inEvent ["RESOURCES:a\\,b"])
              ]
       )
       ( everywhere (\c -> c {categories = NE.map withoutSeparators (categories c)})
@@ -80,22 +80,20 @@ libicalExclusions =
     -- of a short, but the grammar bounds neither.
     exclusion
       "large COUNTs and INTERVALs"
-      ( inEvent ["RRULE:FREQ=DAILY;COUNT=2147483648"]
-          :| [ inEvent ["RRULE:FREQ=DAILY;INTERVAL=32768"]
+      ( rejects (inEvent ["RRULE:FREQ=DAILY;COUNT=2147483648"])
+          :| [ rejects (inEvent ["RRULE:FREQ=DAILY;INTERVAL=32768"])
              ]
       )
-      ( everywhere (\(Interval i) -> Interval (min i int16Max))
-          . everywhere (\(Count c) -> Count (min c int32Max))
-      ),
+      (withIntervalsAndCountsAtMost int16Max int32Max),
     -- libical rejects COUNT=0, but the grammar allows it.
     exclusion
       "a COUNT of zero"
-      (inEvent ["RRULE:FREQ=DAILY;COUNT=0"] :| [])
+      (rejects (inEvent ["RRULE:FREQ=DAILY;COUNT=0"]) :| [])
       (everywhere (\(Count c) -> Count (max 1 c))),
     -- libical drops a recurrence rule with an UNTIL in the year 0.
     exclusion
       "an UNTIL in the year 0"
-      (inEvent ["RRULE:FREQ=DAILY;UNTIL=00000101T000000Z"] :| [])
+      (changes (inEvent ["RRULE:FREQ=DAILY;UNTIL=00000101T000000Z"]) :| [])
       (everywhere (withoutYearZero :: Until -> Until)),
     -- libical takes an unquoted TZID parameter value up to the last colon of
     -- the line, and renders a TZID without quotes when it needs none, so it
@@ -103,12 +101,12 @@ libicalExclusions =
     -- its own output.
     exclusion
       "TZID on unknown properties"
-      (inEvent ["X-A;VALUE=URI;TZID=a:ftp://x"] :| [])
+      (rendersUnstably (inEvent ["X-A;VALUE=URI;TZID=a:ftp://x"]) :| [])
       (everywhere withoutTimeZoneIdentifierParameter),
     -- libical strips the whitespace around unquoted parameter values.
     exclusion
       "whitespace around parameter values"
-      (inEvent ["ATTENDEE;CN= a :mailto:a@example.com"] :| [])
+      (changes (inEvent ["ATTENDEE;CN= a :mailto:a@example.com"]) :| [])
       ( everywhere stripUnquoted
           . withPlainTimeZoneIdentifiers (\t -> not (T.null t) && withoutSurroundingWhitespace t == t)
       ),
@@ -116,7 +114,7 @@ libicalExclusions =
     -- paramtext allows a backslash.
     exclusion
       "backslashes in parameter values"
-      (inEvent ["ATTENDEE;CN=a\\:mailto:a@example.com"] :| [])
+      (rendersInvalid (inEvent ["ATTENDEE;CN=a\\:mailto:a@example.com"]) :| [])
       ( everywhere withoutBackslashes
           . withPlainTimeZoneIdentifiers (T.all (/= '\\'))
       ),
@@ -124,7 +122,7 @@ libicalExclusions =
     -- the grammar allows.
     exclusion
       "more BYxxx values than fit"
-      (inEvent ["RRULE:FREQ=MONTHLY;BYMONTHDAY=1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,-1"] :| [])
+      (changes (inEvent ["RRULE:FREQ=MONTHLY;BYMONTHDAY=1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,-1"]) :| [])
       ( everywhere
           ( \r ->
               r
@@ -138,28 +136,28 @@ libicalExclusions =
     -- libical renders a GEO with six decimals.
     exclusion
       "more than six decimals in GEO"
-      (inEvent ["GEO:1.12345678;2.0"] :| [])
+      (changes (inEvent ["GEO:1.12345678;2.0"]) :| [])
       (everywhere (\(GeographicPosition lat lon) -> GeographicPosition (roundToMicro lat) (roundToMicro lon))),
     -- libical renders a GEO into 80 bytes, and cuts off what does not fit, but
     -- the grammar bounds neither number.
     exclusion
       "long GEO numbers"
-      (inEvent ["GEO:-33.126162;10000000000000000000000000000000000000000000000000000000000000000000000.0"] :| [])
+      (changes (inEvent ["GEO:-33.126162;10000000000000000000000000000000000000000000000000000000000000000000000.0"]) :| [])
       (everywhere (withGeographicPositionsBetween 0 1e59)),
     -- libical reads at most ten digits of each number of a duration, into an
     -- int, but the grammar bounds neither.
     exclusion
       "large numbers in durations"
-      (inEvent ["DURATION:P4294967295D"] :| [])
+      (changes (inEvent ["DURATION:P4294967295D"]) :| [])
       (everywhere (withDurationNumbersAtMost int32Max int32Max)),
     -- libical quotes a parameter with multiple values as one value.
     exclusion
       "more than one value of a parameter"
-      ( inEvent ["ATTENDEE;DELEGATED-FROM=\"mailto:a@example.com\",\"mailto:b@example.com\":mailto:c@example.com"]
-          :| [ inEvent ["ATTENDEE;DELEGATED-TO=\"mailto:a@example.com\",\"mailto:b@example.com\":mailto:c@example.com"],
-               inEvent ["ATTENDEE;MEMBER=\"mailto:a@example.com\",\"mailto:b@example.com\":mailto:c@example.com"],
-               inEvent ["IMAGE;VALUE=URI;DISPLAY=BADGE,THUMBNAIL:https://example.com/a.png"],
-               inEvent ["CONFERENCE;VALUE=URI;FEATURE=AUDIO,VIDEO:https://example.com/a"]
+      ( changes (inEvent ["ATTENDEE;DELEGATED-FROM=\"mailto:a@example.com\",\"mailto:b@example.com\":mailto:c@example.com"])
+          :| [ changes (inEvent ["ATTENDEE;DELEGATED-TO=\"mailto:a@example.com\",\"mailto:b@example.com\":mailto:c@example.com"]),
+               changes (inEvent ["ATTENDEE;MEMBER=\"mailto:a@example.com\",\"mailto:b@example.com\":mailto:c@example.com"]),
+               rendersInvalid (inEvent ["IMAGE;VALUE=URI;DISPLAY=BADGE,THUMBNAIL:https://example.com/a.png"]),
+               rendersInvalid (inEvent ["CONFERENCE;VALUE=URI;FEATURE=AUDIO,VIDEO:https://example.com/a"])
              ]
       )
       ( everywhere withOneCalendarAddressPerParameter
@@ -169,15 +167,15 @@ libicalExclusions =
     -- as PT1H1S, which the grammar does not allow.
     exclusion
       "hours and seconds without minutes"
-      (inEvent ["DURATION:PT1H0M1S"] :| [])
+      (rendersInvalid (inEvent ["DURATION:PT1H0M1S"]) :| [])
       (everywhere withoutHoursAndSecondsOnly),
     -- libical rejects a property that it does not know unless its name starts
     -- with an upper case "X-", but names are case-insensitive and RFC 5545
     -- expects an application to parse an IANA property that it does not know.
     exclusion
       "names of unknown properties without X-"
-      ( inEvent ["DRESSCODE:casual"]
-          :| [ inEvent ["x-foo:a"]
+      ( rejects (inEvent ["DRESSCODE:casual"])
+          :| [ rejects (inEvent ["x-foo:a"])
              ]
       )
       (everywhere xNamedOtherProperties),
@@ -186,8 +184,8 @@ libicalExclusions =
     -- TEXT.
     exclusion
       "unknown properties of type TIME and unknown types"
-      ( inEvent ["X-A;VALUE=TIME:010203"]
-          :| [ inEvent ["X-A;VALUE=X-FOO:a;b"]
+      ( changes (inEvent ["X-A;VALUE=TIME:010203"])
+          :| [ changes (inEvent ["X-A;VALUE=X-FOO:a;b"])
              ]
       )
       (everywhere (withoutOtherPropertiesOfType (\t -> t == ValueDataTypeTime || isValueDataTypeOther t))),
@@ -197,9 +195,9 @@ libicalExclusions =
     -- It also cuts off a rendered FLOAT after 39 characters.
     exclusion
       "FLOATs that are not single-precision"
-      ( inEvent ["X-A;VALUE=FLOAT:16777217"]
-          :| [ inEvent ["X-A;VALUE=FLOAT:0.0000001"],
-               inEvent ["X-A;VALUE=FLOAT:-2500000000000000000000000000000000000.0"]
+      ( changes (inEvent ["X-A;VALUE=FLOAT:16777217"])
+          :| [ changes (inEvent ["X-A;VALUE=FLOAT:0.0000001"]),
+               rendersInvalid (inEvent ["X-A;VALUE=FLOAT:-2500000000000000000000000000000000000.0"])
              ]
       )
       (everywhere (\(FloatingPoint d) -> FloatingPoint (libicalFloat d))),
@@ -207,7 +205,7 @@ libicalExclusions =
     -- value.
     exclusion
       "more than one value of an unknown parameter"
-      (inEvent ["X-A;X-P=a,b:c"] :| [])
+      (changes (inEvent ["X-A;X-P=a,b:c"]) :| [])
       withOneValuePerOtherParameter
   ]
 

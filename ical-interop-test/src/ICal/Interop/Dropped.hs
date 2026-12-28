@@ -55,21 +55,21 @@ withoutDroppedOtherProperties ::
   Calendar ->
   Calendar
 withoutDroppedOtherProperties rendered given =
-  let kept :: Map ([ComponentKey], ContentLineName) [OtherProperty]
+  let kept :: Kept
       kept =
         M.fromListWith
           (flip (++))
           [ ((path, name), [value])
           | (path, name, value) <- concatMap otherPropertyLines rendered
           ]
-      keepIn :: [ComponentKey] -> Map ContentLineName (NonEmpty OtherProperty) -> State (Map ([ComponentKey], ContentLineName) [OtherProperty]) (Map ContentLineName (NonEmpty OtherProperty))
+      keepIn :: [ComponentKey] -> Map ContentLineName (NonEmpty OtherProperty) -> State Kept (Map ContentLineName (NonEmpty OtherProperty))
       keepIn path =
         fmap (M.mapMaybe NE.nonEmpty)
           . M.traverseWithKey (\name values -> catMaybes <$> traverse (keptOf path name) (NE.toList values))
       -- Each property that the implementation rendered accounts for one
       -- that it was given, so that dropping one of two equal properties
       -- counts as dropping it.
-      keptOf :: [ComponentKey] -> ContentLineName -> OtherProperty -> State (Map ([ComponentKey], ContentLineName) [OtherProperty]) (Maybe OtherProperty)
+      keptOf :: [ComponentKey] -> ContentLineName -> OtherProperty -> State Kept (Maybe OtherProperty)
       keptOf path name value = do
         remaining <- gets (M.findWithDefault [] (path, name))
         case keptAs remaining value of
@@ -78,6 +78,10 @@ withoutDroppedOtherProperties rendered given =
             modify (M.insert (path, name) (delete chosen remaining))
             pure (Just chosen)
    in evalState (traverseOtherProperties keepIn given) kept
+
+-- | The other properties that the implementation rendered, by the component
+-- that they are in and their name.
+type Kept = Map ([ComponentKey], ContentLineName) [OtherProperty]
 
 -- | The property that the implementation rendered for one that it was given,
 -- if it kept it.
