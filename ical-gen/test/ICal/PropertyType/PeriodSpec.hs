@@ -20,6 +20,16 @@ spec = do
   genValidSpec @Period
   propertyTypeSpec @Period
   propertyTypeSpec @(NESet Period)
+  -- [section 3.3.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.4)
+  --
+  -- @
+  --     date-fullyear      = 4DIGIT
+  -- @
+  it "is not valid with an end in a year that four digits cannot write" $
+    shouldBeInvalid $
+      PeriodStartEnd
+        (UTCTime (fromGregorian 2000 1 1) 0)
+        (UTCTime (fromGregorian 10000 1 1) 0)
   -- period-start = date-time "/" dur-value
   -- ; period of time consisting of a start and positive duration
   it "is not valid with a zero duration" $

@@ -288,7 +288,7 @@ renderDateTimeFloating :: Time.LocalTime -> Text
 renderDateTimeFloating = T.pack . Time.formatTime Time.defaultTimeLocale dateTimeFloatingFormatStr
 
 dateTimeFloatingFormatStr :: String
-dateTimeFloatingFormatStr = "%Y%m%dT%H%M%S"
+dateTimeFloatingFormatStr = "%0Y%m%dT%H%M%S"
 
 parseDateTimeUTC :: Text -> Conform PropertyTypeParseError void void' Time.UTCTime
 parseDateTimeUTC = parseTimeStr dateTimeUTCFormatStr . T.unpack
@@ -297,7 +297,7 @@ renderDateTimeUTC :: Time.UTCTime -> Text
 renderDateTimeUTC = T.pack . Time.formatTime Time.defaultTimeLocale dateTimeUTCFormatStr
 
 dateTimeUTCFormatStr :: String
-dateTimeUTCFormatStr = "%Y%m%dT%H%M%SZ"
+dateTimeUTCFormatStr = "%0Y%m%dT%H%M%SZ"
 
 dateTimeZonedFormatStr :: String
-dateTimeZonedFormatStr = "%Y%m%dT%H%M%S"
+dateTimeZonedFormatStr = "%0Y%m%dT%H%M%S"

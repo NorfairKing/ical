@@ -89,11 +89,18 @@ instance Validity Period where
       [ genericValidate p,
         case p of
           PeriodStartEnd start end ->
-            declare "The start is before the end" $
-              start < end
-          PeriodStartDuration _ duration ->
-            declare "The duration is positive" $
-              durationNominalDiffTime duration > 0
+            mconcat
+              [ validateImpreciseUTCTime start,
+                validateImpreciseUTCTime end,
+                declare "The start is before the end" $
+                  start < end
+              ]
+          PeriodStartDuration start duration ->
+            mconcat
+              [ validateImpreciseUTCTime start,
+                declare "The duration is positive" $
+                  durationNominalDiffTime duration > 0
+              ]
       ]
 
 instance NFData Period

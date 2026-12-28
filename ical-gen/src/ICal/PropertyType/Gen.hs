@@ -17,7 +17,7 @@ import Data.GenValidity.URI ()
 import Data.Maybe (mapMaybe)
 import Data.Set.NonEmpty (NESet)
 import qualified Data.Set.NonEmpty as NES
-import Data.Time (LocalTime (..), TimeOfDay (..), UTCTime (..), localTimeToUTC, secondsToDiffTime, utc, utcToLocalTime)
+import Data.Time (Day (..), LocalTime (..), TimeOfDay (..), UTCTime (..), fromGregorian, localTimeToUTC, secondsToDiffTime, toModifiedJulianDay, utc, utcToLocalTime)
 import GHC.Stack
 import ICal.ContentLine
 import ICal.Parameter ()
@@ -42,8 +42,26 @@ instance GenValid Binary where
 instance GenValid FloatingPoint
 
 instance GenValid Date where
-  genValid = genValidStructurallyWithoutExtraChecking
-  shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
+  genValid = Date <$> genDay
+  shrinkValid = fmap Date . shrinkDay . unDate
+
+-- | A day in a year that four digits can write, mostly near the present.
+genDay :: Gen Day
+genDay =
+  frequency
+    [ (8, genValid `suchThat` (validationIsValid . validateDay)),
+      (1, ModifiedJulianDay <$> choose (toModifiedJulianDay firstDay, toModifiedJulianDay lastDay)),
+      (1, elements [firstDay, lastDay])
+    ]
+
+shrinkDay :: Day -> [Day]
+shrinkDay = filter (validationIsValid . validateDay) . shrinkValid
+
+firstDay :: Day
+firstDay = fromGregorian 0 1 1
+
+lastDay :: Day
+lastDay = fromGregorian 9999 12 31
 
 instance GenValid Time where
   genValid = do
@@ -88,7 +106,16 @@ instance GenValid DateTime where
 
 instance GenValid DateTimes
 
-instance GenValid Period
+instance GenValid Period where
+  genValid =
+    oneof
+      [ do
+          start <- genImpreciseUTCTime
+          end <- genImpreciseUTCTime
+          pure $ PeriodStartEnd (min start end) (max start end),
+        PeriodStartDuration <$> genImpreciseUTCTime <*> genValid
+      ]
+      `suchThat` isValid
 
 genImpreciseUTCTime :: Gen UTCTime
 genImpreciseUTCTime = localTimeToUTC utc <$> genImpreciseLocalTime
@@ -97,17 +124,17 @@ shrinkImpreciseUTCTime :: UTCTime -> [UTCTime]
 shrinkImpreciseUTCTime (UTCTime d dt) = do
   (d', dt') <-
     shrinkTuple
-      shrinkValid
+      shrinkDay
       (fmap secondsToDiffTime . shrinkValid . floor)
       (d, dt)
   pure (UTCTime d' dt')
 
 genImpreciseLocalTime :: Gen LocalTime
-genImpreciseLocalTime = LocalTime <$> genValid <*> genImpreciseTimeOfDay
+genImpreciseLocalTime = LocalTime <$> genDay <*> genImpreciseTimeOfDay
 
 shrinkImpreciseLocalTime :: LocalTime -> [LocalTime]
 shrinkImpreciseLocalTime (LocalTime d tod) = do
-  (d', tod') <- shrinkTuple shrinkValid shrinkImpreciseTimeOfDay (d, tod)
+  (d', tod') <- shrinkTuple shrinkDay shrinkImpreciseTimeOfDay (d, tod)
   pure $ LocalTime d' tod'
 
 genImpreciseTimeOfDay :: Gen TimeOfDay

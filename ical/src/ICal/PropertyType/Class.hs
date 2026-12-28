@@ -44,6 +44,7 @@ module ICal.PropertyType.Class
     validateImpreciseLocalTime,
     validateImpreciseTimeOfDay,
     validateImpreciseUTCTime,
+    validateDay,
   )
 where
 
@@ -567,8 +568,22 @@ validateImpreciseUTCTime = validateImpreciseLocalTime . Time.utcToLocalTime Time
 
 validateImpreciseLocalTime :: Time.LocalTime -> Validation
 validateImpreciseLocalTime lt =
-  let tod = Time.localTimeOfDay lt
-   in validateImpreciseTimeOfDay tod
+  mconcat
+    [ validateDay (Time.localDay lt),
+      validateImpreciseTimeOfDay (Time.localTimeOfDay lt)
+    ]
+
+-- | A day that a @date-value@ can write.
+--
+-- [section 3.3.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.4)
+--
+-- @
+--     date-fullyear      = 4DIGIT
+-- @
+validateDay :: Time.Day -> Validation
+validateDay day =
+  let (year, _, _) = Time.toGregorian day
+   in declare "The year has four digits" $ 0 <= year && year <= 9999
 
 validateImpreciseTimeOfDay :: Time.TimeOfDay -> Validation
 validateImpreciseTimeOfDay tod =

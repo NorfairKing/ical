@@ -24,6 +24,14 @@ spec = do
   describe "DateTime" $ do
     genValidSpec @DateTime
     propertyTypeSpec @DateTime
+    -- [section 3.3.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.4)
+    --
+    -- @
+    --     date-fullyear      = 4DIGIT
+    -- @
+    it "is not valid in a year that four digits cannot write" $ do
+      shouldBeInvalid (DateTimeUTC (localTimeToUTC utc (LocalTime (fromGregorian 10000 1 1) (TimeOfDay 0 0 0))))
+      shouldBeInvalid (DateTimeFloating (LocalTime (fromGregorian (-1) 1 1) (TimeOfDay 0 0 0)))
 
   describe "dateTimeDate" $
     it "gives the date where the date-time was written, so the same instant can have different dates" $ do

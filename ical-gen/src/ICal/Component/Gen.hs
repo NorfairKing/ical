@@ -10,7 +10,6 @@ import Conformance
 import Conformance.TestUtils
 import Control.Arrow (left)
 import Control.Exception
-import Data.Bifunctor (first)
 import qualified Data.ByteString as SB
 import qualified Data.CaseInsensitive as CI
 import Data.Containers.ListUtils (nubOrdOn)
@@ -195,7 +194,11 @@ instance GenValid Event where
 
     eventDateTimeEndDuration <- case eventDateTimeStart of
       Nothing -> genValid
-      Just dtstart -> fmap (first (dateTimeEndFromEither . fixEndValueType dtstart . dateTimeEndToEither)) <$> genValid
+      Just dtstart ->
+        genValid `suchThatMap` \case
+          Nothing -> Just Nothing
+          Just (Left end) -> Just . Left . dateTimeEndFromEither <$> fixEndValueType dtstart (dateTimeEndToEither end)
+          Just (Right duration) -> Just (Just (Right duration))
     eventAttachments <- genValid
     eventAttendees <- genValid
     eventCategories <- genValid
@@ -241,7 +244,11 @@ instance GenValid Todo where
 
     todoDateTimeDueDuration <- case todoDateTimeStart of
       Nothing -> oneof [pure Nothing, Just . Left <$> genValid]
-      Just dtstart -> fmap (first (dateTimeDueFromEither . fixEndValueType dtstart . dateTimeDueToEither)) <$> genValid
+      Just dtstart ->
+        genValid `suchThatMap` \case
+          Nothing -> Just Nothing
+          Just (Left due) -> Just . Left . dateTimeDueFromEither <$> fixEndValueType dtstart (dateTimeDueToEither due)
+          Just (Right duration) -> Just (Just (Right duration))
 
     todoAttachments <- genValid
     todoAttendees <- genValid

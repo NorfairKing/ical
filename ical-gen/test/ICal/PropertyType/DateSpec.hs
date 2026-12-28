@@ -23,6 +23,23 @@ spec = do
   describe "Date" $ do
     genValidSpec @Date
     propertyTypeSpec @Date
+    -- [section 3.3.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.4)
+    --
+    -- @
+    --     date-fullyear      = 4DIGIT
+    -- @
+    it "is valid in the first and the last year with four digits" $ do
+      shouldBeValid (Date (fromGregorian 0 1 1))
+      shouldBeValid (Date (fromGregorian 9999 12 31))
+    it "is not valid in a year that four digits cannot write" $ do
+      shouldBeInvalid (Date (fromGregorian 10000 1 1))
+      shouldBeInvalid (Date (fromGregorian (-1) 12 31))
+    it "renders a year before 1000 with four digits" $
+      dateB (Date (fromGregorian 5 1 1))
+        `shouldBe` mkSimpleContentLineValue "00050101"
+    propertyTypeExampleSpec
+      (mkSimpleContentLineValue "00050101")
+      (Date (fromGregorian 5 1 1))
 
   describe "NESet Date" $ do
     genValidSpec @(NESet Date)

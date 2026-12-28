@@ -2,6 +2,13 @@
 
 ## ical 0.4.0.0
 
+* Dates and date-times are valid only in years that four digits can write,
+  0 to 9999, as the `date-fullyear = 4DIGIT` grammar requires, and years before
+  1000 render with leading zeros. `validateDay` checks the year.
+  Parsing reads exactly four digits of year.
+  An end during 9999-12-31 cannot get the date value type of its start, because
+  the next day cannot be written, so `fixEndValueType` returns a `Maybe` and
+  parsing such an end fails with `CalendarParseErrorEndValueTypeUnfixable`.
 * A `Calendar` is valid only with at least one component, as RFC 5545
   section 3.6 requires. Parsing a `VCALENDAR` without one fails with
   `CalendarParseErrorCalendarWithoutComponents`.

@@ -329,6 +329,9 @@ data CalendarParseError
   | CalendarParseErrorProperty !PropertyParseError
   | -- | A VCALENDAR without a component that ical represents
     CalendarParseErrorCalendarWithoutComponents
+  | -- | An end that cannot get the value type of its start without excluding
+    -- time that it included
+    CalendarParseErrorEndValueTypeUnfixable !ContentLineName !DateTimeStart !(Either Date DateTime)
   deriving (Show, Eq, Ord)
 
 instance Exception CalendarParseError where
@@ -348,6 +351,16 @@ instance Exception CalendarParseError where
         ]
     CalendarParseErrorGeneralComponent cpe -> displayException cpe
     CalendarParseErrorCalendarWithoutComponents -> "The calendar has no components, but needs at least one."
+    CalendarParseErrorEndValueTypeUnfixable name start end ->
+      unlines
+        [ unwords
+            [ "The value type of",
+              show @Text (renderContentLineName name),
+              "must match that of DTSTART, but the next day cannot be written, so it cannot be fixed:"
+            ],
+          show @DateTimeStart start,
+          show @(Either Date DateTime) end
+        ]
     CalendarParseErrorAlarm ape -> displayException ape
     CalendarParseErrorTimeZone tzpe -> displayException tzpe
     CalendarParseErrorProperty ppe -> displayException ppe
@@ -818,7 +831,7 @@ validateMDateTimeStartEndValueType mStart mEnd =
   case (mStart, mEnd) of
     (Just start, Just end) ->
       declare "The end has the same value type as the start" $
-        fixEndValueType start end == end
+        fixEndValueType start end == Just end
     _ -> valid
 
 fixDateTimeEnd :: Maybe DateTimeStart -> DateTimeEnd -> CP DateTimeEnd
@@ -833,24 +846,35 @@ fixEnd :: ContentLineName -> Maybe DateTimeStart -> Either Date DateTime -> CP (
 fixEnd name mStart end = case mStart of
   Nothing -> pure end
   Just start -> do
-    let fixed = fixEndValueType start end
-    when (fixed /= end) $ emitFixableError $ CalendarParseFixableErrorEndValueTypeFixed name start end fixed
-    pure fixed
+    case fixEndValueType start end of
+      Nothing -> unfixableError $ CalendarParseErrorEndValueTypeUnfixable name start end
+      Just fixed -> do
+        when (fixed /= end) $ emitFixableError $ CalendarParseFixableErrorEndValueTypeFixed name start end fixed
+        pure fixed
 
 -- | Give an end the value type of its start, such that it still includes the
 -- time that it included.
-fixEndValueType :: DateTimeStart -> Either Date DateTime -> Either Date DateTime
+--
+-- An end during the last day that four digits can write cannot become a date,
+-- because the next day cannot be written.
+fixEndValueType :: DateTimeStart -> Either Date DateTime -> Maybe (Either Date DateTime)
 fixEndValueType start end = case (start, end) of
-  (DateTimeStartDate _, Left _) -> end
-  (DateTimeStartDateTime _, Right _) -> end
+  (DateTimeStartDate _, Left _) -> Just end
+  (DateTimeStartDateTime _, Right _) -> Just end
   (DateTimeStartDate _, Right dateTime) ->
     let (day, timeOfDay) = case dateTime of
           DateTimeFloating lt -> (Time.localDay lt, Time.localTimeOfDay lt)
           DateTimeUTC ut -> (Time.utctDay ut, Time.timeToTimeOfDay (Time.utctDayTime ut))
           DateTimeZoned _ lt -> (Time.localDay lt, Time.localTimeOfDay lt)
-     in Left (Date (if timeOfDay == Time.midnight then day else succ day))
+        nextDay = succ day
+     in if timeOfDay == Time.midnight
+          then Just (Left (Date day))
+          else
+            if validationIsValid (validateDay nextDay)
+              then Just (Left (Date nextDay))
+              else Nothing
   (DateTimeStartDateTime startDateTime, Left (Date day)) ->
-    Right $ case startDateTime of
+    Just . Right $ case startDateTime of
       DateTimeFloating _ -> DateTimeFloating (Time.LocalTime day Time.midnight)
       DateTimeUTC _ -> DateTimeUTC (Time.UTCTime day 0)
       DateTimeZoned tzid _ -> DateTimeZoned tzid (Time.LocalTime day Time.midnight)

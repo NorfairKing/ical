@@ -77,7 +77,12 @@ import ICal.PropertyType.Class
 newtype Date = Date {unDate :: Time.Day}
   deriving (Show, Eq, Ord, Generic)
 
-instance Validity Date
+instance Validity Date where
+  validate date =
+    mconcat
+      [ genericValidate date,
+        validateDay (unDate date)
+      ]
 
 instance NFData Date
 
@@ -110,4 +115,4 @@ renderDate :: Date -> Text
 renderDate = T.pack . Time.formatTime Time.defaultTimeLocale dateFormatStr . unDate
 
 dateFormatStr :: String
-dateFormatStr = "%Y%m%d"
+dateFormatStr = "%0Y%m%d"
