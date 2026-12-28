@@ -236,8 +236,8 @@ ical4jExclusions =
                changes (T.replace "VERSION:2.0" "VERSION:2.0;a\t" (inEvent []))
              ]
       )
-      ( everywhere (\c -> c {categories = NE.map withoutSurroundingWhitespace (categories c)})
-          . everywhere (\r -> r {resources = NE.map withoutSurroundingWhitespace (resources r)})
+      ( everywhere (\c -> c {categories = withoutOuterWhitespace (categories c)})
+          . everywhere (\r -> r {resources = withoutOuterWhitespace (resources r)})
           . everywhere (\(VersionIdentifier t) -> VersionIdentifier (nonEmptyText (withoutSurroundingWhitespace t)))
       ),
     -- ical4j drops a CATEGORIES or RESOURCES with an empty value, and
@@ -267,6 +267,16 @@ upperCaseXName :: ParamValue -> Bool
 upperCaseXName = \case
   ParamValueUnquoted v -> T.isPrefixOf "X-" (CI.original v)
   ParamValueQuoted v -> T.isPrefixOf "X-" v
+
+-- | Strips the whitespace at the start and the end of a list of values, but not
+-- around the separators in it.
+withoutOuterWhitespace :: NonEmpty Text -> NonEmpty Text
+withoutOuterWhitespace values =
+  let isWhitespace :: Char -> Bool
+      isWhitespace = (`elem` [' ', '\t'])
+      firstValue :| others = values
+      lastValue :| before = NE.reverse (T.dropWhile isWhitespace firstValue :| others)
+   in NE.reverse (T.dropWhileEnd isWhitespace lastValue :| before)
 
 nonEmptyText :: Text -> Text
 nonEmptyText t = if T.null (T.strip t) then "empty" else t

@@ -17,7 +17,7 @@ import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.List.NonEmpty as NE
 import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as M
-import Data.Maybe (fromMaybe, isJust)
+import Data.Maybe (fromMaybe, isJust, mapMaybe)
 import Data.Text (Text)
 import qualified Data.Text as T
 import qualified Data.Time as Time
@@ -151,8 +151,8 @@ rubyIcalendarExclusions =
     -- rewrites some: it drops empty user info, default ports and leading
     -- zeros of ports, percent-encodes an apostrophe in a query, and has
     -- rewrites of its own for file, ftp and mailto URIs.
-    -- The gem also splits a URI at its commas and semicolons, and joins the
-    -- parts with only one of the two.
+    -- The gem also splits a URI at its commas and semicolons, parses the parts
+    -- as URIs, and joins them with only one of the two.
     -- The URIs in parameters stay as they are.
     exclusion
       "URIs that Ruby rewrites"
@@ -161,6 +161,9 @@ rubyIcalendarExclusions =
                changes (inEvent ["URL:http://@example.com/"]),
                changes (inEvent ["URL:http://example.com/?a'b"]),
                changes (inEvent ["URL:http://example.com/a,b;c"]),
+               changes (inEvent ["URL:http://example.com/a;"]),
+               changes (inEvent ["URL:http://example.com/a;////b"]),
+               changes (inEvent ["URL:http://example.com/;A:b"]),
                changes (inEvent ["URL:mailto:/a?b"]),
                changes (inEvent ["URL:file:/a"]),
                changes (inEvent ["URL:ftp:?a"]),
@@ -274,6 +277,24 @@ rubyStableURI u =
 
 rubyRewritesURI :: Network.URI -> Bool
 rubyRewritesURI u =
+  let uri = Network.uriToString id u ""
+      parts = T.split (`elem` [',', ';']) (T.pack uri)
+      afterFirst = drop 1 parts
+      parsePart :: Text -> Maybe Network.URI
+      parsePart = Network.parseURIReference . T.unpack
+   in or
+        [ all (`elem` uri) [',', ';'],
+          -- Ruby's split leaves out the empty parts at the end.
+          any T.null (take 1 (reverse afterFirst)),
+          any (T.isPrefixOf "//") afterFirst,
+          -- The scheme of the whole URI may change case, but what looks like a
+          -- scheme after a separator may not.
+          any (any Char.isUpper . Network.uriScheme) (mapMaybe parsePart afterFirst),
+          any rubyRewritesURIPart (u : mapMaybe parsePart parts)
+        ]
+
+rubyRewritesURIPart :: Network.URI -> Bool
+rubyRewritesURIPart u =
   let scheme = map Char.toLower (Network.uriScheme u)
       path = Network.uriPath u
       query = Network.uriQuery u
@@ -291,8 +312,7 @@ rubyRewritesURI u =
                    ("ldaps:", ":636")
                  ]
    in or
-        [ any (`elem` [',', ';']) (Network.uriToString id u ""),
-          '\'' `elem` query,
+        [ '\'' `elem` query,
           any (`L.isPrefixOf` userInfo) ["@", ":"],
           port == ":",
           ":0" `L.isPrefixOf` port,
