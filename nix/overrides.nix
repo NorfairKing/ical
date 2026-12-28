@@ -8,6 +8,7 @@ with lib;
 with haskell.lib;
 self: super:
 let
+  python-echo = callPackage ../ical-interop-test/interop-packages/python/icalendar { };
   icalPackages =
     let
       icalPkg = name:
@@ -41,6 +42,7 @@ let
       ical-interop-test =
         let
           interop-inputs = [
+            python-echo
           ];
         in
         overrideCabal (icalPkg "ical-interop-test") (old: {
