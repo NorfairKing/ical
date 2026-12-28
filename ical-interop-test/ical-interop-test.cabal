@@ -20,6 +20,7 @@ library
       ICal.Interop.Dropped
       ICal.Interop.Everywhere
       ICal.Interop.Exclusion
+      ICal.Interop.GolangIcal
       ICal.Interop.Ical4j
       ICal.Interop.IcalJs
       ICal.Interop.Libical
@@ -55,6 +56,7 @@ test-suite ical-interop-test
   type: exitcode-stdio-1.0
   main-is: Spec.hs
   other-modules:
+      GolangIcalInteropSpec
       ICal.Interop.AvoidSpec
       ICal.Interop.DroppedSpec
       ICal.Interop.LibicalSpec
