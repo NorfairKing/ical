@@ -6,6 +6,7 @@
 module ICal.ParameterSpec (spec) where
 
 import Conformance
+import Control.Monad (unless)
 import Data.Proxy (Proxy (..))
 import ICal.ContentLine
 import ICal.Parameter
@@ -143,6 +144,16 @@ spec = do
     parameterExampleSpec "JohnSmith" (CommonName "JohnSmith")
 
   describe "CalendarUserType" $ do
+    it "is not valid with an other value that a constructor of its own represents" $
+      forAllValid $ \value -> do
+        let isOther = case value of
+              CalendarUserTypeIndividual -> False
+              CalendarUserTypeGroup -> False
+              CalendarUserTypeResource -> False
+              CalendarUserTypeRoom -> False
+              CalendarUserTypeUnknown -> False
+              CalendarUserTypeOther _ -> True
+        unless isOther $ shouldBeInvalid (CalendarUserTypeOther (parameterB value))
     genValidSpec @CalendarUserType
     parameterSpec @CalendarUserType
     it "refuses a quoted value, when parsing strictly" $
@@ -312,6 +323,15 @@ spec = do
     parameterExampleSpec "image/vnd.microsoft.icon" (FormatType (RegName "image") (RegName "vnd.microsoft.icon"))
 
   describe "FreeBusyTimeType" $ do
+    it "is not valid with an other value that a constructor of its own represents" $
+      forAllValid $ \value -> do
+        let isOther = case value of
+              FreeBusyTimeTypeFree -> False
+              FreeBusyTimeTypeBusy -> False
+              FreeBusyTimeTypeBusyUnavailable -> False
+              FreeBusyTimeTypeBusyTentative -> False
+              FreeBusyTimeTypeOther _ -> True
+        unless isOther $ shouldBeInvalid (FreeBusyTimeTypeOther (parameterB value))
     genValidSpec @FreeBusyTimeType
     parameterSpec @FreeBusyTimeType
     it "refuses a quoted value, when parsing strictly" $
@@ -391,6 +411,18 @@ spec = do
     parameterExampleSpec (ParamValueQuoted "mailto:projectA@example.org") (Membership "mailto:projectA@example.org")
 
   describe "ParticipationStatus" $ do
+    it "is not valid with an other value that a constructor of its own represents" $
+      forAllValid $ \value -> do
+        let isOther = case value of
+              ParticipationStatusNeedsAction -> False
+              ParticipationStatusAccepted -> False
+              ParticipationStatusDeclined -> False
+              ParticipationStatusTentative -> False
+              ParticipationStatusDelegated -> False
+              ParticipationStatusCompleted -> False
+              ParticipationStatusInProcess -> False
+              ParticipationStatusOther _ -> True
+        unless isOther $ shouldBeInvalid (ParticipationStatusOther (parameterB value))
     it "is not valid with a quoted other value" $
       shouldBeInvalid (ParticipationStatusOther (ParamValueQuoted "X-CUSTOM"))
     it "refuses a quoted value, when parsing strictly" $
@@ -469,6 +501,14 @@ spec = do
     parameterExampleSpec "END" AlarmTriggerRelationshipEnd
 
   describe "RelationshipType" $ do
+    it "is not valid with an other value that a constructor of its own represents" $
+      forAllValid $ \value -> do
+        let isOther = case value of
+              RelationshipTypeParent -> False
+              RelationshipTypeChild -> False
+              RelationshipTypeSibling -> False
+              RelationshipTypeOther _ -> True
+        unless isOther $ shouldBeInvalid (RelationshipTypeOther (parameterB value))
     genValidSpec @RelationshipType
     parameterSpec @RelationshipType
     it "refuses a quoted value, when parsing strictly" $
@@ -505,6 +545,15 @@ spec = do
     parameterExampleSpec "SIBLING" RelationshipTypeSibling
 
   describe "ParticipationRole" $ do
+    it "is not valid with an other value that a constructor of its own represents" $
+      forAllValid $ \value -> do
+        let isOther = case value of
+              ParticipationRoleChair -> False
+              ParticipationRoleRequiredParticipant -> False
+              ParticipationRoleOptionalParticipant -> False
+              ParticipationRoleNonParticipant -> False
+              ParticipationRoleOther _ -> True
+        unless isOther $ shouldBeInvalid (ParticipationRoleOther (parameterB value))
     it "is not valid with a quoted other value" $
       shouldBeInvalid (ParticipationRoleOther (ParamValueQuoted "X-CUSTOM"))
     it "refuses a quoted value, when parsing strictly" $
@@ -626,6 +675,15 @@ spec = do
           )
 
   describe "Display" $ do
+    it "is not valid with an other value that a constructor of its own represents" $
+      forAllValid $ \value -> do
+        let isOther = case value of
+              DisplayBadge -> False
+              DisplayGraphic -> False
+              DisplayFullSize -> False
+              DisplayThumbnail -> False
+              DisplayOther _ -> True
+        unless isOther $ shouldBeInvalid (DisplayOther (parameterB value))
     it "is not valid with a quoted other value" $
       shouldBeInvalid (DisplayOther (ParamValueQuoted "X-CUSTOM"))
     it "refuses a quoted value, when parsing strictly" $
@@ -679,6 +737,18 @@ spec = do
     parameterExampleSpec "cyrus@example.com" (Email "cyrus@example.com")
 
   describe "Feature" $ do
+    it "is not valid with an other value that a constructor of its own represents" $
+      forAllValid $ \value -> do
+        let isOther = case value of
+              FeatureAudio -> False
+              FeatureChat -> False
+              FeatureFeed -> False
+              FeatureModerator -> False
+              FeaturePhone -> False
+              FeatureScreen -> False
+              FeatureVideo -> False
+              FeatureOther _ -> True
+        unless isOther $ shouldBeInvalid (FeatureOther (parameterB value))
     it "is not valid with a quoted other value" $
       shouldBeInvalid (FeatureOther (ParamValueQuoted "X-CUSTOM"))
     it "refuses a quoted value, when parsing strictly" $
