@@ -17,6 +17,7 @@ let
   golang-ical-echo = callPackage ../ical-interop-test/interop-packages/go/golang-ical { };
   go-ical-echo = callPackage ../ical-interop-test/interop-packages/go/go-ical { };
   sabre-vobject-echo = callPackage ../ical-interop-test/interop-packages/php/sabre-vobject { };
+  icalnet-echo = callPackage ../ical-interop-test/interop-packages/dotnet/ical.net { };
   icalPackages =
     let
       icalPkg = name:
@@ -59,6 +60,7 @@ let
             golang-ical-echo
             go-ical-echo
             sabre-vobject-echo
+            icalnet-echo
           ];
         in
         overrideCabal (icalPkg "ical-interop-test") (old: {

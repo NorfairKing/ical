@@ -1,0 +1,12 @@
+[
+  {
+    "pname": "Ical.Net",
+    "version": "5.2.4",
+    "hash": "sha256-At1DU2uYYuflQnQy7CE2NrAMvp00Q1FUseYdv/Wp3Hs="
+  },
+  {
+    "pname": "NodaTime",
+    "version": "3.2.2",
+    "hash": "sha256-4ZABw5+MFhgwk9/nj1pKx6QzpqhVmDDxR/Pc1ZgP5Ug="
+  }
+]

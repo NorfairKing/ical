@@ -24,6 +24,7 @@ library
       ICal.Interop.GolangIcal
       ICal.Interop.Ical4j
       ICal.Interop.IcalJs
+      ICal.Interop.IcalNet
       ICal.Interop.Libical
       ICal.Interop.Normalise
       ICal.Interop.Python
@@ -68,6 +69,7 @@ test-suite ical-interop-test
       ICal.InteropSpec
       Ical4jInteropSpec
       IcalJsInteropSpec
+      IcalNetInteropSpec
       LibicalInteropSpec
       PythonInteropSpec
       RubyIcalendarInteropSpec
