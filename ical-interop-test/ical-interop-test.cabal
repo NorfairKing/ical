@@ -29,6 +29,7 @@ library
       ICal.Interop.Python
       ICal.Interop.RubyIcalendar
       ICal.Interop.RustIcalendar
+      ICal.Interop.SabreVObject
   other-modules:
       Paths_ical_interop_test
   hs-source-dirs:
@@ -71,6 +72,7 @@ test-suite ical-interop-test
       PythonInteropSpec
       RubyIcalendarInteropSpec
       RustIcalendarInteropSpec
+      SabreVObjectInteropSpec
       Paths_ical_interop_test
   hs-source-dirs:
       test
