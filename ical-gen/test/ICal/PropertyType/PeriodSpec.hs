@@ -12,6 +12,7 @@ import ICal.ContentLine
 import ICal.PropertyType.Duration
 import ICal.PropertyType.Gen
 import ICal.PropertyType.Period
+import ICal.WholeTime
 import Test.Syd
 import Test.Syd.Validity
 
@@ -28,14 +29,14 @@ spec = do
   it "is not valid with an end in a year that four digits cannot write" $
     shouldBeInvalid $
       PeriodStartEnd
-        (UTCTime (fromGregorian 2000 1 1) 0)
-        (UTCTime (fromGregorian 10000 1 1) 0)
+        (WholeUTCTime (fromGregorian 2000 1 1) 0)
+        (WholeUTCTime (fromGregorian 10000 1 1) 0)
   -- period-start = date-time "/" dur-value
   -- ; period of time consisting of a start and positive duration
   it "is not valid with a zero duration" $
     shouldBeInvalid $
       PeriodStartDuration
-        (UTCTime (fromGregorian 1997 01 01) (timeOfDayToTime (TimeOfDay 18 00 00)))
+        (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 1997 01 01) (WholeTimeOfDay 18 00 00)))
         ( DurationWeek
             DurWeek
               { durWeekSign = SignPositive,
@@ -58,8 +59,8 @@ spec = do
   -- @
   let ex1 =
         PeriodStartEnd
-          (UTCTime (fromGregorian 1997 01 01) (timeOfDayToTime (TimeOfDay 18 00 00)))
-          (UTCTime (fromGregorian 1997 01 02) (timeOfDayToTime (TimeOfDay 07 00 00)))
+          (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 1997 01 01) (WholeTimeOfDay 18 00 00)))
+          (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 1997 01 02) (WholeTimeOfDay 07 00 00)))
 
   propertyTypeExampleSpec
     (mkSimpleContentLineValue "19970101T180000Z/19970102T070000Z")
@@ -74,7 +75,7 @@ spec = do
 
   let ex2 =
         PeriodStartDuration
-          (UTCTime (fromGregorian 1997 01 01) (timeOfDayToTime (TimeOfDay 18 00 00)))
+          (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 1997 01 01) (WholeTimeOfDay 18 00 00)))
           ( DurationTime
               DurTime
                 { durTimeSign = SignPositive,

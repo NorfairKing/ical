@@ -2,7 +2,6 @@
 {-# LANGUAGE DerivingVia #-}
 {-# LANGUAGE FlexibleInstances #-}
 {-# LANGUAGE LambdaCase #-}
-{-# LANGUAGE OverloadedLists #-}
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE RecordWildCards #-}
 {-# LANGUAGE ScopedTypeVariables #-}
@@ -46,6 +45,7 @@ import ICal.ContentLine
 import ICal.Parameter
 import ICal.PropertyType.Class
 import ICal.PropertyType.Date
+import ICal.WholeTime
 
 -- | Date Time
 --
@@ -185,37 +185,24 @@ data DateTime
     -- @
     -- FORM #1: DATE WITH LOCAL TIME
     -- @
-    DateTimeFloating !Time.LocalTime
+    DateTimeFloating !WholeLocalTime
   | -- |
     -- [section 3.3.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.5)
     --
     -- @
     -- FORM #2: DATE WITH UTC TIME
     -- @
-    -- TODO: Consider using a LocalTime here too.
-    DateTimeUTC !Time.UTCTime
+    DateTimeUTC !WholeUTCTime
   | -- |
     -- [section 3.3.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.5)
     --
     -- @
     -- FORM #3: DATE WITH LOCAL TIME AND TIME ZONE REFERENCE
     -- @
-    DateTimeZoned !TimeZoneIdentifierParam !Time.LocalTime
+    DateTimeZoned !TimeZoneIdentifierParam !WholeLocalTime
   deriving (Show, Eq, Ord, Generic)
 
-instance Validity DateTime where
-  validate = validateDateTime
-
-{-# ANN validateDateTime ("DisableMutations" :: String) #-}
-validateDateTime :: DateTime -> Validation
-validateDateTime dt =
-  mconcat
-    [ genericValidate dt,
-      case dt of
-        DateTimeFloating l -> validateImpreciseLocalTime l
-        DateTimeUTC u -> validateImpreciseUTCTime u
-        DateTimeZoned _ l -> validateImpreciseLocalTime l
-    ]
+instance Validity DateTime
 
 instance NFData DateTime
 
@@ -243,10 +230,10 @@ traverseDateTimeTimeZone visit = \case
 dateTimeDate :: DateTime -> Date
 dateTimeDate =
   Date . \case
-    DateTimeFloating lt -> Time.localDay lt
-    DateTimeUTC ut -> Time.utctDay ut
+    DateTimeFloating lt -> wholeLocalTimeDay lt
+    DateTimeUTC ut -> wholeUTCTimeDay ut
     -- This is where the warning is relevant
-    DateTimeZoned _ lt -> Time.localDay lt
+    DateTimeZoned _ lt -> wholeLocalTimeDay lt
 
 dateTimeP :: ContentLineValue -> Conform PropertyTypeParseError PropertyTypeFixableError Void DateTime
 dateTimeP clv@ContentLineValue {..} = do
@@ -258,12 +245,12 @@ dateTimeP clv@ContentLineValue {..} = do
     Just conformTzid ->
       DateTimeZoned
         <$> conformMapAll PropertyTypeParseErrorParameter PropertyTypeFixableErrorParameter id conformTzid
-        <*> parseTimeStr dateTimeZonedFormatStr s
+        <*> (floorLocalTime <$> parseTimeStr dateTimeZonedFormatStr s)
 
-dateTimeFloatingP :: ContentLineValue -> Conform PropertyTypeParseError void Void Time.LocalTime
+dateTimeFloatingP :: ContentLineValue -> Conform PropertyTypeParseError void Void WholeLocalTime
 dateTimeFloatingP = parseDateTimeFloating . contentLineValueRaw
 
-dateTimeUTCP :: ContentLineValue -> Conform PropertyTypeParseError void Void Time.UTCTime
+dateTimeUTCP :: ContentLineValue -> Conform PropertyTypeParseError void Void WholeUTCTime
 dateTimeUTCP = parseDateTimeUTC . contentLineValueRaw
 
 dateTimeB :: DateTime -> ContentLineValue
@@ -272,33 +259,33 @@ dateTimeB = \case
   DateTimeUTC lt -> dateTimeUTCB lt
   DateTimeZoned tzidParam lt -> dateTimeZonedB tzidParam lt
 
-dateTimeFloatingB :: Time.LocalTime -> ContentLineValue
+dateTimeFloatingB :: WholeLocalTime -> ContentLineValue
 dateTimeFloatingB = mkSimpleContentLineValue . renderDateTimeFloating
 
-dateTimeUTCB :: Time.UTCTime -> ContentLineValue
+dateTimeUTCB :: WholeUTCTime -> ContentLineValue
 dateTimeUTCB = mkSimpleContentLineValue . renderDateTimeUTC
 
-dateTimeZonedB :: TimeZoneIdentifierParam -> Time.LocalTime -> ContentLineValue
+dateTimeZonedB :: TimeZoneIdentifierParam -> WholeLocalTime -> ContentLineValue
 dateTimeZonedB tzidParam lt =
   insertParam tzidParam $
     mkSimpleContentLineValue $
       T.pack $
-        Time.formatTime Time.defaultTimeLocale dateTimeZonedFormatStr lt
+        Time.formatTime Time.defaultTimeLocale dateTimeZonedFormatStr (toLocalTime lt)
 
-parseDateTimeFloating :: Text -> Conform PropertyTypeParseError void void' Time.LocalTime
-parseDateTimeFloating = parseTimeStr dateTimeFloatingFormatStr . T.unpack
+parseDateTimeFloating :: Text -> Conform PropertyTypeParseError void void' WholeLocalTime
+parseDateTimeFloating = fmap floorLocalTime . parseTimeStr dateTimeFloatingFormatStr . T.unpack
 
-renderDateTimeFloating :: Time.LocalTime -> Text
-renderDateTimeFloating = T.pack . Time.formatTime Time.defaultTimeLocale dateTimeFloatingFormatStr
+renderDateTimeFloating :: WholeLocalTime -> Text
+renderDateTimeFloating = T.pack . Time.formatTime Time.defaultTimeLocale dateTimeFloatingFormatStr . toLocalTime
 
 dateTimeFloatingFormatStr :: String
 dateTimeFloatingFormatStr = "%0Y%m%dT%H%M%S"
 
-parseDateTimeUTC :: Text -> Conform PropertyTypeParseError void void' Time.UTCTime
-parseDateTimeUTC = parseTimeStr dateTimeUTCFormatStr . T.unpack
+parseDateTimeUTC :: Text -> Conform PropertyTypeParseError void void' WholeUTCTime
+parseDateTimeUTC = fmap floorUTCTime . parseTimeStr dateTimeUTCFormatStr . T.unpack
 
-renderDateTimeUTC :: Time.UTCTime -> Text
-renderDateTimeUTC = T.pack . Time.formatTime Time.defaultTimeLocale dateTimeUTCFormatStr
+renderDateTimeUTC :: WholeUTCTime -> Text
+renderDateTimeUTC = T.pack . Time.formatTime Time.defaultTimeLocale dateTimeUTCFormatStr . toUTCTime
 
 dateTimeUTCFormatStr :: String
 dateTimeUTCFormatStr = "%0Y%m%dT%H%M%SZ"

@@ -8,6 +8,7 @@ import Data.Set (Set)
 import Data.Time as Time
 import ICal.PropertyType
 import ICal.Recurrence.RecurrenceRule.Util
+import ICal.WholeTime
 
 -- | The occurrences of a secondly rule
 --
@@ -17,7 +18,7 @@ import ICal.Recurrence.RecurrenceRule.Util
 -- BYSETPOS can only either keep it or drop it.
 secondlyDateTimeRecurrence ::
   Day ->
-  LocalTime ->
+  WholeLocalTime ->
   Interval ->
   Set ByMonth ->
   Set ByYearDay ->
@@ -27,7 +28,7 @@ secondlyDateTimeRecurrence ::
   Set ByMinute ->
   Set BySecond ->
   Set BySetPos ->
-  [LocalTime]
+  [WholeLocalTime]
 secondlyDateTimeRecurrence
   limit
   start
@@ -41,12 +42,12 @@ secondlyDateTimeRecurrence
   bySeconds
   bySetPoss = do
     candidate <- stepLocalTimes 1 limit start interval
-    let day = localDay candidate
+    let day = wholeLocalTimeDay candidate
     guard $ byMonthLimit byMonths day
     guard $ byYearDayLimit byYearDays day
     guard $ byMonthDayLimit byMonthDays day
     guard $ byEveryWeekDayLimit byDays day
-    let TimeOfDay hour minute second = localTimeOfDay candidate
+    let WholeTimeOfDay hour minute second = wholeLocalTimeTimeOfDay candidate
     guard $ byHourLimit byHours hour
     guard $ byMinuteLimit byMinutes minute
     guard $ bySecondLimit bySeconds second

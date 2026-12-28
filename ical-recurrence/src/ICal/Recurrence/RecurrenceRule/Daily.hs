@@ -8,10 +8,11 @@ import Data.Set (Set)
 import Data.Time as Time
 import ICal.PropertyType
 import ICal.Recurrence.RecurrenceRule.Util
+import ICal.WholeTime
 
 dailyDateTimeRecurrence ::
   Day ->
-  LocalTime ->
+  WholeLocalTime ->
   Interval ->
   Set ByMonth ->
   Set ByMonthDay ->
@@ -20,7 +21,7 @@ dailyDateTimeRecurrence ::
   Set ByMinute ->
   Set BySecond ->
   Set BySetPos ->
-  [LocalTime]
+  [WholeLocalTime]
 dailyDateTimeRecurrence
   limit
   start
@@ -32,9 +33,9 @@ dailyDateTimeRecurrence
   byMinutes
   bySeconds
   bySetPoss = do
-    d <- dailyDayRecurrence (localDay start) limit interval byMonths byMonthDays byDays
-    tod <- filterSetPos bySetPoss $ timeOfDayExpand (localTimeOfDay start) byHours byMinutes bySeconds
-    let next = LocalTime d tod
+    d <- dailyDayRecurrence (wholeLocalTimeDay start) limit interval byMonths byMonthDays byDays
+    tod <- filterSetPos bySetPoss $ timeOfDayExpand (wholeLocalTimeTimeOfDay start) byHours byMinutes bySeconds
+    let next = WholeLocalTime d tod
     guard (next > start) -- Don't take the current one again
     pure next
 

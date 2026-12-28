@@ -2,6 +2,17 @@
 
 ## ical 0.4.0.0
 
+* Times are whole numbers of seconds: `Time`, `DateTime`, `DateTimes`,
+  `Period`, `Until`, `Trigger`, `Observance`, `Created`, `LastModified`,
+  `DateTimeStamp` and `DateTimeCompleted` hold a `WholeTimeOfDay`,
+  `WholeLocalTime` or `WholeUTCTime` instead of the types in `Data.Time`, which
+  could hold a fraction of a second that iCalendar cannot represent.
+  `floorUTCTime` and `toUTCTime`, and their counterparts for the other types,
+  convert from and to the types in `Data.Time`.
+* `durationSeconds` computes the length of a `Duration` as an `Integer`.
+  `durDateSeconds`, `durTimeSeconds` and `durWeekSeconds` replace the functions
+  that computed a `NominalDiffTime`.
+
 * The UNTIL of a recurrence rule follows RFC 5545 section 3.3.10 more closely.
   With a floating DTSTART, a UTC UNTIL is no longer valid, and lenient parsing
   reads its UTC clock time as floating, which is a guess.
@@ -116,7 +127,7 @@
   `isObservanceRecurrenceDateTimes` tells whether `RDATE`s are valid in an
   observance.
 
-* `DateTimeStamp` and `DateTimeCompleted` hold a `UTCTime`, because `DTSTAMP`
+* `DateTimeStamp` and `DateTimeCompleted` hold a UTC time, because `DTSTAMP`
   and `COMPLETED` must be in UTC. Parsing one that is not reads it as if it
   were in UTC, as the fixable error `PropertyFixableErrorDateTimeNotUTC`.
   `utcDateTimeP` parses such a date-time.
@@ -249,6 +260,9 @@
   both as fixable errors.
 
 ## ical-recurrence 0.4.0.0
+
+* `Timestamp`, `RecurrenceError`, `ResolutionCtx` and `UnresolutionCtx` hold
+  the `WholeLocalTime` and `WholeUTCTime` of ical 0.4.0.0.
 
 * The last onset of a STANDARD or DAYLIGHT observance at a UTC UNTIL is no
   longer dropped in a time zone ahead of UTC: the UNTIL is compared with the

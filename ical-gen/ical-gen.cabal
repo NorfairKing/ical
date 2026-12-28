@@ -132,6 +132,7 @@ library
       ICal.PropertyType.URI.Gen
       ICal.Shrink.Gen
       ICal.UnfoldedLine.Gen
+      ICal.WholeTime.Gen
   other-modules:
       Paths_ical_gen
   hs-source-dirs:
@@ -191,6 +192,7 @@ test-suite ical-test
       ICal.PropertyTypeSpec
       ICal.Shrink.GenSpec
       ICal.UnfoldedLineSpec
+      ICal.WholeTimeSpec
       ICalSpec
       Paths_ical_gen
   hs-source-dirs:

@@ -21,6 +21,7 @@ where
 import Conformance
 import Control.DeepSeq
 import Data.Proxy
+import Data.Text (Text)
 import qualified Data.Text as T
 import qualified Data.Time as Time
 import Data.Validity
@@ -31,6 +32,7 @@ import GHC.Generics (Generic)
 import ICal.ContentLine
 import ICal.Parameter
 import ICal.PropertyType.Class
+import ICal.WholeTime
 
 -- | Time
 --
@@ -157,37 +159,24 @@ data Time
     -- @
     -- FORM #1 LOCAL TIME
     -- @
-    TimeFloating !Time.TimeOfDay
+    TimeFloating !WholeTimeOfDay
   | -- |
     -- [section 3.3.12](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.12)
     --
     -- @
     -- FORM #2: UTC TIME
     -- @
-    TimeUTC !Time.TimeOfDay
+    TimeUTC !WholeTimeOfDay
   | -- |
     -- [section 3.3.12](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.12)
     --
     -- @
     -- FORM #3: LOCAL TIME AND TIME ZONE REFERENCE
     -- @
-    TimeZoned !TimeZoneIdentifierParam !Time.TimeOfDay
+    TimeZoned !TimeZoneIdentifierParam !WholeTimeOfDay
   deriving (Show, Eq, Ord, Generic)
 
-instance Validity Time where
-  validate = validateTime
-
-{-# ANN validateTime ("DisableMutations" :: String) #-}
-validateTime :: Time -> Validation
-validateTime time =
-  mconcat
-    [ genericValidate time,
-      let tod = case time of
-            TimeFloating t -> t
-            TimeUTC t -> t
-            TimeZoned _ t -> t
-       in validateImpreciseTimeOfDay tod
-    ]
+instance Validity Time
 
 instance NFData Time
 
@@ -201,23 +190,28 @@ timeP ContentLineValue {..} = do
   let s = T.unpack contentLineValueRaw
   case lookupParam contentLineValueParams of
     Nothing ->
-      (TimeFloating <$> parseTimeStr timeFloatingFormatStr s)
-        `altConform` (TimeUTC <$> parseTimeStr timeUTCFormatStr s)
+      (TimeFloating <$> parseTimeOfDay timeFloatingFormatStr s)
+        `altConform` (TimeUTC <$> parseTimeOfDay timeUTCFormatStr s)
     Just conformTzid ->
       TimeZoned
         <$> conformMapAll PropertyTypeParseErrorParameter PropertyTypeFixableErrorParameter id conformTzid
-        <*> parseTimeStr timeZonedFormatStr s
+        <*> parseTimeOfDay timeZonedFormatStr s
 
 timeB :: Time -> ContentLineValue
 timeB =
   \case
-    TimeFloating tod -> mkSimpleContentLineValue $ T.pack $ Time.formatTime Time.defaultTimeLocale timeFloatingFormatStr tod
-    TimeUTC tod -> mkSimpleContentLineValue $ T.pack $ Time.formatTime Time.defaultTimeLocale timeUTCFormatStr tod
+    TimeFloating tod -> mkSimpleContentLineValue $ renderTimeOfDay timeFloatingFormatStr tod
+    TimeUTC tod -> mkSimpleContentLineValue $ renderTimeOfDay timeUTCFormatStr tod
     TimeZoned tzidParam tod ->
       insertParam tzidParam $
         mkSimpleContentLineValue $
-          T.pack $
-            Time.formatTime Time.defaultTimeLocale timeZonedFormatStr tod
+          renderTimeOfDay timeZonedFormatStr tod
+
+parseTimeOfDay :: String -> String -> Conform PropertyTypeParseError void void' WholeTimeOfDay
+parseTimeOfDay formatStr s = floorTimeOfDay <$> parseTimeStr formatStr s
+
+renderTimeOfDay :: String -> WholeTimeOfDay -> Text
+renderTimeOfDay formatStr = T.pack . Time.formatTime Time.defaultTimeLocale formatStr . toTimeOfDay
 
 timeFloatingFormatStr :: String
 timeFloatingFormatStr = "%H%M%S"

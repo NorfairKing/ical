@@ -61,11 +61,11 @@ spec = do
                 [ ( makeEvent
                       (UID "19970610T172345Z-AF23B2@example.com")
                       ( DateTimeStamp
-                          ( localTimeToUTC
+                          ( wholeLocalTimeToUTC
                               utc
-                              ( LocalTime
+                              ( WholeLocalTime
                                   (fromGregorian 1997 06 10)
-                                  (TimeOfDay 17 23 45)
+                                  (WholeTimeOfDay 17 23 45)
                               )
                           )
                       )
@@ -74,11 +74,11 @@ spec = do
                         Just
                           ( DateTimeStartDateTime
                               ( DateTimeUTC
-                                  ( localTimeToUTC
+                                  ( wholeLocalTimeToUTC
                                       utc
-                                      ( LocalTime
+                                      ( WholeLocalTime
                                           (fromGregorian 1997 07 14)
-                                          (TimeOfDay 17 00 00)
+                                          (WholeTimeOfDay 17 00 00)
                                       )
                                   )
                               )
@@ -95,11 +95,11 @@ spec = do
                           ( Left
                               ( DateTimeEndDateTime
                                   ( DateTimeUTC
-                                      ( localTimeToUTC
+                                      ( wholeLocalTimeToUTC
                                           utc
-                                          ( LocalTime
+                                          ( WholeLocalTime
                                               (fromGregorian 1997 07 15)
-                                              (TimeOfDay 04 00 00)
+                                              (WholeTimeOfDay 04 00 00)
                                           )
                                       )
                                   )
@@ -443,13 +443,13 @@ spec = do
       shouldBeInvalid $
         (makeCalendar (ProductIdentifier "Example"))
           { calendarEvents =
-              [ (makeEvent (UID "0") (DateTimeStamp (UTCTime (fromGregorian 1996 7 4) 43200)))
+              [ (makeEvent (UID "0") (DateTimeStamp (WholeUTCTime (fromGregorian 1996 7 4) 43200)))
                   { eventDateTimeStart =
                       Just $
                         DateTimeStartDateTime $
                           DateTimeZoned
                             (TimeZoneIdentifierParam "Europe/Zurich")
-                            (LocalTime (fromGregorian 1996 9 18) (TimeOfDay 14 30 0))
+                            (WholeLocalTime (fromGregorian 1996 9 18) (WholeTimeOfDay 14 30 0))
                   }
               ]
           }

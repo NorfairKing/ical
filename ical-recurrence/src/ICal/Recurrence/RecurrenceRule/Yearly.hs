@@ -12,10 +12,11 @@ import Data.Time.Calendar.OrdinalDate
 import ICal.PropertyType
 import ICal.Recurrence.RecurrenceRule.Util
 import ICal.Recurrence.RecurrenceRule.WeekDate
+import ICal.WholeTime
 
 yearlyDateTimeRecurrence ::
   Day ->
-  LocalTime ->
+  WholeLocalTime ->
   Interval ->
   Set ByMonth ->
   WeekStart ->
@@ -27,7 +28,7 @@ yearlyDateTimeRecurrence ::
   Set ByMinute ->
   Set BySecond ->
   Set BySetPos ->
-  [LocalTime]
+  [WholeLocalTime]
 yearlyDateTimeRecurrence
   limit
   start
@@ -42,7 +43,7 @@ yearlyDateTimeRecurrence
   byMinutes
   bySeconds
   bySetPoss = do
-    year <- yearlyYearRecurrence limit (localDay start) interval
+    year <- yearlyYearRecurrence limit (wholeLocalTimeDay start) interval
     -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
     --
     -- @
@@ -78,11 +79,11 @@ yearlyDateTimeRecurrence
     -- anything if they ascend.
     next <- filterSetPos bySetPoss $
       sort $ do
-        d <- yearlyDayCandidate (localDay start) weekStart year byMonths byWeekNos byYearDays byMonthDays byDays
-        tod <- timeOfDayExpand (localTimeOfDay start) byHours byMinutes bySeconds
-        pure (LocalTime d tod)
+        d <- yearlyDayCandidate (wholeLocalTimeDay start) weekStart year byMonths byWeekNos byYearDays byMonthDays byDays
+        tod <- timeOfDayExpand (wholeLocalTimeTimeOfDay start) byHours byMinutes bySeconds
+        pure (WholeLocalTime d tod)
     guard (next > start) -- Don't take the current one again
-    guard (next < LocalTime (addDays 1 limit) midnight) -- Don't go beyond the limit
+    guard (next < WholeLocalTime (addDays 1 limit) wholeMidnight) -- Don't go beyond the limit
     pure next
 
 yearlyYearRecurrence ::

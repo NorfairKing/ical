@@ -111,12 +111,61 @@ spec = do
               durDateSecond = 0
             }
       )
+    describe "times" $ do
+      let time h m s =
+            DurationTime
+              DurTime
+                { durTimeSign = SignPositive,
+                  durTimeHour = h,
+                  durTimeMinute = m,
+                  durTimeSecond = s
+                }
+      propertyTypeExampleSpec (mkSimpleContentLineValue "PT0H") (time 0 0 0)
+      propertyTypeExampleSpec (mkSimpleContentLineValue "PT1H") (time 1 0 0)
+      propertyTypeExampleSpec (mkSimpleContentLineValue "PT1M") (time 0 1 0)
+      propertyTypeExampleSpec (mkSimpleContentLineValue "PT1S") (time 0 0 1)
+      propertyTypeExampleSpec (mkSimpleContentLineValue "PT1H1M") (time 1 1 0)
+      propertyTypeExampleSpec (mkSimpleContentLineValue "PT1H0M1S") (time 1 0 1)
+      propertyTypeExampleSpec (mkSimpleContentLineValue "PT1M1S") (time 0 1 1)
+      propertyTypeExampleSpec (mkSimpleContentLineValue "PT1H1M1S") (time 1 1 1)
   describe "durationOneDay" $
     it "is valid" $
       shouldBeValid durationOneDay
-  describe "durationNominalDiffTime" $
+  describe "durationNominalDiffTime" $ do
     it "produces valid valid" $
       producesValid durationNominalDiffTime
+    it "adds up the parts of a date duration" $
+      durationNominalDiffTime
+        ( DurationDate
+            DurDate
+              { durDateSign = SignPositive,
+                durDateDay = 2,
+                durDateHour = 3,
+                durDateMinute = 4,
+                durDateSecond = 5
+              }
+        )
+        `shouldBe` 183845
+    it "adds up the parts of a time duration" $
+      durationNominalDiffTime
+        ( DurationTime
+            DurTime
+              { durTimeSign = SignNegative,
+                durTimeHour = 3,
+                durTimeMinute = 4,
+                durTimeSecond = 5
+              }
+        )
+        `shouldBe` (-11045)
+    it "counts seven days per week" $
+      durationNominalDiffTime
+        ( DurationWeek
+            DurWeek
+              { durWeekSign = SignNegative,
+                durWeekWeek = 2
+              }
+        )
+        `shouldBe` (-1209600)
   describe "nominalDiffTimeDuration" $ do
     it "produces valid" $
       producesValid

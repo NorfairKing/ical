@@ -9,6 +9,7 @@ import Data.Set (Set)
 import Data.Time as Time
 import ICal.PropertyType
 import ICal.Recurrence.RecurrenceRule.Util
+import ICal.WholeTime
 
 -- | The occurrences of a minutely rule
 --
@@ -17,7 +18,7 @@ import ICal.Recurrence.RecurrenceRule.Util
 -- BYWEEKNO is N/A.
 minutelyDateTimeRecurrence ::
   Day ->
-  LocalTime ->
+  WholeLocalTime ->
   Interval ->
   Set ByMonth ->
   Set ByYearDay ->
@@ -27,7 +28,7 @@ minutelyDateTimeRecurrence ::
   Set ByMinute ->
   Set BySecond ->
   Set BySetPos ->
-  [LocalTime]
+  [WholeLocalTime]
 minutelyDateTimeRecurrence
   limit
   start
@@ -41,19 +42,19 @@ minutelyDateTimeRecurrence
   bySeconds
   bySetPoss = do
     candidate <- stepLocalTimes 60 limit start interval
-    let day = localDay candidate
+    let day = wholeLocalTimeDay candidate
     guard $ byMonthLimit byMonths day
     guard $ byYearDayLimit byYearDays day
     guard $ byMonthDayLimit byMonthDays day
     guard $ byEveryWeekDayLimit byDays day
-    let TimeOfDay hour minute _ = localTimeOfDay candidate
+    let WholeTimeOfDay hour minute _ = wholeLocalTimeTimeOfDay candidate
     guard $ byHourLimit byHours hour
     guard $ byMinuteLimit byMinutes minute
     -- The interval is one minute, so this is the set BYSETPOS selects from.
     next <- filterSetPos bySetPoss $
       sort $ do
-        let TimeOfDay _ _ startSecond = localTimeOfDay start
+        let WholeTimeOfDay _ _ startSecond = wholeLocalTimeTimeOfDay start
         second <- bySecondExpand startSecond bySeconds
-        pure $ LocalTime day (TimeOfDay hour minute second)
+        pure $ WholeLocalTime day (WholeTimeOfDay hour minute second)
     guard (next > start) -- Don't take the current one again
     pure next

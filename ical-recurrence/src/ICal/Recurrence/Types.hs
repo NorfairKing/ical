@@ -41,6 +41,7 @@ import ICal.Component.Todo
 import ICal.Parameter
 import ICal.Property
 import ICal.PropertyType
+import ICal.WholeTime
 
 -- | The recurrence sets of a whole calendar, by UID
 --
@@ -140,8 +141,8 @@ instance (Validity component) => Validity (Resolved component)
 
 data Timestamp
   = TimestampDay !Time.Day
-  | TimestampUTCTime !Time.UTCTime
-  | TimestampLocalTime !Time.LocalTime
+  | TimestampUTCTime !WholeUTCTime
+  | TimestampLocalTime !WholeLocalTime
   deriving (Show, Eq, Ord, Generic)
 
 instance Validity Timestamp
@@ -153,10 +154,10 @@ data RecurrenceError
     RecurrenceErrorThisAndFutureMismatch !DateTimeStart !DateTimeStart !DateTimeStart
   | RecurrenceErrorExactDurationMismatch !DateTime !DateTime
   | RecurrenceErrorTimeZoneNotFound !TimeZoneIdentifierParam
-  | RecurrenceErrorFailedToResolveLocalTime !TimeZone !Time.LocalTime
-  | RecurrenceErrorFailedToResolveLocalTimeCached !ResolutionCtx !Time.LocalTime
-  | RecurrenceErrorFailedToUnresolveUTCTime !TimeZone !Time.UTCTime
-  | RecurrenceErrorFailedToUnresolveUTCTimeCached !UnresolutionCtx !Time.UTCTime
+  | RecurrenceErrorFailedToResolveLocalTime !TimeZone !WholeLocalTime
+  | RecurrenceErrorFailedToResolveLocalTimeCached !ResolutionCtx !WholeLocalTime
+  | RecurrenceErrorFailedToUnresolveUTCTime !TimeZone !WholeUTCTime
+  | RecurrenceErrorFailedToUnresolveUTCTimeCached !UnresolutionCtx !WholeUTCTime
   deriving (Show, Eq, Ord)
 
 instance Exception RecurrenceError
@@ -179,9 +180,9 @@ newtype R a = R {unR :: ReaderT TimeZoneCtx (Conform RecurrenceError RecurrenceF
 
 type TimeZoneCtx = Map TimeZoneIdentifierParam (ResolutionCtx, UnresolutionCtx)
 
-type ResolutionCtx = Map Time.LocalTime (UTCOffset, UTCOffset)
+type ResolutionCtx = Map WholeLocalTime (UTCOffset, UTCOffset)
 
-type UnresolutionCtx = Map Time.UTCTime (UTCOffset, UTCOffset)
+type UnresolutionCtx = Map WholeUTCTime (UTCOffset, UTCOffset)
 
 unfixableErrorR :: RecurrenceError -> R a
 unfixableErrorR = R . lift . unfixableError

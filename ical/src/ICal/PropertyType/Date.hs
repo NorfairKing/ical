@@ -37,6 +37,7 @@ import GHC.Generics (Generic)
 import ICal.ContentLine
 import ICal.Parameter
 import ICal.PropertyType.Class
+import ICal.WholeTime (validateDay)
 
 -- | Date
 --

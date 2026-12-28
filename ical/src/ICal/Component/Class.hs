@@ -96,6 +96,7 @@ import ICal.Parameter (TimeZoneIdentifierParam)
 import ICal.Property
 import ICal.Property.Other
 import ICal.PropertyType
+import ICal.WholeTime
 
 newtype ComponentName = ComponentName {unComponentName :: Text}
   deriving (Show, Eq, Ord, Generic)
@@ -817,20 +818,20 @@ fixUntil mDateTimeStart rrule =
           -- A floating time has no zone to convert to, so this reads the UTC
           -- clock time as the floating time it most likely meant.
           (DateTimeStartDateTime (DateTimeFloating _), UntilDateTimeUTC ut) -> do
-            let newUntil = UntilDateTimeFloating (Time.utcToLocalTime Time.utc ut)
+            let newUntil = UntilDateTimeFloating (wholeUTCToLocalTime Time.utc ut)
             emitFixableError $ CalendarParseFixableErrorUntilTypeGuess dateTimeStart u newUntil
             pure $ rrule {recurrenceRuleUntilCount = Just $ Left newUntil}
           (DateTimeStartDateTime dt, UntilDate (Date ud)) -> do
             let newUntil = case dt of
                   -- This guess is somewhat sensible.
-                  DateTimeUTC (Time.UTCTime _ sdt) ->
-                    UntilDateTimeUTC (Time.UTCTime ud sdt)
+                  DateTimeUTC (WholeUTCTime _ sdt) ->
+                    UntilDateTimeUTC (WholeUTCTime ud sdt)
                   -- This guess is fine as well.
-                  DateTimeFloating (Time.LocalTime _ tod) ->
-                    UntilDateTimeFloating (Time.LocalTime ud tod)
+                  DateTimeFloating (WholeLocalTime _ tod) ->
+                    UntilDateTimeFloating (WholeLocalTime ud tod)
                   -- This guess is bad
-                  DateTimeZoned _ (Time.LocalTime _ tod) ->
-                    UntilDateTimeUTC (Time.UTCTime ud (Time.timeOfDayToTime tod))
+                  DateTimeZoned _ (WholeLocalTime _ tod) ->
+                    UntilDateTimeUTC (wholeLocalTimeToUTC Time.utc (WholeLocalTime ud tod))
             emitFixableError $ CalendarParseFixableErrorUntilTypeGuess dateTimeStart u newUntil
             pure $ rrule {recurrenceRuleUntilCount = Just $ Left newUntil}
           _ -> pure rrule
@@ -878,12 +879,12 @@ fixEndValueType start end = case (start, end) of
   (DateTimeStartDate _, Left _) -> Just end
   (DateTimeStartDateTime _, Right _) -> Just end
   (DateTimeStartDate _, Right dateTime) ->
-    let (day, timeOfDay) = case dateTime of
-          DateTimeFloating lt -> (Time.localDay lt, Time.localTimeOfDay lt)
-          DateTimeUTC ut -> (Time.utctDay ut, Time.timeToTimeOfDay (Time.utctDayTime ut))
-          DateTimeZoned _ lt -> (Time.localDay lt, Time.localTimeOfDay lt)
+    let WholeLocalTime day timeOfDay = case dateTime of
+          DateTimeFloating lt -> lt
+          DateTimeUTC ut -> wholeUTCToLocalTime Time.utc ut
+          DateTimeZoned _ lt -> lt
         nextDay = succ day
-     in if timeOfDay == Time.midnight
+     in if timeOfDay == wholeMidnight
           then Just (Left (Date day))
           else
             if validationIsValid (validateDay nextDay)
@@ -891,9 +892,9 @@ fixEndValueType start end = case (start, end) of
               else Nothing
   (DateTimeStartDateTime startDateTime, Left (Date day)) ->
     Just . Right $ case startDateTime of
-      DateTimeFloating _ -> DateTimeFloating (Time.LocalTime day Time.midnight)
-      DateTimeUTC _ -> DateTimeUTC (Time.UTCTime day 0)
-      DateTimeZoned tzid _ -> DateTimeZoned tzid (Time.LocalTime day Time.midnight)
+      DateTimeFloating _ -> DateTimeFloating (WholeLocalTime day wholeMidnight)
+      DateTimeUTC _ -> DateTimeUTC (WholeUTCTime day 0)
+      DateTimeZoned tzid _ -> DateTimeZoned tzid (WholeLocalTime day wholeMidnight)
 
 dateTimeEndToEither :: DateTimeEnd -> Either Date DateTime
 dateTimeEndToEither = \case

@@ -7,11 +7,12 @@ import Conformance
 import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.Map.Strict as M
 import qualified Data.Set as S
-import Data.Time (LocalTime (..), TimeOfDay (..), fromGregorian)
+import Data.Time (fromGregorian)
 import ICal.Component.Class
 import ICal.ContentLine
 import ICal.Property
 import ICal.PropertyType
+import ICal.WholeTime
 import Test.Syd
 
 spec :: Spec
@@ -57,5 +58,5 @@ spec = do
     it "cannot give a date to an end during the last day that four digits can write" $
       fixEndValueType
         (DateTimeStartDate (Date (fromGregorian 9999 12 30)))
-        (Right (DateTimeFloating (LocalTime (fromGregorian 9999 12 31) (TimeOfDay 12 0 0))))
+        (Right (DateTimeFloating (WholeLocalTime (fromGregorian 9999 12 31) (WholeTimeOfDay 12 0 0))))
         `shouldBe` Nothing

@@ -5,7 +5,7 @@ module ICal.Interop.DroppedSpec (spec) where
 import Data.Functor.Identity (Identity (..))
 import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.Map.Strict as M
-import Data.Time (UTCTime (..), fromGregorian)
+import Data.Time (fromGregorian)
 import ICal
 import ICal.Component.Gen ()
 import ICal.Interop.Dropped
@@ -44,7 +44,7 @@ spec = describe "withoutDroppedOtherProperties" $ do
                 }
                 :| []
             )
-    let event = makeEvent (UID "u") (DateTimeStamp (UTCTime (fromGregorian 2000 1 1) 0))
+    let event = makeEvent (UID "u") (DateTimeStamp (WholeUTCTime (fromGregorian 2000 1 1) 0))
     let given =
           (makeCalendar (ProductIdentifier "p"))
             { calendarOtherProperties = property,
@@ -95,7 +95,7 @@ spec = describe "withoutDroppedOtherProperties" $ do
                 }
                 :| []
             )
-    let event uid = makeEvent (UID uid) (DateTimeStamp (UTCTime (fromGregorian 2000 1 1) 0))
+    let event uid = makeEvent (UID uid) (DateTimeStamp (WholeUTCTime (fromGregorian 2000 1 1) 0))
     let given = (makeCalendar (ProductIdentifier "p")) {calendarEvents = [(event "u") {eventOtherProperties = property}, (event "v") {eventOtherProperties = property}]}
     let rendered = (makeCalendar (ProductIdentifier "p")) {calendarEvents = [event "u", (event "v") {eventOtherProperties = property}]}
     withoutDroppedOtherProperties [rendered] given `shouldBe` rendered

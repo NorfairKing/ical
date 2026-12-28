@@ -10,6 +10,7 @@ import ICal.PropertyType
 import ICal.Recurrence
 import ICal.Recurrence.Gen ()
 import ICal.Recurrence.TestUtils
+import ICal.WholeTime
 import Test.QuickCheck (property)
 import Test.Syd
 import Test.Syd.Validity
@@ -34,11 +35,11 @@ spec = do
     exampleSpec
       Nothing
       Nothing
-      [RecurrenceDateTimes (DateTimesUTC $ NES.fromList [UTCTime (fromGregorian 1997 07 14) (timeOfDayToTime (TimeOfDay 23 00 00))])]
+      [RecurrenceDateTimes (DateTimesUTC $ NES.fromList [wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 1997 07 14) (WholeTimeOfDay 23 00 00))])]
       [ Occurrence
           { occurrenceComponent = (),
             occurrenceStart =
-              Just (DateTimeStartDateTime (DateTimeUTC (UTCTime (fromGregorian 1997 07 14) (timeOfDayToTime (TimeOfDay 23 00 00))))),
+              Just (DateTimeStartDateTime (DateTimeUTC (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 1997 07 14) (WholeTimeOfDay 23 00 00))))),
             occurrenceEnd = Nothing
           }
       ]
@@ -51,11 +52,11 @@ spec = do
     exampleSpec
       Nothing
       Nothing
-      [RecurrenceDateTimes (DateTimesZoned "America/New_York" $ NES.fromList [LocalTime (fromGregorian 1997 07 14) (TimeOfDay 08 30 00)])]
+      [RecurrenceDateTimes (DateTimesZoned "America/New_York" $ NES.fromList [WholeLocalTime (fromGregorian 1997 07 14) (WholeTimeOfDay 08 30 00)])]
       [ Occurrence
           { occurrenceComponent = (),
             occurrenceStart =
-              Just (DateTimeStartDateTime (DateTimeZoned "America/New_York" (LocalTime (fromGregorian 1997 07 14) (TimeOfDay 08 30 00)))),
+              Just (DateTimeStartDateTime (DateTimeZoned "America/New_York" (WholeLocalTime (fromGregorian 1997 07 14) (WholeTimeOfDay 08 30 00)))),
             occurrenceEnd = Nothing
           }
       ]
@@ -71,10 +72,10 @@ spec = do
       Nothing
       [ RecurrenceDateTimesPeriods . NES.fromList $
           [ PeriodStartEnd
-              (UTCTime (fromGregorian 1996 04 03) (timeOfDayToTime (TimeOfDay 02 00 00)))
-              (UTCTime (fromGregorian 1996 04 03) (timeOfDayToTime (TimeOfDay 04 00 00))),
+              (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 1996 04 03) (WholeTimeOfDay 02 00 00)))
+              (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 1996 04 03) (WholeTimeOfDay 04 00 00))),
             PeriodStartDuration
-              (UTCTime (fromGregorian 1996 04 04) (timeOfDayToTime (TimeOfDay 01 00 00)))
+              (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 1996 04 04) (WholeTimeOfDay 01 00 00)))
               ( DurationTime
                   ( DurTime
                       { durTimeSign = SignPositive,
@@ -89,13 +90,13 @@ spec = do
       [ Occurrence
           { occurrenceComponent = (),
             occurrenceStart =
-              Just (DateTimeStartDateTime (DateTimeUTC (UTCTime (fromGregorian 1996 04 03) (timeOfDayToTime (TimeOfDay 02 00 00))))),
-            occurrenceEnd = Just (Left (RecurrenceEndDateTime (DateTimeUTC (UTCTime (fromGregorian 1996 04 03) (timeOfDayToTime (TimeOfDay 04 00 00))))))
+              Just (DateTimeStartDateTime (DateTimeUTC (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 1996 04 03) (WholeTimeOfDay 02 00 00))))),
+            occurrenceEnd = Just (Left (RecurrenceEndDateTime (DateTimeUTC (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 1996 04 03) (WholeTimeOfDay 04 00 00))))))
           },
         Occurrence
           { occurrenceComponent = (),
             occurrenceStart =
-              Just (DateTimeStartDateTime (DateTimeUTC (UTCTime (fromGregorian 1996 04 04) (timeOfDayToTime (TimeOfDay 01 00 00))))),
+              Just (DateTimeStartDateTime (DateTimeUTC (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 1996 04 04) (WholeTimeOfDay 01 00 00))))),
             occurrenceEnd =
               Just
                 ( Right
@@ -255,12 +256,12 @@ spec = do
     -- END:DAYLIGHT
     -- @
     exampleSpec
-      (Just (DateTimeStartDateTime (DateTimeFloating (LocalTime (fromGregorian 1974 01 06) (TimeOfDay 02 00 00)))))
+      (Just (DateTimeStartDateTime (DateTimeFloating (WholeLocalTime (fromGregorian 1974 01 06) (WholeTimeOfDay 02 00 00)))))
       Nothing
-      [RecurrenceDateTimes (DateTimesFloating $ NES.fromList [LocalTime (fromGregorian 1975 02 23) (TimeOfDay 02 00 00)])]
+      [RecurrenceDateTimes (DateTimesFloating $ NES.fromList [WholeLocalTime (fromGregorian 1975 02 23) (WholeTimeOfDay 02 00 00)])]
       [ Occurrence
           { occurrenceComponent = (),
-            occurrenceStart = Just (DateTimeStartDateTime (DateTimeFloating (LocalTime (fromGregorian 1975 02 23) (TimeOfDay 02 00 00)))),
+            occurrenceStart = Just (DateTimeStartDateTime (DateTimeFloating (WholeLocalTime (fromGregorian 1975 02 23) (WholeTimeOfDay 02 00 00)))),
             occurrenceEnd = Nothing
           }
       ]

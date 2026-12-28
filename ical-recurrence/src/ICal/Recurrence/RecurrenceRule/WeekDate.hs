@@ -1,7 +1,5 @@
 module ICal.Recurrence.RecurrenceRule.WeekDate where
 
-import Data.Bits (toIntegralSized)
-import Data.Maybe (fromMaybe)
 import Data.Time
 import ICal.PropertyType.RecurrenceRule
 
@@ -115,7 +113,5 @@ firstDayOfTheWSWeekThatContainsJan1st (WeekStart weekStartDow) year =
 
 -- | The 'Word' nearest to an 'Integer'
 integerToWordClamped :: Integer -> Word
-integerToWordClamped n =
-  fromMaybe
-    (if n < 0 then minBound else maxBound)
-    (toIntegralSized n)
+integerToWordClamped =
+  fromInteger . max (toInteger (minBound :: Word)) . min (toInteger (maxBound :: Word))

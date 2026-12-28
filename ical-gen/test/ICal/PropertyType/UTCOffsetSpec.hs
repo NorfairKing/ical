@@ -7,11 +7,13 @@ module ICal.PropertyType.UTCOffsetSpec (spec) where
 
 import Conformance
 import qualified Data.Text as T
+import Data.Time (fromGregorian)
 import ICal.ContentLine
 import ICal.PropertyType.Class
 import ICal.PropertyType.Gen
 import ICal.PropertyType.UTCOffset
-import Test.QuickCheck (checkCoverage, cover)
+import ICal.WholeTime
+import Test.QuickCheck (checkCoverage, choose, cover, forAll)
 import Test.Syd
 import Test.Syd.Validity
 
@@ -90,6 +92,22 @@ spec = do
               }
           )
 
-  describe "utcOffsetNominalDiffTime" $
-    it "keeps the seconds of an offset" $
-      utcOffsetNominalDiffTime (UTCOffset (-3601)) `shouldBe` (-3601)
+  describe "utcOffsetLocalTimeToUTC" $ do
+    it "subtracts the offset, including its seconds" $
+      utcOffsetLocalTimeToUTC
+        (UTCOffset 1172)
+        (WholeLocalTime (fromGregorian 1937 07 01) wholeMidnight)
+        `shouldBe` WholeUTCTime (fromGregorian 1937 06 30) 85228
+    it "roundtrips with utcOffsetUTCToLocalTime" $
+      forAllValid $ \offset ->
+        forAllValid $ \day ->
+          forAll (choose (0, 86399)) $ \second -> do
+            let utcTime = WholeUTCTime day second
+            utcOffsetLocalTimeToUTC offset (utcOffsetUTCToLocalTime offset utcTime) `shouldBe` utcTime
+
+  describe "utcOffsetUTCToLocalTime" $
+    it "adds the offset, including its seconds" $
+      utcOffsetUTCToLocalTime
+        (UTCOffset 1172)
+        (WholeUTCTime (fromGregorian 1937 06 30) 85228)
+        `shouldBe` WholeLocalTime (fromGregorian 1937 07 01) wholeMidnight

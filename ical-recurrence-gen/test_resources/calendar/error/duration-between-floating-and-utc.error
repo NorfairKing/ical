@@ -1,3 +1,14 @@
 RecurrenceErrorExactDurationMismatch
-  (DateTimeUTC 2020-01-01 10:00:00 UTC)
-  (DateTimeFloating 2020-01-01 11:00:00)
+  (DateTimeUTC
+     WholeUTCTime
+       { wholeUTCTimeDay = 2020-01-01 , wholeUTCTimeSecondOfDay = 36000 })
+  (DateTimeFloating
+     WholeLocalTime
+       { wholeLocalTimeDay = 2020-01-01
+       , wholeLocalTimeTimeOfDay =
+           WholeTimeOfDay
+             { wholeTimeOfDayHour = 11
+             , wholeTimeOfDayMinute = 0
+             , wholeTimeOfDaySecond = 0
+             }
+       })

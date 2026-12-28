@@ -21,6 +21,7 @@ import ICal.Recurrence.RecurrenceRule.Secondly
 import ICal.Recurrence.RecurrenceRule.Weekly
 import ICal.Recurrence.RecurrenceRule.Yearly
 import ICal.Recurrence.Types
+import ICal.WholeTime
 
 -- [Appendix A](https://datatracker.ietf.org/doc/html/rfc5545#appendix-A)
 --
@@ -51,7 +52,7 @@ import ICal.Recurrence.Types
 -- Every kind of start can recur.
 recurRecurrenceRuleDateTimeStarts ::
   -- | Whether a generated local time exists at all
-  (LocalTime -> Bool) ->
+  (WholeLocalTime -> Bool) ->
   -- | Limit
   Day ->
   DateTimeStart ->
@@ -59,10 +60,10 @@ recurRecurrenceRuleDateTimeStarts ::
   R (Set DateTimeStart)
 recurRecurrenceRuleDateTimeStarts exists limit start recurrenceRule = do
   let localStart = case start of
-        DateTimeStartDate (Date d) -> LocalTime d midnight
+        DateTimeStartDate (Date d) -> WholeLocalTime d wholeMidnight
         DateTimeStartDateTime dt -> case dt of
           DateTimeFloating lt -> lt
-          DateTimeUTC ut -> utcToLocalTime utc ut
+          DateTimeUTC ut -> wholeUTCToLocalTime utc ut
           DateTimeZoned _ lt -> lt
   -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
   --
@@ -92,10 +93,10 @@ recurRecurrenceRuleDateTimeStarts exists limit start recurrenceRule = do
   localTimes <- recurRecurrenceRuleLocalTimesWhere exists limit localStart effectiveRule
   pure $
     flip S.map localTimes $ \lt -> case start of
-      DateTimeStartDate _ -> DateTimeStartDate $ Date $ localDay lt
+      DateTimeStartDate _ -> DateTimeStartDate $ Date $ wholeLocalTimeDay lt
       DateTimeStartDateTime dt -> DateTimeStartDateTime $ case dt of
         DateTimeFloating _ -> DateTimeFloating lt
-        DateTimeUTC _ -> DateTimeUTC $ localTimeToUTC utc lt
+        DateTimeUTC _ -> DateTimeUTC $ wholeLocalTimeToUTC utc lt
         DateTimeZoned tzid _ -> DateTimeZoned tzid lt
 
 -- Every predicate that is always true is the same one.
@@ -104,9 +105,9 @@ recurRecurrenceRuleLocalTimes ::
   -- | Limit
   Day ->
   -- | DTSTART
-  LocalTime ->
+  WholeLocalTime ->
   RecurrenceRule ->
-  R (Set LocalTime)
+  R (Set WholeLocalTime)
 recurRecurrenceRuleLocalTimes = recurRecurrenceRuleLocalTimesWhere (const True)
 
 -- | As 'recurRecurrenceRuleLocalTimes', but ignoring the local times that a
@@ -143,38 +144,38 @@ recurRecurrenceRuleLocalTimes = recurRecurrenceRuleLocalTimesWhere (const True)
 -- defines the first instance of the recurrence whatever it says.
 recurRecurrenceRuleLocalTimesWhere ::
   -- | Whether a generated local time exists at all
-  (LocalTime -> Bool) ->
+  (WholeLocalTime -> Bool) ->
   -- | Limit
   Day ->
   -- | DTSTART
-  LocalTime ->
+  WholeLocalTime ->
   RecurrenceRule ->
-  R (Set LocalTime)
+  R (Set WholeLocalTime)
 recurRecurrenceRuleLocalTimesWhere exists limit start recurrenceRule =
   S.insert start <$> case recurrenceRuleUntilCount recurrenceRule of
     Nothing -> goIndefinitely
     Just (Left u) -> goUntil u
     Just (Right c) -> goCount c
   where
-    localTimes :: R [LocalTime]
+    localTimes :: R [WholeLocalTime]
     localTimes = filter exists <$> recurrenceRuleDateTimeOccurrences limit start recurrenceRule
 
-    goUntil :: Until -> R (Set LocalTime)
+    goUntil :: Until -> R (Set WholeLocalTime)
     goUntil u = recurUntil u <$> localTimes
-    recurUntil :: Until -> [LocalTime] -> Set LocalTime
+    recurUntil :: Until -> [WholeLocalTime] -> Set WholeLocalTime
     recurUntil _ [] = S.empty
     recurUntil u (l : ls) =
       if l `lessThanUntil` u
         then S.insert l $ recurUntil u ls
         else S.empty
 
-    goCount :: Count -> R (Set LocalTime)
+    goCount :: Count -> R (Set WholeLocalTime)
     goCount (Count c) = recurCount (c - 1) <$> localTimes
     recurCount _ [] = S.empty
     recurCount 0 _ = S.empty
     recurCount c (a : as) = S.insert a $ recurCount (pred c) as
 
-    goIndefinitely :: R (Set LocalTime)
+    goIndefinitely :: R (Set WholeLocalTime)
     goIndefinitely = S.fromList <$> localTimes
 
 -- | Whether a local time is within an UNTIL bound
@@ -191,14 +192,14 @@ recurRecurrenceRuleLocalTimesWhere exists limit start recurrenceRule =
 -- For a zoned start, 'ICal.Recurrence.localiseUntil' has already put the bound
 -- in local time, unless the time zone is unknown, and then this is off by the
 -- offset of the zone from UTC.
-lessThanUntil :: LocalTime -> Until -> Bool
+lessThanUntil :: WholeLocalTime -> Until -> Bool
 lessThanUntil lt = \case
-  UntilDate d -> localDay lt <= unDate d
+  UntilDate d -> wholeLocalTimeDay lt <= unDate d
   UntilDateTimeFloating lt' -> lt <= lt'
-  UntilDateTimeUTC ut -> lt <= utcToLocalTime utc ut
+  UntilDateTimeUTC ut -> lt <= wholeUTCToLocalTime utc ut
 
 -- This function takes care of the 'rRuleFrequency' part.
-recurrenceRuleDateTimeOccurrences :: Day -> LocalTime -> RecurrenceRule -> R [LocalTime]
+recurrenceRuleDateTimeOccurrences :: Day -> WholeLocalTime -> RecurrenceRule -> R [WholeLocalTime]
 recurrenceRuleDateTimeOccurrences limit lt RecurrenceRule {..} = case recurrenceRuleFrequency of
   -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
   --

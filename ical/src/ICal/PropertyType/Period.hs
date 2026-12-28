@@ -11,7 +11,6 @@ import Control.DeepSeq
 import Data.Data
 import Data.Set.NonEmpty (NESet)
 import qualified Data.Text as T
-import qualified Data.Time as Time
 import Data.Validity
 import GHC.Generics (Generic)
 import ICal.ContentLine
@@ -19,6 +18,7 @@ import ICal.Parameter
 import ICal.PropertyType.Class
 import ICal.PropertyType.DateTime
 import ICal.PropertyType.Duration
+import ICal.WholeTime
 
 -- | Period
 --
@@ -79,8 +79,8 @@ import ICal.PropertyType.Duration
 -- without the 'Z' characted.
 -- Should we support this?
 data Period
-  = PeriodStartEnd !Time.UTCTime !Time.UTCTime
-  | PeriodStartDuration !Time.UTCTime !Duration
+  = PeriodStartEnd !WholeUTCTime !WholeUTCTime
+  | PeriodStartDuration !WholeUTCTime !Duration
   deriving (Show, Eq, Ord, Generic)
 
 instance Validity Period where
@@ -93,18 +93,11 @@ validatePeriod p =
     [ genericValidate p,
       case p of
         PeriodStartEnd start end ->
-          mconcat
-            [ validateImpreciseUTCTime start,
-              validateImpreciseUTCTime end,
-              declare "The start is before the end" $
-                start < end
-            ]
-        PeriodStartDuration start duration ->
-          mconcat
-            [ validateImpreciseUTCTime start,
-              declare "The duration is positive" $
-                durationNominalDiffTime duration > 0
-            ]
+          declare "The start is before the end" $
+            start < end
+        PeriodStartDuration _ duration ->
+          declare "The duration is positive" $
+            durationSeconds duration > 0
     ]
 
 instance NFData Period

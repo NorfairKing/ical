@@ -41,8 +41,8 @@ instance GenValid Until where
   genValid =
     oneof
       [ UntilDate <$> genValid,
-        UntilDateTimeFloating <$> genImpreciseLocalTime,
-        UntilDateTimeUTC <$> genImpreciseUTCTime
+        UntilDateTimeFloating <$> genValid,
+        UntilDateTimeUTC <$> genValid
       ]
 
 instance GenValid Count where

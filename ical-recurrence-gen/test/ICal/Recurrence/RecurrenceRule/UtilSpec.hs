@@ -24,6 +24,18 @@ spec = do
       byDayLimitInYear [ByDaySpecific 51 Time.Sunday] lastSundayOf2020 `shouldBe` False
     it "rejects another week day" $
       byDayLimitInYear [ByDaySpecific 52 Time.Saturday] lastSundayOf2020 `shouldBe` False
+  describe "byMonthDayExpandMonth" $ do
+    it "counts from either end of the month" $
+      byMonthDayExpandMonth 2021 MonthFebruary [ByMonthDay 1, ByMonthDay (-1)] `shouldBe` Just [1, 28]
+    it "counts from the end of the month in a leap year" $
+      byMonthDayExpandMonth 2020 MonthFebruary [ByMonthDay (-1)] `shouldBe` Just [29]
+    it "counts from the end of a month with 31 days" $
+      byMonthDayExpandMonth 2021 MonthMarch [ByMonthDay (-1)] `shouldBe` Just [31]
+  describe "byMonthDayExpand" $ do
+    it "counts from the end of the month" $
+      byMonthDayExpand 2021 MonthFebruary 5 [ByMonthDay (-1)] `shouldBe` [28]
+    it "counts from the end of the month in a leap year" $
+      byMonthDayExpand 2020 MonthFebruary 5 [ByMonthDay (-1)] `shouldBe` [29]
   describe "byEveryWeekDayWeek" $
     it "ignores the numbers of the week days" $
       byEveryWeekDayWeek [ByDayEvery Time.Tuesday, ByDaySpecific 2 Time.Wednesday]

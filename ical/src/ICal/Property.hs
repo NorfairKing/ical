@@ -46,6 +46,7 @@ import GHC.Generics (Generic)
 import ICal.ContentLine
 import ICal.Parameter
 import ICal.PropertyType
+import ICal.WholeTime
 
 data PropertyParseError
   = PropertyParseErrorPropertyType !PropertyTypeParseError
@@ -194,17 +195,17 @@ wrapPropertyTypeP func = viaPropertyTypeP (pure . func)
 -- | A date-time that the spec requires to be in UTC.
 --
 -- Parsing one that is not reads it as if it were in UTC, as a fixable error.
-utcDateTimeP :: ContentLineValue -> Conform PropertyParseError PropertyFixableError Void Time.UTCTime
+utcDateTimeP :: ContentLineValue -> Conform PropertyParseError PropertyFixableError Void WholeUTCTime
 utcDateTimeP clv = do
   dateTime <- conformMapAll PropertyParseErrorPropertyType PropertyFixableErrorPropertyType id $ propertyTypeP clv
   case dateTime of
     DateTimeUTC u -> pure u
     DateTimeFloating lt -> do
       emitFixableError $ PropertyFixableErrorDateTimeNotUTC dateTime
-      pure $ Time.localTimeToUTC Time.utc lt
+      pure $ wholeLocalTimeToUTC Time.utc lt
     DateTimeZoned _ lt -> do
       emitFixableError $ PropertyFixableErrorDateTimeNotUTC dateTime
-      pure $ Time.localTimeToUTC Time.utc lt
+      pure $ wholeLocalTimeToUTC Time.utc lt
 
 viaPropertyTypeNonEmptyP ::
   forall propertyType property.
@@ -1926,19 +1927,10 @@ makeSummary summaryContents =
 --
 --  COMPLETED:19960401T150000Z
 -- @
-newtype DateTimeCompleted = DateTimeCompleted {unDateTimeCompleted :: Time.UTCTime}
+newtype DateTimeCompleted = DateTimeCompleted {unDateTimeCompleted :: WholeUTCTime}
   deriving (Show, Eq, Ord, Generic)
 
-instance Validity DateTimeCompleted where
-  validate = validateDateTimeCompleted
-
-{-# ANN validateDateTimeCompleted ("DisableMutations" :: String) #-}
-validateDateTimeCompleted :: DateTimeCompleted -> Validation
-validateDateTimeCompleted x =
-  mconcat
-    [ genericValidate x,
-      validateImpreciseUTCTime (unDateTimeCompleted x)
-    ]
+instance Validity DateTimeCompleted
 
 instance NFData DateTimeCompleted
 
@@ -4463,7 +4455,7 @@ instance IsProperty Repeat where
 -- @
 data Trigger
   = TriggerDuration !AlarmTriggerRelationship !Duration
-  | TriggerDateTime !Time.UTCTime
+  | TriggerDateTime !WholeUTCTime
   deriving (Show, Eq, Ord, Generic)
 
 instance Validity Trigger
@@ -4542,21 +4534,12 @@ instance IsProperty Trigger where
 --     CREATED:19960329T133000Z
 -- @
 --
--- The value is a date with UTC time, so this holds a 'Time.UTCTime' rather
+-- The value is a date with UTC time, so this holds a 'WholeUTCTime' rather
 -- than a 'DateTime'.
-newtype Created = Created {unCreated :: Time.UTCTime}
+newtype Created = Created {unCreated :: WholeUTCTime}
   deriving (Show, Eq, Ord, Generic)
 
-instance Validity Created where
-  validate = validateCreated
-
-{-# ANN validateCreated ("DisableMutations" :: String) #-}
-validateCreated :: Created -> Validation
-validateCreated c@Created {..} =
-  mconcat
-    [ genericValidate c,
-      validateImpreciseUTCTime unCreated
-    ]
+instance Validity Created
 
 instance NFData Created
 
@@ -4618,19 +4601,10 @@ instance IsProperty Created where
 --
 --     DTSTAMP:19971210T080000Z
 -- @
-newtype DateTimeStamp = DateTimeStamp {unDateTimeStamp :: Time.UTCTime}
+newtype DateTimeStamp = DateTimeStamp {unDateTimeStamp :: WholeUTCTime}
   deriving (Show, Eq, Ord, Generic)
 
-instance Validity DateTimeStamp where
-  validate = validateDateTimeStamp
-
-{-# ANN validateDateTimeStamp ("DisableMutations" :: String) #-}
-validateDateTimeStamp :: DateTimeStamp -> Validation
-validateDateTimeStamp x =
-  mconcat
-    [ genericValidate x,
-      validateImpreciseUTCTime (unDateTimeStamp x)
-    ]
+instance Validity DateTimeStamp
 
 instance NFData DateTimeStamp
 
@@ -4690,19 +4664,10 @@ instance IsProperty DateTimeStamp where
 -- Conformance:  This property can be specified once in an iCalendar
 --    object.
 -- @
-newtype LastModified = LastModified {unLastModified :: Time.UTCTime}
+newtype LastModified = LastModified {unLastModified :: WholeUTCTime}
   deriving (Show, Eq, Ord, Generic)
 
-instance Validity LastModified where
-  validate = validateLastModified
-
-{-# ANN validateLastModified ("DisableMutations" :: String) #-}
-validateLastModified :: LastModified -> Validation
-validateLastModified c@LastModified {..} =
-  mconcat
-    [ genericValidate c,
-      validateImpreciseUTCTime unLastModified
-    ]
+instance Validity LastModified
 
 instance NFData LastModified
 
@@ -5347,7 +5312,7 @@ validateRefreshInterval :: RefreshInterval -> Validation
 validateRefreshInterval ri@(RefreshInterval d) =
   mconcat
     [ genericValidate ri,
-      declare "the duration is positive" $ durationNominalDiffTime d > 0
+      declare "the duration is positive" $ durationSeconds d > 0
     ]
 
 instance NFData RefreshInterval

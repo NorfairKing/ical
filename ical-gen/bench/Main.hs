@@ -10,7 +10,6 @@ import Data.GenValidity.Vector ()
 import ICal
 import ICal.Component.Gen ()
 import ICal.Property.Gen ()
-import ICal.PropertyType.Gen
 
 main :: IO ()
 main = do
@@ -27,9 +26,9 @@ main = do
       bgroup
         "shrinkers"
         [ --
-          shrinkBench "shrinkImpreciseTimeOfDay" shrinkImpreciseTimeOfDay,
-          shrinkBench "shrinkImpreciseLocalTime" shrinkImpreciseLocalTime,
-          shrinkBench "shrinkImpreciseUTCTime" shrinkImpreciseUTCTime,
+          shrinkValidBench @WholeTimeOfDay,
+          shrinkValidBench @WholeLocalTime,
+          shrinkValidBench @WholeUTCTime,
           shrinkValidBench @FloatingPoint,
           shrinkValidBench @Time,
           shrinkValidBench @Date,

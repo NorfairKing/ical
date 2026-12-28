@@ -4,19 +4,20 @@ module ICal.Recurrence.RecurrenceRule.WeeklySpec (spec) where
 
 import Data.GenValidity.Time ()
 import Data.Maybe
-import Data.Time (DayOfWeek (..), LocalTime (..), TimeOfDay (..), fromGregorian, midnight)
+import Data.Time (DayOfWeek (..), fromGregorian)
 import ICal.PropertyType.RecurrenceRule
 import ICal.Recurrence.RecurrenceRule
 import ICal.Recurrence.RecurrenceRule.Weekly
 import ICal.Recurrence.TestUtils
+import ICal.WholeTime
 import Test.Syd
 import Test.Syd.Validity
 
 spec :: Spec
 spec = do
   let d = fromGregorian
-  let l = LocalTime
-  let t = TimeOfDay
+  let l = WholeLocalTime
+  let t = WholeTimeOfDay
   describe "recurRecurrenceRuleLocalTimes" $ do
     specify "it works for this complex example" $
       forAllValid $ \tod ->
@@ -29,20 +30,20 @@ spec = do
                   recurrenceRuleByMonth = [ByMonth MonthSeptember, ByMonth MonthNovember],
                   recurrenceRuleWeekStart = WeekStart Wednesday
                 }
-            start = LocalTime (d 2020 08 20) tod
+            start = WholeLocalTime (d 2020 08 20) tod
          in --  This limit will be reached and cut of 2 recurrences
             shouldRecur (recurRecurrenceRuleLocalTimes limit start rule)
-              `shouldReturn` [ LocalTime (d 2020 08 20) tod,
-                               LocalTime (d 2020 09 02) tod,
-                               LocalTime (d 2020 09 03) tod,
-                               LocalTime (d 2020 09 16) tod,
-                               LocalTime (d 2020 09 17) tod,
-                               LocalTime (d 2020 09 30) tod,
-                               LocalTime (d 2020 11 11) tod,
-                               LocalTime (d 2020 11 12) tod,
-                               LocalTime (d 2020 11 25) tod,
-                               LocalTime (d 2020 11 26) tod,
-                               LocalTime (d 2021 09 01) tod
+              `shouldReturn` [ WholeLocalTime (d 2020 08 20) tod,
+                               WholeLocalTime (d 2020 09 02) tod,
+                               WholeLocalTime (d 2020 09 03) tod,
+                               WholeLocalTime (d 2020 09 16) tod,
+                               WholeLocalTime (d 2020 09 17) tod,
+                               WholeLocalTime (d 2020 09 30) tod,
+                               WholeLocalTime (d 2020 11 11) tod,
+                               WholeLocalTime (d 2020 11 12) tod,
+                               WholeLocalTime (d 2020 11 25) tod,
+                               WholeLocalTime (d 2020 11 26) tod,
+                               WholeLocalTime (d 2021 09 01) tod
                              ]
     specify "BySetPos selects the last week day of the week, no matter where the limit lies" $ do
       -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
@@ -67,18 +68,18 @@ spec = do
               { recurrenceRuleByDay = [ByDayEvery Monday, ByDayEvery Tuesday, ByDayEvery Wednesday, ByDayEvery Thursday, ByDayEvery Friday],
                 recurrenceRuleBySetPos = [BySetPos (-1)]
               }
-      let start = l (d 2020 01 06) midnight
+      let start = l (d 2020 01 06) wholeMidnight
       shouldRecur (recurRecurrenceRuleLocalTimes (d 2020 01 31) start rule)
-        `shouldReturn` [ l (d 2020 01 06) midnight,
-                         l (d 2020 01 10) midnight,
-                         l (d 2020 01 17) midnight,
-                         l (d 2020 01 24) midnight,
-                         l (d 2020 01 31) midnight
+        `shouldReturn` [ l (d 2020 01 06) wholeMidnight,
+                         l (d 2020 01 10) wholeMidnight,
+                         l (d 2020 01 17) wholeMidnight,
+                         l (d 2020 01 24) wholeMidnight,
+                         l (d 2020 01 31) wholeMidnight
                        ]
       shouldRecur (recurRecurrenceRuleLocalTimes (d 2020 01 22) start rule)
-        `shouldReturn` [ l (d 2020 01 06) midnight,
-                         l (d 2020 01 10) midnight,
-                         l (d 2020 01 17) midnight
+        `shouldReturn` [ l (d 2020 01 06) wholeMidnight,
+                         l (d 2020 01 10) wholeMidnight,
+                         l (d 2020 01 17) wholeMidnight
                        ]
     specify "It works for this BYSETPOS example: The last hour of every week" $
       --  An limit in the future because it won't be reached anyway
@@ -96,11 +97,11 @@ spec = do
                 recurrenceRuleBySecond = [BySecond 0],
                 recurrenceRuleWeekStart = WeekStart Monday
               }
-          start = LocalTime (d 2020 08 09) (t 23 00 00)
+          start = WholeLocalTime (d 2020 08 09) (t 23 00 00)
        in shouldRecur (recurRecurrenceRuleLocalTimes limit start rule)
-            `shouldReturn` [ LocalTime (d 2020 08 09) (t 23 00 00),
-                             LocalTime (d 2020 08 16) (t 23 00 00),
-                             LocalTime (d 2020 08 23) (t 23 00 00)
+            `shouldReturn` [ WholeLocalTime (d 2020 08 09) (t 23 00 00),
+                             WholeLocalTime (d 2020 08 16) (t 23 00 00),
+                             WholeLocalTime (d 2020 08 23) (t 23 00 00)
                            ]
     specify "It works for this BYSETPOS example: The last two hours of every week" $
       --  An limit in the future because it won't be reached anyway
@@ -118,12 +119,12 @@ spec = do
                 recurrenceRuleBySecond = [BySecond 0],
                 recurrenceRuleWeekStart = WeekStart Monday
               }
-          start = LocalTime (d 2020 08 09) (t 22 00 00)
+          start = WholeLocalTime (d 2020 08 09) (t 22 00 00)
        in shouldRecur (recurRecurrenceRuleLocalTimes limit start rule)
-            `shouldReturn` [ LocalTime (d 2020 08 09) (t 22 00 00),
-                             LocalTime (d 2020 08 09) (t 23 00 00),
-                             LocalTime (d 2020 08 16) (t 22 00 00),
-                             LocalTime (d 2020 08 16) (t 23 00 00)
+            `shouldReturn` [ WholeLocalTime (d 2020 08 09) (t 22 00 00),
+                             WholeLocalTime (d 2020 08 09) (t 23 00 00),
+                             WholeLocalTime (d 2020 08 16) (t 22 00 00),
+                             WholeLocalTime (d 2020 08 16) (t 23 00 00)
                            ]
   describe "weeklyDateTimeRecurrence" $ do
     --  An unimportant limit because we don't specify any rules that have no occurrances
@@ -171,24 +172,24 @@ spec = do
             `shouldBe` Just (l (d 2020 08 14) tod)
     describe "ByHour" $ do
       specify "16h every other week" $
-        weeklyDateTimeNextOccurrence limit (LocalTime (d 2020 08 06) (t 16 00 00)) (Interval 2) [] (WeekStart Monday) [] [ByHour 16] [] [] []
-          `shouldBe` Just (LocalTime (d 2020 08 20) (t 16 00 00))
+        weeklyDateTimeNextOccurrence limit (WholeLocalTime (d 2020 08 06) (t 16 00 00)) (Interval 2) [] (WeekStart Monday) [] [ByHour 16] [] [] []
+          `shouldBe` Just (WholeLocalTime (d 2020 08 20) (t 16 00 00))
     describe "ByMinute" $ do
       specify "16h20 every third week" $
-        weeklyDateTimeNextOccurrence limit (LocalTime (d 2020 08 06) (t 16 20 00)) (Interval 3) [] (WeekStart Monday) [] [ByHour 16] [ByMinute 20] [] []
-          `shouldBe` Just (LocalTime (d 2020 08 27) (t 16 20 00))
+        weeklyDateTimeNextOccurrence limit (WholeLocalTime (d 2020 08 06) (t 16 20 00)) (Interval 3) [] (WeekStart Monday) [] [ByHour 16] [ByMinute 20] [] []
+          `shouldBe` Just (WholeLocalTime (d 2020 08 27) (t 16 20 00))
     describe "BySecond" $ do
       specify "16h20m30s every fourth week" $
-        weeklyDateTimeNextOccurrence limit (LocalTime (d 2020 08 06) (t 15 00 00)) (Interval 4) [] (WeekStart Monday) [] [ByHour 16] [ByMinute 20] [BySecond 30] []
-          `shouldBe` Just (LocalTime (d 2020 08 06) (t 16 20 30))
+        weeklyDateTimeNextOccurrence limit (WholeLocalTime (d 2020 08 06) (t 15 00 00)) (Interval 4) [] (WeekStart Monday) [] [ByHour 16] [ByMinute 20] [BySecond 30] []
+          `shouldBe` Just (WholeLocalTime (d 2020 08 06) (t 16 20 30))
       specify "every 15th and 20th second" $
-        weeklyDateTimeNextOccurrence limit (LocalTime (d 2020 08 06) (t 15 00 15)) (Interval 1) [] (WeekStart Monday) [] [] [] [BySecond 15, BySecond 20] []
-          `shouldBe` Just (LocalTime (d 2020 08 06) (t 15 00 20))
+        weeklyDateTimeNextOccurrence limit (WholeLocalTime (d 2020 08 06) (t 15 00 15)) (Interval 1) [] (WeekStart Monday) [] [] [] [BySecond 15, BySecond 20] []
+          `shouldBe` Just (WholeLocalTime (d 2020 08 06) (t 15 00 20))
   describe "weeklyDateRecurrence" $ do
     --  An unimportant limit because we don't specify any rules that have no occurrances
     let limit = d 2021 01 01
     let weeklyDateNextOccurrence lim start i ba ws bb bc =
-          fmap localDay . listToMaybe $ weeklyDateTimeRecurrence lim (LocalTime start midnight) i ba ws bb [] [] [] bc
+          fmap wholeLocalTimeDay . listToMaybe $ weeklyDateTimeRecurrence lim (WholeLocalTime start wholeMidnight) i ba ws bb [] [] [] bc
     describe "No ByX's" $ do
       specify "Every week" $
         weeklyDateNextOccurrence limit (d 2020 08 08) (Interval 1) [] (WeekStart Monday) [] []

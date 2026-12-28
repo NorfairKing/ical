@@ -8,7 +8,7 @@ import Conformance.TestUtils
 import qualified Data.Set as S
 import qualified Data.Set.NonEmpty as NES
 import qualified Data.Text as T
-import Data.Time (LocalTime (..), TimeOfDay (..), UTCTime (..), fromGregorian)
+import Data.Time (fromGregorian)
 import ICal
 import ICal.Component.Gen
 import Path
@@ -23,7 +23,7 @@ spec = do
     it "is not valid with an RDATE in UTC" $
       shouldBeInvalid $
         ( makeObservance
-            (LocalTime (fromGregorian 1967 10 29) (TimeOfDay 2 0 0))
+            (WholeLocalTime (fromGregorian 1967 10 29) (WholeTimeOfDay 2 0 0))
             (TimeZoneOffsetFrom (UTCOffset (-14400)))
             (TimeZoneOffsetTo (UTCOffset (-18000)))
         )
@@ -32,7 +32,7 @@ spec = do
                 RecurrenceDateTimes $
                   DateTimesUTC $
                     NES.singleton $
-                      UTCTime (fromGregorian 1987 10 25) 21600
+                      WholeUTCTime (fromGregorian 1987 10 25) 21600
           }
 
   describe "Standard" $ do

@@ -1,0 +1,104 @@
+{-# LANGUAGE TypeApplications #-}
+
+module ICal.WholeTimeSpec (spec) where
+
+import qualified Data.Time as Time
+import ICal.PropertyType.Gen ()
+import ICal.PropertyType.UTCOffset
+import ICal.WholeTime
+import ICal.WholeTime.Gen ()
+import Test.Syd
+import Test.Syd.Validity
+
+spec :: Spec
+spec = do
+  describe "WholeTimeOfDay" $ do
+    genValidSpec @WholeTimeOfDay
+    it "is invalid with too many hours" $
+      shouldBeInvalid (WholeTimeOfDay 24 0 0)
+    it "is invalid with too many minutes" $
+      shouldBeInvalid (WholeTimeOfDay 0 60 0)
+    it "is valid with a leap second" $
+      shouldBeValid (WholeTimeOfDay 23 59 60)
+    it "is invalid with too many seconds" $
+      shouldBeInvalid (WholeTimeOfDay 23 59 61)
+  describe "wholeMidnight" $
+    it "is midnight" $
+      toTimeOfDay wholeMidnight `shouldBe` Time.midnight
+  describe "toTimeOfDay" $ do
+    it "produces valid times" $
+      producesValid toTimeOfDay
+    it "keeps the hour, the minute and the second" $
+      toTimeOfDay (WholeTimeOfDay 1 2 3) `shouldBe` Time.TimeOfDay 1 2 3
+  describe "floorTimeOfDay" $ do
+    it "produces valid times" $
+      producesValid floorTimeOfDay
+    it "roundtrips with toTimeOfDay" $
+      forAllValid $ \timeOfDay ->
+        floorTimeOfDay (toTimeOfDay timeOfDay) `shouldBe` timeOfDay
+    it "drops the fraction of the second" $
+      floorTimeOfDay (Time.TimeOfDay 1 2 3.9) `shouldBe` WholeTimeOfDay 1 2 3
+  describe "WholeLocalTime" $ do
+    genValidSpec @WholeLocalTime
+    it "is invalid before the year 0" $
+      shouldBeInvalid (WholeLocalTime (Time.fromGregorian (-1) 12 31) wholeMidnight)
+  describe "toLocalTime" $
+    it "produces valid times" $
+      producesValid toLocalTime
+  describe "floorLocalTime" $ do
+    it "produces valid times" $
+      producesValid floorLocalTime
+    it "roundtrips with toLocalTime" $
+      forAllValid $ \localTime ->
+        floorLocalTime (toLocalTime localTime) `shouldBe` localTime
+  describe "addSecondsToLocalTime" $ do
+    it "can leave the years that four digits can write" $
+      shouldBeInvalid (addSecondsToLocalTime 1 (WholeLocalTime (Time.fromGregorian 9999 12 31) (WholeTimeOfDay 23 59 59)))
+    it "crosses into the next day" $
+      addSecondsToLocalTime 2 (WholeLocalTime (Time.fromGregorian 2020 02 28) (WholeTimeOfDay 23 59 59))
+        `shouldBe` WholeLocalTime (Time.fromGregorian 2020 02 29) (WholeTimeOfDay 0 0 1)
+  describe "diffLocalTimeSeconds" $
+    it "is the number of seconds that were added" $
+      forAllValid $ \localTime ->
+        forAllValid $ \seconds ->
+          diffLocalTimeSeconds (addSecondsToLocalTime seconds localTime) (addSecondsToLocalTime 0 localTime)
+            `shouldBe` seconds
+  describe "WholeUTCTime" $ do
+    genValidSpec @WholeUTCTime
+    it "is invalid in a year of five digits" $
+      shouldBeInvalid (WholeUTCTime (Time.fromGregorian 10000 01 01) 0)
+    it "is valid with a leap second" $
+      shouldBeValid (WholeUTCTime (Time.fromGregorian 2016 12 31) 86400)
+    it "is invalid with too many seconds" $
+      shouldBeInvalid (WholeUTCTime (Time.fromGregorian 2016 12 31) 86401)
+  describe "toUTCTime" $
+    it "produces valid times" $
+      producesValid toUTCTime
+  describe "floorUTCTime" $ do
+    it "produces valid times" $
+      producesValid floorUTCTime
+    it "roundtrips with toUTCTime" $
+      forAllValid $ \utcTime ->
+        floorUTCTime (toUTCTime utcTime) `shouldBe` utcTime
+  describe "addSecondsToUTCTime" $ do
+    it "crosses into the next day" $
+      addSecondsToUTCTime 2 (WholeUTCTime (Time.fromGregorian 2020 02 28) 86399)
+        `shouldBe` WholeUTCTime (Time.fromGregorian 2020 02 29) 1
+    it "can leave the years that four digits can write" $
+      shouldBeInvalid (addSecondsToUTCTime 1 (WholeUTCTime (Time.fromGregorian 9999 12 31) 86399))
+  describe "diffUTCTimeSeconds" $
+    it "is the number of seconds that were added" $
+      forAllValid $ \utcTime ->
+        forAllValid $ \seconds ->
+          diffUTCTimeSeconds (addSecondsToUTCTime seconds utcTime) utcTime `shouldBe` seconds
+  describe "wholeUTCToLocalTime" $
+    it "adds the offset of the time zone" $
+      wholeUTCToLocalTime (Time.hoursToTimeZone 2) (WholeUTCTime (Time.fromGregorian 2020 12 31) 82801)
+        `shouldBe` WholeLocalTime (Time.fromGregorian 2021 01 01) (WholeTimeOfDay 1 0 1)
+  describe "wholeLocalTimeToUTC" $
+    it "roundtrips with wholeUTCToLocalTime" $
+      forAllValid $ \offset ->
+        forAllValid $ \localTime -> do
+          let timeZone = utcOffsetTimeZone offset
+          let utcTime = wholeLocalTimeToUTC timeZone localTime
+          wholeLocalTimeToUTC timeZone (wholeUTCToLocalTime timeZone utcTime) `shouldBe` utcTime

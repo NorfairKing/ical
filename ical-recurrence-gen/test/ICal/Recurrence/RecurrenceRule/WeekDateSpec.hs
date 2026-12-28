@@ -50,6 +50,8 @@ spec = do
     it "is the identity on any word" $
       forAllValid $ \w ->
         integerToWordClamped (toInteger w) `shouldBe` w
+    it "is the identity on zero" $
+      integerToWordClamped 0 `shouldBe` 0
     it "gives the smallest word for a negative number" $
       integerToWordClamped (-1) `shouldBe` minBound
     it "gives the biggest word for a number that is too big" $

@@ -62,9 +62,9 @@ int32Max = 2 ^ (31 :: Int) - 1
 -- | Replaces the leap second, which RFC 5545 allows, by the second before it.
 withoutLeapSeconds :: Calendar -> Calendar
 withoutLeapSeconds =
-  everywhere (\tod -> tod {Time.todSec = min 59 (Time.todSec tod)})
-    . everywhere (\lt -> lt {Time.localTimeOfDay = (Time.localTimeOfDay lt) {Time.todSec = min 59 (Time.todSec (Time.localTimeOfDay lt))}})
-    . everywhere (\u -> u {Time.utctDayTime = min 86399 (Time.utctDayTime u)})
+  everywhere (\tod -> tod {wholeTimeOfDaySecond = min 59 (wholeTimeOfDaySecond tod)})
+    . everywhere (\lt -> lt {wholeLocalTimeTimeOfDay = (wholeLocalTimeTimeOfDay lt) {wholeTimeOfDaySecond = min 59 (wholeTimeOfDaySecond (wholeLocalTimeTimeOfDay lt))}})
+    . everywhere (\u -> u {wholeUTCTimeSecondOfDay = min 86399 (wholeUTCTimeSecondOfDay u)})
     . everywhere (\(BySecond s) -> BySecond (min 59 s))
 
 -- | Moves every day in the year 0, which RFC 5545 allows because it only asks
@@ -93,8 +93,8 @@ withDays :: (Typeable a, Everywhere a) => (Time.Day -> Time.Day) -> a -> a
 withDays changeDay =
   everywhere withEndAfterStart
     . everywhere changeDay
-    . everywhere (\lt -> lt {Time.localDay = changeDay (Time.localDay lt)})
-    . everywhere (\u -> u {Time.utctDay = changeDay (Time.utctDay u)})
+    . everywhere (\lt -> lt {wholeLocalTimeDay = changeDay (wholeLocalTimeDay lt)})
+    . everywhere (\u -> u {wholeUTCTimeDay = changeDay (wholeUTCTimeDay u)})
 
 withEndAfterStart :: Period -> Period
 withEndAfterStart = \case
@@ -415,7 +415,7 @@ withPeriodsEndingBeforeYear10000 :: Period -> Period
 withPeriodsEndingBeforeYear10000 = \case
   PeriodStartEnd start end -> PeriodStartEnd start end
   PeriodStartDuration start duration ->
-    let lastSecond = Time.UTCTime (Time.fromGregorian 9999 12 31) 86399
-     in if start >= lastSecond || Time.addUTCTime (durationNominalDiffTime duration) start <= lastSecond
+    let lastSecond = WholeUTCTime (Time.fromGregorian 9999 12 31) 86399
+     in if start >= lastSecond || addSecondsToUTCTime (durationSeconds duration) start <= lastSecond
           then PeriodStartDuration start duration
           else PeriodStartEnd start lastSecond

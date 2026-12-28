@@ -11,10 +11,11 @@ import Data.Time as Time
 import ICal.PropertyType
 import ICal.Recurrence.RecurrenceRule.Util
 import ICal.Recurrence.RecurrenceRule.WeekDate
+import ICal.WholeTime
 
 weeklyDateTimeRecurrence ::
   Day ->
-  LocalTime ->
+  WholeLocalTime ->
   Interval ->
   Set ByMonth ->
   WeekStart ->
@@ -23,7 +24,7 @@ weeklyDateTimeRecurrence ::
   Set ByMinute ->
   Set BySecond ->
   Set BySetPos ->
-  [LocalTime]
+  [WholeLocalTime]
 weeklyDateTimeRecurrence
   limit
   start
@@ -38,7 +39,7 @@ weeklyDateTimeRecurrence
     (y, w) <-
       weeklyWeekRecurrence
         limit
-        (localDay start)
+        (wholeLocalTimeDay start)
         interval
         weekStart
     -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
@@ -56,14 +57,14 @@ weeklyDateTimeRecurrence
     next <- filterSetPos bySetPoss $
       sort $ do
         -- Need to sort because week days may not be in order.
-        dow <- byEveryWeekDayExpand (dayOfWeek (localDay start)) byDays
+        dow <- byEveryWeekDayExpand (dayOfWeek (wholeLocalTimeDay start)) byDays
         d <- maybeToList $ fromWeekDateWithStart weekStart y w dow
         guard $ byMonthLimit byMonths d
-        tod <- timeOfDayExpand (localTimeOfDay start) byHours byMinutes bySeconds
-        let next = LocalTime d tod
+        tod <- timeOfDayExpand (wholeLocalTimeTimeOfDay start) byHours byMinutes bySeconds
+        let next = WholeLocalTime d tod
         pure next
 
-    guard (next < LocalTime (addDays 1 limit) midnight) -- Don't go beyond the limit
+    guard (next < WholeLocalTime (addDays 1 limit) wholeMidnight) -- Don't go beyond the limit
     guard (next > start) -- Don't take the current one again
     pure next
 

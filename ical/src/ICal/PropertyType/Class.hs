@@ -41,10 +41,6 @@ module ICal.PropertyType.Class
     splitOnCommas,
 
     -- * Validation Helpers
-    validateImpreciseLocalTime,
-    validateImpreciseTimeOfDay,
-    validateImpreciseUTCTime,
-    validateDay,
   )
 where
 
@@ -562,34 +558,6 @@ unEscapeText = T.pack . go . T.unpack
       '\\' : 'n' : rest -> '\n' : go rest
       '\\' : 'N' : rest -> '\n' : go rest
       c : rest -> c : go rest
-
-validateImpreciseUTCTime :: Time.UTCTime -> Validation
-validateImpreciseUTCTime = validateImpreciseLocalTime . Time.utcToLocalTime Time.utc
-
-validateImpreciseLocalTime :: Time.LocalTime -> Validation
-validateImpreciseLocalTime lt =
-  mconcat
-    [ validateDay (Time.localDay lt),
-      validateImpreciseTimeOfDay (Time.localTimeOfDay lt)
-    ]
-
--- | A day that a @date-value@ can write.
---
--- [section 3.3.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.4)
---
--- @
---     date-fullyear      = 4DIGIT
--- @
-validateDay :: Time.Day -> Validation
-validateDay day =
-  let (year, _, _) = Time.toGregorian day
-   in declare "The year has four digits" $ 0 <= year && year <= 9999
-
-validateImpreciseTimeOfDay :: Time.TimeOfDay -> Validation
-validateImpreciseTimeOfDay tod =
-  declare "The number of seconds is integer" $
-    let sec = Time.todSec tod
-     in ceiling sec == (floor sec :: Int)
 
 proxyOf :: a -> Proxy a
 proxyOf !_ = Proxy

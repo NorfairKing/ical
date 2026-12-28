@@ -9,7 +9,7 @@ module ICal.PropertyType.RecurrenceRuleSpec (spec) where
 import Conformance
 import Conformance.TestUtils
 import Data.Set (Set)
-import Data.Time (DayOfWeek (..), LocalTime (..), TimeOfDay (..), fromGregorian, localTimeToUTC, utc)
+import Data.Time (DayOfWeek (..), fromGregorian, utc)
 import ICal
 import ICal.PropertyType.Gen
 import ICal.PropertyType.RecurrenceRule.Gen
@@ -45,7 +45,7 @@ spec = do
       (UntilDate $ Date $ fromGregorian 2022 06 22)
     recurrenceRulePartExampleSpec
       "20220622T124500Z"
-      (UntilDateTimeUTC $ localTimeToUTC utc $ LocalTime (fromGregorian 2022 06 22) (TimeOfDay 12 45 00))
+      (UntilDateTimeUTC $ wholeLocalTimeToUTC utc $ WholeLocalTime (fromGregorian 2022 06 22) (WholeTimeOfDay 12 45 00))
 
   describe "Count" $ do
     genValidSpec @Count

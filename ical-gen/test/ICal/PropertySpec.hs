@@ -22,6 +22,7 @@ import ICal.Property.Gen
 import ICal.Property.Other
 import ICal.PropertyType
 import ICal.PropertyType.Duration.Gen ()
+import ICal.WholeTime
 import Test.QuickCheck (checkCoverage, cover, forAll, oneof)
 import Test.Syd
 import Test.Syd.Validity hiding (Location)
@@ -232,9 +233,9 @@ spec = do
       ( RecurrenceIdentifierDateTime
           (Just RecurrenceIdentifierRangeThisAndFuture)
           ( DateTimeUTC
-              ( UTCTime
-                  (fromGregorian 1996 01 20)
-                  (timeOfDayToTime (TimeOfDay 12 00 00))
+              ( wholeLocalTimeToUTC
+                  utc
+                  (WholeLocalTime (fromGregorian 1996 01 20) (WholeTimeOfDay 12 00 00))
               )
           )
       )
@@ -248,9 +249,9 @@ spec = do
       ( RecurrenceIdentifierDateTime
           (Just RecurrenceIdentifierRangeThisAndFuture)
           ( DateTimeUTC
-              ( UTCTime
-                  (fromGregorian 1998 04 01)
-                  (timeOfDayToTime (TimeOfDay 13 30 00))
+              ( wholeLocalTimeToUTC
+                  utc
+                  (WholeLocalTime (fromGregorian 1998 04 01) (WholeTimeOfDay 13 30 00))
               )
           )
       )
@@ -308,23 +309,23 @@ spec = do
     --
     --  COMPLETED:19960401T150000Z
     -- @
-    propertyExampleSpec "COMPLETED:19960401T150000Z" (DateTimeCompleted (localTimeToUTC utc (LocalTime (fromGregorian 1996 04 01) (TimeOfDay 15 00 00))))
+    propertyExampleSpec "COMPLETED:19960401T150000Z" (DateTimeCompleted (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 1996 04 01) (WholeTimeOfDay 15 00 00))))
 
   describe "DateTimeStamp" $ do
     genValidSpec @DateTimeStamp
     propertySpec @DateTimeStamp
     propertyParseExampleSpec
       "DTSTAMP;VALUE=DATE-TIME:19971210T080000Z"
-      (DateTimeStamp (localTimeToUTC utc (LocalTime (fromGregorian 1997 12 10) (TimeOfDay 08 00 00))))
+      (DateTimeStamp (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 1997 12 10) (WholeTimeOfDay 08 00 00))))
     propertyExampleSpec
       "DTSTAMP:19971210T080000Z"
-      (DateTimeStamp (localTimeToUTC utc (LocalTime (fromGregorian 1997 12 10) (TimeOfDay 08 00 00))))
+      (DateTimeStamp (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 1997 12 10) (WholeTimeOfDay 08 00 00))))
     propertyParseExampleSpec
       "DTSTAMP;VALUE=DATE-TIME:18581117T000000Z"
-      (DateTimeStamp (localTimeToUTC utc (LocalTime (fromGregorian 1858 11 17) (TimeOfDay 00 00 00))))
+      (DateTimeStamp (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 1858 11 17) (WholeTimeOfDay 00 00 00))))
     propertyExampleSpec
       "DTSTAMP:18581117T000000Z"
-      (DateTimeStamp (localTimeToUTC utc (LocalTime (fromGregorian 1858 11 17) (TimeOfDay 00 00 00))))
+      (DateTimeStamp (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 1858 11 17) (WholeTimeOfDay 00 00 00))))
 
   describe "DateTimeDue" $ do
     genValidSpec @DateTimeDue
@@ -337,17 +338,17 @@ spec = do
     --
     --     DUE:19980430T000000Z
     -- @
-    propertyExampleSpec "DUE:19980430T000000Z" (DateTimeDueDateTime (DateTimeUTC (localTimeToUTC utc (LocalTime (fromGregorian 1998 04 30) (TimeOfDay 00 00 00)))))
+    propertyExampleSpec "DUE:19980430T000000Z" (DateTimeDueDateTime (DateTimeUTC (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 1998 04 30) (WholeTimeOfDay 00 00 00)))))
 
   describe "DateTimeStart" $ do
     genValidSpec @DateTimeStart
     propertySpec @DateTimeStart
     propertyExampleSpec
       "DTSTART:19980118T073000Z"
-      (DateTimeStartDateTime (DateTimeUTC (localTimeToUTC utc (LocalTime (fromGregorian 1998 01 18) (TimeOfDay 07 30 00)))))
+      (DateTimeStartDateTime (DateTimeUTC (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 1998 01 18) (WholeTimeOfDay 07 30 00)))))
     propertyParseExampleSpec
       "DTSTART;VALUE=DATE-TIME:19980118T073000Z"
-      (DateTimeStartDateTime (DateTimeUTC (localTimeToUTC utc (LocalTime (fromGregorian 1998 01 18) (TimeOfDay 07 30 00)))))
+      (DateTimeStartDateTime (DateTimeUTC (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 1998 01 18) (WholeTimeOfDay 07 30 00)))))
 
   describe "Resources" $ do
     genValidSpec @Resources
@@ -429,7 +430,7 @@ spec = do
     propertySpec @Created
     propertyExampleSpec
       "CREATED:19960329T133000Z"
-      (Created (localTimeToUTC utc (LocalTime (fromGregorian 1996 03 29) (TimeOfDay 13 30 00))))
+      (Created (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 1996 03 29) (WholeTimeOfDay 13 30 00))))
 
   describe "Summary" $ do
     genValidSpec @Summary
@@ -560,7 +561,7 @@ spec = do
     -- @
     propertyExampleSpec
       "LAST-MODIFIED:19960817T133000Z"
-      (LastModified (localTimeToUTC utc (LocalTime (fromGregorian 1996 08 17) (TimeOfDay 13 30 00))))
+      (LastModified (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 1996 08 17) (WholeTimeOfDay 13 30 00))))
 
   describe "Location" $ do
     genValidSpec @Location
@@ -677,10 +678,10 @@ spec = do
     -- @
     propertyParseExampleSpec
       "DTEND;VALUE=DATE-TIME:19960401T150000Z"
-      (DateTimeEndDateTime (DateTimeUTC (localTimeToUTC utc (LocalTime (fromGregorian 1996 04 01) (TimeOfDay 15 00 00)))))
+      (DateTimeEndDateTime (DateTimeUTC (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 1996 04 01) (WholeTimeOfDay 15 00 00)))))
     propertyExampleSpec
       "DTEND:19960401T150000Z"
-      (DateTimeEndDateTime (DateTimeUTC (localTimeToUTC utc (LocalTime (fromGregorian 1996 04 01) (TimeOfDay 15 00 00)))))
+      (DateTimeEndDateTime (DateTimeUTC (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 1996 04 01) (WholeTimeOfDay 15 00 00)))))
     propertyExampleSpec
       "DTEND;VALUE=DATE:19980704"
       (DateTimeEndDate (Date (fromGregorian 1998 07 04)))
@@ -857,7 +858,7 @@ spec = do
       "FREEBUSY;FBTYPE=BUSY-UNAVAILABLE:19970308T160000Z/PT8H30M"
       ( ( makeFreeBusyIntervals
             [ PeriodStartDuration
-                (UTCTime (fromGregorian 1997 03 08) (timeOfDayToTime (TimeOfDay 16 00 00)))
+                (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 1997 03 08) (WholeTimeOfDay 16 00 00)))
                 ( DurationTime
                     DurTime
                       { durTimeSign = SignPositive,
@@ -875,7 +876,7 @@ spec = do
       "FREEBUSY;FBTYPE=FREE:19970308T160000Z/PT3H,19970308T200000Z/PT1H"
       ( ( makeFreeBusyIntervals
             [ PeriodStartDuration
-                (UTCTime (fromGregorian 1997 03 08) (timeOfDayToTime (TimeOfDay 16 00 00)))
+                (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 1997 03 08) (WholeTimeOfDay 16 00 00)))
                 ( DurationTime
                     DurTime
                       { durTimeSign = SignPositive,
@@ -885,7 +886,7 @@ spec = do
                       }
                 ),
               PeriodStartDuration
-                (UTCTime (fromGregorian 1997 03 08) (timeOfDayToTime (TimeOfDay 20 00 00)))
+                (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 1997 03 08) (WholeTimeOfDay 20 00 00)))
                 ( DurationTime
                     DurTime
                       { durTimeSign = SignPositive,
@@ -903,7 +904,7 @@ spec = do
       "FREEBUSY;FBTYPE=FREE:19970308T160000Z/PT3H,19970308T200000Z/PT1H,19970308T230000Z/19970309T000000Z"
       ( ( makeFreeBusyIntervals
             [ PeriodStartDuration
-                (UTCTime (fromGregorian 1997 03 08) (timeOfDayToTime (TimeOfDay 16 00 00)))
+                (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 1997 03 08) (WholeTimeOfDay 16 00 00)))
                 ( DurationTime
                     DurTime
                       { durTimeSign = SignPositive,
@@ -913,7 +914,7 @@ spec = do
                       }
                 ),
               PeriodStartDuration
-                (UTCTime (fromGregorian 1997 03 08) (timeOfDayToTime (TimeOfDay 20 00 00)))
+                (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 1997 03 08) (WholeTimeOfDay 20 00 00)))
                 ( DurationTime
                     DurTime
                       { durTimeSign = SignPositive,
@@ -923,8 +924,8 @@ spec = do
                       }
                 ),
               PeriodStartEnd
-                (UTCTime (fromGregorian 1997 03 08) (timeOfDayToTime (TimeOfDay 23 00 00)))
-                (UTCTime (fromGregorian 1997 03 09) (timeOfDayToTime (TimeOfDay 00 00 00)))
+                (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 1997 03 08) (WholeTimeOfDay 23 00 00)))
+                (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 1997 03 09) (WholeTimeOfDay 00 00 00)))
             ]
         )
           { freeBusyIntervalsType = FreeBusyTimeTypeFree
@@ -1305,15 +1306,15 @@ spec = do
           ExceptionDateTimes
             ( DateTimesUTC
                 ( NES.fromList
-                    [ UTCTime
-                        (fromGregorian 1996 4 2)
-                        (timeOfDayToTime (TimeOfDay 01 00 00)),
-                      UTCTime
-                        (fromGregorian 1996 4 3)
-                        (timeOfDayToTime (TimeOfDay 01 00 00)),
-                      UTCTime
-                        (fromGregorian 1996 4 4)
-                        (timeOfDayToTime (TimeOfDay 01 00 00))
+                    [ wholeLocalTimeToUTC
+                        utc
+                        (WholeLocalTime (fromGregorian 1996 4 2) (WholeTimeOfDay 01 00 00)),
+                      wholeLocalTimeToUTC
+                        utc
+                        (WholeLocalTime (fromGregorian 1996 4 3) (WholeTimeOfDay 01 00 00)),
+                      wholeLocalTimeToUTC
+                        utc
+                        (WholeLocalTime (fromGregorian 1996 4 4) (WholeTimeOfDay 01 00 00))
                     ]
                 )
             )
@@ -1365,9 +1366,9 @@ spec = do
           RecurrenceDateTimes $
             DateTimesUTC
               ( NES.fromList
-                  [ UTCTime
-                      (fromGregorian 1997 7 14)
-                      (timeOfDayToTime (TimeOfDay 12 30 00))
+                  [ wholeLocalTimeToUTC
+                      utc
+                      (WholeLocalTime (fromGregorian 1997 7 14) (WholeTimeOfDay 12 30 00))
                   ]
               )
     propertyExampleSpec
@@ -1382,7 +1383,7 @@ spec = do
             DateTimesZoned
               "America/New_York"
               ( NES.fromList
-                  [LocalTime (fromGregorian 1997 7 14) (TimeOfDay 08 30 00)]
+                  [WholeLocalTime (fromGregorian 1997 7 14) (WholeTimeOfDay 08 30 00)]
               )
 
     propertyExampleSpec
@@ -1397,9 +1398,9 @@ spec = do
     let ex3 =
           RecurrenceDateTimesPeriods
             ( NES.fromList
-                [ PeriodStartEnd (UTCTime (fromGregorian 1996 04 03) (timeOfDayToTime (TimeOfDay 02 00 00))) (UTCTime (fromGregorian 1996 04 03) (timeOfDayToTime (TimeOfDay 04 00 00))),
+                [ PeriodStartEnd (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 1996 04 03) (WholeTimeOfDay 02 00 00))) (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 1996 04 03) (WholeTimeOfDay 04 00 00))),
                   PeriodStartDuration
-                    (UTCTime (fromGregorian 1996 04 04) (timeOfDayToTime (TimeOfDay 01 00 00)))
+                    (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 1996 04 04) (WholeTimeOfDay 01 00 00)))
                     ( DurationTime
                         DurTime
                           { durTimeSign = SignPositive,
@@ -1516,7 +1517,7 @@ spec = do
       )
     propertyExampleSpec
       "TRIGGER;VALUE=DATE-TIME:19980101T050000Z"
-      (TriggerDateTime (UTCTime (fromGregorian 1998 01 01) (timeOfDayToTime (TimeOfDay 05 00 00))))
+      (TriggerDateTime (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 1998 01 01) (WholeTimeOfDay 05 00 00))))
 
   describe "SequenceNumber" $ do
     genValidSpec @SequenceNumber
@@ -1942,13 +1943,13 @@ spec = do
     it "is not valid with a TZID parameter on a floating date-time" $
       shouldBeInvalid
         OtherProperty
-          { otherPropertyValue = OtherPropertyValueDateTime (DateTimeFloating (LocalTime (fromGregorian 2000 1 1) midnight)),
+          { otherPropertyValue = OtherPropertyValueDateTime (DateTimeFloating (WholeLocalTime (fromGregorian 2000 1 1) wholeMidnight)),
             otherPropertyParameters = M.singleton "TZID" (ParamValueUnquoted "A" :| [])
           }
     it "is not valid with a TZID parameter on a UTC time" $
       shouldBeInvalid
         OtherProperty
-          { otherPropertyValue = OtherPropertyValueTime (TimeUTC (TimeOfDay 1 2 3)),
+          { otherPropertyValue = OtherPropertyValueTime (TimeUTC (WholeTimeOfDay 1 2 3)),
             otherPropertyParameters = M.singleton "TZID" (ParamValueUnquoted "A" :| [])
           }
     describe "a UTC period with a TZID parameter" $ do

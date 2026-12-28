@@ -6,6 +6,8 @@
 module ICal.PropertyType.Duration
   ( Duration (..),
     durationNominalDiffTime,
+    durationSeconds,
+    secondsPerDay,
     nominalDiffTimeDuration,
     durationOneDay,
     parseDuration,
@@ -13,11 +15,11 @@ module ICal.PropertyType.Duration
     Sign (..),
     durationSign,
     DurTime (..),
-    durTimeNominalDiffTime,
+    durTimeSeconds,
     DurDate (..),
-    durDateNominalDiffTime,
+    durDateSeconds,
     DurWeek (..),
-    durWeekNominalDiffTime,
+    durWeekSeconds,
   )
 where
 
@@ -125,42 +127,38 @@ durationOneDay =
 nominalDiffTimeDuration :: Time.NominalDiffTime -> Duration
 nominalDiffTimeDuration ndt =
   let sign = if ndt < 0 then SignNegative else SignPositive
-      andt = abs ndt
-      totalDays = andt / Time.nominalDay
-      days = floor totalDays
-      totalHours = andt / 60 / 60
-      wholeHours = floor totalHours
-      hoursOnly = wholeHours - days * 24
-      totalMinutes = andt / 60
-      wholeMinutes = floor totalMinutes
-      minutesOnly = wholeMinutes - wholeHours * 60
-      totalSeconds = andt
-      wholeSeconds = floor totalSeconds
-      secondsOnly = wholeSeconds - wholeMinutes * 60
+      totalSeconds :: Integer
+      totalSeconds = truncate (abs ndt)
+      (totalMinutes, seconds) = totalSeconds `quotRem` 60
+      (totalHours, minutes) = totalMinutes `quotRem` 60
+      (days, hours) = totalHours `quotRem` 24
    in if days > 0
         then
           DurationDate
             DurDate
               { durDateSign = sign,
-                durDateDay = days,
-                durDateHour = hoursOnly,
-                durDateMinute = minutesOnly,
-                durDateSecond = secondsOnly
+                durDateDay = fromInteger days,
+                durDateHour = fromInteger hours,
+                durDateMinute = fromInteger minutes,
+                durDateSecond = fromInteger seconds
               }
         else
           DurationTime
             DurTime
               { durTimeSign = sign,
-                durTimeHour = hoursOnly,
-                durTimeMinute = minutesOnly,
-                durTimeSecond = secondsOnly
+                durTimeHour = fromInteger hours,
+                durTimeMinute = fromInteger minutes,
+                durTimeSecond = fromInteger seconds
               }
 
 durationNominalDiffTime :: Duration -> Time.NominalDiffTime
-durationNominalDiffTime = \case
-  DurationDate durDate -> durDateNominalDiffTime durDate
-  DurationTime durTime -> durTimeNominalDiffTime durTime
-  DurationWeek durWeek -> durWeekNominalDiffTime durWeek
+durationNominalDiffTime = fromInteger . durationSeconds
+
+durationSeconds :: Duration -> Integer
+durationSeconds = \case
+  DurationDate durDate -> durDateSeconds durDate
+  DurationTime durTime -> durTimeSeconds durTime
+  DurationWeek durWeek -> durWeekSeconds durWeek
 
 data DurDate = DurDate
   { durDateSign :: !Sign,
@@ -175,13 +173,13 @@ instance Validity DurDate
 
 instance NFData DurDate
 
-durDateNominalDiffTime :: DurDate -> Time.NominalDiffTime
-durDateNominalDiffTime DurDate {..} =
+durDateSeconds :: DurDate -> Integer
+durDateSeconds DurDate {..} =
   product
     [ signSignum durDateSign,
-      wordToNominalDiffTime durDateDay * Time.nominalDay
-        + (wordToNominalDiffTime durDateHour * 60 + wordToNominalDiffTime durDateMinute) * 60
-        + wordToNominalDiffTime durDateSecond
+      toInteger durDateDay * secondsPerDay
+        + (toInteger durDateHour * 60 + toInteger durDateMinute) * 60
+        + toInteger durDateSecond
     ]
 
 data DurTime = DurTime
@@ -196,12 +194,12 @@ instance Validity DurTime
 
 instance NFData DurTime
 
-durTimeNominalDiffTime :: DurTime -> Time.NominalDiffTime
-durTimeNominalDiffTime DurTime {..} =
+durTimeSeconds :: DurTime -> Integer
+durTimeSeconds DurTime {..} =
   product
     [ signSignum durTimeSign,
-      (wordToNominalDiffTime durTimeHour * 60 + wordToNominalDiffTime durTimeMinute) * 60
-        + wordToNominalDiffTime durTimeSecond
+      (toInteger durTimeHour * 60 + toInteger durTimeMinute) * 60
+        + toInteger durTimeSecond
     ]
 
 data DurWeek = DurWeek
@@ -214,18 +212,14 @@ instance Validity DurWeek
 
 instance NFData DurWeek
 
-durWeekNominalDiffTime :: DurWeek -> Time.NominalDiffTime
-durWeekNominalDiffTime DurWeek {..} =
+durWeekSeconds :: DurWeek -> Integer
+durWeekSeconds DurWeek {..} =
   product
     [ signSignum durWeekSign,
-      wordToNominalDiffTime durWeekWeek,
+      toInteger durWeekWeek,
       7,
-      Time.nominalDay
+      secondsPerDay
     ]
-
--- | A 'Time.NominalDiffTime' holds every whole number of seconds exactly.
-wordToNominalDiffTime :: Word -> Time.NominalDiffTime
-wordToNominalDiffTime = fromIntegral
 
 data Sign = SignPositive | SignNegative
   deriving (Show, Eq, Ord, Generic)
@@ -240,7 +234,10 @@ durationSign = \case
   DurationTime dt -> durTimeSign dt
   DurationWeek dw -> durWeekSign dw
 
-signSignum :: Sign -> Time.NominalDiffTime
+secondsPerDay :: Integer
+secondsPerDay = 24 * 60 * 60
+
+signSignum :: Sign -> Integer
 signSignum = \case
   SignPositive -> 1
   SignNegative -> -1

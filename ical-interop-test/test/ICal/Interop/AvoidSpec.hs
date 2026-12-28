@@ -22,17 +22,17 @@ spec = do
       withoutYearZero (Date (Time.fromGregorian 0 12 31)) `shouldBe` Date (Time.fromGregorian 1 1 1)
 
     it "keeps the time of a date-time" $
-      withoutYearZero (DateTimeUTC (Time.UTCTime (Time.fromGregorian 0 1 1) 3600))
-        `shouldBe` DateTimeUTC (Time.UTCTime (Time.fromGregorian 1 1 1) 3600)
+      withoutYearZero (DateTimeUTC (WholeUTCTime (Time.fromGregorian 0 1 1) 3600))
+        `shouldBe` DateTimeUTC (WholeUTCTime (Time.fromGregorian 1 1 1) 3600)
 
     it "keeps a period that no longer ends after its start valid" $
       withoutYearZero
         ( PeriodStartEnd
-            (Time.UTCTime (Time.fromGregorian 0 1 1) 3600)
-            (Time.UTCTime (Time.fromGregorian 0 1 2) 0)
+            (WholeUTCTime (Time.fromGregorian 0 1 1) 3600)
+            (WholeUTCTime (Time.fromGregorian 0 1 2) 0)
         )
         `shouldBe` PeriodStartDuration
-          (Time.UTCTime (Time.fromGregorian 1 1 1) 3600)
+          (WholeUTCTime (Time.fromGregorian 1 1 1) 3600)
           ( DurationTime
               DurTime
                 { durTimeSign = SignPositive,
@@ -56,7 +56,7 @@ spec = do
       producesValid (withoutGregorianCutover @Calendar)
 
   describe "withPlainTimeZoneIdentifiers" $ do
-    let start = Time.LocalTime (Time.fromGregorian 2020 1 1) (Time.TimeOfDay 0 0 0)
+    let start = WholeLocalTime (Time.fromGregorian 2020 1 1) (WholeTimeOfDay 0 0 0)
     let withTimeZone identifier param =
           (makeCalendar (ProductIdentifier "x"))
             { calendarTimeZones =
@@ -65,7 +65,7 @@ spec = do
                     (S.singleton (TimeZoneObservanceStandard (Standard (makeObservance start (TimeZoneOffsetFrom (UTCOffset 0)) (TimeZoneOffsetTo (UTCOffset 0))))))
                 ],
               calendarEvents =
-                [ (makeEvent (UID "0") (DateTimeStamp (Time.UTCTime (Time.fromGregorian 2020 1 1) 0)))
+                [ (makeEvent (UID "0") (DateTimeStamp (WholeUTCTime (Time.fromGregorian 2020 1 1) 0)))
                     { eventDateTimeStart = Just (DateTimeStartDateTime (DateTimeZoned (TimeZoneIdentifierParam (ParamValueUnquoted param)) start))
                     }
                 ]
@@ -96,7 +96,7 @@ spec = do
 
   describe "mapReferencedTimeZones" $
     it "changes a time zone that a quoted parameter value refers to, and no other" $ do
-      let start = Time.LocalTime (Time.fromGregorian 2020 1 1) (Time.TimeOfDay 0 0 0)
+      let start = WholeLocalTime (Time.fromGregorian 2020 1 1) (WholeTimeOfDay 0 0 0)
       let timeZone identifier =
             makeTimeZone
               (TimeZoneIdentifier identifier)
@@ -105,7 +105,7 @@ spec = do
             (makeCalendar (ProductIdentifier "x"))
               { calendarTimeZones = timeZones,
                 calendarEvents =
-                  [ (makeEvent (UID "0") (DateTimeStamp (Time.UTCTime (Time.fromGregorian 2020 1 1) 0)))
+                  [ (makeEvent (UID "0") (DateTimeStamp (WholeUTCTime (Time.fromGregorian 2020 1 1) 0)))
                       { eventDateTimeStart = Just (DateTimeStartDateTime (DateTimeZoned (TimeZoneIdentifierParam (ParamValueQuoted "a")) start))
                       }
                   ]

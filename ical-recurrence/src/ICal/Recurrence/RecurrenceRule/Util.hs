@@ -5,7 +5,6 @@ module ICal.Recurrence.RecurrenceRule.Util where
 
 import Control.Monad
 import Data.Bits (toIntegralSized)
-import Data.Fixed
 import Data.List
 import Data.List.NonEmpty (NonEmpty)
 import qualified Data.List.NonEmpty as NE
@@ -16,8 +15,10 @@ import qualified Data.Time as Time
 import qualified Data.Time.Calendar.Month as Time
 import qualified Data.Time.Calendar.MonthDay as Time
 import Data.Time.Calendar.OrdinalDate as Time (isLeapYear, toOrdinalDate)
+import Data.Word
 import ICal.PropertyType.RecurrenceRule
 import ICal.Recurrence.RecurrenceRule.WeekDate
+import ICal.WholeTime
 
 takeEvery :: Word -> [a] -> [a]
 takeEvery i = go 0
@@ -85,25 +86,25 @@ byYearDayLimit = limitBy $ \d (ByYearDay yd) ->
    in dayOfYear == yd
         || dayOfYear == days + yd + 1
 
-byHourLimit :: Set ByHour -> Int -> Bool
+byHourLimit :: Set ByHour -> Word8 -> Bool
 byHourLimit = limitBy $ \h byHour -> toInteger h == toInteger (unByHour byHour)
 
-byMinuteLimit :: Set ByMinute -> Int -> Bool
+byMinuteLimit :: Set ByMinute -> Word8 -> Bool
 byMinuteLimit = limitBy $ \m byMinute -> toInteger m == toInteger (unByMinute byMinute)
 
-bySecondLimit :: Set BySecond -> Pico -> Bool
-bySecondLimit = limitBy $ \s bySecond -> s == wordToPico (unBySecond bySecond)
+bySecondLimit :: Set BySecond -> Word8 -> Bool
+bySecondLimit = limitBy $ \s bySecond -> toInteger s == toInteger (unBySecond bySecond)
 
 -- | The local times at a fixed step from a starting one, up to a limit
 --
 -- The step is applied to the local time as arithmetic, without reference to any
 -- time zone, which is what a recurrence rule means: an hourly rule steps by an
 -- hour on the clock.
-stepLocalTimes :: Time.NominalDiffTime -> Time.Day -> Time.LocalTime -> Interval -> [Time.LocalTime]
+stepLocalTimes :: Integer -> Time.Day -> WholeLocalTime -> Interval -> [WholeLocalTime]
 stepLocalTimes step limitDay start (Interval interval) =
-  takeWhile (< Time.LocalTime (Time.addDays 1 limitDay) Time.midnight) $
+  takeWhile (< WholeLocalTime (Time.addDays 1 limitDay) wholeMidnight) $
     map
-      (\i -> Time.addLocalTime (integerToNominalDiffTime (i * toInteger interval) * step) start)
+      (\i -> addSecondsToLocalTime (i * toInteger interval * step) start)
       [0 ..]
 
 byYearDayExpand :: Integer -> Set ByYearDay -> Maybe (NonEmpty Word)
@@ -226,22 +227,22 @@ byMonthDayExpand y m = expandM $ \(ByMonthDay md) ->
 byEveryWeekDayExpand :: Time.DayOfWeek -> Set Time.DayOfWeek -> [Time.DayOfWeek]
 byEveryWeekDayExpand = expand id
 
-timeOfDayExpand :: Time.TimeOfDay -> Set ByHour -> Set ByMinute -> Set BySecond -> [Time.TimeOfDay]
-timeOfDayExpand (Time.TimeOfDay h_ m_ s_) byHours byMinutes bySeconds = do
+timeOfDayExpand :: WholeTimeOfDay -> Set ByHour -> Set ByMinute -> Set BySecond -> [WholeTimeOfDay]
+timeOfDayExpand (WholeTimeOfDay h_ m_ s_) byHours byMinutes bySeconds = do
   h <- byHourExpand h_ byHours
   m <- byMinuteExpand m_ byMinutes
   s <- bySecondExpand s_ bySeconds
-  let tod = Time.TimeOfDay h m s
+  let tod = WholeTimeOfDay h m s
   pure tod
 
-byHourExpand :: Int -> Set ByHour -> [Int]
+byHourExpand :: Word8 -> Set ByHour -> [Word8]
 byHourExpand = expandM (toIntegralSized . unByHour)
 
-byMinuteExpand :: Int -> Set ByMinute -> [Int]
+byMinuteExpand :: Word8 -> Set ByMinute -> [Word8]
 byMinuteExpand = expandM (toIntegralSized . unByMinute)
 
-bySecondExpand :: Pico -> Set BySecond -> [Pico]
-bySecondExpand = expand (wordToPico . unBySecond)
+bySecondExpand :: Word8 -> Set BySecond -> [Word8]
+bySecondExpand = expandM (toIntegralSized . unBySecond)
 
 expand :: (b -> a) -> a -> Set b -> [a]
 expand func def bys = if S.null bys then pure def else map func (S.toList bys)
@@ -294,11 +295,3 @@ daysOfMonth year month =
         let (p, n) = specificWeekDayIndex d
          in (d, p, n, Time.dayOfWeek d)
    in map go $ Time.periodAllDays $ Time.YearMonth year month
-
--- | A 'Pico' holds every whole number exactly.
-wordToPico :: Word -> Pico
-wordToPico = fromIntegral
-
--- | A 'Time.NominalDiffTime' holds every whole number of seconds exactly.
-integerToNominalDiffTime :: Integer -> Time.NominalDiffTime
-integerToNominalDiffTime = fromInteger

@@ -13,10 +13,11 @@ import qualified Data.Set as S
 import qualified Data.Time as Time
 import ICal.PropertyType
 import ICal.Recurrence.RecurrenceRule.Util
+import ICal.WholeTime
 
 monthlyDateTimeRecurrence ::
   Time.Day ->
-  Time.LocalTime ->
+  WholeLocalTime ->
   Interval ->
   Set ByMonth ->
   Set ByMonthDay ->
@@ -25,7 +26,7 @@ monthlyDateTimeRecurrence ::
   Set ByMinute ->
   Set BySecond ->
   Set BySetPos ->
-  [Time.LocalTime]
+  [WholeLocalTime]
 monthlyDateTimeRecurrence
   limit
   start
@@ -37,7 +38,7 @@ monthlyDateTimeRecurrence
   byMinutes
   bySeconds
   bySetPoss = do
-    let startDay = Time.localDay start
+    let startDay = wholeLocalTimeDay start
     (year, month) <- monthlyMonthRecurrence startDay limit interval
     m <- maybeToList $ monthNoToMonth month
     guard $ byMonthLimitMonth byMonths m
@@ -63,12 +64,12 @@ monthlyDateTimeRecurrence
               d' <- maybeToList $ Time.fromGregorianValid year month md
               guard $ byDayLimit byDays d'
               pure d'
-        let startTime = Time.localTimeOfDay start
+        let startTime = wholeLocalTimeTimeOfDay start
         tod <- timeOfDayExpand startTime byHours byMinutes bySeconds
-        let next = Time.LocalTime d tod
+        let next = WholeLocalTime d tod
         pure next
     guard (next > start) -- Don't take the current one again
-    guard (next < Time.LocalTime (Time.addDays 1 limit) Time.midnight) -- Don't go beyond the limit
+    guard (next < WholeLocalTime (Time.addDays 1 limit) wholeMidnight) -- Don't go beyond the limit
     pure next
 
 monthlyMonthRecurrence ::

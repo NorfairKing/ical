@@ -17,6 +17,7 @@ import Data.Text (Text)
 import qualified Data.Text as T
 import qualified Data.Text.Encoding as TE
 import Data.Time
+import Data.Word (Word32)
 import ICal
 import ICal.Recurrence
 import ICal.Recurrence.Gen ()
@@ -45,13 +46,13 @@ spec = do
             S.fromList
               [ Occurrence
                   { occurrenceComponent = (),
-                    occurrenceStart = Just $ DateTimeStartDateTime $ DateTimeUTC $ UTCTime (fromGregorian 2020 01 01) 0,
+                    occurrenceStart = Just $ DateTimeStartDateTime $ DateTimeUTC $ WholeUTCTime (fromGregorian 2020 01 01) 0,
                     occurrenceEnd = Nothing
                   },
                 Occurrence
                   { occurrenceComponent = (),
-                    occurrenceStart = Just $ DateTimeStartDateTime $ DateTimeUTC $ UTCTime (fromGregorian 2020 01 02) 0,
-                    occurrenceEnd = Just $ Left $ RecurrenceEndDateTime $ DateTimeUTC $ UTCTime (fromGregorian 2020 01 02) 3600
+                    occurrenceStart = Just $ DateTimeStartDateTime $ DateTimeUTC $ WholeUTCTime (fromGregorian 2020 01 02) 0,
+                    occurrenceEnd = Just $ Left $ RecurrenceEndDateTime $ DateTimeUTC $ WholeUTCTime (fromGregorian 2020 01 02) 3600
                   }
               ]
        in parseOccurrences (renderOccurrences occurrences) `shouldBe` occurrences
@@ -68,13 +69,13 @@ spec = do
                     Just $
                       DateTimeStartDateTime $
                         DateTimeZoned tzid $
-                          LocalTime (fromGregorian 2020 01 01) (TimeOfDay 01 00 00),
+                          WholeLocalTime (fromGregorian 2020 01 01) (WholeTimeOfDay 01 00 00),
                   occurrenceEnd =
                     Just $
                       Left $
                         RecurrenceEndDateTime $
                           DateTimeZoned tzid $
-                            LocalTime (fromGregorian 2020 01 01) (TimeOfDay 02 00 00)
+                            WholeLocalTime (fromGregorian 2020 01 01) (WholeTimeOfDay 02 00 00)
                 }
       -- Assert that this is really folded, so that the test cannot quietly
       -- stop covering folding if the fold width ever changes.
@@ -97,10 +98,10 @@ spec = do
         forAll (genValid `suchThat` (\rule -> recurrenceRuleFrequency rule `notElem` [FrequencySecondly, FrequencyMinutely, FrequencyHourly])) $ \rule ->
           forAll (choose (0, 40)) $ \offset1 ->
             forAll (choose (0, 40)) $ \offset2 -> do
-              let startDay = localDay start
+              let startDay = wholeLocalTimeDay start
               let nearLimit = addDays (min offset1 offset2) startDay
               let farLimit = addDays (max offset1 offset2) startDay
-              let belowNearLimit occurrence = localDay occurrence <= nearLimit
+              let belowNearLimit occurrence = wholeLocalTimeDay occurrence <= nearLimit
               near <- shouldRecur (recurRecurrenceRuleLocalTimes nearLimit start rule)
               far <- shouldRecur (recurRecurrenceRuleLocalTimes farLimit start rule)
               S.filter belowNearLimit far `shouldBe` S.filter belowNearLimit near
@@ -137,8 +138,8 @@ spec = do
               occurrences <- allOccurrences <$> recurEvents lim (calendarEvents calendar)
               S.fromList . map resolvedStart
                 <$> mapM resolveOccurrence (S.toList occurrences)
-    let utcAt :: Integer -> Int -> Int -> DiffTime -> Maybe Timestamp
-        utcAt y m dd tod = Just $ TimestampUTCTime $ UTCTime (fromGregorian y m dd) tod
+    let utcAt :: Integer -> Int -> Int -> Word32 -> Maybe Timestamp
+        utcAt y m dd tod = Just $ TimestampUTCTime $ WholeUTCTime (fromGregorian y m dd) tod
     -- Europe/Zurich as Google Calendar emits it: +0100 in winter, +0200 in
     -- summer, switching on the last Sunday of March and of October.
     let zurich :: [Text]
@@ -310,12 +311,12 @@ spec = do
           `shouldBe` S.fromList
             [ Occurrence
                 { occurrenceComponent = (),
-                  occurrenceStart = Just $ DateTimeStartDateTime $ DateTimeUTC $ UTCTime (fromGregorian 2020 01 01) 0,
-                  occurrenceEnd = Just $ Left $ RecurrenceEndDateTime $ DateTimeUTC $ UTCTime (fromGregorian 2020 01 01) 3600
+                  occurrenceStart = Just $ DateTimeStartDateTime $ DateTimeUTC $ WholeUTCTime (fromGregorian 2020 01 01) 0,
+                  occurrenceEnd = Just $ Left $ RecurrenceEndDateTime $ DateTimeUTC $ WholeUTCTime (fromGregorian 2020 01 01) 3600
                 },
               Occurrence
                 { occurrenceComponent = (),
-                  occurrenceStart = Just $ DateTimeStartDateTime $ DateTimeUTC $ UTCTime (fromGregorian 2020 01 02) 0,
+                  occurrenceStart = Just $ DateTimeStartDateTime $ DateTimeUTC $ WholeUTCTime (fromGregorian 2020 01 02) 0,
                   occurrenceEnd =
                     Just $
                       Right $
@@ -329,8 +330,8 @@ spec = do
                 },
               Occurrence
                 { occurrenceComponent = (),
-                  occurrenceStart = Just $ DateTimeStartDateTime $ DateTimeUTC $ UTCTime (fromGregorian 2020 01 03) 0,
-                  occurrenceEnd = Just $ Left $ RecurrenceEndDateTime $ DateTimeUTC $ UTCTime (fromGregorian 2020 01 03) 3600
+                  occurrenceStart = Just $ DateTimeStartDateTime $ DateTimeUTC $ WholeUTCTime (fromGregorian 2020 01 03) 0,
+                  occurrenceEnd = Just $ Left $ RecurrenceEndDateTime $ DateTimeUTC $ WholeUTCTime (fromGregorian 2020 01 03) 3600
                 }
             ]
       it "adds a date-valued instance to an event that has a DTEND" $
@@ -512,17 +513,17 @@ spec = do
               runCalendarR lim calendar $
                 S.map occurrenceStart . allOccurrences
                   <$> recurEvents lim (calendarEvents calendar)
-      let floatingAt :: TimeOfDay -> Maybe DateTimeStart
+      let floatingAt :: WholeTimeOfDay -> Maybe DateTimeStart
           floatingAt tod =
             Just $
               DateTimeStartDateTime $
                 DateTimeFloating $
-                  LocalTime (fromGregorian 2020 01 01) tod
+                  WholeLocalTime (fromGregorian 2020 01 01) tod
       it "is ignored when DTSTART is floating" $
         localStartsOf
           (fromGregorian 2020 01 02)
           (calendarWith [] ["DTSTART:20200101T120000", "RRULE:FREQ=MINUTELY;BYSECOND=60;COUNT=3"])
-          `shouldReturn` S.fromList [floatingAt (TimeOfDay 12 00 00)]
+          `shouldReturn` S.fromList [floatingAt (WholeTimeOfDay 12 00 00)]
       it "is ignored when DTSTART is zoned" $
         localStartsOf
           (fromGregorian 2020 01 02)
@@ -531,7 +532,7 @@ spec = do
             [ Just $
                 DateTimeStartDateTime $
                   DateTimeZoned "Test/PlusOne" $
-                    LocalTime (fromGregorian 2020 01 01) (TimeOfDay 12 00 00)
+                    WholeLocalTime (fromGregorian 2020 01 01) (WholeTimeOfDay 12 00 00)
             ]
   describe "recurEvents" $ do
     let calendarWithEvents :: [[Text]] -> Text
@@ -600,18 +601,18 @@ spec = do
           ( S.fromList
               [ Occurrence
                   { occurrenceComponent = Just "Series",
-                    occurrenceStart = Just $ DateTimeStartDateTime $ DateTimeUTC $ UTCTime (fromGregorian 2020 01 01) 0,
-                    occurrenceEnd = Just $ Left $ RecurrenceEndDateTime $ DateTimeUTC $ UTCTime (fromGregorian 2020 01 01) 3600
+                    occurrenceStart = Just $ DateTimeStartDateTime $ DateTimeUTC $ WholeUTCTime (fromGregorian 2020 01 01) 0,
+                    occurrenceEnd = Just $ Left $ RecurrenceEndDateTime $ DateTimeUTC $ WholeUTCTime (fromGregorian 2020 01 01) 3600
                   },
                 Occurrence
                   { occurrenceComponent = Just "Override",
-                    occurrenceStart = Just $ DateTimeStartDateTime $ DateTimeUTC $ UTCTime (fromGregorian 2020 01 02) (12 * 3600),
-                    occurrenceEnd = Just $ Left $ RecurrenceEndDateTime $ DateTimeUTC $ UTCTime (fromGregorian 2020 01 02) (13 * 3600)
+                    occurrenceStart = Just $ DateTimeStartDateTime $ DateTimeUTC $ WholeUTCTime (fromGregorian 2020 01 02) (12 * 3600),
+                    occurrenceEnd = Just $ Left $ RecurrenceEndDateTime $ DateTimeUTC $ WholeUTCTime (fromGregorian 2020 01 02) (13 * 3600)
                   },
                 Occurrence
                   { occurrenceComponent = Just "Series",
-                    occurrenceStart = Just $ DateTimeStartDateTime $ DateTimeUTC $ UTCTime (fromGregorian 2020 01 03) 0,
-                    occurrenceEnd = Just $ Left $ RecurrenceEndDateTime $ DateTimeUTC $ UTCTime (fromGregorian 2020 01 03) 3600
+                    occurrenceStart = Just $ DateTimeStartDateTime $ DateTimeUTC $ WholeUTCTime (fromGregorian 2020 01 03) 0,
+                    occurrenceEnd = Just $ Left $ RecurrenceEndDateTime $ DateTimeUTC $ WholeUTCTime (fromGregorian 2020 01 03) 3600
                   }
               ]
           )
@@ -659,13 +660,13 @@ spec = do
           ( S.fromList
               [ Occurrence
                   { occurrenceComponent = Just "Series",
-                    occurrenceStart = Just $ DateTimeStartDateTime $ DateTimeUTC $ UTCTime (fromGregorian 2020 01 01) 0,
-                    occurrenceEnd = Just $ Left $ RecurrenceEndDateTime $ DateTimeUTC $ UTCTime (fromGregorian 2020 01 01) 3600
+                    occurrenceStart = Just $ DateTimeStartDateTime $ DateTimeUTC $ WholeUTCTime (fromGregorian 2020 01 01) 0,
+                    occurrenceEnd = Just $ Left $ RecurrenceEndDateTime $ DateTimeUTC $ WholeUTCTime (fromGregorian 2020 01 01) 3600
                   },
                 Occurrence
                   { occurrenceComponent = Just "Later revision",
-                    occurrenceStart = Just $ DateTimeStartDateTime $ DateTimeUTC $ UTCTime (fromGregorian 2020 01 02) (12 * 3600),
-                    occurrenceEnd = Just $ Left $ RecurrenceEndDateTime $ DateTimeUTC $ UTCTime (fromGregorian 2020 01 02) (13 * 3600)
+                    occurrenceStart = Just $ DateTimeStartDateTime $ DateTimeUTC $ WholeUTCTime (fromGregorian 2020 01 02) (12 * 3600),
+                    occurrenceEnd = Just $ Left $ RecurrenceEndDateTime $ DateTimeUTC $ WholeUTCTime (fromGregorian 2020 01 02) (13 * 3600)
                   }
               ]
           )
@@ -711,23 +712,23 @@ spec = do
           ( S.fromList
               [ Occurrence
                   { occurrenceComponent = Just "Series",
-                    occurrenceStart = Just $ DateTimeStartDateTime $ DateTimeUTC $ UTCTime (fromGregorian 2020 01 01) (9 * 3600),
-                    occurrenceEnd = Just $ Left $ RecurrenceEndDateTime $ DateTimeUTC $ UTCTime (fromGregorian 2020 01 01) (10 * 3600)
+                    occurrenceStart = Just $ DateTimeStartDateTime $ DateTimeUTC $ WholeUTCTime (fromGregorian 2020 01 01) (9 * 3600),
+                    occurrenceEnd = Just $ Left $ RecurrenceEndDateTime $ DateTimeUTC $ WholeUTCTime (fromGregorian 2020 01 01) (10 * 3600)
                   },
                 Occurrence
                   { occurrenceComponent = Just "Series",
-                    occurrenceStart = Just $ DateTimeStartDateTime $ DateTimeUTC $ UTCTime (fromGregorian 2020 01 02) (9 * 3600),
-                    occurrenceEnd = Just $ Left $ RecurrenceEndDateTime $ DateTimeUTC $ UTCTime (fromGregorian 2020 01 02) (10 * 3600)
+                    occurrenceStart = Just $ DateTimeStartDateTime $ DateTimeUTC $ WholeUTCTime (fromGregorian 2020 01 02) (9 * 3600),
+                    occurrenceEnd = Just $ Left $ RecurrenceEndDateTime $ DateTimeUTC $ WholeUTCTime (fromGregorian 2020 01 02) (10 * 3600)
                   },
                 Occurrence
                   { occurrenceComponent = Just "Moved",
-                    occurrenceStart = Just $ DateTimeStartDateTime $ DateTimeUTC $ UTCTime (fromGregorian 2020 01 03) (11 * 3600),
-                    occurrenceEnd = Just $ Left $ RecurrenceEndDateTime $ DateTimeUTC $ UTCTime (fromGregorian 2020 01 03) (12 * 3600)
+                    occurrenceStart = Just $ DateTimeStartDateTime $ DateTimeUTC $ WholeUTCTime (fromGregorian 2020 01 03) (11 * 3600),
+                    occurrenceEnd = Just $ Left $ RecurrenceEndDateTime $ DateTimeUTC $ WholeUTCTime (fromGregorian 2020 01 03) (12 * 3600)
                   },
                 Occurrence
                   { occurrenceComponent = Just "Moved",
-                    occurrenceStart = Just $ DateTimeStartDateTime $ DateTimeUTC $ UTCTime (fromGregorian 2020 01 04) (11 * 3600),
-                    occurrenceEnd = Just $ Left $ RecurrenceEndDateTime $ DateTimeUTC $ UTCTime (fromGregorian 2020 01 04) (12 * 3600)
+                    occurrenceStart = Just $ DateTimeStartDateTime $ DateTimeUTC $ WholeUTCTime (fromGregorian 2020 01 04) (11 * 3600),
+                    occurrenceEnd = Just $ Left $ RecurrenceEndDateTime $ DateTimeUTC $ WholeUTCTime (fromGregorian 2020 01 04) (12 * 3600)
                   }
               ]
           )
@@ -765,18 +766,18 @@ spec = do
           ( S.fromList
               [ Occurrence
                   { occurrenceComponent = Just "Series",
-                    occurrenceStart = Just $ DateTimeStartDateTime $ DateTimeUTC $ UTCTime (fromGregorian 2020 01 01) (9 * 3600),
-                    occurrenceEnd = Just $ Left $ RecurrenceEndDateTime $ DateTimeUTC $ UTCTime (fromGregorian 2020 01 01) (10 * 3600)
+                    occurrenceStart = Just $ DateTimeStartDateTime $ DateTimeUTC $ WholeUTCTime (fromGregorian 2020 01 01) (9 * 3600),
+                    occurrenceEnd = Just $ Left $ RecurrenceEndDateTime $ DateTimeUTC $ WholeUTCTime (fromGregorian 2020 01 01) (10 * 3600)
                   },
                 Occurrence
                   { occurrenceComponent = Just "Longer",
-                    occurrenceStart = Just $ DateTimeStartDateTime $ DateTimeUTC $ UTCTime (fromGregorian 2020 01 02) (9 * 3600),
-                    occurrenceEnd = Just $ Left $ RecurrenceEndDateTime $ DateTimeUTC $ UTCTime (fromGregorian 2020 01 02) (11 * 3600 + 30 * 60)
+                    occurrenceStart = Just $ DateTimeStartDateTime $ DateTimeUTC $ WholeUTCTime (fromGregorian 2020 01 02) (9 * 3600),
+                    occurrenceEnd = Just $ Left $ RecurrenceEndDateTime $ DateTimeUTC $ WholeUTCTime (fromGregorian 2020 01 02) (11 * 3600 + 30 * 60)
                   },
                 Occurrence
                   { occurrenceComponent = Just "Longer",
-                    occurrenceStart = Just $ DateTimeStartDateTime $ DateTimeUTC $ UTCTime (fromGregorian 2020 01 03) (9 * 3600),
-                    occurrenceEnd = Just $ Left $ RecurrenceEndDateTime $ DateTimeUTC $ UTCTime (fromGregorian 2020 01 03) (11 * 3600 + 30 * 60)
+                    occurrenceStart = Just $ DateTimeStartDateTime $ DateTimeUTC $ WholeUTCTime (fromGregorian 2020 01 03) (9 * 3600),
+                    occurrenceEnd = Just $ Left $ RecurrenceEndDateTime $ DateTimeUTC $ WholeUTCTime (fromGregorian 2020 01 03) (11 * 3600 + 30 * 60)
                   }
               ]
           )
@@ -836,18 +837,18 @@ spec = do
           ( S.fromList
               [ Occurrence
                   { occurrenceComponent = Just "Moved",
-                    occurrenceStart = Just $ DateTimeStartDateTime $ DateTimeZoned "Europe/Zurich" $ LocalTime (fromGregorian 2022 10 29) (TimeOfDay 11 00 00),
-                    occurrenceEnd = Just $ Left $ RecurrenceEndDateTime $ DateTimeZoned "Europe/Zurich" $ LocalTime (fromGregorian 2022 10 29) (TimeOfDay 12 00 00)
+                    occurrenceStart = Just $ DateTimeStartDateTime $ DateTimeZoned "Europe/Zurich" $ WholeLocalTime (fromGregorian 2022 10 29) (WholeTimeOfDay 11 00 00),
+                    occurrenceEnd = Just $ Left $ RecurrenceEndDateTime $ DateTimeZoned "Europe/Zurich" $ WholeLocalTime (fromGregorian 2022 10 29) (WholeTimeOfDay 12 00 00)
                   },
                 Occurrence
                   { occurrenceComponent = Just "Moved",
-                    occurrenceStart = Just $ DateTimeStartDateTime $ DateTimeZoned "Europe/Zurich" $ LocalTime (fromGregorian 2022 10 30) (TimeOfDay 11 00 00),
-                    occurrenceEnd = Just $ Left $ RecurrenceEndDateTime $ DateTimeZoned "Europe/Zurich" $ LocalTime (fromGregorian 2022 10 30) (TimeOfDay 12 00 00)
+                    occurrenceStart = Just $ DateTimeStartDateTime $ DateTimeZoned "Europe/Zurich" $ WholeLocalTime (fromGregorian 2022 10 30) (WholeTimeOfDay 11 00 00),
+                    occurrenceEnd = Just $ Left $ RecurrenceEndDateTime $ DateTimeZoned "Europe/Zurich" $ WholeLocalTime (fromGregorian 2022 10 30) (WholeTimeOfDay 12 00 00)
                   },
                 Occurrence
                   { occurrenceComponent = Just "Moved",
-                    occurrenceStart = Just $ DateTimeStartDateTime $ DateTimeZoned "Europe/Zurich" $ LocalTime (fromGregorian 2022 10 31) (TimeOfDay 11 00 00),
-                    occurrenceEnd = Just $ Left $ RecurrenceEndDateTime $ DateTimeZoned "Europe/Zurich" $ LocalTime (fromGregorian 2022 10 31) (TimeOfDay 12 00 00)
+                    occurrenceStart = Just $ DateTimeStartDateTime $ DateTimeZoned "Europe/Zurich" $ WholeLocalTime (fromGregorian 2022 10 31) (WholeTimeOfDay 11 00 00),
+                    occurrenceEnd = Just $ Left $ RecurrenceEndDateTime $ DateTimeZoned "Europe/Zurich" $ WholeLocalTime (fromGregorian 2022 10 31) (WholeTimeOfDay 12 00 00)
                   }
               ]
           )
@@ -932,18 +933,18 @@ spec = do
           ( S.fromList
               [ Occurrence
                   { occurrenceComponent = Just "Series",
-                    occurrenceStart = Just $ DateTimeStartDateTime $ DateTimeUTC $ UTCTime (fromGregorian 2020 01 01) (9 * 3600),
-                    occurrenceEnd = Just $ Left $ RecurrenceEndDateTime $ DateTimeUTC $ UTCTime (fromGregorian 2020 01 01) (10 * 3600)
+                    occurrenceStart = Just $ DateTimeStartDateTime $ DateTimeUTC $ WholeUTCTime (fromGregorian 2020 01 01) (9 * 3600),
+                    occurrenceEnd = Just $ Left $ RecurrenceEndDateTime $ DateTimeUTC $ WholeUTCTime (fromGregorian 2020 01 01) (10 * 3600)
                   },
                 Occurrence
                   { occurrenceComponent = Just "Moved",
-                    occurrenceStart = Just $ DateTimeStartDateTime $ DateTimeUTC $ UTCTime (fromGregorian 2020 01 02) (11 * 3600),
-                    occurrenceEnd = Just $ Left $ RecurrenceEndDateTime $ DateTimeUTC $ UTCTime (fromGregorian 2020 01 02) (12 * 3600)
+                    occurrenceStart = Just $ DateTimeStartDateTime $ DateTimeUTC $ WholeUTCTime (fromGregorian 2020 01 02) (11 * 3600),
+                    occurrenceEnd = Just $ Left $ RecurrenceEndDateTime $ DateTimeUTC $ WholeUTCTime (fromGregorian 2020 01 02) (12 * 3600)
                   },
                 Occurrence
                   { occurrenceComponent = Just "Its own",
-                    occurrenceStart = Just $ DateTimeStartDateTime $ DateTimeUTC $ UTCTime (fromGregorian 2020 01 03) (15 * 3600),
-                    occurrenceEnd = Just $ Left $ RecurrenceEndDateTime $ DateTimeUTC $ UTCTime (fromGregorian 2020 01 03) (16 * 3600)
+                    occurrenceStart = Just $ DateTimeStartDateTime $ DateTimeUTC $ WholeUTCTime (fromGregorian 2020 01 03) (15 * 3600),
+                    occurrenceEnd = Just $ Left $ RecurrenceEndDateTime $ DateTimeUTC $ WholeUTCTime (fromGregorian 2020 01 03) (16 * 3600)
                   }
               ]
           )
@@ -966,7 +967,7 @@ spec = do
         )
         `shouldReturn` [ RecurrenceFixableErrorIdentifierUnmatched
                            (UID "test")
-                           (DateTimeStartDateTime (DateTimeUTC (UTCTime (fromGregorian 2020 02 05) 0)))
+                           (DateTimeStartDateTime (DateTimeUTC (WholeUTCTime (fromGregorian 2020 02 05) 0)))
                        ]
     it "reports two overrides that name the same instance at the same SEQUENCE" $
       fixableErrorsOf
@@ -979,7 +980,7 @@ spec = do
         )
         `shouldReturn` [ RecurrenceFixableErrorIdentifierDuplicate
                            (UID "test")
-                           (DateTimeStartDateTime (DateTimeUTC (UTCTime (fromGregorian 2020 01 02) 0)))
+                           (DateTimeStartDateTime (DateTimeUTC (WholeUTCTime (fromGregorian 2020 01 02) 0)))
                        ]
     it "reports two components of one UID that both leave out the RECURRENCE-ID" $
       fixableErrorsOf
@@ -1023,7 +1024,7 @@ spec = do
             traverse
               (fmap (S.fromList . map resolvedStart) . mapM resolveOccurrence . S.toList)
               (calendarRecurrenceEvents recurrence)
-      starts `shouldBe` M.singleton (UID "quoted") (S.singleton (Just (TimestampUTCTime (UTCTime (fromGregorian 2020 01 01) 0))))
+      starts `shouldBe` M.singleton (UID "quoted") (S.singleton (Just (TimestampUTCTime (WholeUTCTime (fromGregorian 2020 01 01) 0))))
   describe "recurCalendar" $
     it "recurs the events, to-dos and journals of one UID as three recurrence sets" $ do
       -- [section 3.8.4.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4.4)
@@ -1092,7 +1093,7 @@ spec = do
             journals <- traverse resolveStarts (calendarRecurrenceJournals recurrence)
             pure (events, todos, journals)
       let midnightUTC :: Integer -> Int -> Int -> Maybe Timestamp
-          midnightUTC y m d = Just $ TimestampUTCTime $ UTCTime (fromGregorian y m d) 0
+          midnightUTC y m d = Just $ TimestampUTCTime $ WholeUTCTime (fromGregorian y m d) 0
       starts
         `shouldBe` ( M.singleton (UID "shared") (S.fromList [midnightUTC 2020 01 01, midnightUTC 2020 01 02]),
                      M.singleton (UID "shared") (S.fromList [midnightUTC 2020 02 01, midnightUTC 2020 02 02]),
@@ -1159,8 +1160,9 @@ spec = do
         -- 'runConform' fixes nothing, so it halts on the first fixable error.
         -- The warning type here is 'Void', so this and 'runConformStrict'
         -- cannot disagree.
+        errorFile <- replaceExtension ".error" eventFile
         case runConform $ runRWithoutZones $ expandRecurring limit recurring of
-          Left _ -> pure ()
+          Left err -> pure $ pureGoldenStringFile (fromRelFile errorFile) (ppShow err)
           Right (occurrences, _) ->
             expectationFailure $
               unlines

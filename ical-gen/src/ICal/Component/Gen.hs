@@ -35,7 +35,7 @@ import ICal
 import ICal.ContentLine.Gen ()
 import ICal.Property.Gen ()
 import ICal.PropertyType.Duration.Gen ()
-import ICal.PropertyType.Gen
+import ICal.PropertyType.Gen ()
 import ICal.PropertyType.RecurrenceRule.Gen ()
 import ICal.Shrink.Gen
 import Path (Dir, Path, Rel, fromRelFile, (</>))
@@ -146,20 +146,20 @@ fixUntilCount dateTimeStart rrule =
               UntilDateTimeUTC _ -> updateUntil . UntilDate <$> genValid
             DateTimeStartDateTime dt -> case (dt, u) of
               (DateTimeFloating _, UntilDate _) ->
-                updateUntil . UntilDateTimeFloating <$> genImpreciseLocalTime
+                updateUntil . UntilDateTimeFloating <$> genValid
               (DateTimeFloating _, UntilDateTimeUTC _) ->
-                updateUntil . UntilDateTimeFloating <$> genImpreciseLocalTime
+                updateUntil . UntilDateTimeFloating <$> genValid
               (DateTimeUTC _, UntilDate _) -> do
-                ut <- genImpreciseUTCTime
+                ut <- genValid
                 pure $ updateUntil $ UntilDateTimeUTC ut
               (DateTimeZoned _ _, UntilDate _) -> do
-                ut <- genImpreciseUTCTime
+                ut <- genValid
                 pure $ updateUntil $ UntilDateTimeUTC ut
               (DateTimeUTC _, UntilDateTimeFloating _) -> do
-                ut <- genImpreciseUTCTime
+                ut <- genValid
                 pure $ updateUntil $ UntilDateTimeUTC ut
               (DateTimeZoned _ _, UntilDateTimeFloating _) -> do
-                ut <- genImpreciseUTCTime
+                ut <- genValid
                 pure $ updateUntil $ UntilDateTimeUTC ut
               _ -> pure rrule
     _ -> pure rrule
@@ -168,7 +168,7 @@ fixObservanceUntilCount :: RecurrenceRule -> Gen RecurrenceRule
 fixObservanceUntilCount rrule =
   let withUTCUntil :: Gen RecurrenceRule
       withUTCUntil = do
-        ut <- genImpreciseUTCTime
+        ut <- genValid
         pure $ rrule {recurrenceRuleUntilCount = Just $ Left $ UntilDateTimeUTC ut}
    in case recurrenceRuleUntilCount rrule of
         Just (Left (UntilDateTimeUTC _)) -> pure rrule
@@ -359,13 +359,13 @@ instance GenValid Alarm where
 instance GenValid Observance where
   shrinkValid = shrinkValidFieldByField
   genValid = do
-    observanceDateTimeStart <- genImpreciseLocalTime
+    observanceDateTimeStart <- genValid
     observanceTimeZoneOffsetTo <- genValid
     observanceTimeZoneOffsetFrom <- genValid
     observanceRecurrenceRules <- genSetOf $ genValid >>= fixObservanceUntilCount
 
     observanceComment <- genValid
-    observanceRecurrenceDateTimes <- genSetOf (RecurrenceDateTimes . DateTimesFloating . NES.fromList <$> genNonEmptyOf genImpreciseLocalTime)
+    observanceRecurrenceDateTimes <- genSetOf (RecurrenceDateTimes . DateTimesFloating . NES.fromList <$> genNonEmptyOf genValid)
     observanceTimeZoneName <- genValid
     observanceOtherProperties <- genOtherProperties
 

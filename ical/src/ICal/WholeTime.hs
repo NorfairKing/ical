@@ -1,0 +1,208 @@
+{-# LANGUAGE DeriveGeneric #-}
+{-# LANGUAGE RecordWildCards #-}
+
+-- | Times that hold a whole number of seconds
+--
+-- iCalendar cannot represent a fraction of a second, but the types in
+-- "Data.Time" can hold one, so a value of those types may be impossible to
+-- render without losing part of it.
+-- They can also hold a year that four digits cannot write.
+-- A valid value of the types in this module can always be rendered.
+module ICal.WholeTime
+  ( -- * Day
+    validateDay,
+
+    -- * Time of day
+    WholeTimeOfDay (..),
+    wholeMidnight,
+    toTimeOfDay,
+    floorTimeOfDay,
+
+    -- * Local time
+    WholeLocalTime (..),
+    toLocalTime,
+    floorLocalTime,
+    addSecondsToLocalTime,
+    diffLocalTimeSeconds,
+
+    -- * UTC time
+    WholeUTCTime (..),
+    toUTCTime,
+    floorUTCTime,
+    addSecondsToUTCTime,
+    diffUTCTimeSeconds,
+
+    -- * Between local time and UTC time
+    wholeUTCToLocalTime,
+    wholeLocalTimeToUTC,
+  )
+where
+
+import Control.DeepSeq
+import qualified Data.Time as Time
+import Data.Validity
+import Data.Validity.Time ()
+import Data.Word
+import GHC.Generics (Generic)
+
+-- | A day that a @date-value@ can write.
+--
+-- [section 3.3.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.4)
+--
+-- @
+--     date-fullyear      = 4DIGIT
+-- @
+validateDay :: Time.Day -> Validation
+validateDay day =
+  let (year, _, _) = Time.toGregorian day
+   in declare "The year has four digits" $ 0 <= year && year <= 9999
+
+-- | A time of day, without a fraction of a second.
+--
+-- The second can be 60, for a leap second, like in 'Time.TimeOfDay'.
+data WholeTimeOfDay = WholeTimeOfDay
+  { wholeTimeOfDayHour :: !Word8,
+    wholeTimeOfDayMinute :: !Word8,
+    wholeTimeOfDaySecond :: !Word8
+  }
+  deriving (Show, Eq, Ord, Generic)
+
+instance Validity WholeTimeOfDay where
+  validate = validateWholeTimeOfDay
+
+{-# ANN validateWholeTimeOfDay ("DisableMutations" :: String) #-}
+validateWholeTimeOfDay :: WholeTimeOfDay -> Validation
+validateWholeTimeOfDay timeOfDay@WholeTimeOfDay {..} =
+  mconcat
+    [ genericValidate timeOfDay,
+      declare "The hour is at most 23" $ wholeTimeOfDayHour <= 23,
+      declare "The minute is at most 59" $ wholeTimeOfDayMinute <= 59,
+      declare "The second is at most 60" $ wholeTimeOfDaySecond <= 60
+    ]
+
+instance NFData WholeTimeOfDay
+
+wholeMidnight :: WholeTimeOfDay
+wholeMidnight =
+  WholeTimeOfDay
+    { wholeTimeOfDayHour = 0,
+      wholeTimeOfDayMinute = 0,
+      wholeTimeOfDaySecond = 0
+    }
+
+toTimeOfDay :: WholeTimeOfDay -> Time.TimeOfDay
+toTimeOfDay WholeTimeOfDay {..} =
+  Time.TimeOfDay
+    { Time.todHour = fromIntegral wholeTimeOfDayHour,
+      Time.todMin = fromIntegral wholeTimeOfDayMinute,
+      Time.todSec = fromIntegral wholeTimeOfDaySecond
+    }
+
+-- | Drop the fraction of the second.
+floorTimeOfDay :: Time.TimeOfDay -> WholeTimeOfDay
+floorTimeOfDay Time.TimeOfDay {..} =
+  WholeTimeOfDay
+    { wholeTimeOfDayHour = fromIntegral todHour,
+      wholeTimeOfDayMinute = fromIntegral todMin,
+      wholeTimeOfDaySecond = floor todSec
+    }
+
+-- | A local date and time, without a fraction of a second.
+data WholeLocalTime = WholeLocalTime
+  { wholeLocalTimeDay :: !Time.Day,
+    wholeLocalTimeTimeOfDay :: !WholeTimeOfDay
+  }
+  deriving (Show, Eq, Ord, Generic)
+
+instance Validity WholeLocalTime where
+  validate = validateWholeLocalTime
+
+{-# ANN validateWholeLocalTime ("DisableMutations" :: String) #-}
+validateWholeLocalTime :: WholeLocalTime -> Validation
+validateWholeLocalTime localTime@WholeLocalTime {..} =
+  mconcat
+    [ genericValidate localTime,
+      validateDay wholeLocalTimeDay
+    ]
+
+instance NFData WholeLocalTime
+
+toLocalTime :: WholeLocalTime -> Time.LocalTime
+toLocalTime WholeLocalTime {..} =
+  Time.LocalTime
+    { Time.localDay = wholeLocalTimeDay,
+      Time.localTimeOfDay = toTimeOfDay wholeLocalTimeTimeOfDay
+    }
+
+-- | Drop the fraction of the second.
+floorLocalTime :: Time.LocalTime -> WholeLocalTime
+floorLocalTime Time.LocalTime {..} =
+  WholeLocalTime
+    { wholeLocalTimeDay = localDay,
+      wholeLocalTimeTimeOfDay = floorTimeOfDay localTimeOfDay
+    }
+
+-- | This can leave the years that four digits can write.
+addSecondsToLocalTime :: Integer -> WholeLocalTime -> WholeLocalTime
+addSecondsToLocalTime seconds =
+  floorLocalTime . Time.addLocalTime (fromInteger seconds) . toLocalTime
+
+-- | The number of seconds from the second time to the first.
+diffLocalTimeSeconds :: WholeLocalTime -> WholeLocalTime -> Integer
+diffLocalTimeSeconds end start =
+  floor $ Time.diffLocalTime (toLocalTime end) (toLocalTime start)
+
+-- | An instant, without a fraction of a second.
+data WholeUTCTime = WholeUTCTime
+  { wholeUTCTimeDay :: !Time.Day,
+    -- | The number of seconds since midnight
+    --
+    -- This can be 86400, for a leap second, like in 'Time.UTCTime'.
+    wholeUTCTimeSecondOfDay :: !Word32
+  }
+  deriving (Show, Eq, Ord, Generic)
+
+instance Validity WholeUTCTime where
+  validate = validateWholeUTCTime
+
+{-# ANN validateWholeUTCTime ("DisableMutations" :: String) #-}
+validateWholeUTCTime :: WholeUTCTime -> Validation
+validateWholeUTCTime utcTime@WholeUTCTime {..} =
+  mconcat
+    [ genericValidate utcTime,
+      validateDay wholeUTCTimeDay,
+      declare "The second of the day is at most 86400" $ wholeUTCTimeSecondOfDay <= 86400
+    ]
+
+instance NFData WholeUTCTime
+
+toUTCTime :: WholeUTCTime -> Time.UTCTime
+toUTCTime WholeUTCTime {..} =
+  Time.UTCTime
+    { Time.utctDay = wholeUTCTimeDay,
+      Time.utctDayTime = fromIntegral wholeUTCTimeSecondOfDay
+    }
+
+-- | Drop the fraction of the second.
+floorUTCTime :: Time.UTCTime -> WholeUTCTime
+floorUTCTime Time.UTCTime {..} =
+  WholeUTCTime
+    { wholeUTCTimeDay = utctDay,
+      wholeUTCTimeSecondOfDay = floor utctDayTime
+    }
+
+-- | This can leave the years that four digits can write.
+addSecondsToUTCTime :: Integer -> WholeUTCTime -> WholeUTCTime
+addSecondsToUTCTime seconds =
+  floorUTCTime . Time.addUTCTime (fromInteger seconds) . toUTCTime
+
+-- | The number of seconds from the second time to the first.
+diffUTCTimeSeconds :: WholeUTCTime -> WholeUTCTime -> Integer
+diffUTCTimeSeconds end start =
+  floor $ Time.diffUTCTime (toUTCTime end) (toUTCTime start)
+
+wholeUTCToLocalTime :: Time.TimeZone -> WholeUTCTime -> WholeLocalTime
+wholeUTCToLocalTime timeZone = floorLocalTime . Time.utcToLocalTime timeZone . toUTCTime
+
+wholeLocalTimeToUTC :: Time.TimeZone -> WholeLocalTime -> WholeUTCTime
+wholeLocalTimeToUTC timeZone = floorUTCTime . Time.localTimeToUTC timeZone . toLocalTime

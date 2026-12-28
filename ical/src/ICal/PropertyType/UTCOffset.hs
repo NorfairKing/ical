@@ -10,7 +10,8 @@ module ICal.PropertyType.UTCOffset
 
     -- * Computation
     utcOffsetTimeZone,
-    utcOffsetNominalDiffTime,
+    utcOffsetLocalTimeToUTC,
+    utcOffsetUTCToLocalTime,
 
     -- * Helpers
     utcOffsetAbsBound,
@@ -34,6 +35,7 @@ import GHC.Generics (Generic)
 import ICal.ContentLine
 import ICal.Parameter
 import ICal.PropertyType.Class
+import ICal.WholeTime
 import Text.Read
 
 -- | UTC Offset
@@ -157,9 +159,16 @@ renderUTCOffset =
 utcOffsetTimeZone :: UTCOffset -> Time.TimeZone
 utcOffsetTimeZone (UTCOffset w) = Time.minutesToTimeZone $ fromIntegral w `quot` 60
 
--- | The offset from UTC, with its seconds.
-utcOffsetNominalDiffTime :: UTCOffset -> Time.NominalDiffTime
-utcOffsetNominalDiffTime =
-  let integerToNominalDiffTime :: Integer -> Time.NominalDiffTime
-      integerToNominalDiffTime = fromInteger
-   in integerToNominalDiffTime . toInteger . unUTCOffset
+-- | The instant of a local time at an offset from UTC
+--
+-- This keeps the seconds of the offset, which a 'Time.TimeZone' cannot hold.
+utcOffsetLocalTimeToUTC :: UTCOffset -> WholeLocalTime -> WholeUTCTime
+utcOffsetLocalTimeToUTC (UTCOffset offset) =
+  addSecondsToUTCTime (negate (toInteger offset)) . wholeLocalTimeToUTC Time.utc
+
+-- | The local time of an instant at an offset from UTC
+--
+-- This keeps the seconds of the offset, which a 'Time.TimeZone' cannot hold.
+utcOffsetUTCToLocalTime :: UTCOffset -> WholeUTCTime -> WholeLocalTime
+utcOffsetUTCToLocalTime (UTCOffset offset) =
+  wholeUTCToLocalTime Time.utc . addSecondsToUTCTime (toInteger offset)

@@ -1,0 +1,7 @@
+BEGIN:VEVENT
+DTSTAMP:20200101T000000Z
+UID:yearly-bymonth-bymonthday-negative-byday
+SUMMARY:The last day of February if that is a Sunday or a Monday
+DTSTART:20210228T100000Z
+RRULE:FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=-1;BYDAY=SU,MO
+END:VEVENT

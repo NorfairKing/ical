@@ -129,13 +129,13 @@ instance Everywhere Double where
 instance Everywhere Time.Day where
   everywhereBelow _ = id
 
-instance Everywhere Time.TimeOfDay where
+instance Everywhere WholeTimeOfDay where
   everywhereBelow _ = id
 
-instance Everywhere Time.LocalTime where
+instance Everywhere WholeLocalTime where
   everywhereBelow _ = id
 
-instance Everywhere Time.UTCTime where
+instance Everywhere WholeUTCTime where
   everywhereBelow _ = id
 
 instance Everywhere Time.DayOfWeek where

@@ -120,6 +120,7 @@ module ICal
     -- * Reexports
     module ICal,
     module ICal.PropertyType,
+    module ICal.WholeTime,
     module ICal.Property,
     module ICal.Property.Other,
     module ICal.Component,
@@ -146,6 +147,7 @@ import ICal.Property
 import ICal.Property.Other
 import ICal.PropertyType
 import ICal.UnfoldedLine
+import ICal.WholeTime
 
 -- | MIME Content type
 --

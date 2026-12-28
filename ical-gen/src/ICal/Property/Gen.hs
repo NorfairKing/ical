@@ -68,12 +68,12 @@ instance GenValid UID
 instance GenValid TimeZoneIdentifier
 
 instance GenValid DateTimeStamp where
-  genValid = DateTimeStamp <$> genImpreciseUTCTime
-  shrinkValid = fmap DateTimeStamp . shrinkImpreciseUTCTime . unDateTimeStamp
+  genValid = genValidStructurallyWithoutExtraChecking
+  shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
 
 instance GenValid DateTimeCompleted where
-  genValid = DateTimeCompleted <$> genImpreciseUTCTime
-  shrinkValid = fmap DateTimeCompleted . shrinkImpreciseUTCTime . unDateTimeCompleted
+  genValid = genValidStructurallyWithoutExtraChecking
+  shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
 
 instance GenValid DateTimeDue where
   genValid = genValidStructurallyWithoutExtraChecking
@@ -90,8 +90,8 @@ instance GenValid Organizer where
   shrinkValid = shrinkValidFieldByField
 
 instance GenValid Created where
-  genValid = Created <$> genImpreciseUTCTime
-  shrinkValid = fmap Created . shrinkImpreciseUTCTime . unCreated
+  genValid = genValidStructurallyWithoutExtraChecking
+  shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
 
 instance GenValid Summary where
   shrinkValid = shrinkValidFieldByField
@@ -131,8 +131,8 @@ instance GenValid GeographicPosition where
       <*> shrinkRange2 (-360, 0) (0, 360) lon
 
 instance GenValid LastModified where
-  genValid = LastModified <$> genImpreciseUTCTime
-  shrinkValid = fmap LastModified . shrinkImpreciseUTCTime . unLastModified
+  genValid = genValidStructurallyWithoutExtraChecking
+  shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
 
 instance GenValid Location where
   shrinkValid = shrinkValidFieldByField

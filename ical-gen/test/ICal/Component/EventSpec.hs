@@ -8,7 +8,7 @@ import Conformance
 import Conformance.TestUtils
 import qualified Data.Map.Strict as M
 import qualified Data.Text as T
-import Data.Time (LocalTime (..), TimeOfDay (..), fromGregorian)
+import Data.Time (fromGregorian)
 import ICal
 import ICal.Component.Gen
 import Path
@@ -80,7 +80,7 @@ spec = do
                 "END:VEVENT\r\n"
               ]
       let start = DateTimeStartDate (Date (fromGregorian 9999 12 30))
-      let end = Right (DateTimeFloating (LocalTime (fromGregorian 9999 12 31) (TimeOfDay 12 0 0)))
+      let end = Right (DateTimeFloating (WholeLocalTime (fromGregorian 9999 12 31) (WholeTimeOfDay 12 0 0)))
       case runConformLenient (parseComponentFromText @Event rendered) of
         Left err -> err `shouldBe` ICalParseErrorCalendar (CalendarParseErrorEndValueTypeUnfixable (ContentLineName "DTEND") start end)
         Right event -> expectationFailure $ show event

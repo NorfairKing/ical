@@ -35,6 +35,9 @@ extra-source-files:
     test_resources/calendar/fixable/two-series.occ
     test_resources/calendar/journals/override.ics
     test_resources/calendar/journals/override.occ
+    test_resources/calendar/this-and-future-other-timezone.ics
+    test_resources/calendar/this-and-future-other-timezone.occ
+    test_resources/calendar/this-and-future-other-timezone.res
     test_resources/calendar/todos/override.ics
     test_resources/calendar/todos/override.occ
     test_resources/calendar/zoned-border.ics
@@ -77,16 +80,22 @@ extra-source-files:
     test_resources/event/exdate-unknown-timezone.occ
     test_resources/event/exdate.ics
     test_resources/event/exdate.occ
+    test_resources/event/fixable/daily-byday-numeric.error
     test_resources/event/fixable/daily-byday-numeric.ics
     test_resources/event/fixable/daily-byday-numeric.occ
+    test_resources/event/fixable/hourly-byday-numeric.error
     test_resources/event/fixable/hourly-byday-numeric.ics
     test_resources/event/fixable/hourly-byday-numeric.occ
+    test_resources/event/fixable/minutely-byday-numeric.error
     test_resources/event/fixable/minutely-byday-numeric.ics
     test_resources/event/fixable/minutely-byday-numeric.occ
+    test_resources/event/fixable/multiple-rrules.error
     test_resources/event/fixable/multiple-rrules.ics
     test_resources/event/fixable/multiple-rrules.occ
+    test_resources/event/fixable/secondly-byday-numeric.error
     test_resources/event/fixable/secondly-byday-numeric.ics
     test_resources/event/fixable/secondly-byday-numeric.occ
+    test_resources/event/fixable/weekly-byday-numeric.error
     test_resources/event/fixable/weekly-byday-numeric.ics
     test_resources/event/fixable/weekly-byday-numeric.occ
     test_resources/event/hourly-byday.ics
@@ -197,6 +206,8 @@ extra-source-files:
     test_resources/event/yearly-byday-numeric.occ
     test_resources/event/yearly-bymonth-bymonthday-byday.ics
     test_resources/event/yearly-bymonth-bymonthday-byday.occ
+    test_resources/event/yearly-bymonth-bymonthday-negative-byday.ics
+    test_resources/event/yearly-bymonth-bymonthday-negative-byday.occ
     test_resources/event/yearly-bymonth-bymonthday-negative.ics
     test_resources/event/yearly-bymonth-bymonthday-negative.occ
     test_resources/event/yearly-bymonth-byyearday.ics

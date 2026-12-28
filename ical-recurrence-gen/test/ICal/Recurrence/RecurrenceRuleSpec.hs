@@ -6,7 +6,7 @@ module ICal.Recurrence.RecurrenceRuleSpec (spec) where
 
 import Conformance.TestUtils
 import qualified Data.Set as S
-import Data.Time (DayOfWeek (..), LocalTime (..), TimeOfDay (..), fromGregorian, localTimeToUTC, utc)
+import Data.Time (DayOfWeek (..), fromGregorian, utc)
 import ICal
 import ICal.Recurrence
 import Test.Syd
@@ -49,12 +49,12 @@ spec = do
       --
       -- ==> (1997 9:00 AM EDT) September 2-11
       -- @
-      let dtstart = LocalTime (fromGregorian 1997 09 02) (TimeOfDay 09 00 00)
+      let dtstart = WholeLocalTime (fromGregorian 1997 09 02) (WholeTimeOfDay 09 00 00)
       let rule = (makeRecurrenceRule FrequencyDaily) {recurrenceRuleUntilCount = Just $ Right $ Count 10}
       -- Limit: the set is finite so the limit will just be some point beyond the end
       let limit = fromGregorian 1998 01 01
       exampleSpec limit dtstart rule $
-        S.map (\d -> LocalTime (fromGregorian 1997 09 d) (TimeOfDay 09 00 00)) [2 .. 11]
+        S.map (\d -> WholeLocalTime (fromGregorian 1997 09 d) (WholeTimeOfDay 09 00 00)) [2 .. 11]
 
     it "Daily until December 24, 1997" $ do
       -- [section 3.8.5.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.3)
@@ -68,14 +68,14 @@ spec = do
       -- ==> (1997 9:00 AM EDT) September 2-30;October 1-25
       --     (1997 9:00 AM EST) October 26-31;November 1-30;December 1-23
       -- @
-      let dtstart = LocalTime (fromGregorian 1997 09 02) (TimeOfDay 09 00 00)
-      let rule = (makeRecurrenceRule FrequencyDaily) {recurrenceRuleUntilCount = Just $ Left $ UntilDateTimeUTC (localTimeToUTC utc (LocalTime (fromGregorian 1997 12 24) (TimeOfDay 00 00 00)))}
+      let dtstart = WholeLocalTime (fromGregorian 1997 09 02) (WholeTimeOfDay 09 00 00)
+      let rule = (makeRecurrenceRule FrequencyDaily) {recurrenceRuleUntilCount = Just $ Left $ UntilDateTimeUTC (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 1997 12 24) (WholeTimeOfDay 00 00 00)))}
       -- Limit: the set is finite so the limit will just be some point beyond the end
       let limit = fromGregorian 2000 01 01
       let from = fromGregorian 1997 09 02
       let to = fromGregorian 1997 12 23
       exampleSpec limit dtstart rule $
-        S.fromList (map (\d -> LocalTime d (TimeOfDay 09 00 00)) [from .. to])
+        S.fromList (map (\d -> WholeLocalTime d (WholeTimeOfDay 09 00 00)) [from .. to])
 
     it "Daily until December 24, 1997, erratum 6212" $ do
       -- Based on [Erratum 6212](https://www.rfc-editor.org/errata/eid6212):
@@ -119,14 +119,14 @@ spec = do
       -- 1997", four in all: pages 123 (above), 125 (twice) and 126. The resulting
       -- occurrences are only affected for pages 123 and 125 (second).
       -- @
-      let dtstart = LocalTime (fromGregorian 1997 09 02) (TimeOfDay 09 00 00)
-      let rule = (makeRecurrenceRule FrequencyDaily) {recurrenceRuleUntilCount = Just $ Left $ UntilDateTimeUTC (localTimeToUTC utc (LocalTime (fromGregorian 1997 12 24) (TimeOfDay 14 00 00)))}
+      let dtstart = WholeLocalTime (fromGregorian 1997 09 02) (WholeTimeOfDay 09 00 00)
+      let rule = (makeRecurrenceRule FrequencyDaily) {recurrenceRuleUntilCount = Just $ Left $ UntilDateTimeUTC (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 1997 12 24) (WholeTimeOfDay 14 00 00)))}
       -- Limit: the set is finite so the limit will just be some point beyond the end
       let limit = fromGregorian 2000 01 01
       let from = fromGregorian 1997 09 02
       let to = fromGregorian 1997 12 24
       exampleSpec limit dtstart rule $
-        S.fromList (map (\d -> LocalTime d (TimeOfDay 09 00 00)) [from .. to])
+        S.fromList (map (\d -> WholeLocalTime d (WholeTimeOfDay 09 00 00)) [from .. to])
 
     it "Every other day - forever" $ do
       -- [section 3.8.5.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.3)
@@ -143,7 +143,7 @@ spec = do
       --                        November 1,3,5,7...25,27,29;
       --                        December 1,3,...
       -- @
-      let dtstart = LocalTime (fromGregorian 1997 09 02) (TimeOfDay 09 00 00)
+      let dtstart = WholeLocalTime (fromGregorian 1997 09 02) (WholeTimeOfDay 09 00 00)
       let rule = (makeRecurrenceRule FrequencyDaily) {recurrenceRuleInterval = Interval 2}
       let limit = fromGregorian 1997 12 03
       let from = fromGregorian 1997 09 02
@@ -155,7 +155,7 @@ spec = do
                 [x] -> [x]
                 (x : _ : zs) -> x : go zs
       exampleSpec limit dtstart rule $
-        S.fromList (map (\d -> LocalTime d (TimeOfDay 09 00 00)) (everySecond [from .. to]))
+        S.fromList (map (\d -> WholeLocalTime d (WholeTimeOfDay 09 00 00)) (everySecond [from .. to]))
     it "Every 10 days, 5 occurrences" $ do
       -- [section 3.8.5.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.3)
       --
@@ -168,7 +168,7 @@ spec = do
       -- ==> (1997 9:00 AM EDT) September 2,12,22;
       --                        October 2,12
       -- @
-      let dtstart = LocalTime (fromGregorian 1997 09 02) (TimeOfDay 09 00 00)
+      let dtstart = WholeLocalTime (fromGregorian 1997 09 02) (WholeTimeOfDay 09 00 00)
       let rule =
             (makeRecurrenceRule FrequencyDaily)
               { recurrenceRuleInterval = Interval 10,
@@ -180,11 +180,11 @@ spec = do
         limit
         dtstart
         rule
-        [ LocalTime (fromGregorian 1997 09 02) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 09 12) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 09 22) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 10 02) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 10 12) (TimeOfDay 09 00 00)
+        [ WholeLocalTime (fromGregorian 1997 09 02) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 09 12) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 09 22) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 10 02) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 10 12) (WholeTimeOfDay 09 00 00)
         ]
     it "Every day in January, for 3 years" $ do
       -- [section 3.8.5.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.3)
@@ -203,10 +203,10 @@ spec = do
       --     (1999 9:00 AM EST)January 1-31
       --     (2000 9:00 AM EST)January 1-31
       -- @
-      let dtstart = LocalTime (fromGregorian 1998 01 01) (TimeOfDay 09 00 00)
+      let dtstart = WholeLocalTime (fromGregorian 1998 01 01) (WholeTimeOfDay 09 00 00)
       let rule =
             (makeRecurrenceRule FrequencyYearly)
-              { recurrenceRuleUntilCount = Just $ Left $ UntilDateTimeUTC $ localTimeToUTC utc (LocalTime (fromGregorian 2000 01 31) (TimeOfDay 14 00 00)),
+              { recurrenceRuleUntilCount = Just $ Left $ UntilDateTimeUTC $ wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 2000 01 31) (WholeTimeOfDay 14 00 00)),
                 recurrenceRuleByMonth = [ByMonth MonthJanuary],
                 recurrenceRuleByDay =
                   [ ByDayEvery Sunday,
@@ -225,7 +225,7 @@ spec = do
           ( do
               y <- [1998 .. 2000]
               md <- [1 .. 31]
-              pure $ LocalTime (fromGregorian y 01 md) (TimeOfDay 09 00 00)
+              pure $ WholeLocalTime (fromGregorian y 01 md) (WholeTimeOfDay 09 00 00)
           )
     it "Weekly for 10 occurrences" $ do
       -- [section 3.8.5.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.3)
@@ -239,7 +239,7 @@ spec = do
       -- ==> (1997 9:00 AM EDT) September 2,9,16,23,30;October 7,14,21
       --     (1997 9:00 AM EST) October 28;November 4
       -- @
-      let dtstart = LocalTime (fromGregorian 1997 09 02) (TimeOfDay 09 00 00)
+      let dtstart = WholeLocalTime (fromGregorian 1997 09 02) (WholeTimeOfDay 09 00 00)
       let rule = (makeRecurrenceRule FrequencyWeekly) {recurrenceRuleUntilCount = Just $ Right $ Count 10}
       -- Limit: the set is finite so the limit will just be some point beyond the end
       let limit = fromGregorian 2000 01 01
@@ -247,16 +247,16 @@ spec = do
         limit
         dtstart
         rule
-        [ LocalTime (fromGregorian 1997 09 02) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 09 09) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 09 16) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 09 23) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 09 30) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 10 07) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 10 14) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 10 21) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 10 28) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 11 04) (TimeOfDay 09 00 00)
+        [ WholeLocalTime (fromGregorian 1997 09 02) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 09 09) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 09 16) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 09 23) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 09 30) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 10 07) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 10 14) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 10 21) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 10 28) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 11 04) (WholeTimeOfDay 09 00 00)
         ]
     it "Weekly until December 24, 1997" $ do
       -- [section 3.8.5.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.3)
@@ -273,31 +273,31 @@ spec = do
       --                        November 4,11,18,25;
       --                        December 2,9,16,23
       -- @
-      let dtstart = LocalTime (fromGregorian 1997 09 02) (TimeOfDay 09 00 00)
-      let rule = (makeRecurrenceRule FrequencyWeekly) {recurrenceRuleUntilCount = Just $ Left $ UntilDateTimeUTC $ localTimeToUTC utc (LocalTime (fromGregorian 1997 12 24) (TimeOfDay 00 00 00))}
+      let dtstart = WholeLocalTime (fromGregorian 1997 09 02) (WholeTimeOfDay 09 00 00)
+      let rule = (makeRecurrenceRule FrequencyWeekly) {recurrenceRuleUntilCount = Just $ Left $ UntilDateTimeUTC $ wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 1997 12 24) (WholeTimeOfDay 00 00 00))}
       -- Limit: the set is finite so the limit will just be some point beyond the end
       let limit = fromGregorian 2000 01 01
       exampleSpec
         limit
         dtstart
         rule
-        [ LocalTime (fromGregorian 1997 09 02) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 09 09) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 09 16) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 09 23) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 09 30) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 10 07) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 10 14) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 10 21) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 10 28) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 11 04) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 11 11) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 11 18) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 11 25) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 12 02) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 12 09) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 12 16) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 12 23) (TimeOfDay 09 00 00)
+        [ WholeLocalTime (fromGregorian 1997 09 02) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 09 09) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 09 16) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 09 23) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 09 30) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 10 07) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 10 14) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 10 21) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 10 28) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 11 04) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 11 11) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 11 18) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 11 25) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 12 02) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 12 09) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 12 16) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 12 23) (WholeTimeOfDay 09 00 00)
         ]
     it "Every other week - forever" $ do
       -- [section 3.8.5.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.3)
@@ -317,7 +317,7 @@ spec = do
       --                        February 3, 17
       --     ...
       -- @
-      let dtstart = LocalTime (fromGregorian 1997 09 02) (TimeOfDay 09 00 00)
+      let dtstart = WholeLocalTime (fromGregorian 1997 09 02) (WholeTimeOfDay 09 00 00)
       let rule =
             (makeRecurrenceRule FrequencyWeekly)
               { recurrenceRuleInterval = Interval 2,
@@ -328,19 +328,19 @@ spec = do
         limit
         dtstart
         rule
-        [ LocalTime (fromGregorian 1997 09 02) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 09 16) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 09 30) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 10 14) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 10 28) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 11 11) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 11 25) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 12 09) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 12 23) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1998 01 06) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1998 01 20) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1998 02 03) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1998 02 17) (TimeOfDay 09 00 00)
+        [ WholeLocalTime (fromGregorian 1997 09 02) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 09 16) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 09 30) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 10 14) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 10 28) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 11 11) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 11 25) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 12 09) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 12 23) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1998 01 06) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1998 01 20) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1998 02 03) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1998 02 17) (WholeTimeOfDay 09 00 00)
         ]
     it "Weekly on Tuesday and Thursday for five weeks" $ do
       -- [section 3.8.5.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.3)
@@ -358,10 +358,10 @@ spec = do
       -- ==> (1997 9:00 AM EDT) September 2,4,9,11,16,18,23,25,30;
       --                        October 2
       -- @
-      let dtstart = LocalTime (fromGregorian 1997 09 02) (TimeOfDay 09 00 00)
+      let dtstart = WholeLocalTime (fromGregorian 1997 09 02) (WholeTimeOfDay 09 00 00)
       let rule1 =
             (makeRecurrenceRule FrequencyWeekly)
-              { recurrenceRuleUntilCount = Just $ Left $ UntilDateTimeUTC $ localTimeToUTC utc (LocalTime (fromGregorian 1997 10 07) (TimeOfDay 00 00 00)),
+              { recurrenceRuleUntilCount = Just $ Left $ UntilDateTimeUTC $ wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 1997 10 07) (WholeTimeOfDay 00 00 00)),
                 recurrenceRuleWeekStart = WeekStart Sunday,
                 recurrenceRuleByDay = [ByDayEvery Tuesday, ByDayEvery Thursday]
               }
@@ -376,16 +376,16 @@ spec = do
       res1 <- shouldConformStrict $ runRWithoutZones $ recurRecurrenceRuleLocalTimes limit dtstart rule1
       res2 <- shouldConformStrict $ runRWithoutZones $ recurRecurrenceRuleLocalTimes limit dtstart rule2
       res1
-        `shouldBe` [ LocalTime (fromGregorian 1997 09 02) (TimeOfDay 09 00 00),
-                     LocalTime (fromGregorian 1997 09 04) (TimeOfDay 09 00 00),
-                     LocalTime (fromGregorian 1997 09 09) (TimeOfDay 09 00 00),
-                     LocalTime (fromGregorian 1997 09 11) (TimeOfDay 09 00 00),
-                     LocalTime (fromGregorian 1997 09 16) (TimeOfDay 09 00 00),
-                     LocalTime (fromGregorian 1997 09 18) (TimeOfDay 09 00 00),
-                     LocalTime (fromGregorian 1997 09 23) (TimeOfDay 09 00 00),
-                     LocalTime (fromGregorian 1997 09 25) (TimeOfDay 09 00 00),
-                     LocalTime (fromGregorian 1997 09 30) (TimeOfDay 09 00 00),
-                     LocalTime (fromGregorian 1997 10 02) (TimeOfDay 09 00 00)
+        `shouldBe` [ WholeLocalTime (fromGregorian 1997 09 02) (WholeTimeOfDay 09 00 00),
+                     WholeLocalTime (fromGregorian 1997 09 04) (WholeTimeOfDay 09 00 00),
+                     WholeLocalTime (fromGregorian 1997 09 09) (WholeTimeOfDay 09 00 00),
+                     WholeLocalTime (fromGregorian 1997 09 11) (WholeTimeOfDay 09 00 00),
+                     WholeLocalTime (fromGregorian 1997 09 16) (WholeTimeOfDay 09 00 00),
+                     WholeLocalTime (fromGregorian 1997 09 18) (WholeTimeOfDay 09 00 00),
+                     WholeLocalTime (fromGregorian 1997 09 23) (WholeTimeOfDay 09 00 00),
+                     WholeLocalTime (fromGregorian 1997 09 25) (WholeTimeOfDay 09 00 00),
+                     WholeLocalTime (fromGregorian 1997 09 30) (WholeTimeOfDay 09 00 00),
+                     WholeLocalTime (fromGregorian 1997 10 02) (WholeTimeOfDay 09 00 00)
                    ]
       res2 `shouldBe` res1
     it "Every other week on Monday, Wednesday, and Friday until December 24, 1997, starting on Monday, September 1, 1997" $ do
@@ -405,11 +405,11 @@ spec = do
       --
       --                        December 8,10,12,22
       -- @
-      let dtstart = LocalTime (fromGregorian 1997 09 01) (TimeOfDay 09 00 00)
+      let dtstart = WholeLocalTime (fromGregorian 1997 09 01) (WholeTimeOfDay 09 00 00)
       let rule =
             (makeRecurrenceRule FrequencyWeekly)
               { recurrenceRuleInterval = Interval 2,
-                recurrenceRuleUntilCount = Just $ Left $ UntilDateTimeUTC $ localTimeToUTC utc (LocalTime (fromGregorian 1997 12 24) (TimeOfDay 00 00 00)),
+                recurrenceRuleUntilCount = Just $ Left $ UntilDateTimeUTC $ wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 1997 12 24) (WholeTimeOfDay 00 00 00)),
                 recurrenceRuleWeekStart = WeekStart Sunday,
                 recurrenceRuleByDay =
                   [ ByDayEvery Monday,
@@ -423,31 +423,31 @@ spec = do
         limit
         dtstart
         rule
-        [ LocalTime (fromGregorian 1997 09 01) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 09 03) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 09 05) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 09 15) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 09 17) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 09 19) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 09 29) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 10 01) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 10 03) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 10 13) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 10 15) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 10 17) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 10 27) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 10 29) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 10 31) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 11 10) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 11 12) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 11 14) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 11 24) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 11 26) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 11 28) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 12 08) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 12 10) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 12 12) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 12 22) (TimeOfDay 09 00 00)
+        [ WholeLocalTime (fromGregorian 1997 09 01) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 09 03) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 09 05) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 09 15) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 09 17) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 09 19) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 09 29) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 10 01) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 10 03) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 10 13) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 10 15) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 10 17) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 10 27) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 10 29) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 10 31) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 11 10) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 11 12) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 11 14) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 11 24) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 11 26) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 11 28) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 12 08) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 12 10) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 12 12) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 12 22) (WholeTimeOfDay 09 00 00)
         ]
     it "Every other week on Tuesday and Thursday, for 8 occurrences" $ do
       -- [section 3.8.5.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.3)
@@ -461,7 +461,7 @@ spec = do
       -- ==> (1997 9:00 AM EDT) September 2,4,16,18,30;
       --                        October 2,14,16
       -- @
-      let dtstart = LocalTime (fromGregorian 1997 09 02) (TimeOfDay 09 00 00)
+      let dtstart = WholeLocalTime (fromGregorian 1997 09 02) (WholeTimeOfDay 09 00 00)
       let rule =
             (makeRecurrenceRule FrequencyWeekly)
               { recurrenceRuleInterval = Interval 2,
@@ -475,14 +475,14 @@ spec = do
         limit
         dtstart
         rule
-        [ LocalTime (fromGregorian 1997 09 02) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 09 04) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 09 16) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 09 18) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 09 30) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 10 02) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 10 14) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 10 16) (TimeOfDay 09 00 00)
+        [ WholeLocalTime (fromGregorian 1997 09 02) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 09 04) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 09 16) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 09 18) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 09 30) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 10 02) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 10 14) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 10 16) (WholeTimeOfDay 09 00 00)
         ]
     it "Monthly on the first Friday for 10 occurrences" $ do
       -- [section 3.8.5.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.3)
@@ -498,7 +498,7 @@ spec = do
       --     (1998 9:00 AM EST) January 2;February 6;March 6;April 3
       --     (1998 9:00 AM EDT) May 1;June 5
       -- @
-      let dtstart = LocalTime (fromGregorian 1997 09 05) (TimeOfDay 09 00 00)
+      let dtstart = WholeLocalTime (fromGregorian 1997 09 05) (WholeTimeOfDay 09 00 00)
       let rule =
             (makeRecurrenceRule FrequencyMonthly)
               { recurrenceRuleUntilCount = Just $ Right $ Count 10,
@@ -510,16 +510,16 @@ spec = do
         limit
         dtstart
         rule
-        [ LocalTime (fromGregorian 1997 09 05) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 10 03) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 11 07) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 12 05) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1998 01 02) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1998 02 06) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1998 03 06) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1998 04 03) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1998 05 01) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1998 06 05) (TimeOfDay 09 00 00)
+        [ WholeLocalTime (fromGregorian 1997 09 05) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 10 03) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 11 07) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 12 05) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1998 01 02) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1998 02 06) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1998 03 06) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1998 04 03) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1998 05 01) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1998 06 05) (WholeTimeOfDay 09 00 00)
         ]
     it "Monthly on the first Friday until December 24, 1997" $ do
       -- [section 3.8.5.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.3)
@@ -533,10 +533,10 @@ spec = do
       -- ==> (1997 9:00 AM EDT) September 5; October 3
       --     (1997 9:00 AM EST) November 7; December 5
       -- @
-      let dtstart = LocalTime (fromGregorian 1997 09 05) (TimeOfDay 09 00 00)
+      let dtstart = WholeLocalTime (fromGregorian 1997 09 05) (WholeTimeOfDay 09 00 00)
       let rule =
             (makeRecurrenceRule FrequencyMonthly)
-              { recurrenceRuleUntilCount = Just $ Left $ UntilDateTimeUTC $ localTimeToUTC utc (LocalTime (fromGregorian 1997 12 24) (TimeOfDay 00 00 00)),
+              { recurrenceRuleUntilCount = Just $ Left $ UntilDateTimeUTC $ wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 1997 12 24) (WholeTimeOfDay 00 00 00)),
                 recurrenceRuleByDay = [ByDaySpecific 1 Friday]
               }
       -- Limit: the set is finite so the limit will just be some point beyond the end
@@ -545,10 +545,10 @@ spec = do
         limit
         dtstart
         rule
-        [ LocalTime (fromGregorian 1997 09 05) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 10 03) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 11 07) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 12 05) (TimeOfDay 09 00 00)
+        [ WholeLocalTime (fromGregorian 1997 09 05) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 10 03) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 11 07) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 12 05) (WholeTimeOfDay 09 00 00)
         ]
     it "Every other month on the first and last Sunday of the month for 10 occurrences" $ do
       -- [section 3.8.5.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.3)
@@ -564,7 +564,7 @@ spec = do
       --     (1998 9:00 AM EST) January 4,25;March 1,29
       --     (1998 9:00 AM EDT) May 3,31
       -- @
-      let dtstart = LocalTime (fromGregorian 1997 09 07) (TimeOfDay 09 00 00)
+      let dtstart = WholeLocalTime (fromGregorian 1997 09 07) (WholeTimeOfDay 09 00 00)
       let rule =
             (makeRecurrenceRule FrequencyMonthly)
               { recurrenceRuleInterval = Interval 2,
@@ -577,16 +577,16 @@ spec = do
         limit
         dtstart
         rule
-        [ LocalTime (fromGregorian 1997 09 07) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 09 28) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 11 02) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 11 30) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1998 01 04) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1998 01 25) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1998 03 01) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1998 03 29) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1998 05 03) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1998 05 31) (TimeOfDay 09 00 00)
+        [ WholeLocalTime (fromGregorian 1997 09 07) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 09 28) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 11 02) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 11 30) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1998 01 04) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1998 01 25) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1998 03 01) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1998 03 29) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1998 05 03) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1998 05 31) (WholeTimeOfDay 09 00 00)
         ]
     it "Monthly on the second-to-last Monday of the month for 6 months" $ do
       -- [section 3.8.5.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.3)
@@ -601,7 +601,7 @@ spec = do
       --     (1997 9:00 AM EST) November 17;December 22
       --     (1998 9:00 AM EST) January 19;February 16
       -- @
-      let dtstart = LocalTime (fromGregorian 1997 09 22) (TimeOfDay 09 00 00)
+      let dtstart = WholeLocalTime (fromGregorian 1997 09 22) (WholeTimeOfDay 09 00 00)
       let rule =
             (makeRecurrenceRule FrequencyMonthly)
               { recurrenceRuleUntilCount = Just $ Right $ Count 6,
@@ -613,12 +613,12 @@ spec = do
         limit
         dtstart
         rule
-        [ LocalTime (fromGregorian 1997 09 22) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 10 20) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 11 17) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 12 22) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1998 01 19) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1998 02 16) (TimeOfDay 09 00 00)
+        [ WholeLocalTime (fromGregorian 1997 09 22) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 10 20) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 11 17) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 12 22) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1998 01 19) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1998 02 16) (WholeTimeOfDay 09 00 00)
         ]
     it "Monthly on the third-to-the-last day of the month, forever" $ do
       -- [section 3.8.5.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.3)
@@ -634,19 +634,19 @@ spec = do
       --     (1998 9:00 AM EST) January 29;February 26
       --     ...
       -- @
-      let dtstart = LocalTime (fromGregorian 1997 09 28) (TimeOfDay 09 00 00)
+      let dtstart = WholeLocalTime (fromGregorian 1997 09 28) (WholeTimeOfDay 09 00 00)
       let rule = (makeRecurrenceRule FrequencyMonthly) {recurrenceRuleByMonthDay = [ByMonthDay (-3)]}
       let limit = fromGregorian 1998 02 27
       exampleSpec
         limit
         dtstart
         rule
-        [ LocalTime (fromGregorian 1997 09 28) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 10 29) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 11 28) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 12 29) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1998 01 29) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1998 02 26) (TimeOfDay 09 00 00)
+        [ WholeLocalTime (fromGregorian 1997 09 28) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 10 29) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 11 28) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 12 29) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1998 01 29) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1998 02 26) (WholeTimeOfDay 09 00 00)
         ]
     it "Monthly on the 2nd and 15th of the month for 10 occurrences" $ do
       -- [section 3.8.5.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.3)
@@ -661,7 +661,7 @@ spec = do
       --     (1997 9:00 AM EST) November 2,15;December 2,15
       --     (1998 9:00 AM EST) January 2,15
       -- @
-      let dtstart = LocalTime (fromGregorian 1997 09 02) (TimeOfDay 09 00 00)
+      let dtstart = WholeLocalTime (fromGregorian 1997 09 02) (WholeTimeOfDay 09 00 00)
       let rule =
             (makeRecurrenceRule FrequencyMonthly)
               { recurrenceRuleUntilCount = Just $ Right $ Count 10,
@@ -673,16 +673,16 @@ spec = do
         limit
         dtstart
         rule
-        [ LocalTime (fromGregorian 1997 09 02) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 09 15) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 10 02) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 10 15) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 11 02) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 11 15) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 12 02) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 12 15) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1998 01 02) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1998 01 15) (TimeOfDay 09 00 00)
+        [ WholeLocalTime (fromGregorian 1997 09 02) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 09 15) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 10 02) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 10 15) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 11 02) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 11 15) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 12 02) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 12 15) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1998 01 02) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1998 01 15) (WholeTimeOfDay 09 00 00)
         ]
     it "Monthly on the first and last day of the month for 10 occurrences" $ do
       -- [section 3.8.5.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.3)
@@ -697,7 +697,7 @@ spec = do
       --     (1997 9:00 AM EST) October 31;November 1,30;December 1,31
       --     (1998 9:00 AM EST) January 1,31;February 1
       -- @
-      let dtstart = LocalTime (fromGregorian 1997 09 30) (TimeOfDay 09 00 00)
+      let dtstart = WholeLocalTime (fromGregorian 1997 09 30) (WholeTimeOfDay 09 00 00)
       let rule =
             (makeRecurrenceRule FrequencyMonthly)
               { recurrenceRuleUntilCount = Just $ Right $ Count 10,
@@ -708,16 +708,16 @@ spec = do
         limit
         dtstart
         rule
-        [ LocalTime (fromGregorian 1997 09 30) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 10 01) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 10 31) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 11 01) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 11 30) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 12 01) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 12 31) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1998 01 01) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1998 01 31) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1998 02 01) (TimeOfDay 09 00 00)
+        [ WholeLocalTime (fromGregorian 1997 09 30) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 10 01) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 10 31) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 11 01) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 11 30) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 12 01) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 12 31) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1998 01 01) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1998 01 31) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1998 02 01) (WholeTimeOfDay 09 00 00)
         ]
     it "Every 18 months on the 10th thru 15th of the month for 10 occurrences" $ do
       -- [section 3.8.5.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.3)
@@ -732,7 +732,7 @@ spec = do
       -- ==> (1997 9:00 AM EDT) September 10,11,12,13,14,15
       --     (1999 9:00 AM EST) March 10,11,12,13
       -- @
-      let dtstart = LocalTime (fromGregorian 1997 09 10) (TimeOfDay 09 00 00)
+      let dtstart = WholeLocalTime (fromGregorian 1997 09 10) (WholeTimeOfDay 09 00 00)
       let rule =
             (makeRecurrenceRule FrequencyMonthly)
               { recurrenceRuleInterval = Interval 18,
@@ -752,16 +752,16 @@ spec = do
         limit
         dtstart
         rule
-        [ LocalTime (fromGregorian 1997 09 10) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 09 11) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 09 12) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 09 13) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 09 14) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 09 15) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1999 03 10) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1999 03 11) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1999 03 12) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1999 03 13) (TimeOfDay 09 00 00)
+        [ WholeLocalTime (fromGregorian 1997 09 10) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 09 11) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 09 12) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 09 13) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 09 14) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 09 15) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1999 03 10) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1999 03 11) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1999 03 12) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1999 03 13) (WholeTimeOfDay 09 00 00)
         ]
     it "Every Tuesday, every other month" $ do
       -- [section 3.8.5.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.3)
@@ -777,7 +777,7 @@ spec = do
       --     (1998 9:00 AM EST) January 6,13,20,27;March 3,10,17,24,31
       --     ...
       -- @
-      let dtstart = LocalTime (fromGregorian 1997 09 02) (TimeOfDay 09 00 00)
+      let dtstart = WholeLocalTime (fromGregorian 1997 09 02) (WholeTimeOfDay 09 00 00)
       let rule =
             (makeRecurrenceRule FrequencyMonthly)
               { recurrenceRuleInterval = Interval 2,
@@ -788,24 +788,24 @@ spec = do
         limit
         dtstart
         rule
-        [ LocalTime (fromGregorian 1997 09 02) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 09 09) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 09 16) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 09 23) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 09 30) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 11 04) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 11 11) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 11 18) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 11 25) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1998 01 06) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1998 01 13) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1998 01 20) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1998 01 27) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1998 03 03) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1998 03 10) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1998 03 17) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1998 03 24) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1998 03 31) (TimeOfDay 09 00 00)
+        [ WholeLocalTime (fromGregorian 1997 09 02) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 09 09) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 09 16) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 09 23) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 09 30) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 11 04) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 11 11) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 11 18) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 11 25) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1998 01 06) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1998 01 13) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1998 01 20) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1998 01 27) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1998 03 03) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1998 03 10) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1998 03 17) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1998 03 24) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1998 03 31) (WholeTimeOfDay 09 00 00)
         ]
     it "Yearly in June and July for 10 occurrences" $ do
       -- [section 3.8.5.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.3)
@@ -825,7 +825,7 @@ spec = do
       --   Note: Since none of the BYDAY, BYMONTHDAY, or BYYEARDAY
       --   components are specified, the day is gotten from "DTSTART".
       -- @
-      let dtstart = LocalTime (fromGregorian 1997 06 10) (TimeOfDay 09 00 00)
+      let dtstart = WholeLocalTime (fromGregorian 1997 06 10) (WholeTimeOfDay 09 00 00)
       let rule =
             (makeRecurrenceRule FrequencyYearly)
               { recurrenceRuleUntilCount = Just $ Right $ Count 10,
@@ -837,16 +837,16 @@ spec = do
         limit
         dtstart
         rule
-        [ LocalTime (fromGregorian 1997 06 10) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 07 10) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1998 06 10) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1998 07 10) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1999 06 10) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1999 07 10) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 2000 06 10) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 2000 07 10) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 2001 06 10) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 2001 07 10) (TimeOfDay 09 00 00)
+        [ WholeLocalTime (fromGregorian 1997 06 10) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 07 10) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1998 06 10) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1998 07 10) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1999 06 10) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1999 07 10) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 2000 06 10) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 2000 07 10) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 2001 06 10) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 2001 07 10) (WholeTimeOfDay 09 00 00)
         ]
     it "Every other year on January, February, and March for 10 occurrences" $ do
       -- [section 3.8.5.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.3)
@@ -862,7 +862,7 @@ spec = do
       --     (2001 9:00 AM EST) January 10;February 10;March 10
       --     (2003 9:00 AM EST) January 10;February 10;March 10
       -- @
-      let dtstart = LocalTime (fromGregorian 1997 03 10) (TimeOfDay 09 00 00)
+      let dtstart = WholeLocalTime (fromGregorian 1997 03 10) (WholeTimeOfDay 09 00 00)
       let rule =
             (makeRecurrenceRule FrequencyYearly)
               { recurrenceRuleInterval = Interval 2,
@@ -875,16 +875,16 @@ spec = do
         limit
         dtstart
         rule
-        [ LocalTime (fromGregorian 1997 03 10) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1999 01 10) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1999 02 10) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1999 03 10) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 2001 01 10) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 2001 02 10) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 2001 03 10) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 2003 01 10) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 2003 02 10) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 2003 03 10) (TimeOfDay 09 00 00)
+        [ WholeLocalTime (fromGregorian 1997 03 10) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1999 01 10) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1999 02 10) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1999 03 10) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 2001 01 10) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 2001 02 10) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 2001 03 10) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 2003 01 10) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 2003 02 10) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 2003 03 10) (WholeTimeOfDay 09 00 00)
         ]
     it "Every third year on the 1st, 100th, and 200th day for 10 occurrences" $ do
       -- [section 3.8.5.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.3)
@@ -903,7 +903,7 @@ spec = do
       --     (2003 9:00 AM EDT) April 10;July 19
       --     (2006 9:00 AM EST) January 1
       -- @
-      let dtstart = LocalTime (fromGregorian 1997 01 01) (TimeOfDay 09 00 00)
+      let dtstart = WholeLocalTime (fromGregorian 1997 01 01) (WholeTimeOfDay 09 00 00)
       let rule =
             (makeRecurrenceRule FrequencyYearly)
               { recurrenceRuleInterval = Interval 3,
@@ -920,16 +920,16 @@ spec = do
         limit
         dtstart
         rule
-        [ LocalTime (fromGregorian 1997 01 01) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 04 10) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 07 19) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 2000 01 01) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 2000 04 09) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 2000 07 18) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 2003 01 01) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 2003 04 10) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 2003 07 19) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 2006 01 01) (TimeOfDay 09 00 00)
+        [ WholeLocalTime (fromGregorian 1997 01 01) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 04 10) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 07 19) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 2000 01 01) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 2000 04 09) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 2000 07 18) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 2003 01 01) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 2003 04 10) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 2003 07 19) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 2006 01 01) (WholeTimeOfDay 09 00 00)
         ]
     it "Every 20th Monday of the year, forever" $ do
       -- [section 3.8.5.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.3)
@@ -945,7 +945,7 @@ spec = do
       --     (1999 9:00 AM EDT) May 17
       --     ...
       -- @
-      let dtstart = LocalTime (fromGregorian 1997 05 19) (TimeOfDay 09 00 00)
+      let dtstart = WholeLocalTime (fromGregorian 1997 05 19) (WholeTimeOfDay 09 00 00)
       let rule =
             (makeRecurrenceRule FrequencyYearly)
               { recurrenceRuleByDay = [ByDaySpecific 20 Monday]
@@ -955,9 +955,9 @@ spec = do
         limit
         dtstart
         rule
-        [ LocalTime (fromGregorian 1997 05 19) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1998 05 18) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1999 05 17) (TimeOfDay 09 00 00)
+        [ WholeLocalTime (fromGregorian 1997 05 19) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1998 05 18) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1999 05 17) (WholeTimeOfDay 09 00 00)
         ]
     it "Monday of week number 20 (where the default start of the week is Monday), forever" $ do
       -- [section 3.8.5.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.3)
@@ -973,7 +973,7 @@ spec = do
       --     (1999 9:00 AM EDT) May 17
       --     ...
       -- @
-      let dtstart = LocalTime (fromGregorian 1997 05 12) (TimeOfDay 09 00 00)
+      let dtstart = WholeLocalTime (fromGregorian 1997 05 12) (WholeTimeOfDay 09 00 00)
       let rule =
             (makeRecurrenceRule FrequencyYearly)
               { recurrenceRuleByWeekNo = [ByWeekNo 20],
@@ -984,9 +984,9 @@ spec = do
         limit
         dtstart
         rule
-        [ LocalTime (fromGregorian 1997 05 12) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1998 05 11) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1999 05 17) (TimeOfDay 09 00 00)
+        [ WholeLocalTime (fromGregorian 1997 05 12) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1998 05 11) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1999 05 17) (WholeTimeOfDay 09 00 00)
         ]
     it "Every Thursday in March, forever" $ do
       -- [section 3.8.5.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.3)
@@ -1002,7 +1002,7 @@ spec = do
       --     (1999 9:00 AM EST) March 4,11,18,25
       --     ...
       -- @
-      let dtstart = LocalTime (fromGregorian 1997 03 13) (TimeOfDay 09 00 00)
+      let dtstart = WholeLocalTime (fromGregorian 1997 03 13) (WholeTimeOfDay 09 00 00)
       let rule =
             (makeRecurrenceRule FrequencyYearly)
               { recurrenceRuleByMonth = [ByMonth MonthMarch],
@@ -1013,17 +1013,17 @@ spec = do
         limit
         dtstart
         rule
-        [ LocalTime (fromGregorian 1997 03 13) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 03 20) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 03 27) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1998 03 05) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1998 03 12) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1998 03 19) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1998 03 26) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1999 03 04) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1999 03 11) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1999 03 18) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1999 03 25) (TimeOfDay 09 00 00)
+        [ WholeLocalTime (fromGregorian 1997 03 13) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 03 20) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 03 27) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1998 03 05) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1998 03 12) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1998 03 19) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1998 03 26) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1999 03 04) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1999 03 11) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1999 03 18) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1999 03 25) (WholeTimeOfDay 09 00 00)
         ]
     it "Every Thursday, but only during June, July, and August, forever" $ do
       -- [section 3.8.5.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.3)
@@ -1042,7 +1042,7 @@ spec = do
       --                        August 5,12,19,26
       --     ...
       -- @
-      let dtstart = LocalTime (fromGregorian 1997 06 05) (TimeOfDay 09 00 00)
+      let dtstart = WholeLocalTime (fromGregorian 1997 06 05) (WholeTimeOfDay 09 00 00)
       let rule =
             (makeRecurrenceRule FrequencyYearly)
               { recurrenceRuleByDay = [ByDayEvery Thursday],
@@ -1054,45 +1054,45 @@ spec = do
         limit
         dtstart
         rule
-        [ LocalTime (fromGregorian 1997 06 05) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 06 12) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 06 19) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 06 26) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 07 03) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 07 10) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 07 17) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 07 24) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 07 31) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 08 07) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 08 14) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 08 21) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 08 28) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1998 06 04) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1998 06 11) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1998 06 18) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1998 06 25) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1998 07 02) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1998 07 09) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1998 07 16) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1998 07 23) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1998 07 30) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1998 08 06) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1998 08 13) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1998 08 20) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1998 08 27) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1999 06 03) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1999 06 10) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1999 06 17) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1999 06 24) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1999 07 01) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1999 07 08) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1999 07 15) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1999 07 22) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1999 07 29) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1999 08 05) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1999 08 12) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1999 08 19) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1999 08 26) (TimeOfDay 09 00 00)
+        [ WholeLocalTime (fromGregorian 1997 06 05) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 06 12) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 06 19) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 06 26) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 07 03) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 07 10) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 07 17) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 07 24) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 07 31) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 08 07) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 08 14) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 08 21) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 08 28) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1998 06 04) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1998 06 11) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1998 06 18) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1998 06 25) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1998 07 02) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1998 07 09) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1998 07 16) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1998 07 23) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1998 07 30) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1998 08 06) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1998 08 13) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1998 08 20) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1998 08 27) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1999 06 03) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1999 06 10) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1999 06 17) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1999 06 24) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1999 07 01) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1999 07 08) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1999 07 15) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1999 07 22) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1999 07 29) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1999 08 05) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1999 08 12) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1999 08 19) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1999 08 26) (WholeTimeOfDay 09 00 00)
         ]
 
     it "Every Friday the 13th, forever" $ do
@@ -1110,7 +1110,7 @@ spec = do
       --     (2000 9:00 AM EDT) October 13
       --     ...
       -- @
-      let dtstart = LocalTime (fromGregorian 1997 09 02) (TimeOfDay 09 00 00)
+      let dtstart = WholeLocalTime (fromGregorian 1997 09 02) (WholeTimeOfDay 09 00 00)
       let rule =
             (makeRecurrenceRule FrequencyMonthly)
               { recurrenceRuleByDay = [ByDayEvery Friday],
@@ -1121,12 +1121,12 @@ spec = do
         limit
         dtstart
         rule
-        [ LocalTime (fromGregorian 1997 09 02) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1998 02 13) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1998 03 13) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1998 11 13) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1999 08 13) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 2000 10 13) (TimeOfDay 09 00 00)
+        [ WholeLocalTime (fromGregorian 1997 09 02) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1998 02 13) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1998 03 13) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1998 11 13) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1999 08 13) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 2000 10 13) (WholeTimeOfDay 09 00 00)
         ]
 
     it "Every Friday the 13th, forever, erratum 5920" $ do
@@ -1146,7 +1146,7 @@ spec = do
       --
       -- We test both the original and the corrected version because they are
       -- both considered valid.
-      let dtstart = LocalTime (fromGregorian 1998 02 13) (TimeOfDay 09 00 00)
+      let dtstart = WholeLocalTime (fromGregorian 1998 02 13) (WholeTimeOfDay 09 00 00)
       let rule =
             (makeRecurrenceRule FrequencyMonthly)
               { recurrenceRuleByDay = [ByDayEvery Friday],
@@ -1157,11 +1157,11 @@ spec = do
         limit
         dtstart
         rule
-        [ LocalTime (fromGregorian 1998 02 13) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1998 03 13) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1998 11 13) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1999 08 13) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 2000 10 13) (TimeOfDay 09 00 00)
+        [ WholeLocalTime (fromGregorian 1998 02 13) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1998 03 13) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1998 11 13) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1999 08 13) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 2000 10 13) (WholeTimeOfDay 09 00 00)
         ]
 
     it "The first Saturday that follows the first Sunday of the month, forever" $ do
@@ -1179,7 +1179,7 @@ spec = do
       --     (1998 9:00 AM EDT) April 11;May 9;June 13...
       --     ...
       -- @
-      let dtstart = LocalTime (fromGregorian 1997 09 13) (TimeOfDay 09 00 00)
+      let dtstart = WholeLocalTime (fromGregorian 1997 09 13) (WholeTimeOfDay 09 00 00)
       let rule =
             (makeRecurrenceRule FrequencyMonthly)
               { recurrenceRuleByDay = [ByDayEvery Saturday],
@@ -1199,16 +1199,16 @@ spec = do
         limit
         dtstart
         rule
-        [ LocalTime (fromGregorian 1997 09 13) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 10 11) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 11 08) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 12 13) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1998 01 10) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1998 02 07) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1998 03 07) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1998 04 11) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1998 05 09) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1998 06 13) (TimeOfDay 09 00 00)
+        [ WholeLocalTime (fromGregorian 1997 09 13) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 10 11) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 11 08) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 12 13) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1998 01 10) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1998 02 07) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1998 03 07) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1998 04 11) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1998 05 09) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1998 06 13) (WholeTimeOfDay 09 00 00)
         ]
     it "Every 4 years, the first Tuesday after a Monday in November, forever (U.S. Presidential Election day)" $ do
       -- [section 3.8.5.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.3)
@@ -1225,7 +1225,7 @@ spec = do
       --      (2004 9:00 AM EST) November 2
       --      ...
       -- @
-      let dtstart = LocalTime (fromGregorian 1996 11 05) (TimeOfDay 09 00 00)
+      let dtstart = WholeLocalTime (fromGregorian 1996 11 05) (WholeTimeOfDay 09 00 00)
       let rule =
             (makeRecurrenceRule FrequencyYearly)
               { recurrenceRuleInterval = Interval 4,
@@ -1246,9 +1246,9 @@ spec = do
         limit
         dtstart
         rule
-        [ LocalTime (fromGregorian 1996 11 05) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 2000 11 07) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 2004 11 02) (TimeOfDay 09 00 00)
+        [ WholeLocalTime (fromGregorian 1996 11 05) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 2000 11 07) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 2004 11 02) (WholeTimeOfDay 09 00 00)
         ]
     it "The third instance into the month of one of Tuesday, Wednesday, or Thursday, for the next 3 months" $ do
       -- [section 3.8.5.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.3)
@@ -1262,7 +1262,7 @@ spec = do
       -- ==> (1997 9:00 AM EDT) September 4;October 7
       --     (1997 9:00 AM EST) November 6
       -- @
-      let dtstart = LocalTime (fromGregorian 1997 09 04) (TimeOfDay 09 00 00)
+      let dtstart = WholeLocalTime (fromGregorian 1997 09 04) (WholeTimeOfDay 09 00 00)
       let rule =
             (makeRecurrenceRule FrequencyMonthly)
               { recurrenceRuleUntilCount = Just $ Right $ Count 3,
@@ -1279,9 +1279,9 @@ spec = do
         limit
         dtstart
         rule
-        [ LocalTime (fromGregorian 1997 09 04) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 10 07) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 11 06) (TimeOfDay 09 00 00)
+        [ WholeLocalTime (fromGregorian 1997 09 04) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 10 07) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 11 06) (WholeTimeOfDay 09 00 00)
         ]
     it "The second-to-last weekday of the month" $ do
       -- [section 3.8.5.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.3)
@@ -1297,7 +1297,7 @@ spec = do
       --     (1998 9:00 AM EST) January 29;February 26;March 30
       --     ...
       -- @
-      let dtstart = LocalTime (fromGregorian 1997 09 29) (TimeOfDay 09 00 00)
+      let dtstart = WholeLocalTime (fromGregorian 1997 09 29) (WholeTimeOfDay 09 00 00)
       let rule =
             (makeRecurrenceRule FrequencyMonthly)
               { recurrenceRuleByDay =
@@ -1314,13 +1314,13 @@ spec = do
         limit
         dtstart
         rule
-        [ LocalTime (fromGregorian 1997 09 29) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 10 30) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 11 27) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 12 30) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1998 01 29) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1998 02 26) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1998 03 30) (TimeOfDay 09 00 00)
+        [ WholeLocalTime (fromGregorian 1997 09 29) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 10 30) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 11 27) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 12 30) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1998 01 29) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1998 02 26) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1998 03 30) (WholeTimeOfDay 09 00 00)
         ]
     -- Corrected based on [erratum 3883](https://www.rfc-editor.org/errata/eid3883)
     -- This one cannot be expressed here.  DTSTART is in America/New_York and the
@@ -1352,11 +1352,11 @@ spec = do
       --
       --  ==> (September 2, 1997 EDT) 09:00,12:00,15:00
       -- @
-      let dtstart = LocalTime (fromGregorian 1997 09 02) (TimeOfDay 09 00 00)
+      let dtstart = WholeLocalTime (fromGregorian 1997 09 02) (WholeTimeOfDay 09 00 00)
       let rule =
             (makeRecurrenceRule FrequencyHourly)
               { recurrenceRuleInterval = Interval 3,
-                recurrenceRuleUntilCount = Just $ Left $ UntilDateTimeUTC $ localTimeToUTC utc (LocalTime (fromGregorian 1997 09 02) (TimeOfDay 21 00 00))
+                recurrenceRuleUntilCount = Just $ Left $ UntilDateTimeUTC $ wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 1997 09 02) (WholeTimeOfDay 21 00 00))
               }
       -- Limit: the set is finite so the limit will just be some point beyond the end
       let limit = fromGregorian 2000 00 00
@@ -1364,9 +1364,9 @@ spec = do
         limit
         dtstart
         rule
-        [ LocalTime (fromGregorian 1997 09 02) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 09 02) (TimeOfDay 12 00 00),
-          LocalTime (fromGregorian 1997 09 02) (TimeOfDay 15 00 00)
+        [ WholeLocalTime (fromGregorian 1997 09 02) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 09 02) (WholeTimeOfDay 12 00 00),
+          WholeLocalTime (fromGregorian 1997 09 02) (WholeTimeOfDay 15 00 00)
         ]
     it "Every 15 minutes for 6 occurrences" $ do
       -- [section 3.8.5.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.3)
@@ -1379,7 +1379,7 @@ spec = do
       --
       -- ==> (September 2, 1997 EDT) 09:00,09:15,09:30,09:45,10:00,10:15
       -- @
-      let dtstart = LocalTime (fromGregorian 1997 09 02) (TimeOfDay 09 00 00)
+      let dtstart = WholeLocalTime (fromGregorian 1997 09 02) (WholeTimeOfDay 09 00 00)
       let rule =
             (makeRecurrenceRule FrequencyMinutely)
               { recurrenceRuleInterval = Interval 15,
@@ -1391,12 +1391,12 @@ spec = do
         limit
         dtstart
         rule
-        [ LocalTime (fromGregorian 1997 09 02) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 09 02) (TimeOfDay 09 15 00),
-          LocalTime (fromGregorian 1997 09 02) (TimeOfDay 09 30 00),
-          LocalTime (fromGregorian 1997 09 02) (TimeOfDay 09 45 00),
-          LocalTime (fromGregorian 1997 09 02) (TimeOfDay 10 00 00),
-          LocalTime (fromGregorian 1997 09 02) (TimeOfDay 10 15 00)
+        [ WholeLocalTime (fromGregorian 1997 09 02) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 09 02) (WholeTimeOfDay 09 15 00),
+          WholeLocalTime (fromGregorian 1997 09 02) (WholeTimeOfDay 09 30 00),
+          WholeLocalTime (fromGregorian 1997 09 02) (WholeTimeOfDay 09 45 00),
+          WholeLocalTime (fromGregorian 1997 09 02) (WholeTimeOfDay 10 00 00),
+          WholeLocalTime (fromGregorian 1997 09 02) (WholeTimeOfDay 10 15 00)
         ]
     it "Every hour and a half for 4 occurrences" $ do
       -- [section 3.8.5.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.3)
@@ -1409,7 +1409,7 @@ spec = do
       --
       -- ==> (September 2, 1997 EDT) 09:00,10:30;12:00;13:30
       -- @
-      let dtstart = LocalTime (fromGregorian 1997 09 02) (TimeOfDay 09 00 00)
+      let dtstart = WholeLocalTime (fromGregorian 1997 09 02) (WholeTimeOfDay 09 00 00)
       let rule =
             (makeRecurrenceRule FrequencyMinutely)
               { recurrenceRuleInterval = Interval 90,
@@ -1421,10 +1421,10 @@ spec = do
         limit
         dtstart
         rule
-        [ LocalTime (fromGregorian 1997 09 02) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 09 02) (TimeOfDay 10 30 00),
-          LocalTime (fromGregorian 1997 09 02) (TimeOfDay 12 00 00),
-          LocalTime (fromGregorian 1997 09 02) (TimeOfDay 13 30 00)
+        [ WholeLocalTime (fromGregorian 1997 09 02) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 09 02) (WholeTimeOfDay 10 30 00),
+          WholeLocalTime (fromGregorian 1997 09 02) (WholeTimeOfDay 12 00 00),
+          WholeLocalTime (fromGregorian 1997 09 02) (WholeTimeOfDay 13 30 00)
         ]
     it "Every 20 minutes from 9:00 AM to 4:40 PM every day" $ do
       -- [section 3.8.5.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.3)
@@ -1443,7 +1443,7 @@ spec = do
       --                             ...16:00,16:20,16:40
       --     ...
       -- @
-      let dtstart = LocalTime (fromGregorian 1997 09 02) (TimeOfDay 09 00 00)
+      let dtstart = WholeLocalTime (fromGregorian 1997 09 02) (WholeTimeOfDay 09 00 00)
       let rule1 =
             (makeRecurrenceRule FrequencyDaily)
               { recurrenceRuleByHour =
@@ -1485,7 +1485,7 @@ spec = do
               dn <- [2, 3]
               h <- [9 .. 16]
               m <- [00, 20, 40]
-              pure (LocalTime (fromGregorian 1997 09 dn) (TimeOfDay h m 00))
+              pure (WholeLocalTime (fromGregorian 1997 09 dn) (WholeTimeOfDay h m 00))
           )
       res2 `shouldBe` res1
     it "An example where the days generated makes a difference because of WKST" $ do
@@ -1499,7 +1499,7 @@ spec = do
       --
       -- ==> (1997 EDT) August 5,10,19,24
       -- @
-      let dtstart = LocalTime (fromGregorian 1997 08 05) (TimeOfDay 09 00 00)
+      let dtstart = WholeLocalTime (fromGregorian 1997 08 05) (WholeTimeOfDay 09 00 00)
       let rule =
             (makeRecurrenceRule FrequencyWeekly)
               { recurrenceRuleInterval = Interval 2,
@@ -1513,10 +1513,10 @@ spec = do
         limit
         dtstart
         rule
-        [ LocalTime (fromGregorian 1997 08 05) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 08 10) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 08 19) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 08 24) (TimeOfDay 09 00 00)
+        [ WholeLocalTime (fromGregorian 1997 08 05) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 08 10) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 08 19) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 08 24) (WholeTimeOfDay 09 00 00)
         ]
     it "changing only WKST from MO to SU, yields different results.." $ do
       -- [section 3.8.5.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.3)
@@ -1529,7 +1529,7 @@ spec = do
       --
       -- ==> (1997 EDT) August 5,17,19,31
       -- @
-      let dtstart = LocalTime (fromGregorian 1997 08 05) (TimeOfDay 09 00 00)
+      let dtstart = WholeLocalTime (fromGregorian 1997 08 05) (WholeTimeOfDay 09 00 00)
       let rule =
             (makeRecurrenceRule FrequencyWeekly)
               { recurrenceRuleInterval = Interval 2,
@@ -1543,10 +1543,10 @@ spec = do
         limit
         dtstart
         rule
-        [ LocalTime (fromGregorian 1997 08 05) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 08 17) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 08 19) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 1997 08 31) (TimeOfDay 09 00 00)
+        [ WholeLocalTime (fromGregorian 1997 08 05) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 08 17) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 08 19) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 1997 08 31) (WholeTimeOfDay 09 00 00)
         ]
     -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
     --
@@ -1570,7 +1570,7 @@ spec = do
       --     (2007 EST) February 15
       --     (2007 EDT) March 15,30
       -- @
-      let dtstart = LocalTime (fromGregorian 2007 01 15) (TimeOfDay 09 00 00)
+      let dtstart = WholeLocalTime (fromGregorian 2007 01 15) (WholeTimeOfDay 09 00 00)
       let rule =
             (makeRecurrenceRule FrequencyMonthly)
               { recurrenceRuleByMonthDay = [ByMonthDay 15, ByMonthDay 30],
@@ -1582,9 +1582,9 @@ spec = do
         limit
         dtstart
         rule
-        [ LocalTime (fromGregorian 2007 01 15) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 2007 01 30) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 2007 02 15) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 2007 03 15) (TimeOfDay 09 00 00),
-          LocalTime (fromGregorian 2007 03 30) (TimeOfDay 09 00 00)
+        [ WholeLocalTime (fromGregorian 2007 01 15) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 2007 01 30) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 2007 02 15) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 2007 03 15) (WholeTimeOfDay 09 00 00),
+          WholeLocalTime (fromGregorian 2007 03 30) (WholeTimeOfDay 09 00 00)
         ]

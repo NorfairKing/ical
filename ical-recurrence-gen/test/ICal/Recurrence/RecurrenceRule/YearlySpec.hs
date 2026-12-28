@@ -5,23 +5,24 @@ module ICal.Recurrence.RecurrenceRule.YearlySpec (spec) where
 import Data.GenValidity.Time ()
 import Data.Maybe
 import qualified Data.Set as S
-import Data.Time (DayOfWeek (..), LocalTime (..), TimeOfDay (..), dayOfWeek, fromGregorian, midnight)
+import Data.Time (DayOfWeek (..), dayOfWeek, fromGregorian)
 import ICal.PropertyType.RecurrenceRule
 import ICal.Recurrence.RecurrenceRule
 import ICal.Recurrence.RecurrenceRule.Yearly
 import ICal.Recurrence.TestUtils
+import ICal.WholeTime
 import Test.Syd
 import Test.Syd.Validity
 
 spec :: Spec
 spec = do
   let d = fromGregorian
-  let l = LocalTime
-  let t = TimeOfDay
+  let l = WholeLocalTime
+  let t = WholeTimeOfDay
   let yearlyDateTimeNextOccurrence lim start i ba bb bc bd be bf bg bh bi bj =
         listToMaybe $ yearlyDateTimeRecurrence lim start i ba bb bc bd be bf bg bh bi bj
   let yearlyDateNextOccurrence lim start i ba bb bc bd be bf bg =
-        fmap localDay $ listToMaybe $ yearlyDateTimeRecurrence lim (LocalTime start midnight) i ba bb bc bd be bf [] [] [] bg
+        fmap wholeLocalTimeDay $ listToMaybe $ yearlyDateTimeRecurrence lim (WholeLocalTime start wholeMidnight) i ba bb bc bd be bf [] [] [] bg
   describe "recurRecurrenceRuleLocalTimes" $ do
     specify "BySetPos selects within the whole year, not only within the part of the year after DTSTART" $
       -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
@@ -54,10 +55,10 @@ spec = do
               { recurrenceRuleByMonth = [ByMonth MonthJanuary, ByMonth MonthApril, ByMonth MonthJuly, ByMonth MonthOctober],
                 recurrenceRuleBySetPos = [BySetPos 1]
               }
-          start = l (d 2020 06 15) midnight
+          start = l (d 2020 06 15) wholeMidnight
        in shouldRecur (recurRecurrenceRuleLocalTimes limit start rule)
-            `shouldReturn` [ l (d 2020 06 15) midnight,
-                             l (d 2021 01 15) midnight
+            `shouldReturn` [ l (d 2020 06 15) wholeMidnight,
+                             l (d 2021 01 15) wholeMidnight
                            ]
     specify "BySetPos selects within the whole year, no matter where the limit lies" $ do
       -- The other way the limit leaks into filterSetPos in this function.
@@ -71,17 +72,17 @@ spec = do
               { recurrenceRuleByMonth = [ByMonth MonthJanuary, ByMonth MonthJuly],
                 recurrenceRuleBySetPos = [BySetPos (-1)]
               }
-      let start = l (d 2020 01 15) midnight
+      let start = l (d 2020 01 15) wholeMidnight
       shouldRecur (recurRecurrenceRuleLocalTimes (d 2022 12 31) start rule)
-        `shouldReturn` [ l (d 2020 01 15) midnight,
-                         l (d 2020 07 15) midnight,
-                         l (d 2021 07 15) midnight,
-                         l (d 2022 07 15) midnight
+        `shouldReturn` [ l (d 2020 01 15) wholeMidnight,
+                         l (d 2020 07 15) wholeMidnight,
+                         l (d 2021 07 15) wholeMidnight,
+                         l (d 2022 07 15) wholeMidnight
                        ]
       shouldRecur (recurRecurrenceRuleLocalTimes (d 2022 07 01) start rule)
-        `shouldReturn` [ l (d 2020 01 15) midnight,
-                         l (d 2020 07 15) midnight,
-                         l (d 2021 07 15) midnight
+        `shouldReturn` [ l (d 2020 01 15) wholeMidnight,
+                         l (d 2020 07 15) wholeMidnight,
+                         l (d 2021 07 15) wholeMidnight
                        ]
     specify "ByWeekNo 53 does not occur in a year that has only 52 weeks" $
       -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
@@ -112,10 +113,10 @@ spec = do
               { recurrenceRuleByWeekNo = [ByWeekNo 53],
                 recurrenceRuleByDay = [ByDayEvery Monday]
               }
-          start = l (d 2019 01 07) midnight
+          start = l (d 2019 01 07) wholeMidnight
        in shouldRecur (recurRecurrenceRuleLocalTimes limit start rule)
-            `shouldReturn` [ l (d 2019 01 07) midnight,
-                             l (d 2020 12 28) midnight
+            `shouldReturn` [ l (d 2019 01 07) wholeMidnight,
+                             l (d 2020 12 28) wholeMidnight
                            ]
     specify "BySetPos selects within the whole year, not only within the part of the year after DTSTART" $
       -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
@@ -148,10 +149,10 @@ spec = do
               { recurrenceRuleByMonth = [ByMonth MonthJanuary, ByMonth MonthApril, ByMonth MonthJuly, ByMonth MonthOctober],
                 recurrenceRuleBySetPos = [BySetPos 1]
               }
-          start = l (d 2020 06 15) midnight
+          start = l (d 2020 06 15) wholeMidnight
        in shouldRecur (recurRecurrenceRuleLocalTimes limit start rule)
-            `shouldReturn` [ l (d 2020 06 15) midnight,
-                             l (d 2021 01 15) midnight
+            `shouldReturn` [ l (d 2020 06 15) wholeMidnight,
+                             l (d 2021 01 15) wholeMidnight
                            ]
     specify "BySetPos selects within the whole year, no matter where the limit lies" $ do
       -- The other way the limit leaks into filterSetPos in this function.
@@ -165,17 +166,17 @@ spec = do
               { recurrenceRuleByMonth = [ByMonth MonthJanuary, ByMonth MonthJuly],
                 recurrenceRuleBySetPos = [BySetPos (-1)]
               }
-      let start = l (d 2020 01 15) midnight
+      let start = l (d 2020 01 15) wholeMidnight
       shouldRecur (recurRecurrenceRuleLocalTimes (d 2022 12 31) start rule)
-        `shouldReturn` [ l (d 2020 01 15) midnight,
-                         l (d 2020 07 15) midnight,
-                         l (d 2021 07 15) midnight,
-                         l (d 2022 07 15) midnight
+        `shouldReturn` [ l (d 2020 01 15) wholeMidnight,
+                         l (d 2020 07 15) wholeMidnight,
+                         l (d 2021 07 15) wholeMidnight,
+                         l (d 2022 07 15) wholeMidnight
                        ]
       shouldRecur (recurRecurrenceRuleLocalTimes (d 2022 07 01) start rule)
-        `shouldReturn` [ l (d 2020 01 15) midnight,
-                         l (d 2020 07 15) midnight,
-                         l (d 2021 07 15) midnight
+        `shouldReturn` [ l (d 2020 01 15) wholeMidnight,
+                         l (d 2020 07 15) wholeMidnight,
+                         l (d 2021 07 15) wholeMidnight
                        ]
     specify "Count takes the chronologically first instances when a week does not start on a Monday" $
       -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
@@ -204,11 +205,11 @@ spec = do
                 recurrenceRuleByDay = [ByDayEvery Monday, ByDayEvery Sunday],
                 recurrenceRuleWeekStart = WeekStart Sunday
               }
-          start = l (d 2021 01 03) midnight
+          start = l (d 2021 01 03) wholeMidnight
        in shouldRecur (recurRecurrenceRuleLocalTimes limit start rule)
-            `shouldReturn` [ l (d 2021 01 03) midnight,
-                             l (d 2021 01 04) midnight,
-                             l (d 2022 01 02) midnight
+            `shouldReturn` [ l (d 2021 01 03) wholeMidnight,
+                             l (d 2021 01 04) wholeMidnight,
+                             l (d 2022 01 02) wholeMidnight
                            ]
     specify "Until does not stop early when a week does not start on a Monday" $
       -- The same out-of-order emission as the case above, but reached through
@@ -219,16 +220,16 @@ spec = do
       let limit = d 2025 01 01
           rule =
             (makeRecurrenceRule FrequencyYearly)
-              { recurrenceRuleUntilCount = Just $ Left $ UntilDateTimeFloating $ l (d 2022 01 02) midnight,
+              { recurrenceRuleUntilCount = Just $ Left $ UntilDateTimeFloating $ l (d 2022 01 02) wholeMidnight,
                 recurrenceRuleByWeekNo = [ByWeekNo 1],
                 recurrenceRuleByDay = [ByDayEvery Monday, ByDayEvery Sunday],
                 recurrenceRuleWeekStart = WeekStart Sunday
               }
-          start = l (d 2021 01 03) midnight
+          start = l (d 2021 01 03) wholeMidnight
        in shouldRecur (recurRecurrenceRuleLocalTimes limit start rule)
-            `shouldReturn` [ l (d 2021 01 03) midnight,
-                             l (d 2021 01 04) midnight,
-                             l (d 2022 01 02) midnight
+            `shouldReturn` [ l (d 2021 01 03) wholeMidnight,
+                             l (d 2021 01 04) wholeMidnight,
+                             l (d 2022 01 02) wholeMidnight
                            ]
     specify "Count takes the chronologically first instances when a ByMonthDay is negative" $
       -- A second way the occurrences come out of order, which the same sort
@@ -253,11 +254,11 @@ spec = do
                 recurrenceRuleByMonth = [ByMonth MonthJanuary],
                 recurrenceRuleByMonthDay = [ByMonthDay (-1), ByMonthDay 15]
               }
-          start = l (d 2020 01 15) midnight
+          start = l (d 2020 01 15) wholeMidnight
        in shouldRecur (recurRecurrenceRuleLocalTimes limit start rule)
-            `shouldReturn` [ l (d 2020 01 15) midnight,
-                             l (d 2020 01 31) midnight,
-                             l (d 2021 01 15) midnight
+            `shouldReturn` [ l (d 2020 01 15) wholeMidnight,
+                             l (d 2020 01 31) wholeMidnight,
+                             l (d 2021 01 15) wholeMidnight
                            ]
     specify "BySetPos selects within the whole year, not only within the part of the year after DTSTART" $
       -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
@@ -290,10 +291,10 @@ spec = do
               { recurrenceRuleByMonth = [ByMonth MonthJanuary, ByMonth MonthApril, ByMonth MonthJuly, ByMonth MonthOctober],
                 recurrenceRuleBySetPos = [BySetPos 1]
               }
-          start = l (d 2020 06 15) midnight
+          start = l (d 2020 06 15) wholeMidnight
        in shouldRecur (recurRecurrenceRuleLocalTimes limit start rule)
-            `shouldReturn` [ l (d 2020 06 15) midnight,
-                             l (d 2021 01 15) midnight
+            `shouldReturn` [ l (d 2020 06 15) wholeMidnight,
+                             l (d 2021 01 15) wholeMidnight
                            ]
     specify "BySetPos selects within the whole year, no matter where the limit lies" $ do
       -- The other way the limit leaks into filterSetPos in this function.
@@ -307,17 +308,17 @@ spec = do
               { recurrenceRuleByMonth = [ByMonth MonthJanuary, ByMonth MonthJuly],
                 recurrenceRuleBySetPos = [BySetPos (-1)]
               }
-      let start = l (d 2020 01 15) midnight
+      let start = l (d 2020 01 15) wholeMidnight
       shouldRecur (recurRecurrenceRuleLocalTimes (d 2022 12 31) start rule)
-        `shouldReturn` [ l (d 2020 01 15) midnight,
-                         l (d 2020 07 15) midnight,
-                         l (d 2021 07 15) midnight,
-                         l (d 2022 07 15) midnight
+        `shouldReturn` [ l (d 2020 01 15) wholeMidnight,
+                         l (d 2020 07 15) wholeMidnight,
+                         l (d 2021 07 15) wholeMidnight,
+                         l (d 2022 07 15) wholeMidnight
                        ]
       shouldRecur (recurRecurrenceRuleLocalTimes (d 2022 07 01) start rule)
-        `shouldReturn` [ l (d 2020 01 15) midnight,
-                         l (d 2020 07 15) midnight,
-                         l (d 2021 07 15) midnight
+        `shouldReturn` [ l (d 2020 01 15) wholeMidnight,
+                         l (d 2020 07 15) wholeMidnight,
+                         l (d 2021 07 15) wholeMidnight
                        ]
     specify "ByWeekNo 53 does not occur in a year that has only 52 weeks" $
       -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
@@ -348,10 +349,10 @@ spec = do
               { recurrenceRuleByWeekNo = [ByWeekNo 53],
                 recurrenceRuleByDay = [ByDayEvery Monday]
               }
-          start = l (d 2019 01 07) midnight
+          start = l (d 2019 01 07) wholeMidnight
        in shouldRecur (recurRecurrenceRuleLocalTimes limit start rule)
-            `shouldReturn` [ l (d 2019 01 07) midnight,
-                             l (d 2020 12 28) midnight
+            `shouldReturn` [ l (d 2019 01 07) wholeMidnight,
+                             l (d 2020 12 28) wholeMidnight
                            ]
     specify "BySetPos selects within the whole year, not only within the part of the year after DTSTART" $
       -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
@@ -384,10 +385,10 @@ spec = do
               { recurrenceRuleByMonth = [ByMonth MonthJanuary, ByMonth MonthApril, ByMonth MonthJuly, ByMonth MonthOctober],
                 recurrenceRuleBySetPos = [BySetPos 1]
               }
-          start = l (d 2020 06 15) midnight
+          start = l (d 2020 06 15) wholeMidnight
        in shouldRecur (recurRecurrenceRuleLocalTimes limit start rule)
-            `shouldReturn` [ l (d 2020 06 15) midnight,
-                             l (d 2021 01 15) midnight
+            `shouldReturn` [ l (d 2020 06 15) wholeMidnight,
+                             l (d 2021 01 15) wholeMidnight
                            ]
     specify "BySetPos selects within the whole year, no matter where the limit lies" $ do
       -- The other way the limit leaks into filterSetPos in this function.
@@ -401,17 +402,17 @@ spec = do
               { recurrenceRuleByMonth = [ByMonth MonthJanuary, ByMonth MonthJuly],
                 recurrenceRuleBySetPos = [BySetPos (-1)]
               }
-      let start = l (d 2020 01 15) midnight
+      let start = l (d 2020 01 15) wholeMidnight
       shouldRecur (recurRecurrenceRuleLocalTimes (d 2022 12 31) start rule)
-        `shouldReturn` [ l (d 2020 01 15) midnight,
-                         l (d 2020 07 15) midnight,
-                         l (d 2021 07 15) midnight,
-                         l (d 2022 07 15) midnight
+        `shouldReturn` [ l (d 2020 01 15) wholeMidnight,
+                         l (d 2020 07 15) wholeMidnight,
+                         l (d 2021 07 15) wholeMidnight,
+                         l (d 2022 07 15) wholeMidnight
                        ]
       shouldRecur (recurRecurrenceRuleLocalTimes (d 2022 07 01) start rule)
-        `shouldReturn` [ l (d 2020 01 15) midnight,
-                         l (d 2020 07 15) midnight,
-                         l (d 2021 07 15) midnight
+        `shouldReturn` [ l (d 2020 01 15) wholeMidnight,
+                         l (d 2020 07 15) wholeMidnight,
+                         l (d 2021 07 15) wholeMidnight
                        ]
     specify "ByWeekNo with a numeric ByDay does not expand to every day of the week" $ do
       -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
@@ -432,15 +433,15 @@ spec = do
               { recurrenceRuleByWeekNo = [ByWeekNo 20],
                 recurrenceRuleByDay = [ByDaySpecific 2 Monday]
               }
-      let start = l (d 2020 01 01) midnight
+      let start = l (d 2020 01 01) wholeMidnight
       occurrences <- shouldRecur (recurRecurrenceRuleLocalTimes limit start rule)
-      S.filter (\lt -> lt /= start && dayOfWeek (localDay lt) /= Monday) occurrences
+      S.filter (\lt -> lt /= start && dayOfWeek (wholeLocalTimeDay lt) /= Monday) occurrences
         `shouldBe` S.empty
       -- The assertion above is also satisfied by producing nothing at all, so
       -- assert that the Monday of week 20 is still there.  That does commit to
       -- reading 2MO as MO; reporting a fixable error and keeping the week day
       -- is the same outcome here.
-      occurrences `shouldSatisfy` S.member (l (d 2020 05 11) midnight)
+      occurrences `shouldSatisfy` S.member (l (d 2020 05 11) wholeMidnight)
   describe "yearlyDateTimeRecurrence" $ do
     --  An unimportant limit because we don't specify any rules that have no occurrences
     let limit = d 2030 01 01
@@ -560,24 +561,24 @@ spec = do
             `shouldBe` Just (l (d 2021 01 04) tod)
     describe "ByHour" $ do
       specify "16h every other year" $
-        yearlyDateTimeNextOccurrence limit (LocalTime (d 2020 08 06) (t 16 00 00)) (Interval 2) [] (WeekStart Monday) [] [] [] [] [ByHour 16] [] [] []
-          `shouldBe` Just (LocalTime (d 2022 08 06) (t 16 00 00))
+        yearlyDateTimeNextOccurrence limit (WholeLocalTime (d 2020 08 06) (t 16 00 00)) (Interval 2) [] (WeekStart Monday) [] [] [] [] [ByHour 16] [] [] []
+          `shouldBe` Just (WholeLocalTime (d 2022 08 06) (t 16 00 00))
     describe "ByMinute" $ do
       specify "16h20 every third year" $
-        yearlyDateTimeNextOccurrence limit (LocalTime (d 2020 08 06) (t 16 20 00)) (Interval 3) [] (WeekStart Monday) [] [] [] [] [ByHour 16] [ByMinute 20] [] []
-          `shouldBe` Just (LocalTime (d 2023 08 06) (t 16 20 00))
+        yearlyDateTimeNextOccurrence limit (WholeLocalTime (d 2020 08 06) (t 16 20 00)) (Interval 3) [] (WeekStart Monday) [] [] [] [] [ByHour 16] [ByMinute 20] [] []
+          `shouldBe` Just (WholeLocalTime (d 2023 08 06) (t 16 20 00))
     describe "BySecond" $ do
       specify "16h20m30s every fourth year" $
-        yearlyDateTimeNextOccurrence limit (LocalTime (d 2020 08 06) (t 16 20 30)) (Interval 4) [] (WeekStart Monday) [] [] [] [] [ByHour 16] [ByMinute 20] [BySecond 30] []
-          `shouldBe` Just (LocalTime (d 2024 08 06) (t 16 20 30))
+        yearlyDateTimeNextOccurrence limit (WholeLocalTime (d 2020 08 06) (t 16 20 30)) (Interval 4) [] (WeekStart Monday) [] [] [] [] [ByHour 16] [ByMinute 20] [BySecond 30] []
+          `shouldBe` Just (WholeLocalTime (d 2024 08 06) (t 16 20 30))
       specify "every 15th and 20th second" $
-        yearlyDateTimeNextOccurrence limit (LocalTime (d 2020 08 06) (t 15 00 15)) (Interval 1) [] (WeekStart Monday) [] [] [] [] [] [] [BySecond 15, BySecond 20] []
-          `shouldBe` Just (LocalTime (d 2020 08 06) (t 15 00 20))
+        yearlyDateTimeNextOccurrence limit (WholeLocalTime (d 2020 08 06) (t 15 00 15)) (Interval 1) [] (WeekStart Monday) [] [] [] [] [] [] [BySecond 15, BySecond 20] []
+          `shouldBe` Just (WholeLocalTime (d 2020 08 06) (t 15 00 20))
     describe "BySetPos" $ do
       specify "The last weekday of the year" $
         forAllValid $ \tod ->
-          yearlyDateTimeNextOccurrence limit (LocalTime (d 2022 10 05) tod) (Interval 1) [] (WeekStart Monday) [] [] [] [ByDayEvery Monday, ByDayEvery Tuesday, ByDayEvery Wednesday, ByDayEvery Thursday, ByDayEvery Friday] [] [] [] [BySetPos (-1)]
-            `shouldBe` Just (LocalTime (d 2022 12 30) tod)
+          yearlyDateTimeNextOccurrence limit (WholeLocalTime (d 2022 10 05) tod) (Interval 1) [] (WeekStart Monday) [] [] [] [ByDayEvery Monday, ByDayEvery Tuesday, ByDayEvery Wednesday, ByDayEvery Thursday, ByDayEvery Friday] [] [] [] [BySetPos (-1)]
+            `shouldBe` Just (WholeLocalTime (d 2022 12 30) tod)
   describe "yearlyDateNextOccurrence limit" $ do
     --  An unimportant limit because we don't specify any rules that have no occurrences
     let limit = d 2030 01 01

@@ -9,13 +9,14 @@ module ICal.PropertyType.DateTimeSpec (spec) where
 import Conformance
 import Data.Either
 import qualified Data.Map.Strict as M
-import Data.Time (LocalTime (..), TimeOfDay (..), fromGregorian, localTimeToUTC, utc)
+import Data.Time (fromGregorian, utc)
 import Data.Void
 import ICal.ContentLine
 import ICal.PropertyType.Class
 import ICal.PropertyType.Date
 import ICal.PropertyType.DateTime
 import ICal.PropertyType.Gen
+import ICal.WholeTime
 import Test.Syd
 import Test.Syd.Validity
 
@@ -30,13 +31,13 @@ spec = do
     --     date-fullyear      = 4DIGIT
     -- @
     it "is not valid in a year that four digits cannot write" $ do
-      shouldBeInvalid (DateTimeUTC (localTimeToUTC utc (LocalTime (fromGregorian 10000 1 1) (TimeOfDay 0 0 0))))
-      shouldBeInvalid (DateTimeFloating (LocalTime (fromGregorian (-1) 1 1) (TimeOfDay 0 0 0)))
+      shouldBeInvalid (DateTimeUTC (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 10000 1 1) (WholeTimeOfDay 0 0 0))))
+      shouldBeInvalid (DateTimeFloating (WholeLocalTime (fromGregorian (-1) 1 1) (WholeTimeOfDay 0 0 0)))
 
   describe "dateTimeDate" $
     it "gives the date where the date-time was written, so the same instant can have different dates" $ do
-      let inUTC = DateTimeUTC (localTimeToUTC utc (LocalTime (fromGregorian 2024 1 1) (TimeOfDay 1 0 0)))
-      let inNewYork = DateTimeZoned "America/New_York" (LocalTime (fromGregorian 2023 12 31) (TimeOfDay 20 0 0))
+      let inUTC = DateTimeUTC (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 2024 1 1) (WholeTimeOfDay 1 0 0)))
+      let inNewYork = DateTimeZoned "America/New_York" (WholeLocalTime (fromGregorian 2023 12 31) (WholeTimeOfDay 20 0 0))
       (dateTimeDate inUTC, dateTimeDate inNewYork)
         `shouldBe` (Date (fromGregorian 2024 1 1), Date (fromGregorian 2023 12 31))
 
@@ -47,11 +48,11 @@ spec = do
             contentLineValueParams = M.singleton "VALUE" ["DATE-TIME"]
           }
       )
-      (DateTimeFloating $ LocalTime (fromGregorian 1998 01 18) (TimeOfDay 23 00 00))
+      (DateTimeFloating $ WholeLocalTime (fromGregorian 1998 01 18) (WholeTimeOfDay 23 00 00))
 
     propertyTypeExampleSpec
       (mkSimpleContentLineValue "19980118T230000")
-      (DateTimeFloating $ LocalTime (fromGregorian 1998 01 18) (TimeOfDay 23 00 00))
+      (DateTimeFloating $ WholeLocalTime (fromGregorian 1998 01 18) (WholeTimeOfDay 23 00 00))
 
     propertyTypeParseExampleSpec
       ( ContentLineValue
@@ -59,11 +60,11 @@ spec = do
             contentLineValueParams = M.singleton "VALUE" ["DATE-TIME"]
           }
       )
-      (DateTimeUTC $ localTimeToUTC utc $ LocalTime (fromGregorian 1998 01 19) (TimeOfDay 07 00 00))
+      (DateTimeUTC $ wholeLocalTimeToUTC utc $ WholeLocalTime (fromGregorian 1998 01 19) (WholeTimeOfDay 07 00 00))
 
     propertyTypeExampleSpec
       (mkSimpleContentLineValue "19980119T070000Z")
-      (DateTimeUTC $ localTimeToUTC utc $ LocalTime (fromGregorian 1998 01 19) (TimeOfDay 07 00 00))
+      (DateTimeUTC $ wholeLocalTimeToUTC utc $ WholeLocalTime (fromGregorian 1998 01 19) (WholeTimeOfDay 07 00 00))
 
     propertyTypeParseExampleSpec
       ( ContentLineValue
@@ -71,11 +72,11 @@ spec = do
             contentLineValueParams = M.singleton "VALUE" ["DATE-TIME"]
           }
       )
-      (DateTimeFloating $ LocalTime (fromGregorian 1997 07 14) (TimeOfDay 13 30 00))
+      (DateTimeFloating $ WholeLocalTime (fromGregorian 1997 07 14) (WholeTimeOfDay 13 30 00))
 
     propertyTypeExampleSpec
       (mkSimpleContentLineValue "19970714T133000")
-      (DateTimeFloating $ LocalTime (fromGregorian 1997 07 14) (TimeOfDay 13 30 00))
+      (DateTimeFloating $ WholeLocalTime (fromGregorian 1997 07 14) (WholeTimeOfDay 13 30 00))
 
     propertyTypeParseExampleSpec
       ( ContentLineValue
@@ -83,11 +84,11 @@ spec = do
             contentLineValueParams = M.singleton "VALUE" ["DATE-TIME"]
           }
       )
-      (DateTimeUTC $ localTimeToUTC utc $ LocalTime (fromGregorian 1997 07 14) (TimeOfDay 17 30 00))
+      (DateTimeUTC $ wholeLocalTimeToUTC utc $ WholeLocalTime (fromGregorian 1997 07 14) (WholeTimeOfDay 17 30 00))
 
     propertyTypeExampleSpec
       (mkSimpleContentLineValue "19970714T173000Z")
-      (DateTimeUTC $ localTimeToUTC utc $ LocalTime (fromGregorian 1997 07 14) (TimeOfDay 17 30 00))
+      (DateTimeUTC $ wholeLocalTimeToUTC utc $ WholeLocalTime (fromGregorian 1997 07 14) (WholeTimeOfDay 17 30 00))
 
     propertyTypeParseExampleSpec
       ( ContentLineValue
@@ -99,7 +100,7 @@ spec = do
             contentLineValueRaw = "19980119T020000"
           }
       )
-      (DateTimeZoned "America/New_York" $ LocalTime (fromGregorian 1998 01 19) (TimeOfDay 02 00 00))
+      (DateTimeZoned "America/New_York" $ WholeLocalTime (fromGregorian 1998 01 19) (WholeTimeOfDay 02 00 00))
 
     propertyTypeExampleSpec
       ( ContentLineValue
@@ -107,7 +108,7 @@ spec = do
             contentLineValueRaw = "19980119T020000"
           }
       )
-      (DateTimeZoned "America/New_York" $ LocalTime (fromGregorian 1998 01 19) (TimeOfDay 02 00 00))
+      (DateTimeZoned "America/New_York" $ WholeLocalTime (fromGregorian 1998 01 19) (WholeTimeOfDay 02 00 00))
 
     -- [section 3.3.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.5)
     --

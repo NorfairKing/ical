@@ -4,19 +4,20 @@ module ICal.Recurrence.RecurrenceRule.MonthlySpec (spec) where
 
 import Data.GenValidity.Time ()
 import Data.Maybe
-import Data.Time (DayOfWeek (..), LocalTime (..), TimeOfDay (..), fromGregorian, midnight)
+import Data.Time (DayOfWeek (..), fromGregorian)
 import ICal.PropertyType.RecurrenceRule
 import ICal.Recurrence.RecurrenceRule
 import ICal.Recurrence.RecurrenceRule.Monthly
 import ICal.Recurrence.TestUtils
+import ICal.WholeTime
 import Test.Syd
 import Test.Syd.Validity
 
 spec :: Spec
 spec = do
   let d = fromGregorian
-  let l = LocalTime
-  let t = TimeOfDay
+  let l = WholeLocalTime
+  let t = WholeTimeOfDay
   describe "recurRecurrenceRuleLocalTimes" $ do
     specify "it works for this complex example" $
       forAllValid $ \tod ->
@@ -30,14 +31,14 @@ spec = do
                   recurrenceRuleWeekStart = WeekStart Wednesday,
                   recurrenceRuleBySetPos = [BySetPos (-1)]
                 }
-            start = LocalTime (d 2020 08 30) tod
+            start = WholeLocalTime (d 2020 08 30) tod
          in --  This limit will be reached and cut of 2 recurrences
             shouldRecur (recurRecurrenceRuleLocalTimes limit start rule)
-              `shouldReturn` [ LocalTime (d 2020 08 30) tod,
-                               LocalTime (d 2021 04 27) tod,
-                               LocalTime (d 2021 08 31) tod,
-                               LocalTime (d 2022 04 26) tod,
-                               LocalTime (d 2022 08 30) tod
+              `shouldReturn` [ WholeLocalTime (d 2020 08 30) tod,
+                               WholeLocalTime (d 2021 04 27) tod,
+                               WholeLocalTime (d 2021 08 31) tod,
+                               WholeLocalTime (d 2022 04 26) tod,
+                               WholeLocalTime (d 2022 08 30) tod
                              ]
     specify "BySetPos selects the last week day of the month, no matter where the limit lies" $ do
       -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
@@ -61,16 +62,16 @@ spec = do
               { recurrenceRuleByDay = [ByDayEvery Monday, ByDayEvery Tuesday, ByDayEvery Wednesday, ByDayEvery Thursday, ByDayEvery Friday],
                 recurrenceRuleBySetPos = [BySetPos (-1)]
               }
-      let start = l (d 2020 01 01) midnight
+      let start = l (d 2020 01 01) wholeMidnight
       shouldRecur (recurRecurrenceRuleLocalTimes (d 2020 03 31) start rule)
-        `shouldReturn` [ l (d 2020 01 01) midnight,
-                         l (d 2020 01 31) midnight,
-                         l (d 2020 02 28) midnight,
-                         l (d 2020 03 31) midnight
+        `shouldReturn` [ l (d 2020 01 01) wholeMidnight,
+                         l (d 2020 01 31) wholeMidnight,
+                         l (d 2020 02 28) wholeMidnight,
+                         l (d 2020 03 31) wholeMidnight
                        ]
       shouldRecur (recurRecurrenceRuleLocalTimes (d 2020 02 20) start rule)
-        `shouldReturn` [ l (d 2020 01 01) midnight,
-                         l (d 2020 01 31) midnight
+        `shouldReturn` [ l (d 2020 01 01) wholeMidnight,
+                         l (d 2020 01 31) wholeMidnight
                        ]
   describe "monthlyDateTimeRecurrence" $ do
     let monthlyDateTimeNextOccurrence start lim i ba bb bc bd be bf bg =
@@ -144,27 +145,27 @@ spec = do
             `shouldBe` Just (l (d 2019 11 27) tod)
     describe "ByHour" $ do
       specify "16h every other month" $
-        monthlyDateTimeNextOccurrence limit (LocalTime (d 2020 08 06) (t 16 00 00)) (Interval 2) [] [] [] [ByHour 16] [] [] []
-          `shouldBe` Just (LocalTime (d 2020 10 06) (t 16 00 00))
+        monthlyDateTimeNextOccurrence limit (WholeLocalTime (d 2020 08 06) (t 16 00 00)) (Interval 2) [] [] [] [ByHour 16] [] [] []
+          `shouldBe` Just (WholeLocalTime (d 2020 10 06) (t 16 00 00))
     describe "ByMinute" $ do
       specify "16h20 every third month" $
-        monthlyDateTimeNextOccurrence limit (LocalTime (d 2020 08 06) (t 16 20 00)) (Interval 3) [] [] [] [ByHour 16] [ByMinute 20] [] []
-          `shouldBe` Just (LocalTime (d 2020 11 06) (t 16 20 00))
+        monthlyDateTimeNextOccurrence limit (WholeLocalTime (d 2020 08 06) (t 16 20 00)) (Interval 3) [] [] [] [ByHour 16] [ByMinute 20] [] []
+          `shouldBe` Just (WholeLocalTime (d 2020 11 06) (t 16 20 00))
     describe "BySecond" $ do
       specify "16h20m30s every fourth month" $
-        monthlyDateTimeNextOccurrence limit (LocalTime (d 2020 08 06) (t 16 20 30)) (Interval 4) [] [] [] [ByHour 16] [ByMinute 20] [BySecond 30] []
-          `shouldBe` Just (LocalTime (d 2020 12 06) (t 16 20 30))
+        monthlyDateTimeNextOccurrence limit (WholeLocalTime (d 2020 08 06) (t 16 20 30)) (Interval 4) [] [] [] [ByHour 16] [ByMinute 20] [BySecond 30] []
+          `shouldBe` Just (WholeLocalTime (d 2020 12 06) (t 16 20 30))
       specify "every 15th and 20th second" $
-        monthlyDateTimeNextOccurrence limit (LocalTime (d 2020 08 06) (t 15 00 15)) (Interval 1) [] [] [] [] [] [BySecond 15, BySecond 20] []
-          `shouldBe` Just (LocalTime (d 2020 08 06) (t 15 00 20))
+        monthlyDateTimeNextOccurrence limit (WholeLocalTime (d 2020 08 06) (t 15 00 15)) (Interval 1) [] [] [] [] [] [BySecond 15, BySecond 20] []
+          `shouldBe` Just (WholeLocalTime (d 2020 08 06) (t 15 00 20))
     describe "BySetPos" $ do
       specify "The last weekday of the month" $
         forAllValid $ \tod ->
-          monthlyDateTimeNextOccurrence limit (LocalTime (d 2020 04 30) tod) (Interval 1) [] [] [ByDayEvery Monday, ByDayEvery Tuesday, ByDayEvery Wednesday, ByDayEvery Thursday, ByDayEvery Friday] [] [] [] [BySetPos (-1)]
-            `shouldBe` Just (LocalTime (d 2020 05 29) tod)
+          monthlyDateTimeNextOccurrence limit (WholeLocalTime (d 2020 04 30) tod) (Interval 1) [] [] [ByDayEvery Monday, ByDayEvery Tuesday, ByDayEvery Wednesday, ByDayEvery Thursday, ByDayEvery Friday] [] [] [] [BySetPos (-1)]
+            `shouldBe` Just (WholeLocalTime (d 2020 05 29) tod)
   describe "monthlyDateNextOccurrence" $ do
     let monthlyDateNextOccurrence lim start i ba bb bc bd =
-          fmap localDay $ listToMaybe $ monthlyDateTimeRecurrence lim (LocalTime start midnight) i ba bb bc [] [] [] bd
+          fmap wholeLocalTimeDay $ listToMaybe $ monthlyDateTimeRecurrence lim (WholeLocalTime start wholeMidnight) i ba bb bc [] [] [] bd
     --  An unimportant limit because we don't specify any rules that have no occurrances
     let limit = d 2023 01 01
     describe "No ByX's" $ do

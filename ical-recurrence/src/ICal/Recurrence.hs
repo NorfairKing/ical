@@ -613,7 +613,7 @@ recurRecurrenceRule component limit start mEndOrDuration recurrenceRule = do
 -- kept.
 --
 -- We move the 'Until' rather than the occurrences because
--- 'recurRecurrenceRuleDateTimeStarts' is given a bare 'Time.LocalTime' and has
+-- 'recurRecurrenceRuleDateTimeStarts' is given a bare 'WholeLocalTime' and has
 -- no time zone to resolve with, and because unresolving one bound is cheaper
 -- than resolving every occurrence.
 -- | Whether a local time exists in the time zone that a 'DateTimeStart' names
@@ -634,7 +634,7 @@ recurRecurrenceRule component limit start mEndOrDuration recurrenceRule = do
 -- That round trip needs a time zone, so it only judges a zoned start.  For
 -- anything else it says yes and leaves the occurrences alone.  A leap second is
 -- judged either way, because it needs no time zone to rule out.
-localTimeExists :: DateTimeStart -> R (Time.LocalTime -> Bool)
+localTimeExists :: DateTimeStart -> R (WholeLocalTime -> Bool)
 localTimeExists start = do
   mTimeZoneCtx <- case start of
     DateTimeStartDateTime (DateTimeZoned tzid _) -> asks (M.lookup tzid)
@@ -659,7 +659,7 @@ localTimeExists start = do
 -- @
 --
 -- So a rule may ask for second 60, and 'bySecondExpand' puts it into a
--- 'Time.TimeOfDay' as it stands.  Dividing an instant into a wall clock never
+-- 'WholeTimeOfDay' as it stands.  Dividing an instant into a wall clock never
 -- produces one, though: whether such a local time survives being resolved and
 -- unresolved depends on the time of day and on the offset, so honouring it
 -- would make the recurrence set depend on facts about neither the rule nor the
@@ -669,8 +669,8 @@ localTimeExists start = do
 -- is the same answer whatever DTSTART's value type is.  The cost is that
 -- BYSECOND=60 never generates an instance.  That is the honest outcome: real
 -- leap seconds are announced for particular dates, and nothing here knows which.
-isLeapSecond :: Time.LocalTime -> Bool
-isLeapSecond = (>= 60) . Time.todSec . Time.localTimeOfDay
+isLeapSecond :: WholeLocalTime -> Bool
+isLeapSecond = (>= 60) . wholeTimeOfDaySecond . wholeLocalTimeTimeOfDay
 
 -- | Drop the instances that fall after a UTC 'Until'
 --
@@ -697,7 +697,7 @@ boundByUntil start recurrenceRule starts = case (start, recurrenceRuleUntilCount
     pure $ case M.lookup tzid ctxMap of
       Nothing -> starts
       Just (resolutionCtx, _) ->
-        let toUTC :: DateTimeStart -> Maybe Time.UTCTime
+        let toUTC :: DateTimeStart -> Maybe WholeUTCTime
             toUTC = \case
               DateTimeStartDateTime (DateTimeZoned _ localTime) -> tryToResolveLocalTime' resolutionCtx localTime
               DateTimeStartDateTime (DateTimeFloating _) -> Nothing
@@ -725,7 +725,7 @@ localiseUntil start recurrenceRule = case (start, recurrenceRuleUntilCount recur
         -- can look later than the bound in local terms while still being at or
         -- before it in instants, by as much as the difference between two of
         -- the zone's offsets from UTC, which is well under a day.
-        let slackLocalTime = Time.addLocalTime Time.nominalDay localTime
+        let slackLocalTime = addSecondsToLocalTime secondsPerDay localTime
          in recurrenceRule {recurrenceRuleUntilCount = Just (Left (UntilDateTimeFloating slackLocalTime))}
   _ -> pure recurrenceRule
 
@@ -881,6 +881,8 @@ exceptionInstants = \case
 -- Unlike 'resolveDateTimeStart' this does not fail when the calendar does not
 -- define the time zone, so that it can be used to compare instants
 -- opportunistically.
+--
+-- A floating time does not name an instant, so it does not resolve either.
 tryResolveDateTimeStart :: DateTimeStart -> R (Maybe Timestamp)
 tryResolveDateTimeStart = \case
   DateTimeStartDate date -> pure $ Just $ resolveDate date
@@ -888,7 +890,7 @@ tryResolveDateTimeStart = \case
 
 tryResolveDateTime :: DateTime -> R (Maybe Timestamp)
 tryResolveDateTime = \case
-  DateTimeFloating localTime -> pure $ Just $ TimestampLocalTime localTime
+  DateTimeFloating _ -> pure Nothing
   DateTimeUTC utcTime -> pure $ Just $ TimestampUTCTime utcTime
   DateTimeZoned tzid localTime -> do
     ctxMap <- ask
@@ -898,8 +900,8 @@ tryResolveDateTime = \case
 
 -- | Remove the occurrences that an exception date names as it is written
 --
--- Only a date-time can name a time zone that the calendar does not define.
--- A date always resolves, so 'removeExceptionInstants' covers those.
+-- Only a date-time can be floating or name a time zone that the calendar does
+-- not define.  A date always resolves, so 'removeExceptionInstants' covers those.
 removeExceptionDatetimes ::
   ExceptionDateTimes ->
   Set (Occurrence component) ->
@@ -958,9 +960,7 @@ computeNewEnd originalStart end newStart =
        in case newStart of
             DateTimeStartDate newDate -> pure $ RecurrenceEndDate (dateAddDays exactDuration newDate)
             DateTimeStartDateTime newDateTime -> do
-              let integerToNominalDiffTime :: Integer -> Time.NominalDiffTime
-                  integerToNominalDiffTime = fromInteger
-              newEndDateTime <- addExactDuration (integerToNominalDiffTime exactDuration * Time.nominalDay) newDateTime
+              newEndDateTime <- addExactDuration (exactDuration * secondsPerDay) newDateTime
               pure $ RecurrenceEndDateTime newEndDateTime
     (DateTimeStartDateTime startDateTime, RecurrenceEndDateTime endDateTime) ->
       case newStart of
@@ -973,7 +973,7 @@ computeNewEnd originalStart end newStart =
         -- to whole days, and never down to none.
         DateTimeStartDate newDate -> do
           exactDuration <- dateTimeExactDuration startDateTime endDateTime
-          let days = max 1 $ ceiling $ exactDuration / Time.nominalDay
+          let days = max 1 $ negate $ negate exactDuration `div` secondsPerDay
           pure $ RecurrenceEndDate (dateAddDays days newDate)
     -- These two cases represent invalid ical:
     -- [section 3.6.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.1)
@@ -1010,25 +1010,25 @@ dateExactDuration :: Date -> Date -> Integer
 dateExactDuration = flip diffDates
 
 -- Compute the exact duration difference between two 'DateTime's
-dateTimeExactDuration :: DateTime -> DateTime -> R Time.NominalDiffTime
+dateTimeExactDuration :: DateTime -> DateTime -> R Integer
 dateTimeExactDuration start end = case (start, end) of
   (DateTimeFloating lt1, DateTimeFloating lt2) ->
     -- Assuming the same timezone
-    pure $ Time.diffLocalTime lt2 lt1
-  (DateTimeUTC ut1, DateTimeUTC ut2) -> pure $ Time.diffUTCTime ut2 ut1
+    pure $ diffLocalTimeSeconds lt2 lt1
+  (DateTimeUTC ut1, DateTimeUTC ut2) -> pure $ diffUTCTimeSeconds ut2 ut1
   (DateTimeZoned tzid1 lt1, DateTimeZoned tzid2 lt2) -> do
     u1 <- resolveLocalTimeR tzid1 lt1
     u2 <- resolveLocalTimeR tzid2 lt2
     dateTimeExactDuration (DateTimeUTC u1) (DateTimeUTC u2)
   _ -> unfixableErrorR $ RecurrenceErrorExactDurationMismatch start end
 
-addExactDuration :: Time.NominalDiffTime -> DateTime -> R DateTime
-addExactDuration ndt = \case
-  DateTimeFloating lt -> pure $ DateTimeFloating $ Time.addLocalTime ndt lt
-  DateTimeUTC ut -> pure $ DateTimeUTC $ Time.addUTCTime ndt ut
+addExactDuration :: Integer -> DateTime -> R DateTime
+addExactDuration seconds = \case
+  DateTimeFloating lt -> pure $ DateTimeFloating $ addSecondsToLocalTime seconds lt
+  DateTimeUTC ut -> pure $ DateTimeUTC $ addSecondsToUTCTime seconds ut
   DateTimeZoned tzid lt -> do
     ut <- resolveLocalTimeR tzid lt
-    lt' <- unresolveUTCTimeR tzid (Time.addUTCTime ndt ut)
+    lt' <- unresolveUTCTimeR tzid (addSecondsToUTCTime seconds ut)
     pure $ DateTimeZoned tzid lt'
 
 resolveOccurrence :: Occurrence component -> R (Resolved component)
@@ -1047,16 +1047,15 @@ resolveEndDuration mts = \case
     Nothing -> Nothing -- Start timestamp but no end timestamp: Nothing we can do.
     Just ts ->
       Just $
-        let ndt = durationNominalDiffTime duration
+        let seconds = durationSeconds duration
          in case ts of
               TimestampDay d ->
-                let (diff, _) = Time.timeToDaysAndTimeOfDay ndt
-                 in TimestampDay $ Time.addDays diff d
+                TimestampDay $ Time.addDays (seconds `div` secondsPerDay) d
               -- This is not correct, because we don't know anything about when
               -- the timezone that this floating time refers to changes, but
               -- there's nothing better we can do.
-              TimestampLocalTime lt -> TimestampLocalTime $ Time.addLocalTime ndt lt
-              TimestampUTCTime ut -> TimestampUTCTime $ Time.addUTCTime ndt ut
+              TimestampLocalTime lt -> TimestampLocalTime $ addSecondsToLocalTime seconds lt
+              TimestampUTCTime ut -> TimestampUTCTime $ addSecondsToUTCTime seconds ut
 
 resolveRecurrenceEnd :: RecurrenceEnd -> R Timestamp
 resolveRecurrenceEnd = \case
@@ -1091,56 +1090,58 @@ resolveDateTime = \case
 --
 -- Consumers must not hand-roll this: keeping the UTC wall-clock for a UTC
 -- 'DateTime' would be wrong by the display zone's offset.
-unresolveTimestampR :: TimeZoneIdentifierParam -> Timestamp -> R (Either Time.Day Time.LocalTime)
+unresolveTimestampR :: TimeZoneIdentifierParam -> Timestamp -> R (Either Time.Day WholeLocalTime)
 unresolveTimestampR tzid = \case
   TimestampDay d -> pure $ Left d
   TimestampLocalTime lt -> pure $ Right lt
   TimestampUTCTime ut -> Right <$> unresolveUTCTimeR tzid ut
 
-resolveUTCTime :: Time.TimeZone -> Time.UTCTime -> Time.LocalTime
-resolveUTCTime = Time.utcToLocalTime
+resolveUTCTime :: Time.TimeZone -> WholeUTCTime -> WholeLocalTime
+resolveUTCTime = wholeUTCToLocalTime
 
-resolveLocalTimeR :: TimeZoneIdentifierParam -> Time.LocalTime -> R Time.UTCTime
+resolveLocalTimeR :: TimeZoneIdentifierParam -> WholeLocalTime -> R WholeUTCTime
 resolveLocalTimeR tzid localTime = do
   rctx <- requireResolutionCtx tzid
   R $ lift $ resolveLocalTime' rctx localTime
 
-resolveLocalTime :: TimeZone -> Time.LocalTime -> Resolv Time.UTCTime
+resolveLocalTime :: TimeZone -> WholeLocalTime -> Resolv WholeUTCTime
 resolveLocalTime zone localTime = do
   mUtcTime <- tryToResolveLocalTime zone localTime
   case mUtcTime of
     Nothing -> unfixableError $ RecurrenceErrorFailedToResolveLocalTime zone localTime
     Just ut -> pure ut
 
-resolveLocalTime' :: ResolutionCtx -> Time.LocalTime -> Resolv Time.UTCTime
+-- This can only fail without any offsets, so the error always holds an empty map.
+{-# ANN resolveLocalTime' ("DisableMutation: ConstConstructor" :: String) #-}
+resolveLocalTime' :: ResolutionCtx -> WholeLocalTime -> Resolv WholeUTCTime
 resolveLocalTime' offsetMap localTime = do
   let mUtcTime = tryToResolveLocalTime' offsetMap localTime
   case mUtcTime of
     Nothing -> unfixableError $ RecurrenceErrorFailedToResolveLocalTimeCached offsetMap localTime
     Just ut -> pure ut
 
-tryToResolveLocalTime :: TimeZone -> Time.LocalTime -> Resolv (Maybe Time.UTCTime)
+tryToResolveLocalTime :: TimeZone -> WholeLocalTime -> Resolv (Maybe WholeUTCTime)
 tryToResolveLocalTime zone localTime = do
   mOffset <- chooseResolutionOffset zone localTime
   pure $ do
     offset <- mOffset
     let tz = utcOffsetTimeZone offset
-    pure $ Time.localTimeToUTC tz localTime
+    pure $ wholeLocalTimeToUTC tz localTime
 
-tryToResolveLocalTime' :: ResolutionCtx -> Time.LocalTime -> Maybe Time.UTCTime
+tryToResolveLocalTime' :: ResolutionCtx -> WholeLocalTime -> Maybe WholeUTCTime
 tryToResolveLocalTime' offsetMap localTime =
   let mOffset = chooseResolutionOffset' offsetMap localTime
    in do
         offset <- mOffset
         let tz = utcOffsetTimeZone offset
-        pure $ Time.localTimeToUTC tz localTime
+        pure $ wholeLocalTimeToUTC tz localTime
 
-chooseResolutionOffset :: TimeZone -> Time.LocalTime -> Resolv (Maybe UTCOffset)
+chooseResolutionOffset :: TimeZone -> WholeLocalTime -> Resolv (Maybe UTCOffset)
 chooseResolutionOffset zone localTime = do
-  offsetMap <- timeZoneRuleOccurrences (Time.localDay localTime) zone
+  offsetMap <- timeZoneRuleOccurrences (wholeLocalTimeDay localTime) zone
   pure $ chooseResolutionOffset' offsetMap localTime
 
-chooseResolutionOffset' :: ResolutionCtx -> Time.LocalTime -> Maybe UTCOffset
+chooseResolutionOffset' :: ResolutionCtx -> WholeLocalTime -> Maybe UTCOffset
 chooseResolutionOffset' offsetMap localTime =
   let mTransition = M.lookupLE localTime offsetMap <|> M.lookupGE localTime offsetMap
    in do
@@ -1150,47 +1151,49 @@ chooseResolutionOffset' offsetMap localTime =
             then from
             else to
 
-unresolveUTCTimeR :: TimeZoneIdentifierParam -> Time.UTCTime -> R Time.LocalTime
+unresolveUTCTimeR :: TimeZoneIdentifierParam -> WholeUTCTime -> R WholeLocalTime
 unresolveUTCTimeR tzid utcTime = do
   uctx <- requireUnresolutionCtx tzid
   R $ lift $ unresolveUTCTime' uctx utcTime
 
-unresolveUTCTime :: TimeZone -> Time.UTCTime -> Resolv Time.LocalTime
+unresolveUTCTime :: TimeZone -> WholeUTCTime -> Resolv WholeLocalTime
 unresolveUTCTime zone utcTime = do
   mUtcTime <- tryToUnresolveUTCTime zone utcTime
   case mUtcTime of
     Nothing -> unfixableError $ RecurrenceErrorFailedToUnresolveUTCTime zone utcTime
     Just lt -> pure lt
 
-unresolveUTCTime' :: UnresolutionCtx -> Time.UTCTime -> Resolv Time.LocalTime
+-- This can only fail without any offsets, so the error always holds an empty map.
+{-# ANN unresolveUTCTime' ("DisableMutation: ConstConstructor" :: String) #-}
+unresolveUTCTime' :: UnresolutionCtx -> WholeUTCTime -> Resolv WholeLocalTime
 unresolveUTCTime' offsetMap utcTime = do
   let mUtcTime = tryToUnresolveUTCTime' offsetMap utcTime
   case mUtcTime of
     Nothing -> unfixableError $ RecurrenceErrorFailedToUnresolveUTCTimeCached offsetMap utcTime
     Just lt -> pure lt
 
-tryToUnresolveUTCTime :: TimeZone -> Time.UTCTime -> Resolv (Maybe Time.LocalTime)
+tryToUnresolveUTCTime :: TimeZone -> WholeUTCTime -> Resolv (Maybe WholeLocalTime)
 tryToUnresolveUTCTime zone utcTime = do
   mOffset <- chooseUnresolutionOffset zone utcTime
   pure $ do
     offset <- mOffset
     let tz = utcOffsetTimeZone offset
-    pure $ Time.utcToLocalTime tz utcTime
+    pure $ wholeUTCToLocalTime tz utcTime
 
-tryToUnresolveUTCTime' :: UnresolutionCtx -> Time.UTCTime -> Maybe Time.LocalTime
+tryToUnresolveUTCTime' :: UnresolutionCtx -> WholeUTCTime -> Maybe WholeLocalTime
 tryToUnresolveUTCTime' offsetMap utcTime =
   let mOffset = chooseUnresolutionOffset' offsetMap utcTime
    in do
         offset <- mOffset
         let tz = utcOffsetTimeZone offset
-        pure $ Time.utcToLocalTime tz utcTime
+        pure $ wholeUTCToLocalTime tz utcTime
 
-chooseUnresolutionOffset :: TimeZone -> Time.UTCTime -> Resolv (Maybe UTCOffset)
+chooseUnresolutionOffset :: TimeZone -> WholeUTCTime -> Resolv (Maybe UTCOffset)
 chooseUnresolutionOffset zone utcTime = do
-  offsetMap <- timeZoneRuleUTCOccurrences (Time.utctDay utcTime) zone
+  offsetMap <- timeZoneRuleUTCOccurrences (wholeUTCTimeDay utcTime) zone
   pure $ chooseUnresolutionOffset' offsetMap utcTime
 
-chooseUnresolutionOffset' :: UnresolutionCtx -> Time.UTCTime -> Maybe UTCOffset
+chooseUnresolutionOffset' :: UnresolutionCtx -> WholeUTCTime -> Maybe UTCOffset
 chooseUnresolutionOffset' offsetMap utcTime =
   let mTransition = M.lookupLE utcTime offsetMap <|> M.lookupGE utcTime offsetMap
    in do
@@ -1263,12 +1266,12 @@ buildUnresolutionCtx :: ResolutionCtx -> UnresolutionCtx
 buildUnresolutionCtx m =
   let modify (lt, (from, to)) =
         let tz = utcOffsetTimeZone from
-            ut = Time.localTimeToUTC tz lt
+            ut = wholeLocalTimeToUTC tz lt
          in (ut, (from, to))
    in M.fromList $ map modify $ M.toList m
 
 -- | Compute when, until a given limit, the following observance changes the UTC offset
-observanceOccurrences :: Time.Day -> Observance -> R (Set Time.LocalTime)
+observanceOccurrences :: Time.Day -> Observance -> R (Set WholeLocalTime)
 observanceOccurrences limit Observance {..} = do
   let recurrence =
         Recurrence
@@ -1288,7 +1291,7 @@ observanceOccurrences limit Observance {..} = do
 
   -- An observance starts at a local time, so an instance that does not start at
   -- one is dropped.
-  let go :: Occurrence () -> Maybe Time.LocalTime
+  let go :: Occurrence () -> Maybe WholeLocalTime
       go occurrence = do
         dts <- occurrenceStart occurrence
         case dts of
@@ -1309,8 +1312,7 @@ localiseObservanceUntil :: TimeZoneOffsetFrom -> RecurrenceRule -> RecurrenceRul
 localiseObservanceUntil offsetFrom recurrenceRule =
   case recurrenceRuleUntilCount recurrenceRule of
     Just (Left (UntilDateTimeUTC ut)) ->
-      let offsetSeconds = utcOffsetNominalDiffTime (unTimeZoneOffsetFrom offsetFrom)
-          localTime = Time.addLocalTime offsetSeconds (Time.utcToLocalTime Time.utc ut)
+      let localTime = utcOffsetUTCToLocalTime (unTimeZoneOffsetFrom offsetFrom) ut
        in recurrenceRule {recurrenceRuleUntilCount = Just (Left (UntilDateTimeFloating localTime))}
     Just (Left (UntilDateTimeFloating _)) -> recurrenceRule
     Just (Left (UntilDate _)) -> recurrenceRule

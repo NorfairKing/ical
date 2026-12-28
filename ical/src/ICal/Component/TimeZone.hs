@@ -35,7 +35,6 @@ import qualified Data.Map.Strict as M
 import Data.Proxy
 import Data.Set (Set)
 import qualified Data.Set as S
-import qualified Data.Time as Time
 import Data.Validity
 import Data.Validity.Text ()
 import Data.Validity.Time ()
@@ -45,12 +44,12 @@ import ICal.ContentLine (ContentLineName)
 import ICal.Parameter (TimeZoneIdentifierParam)
 import ICal.Property
 import ICal.Property.Other (OtherProperty)
-import ICal.PropertyType.Class
 import ICal.PropertyType.Date (Date (..))
 import ICal.PropertyType.DateTime
 import ICal.PropertyType.DateTimes (DateTimes (..))
 import ICal.PropertyType.RecurrenceRule
-import ICal.PropertyType.UTCOffset (utcOffsetNominalDiffTime)
+import ICal.PropertyType.UTCOffset (utcOffsetLocalTimeToUTC)
+import ICal.WholeTime
 
 -- |
 --
@@ -636,7 +635,7 @@ data Observance = Observance
     -- "DTSTART" in this usage MUST be specified as a date with a local
     -- time value.
     -- @
-    observanceDateTimeStart :: !Time.LocalTime,
+    observanceDateTimeStart :: !WholeLocalTime,
     observanceTimeZoneOffsetTo :: !TimeZoneOffsetTo,
     observanceTimeZoneOffsetFrom :: !TimeZoneOffsetFrom,
     -- [section 3.6.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.1)
@@ -672,7 +671,6 @@ validateObservance :: Observance -> Validation
 validateObservance o@Observance {..} =
   mconcat
     [ genericValidate o,
-      validateImpreciseLocalTime observanceDateTimeStart,
       -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
       --
       -- @
@@ -695,7 +693,7 @@ validateObservance o@Observance {..} =
 
 instance NFData Observance
 
-makeObservance :: Time.LocalTime -> TimeZoneOffsetFrom -> TimeZoneOffsetTo -> Observance
+makeObservance :: WholeLocalTime -> TimeZoneOffsetFrom -> TimeZoneOffsetTo -> Observance
 makeObservance start from to =
   Observance
     { observanceDateTimeStart = start,
@@ -835,17 +833,16 @@ traverseObservanceTimeZones visit observance =
 -- An UNTIL in local time is relative to TZOFFSETFROM, like the onsets it
 -- bounds, so converting it is exact.
 -- An UNTIL date gets the local time of DTSTART, which is a guess.
-fixObservanceUntil :: Time.LocalTime -> TimeZoneOffsetFrom -> RecurrenceRule -> CP RecurrenceRule
+fixObservanceUntil :: WholeLocalTime -> TimeZoneOffsetFrom -> RecurrenceRule -> CP RecurrenceRule
 fixObservanceUntil start offsetFrom rrule =
   case recurrenceRuleUntilCount rrule of
     Just (Left u) -> do
-      let offsetSeconds = utcOffsetNominalDiffTime (unTimeZoneOffsetFrom offsetFrom)
-      let toUTC :: Time.LocalTime -> Time.UTCTime
-          toUTC = Time.localTimeToUTC Time.utc . Time.addLocalTime (negate offsetSeconds)
+      let toUTC :: WholeLocalTime -> WholeUTCTime
+          toUTC = utcOffsetLocalTimeToUTC (unTimeZoneOffsetFrom offsetFrom)
       let mNewUntil = case u of
             UntilDateTimeUTC _ -> Nothing
             UntilDateTimeFloating lt -> Just $ UntilDateTimeUTC $ toUTC lt
-            UntilDate date -> Just $ UntilDateTimeUTC $ toUTC $ Time.LocalTime (unDate date) (Time.localTimeOfDay start)
+            UntilDate date -> Just $ UntilDateTimeUTC $ toUTC $ WholeLocalTime (unDate date) (wholeLocalTimeTimeOfDay start)
       case mNewUntil of
         Nothing -> pure rrule
         Just newUntil -> do

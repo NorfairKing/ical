@@ -2,7 +2,6 @@
 {-# LANGUAGE DerivingVia #-}
 {-# LANGUAGE FlexibleInstances #-}
 {-# LANGUAGE LambdaCase #-}
-{-# LANGUAGE OverloadedLists #-}
 {-# LANGUAGE RecordWildCards #-}
 {-# LANGUAGE ScopedTypeVariables #-}
 {-# LANGUAGE TypeFamilies #-}
@@ -20,10 +19,8 @@ where
 import Conformance
 import Control.DeepSeq
 import Data.Proxy
-import qualified Data.Set as S
 import Data.Set.NonEmpty (NESet)
 import qualified Data.Set.NonEmpty as NES
-import qualified Data.Time as Time
 import Data.Validity
 import Data.Validity.Text ()
 import Data.Validity.Time ()
@@ -33,29 +30,15 @@ import ICal.ContentLine
 import ICal.Parameter
 import ICal.PropertyType.Class
 import ICal.PropertyType.DateTime
+import ICal.WholeTime
 
 data DateTimes
-  = DateTimesFloating !(NESet Time.LocalTime)
-  | DateTimesUTC !(NESet Time.UTCTime)
-  | DateTimesZoned !TimeZoneIdentifierParam !(NESet Time.LocalTime)
+  = DateTimesFloating !(NESet WholeLocalTime)
+  | DateTimesUTC !(NESet WholeUTCTime)
+  | DateTimesZoned !TimeZoneIdentifierParam !(NESet WholeLocalTime)
   deriving (Show, Eq, Ord, Generic)
 
-instance Validity DateTimes where
-  validate = validateDateTimes
-
-{-# ANN validateDateTimes ("DisableMutations" :: String) #-}
-validateDateTimes :: DateTimes -> Validation
-validateDateTimes dt =
-  mconcat
-    [ genericValidate dt,
-      case dt of
-        DateTimesFloating ls ->
-          decorateList (S.toList (NES.toSet ls)) $ \l -> validateImpreciseLocalTime l
-        DateTimesUTC us ->
-          decorateList (S.toList (NES.toSet us)) $ \u -> validateImpreciseUTCTime u
-        DateTimesZoned _ ls ->
-          decorateList (S.toList (NES.toSet ls)) $ \l -> validateImpreciseLocalTime l
-    ]
+instance Validity DateTimes
 
 instance NFData DateTimes
 
@@ -68,12 +51,12 @@ dateTimesP :: ContentLineValue -> Conform PropertyTypeParseError PropertyTypeFix
 dateTimesP ContentLineValue {..} =
   case lookupParam contentLineValueParams of
     Nothing ->
-      (DateTimesUTC <$> parseTimesNESetText dateTimeUTCFormatStr contentLineValueRaw)
-        `altConform` (DateTimesFloating <$> parseTimesNESetText dateTimeFloatingFormatStr contentLineValueRaw)
+      (DateTimesUTC . NES.map floorUTCTime <$> parseTimesNESetText dateTimeUTCFormatStr contentLineValueRaw)
+        `altConform` (DateTimesFloating . NES.map floorLocalTime <$> parseTimesNESetText dateTimeFloatingFormatStr contentLineValueRaw)
     Just conformTzid ->
       DateTimesZoned
         <$> conformMapAll PropertyTypeParseErrorParameter PropertyTypeFixableErrorParameter id conformTzid
-        <*> parseTimesNESetText dateTimeZonedFormatStr contentLineValueRaw
+        <*> (NES.map floorLocalTime <$> parseTimesNESetText dateTimeZonedFormatStr contentLineValueRaw)
 
 dateTimesB :: DateTimes -> ContentLineValue
 dateTimesB = propertyTypeNESetB . toSet

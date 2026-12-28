@@ -39,7 +39,7 @@ spec = do
   describe "libicalImplementation" $
     -- libical only strips the whitespace of ASCII.
     it "leaves a time zone identifier of other whitespace alone" $ do
-      let start = Time.LocalTime (Time.fromGregorian 2020 1 1) (Time.TimeOfDay 0 0 0)
+      let start = WholeLocalTime (Time.fromGregorian 2020 1 1) (WholeTimeOfDay 0 0 0)
       let calendar =
             (makeCalendar (ProductIdentifier "x"))
               { calendarTimeZones =
@@ -48,7 +48,7 @@ spec = do
                       (S.singleton (TimeZoneObservanceStandard (Standard (makeObservance start (TimeZoneOffsetFrom (UTCOffset 0)) (TimeZoneOffsetTo (UTCOffset 0))))))
                   ],
                 calendarEvents =
-                  [ (makeEvent (UID "0") (DateTimeStamp (Time.UTCTime (Time.fromGregorian 2020 1 1) 0)))
+                  [ (makeEvent (UID "0") (DateTimeStamp (WholeUTCTime (Time.fromGregorian 2020 1 1) 0)))
                       { eventDateTimeStart = Just (DateTimeStartDateTime (DateTimeZoned (TimeZoneIdentifierParam (ParamValueUnquoted "\8239")) start))
                       }
                   ]

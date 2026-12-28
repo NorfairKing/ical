@@ -199,8 +199,8 @@ parseResolved t = case T.splitOn "\n" t of
       s -> Just <$> go (T.unpack s)
     go :: String -> Maybe Timestamp
     go s =
-      (TimestampLocalTime <$> parseTimeM False defaultTimeLocale localTimeFormat s)
-        <|> (TimestampUTCTime <$> parseTimeM False defaultTimeLocale utcTimeFormat s)
+      (TimestampLocalTime . floorLocalTime <$> parseTimeM False defaultTimeLocale localTimeFormat s)
+        <|> (TimestampUTCTime . floorUTCTime <$> parseTimeM False defaultTimeLocale utcTimeFormat s)
         <|> (TimestampDay <$> parseTimeM False defaultTimeLocale dayFormat s)
 
 renderResolveds :: Set (Resolved ()) -> Text
@@ -218,8 +218,8 @@ renderResolved Resolved {..} =
   where
     go = \case
       TimestampDay d -> formatTime defaultTimeLocale dayFormat d
-      TimestampLocalTime lt -> formatTime defaultTimeLocale localTimeFormat lt
-      TimestampUTCTime lt -> formatTime defaultTimeLocale utcTimeFormat lt
+      TimestampLocalTime lt -> formatTime defaultTimeLocale localTimeFormat (toLocalTime lt)
+      TimestampUTCTime lt -> formatTime defaultTimeLocale utcTimeFormat (toUTCTime lt)
 
 dayFormat :: String
 dayFormat = "Day %F"

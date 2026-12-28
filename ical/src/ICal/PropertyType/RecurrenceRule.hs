@@ -62,6 +62,7 @@ import ICal.Parameter
 import ICal.PropertyType.Class
 import ICal.PropertyType.Date
 import ICal.PropertyType.DateTime
+import ICal.WholeTime
 import Text.Read
 
 deriving instance Bounded Time.DayOfWeek -- Silly that this doesn't exist.
@@ -977,23 +978,11 @@ intervalB = T.pack . show @Word . unInterval
 -- @
 data Until
   = UntilDate !Date
-  | UntilDateTimeFloating !Time.LocalTime
-  | UntilDateTimeUTC !Time.UTCTime
+  | UntilDateTimeFloating !WholeLocalTime
+  | UntilDateTimeUTC !WholeUTCTime
   deriving (Show, Eq, Ord, Generic)
 
-instance Validity Until where
-  validate = validateUntil
-
-{-# ANN validateUntil ("DisableMutations" :: String) #-}
-validateUntil :: Until -> Validation
-validateUntil u =
-  mconcat
-    [ genericValidate u,
-      case u of
-        UntilDate _ -> valid
-        UntilDateTimeFloating lt -> validateImpreciseLocalTime lt
-        UntilDateTimeUTC ut -> validateImpreciseUTCTime ut
-    ]
+instance Validity Until
 
 instance NFData Until
 

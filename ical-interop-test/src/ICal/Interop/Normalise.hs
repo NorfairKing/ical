@@ -27,7 +27,6 @@ import qualified Data.Set as S
 import qualified Data.Set.NonEmpty as NES
 import Data.Text (Text)
 import qualified Data.Text as T
-import qualified Data.Time as Time
 import ICal
 import ICal.Interop.Everywhere
 import qualified Network.URI as Network
@@ -207,7 +206,7 @@ splitDateTimes = \case
 normalisePeriod :: Period -> Period
 normalisePeriod = \case
   PeriodStartEnd start end -> PeriodStartEnd start end
-  PeriodStartDuration start duration -> PeriodStartEnd start (Time.addUTCTime (durationNominalDiffTime duration) start)
+  PeriodStartDuration start duration -> PeriodStartEnd start (addSecondsToUTCTime (durationSeconds duration) start)
 
 -- | [section 3.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2)
 --
