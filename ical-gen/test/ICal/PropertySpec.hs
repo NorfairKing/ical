@@ -81,8 +81,25 @@ spec = do
 
   describe "Version" $ do
     genValidSpec @Version
+    genValidSpec @VersionIdentifier
     propertySpec @Version
-    propertyExampleSpec "VERSION:2.0" (Version "2.0")
+    propertyExampleSpec "VERSION:2.0" version20
+    propertyExampleSpec
+      "VERSION:1.0;2.0"
+      ( Version
+          { versionMinimum = Just (VersionIdentifier "1.0"),
+            versionMaximum = VersionIdentifier "2.0"
+          }
+      )
+    -- vervalue   = "2.0" / maxver / (minver ";" maxver)
+    it "does not parse an empty version" $
+      case runConformLenient (propertyContentLineP @Version "VERSION:") of
+        Left _ -> pure ()
+        Right value -> expectationFailure $ show value
+    it "does not parse more than two versions" $
+      case runConformLenient (propertyContentLineP @Version "VERSION:1.0;2.0;3.0") of
+        Left _ -> pure ()
+        Right value -> expectationFailure $ show value
 
   describe "Attachment" $ do
     genValidSpec @Attachment

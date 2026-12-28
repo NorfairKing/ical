@@ -36,7 +36,16 @@ instance GenValid CalendarTimeZoneIdentifier
 
 instance GenValid ProductIdentifier
 
-instance GenValid Version
+instance GenValid Version where
+  genValid = genValidStructurallyWithoutExtraChecking
+  shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
+
+instance GenValid VersionIdentifier where
+  genValid =
+    oneof
+      [ pure (versionMaximum version20),
+        genValidStructurallyWithoutExtraChecking `suchThat` isValid
+      ]
 
 instance GenValid CalendarScale where
   genValid = genValidStructurallyWithoutExtraChecking

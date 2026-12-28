@@ -25,6 +25,7 @@ import Data.Bitraversable (bitraverse)
 import Data.List.NonEmpty (NonEmpty)
 import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as M
+import Data.Maybe (isJust)
 import Data.Proxy
 import Data.Set (Set)
 import qualified Data.Set as S
@@ -274,6 +275,18 @@ instance Validity Todo where
       [ genericValidate t,
         validateMDateTimeStartRRule todoDateTimeStart todoRecurrenceRules,
         validateMDateTimeStartEndValueType todoDateTimeStart (todoDateTimeDueDuration >>= either (Just . dateTimeDueToEither) (const Nothing)),
+        -- [section 3.6.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.2)
+        --
+        -- @
+        --                ; If 'duration' appear in a 'todoprop',
+        --                ; then 'dtstart' MUST also appear in
+        --                ; the same 'todoprop'.
+        -- @
+        declare "There is a DTSTART when there is a DURATION" $
+          case todoDateTimeDueDuration of
+            Just (Right _) -> isJust todoDateTimeStart
+            Just (Left _) -> True
+            Nothing -> True,
         validateOtherProperties todoOtherProperties
       ]
 
@@ -358,7 +371,11 @@ vTodoP Component {..} = do
   mDuration <- optionalPropertyP componentProperties
   todoDateTimeDueDuration <- case (mDue, mDuration) of
     (Nothing, Nothing) -> pure Nothing
-    (Nothing, Just d) -> pure $ Just (Right d)
+    (Nothing, Just d) -> case todoDateTimeStart of
+      Just _ -> pure $ Just (Right d)
+      Nothing -> do
+        emitFixableError $ CalendarParseFixableErrorDurationOmittedWithoutStart d
+        pure Nothing
     (Just e, Nothing) -> pure $ Just (Left e)
     (Just e, Just d) -> do
       emitFixableError $ CalendarParseFixableErrorDurationOmittedBesideEnd "DUE" d

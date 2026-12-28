@@ -389,11 +389,27 @@ spec = do
         pure $ pureGoldenStringFile (fromRelFile errorFile) err
 
   describe "parseVCalendar" $ do
+    -- [section 3.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6)
+    --
+    -- @
+    --     component  = 1*(eventc / todoc / journalc / freebusyc /
+    --                  timezonec / iana-comp / x-comp)
+    -- @
+    it "is not valid without components" $
+      shouldBeInvalid (makeCalendar (ProductIdentifier "Example"))
+    it "refuses a calendar without components" $
+      case runConformLenient (parseVCalendar "BEGIN:VCALENDAR\r\nPRODID:Example\r\nVERSION:2.0\r\nEND:VCALENDAR\r\n") of
+        Left _ -> pure ()
+        Right calendar -> expectationFailure $ show calendar
     let calendarText =
           T.concat
             [ "BEGIN:VCALENDAR\r\n",
               "PRODID:Example\r\n",
               "VERSION:2.0\r\n",
+              "BEGIN:VEVENT\r\n",
+              "DTSTAMP:20200101T000000Z\r\n",
+              "UID:1\r\n",
+              "END:VEVENT\r\n",
               "END:VCALENDAR\r\n"
             ]
     it "refuses content lines after the calendar when parsing strictly" $

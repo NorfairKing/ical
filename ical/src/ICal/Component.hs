@@ -283,6 +283,13 @@ instance Validity Calendar where
         -- @
         declare "No two VTIMEZONEs have TZIDs that one TZID parameter refers to" $
           length (calendarTimeZones calendar) == S.size (S.fromList (map (tzidParam . timeZoneId) (calendarTimeZones calendar))),
+        -- [section 3.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6)
+        --
+        -- @
+        --     component  = 1*(eventc / todoc / journalc / freebusyc /
+        --                  timezonec / iana-comp / x-comp)
+        -- @
+        declare "The calendar has at least one component" $ calendarHasComponents calendar,
         validateOtherProperties (calendarOtherProperties calendar)
       ]
 
@@ -345,6 +352,7 @@ instance IsComponent Calendar where
     calendarTimeZones <- subComponentsP componentSubcomponents >>= uniqueTimeZonesP
 
     let calendar = Calendar {..}
+    unless (calendarHasComponents calendar) $ unfixableError CalendarParseErrorCalendarWithoutComponents
     traverseCalendarTimeZones
       ( \tzid ->
           if any (timeZoneIdentifierParamRefersTo tzid . timeZoneId) calendarTimeZones
@@ -412,6 +420,17 @@ calendarPropertyNames =
     ]
 
 -- [check:ref CalendarPropertyNames]
+
+-- | A calendar with only the required properties.
+--
+-- It is valid only once it has a component.
+--
+-- [section 3.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6)
+--
+-- @
+--     component  = 1*(eventc / todoc / journalc / freebusyc /
+--                  timezonec / iana-comp / x-comp)
+-- @
 makeCalendar :: ProductIdentifier -> Calendar
 makeCalendar prodId =
   Calendar
@@ -460,6 +479,19 @@ calendarTimeZoneMap calendar =
     | tzid <- S.toList (calendarTimeZoneIdentifierParams calendar),
       timeZone <- take 1 (filter (timeZoneIdentifierParamRefersTo tzid . timeZoneId) (calendarTimeZones calendar))
     ]
+
+calendarHasComponents :: Calendar -> Bool
+calendarHasComponents calendar =
+  -- The undefined trick makes a new field a compile error here, so that
+  -- a new kind of component counts too.
+  let Calendar _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ = undefined
+   in or
+        [ not (null (calendarEvents calendar)),
+          not (null (calendarTodos calendar)),
+          not (null (calendarJournals calendar)),
+          not (null (calendarFreeBusys calendar)),
+          not (null (calendarTimeZones calendar))
+        ]
 
 -- | The TZID parameter values of the date-times in a calendar.
 calendarTimeZoneIdentifierParams :: Calendar -> Set TimeZoneIdentifierParam

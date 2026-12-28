@@ -61,6 +61,7 @@ data PropertyParseError
   | PropertyParseErrorUnknownColor !Text
   | PropertyParseErrorValueMismatch !ContentLineName !(Maybe ValueDataType) !(Maybe ValueDataType) ![ValueDataType]
   | PropertyParseErrorUnReadableStatusCode !Text
+  | PropertyParseErrorUnReadableVersion !Text
   | PropertyParseErrorIntegerOutOfRange !ContentLineName !Int32
   deriving (Show, Eq, Ord)
 
@@ -81,6 +82,7 @@ instance Exception PropertyParseError where
     PropertyParseErrorUnknownTransparency t -> unwords ["Unknown Transparency:", show @Text t]
     PropertyParseErrorUnknownColor t -> unwords ["Unknown Color:", show @Text t]
     PropertyParseErrorUnReadableStatusCode t -> unwords ["Unreadable status code:", show @Text t]
+    PropertyParseErrorUnReadableVersion t -> unwords ["Unreadable version:", show @Text t]
     PropertyParseErrorIntegerOutOfRange name i -> unwords ["Integer out of range for", show @ContentLineName name, "property:", show @Int32 i]
     PropertyParseErrorValueMismatch name actualType mDefaultType otherTypes ->
       unlines
@@ -545,26 +547,83 @@ instance IsProperty ProductIdentifier where
 --
 --     VERSION:2.0
 -- @
-newtype Version = Version {unVersion :: Text}
+data Version = Version
+  { versionMinimum :: !(Maybe VersionIdentifier),
+    versionMaximum :: !VersionIdentifier
+  }
   deriving (Show, Eq, Ord, Generic)
 
-instance Validity Version where
-  validate x =
-    mconcat
-      [ genericValidate x,
-        validateTextValue (unVersion x)
-      ]
+instance Validity Version
 
 instance NFData Version
 
 instance IsProperty Version where
   propertyName Proxy = "VERSION"
-  propertyP = wrapPropertyTypeP Version
-  propertyB = propertyTypeB . unVersion
+  propertyP = viaPropertyTypeP parseVersion
+  propertyB = mkSimpleContentLineValue . renderVersion
+
+parseVersion :: Text -> Conform PropertyParseError PropertyFixableError Void Version
+parseVersion t = do
+  let identifierP :: Text -> Conform PropertyParseError PropertyFixableError Void VersionIdentifier
+      identifierP i =
+        let identifier = VersionIdentifier i
+         in if isValid identifier
+              then pure identifier
+              else unfixableError $ PropertyParseErrorUnReadableVersion t
+  case T.splitOn ";" t of
+    [maximumVersion] -> Version Nothing <$> identifierP maximumVersion
+    [minimumVersion, maximumVersion] -> Version . Just <$> identifierP minimumVersion <*> identifierP maximumVersion
+    _ -> unfixableError $ PropertyParseErrorUnReadableVersion t
+
+renderVersion :: Version -> Text
+renderVersion Version {..} =
+  T.intercalate ";" $
+    map unVersionIdentifier $
+      case versionMinimum of
+        Nothing -> [versionMaximum]
+        Just minimumVersion -> [minimumVersion, versionMaximum]
+
+-- | An IANA-registered iCalendar version identifier, such as @2.0@.
+--
+-- [section 3.7.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.7.4)
+--
+-- @
+--        vervalue   = "2.0"         ;This memo
+--                   / maxver
+--                   / (minver ";" maxver)
+--
+--        minver     = <A IANA-registered iCalendar version identifier>
+--        ;Minimum iCalendar version needed to parse the iCalendar object.
+--
+--        maxver     = <A IANA-registered iCalendar version identifier>
+--        ;Maximum iCalendar version needed to parse the iCalendar object.
+-- @
+--
+-- The grammar does not say what an identifier looks like, so this is any
+-- non-empty text that fits in a property value and leaves the semicolon to
+-- separate the minimum from the maximum version.
+newtype VersionIdentifier = VersionIdentifier {unVersionIdentifier :: Text}
+  deriving (Show, Eq, Ord, Generic)
+
+instance Validity VersionIdentifier where
+  validate identifier@(VersionIdentifier t) =
+    mconcat
+      [ genericValidate identifier,
+        declare "The identifier is not empty" $ not $ T.null t,
+        decorateText t $ \c ->
+          declare "The character is a VALUE-CHAR other than a semicolon" $
+            c == ' ' || c == '\t' || (c >= '!' && c /= '\DEL' && c /= ';')
+      ]
+
+instance NFData VersionIdentifier
 
 -- | The current version
 version20 :: Version
-version20 = Version "2.0"
+version20 =
+  Version
+    { versionMinimum = Nothing,
+      versionMaximum = VersionIdentifier "2.0"
+    }
 
 -- [section 3.8](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8)
 --

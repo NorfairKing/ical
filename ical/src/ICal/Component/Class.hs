@@ -327,6 +327,8 @@ data CalendarParseError
   | CalendarParseErrorAlarm !AlarmParseError
   | CalendarParseErrorTimeZone !TimeZoneParseError
   | CalendarParseErrorProperty !PropertyParseError
+  | -- | A VCALENDAR without a component that ical represents
+    CalendarParseErrorCalendarWithoutComponents
   deriving (Show, Eq, Ord)
 
 instance Exception CalendarParseError where
@@ -345,6 +347,7 @@ instance Exception CalendarParseError where
           show @Text (renderContentLineName name)
         ]
     CalendarParseErrorGeneralComponent cpe -> displayException cpe
+    CalendarParseErrorCalendarWithoutComponents -> "The calendar has no components, but needs at least one."
     CalendarParseErrorAlarm ape -> displayException ape
     CalendarParseErrorTimeZone tzpe -> displayException tzpe
     CalendarParseErrorProperty ppe -> displayException ppe
@@ -410,6 +413,8 @@ data CalendarParseFixableError
     CalendarParseFixableErrorDurationOmittedBesideEnd
       !ContentLineName
       !Duration
+  | -- | A DURATION of a VTODO without a DTSTART, which is omitted
+    CalendarParseFixableErrorDurationOmittedWithoutStart !Duration
   | CalendarParseFixableErrorEndValueTypeFixed
       !ContentLineName
       !DateTimeStart
@@ -444,6 +449,8 @@ instance Exception CalendarParseFixableError where
     CalendarParseFixableErrorPropertyNotInComponent cl -> unwords ["Property that the component does not allow omitted:", show @ContentLine cl]
     CalendarParseFixableErrorDurationOmittedBesideEnd name duration ->
       unwords ["DURATION may not occur together with", show @ContentLineName name, "so it was omitted:", show @Duration duration]
+    CalendarParseFixableErrorDurationOmittedWithoutStart duration ->
+      unwords ["DURATION may only occur in a VTODO with a DTSTART, so it was omitted:", show @Duration duration]
     CalendarParseFixableErrorEndValueTypeFixed name start old new ->
       unwords ["The value type of", show @ContentLineName name, "did not match the value type of DTSTART, so it was changed:", show @DateTimeStart start, show @(Either Date DateTime) old, show @(Either Date DateTime) new]
     CalendarParseFixableErrorAlarmRepeatWithoutDurationOmitted r ->

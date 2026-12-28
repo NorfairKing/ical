@@ -18,6 +18,52 @@ spec = do
     genValidSpec @Todo
     componentSpec @Todo
 
+    -- [section 3.6.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.2)
+    --
+    -- @
+    --                ; If 'duration' appear in a 'todoprop',
+    --                ; then 'dtstart' MUST also appear in
+    --                ; the same 'todoprop'.
+    -- @
+    it "has a DTSTART whenever it has a DURATION" $
+      forAllValid $ \todo ->
+        case todoDateTimeDueDuration todo of
+          Just (Right _) -> todoDateTimeStart todo `shouldSatisfy` (/= Nothing)
+          Just (Left _) -> pure ()
+          Nothing -> pure ()
+    it "refuses a DURATION without a DTSTART, when parsing strictly" $ do
+      let rendered =
+            T.concat
+              [ "BEGIN:VTODO\r\n",
+                "DTSTAMP:19970610T172345Z\r\n",
+                "DURATION:PT1H\r\n",
+                "UID:duration@example.com\r\n",
+                "END:VTODO\r\n"
+              ]
+      case runConformStrict (parseComponentFromText @Todo rendered) of
+        Left _ -> pure ()
+        Right todo -> expectationFailure $ show todo
+    it "omits a DURATION without a DTSTART, when parsing leniently" $ do
+      let rendered =
+            T.concat
+              [ "BEGIN:VTODO\r\n",
+                "DTSTAMP:19970610T172345Z\r\n",
+                "DURATION:PT1H\r\n",
+                "UID:duration@example.com\r\n",
+                "END:VTODO\r\n"
+              ]
+      expected <-
+        shouldConformStrict $
+          parseComponentFromText @Todo $
+            T.concat
+              [ "BEGIN:VTODO\r\n",
+                "DTSTAMP:19970610T172345Z\r\n",
+                "UID:duration@example.com\r\n",
+                "END:VTODO\r\n"
+              ]
+      todo <- shouldConformLenient (parseComponentFromText @Todo rendered)
+      todo `shouldBe` expected
+
     it "keeps an IMAGE property" $ do
       let rendered =
             T.concat

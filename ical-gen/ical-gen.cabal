@@ -13,6 +13,8 @@ extra-source-files:
     test_resources/alarm/spec-3.6.6-1
     test_resources/alarm/spec-3.6.6-2
     test_resources/alarm/spec-3.6.6-3
+    test_resources/calendar/error/empty.error
+    test_resources/calendar/error/empty.ics
     test_resources/calendar/error/missing-end-event.error
     test_resources/calendar/error/missing-end-event.ics
     test_resources/calendar/error/missing-end.error
@@ -70,7 +72,6 @@ extra-source-files:
     test_resources/calendar/valid/duration-time.ics
     test_resources/calendar/valid/duration-weeks.ics
     test_resources/calendar/valid/duration.ics
-    test_resources/calendar/valid/empty.ics
     test_resources/calendar/valid/example.ics
     test_resources/calendar/valid/exception.ics
     test_resources/calendar/valid/funky.ics

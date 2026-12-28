@@ -79,7 +79,28 @@ instance GenValid Calendar where
     calendarJournals <- resize c genValid
     calendarFreeBusys <- resize d genValid
     calendarTimeZones <- resize e genValid
-    withTimeZonesFor Calendar {..}
+    withComponent Calendar {..} >>= withTimeZonesFor
+
+-- | Give a calendar a component if it has none.
+--
+-- [section 3.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6)
+--
+-- @
+--     component  = 1*(eventc / todoc / journalc / freebusyc /
+--                  timezonec / iana-comp / x-comp)
+-- @
+withComponent :: Calendar -> Gen Calendar
+withComponent calendar =
+  if calendarHasComponents calendar
+    then pure calendar
+    else
+      oneof
+        [ (\event -> calendar {calendarEvents = [event]}) <$> genValid,
+          (\todo -> calendar {calendarTodos = [todo]}) <$> genValid,
+          (\journal -> calendar {calendarJournals = [journal]}) <$> genValid,
+          (\freeBusy -> calendar {calendarFreeBusys = [freeBusy]}) <$> genValid,
+          (\timeZone -> calendar {calendarTimeZones = [timeZone]}) <$> genValid
+        ]
 
 -- | Make a calendar valid with respect to RFC 5545 sections 3.6.5 and 3.8.3.1,
 -- by keeping one VTIMEZONE per TZID and pointing each TZID at one of them, the
@@ -219,7 +240,7 @@ instance GenValid Todo where
       Just dtstart -> genSetOf $ genValid >>= fixUntilCount dtstart
 
     todoDateTimeDueDuration <- case todoDateTimeStart of
-      Nothing -> genValid
+      Nothing -> oneof [pure Nothing, Just . Left <$> genValid]
       Just dtstart -> fmap (first (dateTimeDueFromEither . fixEndValueType dtstart . dateTimeDueToEither)) <$> genValid
 
     todoAttachments <- genValid

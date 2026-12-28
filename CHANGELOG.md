@@ -2,6 +2,15 @@
 
 ## ical 0.4.0.0
 
+* A `Calendar` is valid only with at least one component, as RFC 5545
+  section 3.6 requires. Parsing a `VCALENDAR` without one fails with
+  `CalendarParseErrorCalendarWithoutComponents`.
+* A `Todo` is valid only with a `DTSTART` when it has a `DURATION`, as RFC 5545
+  section 3.6.2 requires. Parsing omits such a `DURATION` as the fixable error
+  `CalendarParseFixableErrorDurationOmittedWithoutStart`.
+* `Version` follows the `vervalue` grammar: an optional minimum and a maximum
+  `VersionIdentifier`. Parsing an empty `VERSION`, or one with more than two
+  versions, fails with `PropertyParseErrorUnReadableVersion`.
 * Every component keeps the properties that it has no field for, such as
   `X-` properties, as RFC 5545 section 3.6 allows `x-prop` and `iana-prop` in
   every component.
