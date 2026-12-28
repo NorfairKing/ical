@@ -1,7 +1,6 @@
 {-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE RecordWildCards #-}
 {-# LANGUAGE ScopedTypeVariables #-}
-{-# LANGUAGE TupleSections #-}
 {-# LANGUAGE TypeApplications #-}
 
 module ICal.Interop
@@ -250,18 +249,30 @@ echoRendered echo input = do
 data Echo = Echo
   { -- | Looked up on the PATH.
     echoProgram :: !(Path Rel File),
-    -- | Replaced by a fresh process when the current one stops responding.
-    -- Only one test uses it, so the lock only guards against a restart.
-    echoProcess :: !(MVar EchoProcess)
+    -- | Only one test uses it, so the lock is never contended.
+    echoState :: !(MVar EchoState)
   }
+
+data EchoState
+  = -- | Waits for the next request.
+    EchoStateReady !EchoProcess
+  | -- | May still be busy with a request that we gave up on, so its next
+    -- response could belong to that one.
+    -- It may also have stopped already.
+    EchoStateStale !EchoProcess
 
 type EchoProcess = Process Handle Handle ()
 
 withEcho :: Path Rel File -> (Echo -> IO a) -> IO a
 withEcho program =
   bracket
-    (startEchoProcess program >>= fmap (Echo program) . newMVar)
-    (\Echo {..} -> readMVar echoProcess >>= stopEchoProcess)
+    (startEchoProcess program >>= fmap (Echo program) . newMVar . EchoStateReady)
+    (\Echo {..} -> readMVar echoState >>= stopEchoProcess . echoStateProcess)
+
+echoStateProcess :: EchoState -> EchoProcess
+echoStateProcess = \case
+  EchoStateReady process -> process
+  EchoStateStale process -> process
 
 -- | Stops a process that we no longer need.
 --
@@ -295,15 +306,20 @@ data EchoResponse
   | EchoResponseCrashed
   deriving (Show, Eq)
 
+-- | The response to one request.
+--
+-- This can be interrupted at any point, such as by the timeout of a test.
+-- Putting the state back is therefore all that the exception handlers do,
+-- because anything that blocks, like stopping a process, can be interrupted
+-- too, which would leave no state for the next request or for 'withEcho'.
 echoCalendar :: Echo -> SB.ByteString -> IO EchoResponse
 echoCalendar Echo {..} input = mask $ \restore -> do
-  process <- takeMVar echoProcess
-  let restart = do
-        stopEchoProcess process
-        startEchoProcess echoProgram
-  -- An interruption from outside, such as the timeout of a test, leaves the
-  -- process in the middle of this request, so its next response would
-  -- belong to this request instead of the next one.
+  state <- takeMVar echoState
+  process <- case state of
+    EchoStateReady process -> pure process
+    EchoStateStale process ->
+      (restore (stopEchoProcess process) >> startEchoProcess echoProgram)
+        `onException` putMVar echoState state
   result <-
     restore
       ( try $ timeout echoTimeoutMicroseconds $ do
@@ -311,13 +327,13 @@ echoCalendar Echo {..} input = mask $ \restore -> do
           hFlush (getStdin process)
           readResponse (getStdout process)
       )
-      `onException` (restart >>= putMVar echoProcess)
-  (process', response) <- case result of
-    Right (Just (Just response)) -> pure (process, response)
-    Right Nothing -> (,EchoResponseTimedOut) <$> restart
-    Right (Just Nothing) -> (,EchoResponseCrashed) <$> restart
-    Left (_ :: IOException) -> (,EchoResponseCrashed) <$> restart
-  putMVar echoProcess process'
+      `onException` putMVar echoState (EchoStateStale process)
+  let (state', response) = case result of
+        Right (Just (Just parsed)) -> (EchoStateReady process, parsed)
+        Right Nothing -> (EchoStateStale process, EchoResponseTimedOut)
+        Right (Just Nothing) -> (EchoStateStale process, EchoResponseCrashed)
+        Left (_ :: IOException) -> (EchoStateStale process, EchoResponseCrashed)
+  putMVar echoState state'
   pure response
 
 -- | Read one response of the [ref:EchoProtocol].

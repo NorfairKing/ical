@@ -12,6 +12,7 @@ build-type:     Simple
 extra-source-files:
     test_resources/biweekly-echo-in-new-york
     test_resources/slow-echo
+    test_resources/stubborn-echo
 
 library
   exposed-modules:

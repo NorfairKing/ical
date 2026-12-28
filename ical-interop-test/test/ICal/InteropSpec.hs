@@ -21,10 +21,16 @@ spec = do
     it "rethrows other errors" $
       ignoringAlreadyReaped (ioError (userError "other")) `shouldThrow` isUserError
 
-  describe "echoCalendar" $
+  describe "echoCalendar" $ do
     it "gives each request its own response after an interrupted request" $
       withEcho [relfile|test_resources/slow-echo|] $ \echo -> do
         interrupted <- timeout 100000 (echoCalendar echo "Ofirst")
         interrupted `shouldBe` Nothing
         response <- echoCalendar echo "Osecond"
         response `shouldBe` EchoResponseRendered "second"
+
+    it "can be interrupted while it replaces the process of an interrupted request" $ do
+      interrupted <-
+        withEcho [relfile|test_resources/stubborn-echo|] $ \echo ->
+          timeout 500000 (timeout 100000 (echoCalendar echo "Ofirst"))
+      interrupted `shouldBe` Just Nothing

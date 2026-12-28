@@ -1,0 +1,5 @@
+#!/bin/sh
+# Never answers a request of the [ref:EchoProtocol], and takes a while to stop
+# when it is told to.
+trap '' TERM
+exec sleep 2
