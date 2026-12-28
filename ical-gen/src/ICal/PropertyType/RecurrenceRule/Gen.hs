@@ -19,6 +19,7 @@ import Data.Text (Text)
 import GHC.Stack
 import ICal.PropertyType.Gen
 import ICal.PropertyType.RecurrenceRule
+import ICal.Shrink.Gen
 import Test.QuickCheck (Gen, choose, elements, frequency, oneof, suchThat)
 import Test.Syd
 import Test.Syd.Validity
@@ -127,6 +128,7 @@ instance GenValid BySetPos where
         ]
 
 instance GenValid RecurrenceRule where
+  shrinkValid = shrinkValidFieldByField
   genValid = do
     recurrenceRuleFrequency <- genValid
     recurrenceRuleInterval <- genValid

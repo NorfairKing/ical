@@ -116,6 +116,18 @@ instance GenValid Period where
         PeriodStartDuration <$> genImpreciseUTCTime <*> genValid
       ]
       `suchThat` isValid
+  shrinkValid =
+    filter isValid . \case
+      PeriodStartEnd start end ->
+        concat
+          [ map (`PeriodStartEnd` end) (shrinkImpreciseUTCTime start),
+            map (PeriodStartEnd start) (shrinkImpreciseUTCTime end)
+          ]
+      PeriodStartDuration start duration ->
+        concat
+          [ map (`PeriodStartDuration` duration) (shrinkImpreciseUTCTime start),
+            map (PeriodStartDuration start) (shrinkValid duration)
+          ]
 
 genImpreciseUTCTime :: Gen UTCTime
 genImpreciseUTCTime = localTimeToUTC utc <$> genImpreciseLocalTime

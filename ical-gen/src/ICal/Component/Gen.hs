@@ -37,6 +37,7 @@ import ICal.Property.Gen ()
 import ICal.PropertyType.Duration.Gen ()
 import ICal.PropertyType.Gen
 import ICal.PropertyType.RecurrenceRule.Gen ()
+import ICal.Shrink.Gen
 import Path (Dir, Path, Rel, fromRelFile, (</>))
 import Test.QuickCheck
 import Test.Syd
@@ -55,6 +56,7 @@ instance GenValid Component where
     pure Component {..}
 
 instance GenValid Calendar where
+  shrinkValid = shrinkValidFieldByField
   genValid = sized $ \s -> do
     calendarProductIdentifier <- genValid
     calendarVersion <- genValid
@@ -176,6 +178,7 @@ fixObservanceUntilCount rrule =
         Nothing -> pure rrule
 
 instance GenValid Event where
+  shrinkValid = shrinkValidFieldByField
   genValid = do
     eventDateTimeStamp <- genValid
     eventUID <- genValid
@@ -231,6 +234,7 @@ instance GenValid Event where
     pure Event {..}
 
 instance GenValid Todo where
+  shrinkValid = shrinkValidFieldByField
   genValid = do
     todoDateTimeStamp <- genValid
     todoUID <- genValid
@@ -283,6 +287,7 @@ instance GenValid Todo where
     pure Todo {..}
 
 instance GenValid Journal where
+  shrinkValid = shrinkValidFieldByField
   genValid = do
     journalDateTimeStamp <- genValid
     journalUID <- genValid
@@ -318,9 +323,11 @@ instance GenValid Journal where
 
     pure Journal {..}
 
-instance GenValid FreeBusy
+instance GenValid FreeBusy where
+  shrinkValid = shrinkValidFieldByField
 
 instance GenValid Alarm where
+  shrinkValid = shrinkValidFieldByField
   genValid = do
     alarmAction <- genValid
     alarmTrigger <- genValid
@@ -350,6 +357,7 @@ instance GenValid Alarm where
         pure Alarm {..}
 
 instance GenValid Observance where
+  shrinkValid = shrinkValidFieldByField
   genValid = do
     observanceDateTimeStart <- genImpreciseLocalTime
     observanceTimeZoneOffsetTo <- genValid
@@ -380,6 +388,7 @@ instance GenValid Daylight where
   shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
 
 instance GenValid TimeZone where
+  shrinkValid = shrinkValidFieldByField
   genValid = do
     timeZoneId <- genValid
     timeZoneLastModified <- genValid

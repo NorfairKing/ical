@@ -8,6 +8,7 @@ import Data.GenValidity.Containers ()
 import Data.GenValidity.Text ()
 import Data.GenValidity.Time ()
 import ICal.PropertyType.Duration
+import ICal.Shrink.Gen
 
 instance GenValid Duration where
   genValid = genValidStructurallyWithoutExtraChecking
@@ -21,7 +22,7 @@ instance GenValid DurDate where
       <*> genValid
       <*> genValid
       <*> genValid
-  shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
+  shrinkValid = shrinkValidFieldByField
 
 instance GenValid DurTime where
   genValid =
@@ -30,7 +31,7 @@ instance GenValid DurTime where
       <*> genValid
       <*> genValid
       <*> genValid
-  shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
+  shrinkValid = shrinkValidFieldByField
 
 instance GenValid DurWeek where
   genValid =

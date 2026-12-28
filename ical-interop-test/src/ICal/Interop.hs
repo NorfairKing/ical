@@ -34,7 +34,7 @@ import System.IO
 import System.IO.Error (isDoesNotExistError)
 import System.Process.Typed
 import System.Timeout
-import Test.QuickCheck (forAll)
+import Test.QuickCheck (Gen, forAll, forAllShrink)
 import Test.Syd
 import Test.Syd.Validity
 
@@ -68,11 +68,11 @@ echoSpec implementation@Implementation {..} = do
   -- An 'aroundAll' per test lets the tests run in parallel, each with its
   -- own process.
   -- 'around' would start a process per example and turn off shrinking.
-  let roundTrips :: (Show a, GenValid a) => String -> (a -> Calendar) -> Spec
-      roundTrips description toCalendar =
+  let roundTrips :: (Show a, GenValid a) => String -> Gen a -> (a -> Calendar) -> Spec
+      roundTrips description generator toCalendar =
         aroundAll (withEcho implementationEchoProgram) $
           itWithOuter (unwords ["round-trips", description, "through", fromRelFile implementationEchoProgram]) $ \echo ->
-            forAllValid $ \generated ->
+            forAllShrink generator shrinkValid $ \generated ->
               -- A component on its own may refer to time zones that only
               -- a calendar defines.
               forAll (withTimeZonesFor (toCalendar generated)) $ \calendar ->
@@ -85,26 +85,31 @@ echoSpec implementation@Implementation {..} = do
   -- One component at a time keeps the counterexamples small enough to shrink.
   -- A calendar needs a component, and the smallest is an event with only
   -- its required properties.
-  roundTrips "calendar properties" $ \(calendar, uid, dateTimeStamp) ->
-    calendar
-      { calendarEvents = [makeEvent uid dateTimeStamp],
-        calendarTodos = [],
-        calendarJournals = [],
-        calendarFreeBusys = [],
-        calendarTimeZones = []
-      }
-  roundTrips "events" $ \(productIdentifier, event) ->
+  -- The components that this replaces would otherwise be shrunk for nothing.
+  let genWithoutComponents :: Gen Calendar
+      genWithoutComponents =
+        ( \(calendar, uid, dateTimeStamp) ->
+            calendar
+              { calendarEvents = [makeEvent uid dateTimeStamp],
+                calendarTodos = [],
+                calendarJournals = [],
+                calendarFreeBusys = [],
+                calendarTimeZones = []
+              }
+        )
+          <$> genValid
+  roundTrips "calendar properties" genWithoutComponents id
+  roundTrips "events" genValid $ \(productIdentifier, event) ->
     (makeCalendar productIdentifier) {calendarEvents = [event]}
-  roundTrips "to-dos" $ \(productIdentifier, todo) ->
+  roundTrips "to-dos" genValid $ \(productIdentifier, todo) ->
     (makeCalendar productIdentifier) {calendarTodos = [todo]}
-  roundTrips "journals" $ \(productIdentifier, journal) ->
+  roundTrips "journals" genValid $ \(productIdentifier, journal) ->
     (makeCalendar productIdentifier) {calendarJournals = [journal]}
-  roundTrips "free/busy components" $ \(productIdentifier, freeBusy) ->
+  roundTrips "free/busy components" genValid $ \(productIdentifier, freeBusy) ->
     (makeCalendar productIdentifier) {calendarFreeBusys = [freeBusy]}
-  roundTrips "time zones" $ \(productIdentifier, timeZone) ->
+  roundTrips "time zones" genValid $ \(productIdentifier, timeZone) ->
     (makeCalendar productIdentifier) {calendarTimeZones = [timeZone]}
-  -- Shrinking a whole calendar takes longer than the test timeout.
-  modifyMaxShrinks (const 0) $ roundTrips "whole calendars" id
+  roundTrips "whole calendars" genValid id
   describe (unwords ["the exclusions for", fromRelFile implementationEchoProgram]) $
     forM_ (eachWithoutIt implementationExclusions) $ \(this, others) ->
       describe (exclusionName this) $

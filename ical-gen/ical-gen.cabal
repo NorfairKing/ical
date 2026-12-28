@@ -130,6 +130,7 @@ library
       ICal.PropertyType.Gen
       ICal.PropertyType.RecurrenceRule.Gen
       ICal.PropertyType.URI.Gen
+      ICal.Shrink.Gen
       ICal.UnfoldedLine.Gen
   other-modules:
       Paths_ical_gen
@@ -188,6 +189,7 @@ test-suite ical-test
       ICal.PropertyType.URISpec
       ICal.PropertyType.UTCOffsetSpec
       ICal.PropertyTypeSpec
+      ICal.Shrink.GenSpec
       ICal.UnfoldedLineSpec
       ICalSpec
       Paths_ical_gen

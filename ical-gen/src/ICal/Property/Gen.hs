@@ -24,6 +24,7 @@ import ICal.Property
 import ICal.Property.Other
 import ICal.PropertyType.Gen
 import ICal.PropertyType.RecurrenceRule.Gen ()
+import ICal.Shrink.Gen
 import ICal.UnfoldedLine
 import Test.QuickCheck
 import Test.Syd
@@ -53,9 +54,10 @@ instance GenValid CalendarScale where
 
 instance GenValid Attachment where
   genValid = genValidStructurallyWithoutExtraChecking
-  shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
+  shrinkValid = shrinkValidFieldByField
 
-instance GenValid Categories
+instance GenValid Categories where
+  shrinkValid = shrinkValidFieldByField
 
 instance GenValid RecurrenceIdentifier where
   genValid = genValidStructurallyWithoutExtraChecking
@@ -85,17 +87,20 @@ instance GenValid Classification
 
 instance GenValid Organizer where
   genValid = genValidStructurallyWithoutExtraChecking
-  shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
+  shrinkValid = shrinkValidFieldByField
 
 instance GenValid Created where
   genValid = Created <$> genImpreciseUTCTime
   shrinkValid = fmap Created . shrinkImpreciseUTCTime . unCreated
 
-instance GenValid Summary
+instance GenValid Summary where
+  shrinkValid = shrinkValidFieldByField
 
-instance GenValid Description
+instance GenValid Description where
+  shrinkValid = shrinkValidFieldByField
 
-instance GenValid Name
+instance GenValid Name where
+  shrinkValid = shrinkValidFieldByField
 
 instance GenValid RefreshInterval
 
@@ -105,7 +110,7 @@ instance GenValid Color where
 
 instance GenValid Conference where
   genValid = genValidStructurallyWithoutExtraChecking
-  shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
+  shrinkValid = shrinkValidFieldByField
 
 instance GenValid Source where
   genValid = genValidStructurallyWithoutExtraChecking
@@ -129,7 +134,8 @@ instance GenValid LastModified where
   genValid = LastModified <$> genImpreciseUTCTime
   shrinkValid = fmap LastModified . shrinkImpreciseUTCTime . unLastModified
 
-instance GenValid Location
+instance GenValid Location where
+  shrinkValid = shrinkValidFieldByField
 
 instance GenValid PercentComplete where
   genValid = PercentComplete <$> choose (0, 100)
@@ -137,13 +143,15 @@ instance GenValid PercentComplete where
 instance GenValid Priority where
   genValid = Priority <$> choose (0, 9)
 
-instance GenValid Resources
+instance GenValid Resources where
+  shrinkValid = shrinkValidFieldByField
 
 instance GenValid Status where
   genValid = genValidStructurallyWithoutExtraChecking
   shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
 
-instance GenValid RelatedTo
+instance GenValid RelatedTo where
+  shrinkValid = shrinkValidFieldByField
 
 instance GenValid URL where
   genValid = genValidStructurallyWithoutExtraChecking
@@ -155,7 +163,7 @@ instance GenValid DateTimeEnd where
 
 instance GenValid FreeBusyIntervals where
   genValid = genValidStructurallyWithoutExtraChecking
-  shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
+  shrinkValid = shrinkValidFieldByField
 
 instance GenValid Transparency where
   genValid = genValidStructurallyWithoutExtraChecking
@@ -163,13 +171,16 @@ instance GenValid Transparency where
 
 instance GenValid Attendee where
   genValid = genValidStructurallyWithoutExtraChecking
-  shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
+  shrinkValid = shrinkValidFieldByField
 
-instance GenValid Contact
+instance GenValid Contact where
+  shrinkValid = shrinkValidFieldByField
 
-instance GenValid TimeZoneName
+instance GenValid TimeZoneName where
+  shrinkValid = shrinkValidFieldByField
 
-instance GenValid Comment
+instance GenValid Comment where
+  shrinkValid = shrinkValidFieldByField
 
 instance GenValid TimeZoneOffsetFrom where
   genValid = genValidStructurallyWithoutExtraChecking
@@ -205,7 +216,8 @@ instance GenValid SequenceNumber where
   genValid = genValidStructurallyWithoutExtraChecking
   shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
 
-instance GenValid RequestStatus
+instance GenValid RequestStatus where
+  shrinkValid = shrinkValidFieldByField
 
 instance GenValid RequestStatusCode where
   genValid = genValidStructurallyWithoutExtraChecking
@@ -216,7 +228,7 @@ instance GenValid RequestStatusLevel where
 
 instance GenValid Image where
   genValid = genValidStructurallyWithoutExtraChecking
-  shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
+  shrinkValid = shrinkValidFieldByField
 
 propertyRenderExampleSpec ::
   ( Show property,
@@ -311,6 +323,7 @@ instance GenValid OtherPropertyValue where
       ]
 
 instance GenValid OtherProperty where
+  shrinkValid = shrinkValidFieldByField
   genValid = do
     value <- genValid
     -- A random name is almost never one of the parameters that RFC 5545 or
