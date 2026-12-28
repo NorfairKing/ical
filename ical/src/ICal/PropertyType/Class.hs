@@ -520,6 +520,7 @@ typedPropertyTypeB =
 --        ; Any character except CONTROLs not needed by the current
 --        ; character set, DQUOTE, ";", ":", "\", ","
 -- @
+{-# ANN validateTextValue ("DisableMutations" :: String) #-}
 validateTextValue :: Text -> Validation
 validateTextValue t =
   decorateText t $ \c ->

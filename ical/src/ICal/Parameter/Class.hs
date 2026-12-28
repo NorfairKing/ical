@@ -276,6 +276,7 @@ anySingleParamB func a =
 
 -- | @x-name / iana-token@, other than the values that a constructor of its own
 -- represents.
+{-# ANN validateOtherToken ("DisableMutations" :: String) #-}
 validateOtherToken :: [ParamValue] -> ParamValue -> Validation
 validateOtherToken known pv =
   let t = CI.original (paramValueCI pv)

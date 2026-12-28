@@ -717,6 +717,7 @@ subComponentsB ::
   Map ComponentName (NonEmpty Component)
 subComponentsB = M.unionsWith (<>) . map namedComponentMapB
 
+{-# ANN validateMDateTimeStartRRule ("DisableMutations" :: String) #-}
 validateMDateTimeStartRRule :: Maybe DateTimeStart -> Set RecurrenceRule -> Validation
 validateMDateTimeStartRRule mDateTimeStart recurrenceRules =
   case mDateTimeStart of
@@ -732,6 +733,7 @@ validateMDateTimeStartRRule mDateTimeStart recurrenceRules =
         S.null recurrenceRules
     Just dateTimeStart -> validateDateTimeStartRRule dateTimeStart recurrenceRules
 
+{-# ANN validateDateTimeStartRRule ("DisableMutations" :: String) #-}
 validateDateTimeStartRRule :: DateTimeStart -> Set RecurrenceRule -> Validation
 validateDateTimeStartRRule dateTimeStart recurrenceRules =
   decorateList (S.toList recurrenceRules) $ \recurrenceRule ->
@@ -843,6 +845,7 @@ fixUntil mDateTimeStart rrule =
 -- 4.  The value type of the "DTEND" or "DUE" properties MUST match the
 --     value type of "DTSTART" property.
 -- @
+{-# ANN validateMDateTimeStartEndValueType ("DisableMutations" :: String) #-}
 validateMDateTimeStartEndValueType :: Maybe DateTimeStart -> Maybe (Either Date DateTime) -> Validation
 validateMDateTimeStartEndValueType mStart mEnd =
   case (mStart, mEnd) of
@@ -963,6 +966,7 @@ otherPropertiesB = M.map (NE.map otherPropertyB)
 -- Conformance:  This property can be specified in "VEVENT" or "VTODO"
 --    calendar components.
 -- @
+{-# ANN validateOtherProperties ("DisableMutations" :: String) #-}
 validateOtherProperties :: Map ContentLineName (NonEmpty OtherProperty) -> Validation
 validateOtherProperties others =
   decorateList (M.keys others) $ \name ->

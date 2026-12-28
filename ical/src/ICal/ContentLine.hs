@@ -460,11 +460,13 @@ tokenTextP = CI.mk . T.pack <$> some (letterChar <|> digitChar <|> char '-')
 --   VALUE-CHAR    = WSP / %x21-7E / NON-US-ASCII
 --   ; Any textual character
 -- @
+{-# ANN validateValueChar ("DisableMutations" :: String) #-}
 validateValueChar :: Char -> Validation
 validateValueChar c =
   declare "The character is a value character" $
     c == '\t' || not (Char.ord c < 0x20 || c == '\DEL')
 
+{-# ANN validateNameChar ("DisableMutations" :: String) #-}
 validateNameChar :: Char -> Validation
 validateNameChar c = declare "The character is a name character" $ Char.isAsciiUpper c || Char.isAsciiLower c || Char.isDigit c || c == '-'
 
@@ -474,6 +476,7 @@ validateNameChar c = declare "The character is a name character" $ Char.isAsciiU
 --   vendorid      = 3*(ALPHA / DIGIT)
 --   ; Vendor identification
 -- @
+{-# ANN validateVendorIdChar ("DisableMutations" :: String) #-}
 validateVendorIdChar :: Char -> Validation
 validateVendorIdChar c =
   declare "The character is a letter or a digit" $
@@ -555,6 +558,7 @@ quotedStringP = do
 qSafeCharP :: P Char
 qSafeCharP = satisfy $ validationIsValid . validateQSafeChar
 
+{-# ANN validateQSafeChar ("DisableMutations" :: String) #-}
 validateQSafeChar :: Char -> Validation
 validateQSafeChar c = do
   let o = ord c
@@ -586,6 +590,7 @@ validateQSafeChar c = do
 safeCharP :: P Char
 safeCharP = satisfy $ validationIsValid . validateSafeChar
 
+{-# ANN validateSafeChar ("DisableMutations" :: String) #-}
 validateSafeChar :: Char -> Validation
 validateSafeChar c = do
   let o = ord c

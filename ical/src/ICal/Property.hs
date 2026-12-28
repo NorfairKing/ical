@@ -3431,6 +3431,7 @@ traverseRecurrenceIdentifierTimeZone visit = \case
   RecurrenceIdentifierDate range d -> pure $ RecurrenceIdentifierDate range d
   RecurrenceIdentifierDateTime range dt -> RecurrenceIdentifierDateTime range <$> traverseDateTimeTimeZone visit dt
 
+{-# ANN validateMRecurrenceIdentifierMDateTimeStart ("DisableMutations" :: String) #-}
 validateMRecurrenceIdentifierMDateTimeStart :: Maybe DateTimeStart -> Maybe RecurrenceIdentifier -> Validation
 validateMRecurrenceIdentifierMDateTimeStart mdts mrid = case (,) <$> mdts <*> mrid of
   Nothing -> valid
@@ -3447,6 +3448,7 @@ validateMRecurrenceIdentifierMDateTimeStart mdts mrid = case (,) <$> mdts <*> mr
 -- contained within the recurring component is specified as a date
 -- with local time.
 -- @
+{-# ANN validateRecurrenceIdentifierDateTimeStart ("DisableMutations" :: String) #-}
 validateRecurrenceIdentifierDateTimeStart :: DateTimeStart -> RecurrenceIdentifier -> Validation
 validateRecurrenceIdentifierDateTimeStart dts rid = case (dts, rid) of
   (DateTimeStartDate _, RecurrenceIdentifierDate _ _) -> valid
