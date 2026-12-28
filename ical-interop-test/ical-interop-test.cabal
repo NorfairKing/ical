@@ -25,6 +25,7 @@ library
       ICal.Interop.Libical
       ICal.Interop.Normalise
       ICal.Interop.Python
+      ICal.Interop.RustIcalendar
   other-modules:
       Paths_ical_interop_test
   hs-source-dirs:
@@ -57,11 +58,13 @@ test-suite ical-interop-test
       ICal.Interop.DroppedSpec
       ICal.Interop.LibicalSpec
       ICal.Interop.NormaliseSpec
+      ICal.Interop.RustIcalendarSpec
       ICal.InteropSpec
       Ical4jInteropSpec
       IcalJsInteropSpec
       LibicalInteropSpec
       PythonInteropSpec
+      RustIcalendarInteropSpec
       Paths_ical_interop_test
   hs-source-dirs:
       test

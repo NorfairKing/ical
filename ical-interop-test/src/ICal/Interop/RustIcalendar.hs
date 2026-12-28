@@ -1,0 +1,114 @@
+{-# LANGUAGE LambdaCase #-}
+{-# LANGUAGE OverloadedStrings #-}
+{-# LANGUAGE QuasiQuotes #-}
+
+-- | The Rust crate icalendar.
+module ICal.Interop.RustIcalendar
+  ( rustIcalendarImplementation,
+    withoutAddedIdentifiers,
+  )
+where
+
+import qualified Data.ByteString as SB
+import Data.List.NonEmpty (NonEmpty (..))
+import Data.Set (Set)
+import qualified Data.Set as S
+import qualified Data.Text as T
+import ICal
+import ICal.Interop (Implementation (..))
+import ICal.Interop.Avoid
+import ICal.Interop.Bytes
+import ICal.Interop.Everywhere
+import ICal.Interop.Exclusion
+import Path
+
+rustIcalendarImplementation :: Implementation
+rustIcalendarImplementation =
+  Implementation
+    { implementationEchoProgram = [relfile|rust-icalendar-echo|],
+      implementationExclusions = rustIcalendarExclusions,
+      implementationRepairOutput = withoutAddedIdentifiers
+    }
+
+rustIcalendarExclusions :: [Exclusion]
+rustIcalendarExclusions =
+  [ -- The crate takes the unquoted values of a parameter that it does not know
+    -- as one value.
+    exclusion
+      "more than one value of an unknown parameter"
+      (inEvent ["X-A;X-P=a,b:c"] :| [])
+      withOneValuePerOtherParameter,
+    -- The crate escapes the commas, semicolons and backslashes in the value of
+    -- a property of a value type that it does not know, as if it were TEXT,
+    -- but RFC 5545 requires an application to keep such a value as it is.
+    exclusion
+      "separators in unknown value types"
+      (inEvent ["X-A;VALUE=X-FOO:a;b"] :| [])
+      (everywhere (mapOtherPropertyUnknownValue (T.filter (`notElem` [',', ';', '\\'])))),
+    -- The crate escapes the semicolons that separate the parts of a
+    -- REQUEST-STATUS.
+    exclusion
+      "REQUEST-STATUS"
+      (inEvent ["REQUEST-STATUS:2.0;Success"] :| [])
+      (everywhere (const S.empty :: Set RequestStatus -> Set RequestStatus)),
+    -- The crate keeps one property per name, except for the names it lists
+    -- as able to occur more than once, which leaves out some that RFC 5545
+    -- and RFC 7986 allow more than once, and lists RELATED instead of
+    -- RELATED-TO.
+    exclusion
+      "properties that occur more than once"
+      ( inEvent ["RRULE:FREQ=DAILY", "RRULE:FREQ=WEEKLY"]
+          :| [ inEvent ["RELATED-TO:a", "RELATED-TO:b"],
+               inObservance ["TZNAME:a", "TZNAME:b"],
+               inJournal ["DESCRIPTION:a", "DESCRIPTION:b"],
+               inEvent ["IMAGE;VALUE=URI:https://example.com/a", "IMAGE;VALUE=URI:https://example.com/b"],
+               inEvent ["CONFERENCE;VALUE=URI:https://example.com/a", "CONFERENCE;VALUE=URI:https://example.com/b"]
+             ]
+      )
+      ( everywhere (S.take 1 :: Set RecurrenceRule -> Set RecurrenceRule)
+          . everywhere (S.take 1 :: Set RelatedTo -> Set RelatedTo)
+          . everywhere (S.take 1 :: Set TimeZoneName -> Set TimeZoneName)
+          . everywhere (S.take 1 :: Set Description -> Set Description)
+          . everywhere (take 1 :: [Image] -> [Image])
+          . everywhere (take 1 :: [Conference] -> [Conference])
+      ),
+    -- The crate quotes a parameter with multiple values as one value.
+    exclusion
+      "more than one value of a parameter"
+      ( inEvent ["IMAGE;VALUE=URI;DISPLAY=BADGE,THUMBNAIL:https://example.com/a.png"]
+          :| [ inEvent ["CONFERENCE;VALUE=URI;FEATURE=AUDIO,VIDEO:https://example.com/a"]
+             ]
+      )
+      withOneDisplayAndFeature
+  ]
+
+-- | The crate adds a DTSTAMP and a UID to every alarm, time zone and
+-- observance, but RFC 5545 gives them neither.
+-- This also removes a property of theirs by those names that the crate was
+-- given, which the comparison counts as dropped.
+withoutAddedIdentifiers :: SB.ByteString -> SB.ByteString
+withoutAddedIdentifiers output =
+  let physicalLines = splitOn "\r\n" output
+      -- A line that starts with whitespace continues the line before it.
+      contentLines :: [SB.ByteString] -> [[SB.ByteString]]
+      contentLines = \case
+        [] -> []
+        line : rest ->
+          let (continuations, others) = span (\l -> SB.take 1 l `elem` [" ", "\t"]) rest
+           in (line : continuations) : contentLines others
+      isIdentifier :: SB.ByteString -> Bool
+      isIdentifier line =
+        any
+          (\name -> any (`SB.isPrefixOf` line) [SB.append name ":", SB.append name ";"])
+          ["DTSTAMP", "UID"]
+      withoutIdentifiers :: [SB.ByteString] -> [[SB.ByteString]] -> [[SB.ByteString]]
+      withoutIdentifiers components = \case
+        [] -> []
+        contentLine@(first : _) : rest -> case (SB.stripPrefix "BEGIN:" first, SB.stripPrefix "END:" first) of
+          (Just name, _) -> contentLine : withoutIdentifiers (name : components) rest
+          (_, Just _) -> contentLine : withoutIdentifiers (drop 1 components) rest
+          (Nothing, Nothing)
+            | take 1 components `elem` [["VALARM"], ["VTIMEZONE"], ["STANDARD"], ["DAYLIGHT"]] && isIdentifier first -> withoutIdentifiers components rest
+            | otherwise -> contentLine : withoutIdentifiers components rest
+        [] : rest -> withoutIdentifiers components rest
+   in SB.intercalate "\r\n" (concat (withoutIdentifiers [] (contentLines physicalLines)))
