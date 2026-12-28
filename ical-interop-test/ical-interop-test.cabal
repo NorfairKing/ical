@@ -28,6 +28,7 @@ library
       ICal.Interop.Libical
       ICal.Interop.Normalise
       ICal.Interop.Python
+      ICal.Interop.PythonVobject
       ICal.Interop.RubyIcalendar
       ICal.Interop.RustIcalendar
       ICal.Interop.SabreVObject
@@ -72,6 +73,7 @@ test-suite ical-interop-test
       IcalNetInteropSpec
       LibicalInteropSpec
       PythonInteropSpec
+      PythonVobjectInteropSpec
       RubyIcalendarInteropSpec
       RustIcalendarInteropSpec
       SabreVObjectInteropSpec
