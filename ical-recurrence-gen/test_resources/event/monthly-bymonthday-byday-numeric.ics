@@ -1,0 +1,7 @@
+BEGIN:VEVENT
+DTSTAMP:20200101T000000Z
+UID:monthly-bymonthday-byday-numeric
+SUMMARY:The second or third to last day of the month if it is the last Friday
+DTSTART;VALUE=DATE:20200529
+RRULE:FREQ=MONTHLY;COUNT=5;BYMONTHDAY=-2,-3;BYDAY=-1FR
+END:VEVENT

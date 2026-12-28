@@ -33,10 +33,8 @@ dailyDateTimeRecurrence
   bySeconds
   bySetPoss = do
     d <- dailyDayRecurrence (localDay start) limit interval byMonths byMonthDays byDays
-    guard (d <= limit) -- Early check
     tod <- filterSetPos bySetPoss $ timeOfDayExpand (localTimeOfDay start) byHours byMinutes bySeconds
     let next = LocalTime d tod
-    guard (next < LocalTime (addDays 1 limit) midnight) -- Don't go beyond the limit
     guard (next > start) -- Don't take the current one again
     pure next
 

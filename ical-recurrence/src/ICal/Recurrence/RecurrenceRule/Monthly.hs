@@ -81,8 +81,7 @@ monthlyMonthRecurrence d_ limit (Interval interval) = do
   let (limitYear, limitMonth, _) = Time.toGregorian limit
   takeEvery interval $
     takeWhile (<= (limitYear, limitMonth)) $
-      dropWhile (< (year_, month_)) $
-        iterate nextMonth (year_, month_)
+      iterate nextMonth (year_, month_)
   where
     nextMonth :: (Integer, Int) -> (Integer, Int)
     nextMonth = \case

@@ -98,6 +98,8 @@ recurRecurrenceRuleDateTimeStarts exists limit start recurrenceRule = do
         DateTimeUTC _ -> DateTimeUTC $ localTimeToUTC utc lt
         DateTimeZoned tzid _ -> DateTimeZoned tzid lt
 
+-- Every predicate that is always true is the same one.
+{-# ANN recurRecurrenceRuleLocalTimes ("DisableMutation: ConstBool" :: String) #-}
 recurRecurrenceRuleLocalTimes ::
   -- | Limit
   Day ->

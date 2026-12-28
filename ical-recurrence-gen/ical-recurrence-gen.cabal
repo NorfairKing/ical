@@ -10,6 +10,13 @@ license:        MIT
 license-file:   LICENSE
 build-type:     Simple
 extra-source-files:
+    test_resources/calendar/durations.ics
+    test_resources/calendar/durations.occ
+    test_resources/calendar/durations.res
+    test_resources/calendar/error/duration-between-floating-and-utc.error
+    test_resources/calendar/error/duration-between-floating-and-utc.ics
+    test_resources/calendar/error/this-and-future-value-type.error
+    test_resources/calendar/error/this-and-future-value-type.ics
     test_resources/calendar/exdate-other-timezone.ics
     test_resources/calendar/exdate-other-timezone.occ
     test_resources/calendar/exdate-other-timezone.res
@@ -20,10 +27,16 @@ extra-source-files:
     test_resources/calendar/fixable/duplicate-override.occ
     test_resources/calendar/fixable/orphan-override.ics
     test_resources/calendar/fixable/orphan-override.occ
+    test_resources/calendar/fixable/override-of-series-without-dtstart.ics
+    test_resources/calendar/fixable/override-of-series-without-dtstart.occ
     test_resources/calendar/fixable/overrides-only.ics
     test_resources/calendar/fixable/overrides-only.occ
     test_resources/calendar/fixable/two-series.ics
     test_resources/calendar/fixable/two-series.occ
+    test_resources/calendar/journals/override.ics
+    test_resources/calendar/journals/override.occ
+    test_resources/calendar/todos/override.ics
+    test_resources/calendar/todos/override.occ
     test_resources/calendar/zoned-border.ics
     test_resources/calendar/zoned-border.occ
     test_resources/calendar/zoned-border.res
@@ -50,18 +63,94 @@ extra-source-files:
     test_resources/calendar/zurich.res
     test_resources/event/daily-bysetpos.ics
     test_resources/event/daily-bysetpos.occ
+    test_resources/event/daily-time-of-day.ics
+    test_resources/event/daily-time-of-day.occ
+    test_resources/event/exdate-date-of-date-time.ics
+    test_resources/event/exdate-date-of-date-time.occ
+    test_resources/event/exdate-date-time-of-date.ics
+    test_resources/event/exdate-date-time-of-date.occ
+    test_resources/event/exdate-date.ics
+    test_resources/event/exdate-date.occ
+    test_resources/event/exdate-floating.ics
+    test_resources/event/exdate-floating.occ
+    test_resources/event/exdate-unknown-timezone.ics
+    test_resources/event/exdate-unknown-timezone.occ
+    test_resources/event/exdate.ics
+    test_resources/event/exdate.occ
     test_resources/event/fixable/daily-byday-numeric.ics
     test_resources/event/fixable/daily-byday-numeric.occ
+    test_resources/event/fixable/hourly-byday-numeric.ics
+    test_resources/event/fixable/hourly-byday-numeric.occ
+    test_resources/event/fixable/minutely-byday-numeric.ics
+    test_resources/event/fixable/minutely-byday-numeric.occ
+    test_resources/event/fixable/multiple-rrules.ics
+    test_resources/event/fixable/multiple-rrules.occ
+    test_resources/event/fixable/secondly-byday-numeric.ics
+    test_resources/event/fixable/secondly-byday-numeric.occ
+    test_resources/event/fixable/weekly-byday-numeric.ics
+    test_resources/event/fixable/weekly-byday-numeric.occ
+    test_resources/event/hourly-byday.ics
+    test_resources/event/hourly-byday.occ
+    test_resources/event/hourly-byhour.ics
+    test_resources/event/hourly-byhour.occ
+    test_resources/event/hourly-byminute-bysecond.ics
+    test_resources/event/hourly-byminute-bysecond.occ
+    test_resources/event/hourly-bymonth.ics
+    test_resources/event/hourly-bymonth.occ
+    test_resources/event/hourly-bymonthday.ics
+    test_resources/event/hourly-bymonthday.occ
+    test_resources/event/hourly-bysetpos.ics
+    test_resources/event/hourly-bysetpos.occ
+    test_resources/event/hourly-byyearday-negative.ics
+    test_resources/event/hourly-byyearday-negative.occ
+    test_resources/event/hourly-byyearday.ics
+    test_resources/event/hourly-byyearday.occ
     test_resources/event/hourly.ics
     test_resources/event/hourly.occ
+    test_resources/event/leap-second-floating.ics
+    test_resources/event/leap-second-floating.occ
+    test_resources/event/leap-second-unknown-timezone.ics
+    test_resources/event/leap-second-unknown-timezone.occ
+    test_resources/event/leap-second-utc.ics
+    test_resources/event/leap-second-utc.occ
     test_resources/event/leapdays.ics
     test_resources/event/leapdays.occ
+    test_resources/event/minutely-byday.ics
+    test_resources/event/minutely-byday.occ
+    test_resources/event/minutely-byhour.ics
+    test_resources/event/minutely-byhour.occ
+    test_resources/event/minutely-byminute.ics
+    test_resources/event/minutely-byminute.occ
+    test_resources/event/minutely-bymonth.ics
+    test_resources/event/minutely-bymonth.occ
+    test_resources/event/minutely-bymonthday.ics
+    test_resources/event/minutely-bymonthday.occ
+    test_resources/event/minutely-bysecond-bysetpos.ics
+    test_resources/event/minutely-bysecond-bysetpos.occ
+    test_resources/event/minutely-byyearday-negative.ics
+    test_resources/event/minutely-byyearday-negative.occ
+    test_resources/event/minutely-byyearday.ics
+    test_resources/event/minutely-byyearday.occ
+    test_resources/event/monthly-bymonthday-byday-numeric.ics
+    test_resources/event/monthly-bymonthday-byday-numeric.occ
     test_resources/event/monthly-bysetpos-limit.ics
     test_resources/event/monthly-bysetpos-limit.occ
+    test_resources/event/monthly-limit.ics
+    test_resources/event/monthly-limit.occ
+    test_resources/event/monthly-time-of-day.ics
+    test_resources/event/monthly-time-of-day.occ
+    test_resources/event/no-dtstart.ics
+    test_resources/event/no-dtstart.occ
     test_resources/event/one-recurrence-invalid-end.ics
     test_resources/event/one-recurrence-invalid-end.occ
     test_resources/event/one-recurrence-invalid-start.ics
     test_resources/event/one-recurrence-invalid-start.occ
+    test_resources/event/rdate-date-of-date-time.ics
+    test_resources/event/rdate-date-of-date-time.occ
+    test_resources/event/rdate-date-of-short-date-time.ics
+    test_resources/event/rdate-date-of-short-date-time.occ
+    test_resources/event/rdate-date-time-of-date.ics
+    test_resources/event/rdate-date-time-of-date.occ
     test_resources/event/rdate-date.ics
     test_resources/event/rdate-date.occ
     test_resources/event/rdate-period-duplicate.ics
@@ -70,16 +159,72 @@ extra-source-files:
     test_resources/event/rdate-period.occ
     test_resources/event/rdate.ics
     test_resources/event/rdate.occ
+    test_resources/event/secondly-byday.ics
+    test_resources/event/secondly-byday.occ
+    test_resources/event/secondly-byhour.ics
+    test_resources/event/secondly-byhour.occ
+    test_resources/event/secondly-byminute.ics
+    test_resources/event/secondly-byminute.occ
+    test_resources/event/secondly-bymonth.ics
+    test_resources/event/secondly-bymonth.occ
+    test_resources/event/secondly-bymonthday.ics
+    test_resources/event/secondly-bymonthday.occ
+    test_resources/event/secondly-bysecond.ics
+    test_resources/event/secondly-bysecond.occ
+    test_resources/event/secondly-bysetpos.ics
+    test_resources/event/secondly-bysetpos.occ
+    test_resources/event/secondly-byyearday-negative.ics
+    test_resources/event/secondly-byyearday-negative.occ
+    test_resources/event/secondly-byyearday.ics
+    test_resources/event/secondly-byyearday.occ
+    test_resources/event/secondly-limit.ics
+    test_resources/event/secondly-limit.occ
+    test_resources/event/until-date.ics
+    test_resources/event/until-date.occ
+    test_resources/event/until-floating.ics
+    test_resources/event/until-floating.occ
+    test_resources/event/until-utc.ics
+    test_resources/event/until-utc.occ
     test_resources/event/weekly-bysetpos-limit.ics
     test_resources/event/weekly-bysetpos-limit.occ
+    test_resources/event/weekly-limit.ics
+    test_resources/event/weekly-limit.occ
+    test_resources/event/weekly-time-of-day.ics
+    test_resources/event/weekly-time-of-day.occ
     test_resources/event/weekly.ics
     test_resources/event/weekly.occ
+    test_resources/event/yearly-byday-numeric.ics
+    test_resources/event/yearly-byday-numeric.occ
+    test_resources/event/yearly-bymonth-bymonthday-byday.ics
+    test_resources/event/yearly-bymonth-bymonthday-byday.occ
+    test_resources/event/yearly-bymonth-bymonthday-negative.ics
+    test_resources/event/yearly-bymonth-bymonthday-negative.occ
+    test_resources/event/yearly-bymonth-byyearday.ics
+    test_resources/event/yearly-bymonth-byyearday.occ
+    test_resources/event/yearly-bymonthday-byday-numeric.ics
+    test_resources/event/yearly-bymonthday-byday-numeric.occ
+    test_resources/event/yearly-bymonthday-negative.ics
+    test_resources/event/yearly-bymonthday-negative.occ
     test_resources/event/yearly-bysetpos.ics
     test_resources/event/yearly-bysetpos.occ
     test_resources/event/yearly-byweekno-53.ics
     test_resources/event/yearly-byweekno-53.occ
+    test_resources/event/yearly-byweekno-bymonth.ics
+    test_resources/event/yearly-byweekno-bymonth.occ
+    test_resources/event/yearly-byweekno-byyearday.ics
+    test_resources/event/yearly-byweekno-byyearday.occ
+    test_resources/event/yearly-byweekno-negative.ics
+    test_resources/event/yearly-byweekno-negative.occ
     test_resources/event/yearly-byweekno-wkst.ics
     test_resources/event/yearly-byweekno-wkst.occ
+    test_resources/event/yearly-limit.ics
+    test_resources/event/yearly-limit.occ
+    test_resources/event/yearly-march.ics
+    test_resources/event/yearly-march.occ
+    test_resources/event/yearly-on-limit.ics
+    test_resources/event/yearly-on-limit.occ
+    test_resources/event/yearly-time-of-day.ics
+    test_resources/event/yearly-time-of-day.occ
     test_resources/journal/rdate.ics
     test_resources/journal/rdate.occ
     test_resources/journal/weekly.ics

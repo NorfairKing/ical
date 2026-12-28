@@ -1,0 +1,4 @@
+RecurrenceErrorThisAndFutureMismatch
+  (DateTimeStartDateTime (DateTimeUTC 2020-01-02 10:00:00 UTC))
+  (DateTimeStartDate Date { unDate = 2020-01-05 })
+  (DateTimeStartDateTime (DateTimeUTC 2020-01-03 10:00:00 UTC))

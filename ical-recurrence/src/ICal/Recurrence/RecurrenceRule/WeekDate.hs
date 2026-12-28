@@ -1,6 +1,5 @@
 module ICal.Recurrence.RecurrenceRule.WeekDate where
 
-import Control.Exception
 import Data.Bits (toIntegralSized)
 import Data.Maybe (fromMaybe)
 import Data.Time
@@ -89,12 +88,11 @@ fromWeekDateWithStart ws@(WeekStart weekStartDow) year w dow =
 -- then it is the first day of the first ws week otherwise, the first
 -- week starts a week later.
 firstDayOfTheFirstWsWeekOf :: WeekStart -> Integer -> Day
-firstDayOfTheFirstWsWeekOf ws@(WeekStart weekStartDow) year =
+firstDayOfTheFirstWsWeekOf ws year =
   let firstDayOfTheWSWeekThatContainsJan1stForD = firstDayOfTheWSWeekThatContainsJan1st ws year
-   in assert (dayOfWeek firstDayOfTheWSWeekThatContainsJan1stForD == weekStartDow) $
-        if firstDayOfTheWSWeekThatContainsJan1stForD >= fromGregorian (year - 1) 12 29
-          then firstDayOfTheWSWeekThatContainsJan1stForD
-          else addDays 7 firstDayOfTheWSWeekThatContainsJan1stForD
+   in if firstDayOfTheWSWeekThatContainsJan1stForD >= fromGregorian (year - 1) 12 29
+        then firstDayOfTheWSWeekThatContainsJan1stForD
+        else addDays 7 firstDayOfTheWSWeekThatContainsJan1stForD
 
 -- | The first 'ws' day of the week that contains jan 1st
 --
@@ -107,7 +105,7 @@ firstDayOfTheFirstWsWeekOf ws@(WeekStart weekStartDow) year =
 -- so we have to subtract 5, which is (Thursday (4) - Saturday (6)) `mod` 7
 firstDayOfTheWSWeekThatContainsJan1st :: WeekStart -> Integer -> Day
 firstDayOfTheWSWeekThatContainsJan1st (WeekStart weekStartDow) year =
-  let firstDayOfTheYear = fromGregorian year 1 1
+  let firstDayOfTheYear = periodFirstDay year
       dowFirstDayOfTheYear = dayOfWeek firstDayOfTheYear
    in addDays
         ( negate $

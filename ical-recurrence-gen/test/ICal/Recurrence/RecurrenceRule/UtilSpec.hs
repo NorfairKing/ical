@@ -1,13 +1,41 @@
+{-# LANGUAGE OverloadedLists #-}
+
 module ICal.Recurrence.RecurrenceRule.UtilSpec (spec) where
 
 import Data.GenValidity.Time ()
 import qualified Data.Time as Time
+import ICal.PropertyType.RecurrenceRule
 import ICal.Recurrence.RecurrenceRule.Util
 import Test.Syd
 import Test.Syd.Validity
 
 spec :: Spec
 spec = do
+  describe "monthIndices" $
+    it "counts from either end of the month" $
+      monthIndices (Time.fromGregorian 2020 02 10) `shouldBe` (10, -20)
+  describe "byDayLimitInYear" $ do
+    let lastSundayOf2020 = Time.fromGregorian 2020 12 27
+    it "accepts a numbered week day counted from the start of the year" $
+      byDayLimitInYear [ByDaySpecific 52 Time.Sunday] lastSundayOf2020 `shouldBe` True
+    it "accepts a numbered week day counted from the end of the year" $
+      byDayLimitInYear [ByDaySpecific (-1) Time.Sunday] lastSundayOf2020 `shouldBe` True
+    it "rejects another number" $
+      byDayLimitInYear [ByDaySpecific 51 Time.Sunday] lastSundayOf2020 `shouldBe` False
+    it "rejects another week day" $
+      byDayLimitInYear [ByDaySpecific 52 Time.Saturday] lastSundayOf2020 `shouldBe` False
+  describe "byEveryWeekDayWeek" $
+    it "ignores the numbers of the week days" $
+      byEveryWeekDayWeek [ByDayEvery Time.Tuesday, ByDaySpecific 2 Time.Wednesday]
+        `shouldBe` Just [Time.Tuesday, Time.Wednesday]
+  describe "daysOfMonth" $
+    it "indexes every day of the month" $ do
+      let days = daysOfMonth 2021 02
+      take 2 days
+        `shouldBe` [ (Time.fromGregorian 2021 02 01, 1, -4, Time.Monday),
+                     (Time.fromGregorian 2021 02 02, 1, -4, Time.Tuesday)
+                   ]
+      length days `shouldBe` 28
   describe "specificWeekDayIndex" $
     it "counts the occurrences of the weekday in the month from either end" $
       forAllValid $ \d -> do

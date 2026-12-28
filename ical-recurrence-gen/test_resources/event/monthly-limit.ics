@@ -1,0 +1,7 @@
+BEGIN:VEVENT
+DTSTAMP:20200101T000000Z
+UID:monthly-limit
+SUMMARY:An instance exactly at the end of the limit is dropped
+DTSTART:20221102T000000Z
+RRULE:FREQ=MONTHLY
+END:VEVENT

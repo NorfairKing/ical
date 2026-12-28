@@ -1,5 +1,4 @@
 {-# LANGUAGE LambdaCase #-}
-{-# LANGUAGE ScopedTypeVariables #-}
 
 -- This module uses list as a monad a lot, make sure you understand it before reading this module.
 module ICal.Recurrence.RecurrenceRule.Util where
@@ -10,12 +9,11 @@ import Data.Fixed
 import Data.List
 import Data.List.NonEmpty (NonEmpty)
 import qualified Data.List.NonEmpty as NE
-import Data.Map.Strict (Map)
-import qualified Data.Map.Strict as M
 import Data.Maybe
 import Data.Set (Set)
 import qualified Data.Set as S
 import qualified Data.Time as Time
+import qualified Data.Time.Calendar.Month as Time
 import qualified Data.Time.Calendar.MonthDay as Time
 import Data.Time.Calendar.OrdinalDate as Time (isLeapYear, toOrdinalDate)
 import ICal.PropertyType.RecurrenceRule
@@ -174,7 +172,6 @@ byEveryWeekDayExpandYear weekStart year s = NE.nonEmpty $
         ByDaySpecific i dow -> do
           wn <- [1 .. weeksInYear weekStart year]
           d <- maybeToList $ fromWeekDateWithStart weekStart year wn dow
-          guard $ Time.dayOfWeek d == dow
           let (pn, nn) = specificYearWeekDayIndex d
           guard $ i == pn || i == nn
           pure d
@@ -252,9 +249,6 @@ expand func def bys = if S.null bys then pure def else map func (S.toList bys)
 expandM :: (b -> Maybe a) -> a -> Set b -> [a]
 expandM func def bys = if S.null bys then pure def else mapMaybe func (S.toList bys)
 
-expandL :: (b -> [a]) -> a -> Set b -> [a]
-expandL func def bys = if S.null bys then pure def else concatMap func (S.toList bys)
-
 filterSetPos :: Set BySetPos -> [a] -> [a]
 filterSetPos poss values =
   map snd (filter (limitBy func poss) (zip [1 ..] values))
@@ -294,41 +288,12 @@ weekDayIndexIn periodLength dayNumber =
 
 -- Quadruples: Time.Day, Positive index, negative index, day of week
 daysOfMonth :: Integer -> Int -> [(Time.Day, Int, Int, Time.DayOfWeek)]
-daysOfMonth year month = map go daysOfThisMonth
-  where
-    firstDayOfTheMonth = Time.fromGregorian year month 1
-    lastDayOfTheMonth = Time.fromGregorian year month 31 -- Will be clipped
-    days = [firstDayOfTheMonth .. lastDayOfTheMonth]
-    daysOfThisMonth = numberWeekdays days
-    numberOfThisWeekDayInTheMonth wd = fromMaybe 1 $ M.lookup wd $ count $ map Time.dayOfWeek days
-    go :: (Time.Day, (Time.DayOfWeek, Int)) -> (Time.Day, Int, Int, Time.DayOfWeek)
-    go (d, (dow, p)) =
-      let n = negate $ numberOfThisWeekDayInTheMonth dow - p + 1
-       in (d, p, n, dow)
-
-numberWeekdays :: [Time.Day] -> [(Time.Day, (Time.DayOfWeek, Int))]
-numberWeekdays = go M.empty
-  where
-    go _ [] = []
-    go m (d_ : ds) =
-      let dow = Time.dayOfWeek d_
-          (mv, m') =
-            M.insertLookupWithKey
-              (\_ new old -> new + old) -- If found, just increment
-              dow
-              1 -- If not found, insert 1
-              m
-       in (d_, (dow, maybe 1 succ mv)) : go m' ds
-
-count :: forall a. (Ord a) => [a] -> Map a Int
-count = foldl' go M.empty
-  where
-    go :: Map a Int -> a -> Map a Int
-    go m a = M.alter go2 a m
-    go2 :: Maybe Int -> Maybe Int
-    go2 = \case
-      Nothing -> Just 1
-      Just i -> Just $ i + 1
+daysOfMonth year month =
+  let go :: Time.Day -> (Time.Day, Int, Int, Time.DayOfWeek)
+      go d =
+        let (p, n) = specificWeekDayIndex d
+         in (d, p, n, Time.dayOfWeek d)
+   in map go $ Time.periodAllDays $ Time.YearMonth year month
 
 -- | A 'Pico' holds every whole number exactly.
 wordToPico :: Word -> Pico

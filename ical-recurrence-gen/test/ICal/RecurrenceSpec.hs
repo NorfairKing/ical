@@ -1236,3 +1236,49 @@ spec = do
             shouldConformLenient $
               runCalendarR limit calendar $
                 allOccurrences <$> recurEvents limit (calendarEvents calendar)
+
+  let calendarTodosDir = [reldir|test_resources/calendar/todos|]
+  scenarioDir calendarTodosDir $ \rf -> do
+    let calendarFile = calendarTodosDir </> rf
+    when (fileExtension calendarFile == Just ".ics") $
+      it "recurs the to-dos of this calendar correctly" $ do
+        contents <- TE.decodeUtf8 <$> SB.readFile (fromRelFile calendarFile)
+        calendar <- shouldConform $ parseVCalendar contents
+        goldenFile <- replaceExtension ".occ" calendarFile
+        pure $
+          goldenOccurrenceFile goldenFile $
+            shouldConform $
+              runCalendarR limit calendar $
+                allOccurrences <$> recurTodos limit (calendarTodos calendar)
+
+  let calendarJournalsDir = [reldir|test_resources/calendar/journals|]
+  scenarioDir calendarJournalsDir $ \rf -> do
+    let calendarFile = calendarJournalsDir </> rf
+    when (fileExtension calendarFile == Just ".ics") $
+      it "recurs the journal entries of this calendar correctly" $ do
+        contents <- TE.decodeUtf8 <$> SB.readFile (fromRelFile calendarFile)
+        calendar <- shouldConform $ parseVCalendar contents
+        goldenFile <- replaceExtension ".occ" calendarFile
+        pure $
+          goldenOccurrenceFile goldenFile $
+            shouldConform $
+              runCalendarR limit calendar $
+                allOccurrences <$> recurJournals limit (calendarJournals calendar)
+
+  let calendarErrorDir = [reldir|test_resources/calendar/error|]
+  scenarioDir calendarErrorDir $ \rf -> do
+    let calendarFile = calendarErrorDir </> rf
+    when (fileExtension calendarFile == Just ".ics") $
+      it "cannot recur this calendar at all" $ do
+        contents <- TE.decodeUtf8 <$> SB.readFile (fromRelFile calendarFile)
+        calendar <- shouldConform $ parseVCalendar contents
+        errorFile <- replaceExtension ".error" calendarFile
+        err <- case runConformLenient $ runCalendarR limit calendar $ recurEvents limit (calendarEvents calendar) of
+          Left err -> pure err
+          Right (occurrences, _) ->
+            expectationFailure $
+              unlines
+                [ "Should have failed but recurred into:",
+                  ppShow (M.toList (M.map S.toList occurrences))
+                ]
+        pure $ pureGoldenStringFile (fromRelFile errorFile) (ppShow err)

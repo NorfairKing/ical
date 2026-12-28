@@ -635,19 +635,19 @@ recurRecurrenceRule component limit start mEndOrDuration recurrenceRule = do
 -- anything else it says yes and leaves the occurrences alone.  A leap second is
 -- judged either way, because it needs no time zone to rule out.
 localTimeExists :: DateTimeStart -> R (Time.LocalTime -> Bool)
-localTimeExists = \case
-  DateTimeStartDateTime (DateTimeZoned tzid _) -> do
-    ctxMap <- ask
-    pure $ case M.lookup tzid ctxMap of
-      Nothing -> not . isLeapSecond
-      Just (resolutionCtx, unresolutionCtx) -> \localTime ->
-        not (isLeapSecond localTime)
-          && case tryToResolveLocalTime' resolutionCtx localTime of
-            Nothing -> True
-            Just utcTime -> tryToUnresolveUTCTime' unresolutionCtx utcTime == Just localTime
-  DateTimeStartDate _ -> pure (not . isLeapSecond)
-  DateTimeStartDateTime (DateTimeFloating _) -> pure (not . isLeapSecond)
-  DateTimeStartDateTime (DateTimeUTC _) -> pure (not . isLeapSecond)
+localTimeExists start = do
+  mTimeZoneCtx <- case start of
+    DateTimeStartDateTime (DateTimeZoned tzid _) -> asks (M.lookup tzid)
+    DateTimeStartDateTime (DateTimeFloating _) -> pure Nothing
+    DateTimeStartDateTime (DateTimeUTC _) -> pure Nothing
+    DateTimeStartDate _ -> pure Nothing
+  pure $ \localTime ->
+    let mRoundtripped = do
+          (resolutionCtx, unresolutionCtx) <- mTimeZoneCtx
+          utcTime <- tryToResolveLocalTime' resolutionCtx localTime
+          tryToUnresolveUTCTime' unresolutionCtx utcTime
+     in not (isLeapSecond localTime)
+          && maybe True (== localTime) mRoundtripped
 
 -- | Whether a local time names a leap second
 --
@@ -696,14 +696,14 @@ boundByUntil start recurrenceRule starts = case (start, recurrenceRuleUntilCount
     ctxMap <- ask
     pure $ case M.lookup tzid ctxMap of
       Nothing -> starts
-      Just (resolutionCtx, _) -> flip S.filter starts $ \case
-        DateTimeStartDateTime (DateTimeZoned _ localTime) ->
-          case tryToResolveLocalTime' resolutionCtx localTime of
-            Nothing -> True
-            Just utcTime -> utcTime <= untilTime
-        DateTimeStartDate _ -> True
-        DateTimeStartDateTime (DateTimeFloating _) -> True
-        DateTimeStartDateTime (DateTimeUTC _) -> True
+      Just (resolutionCtx, _) ->
+        let toUTC :: DateTimeStart -> Maybe Time.UTCTime
+            toUTC = \case
+              DateTimeStartDateTime (DateTimeZoned _ localTime) -> tryToResolveLocalTime' resolutionCtx localTime
+              DateTimeStartDateTime (DateTimeFloating _) -> Nothing
+              DateTimeStartDateTime (DateTimeUTC _) -> Nothing
+              DateTimeStartDate _ -> Nothing
+         in S.filter (maybe True (<= untilTime) . toUTC) starts
   _ -> pure starts
 
 -- If the time zone is unknown we leave the 'Until' alone rather than failing.
@@ -867,14 +867,9 @@ removeExceptionInstants exceptionSet occurrences
   | otherwise = do
       excluded <- fmap (S.fromList . concat) $ mapM exceptionInstants $ S.toList exceptionSet
       fmap S.fromList $
-        flip filterM (S.toList occurrences) $ \occurrence ->
-          case occurrenceStart occurrence of
-            Nothing -> pure True
-            Just start -> do
-              mTimestamp <- tryResolveDateTimeStart start
-              pure $ case mTimestamp of
-                Nothing -> True
-                Just timestamp -> not $ timestamp `S.member` excluded
+        flip filterM (S.toList occurrences) $ \occurrence -> do
+          mTimestamp <- join <$> mapM tryResolveDateTimeStart (occurrenceStart occurrence)
+          pure $ maybe True (`S.notMember` excluded) mTimestamp
 
 exceptionInstants :: ExceptionDateTimes -> R [Timestamp]
 exceptionInstants = \case
@@ -901,20 +896,19 @@ tryResolveDateTime = \case
       (resolutionCtx, _) <- M.lookup tzid ctxMap
       TimestampUTCTime <$> tryToResolveLocalTime' resolutionCtx localTime
 
+-- | Remove the occurrences that an exception date names as it is written
+--
+-- Only a date-time can name a time zone that the calendar does not define.
+-- A date always resolves, so 'removeExceptionInstants' covers those.
 removeExceptionDatetimes ::
   ExceptionDateTimes ->
   Set (Occurrence component) ->
   Set (Occurrence component)
-removeExceptionDatetimes exceptions = S.filter $ \occurrence ->
-  case occurrenceStart occurrence of
-    Nothing -> True
-    Just start -> case start of
-      DateTimeStartDateTime dateTime -> case exceptions of
-        ExceptionDateTimes dateTimes -> not $ dateTime `NES.member` DateTimes.toSet dateTimes
-        ExceptionDateTimesDates _ -> True
-      DateTimeStartDate date -> case exceptions of
-        ExceptionDateTimesDates dates -> not $ date `NES.member` dates
-        ExceptionDateTimes _ -> True
+removeExceptionDatetimes = \case
+  ExceptionDateTimesDates _ -> id
+  ExceptionDateTimes dateTimes ->
+    let excludedStarts = S.map (Just . DateTimeStartDateTime) (NES.toSet (DateTimes.toSet dateTimes))
+     in S.filter ((`S.notMember` excludedStarts) . occurrenceStart)
 
 resolveEndOrDurationDate ::
   DateTimeStart ->
@@ -1207,7 +1201,7 @@ chooseUnresolutionOffset' offsetMap utcTime =
             else to
 
 runRWithoutZones :: R a -> Resolv a
-runRWithoutZones = runR (Time.fromGregorian 2022 12 30) M.empty
+runRWithoutZones (R func) = runReaderT func M.empty
 
 runR :: Time.Day -> Map TimeZoneIdentifierParam TimeZone -> R a -> Resolv a
 runR limit m (R func) = do

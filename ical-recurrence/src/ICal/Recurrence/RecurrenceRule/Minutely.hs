@@ -56,5 +56,4 @@ minutelyDateTimeRecurrence
         second <- bySecondExpand startSecond bySeconds
         pure $ LocalTime day (TimeOfDay hour minute second)
     guard (next > start) -- Don't take the current one again
-    guard (next < LocalTime (addDays 1 limit) midnight) -- Don't go beyond the limit
     pure next

@@ -94,10 +94,7 @@ yearlyYearRecurrence limit d_ (Interval interval) = do
   let (year_, _, _) = toGregorian d_
   let (limitYear, _, _) = toGregorian limit
   takeEvery interval $
-    takeWhile (<= limitYear) $
-      dropWhile
-        (< year_)
-        [year_ ..]
+    takeWhile (<= limitYear) [year_ ..]
 
 yearlyDayCandidate ::
   Day ->

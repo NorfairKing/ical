@@ -1,0 +1,7 @@
+BEGIN:VEVENT
+DTSTAMP:20200101T000000Z
+UID:yearly-bymonth-bymonthday-byday
+SUMMARY:The last or tenth day of February or April if it is a Friday or Saturday
+DTSTART;VALUE=DATE:20200229
+RRULE:FREQ=YEARLY;BYMONTH=2,4;BYMONTHDAY=-1,10;BYDAY=FR,SA
+END:VEVENT
