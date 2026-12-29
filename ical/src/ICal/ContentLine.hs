@@ -526,7 +526,7 @@ paramNameP = ParamName <$> tokenTextP
 -- @
 paramValueP :: P ParamValue
 paramValueP =
-  try (ParamValueQuoted <$> quotedStringP)
+  (ParamValueQuoted <$> quotedStringP)
     <|> (ParamValueUnquoted <$> paramTextP)
 
 -- [section 3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1)

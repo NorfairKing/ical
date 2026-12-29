@@ -266,14 +266,6 @@ quotedParamP func = \case
 quotedParamB :: (a -> Text) -> a -> ParamValue
 quotedParamB func = ParamValueQuoted . func
 
-anySingleParamB :: (a -> CI Text) -> a -> ParamValue
-anySingleParamB func a =
-  let ci = func a
-      o = CI.original ci
-   in if haveToQuoteText o
-        then ParamValueQuoted o
-        else ParamValueUnquoted ci
-
 -- | @x-name / iana-token@, other than the values that a constructor of its own
 -- represents.
 {-# ANN validateOtherToken ("DisableMutations" :: String) #-}

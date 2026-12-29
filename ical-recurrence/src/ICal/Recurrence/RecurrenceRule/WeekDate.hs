@@ -1,6 +1,7 @@
 module ICal.Recurrence.RecurrenceRule.WeekDate where
 
 import Data.Time
+import ICal.Number
 import ICal.PropertyType.RecurrenceRule
 
 nextWeek :: WeekStart -> Integer -> Word -> (Integer, Word)
@@ -110,8 +111,3 @@ firstDayOfTheWSWeekThatContainsJan1st (WeekStart weekStartDow) year =
             fromIntegral (fromEnum dowFirstDayOfTheYear - fromEnum weekStartDow) `mod` 7
         )
         firstDayOfTheYear
-
--- | The 'Word' nearest to an 'Integer'
-integerToWordClamped :: Integer -> Word
-integerToWordClamped =
-  fromInteger . max (toInteger (minBound :: Word)) . min (toInteger (maxBound :: Word))

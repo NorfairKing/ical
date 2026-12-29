@@ -35,6 +35,7 @@ import Data.Validity
 import Data.Void
 import GHC.Generics (Generic)
 import ICal.ContentLine
+import ICal.Number
 import ICal.Parameter
 import ICal.PropertyType.Class
 import Text.Megaparsec
@@ -137,22 +138,22 @@ nominalDiffTimeDuration ndt =
           DurationDate
             DurDate
               { durDateSign = sign,
-                durDateDay = fromInteger days,
-                durDateHour = fromInteger hours,
-                durDateMinute = fromInteger minutes,
-                durDateSecond = fromInteger seconds
+                durDateDay = integerToWordClamped days,
+                durDateHour = integerToWordClamped hours,
+                durDateMinute = integerToWordClamped minutes,
+                durDateSecond = integerToWordClamped seconds
               }
         else
           DurationTime
             DurTime
               { durTimeSign = sign,
-                durTimeHour = fromInteger hours,
-                durTimeMinute = fromInteger minutes,
-                durTimeSecond = fromInteger seconds
+                durTimeHour = integerToWordClamped hours,
+                durTimeMinute = integerToWordClamped minutes,
+                durTimeSecond = integerToWordClamped seconds
               }
 
 durationNominalDiffTime :: Duration -> Time.NominalDiffTime
-durationNominalDiffTime = fromInteger . durationSeconds
+durationNominalDiffTime = integerToNominalDiffTime . durationSeconds
 
 durationSeconds :: Duration -> Integer
 durationSeconds = \case
@@ -363,5 +364,5 @@ parseDuration = either (unfixableError . PropertyTypeParseErrorUnparseableDurati
                   durWeekWeek = w
                 }
       try (DurationDate <$> durDateP)
-        <|> try (DurationTime <$> durTimeP)
+        <|> (DurationTime <$> durTimeP)
         <|> (DurationWeek <$> durWeekP)

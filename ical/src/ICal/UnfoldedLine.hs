@@ -10,6 +10,7 @@ module ICal.UnfoldedLine
     UnfoldingFixableError (..),
     parseUnfoldedLines,
     renderUnfoldedLines,
+    splitAtOctets,
   )
 where
 

@@ -101,6 +101,7 @@ spec = do
   describe "ByHour" $ do
     genValidSpec @ByHour
     recurrenceRulePartSpec @(Set ByHour)
+    recurrenceRulePartExampleSpec @(Set ByHour) "" []
     recurrenceRulePartRefusesSpec @(Set ByHour) "18446744073709551616" (PropertyTypeParseErrorUnReadableByHour "18446744073709551616")
     recurrenceRulePartExampleSpec @(Set ByHour) "1" [ByHour 1]
     -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
@@ -114,6 +115,9 @@ spec = do
   describe "ByDay" $ do
     genValidSpec @ByDay
     recurrenceRulePartSpec @(Set ByDay)
+    it "parses a positive ordinal with a sign" $ do
+      actual <- shouldConformStrict $ recurrenceRulePartP "+1MO"
+      actual `shouldBe` ([ByDaySpecific 1 Monday] :: Set ByDay)
     recurrenceRulePartRefusesSpec @(Set ByDay) "18446744073709551617MO" (PropertyTypeParseErrorUnReadableByDay "18446744073709551617MO")
     recurrenceRulePartRefusesSpec @(Set ByDay) "+-1MO" (PropertyTypeParseErrorUnReadableByDay "+-1MO")
     recurrenceRulePartRefusesSpec @(Set ByDay) "XX" (PropertyTypeParseErrorUnReadableByDay "XX")
@@ -299,3 +303,23 @@ spec = do
       it "keeps the count and drops the until when parsed leniently" $ do
         rule <- shouldConformLenient $ parseRecurrenceRule both
         recurrenceRuleUntilCount rule `shouldBe` Just (Right (Count 3))
+
+  describe "makeRecurrenceRule" $
+    it "leaves out every optional rule part" $
+      forAllValid $ \frequency ->
+        makeRecurrenceRule frequency
+          `shouldBe` RecurrenceRule
+            { recurrenceRuleFrequency = frequency,
+              recurrenceRuleInterval = Interval 1,
+              recurrenceRuleUntilCount = Nothing,
+              recurrenceRuleBySecond = [],
+              recurrenceRuleByMinute = [],
+              recurrenceRuleByHour = [],
+              recurrenceRuleByDay = [],
+              recurrenceRuleByMonthDay = [],
+              recurrenceRuleByYearDay = [],
+              recurrenceRuleByWeekNo = [],
+              recurrenceRuleByMonth = [],
+              recurrenceRuleWeekStart = WeekStart Monday,
+              recurrenceRuleBySetPos = []
+            }

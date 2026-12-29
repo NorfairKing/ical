@@ -244,7 +244,7 @@ dateTimeP clv@ContentLineValue {..} = do
         `altConform` (DateTimeFloating <$> dateTimeFloatingP clv)
     Just conformTzid ->
       DateTimeZoned
-        <$> conformMapAll PropertyTypeParseErrorParameter PropertyTypeFixableErrorParameter id conformTzid
+        <$> propertyTypeParameterP conformTzid
         <*> (floorLocalTime <$> parseTimeStr dateTimeZonedFormatStr s)
 
 dateTimeFloatingP :: ContentLineValue -> Conform PropertyTypeParseError void Void WholeLocalTime

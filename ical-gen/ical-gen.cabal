@@ -159,6 +159,9 @@ extra-source-files:
     test_resources/calendar/fixable/multiple-parameter-values.fixed
     test_resources/calendar/fixable/multiple-parameter-values.fixes
     test_resources/calendar/fixable/multiple-parameter-values.ics
+    test_resources/calendar/fixable/multiple-tzids.fixed
+    test_resources/calendar/fixable/multiple-tzids.fixes
+    test_resources/calendar/fixable/multiple-tzids.ics
     test_resources/calendar/fixable/non-ascii-name.fixed
     test_resources/calendar/fixable/non-ascii-name.fixes
     test_resources/calendar/fixable/non-ascii-name.ics
@@ -168,9 +171,15 @@ extra-source-files:
     test_resources/calendar/fixable/observance-rdate-date.fixed
     test_resources/calendar/fixable/observance-rdate-date.fixes
     test_resources/calendar/fixable/observance-rdate-date.ics
+    test_resources/calendar/fixable/observance-rdate-period.fixed
+    test_resources/calendar/fixable/observance-rdate-period.fixes
+    test_resources/calendar/fixable/observance-rdate-period.ics
     test_resources/calendar/fixable/observance-rdate-utc.fixed
     test_resources/calendar/fixable/observance-rdate-utc.fixes
     test_resources/calendar/fixable/observance-rdate-utc.ics
+    test_resources/calendar/fixable/observance-rdate-zoned.fixed
+    test_resources/calendar/fixable/observance-rdate-zoned.fixes
+    test_resources/calendar/fixable/observance-rdate-zoned.ics
     test_resources/calendar/fixable/partstat-not-a-token.fixed
     test_resources/calendar/fixable/partstat-not-a-token.fixes
     test_resources/calendar/fixable/partstat-not-a-token.ics
@@ -219,6 +228,9 @@ extra-source-files:
     test_resources/calendar/fixable/tzid-without-vtimezone-journal.fixed
     test_resources/calendar/fixable/tzid-without-vtimezone-journal.fixes
     test_resources/calendar/fixable/tzid-without-vtimezone-journal.ics
+    test_resources/calendar/fixable/tzid-without-vtimezone-range.fixed
+    test_resources/calendar/fixable/tzid-without-vtimezone-range.fixes
+    test_resources/calendar/fixable/tzid-without-vtimezone-range.ics
     test_resources/calendar/fixable/tzid-without-vtimezone-todo.fixed
     test_resources/calendar/fixable/tzid-without-vtimezone-todo.fixes
     test_resources/calendar/fixable/tzid-without-vtimezone-todo.ics
@@ -234,6 +246,15 @@ extra-source-files:
     test_resources/calendar/fixable/until-date-floating-start.fixed
     test_resources/calendar/fixable/until-date-floating-start.fixes
     test_resources/calendar/fixable/until-date-floating-start.ics
+    test_resources/calendar/fixable/until-date-timezone.fixed
+    test_resources/calendar/fixable/until-date-timezone.fixes
+    test_resources/calendar/fixable/until-date-timezone.ics
+    test_resources/calendar/fixable/until-date-utc-start-journal.fixed
+    test_resources/calendar/fixable/until-date-utc-start-journal.fixes
+    test_resources/calendar/fixable/until-date-utc-start-journal.ics
+    test_resources/calendar/fixable/until-date-utc-start-todo.fixed
+    test_resources/calendar/fixable/until-date-utc-start-todo.fixes
+    test_resources/calendar/fixable/until-date-utc-start-todo.ics
     test_resources/calendar/fixable/until-date-utc-start.fixed
     test_resources/calendar/fixable/until-date-utc-start.fixes
     test_resources/calendar/fixable/until-date-utc-start.ics
@@ -247,37 +268,73 @@ extra-source-files:
     test_resources/calendar/fixable/without-crlf.fixes
     test_resources/calendar/fixable/without-crlf.ics
     test_resources/calendar/valid/daily-bysetpos.ics
+    test_resources/calendar/valid/daily-bysetpos.rendered
     test_resources/calendar/valid/dash.ics
+    test_resources/calendar/valid/dash.rendered
     test_resources/calendar/valid/date.ics
+    test_resources/calendar/valid/date.rendered
     test_resources/calendar/valid/duration-time.ics
+    test_resources/calendar/valid/duration-time.rendered
     test_resources/calendar/valid/duration-weeks.ics
+    test_resources/calendar/valid/duration-weeks.rendered
     test_resources/calendar/valid/duration.ics
+    test_resources/calendar/valid/duration.rendered
     test_resources/calendar/valid/example.ics
+    test_resources/calendar/valid/example.rendered
     test_resources/calendar/valid/exception.ics
+    test_resources/calendar/valid/exception.rendered
     test_resources/calendar/valid/funky.ics
+    test_resources/calendar/valid/funky.rendered
     test_resources/calendar/valid/google-calendar-x-wr-timezone.ics
+    test_resources/calendar/valid/google-calendar-x-wr-timezone.rendered
     test_resources/calendar/valid/ignored.ics
+    test_resources/calendar/valid/ignored.rendered
     test_resources/calendar/valid/invitation.ics
+    test_resources/calendar/valid/invitation.rendered
     test_resources/calendar/valid/minimal.ics
+    test_resources/calendar/valid/minimal.rendered
     test_resources/calendar/valid/museum.ics
+    test_resources/calendar/valid/museum.rendered
     test_resources/calendar/valid/one-recurrence-invalid.ics
+    test_resources/calendar/valid/one-recurrence-invalid.rendered
     test_resources/calendar/valid/rdate-period.ics
+    test_resources/calendar/valid/rdate-period.rendered
     test_resources/calendar/valid/rdate.ics
+    test_resources/calendar/valid/rdate.rendered
     test_resources/calendar/valid/spec-3.4.ics
+    test_resources/calendar/valid/spec-3.4.rendered
     test_resources/calendar/valid/spec-4-1.ics
+    test_resources/calendar/valid/spec-4-1.rendered
     test_resources/calendar/valid/spec-4-2.ics
+    test_resources/calendar/valid/spec-4-2.rendered
     test_resources/calendar/valid/spec-4-3.ics
+    test_resources/calendar/valid/spec-4-3.rendered
     test_resources/calendar/valid/spec-4-4.ics
+    test_resources/calendar/valid/spec-4-4.rendered
     test_resources/calendar/valid/spec-4-5.ics
+    test_resources/calendar/valid/spec-4-5.rendered
     test_resources/calendar/valid/spec-4-6.ics
+    test_resources/calendar/valid/spec-4-6.rendered
     test_resources/calendar/valid/two-calendars.ics
+    test_resources/calendar/valid/two-calendars.rendered
+    test_resources/calendar/valid/tzid-quoted-unlike-its-vtimezone.ics
+    test_resources/calendar/valid/tzid-quoted-unlike-its-vtimezone.rendered
     test_resources/calendar/valid/uid.ics
+    test_resources/calendar/valid/uid.rendered
     test_resources/calendar/valid/visit.ics
+    test_resources/calendar/valid/visit.rendered
     test_resources/calendar/valid/zoned-border.ics
+    test_resources/calendar/valid/zoned-border.rendered
     test_resources/calendar/valid/zoned-complex.ics
+    test_resources/calendar/valid/zoned-complex.rendered
     test_resources/calendar/valid/zoned-rdate.ics
+    test_resources/calendar/valid/zoned-rdate.rendered
     test_resources/calendar/valid/zoned-recurring.ics
+    test_resources/calendar/valid/zoned-recurring.rendered
     test_resources/calendar/valid/zoned.ics
+    test_resources/calendar/valid/zoned.rendered
+    test_resources/calendar/warning/multiple-calscales.ics
+    test_resources/calendar/warning/multiple-calscales.warnings
     test_resources/calendar/warning/multiple-of-optional-property-with-default.ics
     test_resources/calendar/warning/multiple-of-optional-property-with-default.warnings
     test_resources/calendar/warning/multiple-of-optional-property.ics
@@ -290,10 +347,14 @@ extra-source-files:
     test_resources/calendar/warning/multiple-rrules-timezone.warnings
     test_resources/calendar/warning/multiple-rrules-todo.ics
     test_resources/calendar/warning/multiple-rrules-todo.warnings
+    test_resources/css-color-names.txt
+    test_resources/error/calendar-parse-error.txt
+    test_resources/error/calendar-parse-fixable-error.txt
     test_resources/error/parameter-parse-error.txt
     test_resources/error/property-parse-error.txt
     test_resources/error/property-type-parse-error.txt
     test_resources/event/dash.ics
+    test_resources/event/image
     test_resources/event/spec-3.6.1-1
     test_resources/event/spec-3.6.1-2
     test_resources/event/spec-3.6.1-3
@@ -301,7 +362,31 @@ extra-source-files:
     test_resources/free-busy/spec-3.6.4-1
     test_resources/free-busy/spec-3.6.4-2
     test_resources/free-busy/spec-3.6.4-3
+    test_resources/journal/image
     test_resources/journal/spec-3.6.3-1
+    test_resources/rendered/alarm/spec-3.6.6-1
+    test_resources/rendered/alarm/spec-3.6.6-2
+    test_resources/rendered/alarm/spec-3.6.6-3
+    test_resources/rendered/event/dash.ics
+    test_resources/rendered/event/image
+    test_resources/rendered/event/spec-3.6.1-1
+    test_resources/rendered/event/spec-3.6.1-2
+    test_resources/rendered/event/spec-3.6.1-3
+    test_resources/rendered/event/spec-3.6.1-4
+    test_resources/rendered/journal/image
+    test_resources/rendered/journal/spec-3.6.3-1
+    test_resources/rendered/timezone/inbetween
+    test_resources/rendered/timezone/jerusalem
+    test_resources/rendered/timezone/only-daylight
+    test_resources/rendered/timezone/spec-3.6.5-1
+    test_resources/rendered/timezone/spec-3.6.5-2
+    test_resources/rendered/timezone/spec-3.6.5-3
+    test_resources/rendered/timezone/spec-3.6.5-4
+    test_resources/rendered/timezone/spec-3.6.5-5
+    test_resources/rendered/todo/alarm
+    test_resources/rendered/todo/image
+    test_resources/rendered/todo/spec-3.6.2-1
+    test_resources/rendered/todo/spec-3.6.2-2
     test_resources/timezone/inbetween
     test_resources/timezone/jerusalem
     test_resources/timezone/only-daylight
@@ -310,6 +395,8 @@ extra-source-files:
     test_resources/timezone/spec-3.6.5-3
     test_resources/timezone/spec-3.6.5-4
     test_resources/timezone/spec-3.6.5-5
+    test_resources/todo/alarm
+    test_resources/todo/image
     test_resources/todo/spec-3.6.2-1
     test_resources/todo/spec-3.6.2-2
     test_resources/unfolded-lines.txt
@@ -371,6 +458,7 @@ test-suite ical-test
       ICal.Component.TodoSpec
       ICal.ComponentSpec
       ICal.ContentLineSpec
+      ICal.NumberSpec
       ICal.ParameterSpec
       ICal.PropertySpec
       ICal.PropertyType.BinarySpec

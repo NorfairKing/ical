@@ -144,3 +144,9 @@ spec = do
         contents <- TE.decodeUtf8 <$> SB.readFile (fromRelFile relCalFile)
         unfoldedLines <- shouldConformLenient (parseUnfoldedLines contents)
         shouldBeValid unfoldedLines
+
+  describe "splitAtOctets" $ do
+    it "splits after as many characters as fit" $
+      splitAtOctets 3 "a\233b" `shouldBe` ("a\233", "b")
+    it "splits after at least one character" $
+      splitAtOctets 0 "ab" `shouldBe` ("a", "b")

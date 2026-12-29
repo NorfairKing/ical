@@ -194,7 +194,7 @@ timeP ContentLineValue {..} = do
         `altConform` (TimeUTC <$> parseTimeOfDay timeUTCFormatStr s)
     Just conformTzid ->
       TimeZoned
-        <$> conformMapAll PropertyTypeParseErrorParameter PropertyTypeFixableErrorParameter id conformTzid
+        <$> propertyTypeParameterP conformTzid
         <*> parseTimeOfDay timeZonedFormatStr s
 
 timeB :: Time -> ContentLineValue

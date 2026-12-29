@@ -22,6 +22,7 @@ module ICal.PropertyType.Class
     propertyTypeNonEmptyP,
     propertyTypeNESetP,
     parseTimesSetText,
+    propertyTypeParameterP,
     parseTimesNESetText,
     parseTimesListText,
     parseTimeStr,
@@ -466,10 +467,14 @@ propertyTypeNonEmptyB ::
 propertyTypeNonEmptyB = propertyTypeListB . NE.toList
 
 -- | Not in validity-containers.
+instance (Ord a, Validity a) => Validity (NESet a) where
+  validate = validateNESet
+
+{-# ANN validateNESet ("DisableMutations" :: String) #-}
+validateNESet :: (Ord a, Validity a) => NESet a -> Validation
 -- [allow:HsValidateExtendsGeneric] NESet has no Generic instance, and its
 -- invariants are those of the Set it holds.
-instance (Ord a, Validity a) => Validity (NESet a) where
-  validate = validate . NES.toSet
+validateNESet = validate . NES.toSet
 
 propertyTypeNESetP ::
   (Ord propertyType, IsPropertyType propertyType) =>
@@ -490,7 +495,7 @@ typedPropertyTypeP ::
   Conform PropertyTypeParseError PropertyTypeFixableError Void propertyType
 typedPropertyTypeP clv = do
   mValueDataType <-
-    conformMapAll PropertyTypeParseErrorParameter PropertyTypeFixableErrorParameter id $
+    propertyTypeParameterP $
       optionalParam (contentLineValueParams clv)
   let typ = propertyTypeValueType (Proxy :: Proxy propertyType)
   case mValueDataType of
@@ -500,6 +505,11 @@ typedPropertyTypeP clv = do
         else unfixableError $ PropertyTypeParseErrorUnexpectedValueType typ' typ
     _ -> pure ()
   propertyTypeP clv
+
+propertyTypeParameterP ::
+  Conform ParameterParseError ParameterParseFixableError Void param ->
+  Conform PropertyTypeParseError PropertyTypeFixableError Void param
+propertyTypeParameterP = conformMapAll PropertyTypeParseErrorParameter PropertyTypeFixableErrorParameter id
 
 typedPropertyTypeB ::
   forall propertyType.

@@ -806,10 +806,7 @@ setP parser t =
     else S.fromList <$> mapM parser (T.splitOn "," t)
 
 setB :: (part -> Text) -> Set part -> Text
-setB renderer set =
-  if S.null set
-    then ""
-    else T.intercalate "," (map renderer (S.toList set))
+setB renderer set = T.intercalate "," (map renderer (S.toList set))
 
 -- | Frequency
 --

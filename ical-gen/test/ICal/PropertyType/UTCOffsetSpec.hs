@@ -7,7 +7,7 @@ module ICal.PropertyType.UTCOffsetSpec (spec) where
 
 import Conformance
 import qualified Data.Text as T
-import Data.Time (fromGregorian)
+import Data.Time (fromGregorian, minutesToTimeZone)
 import ICal.ContentLine
 import ICal.PropertyType.Class
 import ICal.PropertyType.Gen
@@ -37,13 +37,22 @@ spec = do
       (mkSimpleContentLineValue "+0100")
       (UTCOffset 3600)
 
-  describe "renderUTCOffset" $
+  describe "renderUTCOffset" $ do
+    -- "-0000" and "-000000" are not allowed
+    it "renders no offset with a plus" $
+      renderUTCOffset (UTCOffset 0) `shouldBe` "+0000"
+    it "renders every part of an offset" $
+      renderUTCOffset (UTCOffset (-37230)) `shouldBe` "-102030"
     -- time-hour = 2DIGIT ;00-23
     it "renders an hour of at most 23" $
       forAllValid $ \offset ->
         T.take 2 (T.drop 1 (renderUTCOffset offset)) `shouldSatisfy` (<= "23")
 
   describe "parseUTCOffset" $ do
+    it "does not parse a sign inside of the offset" $
+      runConformLenient (parseUTCOffset "+-100") `shouldBe` Left (PropertyTypeParseErrorUnparseableUTCOffset "+-100")
+    it "does not parse an offset with the wrong number of digits" $
+      runConformLenient (parseUTCOffset "+010") `shouldBe` Left (PropertyTypeParseErrorUnparseableUTCOffset "+010")
     it "does not parse an hour of 24" $
       runConformLenient (parseUTCOffset "-245440") `shouldBe` Left (PropertyTypeParseErrorUnparseableUTCOffset "-245440")
     it "does not parse a minute of 60" $
@@ -112,3 +121,7 @@ spec = do
         (UTCOffset 1172)
         (WholeUTCTime (fromGregorian 1937 06 30) 85228)
         `shouldBe` WholeLocalTime (fromGregorian 1937 07 01) wholeMidnight
+
+  describe "utcOffsetTimeZone" $
+    it "has the same offset" $
+      utcOffsetTimeZone (UTCOffset (-5400)) `shouldBe` minutesToTimeZone (-90)

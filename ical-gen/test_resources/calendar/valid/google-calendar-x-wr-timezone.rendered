@@ -1,0 +1,53 @@
+BEGIN:VCALENDAR
+METHOD:PUBLISH
+PRODID:-//Google Inc//Google Calendar 70.9054//EN
+VERSION:2.0
+X-WR-CALNAME:Salsa Bachata Kizomba Warszawa
+X-WR-TIMEZONE:Europe/Warsaw
+BEGIN:VEVENT
+CREATED:20250425T151633Z
+DESCRIPTION:Kultowe Dos Mundos Party!\n\nChcesz wypróbować to\, czego n
+ auczyłeś się na zajęciach? Nie masz miejsca do ćwiczeń?\n\nWpadnij 
+ do Nas i potrenuj w wyśmienitym towarzystwie!\n\n\nW piątek impreza na 
+ 3 parkietach:\n\nSala 1 -> Bachata  \nSala 2 -> Kizomba \nSala 3 -> Salsa
+  \n\n\nMuzyka/ Style: Bachata\, Kizomba\, Salsa\nKiedy? PIĄTEK 23.05.202
+ 5\nGodziny wydarzenia: 22:15 - 3:00\nGdzie? Akademia Tańca Ireneusza Sul
+ ewskiego Atlas Tower poziom -1\n\n\nCennik:\n\n- 15 PLN GOTÓWKĄ + odbic
+ ie się kartą MultiSport Plus (Ta opcja możliwa tylko do 23:00 przy oka
+ zaniu dokumentu potwierdzającego tożsamość ze zdjęciem)\n\n- bez kar
+ ty -> 35 PLN GOTÓWKA\n\n\nUwaga:\n\nDla korzystających z opcji z kartą
+  MultiSport - pamiętajcie musicie ją zabrać ze sobą w piątek!\n\n\nZ
+ apraszamy w piątek do Atlas Tower!\n\n----------------------------------
+ ----------\nOrganizator:\nAkademia Tańca Ireneusza Sulewskiego\nDos Mund
+ os
+DTEND;TZID=Europe/Warsaw:20250524T030000
+DTSTAMP:20260705T091355Z
+DTSTART;TZID=Europe/Warsaw:20250523T221500
+LAST-MODIFIED:20260505T191208Z
+LOCATION:Atlas Tower\, al. Jerozolimskie 123\, 00-001 Warszawa\, Polska
+RECURRENCE-ID;TZID=Europe/Warsaw:20250523T221500
+SEQUENCE:5
+STATUS:CONFIRMED
+SUMMARY:Dos Mundos
+UID:93DC3253-F327-4851-BFCA-D20CF068AC77
+URL:https://www.facebook.com/share/19h647rPt5/?mibextid=wwXIfr
+END:VEVENT
+BEGIN:VTIMEZONE
+TZID:Europe/Warsaw
+X-LIC-LOCATION:Europe/Warsaw
+BEGIN:DAYLIGHT
+DTSTART:19700329T020000
+RRULE:FREQ=YEARLY;BYDAY=-1SU;BYMONTH=3
+TZNAME:GMT+2
+TZOFFSETFROM:+0100
+TZOFFSETTO:+0200
+END:DAYLIGHT
+BEGIN:STANDARD
+DTSTART:19701025T030000
+RRULE:FREQ=YEARLY;BYDAY=-1SU;BYMONTH=10
+TZNAME:GMT+1
+TZOFFSETFROM:+0200
+TZOFFSETTO:+0100
+END:STANDARD
+END:VTIMEZONE
+END:VCALENDAR

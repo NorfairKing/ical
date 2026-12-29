@@ -8,6 +8,10 @@ Unexpected value type.
 actual:    ValueDataTypeText
 expected:  ValueDataTypeURI
 
+Unexpected value type.
+actual:    ValueDataTypeURI
+expected:  ValueDataTypeText
+
 Unparseable BINARY: "not base64"
 "%%%"
 

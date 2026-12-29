@@ -6,6 +6,8 @@
 module ICal.PropertyType.URISpec (spec) where
 
 import Conformance
+import Control.Exception (evaluate)
+import Data.String (fromString)
 import ICal.ContentLine
 import ICal.PropertyType
 import ICal.PropertyType.Gen
@@ -52,3 +54,7 @@ spec = do
                     { notesFixableErrors = [PropertyTypeFixableErrorUrlTextEncoded "http://some.url.with.a.comma/foo\\,bar"],
                       notesWarnings = []
                     }
+
+  describe "fromString" $
+    it "refuses a literal that is not a URI" $
+      evaluate (fromString "no uri" :: URI) `shouldThrow` errorCall "unparseable URI in literal string: no uri"

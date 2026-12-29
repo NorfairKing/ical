@@ -142,15 +142,14 @@ renderUTCOffset =
     . ( \i ->
           let sign = if i >= 0 then '+' else '-'
               a = abs i
-              seconds = a `rem` 60
+              (totalMinutes, seconds) = a `quotRem` 60
               zeroPad = \case
                 [] -> "00"
                 [c] -> ['0', c]
                 s -> s
               secondStr = zeroPad $ show @Int32 seconds
-              minutes = (a `div` 60) `rem` 60
+              (hours, minutes) = totalMinutes `quotRem` 60
               minutesStr = zeroPad $ show @Int32 minutes
-              hours = a `div` 60 `div` 60
               hoursStr = zeroPad $ show @Int32 hours
            in sign : hoursStr ++ minutesStr ++ (if seconds == 0 then "" else secondStr)
       )

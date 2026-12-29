@@ -44,6 +44,7 @@ import Data.Validity
 import Data.Validity.Time ()
 import Data.Word
 import GHC.Generics (Generic)
+import ICal.Number
 
 -- | A day that a @date-value@ can write.
 --
@@ -95,15 +96,15 @@ toTimeOfDay WholeTimeOfDay {..} =
   Time.TimeOfDay
     { Time.todHour = fromIntegral wholeTimeOfDayHour,
       Time.todMin = fromIntegral wholeTimeOfDayMinute,
-      Time.todSec = fromIntegral wholeTimeOfDaySecond
+      Time.todSec = word8ToPico wholeTimeOfDaySecond
     }
 
 -- | Drop the fraction of the second.
 floorTimeOfDay :: Time.TimeOfDay -> WholeTimeOfDay
 floorTimeOfDay Time.TimeOfDay {..} =
   WholeTimeOfDay
-    { wholeTimeOfDayHour = fromIntegral todHour,
-      wholeTimeOfDayMinute = fromIntegral todMin,
+    { wholeTimeOfDayHour = intToWord8Clamped todHour,
+      wholeTimeOfDayMinute = intToWord8Clamped todMin,
       wholeTimeOfDaySecond = floor todSec
     }
 
@@ -145,7 +146,7 @@ floorLocalTime Time.LocalTime {..} =
 -- | This can leave the years that four digits can write.
 addSecondsToLocalTime :: Integer -> WholeLocalTime -> WholeLocalTime
 addSecondsToLocalTime seconds =
-  floorLocalTime . Time.addLocalTime (fromInteger seconds) . toLocalTime
+  floorLocalTime . Time.addLocalTime (integerToNominalDiffTime seconds) . toLocalTime
 
 -- | The number of seconds from the second time to the first.
 diffLocalTimeSeconds :: WholeLocalTime -> WholeLocalTime -> Integer
@@ -180,7 +181,7 @@ toUTCTime :: WholeUTCTime -> Time.UTCTime
 toUTCTime WholeUTCTime {..} =
   Time.UTCTime
     { Time.utctDay = wholeUTCTimeDay,
-      Time.utctDayTime = fromIntegral wholeUTCTimeSecondOfDay
+      Time.utctDayTime = word32ToDiffTime wholeUTCTimeSecondOfDay
     }
 
 -- | Drop the fraction of the second.
@@ -194,7 +195,7 @@ floorUTCTime Time.UTCTime {..} =
 -- | This can leave the years that four digits can write.
 addSecondsToUTCTime :: Integer -> WholeUTCTime -> WholeUTCTime
 addSecondsToUTCTime seconds =
-  floorUTCTime . Time.addUTCTime (fromInteger seconds) . toUTCTime
+  floorUTCTime . Time.addUTCTime (integerToNominalDiffTime seconds) . toUTCTime
 
 -- | The number of seconds from the second time to the first.
 diffUTCTimeSeconds :: WholeUTCTime -> WholeUTCTime -> Integer

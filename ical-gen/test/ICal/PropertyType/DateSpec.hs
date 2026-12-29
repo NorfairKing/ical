@@ -70,3 +70,13 @@ spec = do
             Conform PropertyTypeParseError PropertyTypeFixableError Void Date
         )
         `shouldSatisfy` isLeft
+
+  describe "diffDates" $
+    it "counts the days from the second date to the first" $
+      diffDates (Date (fromGregorian 2020 3 1)) (Date (fromGregorian 2020 2 28)) `shouldBe` 2
+
+  describe "dateAddDays" $
+    it "adds back the difference between dates" $
+      forAllValid $ \a ->
+        forAllValid $ \b ->
+          dateAddDays (diffDates a b) b `shouldBe` a

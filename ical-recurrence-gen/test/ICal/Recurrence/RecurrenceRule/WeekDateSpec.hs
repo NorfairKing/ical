@@ -28,8 +28,11 @@ spec = do
         let days = [Time.fromGregorian year 12 25 .. Time.fromGregorian (year + 1) 1 8]
         let isoWeekDate d =
               let (y, w, dow) = Time.toWeekDate d
-               in (y, fromIntegral w, toEnum dow)
-        map (toWeekDateWithStart (WeekStart Time.Monday)) days `shouldBe` map isoWeekDate days
+               in (y, toInteger w, toEnum dow)
+        let weekDate d =
+              let (y, w, dow) = toWeekDateWithStart (WeekStart Time.Monday) d
+               in (y, toInteger w, dow)
+        map weekDate days `shouldBe` map isoWeekDate days
   describe "daysInYear" $
     it "is the number of days from the first to the last" $
       forAllValid $ \day -> do
@@ -46,13 +49,3 @@ spec = do
             ((== unWeekStart weekStart) . Time.dayOfWeek)
             [Time.addDays (-6) january1st .. january1st]
             `shouldBe` [firstDayOfTheWSWeekThatContainsJan1st weekStart year]
-  describe "integerToWordClamped" $ do
-    it "is the identity on any word" $
-      forAllValid $ \w ->
-        integerToWordClamped (toInteger w) `shouldBe` w
-    it "is the identity on zero" $
-      integerToWordClamped 0 `shouldBe` 0
-    it "gives the smallest word for a negative number" $
-      integerToWordClamped (-1) `shouldBe` minBound
-    it "gives the biggest word for a number that is too big" $
-      integerToWordClamped (toInteger (maxBound :: Word) + 1) `shouldBe` maxBound

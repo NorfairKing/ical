@@ -1,5 +1,6 @@
 {-# LANGUAGE AllowAmbiguousTypes #-}
 {-# LANGUAGE LambdaCase #-}
+{-# LANGUAGE QuasiQuotes #-}
 {-# LANGUAGE RecordWildCards #-}
 {-# LANGUAGE ScopedTypeVariables #-}
 {-# OPTIONS_GHC -fno-warn-orphans #-}
@@ -38,7 +39,7 @@ import ICal.PropertyType.Duration.Gen ()
 import ICal.PropertyType.Gen ()
 import ICal.PropertyType.RecurrenceRule.Gen ()
 import ICal.Shrink.Gen
-import Path (Dir, Path, Rel, fromRelFile, (</>))
+import Path
 import Test.QuickCheck
 import Test.Syd
 import Test.Syd.Validity
@@ -402,7 +403,7 @@ componentScenarioDir ::
   (Show a, Eq a, Validity a, IsComponent a) =>
   Path Rel Dir ->
   Spec
-componentScenarioDir dir = scenarioDir dir $ \tzFile ->
+componentScenarioDir dir = scenarioDir dir $ \componentFile -> do
   it "can parse this file as a component strictly and roundtrip it" $ do
     let parseBS bs = runConformStrict $ do
           textContents <- conformFromEither $ left ICalParseErrorTextDecoding $ TE.decodeUtf8' bs
@@ -418,7 +419,7 @@ componentScenarioDir dir = scenarioDir dir $ \tzFile ->
             . uncurry renderGeneralComponent
             . namedComponentB
 
-    contents <- SB.readFile (fromRelFile (dir </> tzFile))
+    contents <- SB.readFile (fromRelFile (dir </> componentFile))
     case parseBS contents of
       Left err -> expectationFailure $ renderError err
       Right result -> do
@@ -427,6 +428,14 @@ componentScenarioDir dir = scenarioDir dir $ \tzFile ->
         case parseBS rendered of
           Left err -> expectationFailure $ renderError err
           Right result' -> result' `shouldBe` result
+
+  it "renders this component the same way as before" $ do
+    contents <- SB.readFile (fromRelFile (dir </> componentFile))
+    component <- shouldConformStrict $ parseComponentFromText (TE.decodeUtf8 contents)
+    pure $
+      pureGoldenTextFile
+        (fromRelFile ([reldir|test_resources/rendered|] </> dirname dir </> componentFile))
+        (renderComponentText (component :: a))
 
 renderError :: Either ICalParseError (Notes ICalParseFixableError ICalParseWarning) -> String
 renderError = \case

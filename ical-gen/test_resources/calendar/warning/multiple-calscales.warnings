@@ -1,0 +1,4 @@
+Multiple values of optional property: ContentLineName {unContentLineName = "CALSCALE"}
+ContentLineValue {contentLineValueParams = fromList [], contentLineValueRaw = "GREGORIAN"}
+ContentLineValue {contentLineValueParams = fromList [], contentLineValueRaw = "GREGORIAN"}
+

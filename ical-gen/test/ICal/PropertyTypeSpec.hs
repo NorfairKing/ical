@@ -5,14 +5,20 @@
 
 module ICal.PropertyTypeSpec (spec) where
 
+import Conformance
 import Control.Exception (displayException)
 import Data.GenValidity.Text
 import Data.Int
+import Data.Proxy
+import Data.Set (Set)
+import qualified Data.Set as S
 import Data.Text (Text)
 import qualified Data.Text as T
+import Data.Time (Day, fromGregorian)
+import Data.Void (Void)
 import ICal.ContentLine
 import ICal.Parameter
-import ICal.PropertyType.Class
+import ICal.PropertyType
 import ICal.PropertyType.Gen
 import Test.QuickCheck
 import Test.Syd
@@ -25,6 +31,10 @@ spec = do
       splitOnCommas "," `shouldBe` ["", ""]
     it "can split three empty strings" $
       splitOnCommas ",," `shouldBe` ["", "", ""]
+    it "does not split on an escaped comma" $
+      splitOnCommas "a\\,b,c" `shouldBe` ["a\\,b", "c"]
+    it "splits on a comma after an escaped backslash" $
+      splitOnCommas "a\\\\,b" `shouldBe` ["a\\\\", "b"]
     it "roundtrips with intercalate" $
       forAll (genTextBy (oneof [pure ',', genValid])) $ \t ->
         T.intercalate "," (splitOnCommas t) `shouldBe` t
@@ -79,6 +89,47 @@ spec = do
       forAll fancyCharacters $ \text ->
         unEscapeText (escapeText text) `shouldBe` text
 
+  describe "propertyTypeValueType" $
+    it "is the value type that the spec gives" $ do
+      propertyTypeValueType (Proxy @Binary) `shouldBe` ValueDataTypeBinary
+      propertyTypeValueType (Proxy @Bool) `shouldBe` ValueDataTypeBoolean
+      propertyTypeValueType (Proxy @CalAddress) `shouldBe` ValueDataTypeCalendarAddress
+      propertyTypeValueType (Proxy @Date) `shouldBe` ValueDataTypeDate
+      propertyTypeValueType (Proxy @DateTime) `shouldBe` ValueDataTypeDateTime
+      propertyTypeValueType (Proxy @DateTimes) `shouldBe` ValueDataTypeDateTime
+      propertyTypeValueType (Proxy @Duration) `shouldBe` ValueDataTypeDuration
+      propertyTypeValueType (Proxy @FloatingPoint) `shouldBe` ValueDataTypeFloat
+      propertyTypeValueType (Proxy @Int32) `shouldBe` ValueDataTypeInteger
+      propertyTypeValueType (Proxy @Period) `shouldBe` ValueDataTypePeriod
+      propertyTypeValueType (Proxy @RecurrenceRule) `shouldBe` ValueDataTypeRecur
+      propertyTypeValueType (Proxy @Text) `shouldBe` ValueDataTypeText
+      propertyTypeValueType (Proxy @Time) `shouldBe` ValueDataTypeTime
+      propertyTypeValueType (Proxy @URI) `shouldBe` ValueDataTypeURI
+      propertyTypeValueType (Proxy @UTCOffset) `shouldBe` ValueDataTypeUTCOffset
+
+  describe "propertyTypeListP" $
+    it "roundtrips with propertyTypeListB" $
+      forAllValid $ \is ->
+        runConformStrict (propertyTypeListP (propertyTypeListB (is :: [Int32]))) `shouldBe` Right is
+
+  describe "propertyTypeSetP" $
+    it "roundtrips with propertyTypeSetB" $
+      forAllValid $ \is ->
+        runConformStrict (propertyTypeSetP (propertyTypeSetB (is :: Set Int32))) `shouldBe` Right is
+
+  describe "parseTimeStr" $
+    it "accepts white space around a time" $
+      runConformStrict (parseTimeStr "%Y%m%d" " 20200102 " :: Conform PropertyTypeParseError Void Void Day)
+        `shouldBe` Right (fromGregorian 2020 1 2)
+
+  describe "parseTimesSetText" $ do
+    it "parses an empty text as an empty set" $
+      runConformStrict (parseTimesSetText "%Y%m%d" "" :: Conform PropertyTypeParseError Void Void (Set Day))
+        `shouldBe` Right S.empty
+    it "parses every time in the text" $
+      runConformStrict (parseTimesSetText "%Y%m%d" "20200103,20200102" :: Conform PropertyTypeParseError Void Void (Set Day))
+        `shouldBe` Right (S.fromList [fromGregorian 2020 1 2, fromGregorian 2020 1 3])
+
   describe "displayException" $
     it "renders every PropertyTypeParseError the same way as before" $
       pureGoldenStringFile "test_resources/error/property-type-parse-error.txt" $
@@ -88,6 +139,7 @@ spec = do
             [ PropertyTypeParseErrorParameter (ParameterParseErrorInvalidURI "no uri"),
               PropertyTypeParseErrorTimeStr "%Y%m%d" "yesterday",
               PropertyTypeParseErrorUnexpectedValueType ValueDataTypeText ValueDataTypeURI,
+              PropertyTypeParseErrorUnexpectedValueType ValueDataTypeURI ValueDataTypeText,
               PropertyTypeParseErrorUnparseableBinary "%%%" "not base64",
               PropertyTypeParseErrorUnparseableBoolean "foo",
               PropertyTypeParseErrorUnparseableInteger "foo",

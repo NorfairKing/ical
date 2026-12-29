@@ -5,6 +5,7 @@
 module ICal.Component.TimeZoneSpec (spec) where
 
 import Conformance.TestUtils
+import qualified Data.Map.Strict as M
 import qualified Data.Set as S
 import qualified Data.Set.NonEmpty as NES
 import qualified Data.Text as T
@@ -86,6 +87,19 @@ spec = do
   describe "Daylight" $ do
     genValidSpec @Daylight
     componentSpec @Daylight
+
+  describe "makeTimeZone" $
+    it "has only an identifier and observances" $
+      forAllValid $ \tzid ->
+        forAllValid $ \observances ->
+          makeTimeZone tzid observances
+            `shouldBe` TimeZone
+              { timeZoneId = tzid,
+                timeZoneLastModified = Nothing,
+                timeZoneURL = Nothing,
+                timeZoneObservances = observances,
+                timeZoneOtherProperties = M.empty
+              }
 
   describe "TimeZone" $ do
     genValidSpec @TimeZoneObservance

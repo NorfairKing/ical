@@ -9,6 +9,7 @@ import qualified Data.Map.Strict as M
 import Data.Set.NonEmpty (NESet)
 import Data.Time
 import ICal.ContentLine
+import ICal.PropertyType.Class (PropertyTypeParseError (..))
 import ICal.PropertyType.Duration
 import ICal.PropertyType.Gen
 import ICal.PropertyType.Period
@@ -20,6 +21,8 @@ spec :: Spec
 spec = do
   genValidSpec @Period
   propertyTypeSpec @Period
+  propertyTypeRefusesSpec @Period (mkSimpleContentLineValue "19970101T180000Z") (PropertyTypeParseErrorUnparseablePeriod "19970101T180000Z")
+  propertyTypeRefusesSpec @Period (mkSimpleContentLineValue "19970101T180000Z/PT0S") (PropertyTypeParseErrorUnparseablePeriod "19970101T180000Z/PT0S")
   propertyTypeSpec @(NESet Period)
   -- [section 3.3.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.4)
   --

@@ -1,10 +1,12 @@
 {-# LANGUAGE AllowAmbiguousTypes #-}
+{-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE ScopedTypeVariables #-}
 {-# LANGUAGE TypeApplications #-}
 
 module ICal.PropertyType.DateTimesSpec (spec) where
 
 import Conformance
+import ICal.ContentLine
 import ICal.PropertyType.Class
 import ICal.PropertyType.DateTime
 import ICal.PropertyType.DateTimes
@@ -17,6 +19,7 @@ spec = do
   describe "DateTimes" $ do
     genValidSpec @DateTimes
     propertyTypeSpec @DateTimes
+    propertyTypeRefusesSpec @DateTimes (mkSimpleContentLineValue "") PropertyTypeParseErrorEmptyList
 
   describe "dateTimeP" $ do
     it "can parse any single datetime as a datetimes set of one element" $

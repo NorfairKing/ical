@@ -973,7 +973,7 @@ computeNewEnd originalStart end newStart =
         -- to whole days, and never down to none.
         DateTimeStartDate newDate -> do
           exactDuration <- dateTimeExactDuration startDateTime endDateTime
-          let days = max 1 $ negate $ negate exactDuration `div` secondsPerDay
+          let days = max 1 $ negate $ negate exactDuration `div` 86400
           pure $ RecurrenceEndDate (dateAddDays days newDate)
     -- These two cases represent invalid ical:
     -- [section 3.6.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.1)
@@ -1050,7 +1050,7 @@ resolveEndDuration mts = \case
         let seconds = durationSeconds duration
          in case ts of
               TimestampDay d ->
-                TimestampDay $ Time.addDays (seconds `div` secondsPerDay) d
+                TimestampDay $ Time.addDays (seconds `div` 86400) d
               -- This is not correct, because we don't know anything about when
               -- the timezone that this floating time refers to changes, but
               -- there's nothing better we can do.

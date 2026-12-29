@@ -45,8 +45,17 @@ spec = do
         let rendered = escapeParamValue t
         context (show rendered) $ unescapeParamValue rendered `shouldBe` t
 
+  describe "ciToParamValue" $ do
+    it "quotes a value with a character that has to be quoted" $
+      map ciToParamValue ["a;b", "a:b", "a,b", "a\nb"]
+        `shouldBe` [ParamValueQuoted "a;b", ParamValueQuoted "a:b", ParamValueQuoted "a,b", ParamValueQuoted "a\nb"]
+    it "does not quote any other value" $
+      ciToParamValue "a b" `shouldBe` ParamValueUnquoted "a b"
+
   describe "ParamValue" $ do
     genValidSpec @ParamValue
+    it "escapes a caret in a value without quotes" $
+      LTB.toLazyText (paramValueB (ParamValueUnquoted "a^b")) `shouldBe` "a^^b"
     it "roundtrips ParamValues" $ parserBuilderRoundtrip paramValueP paramValueB
 
   describe "ParamName" $ do

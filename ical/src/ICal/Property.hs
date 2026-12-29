@@ -2,7 +2,6 @@
 {-# LANGUAGE DerivingVia #-}
 {-# LANGUAGE FlexibleInstances #-}
 {-# LANGUAGE LambdaCase #-}
-{-# LANGUAGE OverloadedLists #-}
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE RecordWildCards #-}
 {-# LANGUAGE ScopedTypeVariables #-}
@@ -22,7 +21,7 @@ module ICal.Property where
 import Conformance
 import Control.DeepSeq
 import Control.Exception
-import Control.Monad (mfilter)
+import Control.Monad (mfilter, when)
 import Data.Bits (Bits, toIntegralSized)
 import qualified Data.CaseInsensitive as CI
 import qualified Data.Char as Char
@@ -45,6 +44,7 @@ import Data.Void
 import Data.Word
 import GHC.Generics (Generic)
 import ICal.ContentLine
+import ICal.Number
 import ICal.Parameter
 import ICal.PropertyType
 import ICal.WholeTime
@@ -871,8 +871,10 @@ instance IsProperty Categories where
 
 makeCategories :: NonEmpty Text -> Categories
 makeCategories categories =
-  let categoriesLanguage = Nothing
-   in Categories {..}
+  Categories
+    { categories = categories,
+      categoriesLanguage = Nothing
+    }
 
 -- | Classification
 --
@@ -1063,9 +1065,11 @@ instance IsProperty Comment where
 
 makeComment :: Text -> Comment
 makeComment commentContents =
-  let commentAlternateTextRepresentation = Nothing
+  Comment
+    { commentContents = commentContents,
+      commentAlternateTextRepresentation = Nothing,
       commentLanguage = Nothing
-   in Comment {..}
+    }
 
 -- |
 --
@@ -1181,9 +1185,11 @@ instance IsProperty Description where
 
 makeDescription :: Text -> Description
 makeDescription descriptionContents =
-  let descriptionAlternateTextRepresentation = Nothing
+  Description
+    { descriptionContents = descriptionContents,
+      descriptionAlternateTextRepresentation = Nothing,
       descriptionLanguage = Nothing
-   in Description {..}
+    }
 
 -- | Geographic Position
 --
@@ -1404,9 +1410,11 @@ instance IsProperty Location where
 
 makeLocation :: Text -> Location
 makeLocation locationContents =
-  let locationAlternateTextRepresentation = Nothing
+  Location
+    { locationContents = locationContents,
+      locationAlternateTextRepresentation = Nothing,
       locationLanguage = Nothing
-   in Location {..}
+    }
 
 -- | Percent Complete
 --
@@ -1564,12 +1572,11 @@ instance NFData Priority
 
 instance IsProperty Priority where
   propertyName Proxy = "PRIORITY"
-  propertyP = viaPropertyTypeP $ \i -> case toIntegralSized (i :: Int32) of
-    Just w | w <= 9 -> pure (Priority w)
-    _ -> do
-      let clamped = Priority (if i < 0 then 0 else 9)
-      emitFixableError $ PropertyFixableErrorPriorityClamped i clamped
-      pure clamped
+  propertyP = viaPropertyTypeP $ \i -> do
+    let clamped = min 9 (int32ToWord8Clamped i)
+    let priority = Priority clamped
+    when (toInteger clamped /= toInteger i) $ emitFixableError $ PropertyFixableErrorPriorityClamped i priority
+    pure priority
   propertyB = propertyTypeB . (fromIntegral :: Word8 -> Int32) . unPriority
 
 -- [section 3.8.1.9](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.9)
@@ -1671,8 +1678,10 @@ instance IsProperty Resources where
 
 makeResources :: NonEmpty Text -> Resources
 makeResources resources =
-  let resourcesLanguage = Nothing
-   in Resources {..}
+  Resources
+    { resources = resources,
+      resourcesLanguage = Nothing
+    }
 
 -- | Status
 --
@@ -1884,9 +1893,11 @@ instance IsProperty Summary where
 
 makeSummary :: Text -> Summary
 makeSummary summaryContents =
-  let summaryAlternateTextRepresentation = Nothing
+  Summary
+    { summaryContents = summaryContents,
+      summaryAlternateTextRepresentation = Nothing,
       summaryLanguage = Nothing
-   in Summary {..}
+    }
 
 -- [section 3.8.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2)
 --
@@ -2390,8 +2401,10 @@ instance IsProperty FreeBusyIntervals where
 
 makeFreeBusyIntervals :: NonEmpty Period -> FreeBusyIntervals
 makeFreeBusyIntervals freeBusyIntervals =
-  let freeBusyIntervalsType = defaultFreeBusyTimeType
-   in FreeBusyIntervals {..}
+  FreeBusyIntervals
+    { freeBusyIntervals = freeBusyIntervals,
+      freeBusyIntervalsType = defaultFreeBusyTimeType
+    }
 
 -- | Time Transparency
 --
@@ -2662,8 +2675,10 @@ instance IsProperty TimeZoneName where
 
 makeTimeZoneName :: Text -> TimeZoneName
 makeTimeZoneName timeZoneNameContents =
-  let timeZoneNameLanguage = Nothing
-   in TimeZoneName {..}
+  TimeZoneName
+    { timeZoneNameContents = timeZoneNameContents,
+      timeZoneNameLanguage = Nothing
+    }
 
 -- | Timezone Offset From
 --
@@ -3153,9 +3168,11 @@ instance IsProperty Contact where
 
 makeContact :: Text -> Contact
 makeContact contactInfo =
-  let contactAlternateTextRepresentation = Nothing
+  Contact
+    { contactInfo = contactInfo,
+      contactAlternateTextRepresentation = Nothing,
       contactLanguage = Nothing
-   in Contact {..}
+    }
 
 -- | Organizer
 --
@@ -3557,8 +3574,10 @@ instance IsProperty RelatedTo where
 
 makeRelatedTo :: Text -> RelatedTo
 makeRelatedTo relatedToRelative =
-  let relatedToRelationshipType = defaultRelationshipType
-   in RelatedTo {..}
+  RelatedTo
+    { relatedToRelative = relatedToRelative,
+      relatedToRelationshipType = defaultRelationshipType
+    }
 
 -- | Uniform Resource Locator
 --
@@ -4984,9 +5003,12 @@ renderRequestStatusCode RequestStatusCode {..} =
 
 makeRequestStatus :: RequestStatusCode -> Text -> RequestStatus
 makeRequestStatus requestStatusCode requestStatusDescription =
-  let requestStatusLanguage = Nothing
+  RequestStatus
+    { requestStatusCode = requestStatusCode,
+      requestStatusDescription = requestStatusDescription,
+      requestStatusLanguage = Nothing,
       requestStatusExceptionData = Nothing
-   in RequestStatus {..}
+    }
 
 -- Split on semicolons, but not escaped semicolons.
 splitOnSemicolons :: Text -> [Text]
@@ -5153,19 +5175,21 @@ instance IsProperty Image where
 
 makeURIImage :: URI -> Image
 makeURIImage uri =
-  let imageContents = Left uri
-      imageFormatType = Nothing
-      imageAlternateTextRepresentation = Nothing
+  Image
+    { imageContents = Left uri,
+      imageFormatType = Nothing,
+      imageAlternateTextRepresentation = Nothing,
       imageDisplay = defaultDisplay
-   in Image {..}
+    }
 
 makeBinaryImage :: Binary -> Image
 makeBinaryImage binary =
-  let imageContents = Right binary
-      imageFormatType = Nothing
-      imageAlternateTextRepresentation = Nothing
+  Image
+    { imageContents = Right binary,
+      imageFormatType = Nothing,
+      imageAlternateTextRepresentation = Nothing,
       imageDisplay = defaultDisplay
-   in Image {..}
+    }
 
 -- | Name
 --
@@ -5249,9 +5273,11 @@ instance IsProperty Name where
 
 makeName :: Text -> Name
 makeName nameContents =
-  let nameAlternateTextRepresentation = Nothing
+  Name
+    { nameContents = nameContents,
+      nameAlternateTextRepresentation = Nothing,
       nameLanguage = Nothing
-   in Name {..}
+    }
 
 -- | Refresh Interval
 --
@@ -5708,7 +5734,12 @@ instance IsProperty Conference where
 
 makeConference :: URI -> Conference
 makeConference conferenceURI =
-  let conferenceFeatures = []
-      conferenceLabel = Nothing
+  Conference
+    { conferenceURI = conferenceURI,
+      conferenceFeatures = [],
+      conferenceLabel = Nothing,
       conferenceLanguage = Nothing
-   in Conference {..}
+    }
+
+traverseSet :: (Applicative f, Ord b) => (a -> f b) -> Set a -> f (Set b)
+traverseSet visit = fmap S.fromList . traverse visit . S.toList

@@ -87,6 +87,9 @@ spec = do
   describe "CommonName" $ do
     genValidSpec @CommonName
     parameterSpec @CommonName
+    parameterExampleSpec (ParamValueQuoted "a;b") (CommonName (ParamValueQuoted "a;b"))
+    parameterExampleSpec (ParamValueQuoted "a,b") (CommonName (ParamValueQuoted "a,b"))
+    parameterExampleSpec (ParamValueQuoted "a:b") (CommonName (ParamValueQuoted "a:b"))
     -- From the spec:
     -- [section 3.2.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.2)
     --
@@ -179,6 +182,11 @@ spec = do
     it "is not valid with an other value that is a known value" $
       shouldBeInvalid (CalendarUserTypeOther "GROUP")
     parameterExampleSpec "X-CUSTOM" (CalendarUserTypeOther "X-CUSTOM")
+    parameterExampleSpec "INDIVIDUAL" CalendarUserTypeIndividual
+    parameterExampleSpec "GROUP" CalendarUserTypeGroup
+    parameterExampleSpec "RESOURCE" CalendarUserTypeResource
+    parameterExampleSpec "ROOM" CalendarUserTypeRoom
+    parameterExampleSpec "UNKNOWN" CalendarUserTypeUnknown
 
     -- [section 3.2.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.3)
     --
@@ -247,6 +255,8 @@ spec = do
                 notesWarnings = []
               }
           )
+    parameterExampleSpec "8BIT" Encoding8Bit
+    parameterExampleSpec "BASE64" EncodingBase64
     parameterRefusesSpec @Encoding "7BIT" (ParameterParseErrorUnknownEncoding "7BIT")
     -- From the spec:
     -- [section 3.2.7](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.7)
@@ -364,6 +374,10 @@ spec = do
     it "is not valid with an other value that is a known value" $
       shouldBeInvalid (FreeBusyTimeTypeOther "FREE")
     parameterExampleSpec "X-CUSTOM" (FreeBusyTimeTypeOther "X-CUSTOM")
+    parameterExampleSpec "FREE" FreeBusyTimeTypeFree
+    parameterExampleSpec "BUSY" FreeBusyTimeTypeBusy
+    parameterExampleSpec "BUSY-UNAVAILABLE" FreeBusyTimeTypeBusyUnavailable
+    parameterExampleSpec "BUSY-TENTATIVE" FreeBusyTimeTypeBusyTentative
 
     -- [section 3.2.9](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.9)
     --
@@ -452,6 +466,13 @@ spec = do
           )
     genValidSpec @ParticipationStatus
     parameterSpec @ParticipationStatus
+    parameterExampleSpec "NEEDS-ACTION" ParticipationStatusNeedsAction
+    parameterExampleSpec "ACCEPTED" ParticipationStatusAccepted
+    parameterExampleSpec "DECLINED" ParticipationStatusDeclined
+    parameterExampleSpec "TENTATIVE" ParticipationStatusTentative
+    parameterExampleSpec "DELEGATED" ParticipationStatusDelegated
+    parameterExampleSpec "COMPLETED" ParticipationStatusCompleted
+    parameterExampleSpec "IN-PROCESS" ParticipationStatusInProcess
     it "is not valid with an empty other value" $
       shouldBeInvalid (ParticipationStatusOther "")
 
@@ -545,6 +566,9 @@ spec = do
     it "is not valid with an other value that is a known value" $
       shouldBeInvalid (RelationshipTypeOther "CHILD")
     parameterExampleSpec "X-CUSTOM" (RelationshipTypeOther "X-CUSTOM")
+    parameterExampleSpec "PARENT" RelationshipTypeParent
+    parameterExampleSpec "CHILD" RelationshipTypeChild
+    parameterExampleSpec "SIBLING" RelationshipTypeSibling
 
     -- [section 3.2.15](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.15)
     --
@@ -662,6 +686,21 @@ spec = do
     it "lists every value type that ical knows" $
       forAllValid $ \valueType ->
         (valueType `elem` knownValueDataTypes) `shouldBe` not (isValueDataTypeOther valueType)
+    parameterExampleSpec "BINARY" ValueDataTypeBinary
+    parameterExampleSpec "BOOLEAN" ValueDataTypeBoolean
+    parameterExampleSpec "CAL-ADDRESS" ValueDataTypeCalendarAddress
+    parameterExampleSpec "DATE" ValueDataTypeDate
+    parameterExampleSpec "DATE-TIME" ValueDataTypeDateTime
+    parameterExampleSpec "DURATION" ValueDataTypeDuration
+    parameterExampleSpec "FLOAT" ValueDataTypeFloat
+    parameterExampleSpec "INTEGER" ValueDataTypeInteger
+    parameterExampleSpec "PERIOD" ValueDataTypePeriod
+    parameterExampleSpec "RECUR" ValueDataTypeRecur
+    parameterExampleSpec "TEXT" ValueDataTypeText
+    parameterExampleSpec "TIME" ValueDataTypeTime
+    parameterExampleSpec "URI" ValueDataTypeURI
+    parameterExampleSpec "UTC-OFFSET" ValueDataTypeUTCOffset
+    parameterExampleSpec "X-OTHER" (ValueDataTypeOther "X-OTHER")
 
     parameterExampleSpec "DATE" ValueDataTypeDate
     parameterExampleSpec "DATE-TIME" ValueDataTypeDateTime
@@ -826,3 +865,14 @@ spec = do
               ParameterParseErrorInvalidURI "no uri",
               ParameterParseErrorInvalidValue "no value"
             ]
+
+  describe "defaults" $
+    it "are the defaults that the spec gives" $ do
+      defaultCalendarUserType `shouldBe` CalendarUserTypeIndividual
+      defaultEncoding `shouldBe` Encoding8Bit
+      defaultFreeBusyTimeType `shouldBe` FreeBusyTimeTypeBusy
+      defaultParticipationStatus `shouldBe` ParticipationStatusNeedsAction
+      defaultAlarmTriggerRelationship `shouldBe` AlarmTriggerRelationshipStart
+      defaultRelationshipType `shouldBe` RelationshipTypeParent
+      defaultParticipationRole `shouldBe` ParticipationRoleRequiredParticipant
+      defaultRSVPExpectation `shouldBe` RSVPExpectationFalse

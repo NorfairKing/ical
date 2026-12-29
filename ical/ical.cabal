@@ -22,6 +22,7 @@ library
       ICal.Component.TimeZone
       ICal.Component.Todo
       ICal.ContentLine
+      ICal.Number
       ICal.Parameter
       ICal.Parameter.Class
       ICal.Parameter.ValueDataType

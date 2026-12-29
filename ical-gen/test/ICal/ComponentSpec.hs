@@ -5,7 +5,9 @@
 
 module ICal.ComponentSpec (spec) where
 
+import Conformance
 import Conformance.TestUtils
+import Control.Exception (displayException)
 import qualified Data.DList as DList
 import qualified Data.Text as T
 import ICal.Component
@@ -48,3 +50,17 @@ spec = do
           cover 10 (show param == show (TimeZoneIdentifierParam (ParamValueUnquoted "EUROPE/ZURICH"))) "another case" $
             cover 10 (show param == show (TimeZoneIdentifierParam (ParamValueQuoted "Europe/Zurich"))) "quoted" $
               timeZoneIdentifierParamRefersTo param (TimeZoneIdentifier "Europe/Zurich") `shouldBe` True
+
+  describe "namedComponentP" $
+    it "refuses a component with another name" $
+      forAllValid $ \component ->
+        runConformLenient (namedComponentP (ComponentName "VEVENT") component :: Conform CalendarParseError CalendarParseFixableError CalendarParseWarning Alarm)
+          `shouldBe` Left (CalendarParseErrorComponentIncorrectName (ComponentName "VEVENT") (ComponentName "VALARM"))
+
+  describe "displayException" $ do
+    it "renders a component with the wrong name the same way as before" $
+      pureGoldenStringFile "test_resources/error/calendar-parse-error.txt" $
+        displayException (CalendarParseErrorComponentIncorrectName (ComponentName "VEVENT") (ComponentName "VALARM"))
+    it "renders trailing content lines the same way as before" $
+      pureGoldenStringFile "test_resources/error/calendar-parse-fixable-error.txt" $
+        displayException (CalendarParseFixableErrorTrailingContentLinesOmitted (pure "SUMMARY:after the end"))

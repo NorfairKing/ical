@@ -3,6 +3,9 @@
 
 module ICal.PropertyType.BinarySpec (spec) where
 
+import Conformance
+import qualified Data.Map.Strict as M
+import Data.Void (Void)
 import ICal.ContentLine
 import ICal.Parameter
 import ICal.PropertyType
@@ -15,8 +18,23 @@ spec = do
   describe "Binary" $ do
     genValidSpec @Binary
     propertyTypeSpec @Binary
+    propertyTypeRefusesSpec @Binary
+      ( ContentLineValue
+          { contentLineValueParams = M.singleton "ENCODING" (pure "7BIT"),
+            contentLineValueRaw = "Zm9v"
+          }
+      )
+      (PropertyTypeParseErrorParameter (ParameterParseErrorUnknownEncoding "7BIT"))
     propertyTypeRefusesSpec @Binary (mkSimpleContentLineValue "Zm9v") (PropertyTypeParseErrorUnparseableBinary "Zm9v" "No ENCODING=BASE64 found for BINARY value")
     propertyTypeRefusesSpec @Binary (insertParam Encoding8Bit (mkSimpleContentLineValue "Zm9v")) (PropertyTypeParseErrorUnparseableBinary "Zm9v" "ENCODING=8BIT found for BINARY value instead of ENCODING=BASE64")
+
+  describe "propertyTypeP" $
+    it "refuses a value that is not BASE64 with the reason" $
+      case parseBinary "%%%" of
+        Right b -> expectationFailure $ show b
+        Left err ->
+          runConformLenient (propertyTypeP (insertParam EncodingBase64 (mkSimpleContentLineValue "%%%")) :: Conform PropertyTypeParseError PropertyTypeFixableError Void Binary)
+            `shouldBe` Left (PropertyTypeParseErrorUnparseableBinary "%%%" (renderBase64Error err))
 
   describe "parseBinary" $
     it "roundtrips with renderBinary" $

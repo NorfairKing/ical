@@ -71,7 +71,9 @@ instance GenValid DateTime where
         : DateTimeUTC (wholeLocalTimeToUTC utc lt)
         : (uncurry DateTimeZoned <$> shrinkValid (tzid, lt))
 
-instance GenValid DateTimes
+instance GenValid DateTimes where
+  genValid = genValidStructurallyWithoutExtraChecking
+  shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
 
 instance GenValid Period where
   genValid =

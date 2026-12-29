@@ -11,6 +11,7 @@ import qualified Data.ByteString as SB
 import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.Map.Strict as M
 import qualified Data.Text as T
+import qualified Data.Text.Encoding as TE
 import Data.Time
 import ICal
 import ICal.Component.Gen ()
@@ -39,22 +40,7 @@ spec = do
   --     END:VEVENT
   --     END:VCALENDAR
   -- @
-  let exampleText =
-        T.pack $
-          concatMap
-            (<> "\r\n")
-            [ "BEGIN:VCALENDAR",
-              "VERSION:2.0",
-              "PRODID:-//hacksw/handcal//NONSGML v1.0//EN",
-              "BEGIN:VEVENT",
-              "UID:19970610T172345Z-AF23B2@example.com",
-              "DTSTAMP:19970610T172345Z",
-              "DTSTART:19970714T170000Z",
-              "DTEND:19970715T040000Z",
-              "SUMMARY:Bastille Day Party",
-              "END:VEVENT",
-              "END:VCALENDAR"
-            ]
+  let readExample = SB.readFile "test_resources/calendar/valid/spec-3.4.ics"
   let expectedICal =
         [ (makeCalendar (ProductIdentifier "-//hacksw/handcal//NONSGML v1.0//EN"))
             { calendarEvents =
@@ -111,11 +97,11 @@ spec = do
         ]
   it "renders this example from the spec correctly" $ do
     actual <- shouldConformStrict $ parseICalendar (renderICalendar expectedICal)
-    expected <- shouldConformStrict $ parseICalendar exampleText
+    expected <- readExample >>= shouldConformStrict . parseICalendarByteString
     actual `shouldBe` expected
 
   it "parses this example from the spec correctly" $ do
-    iCalendar <- shouldConformStrict $ parseICalendar exampleText
+    iCalendar <- readExample >>= shouldConformStrict . parseICalendarByteString
     iCalendar `shouldBe` expectedICal
 
   describe "examples from section 4" $ do
@@ -349,15 +335,22 @@ spec = do
   -- Tests based on example calendars
   let calendarValidDir = [reldir|test_resources/calendar/valid|]
   scenarioDirRecur calendarValidDir $ \rf -> do
-    let calFile = fromRelFile (calendarValidDir </> rf)
-    it "can parse this calendar" $ do
-      contents <- SB.readFile calFile
-      ical <- shouldConformStrict $ parseICalendarByteString contents
-      shouldBeValid ical
-      let rendered = renderICalendarByteString ical
-      context (show rendered) $ do
-        ical' <- shouldConformStrict $ parseICalendarByteString rendered
-        ical' `shouldBe` ical
+    let relCalFile = calendarValidDir </> rf
+    when (fileExtension relCalFile == Just ".ics") $ do
+      it "can parse this calendar" $ do
+        contents <- SB.readFile $ fromRelFile relCalFile
+        ical <- shouldConformStrict $ parseICalendarByteString contents
+        shouldBeValid ical
+        let rendered = renderICalendarByteString ical
+        context (show rendered) $ do
+          ical' <- shouldConformStrict $ parseICalendarByteString rendered
+          ical' `shouldBe` ical
+
+      it "renders this calendar the same way as before" $ do
+        contents <- SB.readFile $ fromRelFile relCalFile
+        renderedFile <- replaceExtension ".rendered" relCalFile
+        ical <- shouldConformStrict $ parseICalendarByteString contents
+        pure $ pureGoldenByteStringFile (fromRelFile renderedFile) (renderICalendarByteString ical)
 
   let calendarFixableDir = [reldir|test_resources/calendar/fixable|]
   scenarioDirRecur calendarFixableDir $ \rf -> do
@@ -431,25 +424,19 @@ spec = do
       case runConformLenient (parseVCalendar "BEGIN:VCALENDAR\r\nPRODID:Example\r\nVERSION:2.0\r\nEND:VCALENDAR\r\n") of
         Left _ -> pure ()
         Right calendar -> expectationFailure $ show calendar
-    let calendarText =
-          T.concat
-            [ "BEGIN:VCALENDAR\r\n",
-              "PRODID:Example\r\n",
-              "VERSION:2.0\r\n",
-              "BEGIN:VEVENT\r\n",
-              "DTSTAMP:20200101T000000Z\r\n",
-              "UID:1\r\n",
-              "END:VEVENT\r\n",
-              "END:VCALENDAR\r\n"
-            ]
-    it "refuses content lines after the calendar when parsing strictly" $
-      case runConformStrict $ parseVCalendar (T.concat [calendarText, calendarText]) of
+    let readTwoCalendars = TE.decodeUtf8 <$> SB.readFile "test_resources/calendar/valid/two-calendars.ics"
+    it "refuses content lines after the calendar when parsing strictly" $ do
+      contents <- readTwoCalendars
+      case runConformStrict $ parseVCalendar contents of
         Left _ -> pure ()
         Right calendar -> expectationFailure $ ppShow calendar
     it "omits content lines after the calendar when parsing leniently" $ do
-      calendar <- shouldConformLenient $ parseVCalendar (T.concat [calendarText, calendarText])
-      expected <- shouldConformStrict $ parseVCalendar calendarText
-      calendar `shouldBe` expected
+      contents <- readTwoCalendars
+      calendar <- shouldConformLenient $ parseVCalendar contents
+      calendar
+        `shouldBe` (makeCalendar (ProductIdentifier "Example"))
+          { calendarEvents = [makeEvent (UID "1") (DateTimeStamp (WholeUTCTime (fromGregorian 2020 1 1) 0))]
+          }
     -- [section 3.6.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.5)
     --
     -- @
@@ -457,18 +444,6 @@ spec = do
     -- each unique "TZID" parameter value specified in the iCalendar
     -- object.
     -- @
-    let calendarWithStart start =
-          T.concat
-            [ "BEGIN:VCALENDAR\r\n",
-              "PRODID:Example\r\n",
-              "VERSION:2.0\r\n",
-              "BEGIN:VEVENT\r\n",
-              "DTSTAMP:19960704T120000Z\r\n",
-              "UID:0\r\n",
-              start,
-              "END:VEVENT\r\n",
-              "END:VCALENDAR\r\n"
-            ]
     it "is not valid with a TZID without a VTIMEZONE" $
       shouldBeInvalid $
         (makeCalendar (ProductIdentifier "Example"))
@@ -483,6 +458,18 @@ spec = do
                   }
               ]
           }
+    let calendarWithStart start =
+          T.concat
+            [ "BEGIN:VCALENDAR\r\n",
+              "PRODID:Example\r\n",
+              "VERSION:2.0\r\n",
+              "BEGIN:VEVENT\r\n",
+              "DTSTAMP:19960704T120000Z\r\n",
+              "UID:0\r\n",
+              start,
+              "END:VEVENT\r\n",
+              "END:VCALENDAR\r\n"
+            ]
     it "refuses a TZID without a VTIMEZONE when parsing strictly" $
       case runConformStrict $ parseVCalendar (calendarWithStart "DTSTART;TZID=Europe/Zurich:19960918T143000\r\n") of
         Left _ -> pure ()
@@ -764,3 +751,21 @@ spec = do
         context (show rendered) $ do
           iCalendar' <- shouldConform $ parseICalendarByteString rendered
           iCalendar' `shouldBe` iCalendar
+
+  describe "parsePropertyFromText" $ do
+    it "parses a property" $ do
+      actual <- shouldConformStrict $ parsePropertyFromText "SUMMARY:Example\r\n"
+      actual `shouldBe` makeSummary "Example"
+    it "refuses an empty text" $
+      runConformLenient (parsePropertyFromText "" :: Conform ICalParseError ICalParseFixableError ICalParseWarning Summary)
+        `shouldBe` Left (ICalParseErrorContentLine "No unfolded lines.")
+    it "refuses two properties" $
+      runConformLenient (parsePropertyFromText "SUMMARY:a\r\nSUMMARY:b\r\n" :: Conform ICalParseError ICalParseFixableError ICalParseWarning Summary)
+        `shouldBe` Left (ICalParseErrorContentLine "More than one unfolded line.")
+    it "refuses a property name outside of ASCII" $
+      runConformLenient (parsePropertyFromText "X-\196RGER:a\r\n" :: Conform ICalParseError ICalParseFixableError ICalParseWarning Summary)
+        `shouldBe` Left (ICalParseErrorContentLine "The property name contains letters outside of ASCII.")
+
+  describe "renderPropertyText" $
+    it "renders a property" $
+      renderPropertyText (makeSummary "Example") `shouldBe` "SUMMARY:Example\r\n"

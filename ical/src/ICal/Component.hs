@@ -374,7 +374,7 @@ instance IsComponent Calendar where
             (<>)
             [ requiredPropertyB calendarProductIdentifier,
               requiredPropertyB calendarVersion,
-              optionalPropertyWithDefaultB defaultCalendarScale calendarCalendarScale,
+              calendarScaleB calendarCalendarScale,
               optionalPropertyB calendarMethod,
               optionalPropertyB calendarTimeZoneIdentifier,
               optionalPropertyB calendarUID,
@@ -529,3 +529,9 @@ traverseCalendarTimeZones visit calendar =
         <*> traverse (traverseFreeBusyTimeZones visit) (calendarFreeBusys calendar)
         <*> traverse (traverseTimeZoneTimeZones visit) (calendarTimeZones calendar)
         <*> traverseOtherPropertiesTimeZones visit (calendarOtherProperties calendar)
+
+-- Gregorian is the only calendar scale, so this never renders anything and
+-- every mutation of it is an equivalent one.
+{-# ANN calendarScaleB ("DisableMutations" :: String) #-}
+calendarScaleB :: CalendarScale -> Map ContentLineName (NonEmpty ContentLineValue)
+calendarScaleB = optionalPropertyWithDefaultB defaultCalendarScale

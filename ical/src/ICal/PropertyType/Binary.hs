@@ -119,7 +119,7 @@ binaryP ::
   Conform PropertyTypeParseError PropertyTypeFixableError Void Binary
 binaryP ContentLineValue {..} = do
   mEncoding <-
-    conformMapAll PropertyTypeParseErrorParameter PropertyTypeFixableErrorParameter id $
+    propertyTypeParameterP $
       optionalParam contentLineValueParams
   case mEncoding of
     -- A missing or 8BIT encoding could be a fixable error that reads the value

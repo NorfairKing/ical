@@ -29,6 +29,7 @@ spec = do
           cover 1 (abs (durationNominalDiffTime duration) > 1000 * 86400) "over a thousand days" True
     propertyTypeSpec @Duration
   describe "durationP" $ do
+    propertyTypeParseExampleSpec (mkSimpleContentLineValue "+P1W") (DurationWeek (DurWeek SignPositive 1))
     -- From the spec:
     -- [section 3.3.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.6)
     --
@@ -128,9 +129,18 @@ spec = do
       propertyTypeExampleSpec (mkSimpleContentLineValue "PT1H0M1S") (time 1 0 1)
       propertyTypeExampleSpec (mkSimpleContentLineValue "PT1M1S") (time 0 1 1)
       propertyTypeExampleSpec (mkSimpleContentLineValue "PT1H1M1S") (time 1 1 1)
-  describe "durationOneDay" $
+  describe "durationSign" $
+    it "is the sign of any duration" $
+      forAllValid $ \sign ->
+        forAllValid $ \w -> do
+          durationSign (DurationDate (DurDate sign w 0 0 0)) `shouldBe` sign
+          durationSign (DurationTime (DurTime sign w 0 0)) `shouldBe` sign
+          durationSign (DurationWeek (DurWeek sign w)) `shouldBe` sign
+  describe "durationOneDay" $ do
     it "is valid" $
       shouldBeValid durationOneDay
+    it "is one day" $
+      durationOneDay `shouldBe` DurationDate (DurDate SignPositive 1 0 0 0)
   describe "durationNominalDiffTime" $ do
     it "produces valid valid" $
       producesValid durationNominalDiffTime
@@ -157,6 +167,8 @@ spec = do
               }
         )
         `shouldBe` (-11045)
+    it "counts a positive week" $
+      durationNominalDiffTime (DurationWeek (DurWeek SignPositive 1)) `shouldBe` 604800
     it "counts seven days per week" $
       durationNominalDiffTime
         ( DurationWeek
@@ -170,6 +182,14 @@ spec = do
     it "produces valid" $
       producesValid
         nominalDiffTimeDuration
+    it "turns nothing into a positive time" $
+      nominalDiffTimeDuration 0 `shouldBe` DurationTime (DurTime SignPositive 0 0 0)
+    it "turns less than a day into a time" $
+      nominalDiffTimeDuration (-86399) `shouldBe` DurationTime (DurTime SignNegative 23 59 59)
+    it "turns a day into a date" $
+      nominalDiffTimeDuration 86400 `shouldBe` DurationDate (DurDate SignPositive 1 0 0 0)
+    it "turns more than a day into a date" $
+      nominalDiffTimeDuration (-93784) `shouldBe` DurationDate (DurDate SignNegative 1 2 3 4)
     it "roundtrips for whole seconds" $
       forAllValid $ \seconds ->
         let intToNominalDiffTime :: Int -> NominalDiffTime

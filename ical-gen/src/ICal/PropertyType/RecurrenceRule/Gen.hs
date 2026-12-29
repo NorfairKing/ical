@@ -39,6 +39,7 @@ instance GenValid Interval where
   genValid = Interval <$> genValid `suchThat` (/= 0)
 
 instance GenValid Until where
+  shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
   genValid =
     oneof
       [ UntilDate <$> genValid,

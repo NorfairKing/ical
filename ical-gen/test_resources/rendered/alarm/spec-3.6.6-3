@@ -1,0 +1,10 @@
+BEGIN:VALARM
+ACTION:EMAIL
+ATTACH;FMTTYPE=application/msword:http://example.com/templates/agenda.doc
+ATTENDEE:mailto:john_doe@example.com
+DESCRIPTION:A draft agenda needs to be sent out to the attendees to the w
+ eekly managers meeting (MGR-LIST). Attached is a pointer the document tem
+ plate for the agenda file.
+SUMMARY:*** REMINDER: SEND AGENDA FOR WEEKLY STAFF MEETING ***
+TRIGGER;RELATED=END:-P2D
+END:VALARM

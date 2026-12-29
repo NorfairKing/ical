@@ -1,0 +1,6 @@
+BEGIN:VJOURNAL
+DTSTAMP:19970610T172345Z
+IMAGE;DISPLAY=THUMBNAIL;FMTTYPE=image/png;VALUE=URI:http://example.com/im
+ ages/party.png
+UID:image@example.com
+END:VJOURNAL

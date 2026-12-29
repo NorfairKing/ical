@@ -16,6 +16,8 @@
 * An integer that does not fit, such as `INTERVAL=-1` or an `INTEGER` past the
   32-bit range, is a parse error instead of wrapping around into another number.
   A `PERCENT-COMPLETE` above 100 is a parse error too.
+* The new module `ICal.Number` has the number conversions that the other modules
+  use, which clamp a number that does not fit.
 
 * The UNTIL of a recurrence rule follows RFC 5545 section 3.3.10 more closely.
   With a floating DTSTART, a UTC UNTIL is no longer valid, and lenient parsing

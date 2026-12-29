@@ -1,0 +1,20 @@
+BEGIN:VCALENDAR
+METHOD:xyz
+PRODID:-//ABC Corporation//NONSGML My Product//EN
+VERSION:2.0
+BEGIN:VEVENT
+ATTACH;FMTTYPE=application/postscript:ftp://example.com/pub/conf/bkgrnd.p
+ s
+ATTENDEE;RSVP=TRUE:mailto:jsmith@example.com
+CATEGORIES:MEETING,PROJECT
+DESCRIPTION:Discuss how we can test c&s interoperability\nusing iCalendar
+  and other IETF standards.
+DTEND:19970324T210000Z
+DTSTAMP:19970324T120000Z
+DTSTART:19970324T123000Z
+LOCATION:LDB Lobby
+ORGANIZER:mailto:jdoe@example.com
+SUMMARY:Calendaring Interoperability Planning Meeting
+UID:uid3@example.com
+END:VEVENT
+END:VCALENDAR

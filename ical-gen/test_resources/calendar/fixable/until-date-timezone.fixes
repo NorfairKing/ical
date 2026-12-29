@@ -1,0 +1,5 @@
+The UNTIL of a STANDARD or DAYLIGHT rule must be in UTC, so it was converted using TZOFFSETFROM:
+TimeZoneOffsetFrom {unTimeZoneOffsetFrom = UTCOffset {unUTCOffset = 3600}}
+UntilDate (Date {unDate = 1980-01-01})
+UntilDateTimeUTC (WholeUTCTime {wholeUTCTimeDay = 1979-12-31, wholeUTCTimeSecondOfDay = 82800})
+

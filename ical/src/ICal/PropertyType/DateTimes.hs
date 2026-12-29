@@ -55,7 +55,7 @@ dateTimesP ContentLineValue {..} =
         `altConform` (DateTimesFloating . NES.map floorLocalTime <$> parseTimesNESetText dateTimeFloatingFormatStr contentLineValueRaw)
     Just conformTzid ->
       DateTimesZoned
-        <$> conformMapAll PropertyTypeParseErrorParameter PropertyTypeFixableErrorParameter id conformTzid
+        <$> propertyTypeParameterP conformTzid
         <*> (NES.map floorLocalTime <$> parseTimesNESetText dateTimeZonedFormatStr contentLineValueRaw)
 
 dateTimesB :: DateTimes -> ContentLineValue

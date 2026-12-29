@@ -12,6 +12,7 @@ import Control.Exception (displayException)
 import Data.GenValidity.Text
 import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.Map.Strict as M
+import qualified Data.Set as S
 import qualified Data.Set.NonEmpty as NES
 import qualified Data.Text as T
 import Data.Time
@@ -108,6 +109,9 @@ spec = do
   describe "Attachment" $ do
     genValidSpec @Attachment
     propertySpec @Attachment
+    propertyParseExampleSpec
+      "ATTACH;VALUE=URI;FMTTYPE=text/plain:https://example.com/a.txt"
+      (AttachmentURI (Just (FormatType (RegName "text") (RegName "plain"))) "https://example.com/a.txt")
     propertyRefusesSpec @Attachment "ATTACH;VALUE=TEXT:foo" (PropertyParseErrorValueMismatch "ATTACH" (Just ValueDataTypeText) (Just ValueDataTypeURI) [ValueDataTypeBinary])
     -- From Section 3.1.3 with [Erratum 5602](https://www.rfc-editor.org/errata/eid5602):
     --
@@ -220,6 +224,9 @@ spec = do
   describe "RecurrenceIdentifier" $ do
     genValidSpec @RecurrenceIdentifier
     propertySpec @RecurrenceIdentifier
+    propertyParseExampleSpec
+      "RECURRENCE-ID;VALUE=DATE-TIME;RANGE=THISANDFUTURE:19980401T133000Z"
+      (RecurrenceIdentifierDateTime (Just RecurrenceIdentifierRangeThisAndFuture) (DateTimeUTC (WholeUTCTime (fromGregorian 1998 04 01) 48600)))
     propertyRefusesSpec @RecurrenceIdentifier "RECURRENCE-ID;VALUE=TEXT:foo" (PropertyParseErrorValueMismatch "RECURRENCE-ID" (Just ValueDataTypeText) (Just ValueDataTypeDateTime) [ValueDataTypeDate])
     -- [section 3.8.4.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4.4)
     --
@@ -442,6 +449,7 @@ spec = do
   describe "Summary" $ do
     genValidSpec @Summary
     propertySpec @Summary
+    propertyRefusesSpec @Summary "SUMMARY;VALUE=URI:foo" (PropertyParseErrorPropertyType (PropertyTypeParseErrorUnexpectedValueType ValueDataTypeURI ValueDataTypeText))
     -- [section 3.8.1.12](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.12)
     --
     -- @
@@ -639,6 +647,7 @@ spec = do
   describe "Priority" $ do
     genValidSpec @Priority
     propertySpec @Priority
+    propertyExampleSpec "PRIORITY:9" (Priority 9)
 
     -- [section 3.8.1.9](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.9)
     --
@@ -760,6 +769,7 @@ spec = do
   describe "URL" $ do
     genValidSpec @URL
     propertySpec @URL
+    propertyRefusesSpec @URL "URL;VALUE=TEXT:https://example.com" (PropertyParseErrorPropertyType (PropertyTypeParseErrorUnexpectedValueType ValueDataTypeText ValueDataTypeURI))
 
     -- [section 3.8.4.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4.6)
     --
@@ -973,6 +983,7 @@ spec = do
   describe "Attendee" $ do
     genValidSpec @Attendee
     propertySpec @Attendee
+    propertyRefusesSpec @Attendee "ATTENDEE;MEMBER=jane:mailto:a@example.com" (PropertyParseErrorPropertyType (PropertyTypeParseErrorParameter (ParameterParseErrorUnquotedParameterFound "jane")))
 
     -- [section 3.8.4.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4.1)
     --
@@ -1606,6 +1617,10 @@ spec = do
         splitOnSemicolons ";" `shouldBe` ["", ""]
       it "can split three empty strings" $
         splitOnSemicolons ";;" `shouldBe` ["", "", ""]
+      it "does not split on an escaped semicolon" $
+        splitOnSemicolons "a\\;b;c" `shouldBe` ["a\\;b", "c"]
+      it "splits on a semicolon after an escaped backslash" $
+        splitOnSemicolons "a\\\\;b" `shouldBe` ["a\\\\", "b"]
       it "roundtrips with intercalate" $
         forAll (genTextBy (oneof [pure ';', genValid])) $ \t ->
           T.intercalate ";" (splitOnSemicolons t) `shouldBe` t
@@ -1853,6 +1868,9 @@ spec = do
     propertySpec @Color
     propertyRefusesSpec @Color "COLOR:octarine" (PropertyParseErrorUnknownColor "octarine")
 
+    it "accepts the same color names as before" $
+      pureGoldenTextFile "test_resources/css-color-names.txt" (T.unlines (S.toList cssColorNames))
+
     it "is invalid for a name that is not a CSS3 color name" $
       shouldBeInvalid (Color "#ff0000")
 
@@ -2000,6 +2018,70 @@ spec = do
                 { notesFixableErrors = [PropertyTypeFixableErrorParameterOmitted "TZID" (ParamValueUnquoted "A" :| [])],
                   notesWarnings = []
                 }
+
+  describe "makes" $
+    it "leaves out every optional parameter" $ do
+      makeCategories (pure "a")
+        `shouldBe` Categories
+          { categories = pure "a",
+            categoriesLanguage = Nothing
+          }
+      makeComment "a"
+        `shouldBe` Comment
+          { commentContents = "a",
+            commentAlternateTextRepresentation = Nothing,
+            commentLanguage = Nothing
+          }
+      makeDescription "a"
+        `shouldBe` Description
+          { descriptionContents = "a",
+            descriptionAlternateTextRepresentation = Nothing,
+            descriptionLanguage = Nothing
+          }
+      makeLocation "a"
+        `shouldBe` Location
+          { locationContents = "a",
+            locationAlternateTextRepresentation = Nothing,
+            locationLanguage = Nothing
+          }
+      makeResources (pure "a")
+        `shouldBe` Resources
+          { resources = pure "a",
+            resourcesLanguage = Nothing
+          }
+      makeSummary "a"
+        `shouldBe` Summary
+          { summaryContents = "a",
+            summaryAlternateTextRepresentation = Nothing,
+            summaryLanguage = Nothing
+          }
+      makeTimeZoneName "a"
+        `shouldBe` TimeZoneName
+          { timeZoneNameContents = "a",
+            timeZoneNameLanguage = Nothing
+          }
+      makeContact "a"
+        `shouldBe` Contact
+          { contactInfo = "a",
+            contactAlternateTextRepresentation = Nothing,
+            contactLanguage = Nothing
+          }
+      makeRelatedTo "a"
+        `shouldBe` RelatedTo
+          { relatedToRelative = "a",
+            relatedToRelationshipType = RelationshipTypeParent
+          }
+      makeName "a"
+        `shouldBe` Name
+          { nameContents = "a",
+            nameAlternateTextRepresentation = Nothing,
+            nameLanguage = Nothing
+          }
+
+  describe "defaults" $
+    it "are the defaults that the spec gives" $ do
+      defaultClassification `shouldBe` ClassificationPublic
+      defaultTransparency `shouldBe` TransparencyOpaque
 
   describe "displayException" $
     it "renders every PropertyParseError the same way as before" $

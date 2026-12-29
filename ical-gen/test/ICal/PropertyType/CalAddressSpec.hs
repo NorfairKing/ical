@@ -5,6 +5,8 @@
 
 module ICal.PropertyType.CalAddressSpec (spec) where
 
+import Control.Exception (evaluate)
+import Data.String (fromString)
 import ICal.ContentLine
 import ICal.PropertyType.CalAddress
 import ICal.PropertyType.Gen
@@ -31,3 +33,7 @@ spec = do
     propertyTypeExampleSpec
       (mkSimpleContentLineValue "mailto:jane_doe@example.com")
       (CalAddress uri)
+
+  describe "fromString" $
+    it "refuses a literal that is not a URI" $
+      evaluate (fromString "no uri" :: CalAddress) `shouldThrow` errorCall "unparseable calendar address in literal string: no uri"

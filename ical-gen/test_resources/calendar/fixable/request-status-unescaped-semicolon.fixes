@@ -1,1 +1,1 @@
-The exception data of a request status contains unescaped semicolons: "DTSTART:96-Apr-01;more"
+The exception data of a request status contains unescaped semicolons: "DTSTART:96-Apr-01;more\\, data"

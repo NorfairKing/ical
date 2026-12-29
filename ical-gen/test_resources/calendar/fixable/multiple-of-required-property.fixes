@@ -1,6 +1,5 @@
 Multiple values of required property, guessing the first: ContentLineName {unContentLineName = "VERSION"}
 ContentLineValue {contentLineValueParams = fromList [], contentLineValueRaw = "2.0"}
-ContentLineValue {contentLineValueParams = fromList [], contentLineValueRaw = "2.0"}
 ContentLineValue {contentLineValueParams = fromList [], contentLineValueRaw = "3.0"}
 ContentLineValue {contentLineValueParams = fromList [], contentLineValueRaw = "4.0"}
 

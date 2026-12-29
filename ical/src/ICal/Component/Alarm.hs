@@ -525,14 +525,16 @@ vAlarmB Alarm {..} =
 -- @
 makeAudioAlarm :: Trigger -> Alarm
 makeAudioAlarm alarmTrigger =
-  let alarmAction = ActionAudio
-      alarmDescription = Nothing
-      alarmSummary = Nothing
-      alarmRepeatDuration = Nothing
-      alarmAttendees = S.empty
-      alarmAttachments = S.empty
+  Alarm
+    { alarmTrigger = alarmTrigger,
+      alarmAction = ActionAudio,
+      alarmDescription = Nothing,
+      alarmSummary = Nothing,
+      alarmRepeatDuration = Nothing,
+      alarmAttendees = S.empty,
+      alarmAttachments = S.empty,
       alarmOtherProperties = M.empty
-   in Alarm {..}
+    }
 
 -- [section 3.6.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.6)
 --
@@ -559,14 +561,16 @@ makeAudioAlarm alarmTrigger =
 -- @
 makeDisplayAlarm :: Description -> Trigger -> Alarm
 makeDisplayAlarm description alarmTrigger =
-  let alarmAction = ActionDisplay
-      alarmDescription = Just description
-      alarmSummary = Nothing
-      alarmRepeatDuration = Nothing
-      alarmAttendees = S.empty
-      alarmAttachments = S.empty
+  Alarm
+    { alarmTrigger = alarmTrigger,
+      alarmAction = ActionDisplay,
+      alarmDescription = Just description,
+      alarmSummary = Nothing,
+      alarmRepeatDuration = Nothing,
+      alarmAttendees = S.empty,
+      alarmAttachments = S.empty,
       alarmOtherProperties = M.empty
-   in Alarm {..}
+    }
 
 -- [section 3.6.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.6)
 --
@@ -599,14 +603,16 @@ makeDisplayAlarm description alarmTrigger =
 -- @
 makeEmailAlarm :: Description -> Trigger -> Summary -> Attendee -> Alarm
 makeEmailAlarm description alarmTrigger summary attendee =
-  let alarmAction = ActionEmail
-      alarmDescription = Just description
-      alarmSummary = Just summary
-      alarmRepeatDuration = Nothing
-      alarmAttendees = S.singleton attendee
-      alarmAttachments = S.empty
+  Alarm
+    { alarmTrigger = alarmTrigger,
+      alarmAction = ActionEmail,
+      alarmDescription = Just description,
+      alarmSummary = Just summary,
+      alarmRepeatDuration = Nothing,
+      alarmAttendees = S.singleton attendee,
+      alarmAttachments = S.empty,
       alarmOtherProperties = M.empty
-   in Alarm {..}
+    }
 
 traverseAlarmTimeZones ::
   (Applicative f) =>
