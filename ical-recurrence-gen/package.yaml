@@ -35,7 +35,9 @@ tests:
     ghc-options:
     - -threaded
     - -rtsopts
-    - -with-rtsopts=-N
+    # On every core of a large machine, the threads contend so much that the suite
+    # is slower, and times out when other builds run next to it.
+    - -with-rtsopts=-maxN8
     dependencies:
     - QuickCheck
     - bytestring

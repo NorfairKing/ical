@@ -517,7 +517,7 @@ test-suite ical-test
       Paths_ical_gen
   hs-source-dirs:
       test
-  ghc-options: -threaded -rtsopts -with-rtsopts=-N
+  ghc-options: -threaded -rtsopts -with-rtsopts=-maxN8
   build-tool-depends:
       sydtest-discover:sydtest-discover
   build-depends:
