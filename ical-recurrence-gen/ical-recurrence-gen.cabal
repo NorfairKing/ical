@@ -39,15 +39,30 @@ extra-source-files:
     test_resources/calendar/rdate-date-of-no-duration.ics
     test_resources/calendar/rdate-date-of-no-duration.occ
     test_resources/calendar/rdate-date-of-no-duration.res
+    test_resources/calendar/rdate-utc-duplicate-moved.ics
+    test_resources/calendar/rdate-utc-duplicate-moved.occ
+    test_resources/calendar/rdate-utc-duplicate-moved.res
+    test_resources/calendar/rdate-utc-duplicate.ics
+    test_resources/calendar/rdate-utc-duplicate.occ
+    test_resources/calendar/rdate-utc-duplicate.res
+    test_resources/calendar/rdate-utc-period-duplicate.ics
+    test_resources/calendar/rdate-utc-period-duplicate.occ
+    test_resources/calendar/rdate-utc-period-duplicate.res
     test_resources/calendar/recurrence-id-other-timezone.ics
     test_resources/calendar/recurrence-id-other-timezone.occ
     test_resources/calendar/recurrence-id-other-timezone.res
     test_resources/calendar/recurrence-id-two-revisions-other-timezone.ics
     test_resources/calendar/recurrence-id-two-revisions-other-timezone.occ
     test_resources/calendar/recurrence-id-two-revisions-other-timezone.res
+    test_resources/calendar/this-and-future-moved-to-utc.ics
+    test_resources/calendar/this-and-future-moved-to-utc.occ
+    test_resources/calendar/this-and-future-moved-to-utc.res
     test_resources/calendar/this-and-future-other-timezone.ics
     test_resources/calendar/this-and-future-other-timezone.occ
     test_resources/calendar/this-and-future-other-timezone.res
+    test_resources/calendar/this-and-future-rdate-utc.ics
+    test_resources/calendar/this-and-future-rdate-utc.occ
+    test_resources/calendar/this-and-future-rdate-utc.res
     test_resources/calendar/this-and-future-utc-zoned-event.ics
     test_resources/calendar/this-and-future-utc-zoned-event.occ
     test_resources/calendar/this-and-future-utc-zoned-event.res
@@ -62,6 +77,9 @@ extra-source-files:
     test_resources/calendar/zoned-rdate.ics
     test_resources/calendar/zoned-rdate.occ
     test_resources/calendar/zoned-rdate.res
+    test_resources/calendar/zoned-recurring-end-utc.ics
+    test_resources/calendar/zoned-recurring-end-utc.occ
+    test_resources/calendar/zoned-recurring-end-utc.res
     test_resources/calendar/zoned-recurring.ics
     test_resources/calendar/zoned-recurring.occ
     test_resources/calendar/zoned-recurring.res

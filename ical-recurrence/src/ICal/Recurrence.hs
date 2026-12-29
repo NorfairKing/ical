@@ -151,33 +151,36 @@ recurGroup limit group = do
   -- the calendar said, so both series are expanded.
   when (length series > 1) $ emitFixableErrorR $ RecurrenceFixableErrorMultipleSeries uid
   seriesOccurrences <- S.unions <$> mapM (expandRecurring limit) series
-  interpretedOccurrences <-
+  keyedOccurrences <-
     forM (S.toList seriesOccurrences) $ \occurrence -> do
-      mStart <- mapM interpretDateTimeStart (occurrenceStart occurrence)
-      pure (mStart, occurrence)
-  let seriesStarts = S.fromList $ mapMaybe fst interpretedOccurrences
-  overriding <- winningOverrides uid seriesStarts (NE.toList group)
+      mKey <- mapM instanceKey (occurrenceStart occurrence)
+      pure (mKey, occurrence)
+  let seriesKeys = S.fromList $ mapMaybe fst keyedOccurrences
+  overriding <- winningOverrides uid (NE.toList group)
   -- An override that names no instance the series generates.  The spec says
   -- nothing about this, and dropping the override would lose what the calendar
   -- said, so it contributes its own instance and the calendar is reported as
   -- needing a fix.
-  forM_ (M.keys overriding) $ \start ->
-    unless (start `S.member` seriesStarts) $
+  forM_ (M.toList overriding) $ \(key, (named, _)) ->
+    unless (key `S.member` seriesKeys) $
       emitFixableErrorR $
-        RecurrenceFixableErrorIdentifierUnmatched uid start
-  let notOverridden =
-        map snd $ filter (maybe True (`M.notMember` overriding) . fst) interpretedOccurrences
+        RecurrenceFixableErrorIdentifierUnmatched uid named
+  let notOverridden = filter (maybe True (`M.notMember` overriding) . fst) keyedOccurrences
   let thisAndFuture =
         M.mapMaybe
-          ( \override -> do
+          ( \(named, override) -> do
               identifier <- recurringRecurrenceIdentifier override
               case recurrenceIdentifierRange identifier of
-                Just RecurrenceIdentifierRangeThisAndFuture -> Just override
+                Just RecurrenceIdentifierRangeThisAndFuture -> Just (named, override)
                 Nothing -> Nothing
           )
           overriding
-  rescheduled <- mapM (rescheduleThisAndFuture thisAndFuture) notOverridden
-  pure $ S.fromList rescheduled <> S.fromList (map recurringOccurrence (M.elems overriding))
+  rescheduled <-
+    forM notOverridden $ \(mKey, occurrence) ->
+      case mKey >>= (`M.lookupLE` thisAndFuture) of
+        Nothing -> pure occurrence
+        Just (_, (named, override)) -> rescheduleThisAndFuture named override occurrence
+  pure $ S.fromList rescheduled <> S.fromList (map (recurringOccurrence . snd) (M.elems overriding))
 
 -- | Reschedule an instance that a RANGE=THISANDFUTURE override covers
 --
@@ -220,26 +223,26 @@ recurGroup limit group = do
 -- component whose properties apply to it, and a producer that says "this and
 -- future" with a changed SUMMARY means that for the range too.
 rescheduleThisAndFuture ::
-  Map DateTimeStart (Recurring component) ->
+  -- | The instance the override names
+  DateTimeStart ->
+  Recurring component ->
   Occurrence component ->
   R (Occurrence component)
-rescheduleThisAndFuture overrides occurrence = case occurrenceStart occurrence of
+rescheduleThisAndFuture named override occurrence = case occurrenceStart occurrence of
   Nothing -> pure occurrence
-  Just start -> case M.lookupLE start overrides of
+  Just start -> case recurringStart override of
+    -- An override with no DTSTART does not say where its instance went, so
+    -- there is no difference to reschedule by.
     Nothing -> pure occurrence
-    Just (named, override) -> case recurringStart override of
-      -- An override with no DTSTART does not say where its instance went, so
-      -- there is no difference to reschedule by.
-      Nothing -> pure occurrence
-      Just overrideStart -> do
-        newStart <- shiftDateTimeStart named overrideStart start
-        newEnd <- resolveEndOrDurationDate overrideStart (recurringEnd override) newStart
-        pure
-          Occurrence
-            { occurrenceComponent = recurringComponent override,
-              occurrenceStart = Just newStart,
-              occurrenceEnd = newEnd
-            }
+    Just overrideStart -> do
+      newStart <- shiftDateTimeStart named overrideStart start
+      newEnd <- resolveEndOrDurationDate overrideStart (recurringEnd override) newStart
+      pure
+        Occurrence
+          { occurrenceComponent = recurringComponent override,
+            occurrenceStart = Just newStart,
+            occurrenceEnd = newEnd
+          }
 
 -- | Move a start by the difference between two other starts
 --
@@ -276,7 +279,27 @@ shiftDateTimeStart named overrideStart start = case (named, overrideStart, start
     DateTimeStartDateTime <$> addExactDuration exactDuration startDateTime
   _ -> unfixableErrorR $ RecurrenceErrorThisAndFutureMismatch named overrideStart start
 
--- | The component that overrides each instance that has one
+-- | What tells the instances of a recurrence set apart
+--
+-- An RDATE or a RECURRENCE-ID may be in UTC or in another time zone
+-- than the DTSTART, so two of them can write the same start differently.
+data InstanceKey
+  = -- | The moment that the instance starts at
+    InstanceKeyMoment !Timestamp
+  | -- | The start as it is written, because it does not name a moment, or
+    -- because the calendar does not define its time zone
+    InstanceKeyAsWritten !DateTimeStart
+  deriving (Eq, Ord)
+
+instanceKey :: DateTimeStart -> R InstanceKey
+instanceKey start = do
+  mMoment <- tryResolveDateTimeStart start
+  case mMoment of
+    Just moment -> pure $ InstanceKeyMoment moment
+    Nothing -> InstanceKeyAsWritten <$> interpretDateTimeStart start
+
+-- | The component that overrides each instance that has one, and how it names
+-- that instance
 --
 -- Two components of one UID with the same RECURRENCE-ID are two revisions of
 -- the same instance.
@@ -294,43 +317,31 @@ shiftDateTimeStart named overrideStart start = case (named, overrideStart, start
 -- sharing a SEQUENCE contradict that, and the calendar does not say which to
 -- take, so 'Ord' settles it rather than the order the components happen to
 -- appear in the file.
---
--- A RECURRENCE-ID may be in UTC or in another time zone than the instance that
--- it names, so each override is under the start of its instance as the series
--- writes it, if it names one.
 winningOverrides ::
   (Ord component) =>
   UID ->
-  -- | The starts of the instances of the series
-  Set DateTimeStart ->
   [Recurring component] ->
-  R (Map DateTimeStart (Recurring component))
-winningOverrides uid seriesStarts components = do
-  startsByInstant <-
-    fmap (M.fromList . catMaybes) $
-      forM (S.toList seriesStarts) $ \start -> do
-        mInstant <- tryResolveDateTimeStart start
-        pure $ (\timestamp -> (timestamp, start)) <$> mInstant
+  R (Map InstanceKey (DateTimeStart, Recurring component))
+winningOverrides uid components = do
   candidates <-
     fmap (M.fromListWith (<>) . catMaybes) $
       forM components $ \recurring ->
         forM (recurringRecurrenceIdentifier recurring) $ \identifier -> do
           named <- interpretDateTimeStart $ recurrenceIdentifierDateTimeStart identifier
-          mInstant <- tryResolveDateTimeStart named
-          let start = fromMaybe named $ mInstant >>= (`M.lookup` startsByInstant)
-          pure (start, recurring :| [])
-  flip M.traverseWithKey candidates $ \start these -> do
-    let winner =
-          snd $ maximum $ NE.map (\recurring -> (recurringSequenceNumber recurring, recurring)) these
+          key <- instanceKey named
+          pure (key, (named, recurring) :| [])
+  forM candidates $ \these -> do
+    let (_, winner, named) =
+          maximum $ NE.map (\(start, recurring) -> (recurringSequenceNumber recurring, recurring, start)) these
     let tied =
           NE.filter
-            ( \recurring ->
+            ( \(_, recurring) ->
                 recurring /= winner
                   && recurringSequenceNumber recurring == recurringSequenceNumber winner
             )
             these
-    unless (null tied) $ emitFixableErrorR $ RecurrenceFixableErrorIdentifierDuplicate uid start
-    pure winner
+    unless (null tied) $ emitFixableErrorR $ RecurrenceFixableErrorIdentifierDuplicate uid named
+    pure (named, winner)
 
 -- | The effective range of a RECURRENCE-ID, if it has one
 --
@@ -538,16 +549,18 @@ expandRecurrence limit Recurrence {..} startOccurrence =
       --
       -- 'M.fromList' keeps the last value for a key, so these are listed
       -- in increasing order of precedence.
-      let preliminarySet =
-            S.fromList $
-              M.elems $
-                M.fromList $
-                  map (\occurrence -> (occurrenceStart occurrence, occurrence)) $
-                    concat
-                      [ S.toList occurrencesFromRecurrenceRules,
-                        [startOccurrence],
-                        S.toList occurrencesFromRecurrenceDateTimes
-                      ]
+      keyedOccurrences <-
+        forM
+          ( concat
+              [ S.toList occurrencesFromRecurrenceRules,
+                [startOccurrence],
+                S.toList occurrencesFromRecurrenceDateTimes
+              ]
+          )
+          $ \occurrence -> do
+            mKey <- mapM instanceKey (occurrenceStart occurrence)
+            pure (mKey, occurrence)
+      let preliminarySet = S.fromList $ M.elems $ M.fromList keyedOccurrences
       removeExceptionDatetimesSet recurrenceExceptionDateTimes preliminarySet
 
 -- | Compute the occurrences that the recurrence rules imply
@@ -1083,16 +1096,22 @@ dateExactDuration = flip diffDates
 
 -- Compute the exact duration difference between two 'DateTime's
 dateTimeExactDuration :: DateTime -> DateTime -> R Integer
-dateTimeExactDuration start end = case (start, end) of
-  (DateTimeFloating lt1, DateTimeFloating lt2) ->
-    -- Assuming the same timezone
-    pure $ diffLocalTimeSeconds lt2 lt1
-  (DateTimeUTC ut1, DateTimeUTC ut2) -> pure $ diffUTCTimeSeconds ut2 ut1
-  (DateTimeZoned tzid1 lt1, DateTimeZoned tzid2 lt2) -> do
-    u1 <- resolveLocalTimeR tzid1 lt1
-    u2 <- resolveLocalTimeR tzid2 lt2
-    dateTimeExactDuration (DateTimeUTC u1) (DateTimeUTC u2)
-  _ -> unfixableErrorR $ RecurrenceErrorExactDurationMismatch start end
+dateTimeExactDuration start end =
+  let mismatch :: R Integer
+      mismatch = unfixableErrorR $ RecurrenceErrorExactDurationMismatch start end
+   in case (start, end) of
+        (DateTimeFloating lt1, DateTimeFloating lt2) ->
+          -- Assuming the same timezone
+          pure $ diffLocalTimeSeconds lt2 lt1
+        (DateTimeFloating _, _) -> mismatch
+        (_, DateTimeFloating _) -> mismatch
+        (DateTimeUTC ut1, DateTimeUTC ut2) -> pure $ diffUTCTimeSeconds ut2 ut1
+        (DateTimeUTC ut1, DateTimeZoned tzid2 lt2) -> do
+          ut2 <- resolveLocalTimeR tzid2 lt2
+          pure $ diffUTCTimeSeconds ut2 ut1
+        (DateTimeZoned tzid1 lt1, _) -> do
+          ut1 <- resolveLocalTimeR tzid1 lt1
+          dateTimeExactDuration (DateTimeUTC ut1) end
 
 addExactDuration :: Integer -> DateTime -> R DateTime
 addExactDuration seconds = \case
