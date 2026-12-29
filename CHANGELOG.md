@@ -9,6 +9,10 @@
   could hold a fraction of a second that iCalendar cannot represent.
   `floorUTCTime` and `toUTCTime`, and their counterparts for the other types,
   convert from and to the types in `Data.Time`.
+  This makes `validateImpreciseUTCTime`, `validateImpreciseLocalTime` and
+  `validateImpreciseTimeOfDay` unnecessary, so they are gone.
+* `utcOffsetLocalTimeToUTC` and `utcOffsetUTCToLocalTime` replace
+  `utcOffsetNominalDiffTime`.
 * `durationSeconds` computes the length of a `Duration` as an `Integer`.
   `durDateSeconds`, `durTimeSeconds` and `durWeekSeconds` replace the functions
   that computed a `NominalDiffTime`.
@@ -18,6 +22,9 @@
   A `PERCENT-COMPLETE` above 100 is a parse error too.
 * The new module `ICal.Number` has the number conversions that the other modules
   use, which clamp a number that does not fit.
+* `ICal.UnfoldedLine` exports `splitAtOctets` and `ICal.PropertyType.Class`
+  exports `propertyTypeParameterP`.
+* `anySingleParamB` is gone, use `ciToParamValue`.
 
 * The UNTIL of a recurrence rule follows RFC 5545 section 3.3.10 more closely.
   With a floating DTSTART, a UTC UNTIL is no longer valid, and lenient parsing
