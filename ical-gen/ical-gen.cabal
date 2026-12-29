@@ -454,6 +454,8 @@ extra-source-files:
     test_resources/calendar/valid/rdate-period.rendered
     test_resources/calendar/valid/rdate.ics
     test_resources/calendar/valid/rdate.rendered
+    test_resources/calendar/valid/recurrence-id-before-series.ics
+    test_resources/calendar/valid/recurrence-id-before-series.rendered
     test_resources/calendar/valid/recurrence-id-moved-to-whole-day.ics
     test_resources/calendar/valid/recurrence-id-moved-to-whole-day.rendered
     test_resources/calendar/valid/rfc-7986.ics
