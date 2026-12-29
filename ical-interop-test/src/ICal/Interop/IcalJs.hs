@@ -94,6 +94,14 @@ maxSafeInteger = 2 ^ (53 :: Int) - 1
 
 -- | ical.js renders a calendar without the CRLF that ends its last line,
 -- which RFC 5545 requires of every content line.
+--
+-- [RFC 5545 section 3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1)
+--
+-- @
+-- The iCalendar object is organized into individual lines of text,
+-- called content lines.  Content lines are delimited by a line break,
+-- which is a CRLF sequence (CR character followed by LF character).
+-- @
 withFinalCRLF :: SB.ByteString -> SB.ByteString
 withFinalCRLF output =
   if "\r\n" `SB.isSuffixOf` output

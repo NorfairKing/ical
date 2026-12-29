@@ -11,7 +11,7 @@ import Control.Monad ((>=>))
 import Data.Char (isAsciiUpper, isDigit, isSpace)
 import Data.IntSet (IntSet)
 import qualified Data.IntSet as IS
-import Data.List (mapAccumL, partition, sortOn)
+import Data.List (mapAccumL, partition)
 import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.List.NonEmpty as NE
 import Data.Map.Strict (Map)
@@ -21,6 +21,7 @@ import Data.Text (Text)
 import qualified Data.Text as T
 import Data.Vector (Vector)
 import qualified Data.Vector as V
+import Myers.Diff (PolyDiff (..), getGroupedVectorDiffBy)
 import Text.HTML.TagSoup (Tag (..), innerText, isTagCloseName, isTagOpenName, parseTags, partitions)
 import Text.Read (readMaybe)
 
@@ -44,10 +45,18 @@ sectionWithin (SectionId parent) (SectionId child) =
 
 data Rfc = Rfc
   { rfcName :: !RfcName,
+    rfcScope :: !RfcScope,
     rfcLines :: !(Vector Text),
     rfcWords :: !(Vector RfcWord)
   }
   deriving (Show)
+
+-- | How much of an RFC the code has to quote.
+data RfcScope
+  = RfcScopeImplemented
+  | -- | Only an RFC that comments refer to, so no part of it has to be quoted
+    RfcScopeReferenced
+  deriving (Show, Eq)
 
 data RfcWord = RfcWord
   { rfcWordText :: !Text,
@@ -68,8 +77,8 @@ data WordKind
 rfcSections :: Rfc -> [SectionId]
 rfcSections = V.toList . V.uniq . V.map rfcWordSection . rfcWords
 
-parseRfc :: RfcName -> Text -> Rfc
-parseRfc name contents =
+parseRfc :: RfcScope -> RfcName -> Text -> Rfc
+parseRfc scope name contents =
   let ls = T.lines contents
       step :: SectionId -> (Int, Text) -> (SectionId, [RfcWord])
       step section (lineNumber, line) =
@@ -91,6 +100,7 @@ parseRfc name contents =
       (_, wordss) = mapAccumL step frontMatter (zip [1 ..] ls)
    in Rfc
         { rfcName = name,
+          rfcScope = scope,
           rfcLines = V.fromList ls,
           rfcWords = V.fromList (concat wordss)
         }
@@ -209,7 +219,7 @@ parseErratum rfc eid html = do
   section <-
     maybe (Left ErratumErrorNoSection) Right $
       listToMaybe $
-        mapMaybe (fmap (T.takeWhile (/= ' ')) . (T.stripPrefix "Section " >=> T.stripSuffix " says:")) texts
+        mapMaybe (fmap (\t -> T.takeWhile (/= ' ') (fromMaybe t (T.stripPrefix "Appendix " t))) . (T.stripPrefix "Section " >=> T.stripSuffix " says:")) texts
   let pres =
         map
           (innerText . takeWhile (not . isTagCloseName "pre"))
@@ -250,155 +260,82 @@ erratumLines =
     )
     . T.lines
 
--- | The runs of RFC text between elisions
-erratumSegments :: Text -> [Vector Text]
-erratumSegments t =
-  let go :: [ErratumLine] -> NonEmpty [Text]
-      go = \case
+-- | The runs of RFC text between elisions, with the positions of their words
+-- counted from the given one.
+erratumSegments :: Int -> Text -> [Vector (Int, Text)]
+erratumSegments start t =
+  let go :: Int -> [ErratumLine] -> NonEmpty [(Int, Text)]
+      go position = \case
         [] -> [] :| []
-        (l : ls) ->
-          let (s :| ss) = go ls
-           in case l of
-                ErratumLineText ws -> (ws ++ s) :| ss
-                ErratumLineMarker _ -> s :| ss
-                ErratumLineElision -> [] :| (s : ss)
-   in map V.fromList (filter (not . null) (NE.toList (go (erratumLines t))))
+        (l : ls) -> case l of
+          ErratumLineText ws ->
+            let (s :| ss) = go (position + length ws) ls
+             in (zip [position ..] ws ++ s) :| ss
+          ErratumLineMarker ws -> go (position + length ws) ls
+          ErratumLineElision ->
+            let (s :| ss) = go (position + 1) ls
+             in [] :| (s : ss)
+   in map V.fromList (filter (not . null) (NE.toList (go start (erratumLines t))))
 
 parseErratumId :: Text -> Maybe ErratumId
 parseErratumId = fmap ErratumId . readMaybe . T.unpack
-
--- | Where a word of a haystack came from, so that matching it covers that
--- word of the RFC.
-data WordRef = WordRef
-  { wordRefRfc :: !RfcName,
-    wordRefIndex :: !Int
-  }
-  deriving (Show, Eq, Ord)
 
 data SourceId
   = SourceIdRfc !RfcName
   | SourceIdErratum !RfcName !ErratumId
   deriving (Show, Eq, Ord)
 
-data HayWord = HayWord
-  { hayWordText :: !Text,
-    hayWordOrigin :: !(Maybe WordRef)
-  }
-  deriving (Show)
-
--- | The text of a source, in which quotes are searched.
---
--- The words form a graph: every path through it reads a version of the text.
--- For an RFC, the versions are the RFC with any of its verified errata
--- applied, because a quote may include some errata and not others.
+-- | The words of a source, in which quotes are searched.
 data Haystack = Haystack
   { haystackSource :: !SourceId,
-    haystackWords :: !(Vector HayWord),
-    haystackNext :: !(Vector [Int]),
-    haystackPrev :: !(Vector [Int]),
-    -- | Where a word is in the original text.
-    -- A word that an erratum put in is where the text it replaces starts.
-    haystackPosition :: !(Vector Int),
+    haystackWords :: !(Vector Text),
     haystackIndex :: !(Map Text IntSet),
-    -- | Versions of the text, read from start to end, to compare quotes that
-    -- occur nowhere with
-    haystackReadings :: ![Reading]
-  }
-
-data ReadingKind
-  = ReadingKindOriginal
-  | ReadingKindWithAllErrata
-  deriving (Show, Eq)
-
-data Reading = Reading
-  { readingKind :: !ReadingKind,
-    readingWords :: !(Vector HayWord),
     -- [allow:HsStrictFields] Only finding the closest text for a mismatched
     -- quote needs it, so it is left lazy.
-    readingTrigrams :: Map (Text, Text, Text) IntSet,
-    -- [allow:HsStrictFields] Left lazy like the trigrams, because only quotes
-    -- that share no three consecutive words with the reading need it.
-    readingUnigrams :: Map Text IntSet
+    haystackTrigrams :: Map (Text, Text, Text) IntSet
   }
 
-makeReading :: ReadingKind -> Vector HayWord -> Reading
-makeReading kind ws =
-  Reading
-    { readingKind = kind,
-      readingWords = ws,
-      readingTrigrams =
-        let texts = V.map hayWordText ws
-         in M.fromListWith
-              IS.union
-              (V.toList (V.izipWith3 (\i a b c -> ((a, b, c), IS.singleton i)) texts (V.drop 1 texts) (V.drop 2 texts))),
-      readingUnigrams = wordIndex ws
+makeHaystack :: SourceId -> Vector Text -> Haystack
+makeHaystack source ws =
+  Haystack
+    { haystackSource = source,
+      haystackWords = ws,
+      haystackIndex = M.fromListWith IS.union [(w, IS.singleton i) | (i, w) <- V.toList (V.indexed ws)],
+      haystackTrigrams =
+        M.fromListWith
+          IS.union
+          (V.toList (V.izipWith3 (\i a b c -> ((a, b, c), IS.singleton i)) ws (V.drop 1 ws) (V.drop 2 ws)))
     }
 
-wordIndex :: Vector HayWord -> Map Text IntSet
-wordIndex ws =
-  M.fromListWith
-    IS.union
-    [(hayWordText w, IS.singleton i) | (i, w) <- V.toList (V.indexed ws)]
+-- | The haystack of an RFC as it was published, without its errata.
+--
+-- The position of a word is its position in 'rfcWords'.
+rfcHaystack :: Rfc -> Haystack
+rfcHaystack rfc = makeHaystack (SourceIdRfc (rfcName rfc)) (V.map rfcWordText (rfcWords rfc))
 
--- | A haystack with a single version of its text.
-linearHaystack :: SourceId -> Vector HayWord -> Haystack
-linearHaystack source ws =
-  let n = V.length ws
-   in Haystack
-        { haystackSource = source,
-          haystackWords = ws,
-          haystackNext = V.generate n (\i -> [i + 1 | i + 1 < n]),
-          haystackPrev = V.generate n (\i -> [i - 1 | i > 0]),
-          haystackPosition = V.generate n id,
-          haystackIndex = wordIndex ws,
-          haystackReadings = [makeReading ReadingKindOriginal ws]
-        }
-
-rfcHayWords :: Rfc -> Vector HayWord
-rfcHayWords rfc =
-  V.imap
-    ( \i w ->
-        HayWord
-          { hayWordText = rfcWordText w,
-            hayWordOrigin = Just (WordRef (rfcName rfc) i)
-          }
-    )
-    (rfcWords rfc)
-
--- | All paths through the haystack that read the needle, in order of where
--- they start.
-pathsBy :: (Text -> Text -> Bool) -> (Text -> [Text]) -> Vector Text -> Haystack -> [[Int]]
-pathsBy matches indexKeys needle haystack =
-  let wordMatchesAt k node =
-        case (needle V.!? k, haystackWords haystack V.!? node) of
-          (Just w, Just hw) -> matches w (hayWordText hw)
-          _ -> False
-      go :: Int -> Int -> [[Int]]
-      go k node
-        | not (wordMatchesAt k node) = []
-        | k + 1 >= V.length needle = [[node]]
-        | otherwise = map (node :) (maybe [] (concatMap (go (k + 1))) (haystackNext haystack V.!? node))
-   in case V.uncons needle of
-        Nothing -> []
-        Just (firstWord, _) ->
-          concatMap (go 0) $
+-- | The positions at which the haystack reads the needle, in order.
+occurrencesBy :: (Text -> Text -> Bool) -> (Text -> [Text]) -> Vector Text -> Haystack -> [Int]
+occurrencesBy matches indexKeys needle haystack =
+  case V.uncons needle of
+    Nothing -> []
+    Just (firstWord, _) ->
+      let n = V.length needle
+          readsNeedleAt i =
+            let window = V.take n (V.drop i (haystackWords haystack))
+             in V.length window == n && V.and (V.zipWith matches needle window)
+       in filter readsNeedleAt $
             IS.toAscList $
               IS.unions $
                 map (\k -> M.findWithDefault IS.empty k (haystackIndex haystack)) (indexKeys firstWord)
 
-exactPaths :: Vector Text -> Haystack -> [[Int]]
-exactPaths = pathsBy (==) pure
-
-nodePosition :: Haystack -> Int -> Int
-nodePosition haystack node = fromMaybe node (haystackPosition haystack V.!? node)
-
--- | The section a word of a haystack was taken from, if any.
-haystackWordSection :: Map RfcName Rfc -> Haystack -> Int -> Maybe SectionId
-haystackWordSection rfcs haystack i = do
-  hayWord <- haystackWords haystack V.!? i
-  WordRef name ix <- hayWordOrigin hayWord
-  rfc <- M.lookup name rfcs
-  rfcWordSection <$> rfcWords rfc V.!? ix
+-- | The positions of the segments after the first one, each at its first
+-- occurrence after the previous one.
+laterOccurrences :: Int -> [(Int, [Int])] -> Maybe [Int]
+laterOccurrences from = \case
+  [] -> Just []
+  ((len, starts) : others) -> do
+    start <- listToMaybe (dropWhile (< from) starts)
+    (start :) <$> laterOccurrences (start + len) others
 
 data SpecError
   = SpecErrorErratumParse !RfcName !ErratumId !ErratumError
@@ -412,176 +349,130 @@ data SpecError
   | SpecErrorErratumForUnknownRfc !RfcName !ErratumId
   deriving (Show)
 
--- | The paths that read the segments of an erratum's old text.
+-- | An erratum with the text of its page, and where it changes the RFC.
+data ErratumText = ErratumText
+  { erratumTextErratum :: !Erratum,
+    erratumTextHaystack :: !Haystack,
+    erratumTextChanges :: ![ErratumChange]
+  }
+
+-- | One place where an erratum changes the RFC.
+data ErratumChange = ErratumChange
+  { -- | The words of the RFC that change, or the word next to the place where
+    -- the erratum only adds words.
+    --
+    -- Nothing if the erratum does not say where in its section it adds words.
+    erratumChangeOld :: !(Maybe IntSet),
+    -- | The words of the page of the erratum that replace them, or the word
+    -- next to the place where the erratum only removes words.
+    erratumChangeNew :: !IntSet
+  }
+  deriving (Show)
+
+-- | Whether an erratum changes the RFC.
 --
--- Each later segment is taken at its first occurrence after the previous one.
-locateErratum :: Map RfcName Rfc -> Haystack -> Erratum -> Maybe [[Int]]
-locateErratum rfcs haystack erratum =
-  case erratumSegments (erratumSays erratum) of
-    [] -> Nothing
-    (firstSegment : otherSegments) ->
-      let startsInSection = \case
-            (i : _) -> maybe False (sectionWithin (erratumSection erratum)) (haystackWordSection rfcs haystack i)
-            [] -> False
-          (preferred, others) = partition startsInSection (exactPaths firstSegment haystack)
-          endPosition path = maybe 0 (nodePosition haystack) (lastMaybe path)
-          rest :: Int -> [Vector Text] -> Maybe [[Int]]
-          rest from = \case
-            [] -> Just []
-            (s : ss) ->
-              case filter (maybe False ((> from) . nodePosition haystack) . listToMaybe) (exactPaths s haystack) of
-                [] -> Nothing
-                (p : _) -> (p :) <$> rest (endPosition p) ss
-       in listToMaybe $
-            mapMaybe
-              (\p -> (p :) <$> rest (endPosition p) otherSegments)
-              (preferred ++ others)
+-- One that nobody has judged yet counts, so that whoever reads the quote of
+-- the RFC knows about it.
+erratumApplies :: Erratum -> Bool
+erratumApplies erratum = case erratumStatus erratum of
+  ErratumStatusVerified -> True
+  ErratumStatusReported -> True
+  ErratumStatusHeldForDocumentUpdate -> True
+  ErratumStatusRejected -> False
 
--- | The haystack of an RFC, with its verified errata as alternatives.
---
--- Verified errata are applied in order of their number, each to the text
--- that the previous ones produced, so a later erratum must quote the text as
--- earlier errata corrected it.
--- An erratum that does not apply is reported and left out.
-rfcHaystack :: Map RfcName Rfc -> Rfc -> [Erratum] -> ([SpecError], Haystack)
-rfcHaystack rfcs rfc errata =
-  let source = SourceIdRfc (rfcName rfc)
-      original = linearHaystack source (rfcHayWords rfc)
-      verified = sortOn erratumId (filter ((== ErratumStatusVerified) . erratumStatus) errata)
-      locate :: Haystack -> Erratum -> Either SpecError [([Int], Vector Text)]
-      locate haystack erratum = do
-        paths <-
-          maybe (Left (SpecErrorErratumSaysNotFound (rfcName rfc) (erratumId erratum))) Right $
-            locateErratum rfcs haystack erratum
-        let replacements = erratumSegments (erratumShouldSay erratum)
-        if length replacements /= length paths
-          then Left (SpecErrorErratumElisionsDiffer (erratumId erratum))
-          else Right (zip paths replacements)
-      step :: ([SpecError], Haystack, Haystack) -> Erratum -> ([SpecError], Haystack, Haystack)
-      step (errs, graph, corrected) erratum = case locate graph erratum of
-        Left err -> (errs ++ [err], graph, corrected)
-        Right branches ->
-          let newGraph = foldl' addBranch graph branches
-              newCorrected = case locate corrected erratum of
-                Left _ -> corrected
-                Right linearBranches -> linearHaystack source (spliceLinear (haystackWords corrected) linearBranches)
-           in (errs, newGraph {haystackIndex = wordIndex (haystackWords newGraph)}, newCorrected)
-      (errors, finalGraph, finalCorrected) = foldl' step ([], original, original) verified
-   in ( errors,
-        finalGraph
-          { haystackReadings =
-              makeReading ReadingKindOriginal (haystackWords original)
-                : [makeReading ReadingKindWithAllErrata (haystackWords finalCorrected) | not (null verified)]
-          }
-      )
-
--- | Add a path that reads the replacement instead of the given path.
-addBranch :: Haystack -> ([Int], Vector Text) -> Haystack
-addBranch haystack (path, replacement) =
-  case (listToMaybe path, lastMaybe path) of
-    (Just firstNode, Just lastNode) ->
-      let n = V.length (haystackWords haystack)
-          k = V.length replacement
-          new = [n .. n + k - 1]
-          preds = fromMaybe [] (haystackPrev haystack V.!? firstNode)
-          succs = fromMaybe [] (haystackNext haystack V.!? lastNode)
-          -- The nodes that enter and leave the branch
-          entries = if k == 0 then succs else [n]
-          exits = if k == 0 then preds else [n + k - 1]
-          position = nodePosition haystack firstNode
-          newNext = V.fromList [if i + 1 < k then [n + i + 1] else succs | i <- [0 .. k - 1]]
-          newPrev = V.fromList [if i > 0 then [n + i - 1] else preds | i <- [0 .. k - 1]]
-          next' =
-            V.accum (++) (haystackNext haystack V.++ newNext) [(p, entries) | p <- preds]
-          prev' =
-            V.accum (++) (haystackPrev haystack V.++ newPrev) [(s, exits) | s <- succs]
-       in haystack
-            { haystackWords =
-                haystackWords haystack
-                  V.++ V.map
-                    ( \t ->
-                        HayWord
-                          { hayWordText = t,
-                            hayWordOrigin = Nothing
-                          }
-                    )
-                    replacement,
-              haystackNext = next',
-              haystackPrev = prev',
-              haystackPosition = haystackPosition haystack V.++ V.fromList (map (const position) new)
-            }
-    _ -> haystack
-
--- | Replace contiguous paths of a single version of a text.
-spliceLinear :: Vector HayWord -> [([Int], Vector Text)] -> Vector HayWord
-spliceLinear ws branches =
-  let replace acc (path, new) = case listToMaybe path of
-        Nothing -> acc
-        Just start ->
-          V.concat
-            [ V.take start acc,
-              V.map
-                ( \t ->
-                    HayWord
-                      { hayWordText = t,
-                        hayWordOrigin = Nothing
-                      }
-                )
-                new,
-              V.drop (start + length path) acc
-            ]
-   in -- Replacing from the end keeps the earlier paths' positions valid.
-      foldl' replace ws (reverse branches)
-
--- | The text of an erratum page as a haystack.
---
--- The words of the text that the erratum says the RFC says, are traced back
--- to the RFC, so that quoting the erratum covers that part of the RFC.
-erratumHaystack :: Map RfcName Rfc -> Erratum -> Either SpecError Haystack
-erratumHaystack rfcs erratum = do
-  rfc <-
-    maybe (Left (SpecErrorErratumForUnknownRfc (erratumRfc erratum) (erratumId erratum))) Right $
-      M.lookup (erratumRfc erratum) rfcs
-  paths <-
-    maybe (Left (SpecErrorErratumSaysNotFound (rfcName rfc) (erratumId erratum))) Right $
-      locateErratum rfcs (linearHaystack (SourceIdRfc (rfcName rfc)) (rfcHayWords rfc)) erratum
-  let plain =
-        map
-          ( \t ->
-              HayWord
-                { hayWordText = t,
-                  hayWordOrigin = Nothing
+-- | The text of the page of an erratum, compared with the RFC.
+erratumText :: Map RfcName Rfc -> Erratum -> Either SpecError ErratumText
+erratumText rfcs erratum = do
+  let says = T.words (erratumSays erratum)
+  let beforeSays = T.words (T.unwords ["Section", unSectionId (erratumSection erratum), "says:"])
+  let beforeShouldSay = beforeSays ++ says ++ T.words "It should say:"
+  let haystack =
+        makeHaystack (SourceIdErratum (erratumRfc erratum) (erratumId erratum)) $
+          V.fromList $
+            concat
+              [ beforeShouldSay,
+                T.words (erratumShouldSay erratum),
+                maybe [] (\notes -> T.words "Notes:" ++ T.words notes) (erratumNotes erratum)
+              ]
+  let newSegments = erratumSegments (length beforeShouldSay) (erratumShouldSay erratum)
+  changes <-
+    if
+      | not (erratumApplies erratum) -> Right []
+      | T.unwords says == "[Missing item]" ->
+          Right
+            [ ErratumChange
+                { erratumChangeOld = Nothing,
+                  erratumChangeNew = IS.fromList (concatMap (map fst . V.toList) newSegments)
                 }
-          )
-          . T.words
-  let traced :: [Int] -> [ErratumLine] -> [HayWord]
-      traced origins = \case
-        [] -> []
-        (l : ls) -> case l of
-          ErratumLineText ws ->
-            let (used, unused) = splitAt (length ws) origins
-             in zipWith
-                  ( \w o ->
-                      HayWord
-                        { hayWordText = w,
-                          hayWordOrigin = Just (WordRef (rfcName rfc) o)
-                        }
-                  )
-                  ws
-                  used
-                  ++ traced unused ls
-          ErratumLineMarker ws -> plain (T.unwords ws) ++ traced origins ls
-          ErratumLineElision -> plain "..." ++ traced origins ls
-  pure $
-    linearHaystack (SourceIdErratum (erratumRfc erratum) (erratumId erratum)) $
-      V.fromList $
-        concat
-          [ plain (T.unwords ["Section", unSectionId (erratumSection erratum), "says:"]),
-            traced (concat paths) (erratumLines (erratumSays erratum)),
-            plain "It should say:",
-            plain (erratumShouldSay erratum),
-            maybe [] (\notes -> plain "Notes:" ++ plain notes) (erratumNotes erratum)
-          ]
+            ]
+      | otherwise -> do
+          rfc <-
+            maybe (Left (SpecErrorErratumForUnknownRfc (erratumRfc erratum) (erratumId erratum))) Right $
+              M.lookup (erratumRfc erratum) rfcs
+          oldSegments <-
+            maybe (Left (SpecErrorErratumSaysNotFound (erratumRfc erratum) (erratumId erratum))) Right $
+              locateErratum rfc erratum
+          if length oldSegments == length newSegments
+            then Right (concat (zipWith segmentChanges oldSegments newSegments))
+            else Left (SpecErrorErratumElisionsDiffer (erratumId erratum))
+  pure
+    ErratumText
+      { erratumTextErratum = erratum,
+        erratumTextHaystack = haystack,
+        erratumTextChanges = changes
+      }
+
+-- | The segments of an erratum's old text, with their positions in the RFC.
+locateErratum :: Rfc -> Erratum -> Maybe [Vector (Int, Text)]
+locateErratum rfc erratum =
+  let haystack = rfcHaystack rfc
+      segments = map (V.map snd) (erratumSegments 0 (erratumSays erratum))
+      occurrences segment = occurrencesBy (==) pure segment haystack
+      startsInSection i = maybe False (sectionWithin (erratumSection erratum) . rfcWordSection) (rfcWords rfc V.!? i)
+      withPositions start = V.imap (\i w -> (start + i, w))
+   in case segments of
+        [] -> Nothing
+        (firstSegment : otherSegments) ->
+          let (preferred, others) = partition startsInSection (occurrences firstSegment)
+              laterSegments = map (\s -> (V.length s, occurrences s)) otherSegments
+              startsFrom start = (start :) <$> laterOccurrences (start + V.length firstSegment) laterSegments
+           in (\starts -> zipWith withPositions starts segments)
+                <$> listToMaybe (mapMaybe startsFrom (preferred ++ others))
+
+-- | Where two versions of a text differ.
+segmentChanges :: Vector (Int, Text) -> Vector (Int, Text) -> [ErratumChange]
+segmentChanges old new =
+  let -- The positions of a number of words, or of the word before the place
+      -- where there are none.
+      -- At the start of the text, there is only a word after that place.
+      wordsAt :: Vector (Int, Text) -> Int -> Int -> IntSet
+      wordsAt ws from len =
+        let positions = IS.fromList . map fst . V.toList
+         in if len > 0
+              then positions (V.take len (V.drop from ws))
+              else positions (V.take 1 (V.drop (max 0 (from - 1)) ws))
+      go :: Int -> Int -> [PolyDiff (Vector (Int, Text)) (Vector (Int, Text))] -> [ErratumChange]
+      go oldFrom newFrom groups =
+        let (changed, rest) = break isBoth groups
+            oldLength = sum (map (\case First ws -> V.length ws; Second _ -> 0; Both _ _ -> 0) changed)
+            newLength = sum (map (\case First _ -> 0; Second ws -> V.length ws; Both _ _ -> 0) changed)
+            changes =
+              [ ErratumChange
+                  { erratumChangeOld = Just (wordsAt old oldFrom oldLength),
+                    erratumChangeNew = wordsAt new newFrom newLength
+                  }
+              | not (null changed)
+              ]
+         in changes ++ case rest of
+              [] -> []
+              (Both ws _ : others) -> go (oldFrom + oldLength + V.length ws) (newFrom + newLength + V.length ws) others
+              (First _ : _) -> []
+              (Second _ : _) -> []
+      isBoth = \case
+        Both _ _ -> True
+        First _ -> False
+        Second _ -> False
+   in go 0 0 (V.toList (getGroupedVectorDiffBy (\(_, a) (_, b) -> a == b) old new))
 
 lastMaybe :: [a] -> Maybe a
 lastMaybe = listToMaybe . reverse

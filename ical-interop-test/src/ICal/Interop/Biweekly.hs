@@ -30,6 +30,14 @@ biweeklyImplementation =
     { implementationEchoProgram = [relfile|biweekly-echo|],
       implementationExclusions = biweeklyExclusions,
       -- biweekly drops the VALUE=URI that RFC 7986 requires on these.
+      --
+      -- [RFC 7986 section 3](https://datatracker.ietf.org/doc/html/rfc7986#section-3)
+      --
+      -- @
+      -- To avoid this problem, this specification recommends that all
+      -- properties not defined in [RFC5545] always include a "VALUE"
+      -- parameter if the type is other than "TEXT".
+      -- @
       implementationRepairOutput = withDroppedValueParameters [("SOURCE", "URI"), ("CONFERENCE", "URI")]
     }
 
@@ -39,6 +47,16 @@ biweeklyExclusions =
     -- when it parses, but does not encode them when it renders by default, so
     -- it refuses to render a parameter value with a newline or a double quote,
     -- and renders a caret as itself, which can start an escape.
+    --
+    -- [RFC 6868 section 3](https://datatracker.ietf.org/doc/html/rfc6868#section-3)
+    --
+    -- @
+    -- o  formatted text line breaks are encoded into ^n (U+005E, U+006E)
+    --
+    -- o  the ^ character (U+005E) is encoded into ^^ (U+005E, U+005E)
+    --
+    -- o  the " character (U+0022) is encoded into ^' (U+005E, U+0027)
+    -- @
     exclusion
       "characters that RFC 6868 escapes"
       ( changes (inEvent ["X-A;X-P=a^^nb:c"])
@@ -54,6 +72,15 @@ biweeklyExclusions =
     -- case-sensitively, to UTC as if it were in the time zone of the machine
     -- it runs on, and keeps the TZID.
     -- RFC 5545 makes parameter values case-insensitive.
+    --
+    -- [RFC 5545 section 3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1)
+    --
+    -- @
+    -- All names of properties, property parameters, enumerated property
+    -- values and property parameter values are case-insensitive.  However,
+    -- all other property values are case-sensitive, unless otherwise
+    -- stated.
+    -- @
     exclusion
       "time zone identifiers that are empty or differ in case"
       ( rendersInvalid
@@ -113,6 +140,14 @@ biweeklyExclusions =
       (everywhere (\(UTCOffset offset) -> UTCOffset (offset - offset `rem` 60))),
     -- biweekly drops the VALUE=URI that RFC 7986 requires on an IMAGE with a
     -- URI.
+    --
+    -- [RFC 7986 section 3](https://datatracker.ietf.org/doc/html/rfc7986#section-3)
+    --
+    -- @
+    -- To avoid this problem, this specification recommends that all
+    -- properties not defined in [RFC5545] always include a "VALUE"
+    -- parameter if the type is other than "TEXT".
+    -- @
     exclusion
       "IMAGEs with a URI"
       (rendersInvalid (inEvent ["IMAGE;VALUE=URI:https://example.com/a.png"]) :| [])

@@ -342,8 +342,8 @@ instance GenValid OtherProperty where
   shrinkValid = shrinkValidFieldByField
   genValid = do
     value <- genValid
-    -- A random name is almost never one of the parameters that RFC 5545 or
-    -- RFC 7986 defines, whose values validity restricts.
+    -- A random name is almost never one of the parameters whose values
+    -- validity restricts.
     parameters <-
       genMapOf (oneof [(,) <$> genValid <*> genValid, genKnownParameter])
         `suchThat` ( \candidate ->
@@ -359,8 +359,7 @@ instance GenValid OtherProperty where
           otherPropertyParameters = parameters
         }
 
--- | A parameter that RFC 5545 or RFC 7986 defines, with values that its
--- grammar allows.
+-- | A parameter with a type of its own, with values that its grammar allows.
 --
 -- [check:ref KnownParameters]
 genKnownParameter :: Gen (ParamName, NonEmpty ParamValue)

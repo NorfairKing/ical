@@ -226,18 +226,27 @@ cabal test ical-interop-test --test-options="--seed 3"
 - [x] [7691 (Found while writing this library!)](https://www.rfc-editor.org/errata/eid7691)
 
 - [x] [5794](https://www.rfc-editor.org/errata/eid5794)
-- [x] [5214](https://www.rfc-editor.org/errata/eid5214)
-- [x] [5215](https://www.rfc-editor.org/errata/eid5215)
+- [x] [5214 (Rejected, so there is nothing to implement)](https://www.rfc-editor.org/errata/eid5214)
+- [x] [5215 (Rejected, so there is nothing to implement)](https://www.rfc-editor.org/errata/eid5215)
 - [x] [5505](https://www.rfc-editor.org/errata/eid5505)
 - [x] [5602](https://www.rfc-editor.org/errata/eid5602)
-- [x] [5920](https://www.rfc-editor.org/errata/eid5920)
-- [x] [6212](https://www.rfc-editor.org/errata/eid6212)
+- [x] [5920 (Rejected, so there is nothing to implement)](https://www.rfc-editor.org/errata/eid5920)
+- [x] [6212 (Rejected, so there is nothing to implement)](https://www.rfc-editor.org/errata/eid6212)
 - [x] [6109](https://www.rfc-editor.org/errata/eid6109)
-- [x] [6316](https://www.rfc-editor.org/errata/eid6316)
-- [x] [7332](https://www.rfc-editor.org/errata/eid7332)
+- [x] [6316 (Deliberately not followed, because existing calendars do not)](https://www.rfc-editor.org/errata/eid6316)
+- [ ] [7332 (Only periods in UTC parse)](https://www.rfc-editor.org/errata/eid7332)
 - [x] [7945](https://www.rfc-editor.org/errata/eid7945)
 - [x] [2495](https://www.rfc-editor.org/errata/eid2495)
 - [x] [4626](https://www.rfc-editor.org/errata/eid4626)
+- [x] [3038](https://www.rfc-editor.org/errata/eid3038)
+- [x] [8398](https://www.rfc-editor.org/errata/eid8398)
+- [x] [2676 (Rejected, so there is nothing to implement)](https://www.rfc-editor.org/errata/eid2676)
+- [x] [3405 (Rejected, so there is nothing to implement)](https://www.rfc-editor.org/errata/eid3405)
+- [x] [3457 (Rejected, so there is nothing to implement)](https://www.rfc-editor.org/errata/eid3457)
+- [x] [4150 (Rejected, so there is nothing to implement)](https://www.rfc-editor.org/errata/eid4150)
+- [x] [4606 (Rejected, so there is nothing to implement)](https://www.rfc-editor.org/errata/eid4606)
+- [x] [5082 (Rejected, so there is nothing to implement)](https://www.rfc-editor.org/errata/eid5082)
+- [x] [5872 (Rejected, so there is nothing to implement)](https://www.rfc-editor.org/errata/eid5872)
 
 ### RFC 6868
 
@@ -254,6 +263,7 @@ cabal test ical-interop-test --test-options="--seed 3"
 #### [Errata](https://www.rfc-editor.org/errata/rfc6868)
 
 - [x] [4383](https://www.rfc-editor.org/errata/eid4383)
+- [x] [4374 (Deliberately not followed, because it would break the round trip of ^n)](https://www.rfc-editor.org/errata/eid4374)
 
 ### RFC 7986
 

@@ -36,7 +36,17 @@ spec = do
           runConformLenient (propertyTypeP (insertParam EncodingBase64 (mkSimpleContentLineValue "%%%")) :: Conform PropertyTypeParseError PropertyTypeFixableError Void Binary)
             `shouldBe` Left (PropertyTypeParseErrorUnparseableBinary "%%%" (renderBase64Error err))
 
-  describe "parseBinary" $
+  describe "parseBinary" $ do
+    -- [Erratum 5602](https://www.rfc-editor.org/errata/eid5602)
+    --
+    -- @
+    -- The base64 text used in the example misses the base64 padding. RFC 5545
+    -- appears to be using base64 according to RFC 4648 Section 4 with padding
+    -- @
+    it "refuses a value without its padding" $
+      case parseBinary "VGhlIGxhenkgZG9nLg" of
+        Left _ -> pure ()
+        Right b -> expectationFailure $ show b
     it "roundtrips with renderBinary" $
       forAllValid $ \b -> do
         case parseBinary (renderBinary b) of

@@ -237,6 +237,12 @@ instance IsString ParamName where
 -- @
 --
 -- A DQUOTE in a value is written with the escape from RFC 6868.
+--
+-- [RFC 6868 section 3](https://datatracker.ietf.org/doc/html/rfc6868#section-3)
+--
+-- @
+-- o  the " character (U+0022) is encoded into ^' (U+005E, U+0027)
+-- @
 data ParamValue
   = ParamValueUnquoted !(CI Text)
   | ParamValueQuoted !Text
@@ -695,6 +701,29 @@ escapeParamValue = T.concatMap go
 --
 -- o  the character sequence ^' (U+005E, U+0027) is decoded into the "
 --    character (U+0022)
+--
+-- o  if a ^ (U+005E) character is followed by any character other than
+--    the ones above, parsers MUST leave both the ^ and the following
+--    character in place
+-- @
+--
+-- [Erratum 4374](https://www.rfc-editor.org/errata/eid4374)
+--
+-- @
+-- It should say:
+--
+-- When parsing iCalendar or vCard parameter values, the following
+-- apply:
+--
+-- o  first all occurrences of the character sequence ^n (U+005E,
+--    U+006E) is decoded into an appropriate formatted line break
+--    according to the type of system being used
+--
+-- o  second all occurrences of the character sequence ^' (U+005E,
+--    U+0027) is decoded into the " character (U+0022)
+--
+-- o  third all occurrences of the character sequence ^^ (U+005E,
+--    U+005E) is decoded into the ^ character (U+005E)
 --
 -- o  if a ^ (U+005E) character is followed by any character other than
 --    the ones above, parsers MUST leave both the ^ and the following

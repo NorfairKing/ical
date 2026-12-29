@@ -189,9 +189,9 @@ knownParameterFixP name values =
       Right _ -> pure values
       Left _ -> parser values
 
--- | The parsers of the parameters that RFC 5545 and RFC 7986 define, each of
+-- | The parsers of the parameters that 'ICal.Parameter' has a type for, each of
 -- which gives back the values that it parsed, rendered again.
--- RFC 5545 section 3.2 defines a parameter by its name, on any property.
+-- A parameter means the same on any property.
 --
 -- [check:tag KnownParameters] Keep this in sync with the parameters in
 -- ICal.Parameter and with the generator of the parameters of an

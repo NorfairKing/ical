@@ -98,6 +98,42 @@ spec = do
     genValidSpec @ParamValue
     it "escapes a caret in a value without quotes" $
       LTB.toLazyText (paramValueB (ParamValueUnquoted "a^b")) `shouldBe` "a^^b"
+    -- Decoding every ^n first, as erratum 4374 proposes, would give a caret
+    -- and a line break here.
+    --
+    -- [section 3](https://datatracker.ietf.org/doc/html/rfc6868#section-3)
+    --
+    -- @
+    -- o  the character sequence ^^ (U+005E, U+005E) is decoded into the ^
+    --    character (U+005E)
+    -- @
+    --
+    -- [Erratum 4374](https://www.rfc-editor.org/errata/eid4374)
+    --
+    -- @
+    -- It should say:
+    --
+    -- When parsing iCalendar or vCard parameter values, the following
+    -- apply:
+    --
+    -- o  first all occurrences of the character sequence ^n (U+005E,
+    --    U+006E) is decoded into an appropriate formatted line break
+    --    according to the type of system being used
+    --
+    -- o  second all occurrences of the character sequence ^' (U+005E,
+    --    U+0027) is decoded into the " character (U+0022)
+    --
+    -- o  third all occurrences of the character sequence ^^ (U+005E,
+    --    U+005E) is decoded into the ^ character (U+005E)
+    --
+    -- o  if a ^ (U+005E) character is followed by any character other than
+    --    the ones above, parsers MUST leave both the ^ and the following
+    --    character in place
+    -- @
+    it "decodes an escaped caret in front of an n into a caret and an n" $
+      case parse paramValueP "" "a^^nb" of
+        Left err -> expectationFailure $ errorBundlePretty err
+        Right actual -> actual `shouldBe` ParamValueUnquoted "a^nb"
     it "roundtrips ParamValues" $ parserBuilderRoundtrip paramValueP paramValueB
 
   describe "ParamName" $ do
@@ -190,6 +226,15 @@ spec = do
             --   ATTACH;FMTTYPE=text/plain;ENCODING=BASE64;VALUE=BINARY:VGhlIH
             --    F1aWNrIGJyb3duIGZveCBqdW1wcyBvdmVyIHRoZSBsYXp5IGRvZy4
             -- @
+            --
+            -- [Erratum 5602](https://www.rfc-editor.org/errata/eid5602)
+            --
+            -- @
+            -- It should say:
+            --
+            -- ATTACH;FMTTYPE=text/plain;ENCODING=BASE64;VALUE=BINARY:VGhlIH
+            --  F1aWNrIGJyb3duIGZveCBqdW1wcyBvdmVyIHRoZSBsYXp5IGRvZy4=
+            -- @
             ( ContentLine
                 { contentLineName = "ATTACH",
                   contentLineValue =
@@ -260,6 +305,15 @@ spec = do
             -- Pittsburgh Pirates
             -- 115 Federal St
             -- Pittsburgh, PA 15212
+            -- @
+            --
+            -- [Erratum 4383](https://www.rfc-editor.org/errata/eid4383)
+            --
+            -- @
+            -- It should say:
+            --
+            -- GEO;X-ADDRESS="Pittsburgh Pirates^n115 Federal St^nPitt
+            --  sburgh, PA 15212":geo:40.446816\,-80.00566
             -- @
             --
             -- This example is for vCard, and iCalendar parameters have the same

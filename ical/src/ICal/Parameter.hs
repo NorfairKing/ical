@@ -464,6 +464,19 @@ instance IsParameter DirectoryEntryReference where
 --    RhdGF0IG5vbiBwcm9pZGVudCwgc3VudCBpbiBjdWxwYSBxdWkgb2ZmaWNpYS
 --    BkZXNlcnVudCBtb2xsaXQgYW5pbSBpZCBlc3QgbGFib3J1bS4=
 -- @
+--
+-- [Erratum 2495](https://www.rfc-editor.org/errata/eid2495)
+--
+-- @
+-- It should say:
+--
+-- Description: This property parameter identifies the inline encoding
+--     used in a property value.  The default encoding is "8BIT",
+--     corresponding to a property value consisting of text.  The
+--     "BASE64" encoding type corresponds to a property value encoded
+--     using the "BASE64" encoding defined in [RFC4648].
+--                                             ^^^^^^^
+-- @
 data Encoding = Encoding8Bit | EncodingBase64
   deriving stock (Show, Eq, Ord, Generic)
 
@@ -548,6 +561,21 @@ instance IsParameter FormatType where
 
 -- | @reg-name = 1*127reg-name-chars@, from section 4.2 of RFC 4288, which
 -- compares media types case-insensitively.
+--
+-- [RFC 4288 section 4.2](https://datatracker.ietf.org/doc/html/rfc4288#section-4.2)
+--
+-- @
+-- tree.  Both type and subtype names are case-insensitive.
+-- @
+--
+-- [RFC 4288 section 4.2](https://datatracker.ietf.org/doc/html/rfc4288#section-4.2)
+--
+-- @
+-- reg-name = 1*127reg-name-chars
+-- reg-name-chars = ALPHA / DIGIT / "!" /
+--                 "#" / "$" / "&" / "." /
+--                 "+" / "-" / "^" / "_"
+-- @
 newtype RegName = RegName {unRegName :: CI.CI Text}
   deriving (Show, Eq, Ord, Generic)
 
@@ -722,6 +750,15 @@ instance IsParameter Language where
 --
 -- RFC 5646 section 2.1.1 makes language tags case-insensitive, so unlike in
 -- other parameter values, quotes do not make the case matter.
+--
+-- [RFC 5646 section 2.1.1](https://datatracker.ietf.org/doc/html/rfc5646#section-2.1.1)
+--
+-- @
+-- At all times, language tags and their subtags, including private use
+-- and extensions, are to be treated as case insensitive: there exist
+-- conventions for the capitalization of some of the subtags, but these
+-- MUST NOT be taken to carry meaning.
+-- @
 languageTag :: Language -> CI Text
 languageTag = paramValueCI . unLanguage
 

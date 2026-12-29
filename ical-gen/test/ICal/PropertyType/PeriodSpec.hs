@@ -60,6 +60,17 @@ spec = do
   --
   --     19970101T180000Z/PT5H30M
   -- @
+  --
+  -- [Erratum 7332](https://www.rfc-editor.org/errata/eid7332)
+  --
+  -- @
+  -- It should say:
+  --
+  -- The period start at 18:00:00 on January 1, 1997 and lasting 5
+  -- hours and 30 minutes would be:
+  --
+  -- 19970101T180000/PT5H30M
+  -- @
   let ex1 =
         PeriodStartEnd
           (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 1997 01 01) (WholeTimeOfDay 18 00 00)))

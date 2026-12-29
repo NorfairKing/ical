@@ -9,6 +9,30 @@
 -- The comments quote these specifications verbatim, next to the code that
 -- implements what they quote.
 --
+-- [RFC 6868 section 1](https://datatracker.ietf.org/doc/html/rfc6868#section-1)
+--
+-- @
+-- As more and more extensions are being developed for these data
+-- formats, there is a need to allow at least double-quotes and line
+-- feeds to be included in parameter values.  The \-escaping mechanism
+-- used for property text values is not defined for use with parameter
+-- values and cannot be easily used in a backwards-compatible manner.
+-- This specification defines a new character escaping mechanism,
+-- compatible with existing parsers and chosen to minimize any impact on
+-- existing data.
+-- @
+--
+-- [RFC 7986 section 1](https://datatracker.ietf.org/doc/html/rfc7986#section-1)
+--
+-- @
+-- order to support and enhance capabilities.  This specification
+-- collects a number of these ad hoc extensions and uses the new IANA
+-- registry capability defined in [RFC5545] to register standard
+-- variants with clearly defined definitions and semantics.  In
+-- addition, some new elements are introduced for features that vendors
+-- have recently been requesting.
+-- @
+--
 -- [RFC 5545 section 2](https://datatracker.ietf.org/doc/html/rfc5545#section-2)
 --
 -- @

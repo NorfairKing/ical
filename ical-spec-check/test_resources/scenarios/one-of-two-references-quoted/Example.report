@@ -1,0 +1,15 @@
+test_resources/scenarios/one-of-two-references-quoted/Example.hs:13: comment refers to rfc9991 section 2 but does not quote it
+
+Quotes:            4
+Incorrect quotes:  0
+Unclosed quotes:   0
+Link problems:     0
+Unattributed:      0
+Misattributed:     0
+Missing errata:    0
+Reference problems: 1
+Spec errors:       0
+Unquoted sections: 0
+Unquoted lines:    0
+Spec words:        24
+Passes: False

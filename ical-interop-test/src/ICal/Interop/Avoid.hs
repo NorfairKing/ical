@@ -62,6 +62,13 @@ int32Max :: Word
 int32Max = 2 ^ (31 :: Int) - 1
 
 -- | Replaces the leap second, which RFC 5545 allows, by the second before it.
+--
+-- [RFC 5545 section 3.3.12](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.12)
+--
+-- @
+-- time-second  = 2DIGIT        ;00-60
+-- ;The "60" value is used to account for positive "leap" seconds.
+-- @
 withoutLeapSeconds :: Calendar -> Calendar
 withoutLeapSeconds =
   everywhere (\tod -> tod {wholeTimeOfDaySecond = min 59 (wholeTimeOfDaySecond tod)})
@@ -72,13 +79,27 @@ withoutLeapSeconds =
 -- | Moves every day in the year 0, which RFC 5545 allows because it only asks
 -- for four digits, to the first day of the year 1, for implementations whose
 -- calendar starts there.
+--
+-- [RFC 5545 section 3.3.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.4)
+--
+-- @
+-- date-fullyear      = 4DIGIT
+-- @
 withoutYearZero :: (Typeable a, Everywhere a) => a -> a
 withoutYearZero = withDays (max (Time.fromGregorian 1 1 1))
 
 -- | Moves the days that the switch from the Julian to the Gregorian calendar
 -- skipped to the first day after it, for implementations that use the Julian
 -- calendar before that switch.
--- RFC 5545 section 3.3.4 says that a DATE is a date in the Gregorian calendar.
+-- A DATE is a date in the Gregorian calendar.
+--
+-- [RFC 5545 section 3.7.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.7.1)
+--
+-- @
+-- Description:  This memo is based on the Gregorian calendar scale.
+--    The Gregorian calendar scale is assumed if this property is not
+--    specified in the iCalendar object.
+-- @
 withoutGregorianCutover :: (Typeable a, Everywhere a) => a -> a
 withoutGregorianCutover =
   withDays $ \day ->
@@ -343,8 +364,8 @@ mapOtherPropertyText f = \case
   v@(OtherPropertyValueUTCOffset _) -> v
   v@(OtherPropertyValueOther _ _) -> v
 
--- | Changes the value data of an other property of a value type that RFC
--- 5545 does not define.
+-- | Changes the value data of an other property of a value type that ical
+-- does not know.
 mapOtherPropertyUnknownValue :: (Text -> Text) -> OtherPropertyValue -> OtherPropertyValue
 mapOtherPropertyUnknownValue f = \case
   OtherPropertyValueOther valueType raw -> OtherPropertyValueOther valueType (f raw)
@@ -398,6 +419,20 @@ magnitudeBetween smallest largest d =
 
 -- | Bounds each number of a duration, for implementations that hold those
 -- numbers in a bounded type, which RFC 5545 does not bound.
+--
+-- [RFC 5545 section 3.3.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.6)
+--
+-- @
+-- dur-value  = (["+"] / "-") "P" (dur-date / dur-time / dur-week)
+--
+-- dur-date   = dur-day [dur-time]
+-- dur-time   = "T" (dur-hour / dur-minute / dur-second)
+-- dur-week   = 1*DIGIT "W"
+-- dur-hour   = 1*DIGIT "H" [dur-minute]
+-- dur-minute = 1*DIGIT "M" [dur-second]
+-- dur-second = 1*DIGIT "S"
+-- dur-day    = 1*DIGIT "D"
+-- @
 withDurationNumbersAtMost ::
   -- | The largest number of weeks
   Word ->
@@ -427,6 +462,26 @@ withDurationNumbersAtMost weeks others = \case
 -- 9999 if it would end later, for implementations that compute that end as a
 -- date-time, which has four digits for the year.
 -- RFC 5545 bounds neither the duration of a period nor its end.
+--
+-- [RFC 5545 section 3.3.9](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.9)
+--
+-- @
+-- period-start = date-time "/" dur-value
+-- @
+--
+-- [RFC 5545 section 3.3.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.6)
+--
+-- @
+-- dur-value  = (["+"] / "-") "P" (dur-date / dur-time / dur-week)
+--
+-- dur-date   = dur-day [dur-time]
+-- dur-time   = "T" (dur-hour / dur-minute / dur-second)
+-- dur-week   = 1*DIGIT "W"
+-- dur-hour   = 1*DIGIT "H" [dur-minute]
+-- dur-minute = 1*DIGIT "M" [dur-second]
+-- dur-second = 1*DIGIT "S"
+-- dur-day    = 1*DIGIT "D"
+-- @
 withPeriodsEndingBeforeYear10000 :: Period -> Period
 withPeriodsEndingBeforeYear10000 = \case
   PeriodStartEnd start end -> PeriodStartEnd start end

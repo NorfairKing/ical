@@ -50,6 +50,20 @@ spec = do
     --  c=US???(cn=Jim%20Dolittle)":Jim Dolittle\, ABC Industries\,
     --  +1-919-555-1234
     -- @
+    --
+    -- [Erratum 7691](https://www.rfc-editor.org/errata/eid7691)
+    --
+    -- @
+    -- It should say:
+    --
+    -- The following is an example of this property with an alternate
+    -- representation of an LDAP URI to a directory entry containing the
+    -- contact information:
+    --
+    -- CONTACT;ALTREP="ldap://example.com:6666/o=ABC%20Industries,
+    --  c=US???(cn=Jim%20Dolittle)":Jim Dolittle\, ABC Industries\,
+    --  +1-919-555-1234
+    -- @
     parameterExampleSpec
       "ldap://example.com:6666/o=ABC%20Industriesc=US???(cn=Jim%20Dolittle)"
       (AlternateTextRepresentation "ldap://example.com:6666/o=ABC%20Industriesc=US???(cn=Jim%20Dolittle)")
@@ -332,6 +346,15 @@ spec = do
     -- @
     -- ATTACH;FMTTYPE=text/plain;ENCODING=BASE64;VALUE=BINARY:VGhlIH
     --  F1aWNrIGJyb3duIGZveCBqdW1wcyBvdmVyIHRoZSBsYXp5IGRvZy4
+    -- @
+    --
+    -- [Erratum 5602](https://www.rfc-editor.org/errata/eid5602)
+    --
+    -- @
+    -- It should say:
+    --
+    -- ATTACH;FMTTYPE=text/plain;ENCODING=BASE64;VALUE=BINARY:VGhlIH
+    --  F1aWNrIGJyb3duIGZveCBqdW1wcyBvdmVyIHRoZSBsYXp5IGRvZy4=
     -- @
     parameterExampleSpec "text/plain" (FormatType (RegName "text") (RegName "plain"))
     -- [section 3.3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.1)

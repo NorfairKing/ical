@@ -46,6 +46,14 @@ vobjectExclusions =
     -- vobject reads every property that it does not know, including those
     -- of RFC 7986, as TEXT: it escapes the semicolons and backslashes in a
     -- value of another type and keeps only what comes before its first comma.
+    --
+    -- [RFC 7986 section 3](https://datatracker.ietf.org/doc/html/rfc7986#section-3)
+    --
+    -- @
+    -- To avoid this problem, this specification recommends that all
+    -- properties not defined in [RFC5545] always include a "VALUE"
+    -- parameter if the type is other than "TEXT".
+    -- @
     exclusion
       "unknown properties that are not TEXT"
       ( changes (inEvent ["X-A;VALUE=URI:https://example.com/a,b"])
@@ -82,6 +90,17 @@ vobjectExclusions =
       (\calendar -> calendar {calendarCategories = S.map (\c -> c {categories = NE.head (categories c) :| []}) (calendarCategories calendar)}),
     -- vobject rejects a VJOURNAL with more than one DESCRIPTION, which RFC
     -- 5545 allows.
+    --
+    -- [RFC 5545 section 3.6.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.3)
+    --
+    -- @
+    -- ; The following are OPTIONAL,
+    -- ; and MAY occur more than once.
+    -- ;
+    -- attach / attendee / categories / comment /
+    -- contact / description / exdate / related / rdate /
+    -- rstatus / x-prop / iana-prop
+    -- @
     exclusion
       "more than one DESCRIPTION in a VJOURNAL"
       (rejects (inJournal ["DESCRIPTION:a", "DESCRIPTION:b"]) :| [])
@@ -129,6 +148,15 @@ vobjectExclusions =
       ),
     -- vobject rejects an observance with more than one RRULE, which RFC 5545
     -- only says SHOULD NOT occur more than once.
+    --
+    -- [RFC 5545 section 3.6.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.5)
+    --
+    -- @
+    -- ; The following is OPTIONAL,
+    -- ; but SHOULD NOT occur more than once.
+    -- ;
+    -- rrule /
+    -- @
     exclusion
       "more than one RRULE in an observance"
       (rejects (inObservance ["RRULE:FREQ=YEARLY", "RRULE:FREQ=YEARLY;INTERVAL=2"]) :| [])
@@ -148,6 +176,13 @@ vobjectExclusions =
     -- dateutil, which vobject uses to read date-times, rejects a second of
     -- 60, which RFC 5545 allows for a leap second.
     -- vobject then reads the value as a DATE instead.
+    --
+    -- [RFC 5545 section 3.3.12](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.12)
+    --
+    -- @
+    -- time-second  = 2DIGIT        ;00-60
+    -- ;The "60" value is used to account for positive "leap" seconds.
+    -- @
     exclusion
       "leap seconds"
       (rendersInvalid (inEvent ["DTEND:19970630T235960Z"]) :| [])

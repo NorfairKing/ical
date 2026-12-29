@@ -153,15 +153,13 @@ spec = do
     --     BEGIN:VTIMEZONE
     --     TZID:America/New_York
     --     BEGIN:STANDARD
-    --     DTSTART:19671029T020000
-    --     RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU;UNTIL=20061029T060000Z
+    --     DTSTART:19981025T020000
     --     TZOFFSETFROM:-0400
     --     TZOFFSETTO:-0500
     --     TZNAME:EST
     --     END:STANDARD
     --     BEGIN:DAYLIGHT
-    --     DTSTART:19870405T020000
-    --     RRULE:FREQ=YEARLY;BYMONTH=4;BYDAY=1SU;UNTIL=20060402T070000Z
+    --     DTSTART:19990404T020000
     --     TZOFFSETFROM:-0500
     --     TZOFFSETTO:-0400
     --     TZNAME:EDT
@@ -183,6 +181,30 @@ spec = do
     --     LOCATION:1CP Conference Room 4350
     --     END:VEVENT
     --     END:VCALENDAR
+    -- @
+    --
+    -- [Erratum 3740](https://www.rfc-editor.org/errata/eid3740)
+    --
+    -- @
+    -- It should say:
+    --
+    --        BEGIN:VTIMEZONE
+    --        TZID:America/New_York
+    --        BEGIN:STANDARD
+    --        DTSTART:19671029T020000
+    --        RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU;UNTIL=20061029T060000Z
+    --        TZOFFSETFROM:-0400
+    --        TZOFFSETTO:-0500
+    --        TZNAME:EST
+    --        END:STANDARD
+    --        BEGIN:DAYLIGHT
+    --        DTSTART:19870405T020000
+    --        RRULE:FREQ=YEARLY;BYMONTH=4;BYDAY=1SU;UNTIL=20060402T070000Z
+    --        TZOFFSETFROM:-0500
+    --        TZOFFSETTO:-0400
+    --        TZNAME:EDT
+    --        END:DAYLIGHT
+    --        END:VTIMEZONE
     -- @
     it "parses example 2" $ do
       contents <- SB.readFile "test_resources/calendar/valid/spec-4-2.ics"
@@ -253,7 +275,7 @@ spec = do
     --     SUMMARY:Submit Income Taxes
     --     BEGIN:VALARM
     --     ACTION:AUDIO
-    --     TRIGGER;VALUE=DATE-TIME:19980403T120000Z
+    --     TRIGGER:19980403T120000Z
     --     ATTACH;FMTTYPE=audio/basic:http://example.com/pub/audio-
     --      files/ssbanner.aud
     --     REPEAT:4
@@ -261,6 +283,21 @@ spec = do
     --     END:VALARM
     --     END:VTODO
     --     END:VCALENDAR
+    -- @
+    --
+    -- [Erratum 2039](https://www.rfc-editor.org/errata/eid2039)
+    --
+    -- @
+    -- It should say:
+    --
+    -- BEGIN:VALARM
+    -- ACTION:AUDIO
+    -- TRIGGER;VALUE=DATE-TIME:19980403T120000Z
+    -- ATTACH;FMTTYPE=audio/basic:http://example.com/pub/audio-
+    --  files/ssbanner.aud
+    -- REPEAT:4
+    -- DURATION:PT1H
+    -- END:VALARM
     -- @
     it "parses example 4" $ do
       contents <- SB.readFile "test_resources/calendar/valid/spec-4-4.ics"
@@ -312,8 +349,6 @@ spec = do
     --     VERSION:2.0
     --     PRODID:-//RDU Software//NONSGML HandCal//EN
     --     BEGIN:VFREEBUSY
-    --     UID:19970901T115957Z-76A912@example.com
-    --     DTSTAMP:19970901T120000Z
     --     ORGANIZER:mailto:jsmith@example.com
     --     DTSTART:19980313T141711Z
     --     DTEND:19980410T141711Z
@@ -323,6 +358,22 @@ spec = do
     --     URL:http://www.example.com/calendar/busytime/jsmith.ifb
     --     END:VFREEBUSY
     --     END:VCALENDAR
+    -- @
+    --
+    -- [Erratum 4149](https://www.rfc-editor.org/errata/eid4149)
+    --
+    -- @
+    -- It should say:
+    --
+    -- BEGIN:VCALENDAR
+    -- VERSION:2.0
+    -- PRODID:-//RDU Software//NONSGML HandCal//EN
+    -- BEGIN:VFREEBUSY
+    -- UID:19970901T115957Z-76A912@example.com
+    -- DTSTAMP:19970901T120000Z
+    -- ORGANIZER:mailto:jsmith@example.com
+    -- DTSTART:19980313T141711Z
+    -- DTEND:19980410T141711Z
     -- @
     --
     -- The test file also has a COMMENT, which says that its UID and DTSTAMP

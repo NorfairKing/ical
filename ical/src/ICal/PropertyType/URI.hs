@@ -74,6 +74,19 @@ validateURI u =
     [ genericValidate u,
       -- uri = <As defined in Section 3 of [RFC3986]>
       -- which requires a scheme, unlike a relative reference.
+      --
+      -- [RFC 3986 section 3](https://datatracker.ietf.org/doc/html/rfc3986#section-3)
+      --
+      -- @
+      -- URI         = scheme ":" hier-part [ "?" query ] [ "#" fragment ]
+      -- @
+      --
+      -- [RFC 3986 section 3](https://datatracker.ietf.org/doc/html/rfc3986#section-3)
+      --
+      -- @
+      -- The scheme and path components are required, though the path may be
+      -- empty (no characters).
+      -- @
       declare "The URI has a scheme" $ not $ null $ Network.uriScheme $ unURI u
     ]
 

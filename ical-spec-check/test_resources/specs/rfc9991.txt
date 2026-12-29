@@ -1,0 +1,7 @@
+1.  Colours
+
+   A widget MUST have exactly one colour, which is either red or blue.
+
+2.  Sizes
+
+   The size of a widget is a whole number of millimetres.

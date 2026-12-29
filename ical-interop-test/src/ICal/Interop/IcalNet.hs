@@ -153,6 +153,13 @@ icalNetExclusions =
       )
       (withPlainTimeZoneIdentifiers (not . T.null)),
     -- Ical.Net rejects a leap second, which RFC 5545 allows.
+    --
+    -- [RFC 5545 section 3.3.12](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.12)
+    --
+    -- @
+    -- time-second  = 2DIGIT        ;00-60
+    -- ;The "60" value is used to account for positive "leap" seconds.
+    -- @
     exclusion
       "leap seconds"
       (rejects (inEvent ["DTEND:19970630T235960Z"]) :| [])
@@ -261,6 +268,24 @@ dotnetAcceptedURI u =
 -- other than a letter, digit, hyphen, underscore or dot or with an empty
 -- label before its last dot, an empty host with user information or a port,
 -- and a port above 65535, all of which RFC 3986 allows.
+--
+-- [RFC 3986 section 3.2.2](https://datatracker.ietf.org/doc/html/rfc3986#section-3.2.2)
+--
+-- @
+-- IPvFuture  = "v" 1*HEXDIG "." 1*( unreserved / sub-delims / ":" )
+-- @
+--
+-- [RFC 3986 section 3.2.2](https://datatracker.ietf.org/doc/html/rfc3986#section-3.2.2)
+--
+-- @
+-- reg-name    = *( unreserved / pct-encoded / sub-delims )
+-- @
+--
+-- [RFC 3986 section 3.2.3](https://datatracker.ietf.org/doc/html/rfc3986#section-3.2.3)
+--
+-- @
+-- port        = *DIGIT
+-- @
 dotnetAcceptedAuthority :: Network.URIAuth -> Bool
 dotnetAcceptedAuthority authority =
   let host = Network.uriRegName authority

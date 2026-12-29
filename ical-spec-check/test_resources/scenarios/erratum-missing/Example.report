@@ -1,0 +1,16 @@
+test_resources/scenarios/erratum-missing/Example.hs:3: quote is of text that erratum 101 changes, and no quote right below it shows how
+No quote shows all of erratum 101
+
+Quotes:            1
+Incorrect quotes:  0
+Unclosed quotes:   0
+Link problems:     0
+Unattributed:      0
+Misattributed:     0
+Missing errata:    2
+Reference problems: 0
+Spec errors:       0
+Unquoted sections: 0
+Unquoted lines:    0
+Spec words:        24
+Passes: False

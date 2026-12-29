@@ -254,6 +254,15 @@ echoRoundTrip echo repairOutput calendar = do
           let actual = map normalise calendars
           -- RFC 5545 lets an implementation drop the properties that it does
           -- not know.
+          --
+          -- [RFC 5545 section 3.8.8.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.8.1)
+          --
+          -- @
+          -- Description:  This specification allows other properties registered
+          --    with IANA to be specified in any calendar components.  Compliant
+          --    applications are expected to be able to parse these other IANA-
+          --    registered properties but can ignore them.
+          -- @
           let expected = [normalise (withoutDroppedOtherProperties actual (normalise calendar))]
           if actual /= expected
             then pure $ failedWithOutput $ RoundTripFailureReasonDifference actual expected

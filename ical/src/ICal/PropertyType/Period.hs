@@ -73,11 +73,19 @@ import ICal.WholeTime
 --    encoding, see Section 3.3.11) is defined for this value type.
 -- @
 --
--- TODO these should probably contain DATE-TIME values, but it's not clear.
+-- [Erratum 7332](https://www.rfc-editor.org/errata/eid7332)
 --
--- TODO Erratum 7332 suggests that a period may be started by a datetime
--- without the 'Z' characted.
--- Should we support this?
+-- @
+-- It should say:
+--
+-- The period start at 18:00:00 on January 1, 1997 and lasting 5
+-- hours and 30 minutes would be:
+--
+-- 19970101T180000/PT5H30M
+-- @
+--
+-- TODO Hold a DATE-TIME in any form, as this example needs.
+-- Only periods in UTC parse now.
 data Period
   = PeriodStartEnd !WholeUTCTime !WholeUTCTime
   | PeriodStartDuration !WholeUTCTime !Duration

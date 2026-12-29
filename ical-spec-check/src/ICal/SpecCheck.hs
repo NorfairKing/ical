@@ -6,9 +6,18 @@
 {-# LANGUAGE ScopedTypeVariables #-}
 {-# LANGUAGE TypeApplications #-}
 
--- | Check that the spec quotes in the comments of the code are verbatim, and
--- that together they quote the whole spec.
-module ICal.SpecCheck (main) where
+-- | Check that the spec quotes in the comments of the code are verbatim, that
+-- they come with the errata that change them, that comments quote what they
+-- refer to, and that together they quote the whole spec.
+module ICal.SpecCheck
+  ( main,
+    Settings (..),
+    Report,
+    produceReport,
+    reportPasses,
+    renderReport,
+  )
+where
 
 import Control.Monad (filterM, forM, unless)
 import qualified Data.ByteString as SB
@@ -25,6 +34,7 @@ import qualified Data.Vector as V
 import ICal.SpecCheck.Check
 import ICal.SpecCheck.Link
 import ICal.SpecCheck.Quote
+import ICal.SpecCheck.Reference
 import ICal.SpecCheck.Spec
 import Myers.Diff (PolyDiff (..))
 import OptEnvConf
@@ -46,7 +56,7 @@ settingsP :: Parser Settings
 settingsP = do
   settingSpecDir <-
     directoryPathSetting
-      [ help "Directory with the spec texts: rfcNNNN.txt files, and errata pages in errata/rfcNNNN/NNNN.html",
+      [ help "Directory with the spec texts: rfcNNNN.txt files, other RFCs that comments refer to in referenced/rfcNNNN.txt, and errata pages in errata/rfcNNNN/NNNN.html",
         option,
         long "spec-dir",
         metavar "DIR"
@@ -84,6 +94,9 @@ data Report = Report
     reportIncorrect :: ![(SomeBase File, Quote, Maybe Mismatch)],
     -- | Quotes that do not say correctly where they come from
     reportMisattributed :: ![(SomeBase File, Quote, Attribution)],
+    reportMissingErrata :: ![(SomeBase File, MissingErratum)],
+    reportUnquotedErrata :: ![ErratumId],
+    reportReferenceProblems :: ![(SomeBase File, Reference, ReferenceProblem)],
     reportUncovered :: ![Uncovered],
     reportQuoteCount :: !Int
   }
@@ -97,30 +110,42 @@ reportPasses Report {..} =
       null reportLinkProblems,
       null reportIncorrect,
       null reportMisattributed,
+      null reportMissingErrata,
+      null reportUnquotedErrata,
+      null reportReferenceProblems,
       null reportUncovered
     ]
+
+-- | What there is to report about one Haskell file
+data FileResult = FileResult
+  { fileResultQuoteErrors :: ![(SomeBase File, QuoteError)],
+    fileResultLinkProblems :: ![(SomeBase File, Link, LinkProblem)],
+    fileResultIncorrect :: ![(SomeBase File, Quote, Maybe Mismatch)],
+    fileResultMisattributed :: ![(SomeBase File, Quote, Attribution)],
+    fileResultMissingErrata :: ![(SomeBase File, MissingErratum)],
+    fileResultReferenceProblems :: ![(SomeBase File, Reference, ReferenceProblem)],
+    fileResultMatches :: ![Match],
+    fileResultQuoteCount :: !Int
+  }
 
 produceReport :: Settings -> IO Report
 produceReport Settings {..} = do
   (rfcs, errataResults) <- loadSpecs settingSpecDir
   let (erratumParseErrors, errata) = partitionEithers errataResults
-  let errataById = M.fromList (map (\e -> (erratumId e, e)) errata)
   unquotedContents <- readTextFile settingsUnquotedSections
   let (unquotedParseErrors, unquoted) = case parseUnquotedSections unquotedContents of
         Left err -> ([renderUnquotedSectionsError err], [])
         Right us -> ([], us)
-  -- No quote can depend on an erratum for a section that needs no quote, so
-  -- such errata are not applied, and need not be understood.
   let isForUnquotedSection e =
         any
           (\u -> unquotedSectionRfc u == erratumRfc e && sectionWithin (unquotedSectionId u) (erratumSection e))
           unquoted
-  let appliedErrata = filter (not . isForUnquotedSection) errata
-  let errataByRfc = M.fromListWith (++) (map (\e -> (erratumRfc e, [e])) appliedErrata)
-  let (rfcHaystackErrorss, rfcHaystackList) =
-        Prelude.unzip (map (\rfc -> rfcHaystack rfcs rfc (M.findWithDefault [] (rfcName rfc) errataByRfc)) (M.elems rfcs))
-  let (erratumHaystackErrors, erratumHaystackList) = partitionEithers (map (erratumHaystack rfcs) appliedErrata)
-  let haystackList = rfcHaystackList ++ erratumHaystackList
+  -- An erratum for a section that needs no quote is never missing, so it need
+  -- not be understood.
+  let relevantErrata = filter (\e -> not (isForUnquotedSection e || erratumSection e == SectionId "ToC")) errata
+  let (erratumTextErrors, erratumTexts) = partitionEithers (map (erratumText rfcs) relevantErrata)
+  let errataById = M.fromList (map (\e -> (erratumId (erratumTextErratum e), e)) erratumTexts)
+  let haystackList = map rfcHaystack (M.elems rfcs) ++ map erratumTextHaystack erratumTexts
   let unknownUnquoted =
         flip mapMaybe unquoted $ \u ->
           let known = maybe False (elem (unquotedSectionId u) . rfcSections) (M.lookup (unquotedSectionRfc u) rfcs)
@@ -132,18 +157,19 @@ produceReport Settings {..} = do
   fileResults <- forM sourceFiles $ \file -> do
     contents <- readTextFile file
     let shownPath = maybe (Abs file) Rel (stripProperPrefix cwd file)
-    let (quoteErrors, quotes) = fileQuotes contents
+    let comments = fileComments contents
+    let checkedComments = map (map (\q -> (q, quoteMatches rfcs haystackList q)) . commentQuotes) comments
+    let checked = concat checkedComments
     let linkProblemsHere =
           [ (shownPath, link, problem)
           | link <- textLinks contents,
             problem <- linkProblems (fmap rfcSections . (`M.lookup` rfcs)) (`M.member` errataById) link
           ]
-    let checked = map (\q -> (q, quoteMatches rfcs errataById haystackList q)) quotes
     let misattributed =
           [ (shownPath, q, attribution)
           | (q, matches) <- checked,
             Just ms <- [NE.nonEmpty matches],
-            let attribution = quoteAttribution rfcs errataById q ms,
+            let attribution = quoteAttribution rfcs q ms,
             case attribution of
               AttributionAttributed -> False
               AttributionUnattributed _ -> True
@@ -154,38 +180,57 @@ produceReport Settings {..} = do
           | (q, matches) <- checked,
             null matches
           ]
-    let coverage = M.unionsWith (<>) [matchCoverage h m | (_, matches) <- checked, (h, m) <- matches]
+    let missing = concatMap (missingErrata errataById) checkedComments
+    let referenceProblems =
+          [ (shownPath, reference, problem)
+          | comment <- comments,
+            reference <- commentReferences comment,
+            Just problem <- [referenceProblem (`M.member` rfcs) (mapMaybe quoteHint (commentQuotes comment)) reference]
+          ]
     pure
-      ( map (\e -> (shownPath, e)) quoteErrors,
-        linkProblemsHere,
-        incorrect,
-        misattributed,
-        coverage,
-        length quotes
-      )
-  let coverage = M.unionsWith (<>) [c | (_, _, _, _, c, _) <- fileResults]
-  let uncovered = concatMap (\rfc -> uncoveredText unquoted (M.findWithDefault mempty (rfcName rfc) coverage) rfc) (M.elems rfcs)
+      FileResult
+        { fileResultQuoteErrors = map ((,) shownPath) (concatMap commentQuoteErrors comments),
+          fileResultLinkProblems = linkProblemsHere,
+          fileResultIncorrect = incorrect,
+          fileResultMisattributed = misattributed,
+          fileResultMissingErrata = map ((,) shownPath) missing,
+          fileResultReferenceProblems = referenceProblems,
+          fileResultMatches = concatMap snd checked,
+          fileResultQuoteCount = length checked
+        }
+
+  let matches = concatMap fileResultMatches fileResults
+  let coverage = M.unionsWith (<>) (map matchCoverage matches)
+  let implementedRfcs = filter ((== RfcScopeImplemented) . rfcScope) (M.elems rfcs)
+  let uncovered = concatMap (\rfc -> uncoveredText unquoted (M.findWithDefault mempty (rfcName rfc) coverage) rfc) implementedRfcs
   pure
     Report
       { reportRfcs = rfcs,
-        reportSpecErrors = erratumParseErrors ++ concat rfcHaystackErrorss ++ erratumHaystackErrors,
+        reportSpecErrors = erratumParseErrors ++ erratumTextErrors,
         reportUnquotedSectionErrors = unquotedParseErrors ++ unknownUnquoted,
-        reportQuoteErrors = concat [e | (e, _, _, _, _, _) <- fileResults],
-        reportLinkProblems = concat [u | (_, u, _, _, _, _) <- fileResults],
-        reportIncorrect = concat [i | (_, _, i, _, _, _) <- fileResults],
-        reportMisattributed = concat [m | (_, _, _, m, _, _) <- fileResults],
+        reportQuoteErrors = concatMap fileResultQuoteErrors fileResults,
+        reportLinkProblems = concatMap fileResultLinkProblems fileResults,
+        reportIncorrect = concatMap fileResultIncorrect fileResults,
+        reportMisattributed = concatMap fileResultMisattributed fileResults,
+        reportMissingErrata = concatMap fileResultMissingErrata fileResults,
+        reportUnquotedErrata = unquotedErrata errataById matches,
+        reportReferenceProblems = concatMap fileResultReferenceProblems fileResults,
         reportUncovered = uncovered,
-        reportQuoteCount = sum [n | (_, _, _, _, _, n) <- fileResults]
+        reportQuoteCount = sum (map fileResultQuoteCount fileResults)
       }
 
 loadSpecs :: Path Abs Dir -> IO (Map RfcName Rfc, [Either SpecError Erratum])
 loadSpecs specDir = do
-  (_, specFiles) <- listDir specDir
-  rfcs <- fmap M.fromList $
-    forM (filter ((== Just ".txt") . fileExtension) specFiles) $ \file -> do
-      rfc <- RfcName . T.pack . fromRelFile . fst <$> splitExtension (filename file)
-      contents <- readTextFile file
-      pure (rfc, parseRfc rfc contents)
+  let loadRfcs scope dir = do
+        files <- maybe [] snd <$> forgivingAbsence (listDir dir)
+        forM (filter ((== Just ".txt") . fileExtension) files) $ \file -> do
+          rfc <- RfcName . T.pack . fromRelFile . fst <$> splitExtension (filename file)
+          contents <- readTextFile file
+          pure (rfc, parseRfc scope rfc contents)
+  implemented <- loadRfcs RfcScopeImplemented specDir
+  referencedDir <- (specDir </>) <$> parseRelDir "referenced"
+  referenced <- loadRfcs RfcScopeReferenced referencedDir
+  let rfcs = M.fromList (referenced ++ implemented)
   errataDir <- (specDir </>) <$> parseRelDir "errata"
   errataFiles <- maybe [] snd <$> forgivingAbsence (listDirRecur errataDir)
   errata <- forM (filter ((== Just ".html") . fileExtension) errataFiles) $ \file -> do
@@ -228,6 +273,9 @@ renderReport report@Report {..} =
       concatMap (uncurry3 renderLinkProblem) reportLinkProblems,
       concatMap (renderIncorrect report) reportIncorrect,
       concatMap (uncurry3 renderMisattributed) reportMisattributed,
+      concatMap (uncurry renderMissingErratum) reportMissingErrata,
+      concatMap (\eid -> line [fore red "No quote shows all of ", chunk (renderErratumId eid)]) reportUnquotedErrata,
+      concatMap (uncurry3 renderReferenceProblem) reportReferenceProblems,
       concatMap (renderUncovered report) reportUncovered,
       line [],
       renderSummary report
@@ -238,7 +286,7 @@ renderSummary Report {..} =
   let countChunk :: Int -> Chunk
       countChunk n = (if n == 0 then fore green else fore red) (chunk (tshow n))
       uncoveredBySection = map (\u -> (u, NE.length (uncoveredLines u))) reportUncovered
-      totalWords = sum (map (V.length . V.filter ((== WordKindBody) . rfcWordKind) . rfcWords) (M.elems reportRfcs))
+      totalWords = sum (map (V.length . V.filter ((== WordKindBody) . rfcWordKind) . rfcWords) (filter ((== RfcScopeImplemented) . rfcScope) (M.elems reportRfcs)))
    in concat
         [ line [fore blue "Quotes:            ", chunk (tshow reportQuoteCount)],
           line [fore blue "Incorrect quotes:  ", countChunk (length reportIncorrect)],
@@ -246,6 +294,8 @@ renderSummary Report {..} =
           line [fore blue "Link problems:     ", countChunk (length reportLinkProblems)],
           line [fore blue "Unattributed:      ", countChunk (length [() | (_, _, AttributionUnattributed _) <- reportMisattributed])],
           line [fore blue "Misattributed:     ", countChunk (length [() | (_, _, AttributionMisattributed _ _) <- reportMisattributed])],
+          line [fore blue "Missing errata:    ", countChunk (length reportMissingErrata + length reportUnquotedErrata)],
+          line [fore blue "Reference problems:", " ", countChunk (length reportReferenceProblems)],
           line [fore blue "Spec errors:       ", countChunk (length reportSpecErrors + length reportUnquotedSectionErrors)],
           line [fore blue "Unquoted sections: ", countChunk (length reportUncovered)],
           line [fore blue "Unquoted lines:    ", countChunk (sum (map snd uncoveredBySection))],
@@ -274,6 +324,29 @@ renderMisattributed file quote = \case
     line $
       [location file (quoteLine quote), fore red "quote is attributed to ", fore yellow (chunk (renderHint hint)), fore red " but comes from "]
         ++ renderPlaces places
+
+renderMissingErratum :: SomeBase File -> MissingErratum -> [Chunk]
+renderMissingErratum file MissingErratum {..} =
+  line
+    [ location file (quoteLine missingErratumQuote),
+      fore red "quote is of text that ",
+      fore yellow (chunk (renderErratumId missingErratumId)),
+      fore red " changes, and no quote right below it shows how"
+    ]
+
+renderReferenceProblem :: SomeBase File -> Reference -> ReferenceProblem -> [Chunk]
+renderReferenceProblem file reference problem =
+  let target = fore yellow (chunk (renderReferenceTarget (referenceTarget reference)))
+   in line $
+        location file (referenceLine reference) : case problem of
+          ReferenceProblemNotQuoted -> [fore red "comment refers to ", target, fore red " but does not quote it"]
+          ReferenceProblemUnknownRfc -> [fore red "comment refers to ", target, fore red ", which is not among the spec texts"]
+
+renderReferenceTarget :: ReferenceTarget -> Text
+renderReferenceTarget = \case
+  ReferenceTargetRfc rfc -> unRfcName rfc
+  ReferenceTargetSection mRfc section -> T.unwords (maybe [] (\rfc -> [unRfcName rfc]) mRfc ++ ["section", unSectionId section])
+  ReferenceTargetErratum eid -> renderErratumId eid
 
 renderPlaces :: NonEmpty (SourceId, Maybe SectionId) -> [Chunk]
 renderPlaces places =
@@ -366,9 +439,12 @@ renderUncovered Report {..} Uncovered {..} =
 -- | Where the compared text of a mismatch is, in terms of RFC sections and lines.
 sourceLocation :: Report -> Mismatch -> [Chunk]
 sourceLocation Report {..} Mismatch {..} =
-  let describeRfcPosition = case mismatchOrigin >>= \(WordRef rfc i) -> (,) rfc <$> (M.lookup rfc reportRfcs >>= \r -> rfcWords r V.!? i) of
+  case mismatchSource of
+    SourceIdErratum rfc eid -> [chunk (unRfcName rfc), " ", chunk (renderErratumId eid)]
+    SourceIdRfc rfc ->
+      chunk (unRfcName rfc) : case M.lookup rfc reportRfcs >>= \r -> rfcWords r V.!? mismatchPosition of
         Nothing -> []
-        Just (rfc, w) ->
+        Just w ->
           [ " section ",
             fore yellow (chunk (unSectionId (rfcWordSection w))),
             " (",
@@ -377,12 +453,6 @@ sourceLocation Report {..} Mismatch {..} =
             chunk (tshow (rfcWordLine w)),
             ")"
           ]
-      readingDescription = case mismatchReading of
-        ReadingKindOriginal -> []
-        ReadingKindWithAllErrata -> [" with all verified errata applied,"]
-   in case mismatchSource of
-        SourceIdRfc rfc -> chunk (unRfcName rfc) : readingDescription ++ describeRfcPosition
-        SourceIdErratum rfc eid -> [chunk (unRfcName rfc), " ", chunk (renderErratumId eid)]
 
 renderSpecError :: SpecError -> String
 renderSpecError = \case

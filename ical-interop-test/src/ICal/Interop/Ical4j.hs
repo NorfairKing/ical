@@ -74,6 +74,13 @@ ical4jExclusions =
     -- property, and rejects the calendar when it is not one.
     -- ical does not implement RFC 9253, so it holds GAP as a parameter that
     -- it does not know.
+    --
+    -- [RFC 9253 section 6.2](https://datatracker.ietf.org/doc/html/rfc9253#section-6.2)
+    --
+    -- @
+    -- Purpose:  This property specifies the length of the gap, positive or
+    --    negative, between two components with a temporal relationship.
+    -- @
     exclusion
       "GAP parameters"
       (rejects (inEvent ["X-A;GAP=a:x"]) :| [])
@@ -88,6 +95,20 @@ ical4jExclusions =
     -- ical4j rejects the iana-token values of DISPLAY and FEATURE that it does
     -- not know, and the x-names that start with a lower-case "x-", which
     -- RFC 7986 allows.
+    --
+    -- [RFC 7986 section 6.1](https://datatracker.ietf.org/doc/html/rfc7986#section-6.1)
+    --
+    -- @
+    -- x-name /      ; Experimental type
+    -- iana-token)   ; Other IANA-registered type
+    -- @
+    --
+    -- [RFC 7986 section 6.3](https://datatracker.ietf.org/doc/html/rfc7986#section-6.3)
+    --
+    -- @
+    -- x-name /      ; Experimental type
+    -- iana-token)   ; Other IANA-registered type
+    -- @
     exclusion
       "unknown values of DISPLAY and FEATURE"
       ( rejects (inEvent ["IMAGE;VALUE=URI;DISPLAY=FOO:https://example.com/a.png"])
@@ -99,6 +120,23 @@ ical4jExclusions =
       ),
     -- ical4j parses URIs with java.net.URI, which follows RFC 2396 instead
     -- of RFC 3986, and rejects some URIs that RFC 3986 allows.
+    --
+    -- [RFC 2396 section 3](https://datatracker.ietf.org/doc/html/rfc2396#section-3)
+    --
+    -- @
+    -- absoluteURI   = scheme ":" ( hier_part | opaque_part )
+    -- @
+    --
+    -- [RFC 3986 section 3](https://datatracker.ietf.org/doc/html/rfc3986#section-3)
+    --
+    -- @
+    -- URI         = scheme ":" hier-part [ "?" query ] [ "#" fragment ]
+    --
+    -- hier-part   = "//" authority path-abempty
+    --             / path-absolute
+    --             / path-rootless
+    --             / path-empty
+    -- @
     exclusion
       "URIs that RFC 2396 does not allow"
       ( rejects (inEvent ["URL:http://[v1.a]/"])
@@ -195,6 +233,12 @@ ical4jExclusions =
       (mapReferencedTimeZones withoutTransitions),
     -- ical4j holds UTC offsets as java.time.ZoneOffset, which is bounded by
     -- 18 hours, but RFC 5545 allows up to 23:59:59.
+    --
+    -- [RFC 5545 section 3.3.14](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.14)
+    --
+    -- @
+    -- time-numzone = ("+" / "-") time-hour time-minute [time-second]
+    -- @
     exclusion
       "UTC offsets beyond 18 hours"
       (rejects (inObservance ["TZOFFSETTO:+1900"]) :| [])
@@ -362,7 +406,7 @@ javaAcceptedURI u =
             }
         else u
 
--- | Changes the values of a parameter that RFC 5545 or RFC 7986 defines, on
+-- | Changes the values of a parameter that ical has a type for, on
 -- a property that ical has no field for, as values of its type.
 overOtherPropertyParameter ::
   forall param.

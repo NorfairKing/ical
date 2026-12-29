@@ -19,6 +19,7 @@ import qualified Data.Text as T
 import Data.Vector (Vector)
 import qualified Data.Vector as V
 import ICal.SpecCheck.Link
+import ICal.SpecCheck.Reference
 import ICal.SpecCheck.Spec
 
 data Quote = Quote
@@ -39,15 +40,36 @@ data QuoteError
     QuoteErrorUnclosedQuote !Int
   deriving (Show)
 
--- | The quotes in the comments of a Haskell file.
-fileQuotes :: Text -> ([QuoteError], [Quote])
-fileQuotes contents =
-  let numberedLines = zip [1 ..] (T.lines contents)
-      commentRuns = map withHints (groupRuns numberedLines)
-      withHints run =
+-- | A run of consecutive comment lines.
+data Comment = Comment
+  { commentQuoteErrors :: ![QuoteError],
+    commentQuotes :: ![Quote],
+    -- | The references outside of the quotes
+    commentReferences :: ![Reference]
+  }
+  deriving (Show)
+
+-- | The comments of a Haskell file.
+fileComments :: Text -> [Comment]
+fileComments contents =
+  let withHints run =
         snd (mapAccumL (\h (n, c) -> (lastMaybe (mapMaybe linkHint (lineLinks n c)) <|> h, (h, n, c))) Nothing run)
-      results = map runQuotes commentRuns
-   in (concatMap fst results, concatMap snd results)
+      toComment run =
+        let (quoteErrors, quotes) = runQuotes (withHints run)
+         in Comment
+              { commentQuoteErrors = quoteErrors,
+                commentQuotes = quotes,
+                commentReferences = concatMap proseReferences (runProse run)
+              }
+   in map toComment (groupRuns (zip [1 ..] (T.lines contents)))
+
+-- | The lines between the quotes of a comment
+runProse :: [(Int, Text)] -> [[(Int, Text)]]
+runProse ls =
+  let (prose, quoteAndRest) = break (isDelimiter . snd) ls
+   in prose : case quoteAndRest of
+        [] -> []
+        (_ : afterOpen) -> runProse (drop 1 (dropWhile (not . isDelimiter . snd) afterOpen))
 
 -- | Consecutive comment lines, with their contents
 groupRuns :: [(Int, Text)] -> [[(Int, Text)]]

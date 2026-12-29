@@ -56,6 +56,14 @@ icalendarExclusions =
     -- that vCard gives it, and rejects one that does not fit, but RFC 5545
     -- section 3.2.20 says to keep the value data of a value type that it
     -- does not define as it is.
+    --
+    -- [RFC 5545 section 3.2.20](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.20)
+    --
+    -- @
+    -- Applications MUST preserve the value data for x-name and iana-
+    -- token values that they don't recognize without attempting to
+    -- interpret or parse the value data.
+    -- @
     exclusion
       "the value types N, ADR and GEO"
       ( rejects (inEvent ["X-A;VALUE=N:x"])
@@ -97,6 +105,15 @@ icalendarExclusions =
     -- does not know, unless its name starts with "X-".
     -- RFC 5545 expects an application to parse an IANA property that it
     -- does not know.
+    --
+    -- [RFC 5545 section 3.8.8.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.8.1)
+    --
+    -- @
+    -- Description:  This specification allows other properties registered
+    --    with IANA to be specified in any calendar components.  Compliant
+    --    applications are expected to be able to parse these other IANA-
+    --    registered properties but can ignore them.
+    -- @
     exclusion
       "unknown properties in time zones"
       ( rejects (inObservance ["FOO:a"])

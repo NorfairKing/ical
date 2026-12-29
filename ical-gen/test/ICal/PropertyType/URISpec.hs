@@ -24,6 +24,19 @@ spec = do
 
     -- uri = <As defined in Section 3 of [RFC3986]>
     -- which requires a scheme, so a relative reference is not a URI.
+    --
+    -- [RFC 3986 section 3](https://datatracker.ietf.org/doc/html/rfc3986#section-3)
+    --
+    -- @
+    -- URI         = scheme ":" hier-part [ "?" query ] [ "#" fragment ]
+    -- @
+    --
+    -- [RFC 3986 section 3](https://datatracker.ietf.org/doc/html/rfc3986#section-3)
+    --
+    -- @
+    -- The scheme and path components are required, though the path may be
+    -- empty (no characters).
+    -- @
     it "is not valid for a relative reference" $ do
       ref <- maybe (expectationFailure "could not parse relative reference") pure $ Network.parseRelativeReference "relative/path"
       shouldBeInvalid (URI ref)

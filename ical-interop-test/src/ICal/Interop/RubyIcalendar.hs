@@ -37,6 +37,14 @@ rubyIcalendarImplementation =
     { implementationEchoProgram = [relfile|ruby-icalendar-echo|],
       implementationExclusions = rubyIcalendarExclusions,
       -- The gem drops the VALUE parameter that RFC 7986 requires on these.
+      --
+      -- [RFC 7986 section 3](https://datatracker.ietf.org/doc/html/rfc7986#section-3)
+      --
+      -- @
+      -- To avoid this problem, this specification recommends that all
+      -- properties not defined in [RFC5545] always include a "VALUE"
+      -- parameter if the type is other than "TEXT".
+      -- @
       implementationRepairOutput = withDroppedValueParameters [("REFRESH-INTERVAL", "DURATION"), ("SOURCE", "URI"), ("CONFERENCE", "URI")]
     }
 
@@ -93,6 +101,12 @@ rubyIcalendarExclusions =
       (mapObservanceRules (\rule -> rule {recurrenceRuleFrequency = FrequencyYearly})),
     -- Even for a yearly rule, the thousands of years up to the last date-times
     -- that RFC 5545 allows take about a second each time.
+    --
+    -- [RFC 5545 section 3.3.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.4)
+    --
+    -- @
+    -- date-fullyear      = 4DIGIT
+    -- @
     exclusion
       "zoned date-times far in the future"
       ( timesOut (withTimeZone yearlyObservances ["DTSTART;TZID=Test:99990101T120000"])

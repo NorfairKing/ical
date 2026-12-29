@@ -113,7 +113,7 @@ spec = do
       "ATTACH;VALUE=URI;FMTTYPE=text/plain:https://example.com/a.txt"
       (AttachmentURI (Just (FormatType (RegName "text") (RegName "plain"))) "https://example.com/a.txt")
     propertyRefusesSpec @Attachment "ATTACH;VALUE=TEXT:foo" (PropertyParseErrorValueMismatch "ATTACH" (Just ValueDataTypeText) (Just ValueDataTypeURI) [ValueDataTypeBinary])
-    -- From Section 3.1.3 with [Erratum 5602](https://www.rfc-editor.org/errata/eid5602):
+    -- From [Erratum 5602](https://www.rfc-editor.org/errata/eid5602):
     --
     -- @
     -- Section 3.1.3 says:

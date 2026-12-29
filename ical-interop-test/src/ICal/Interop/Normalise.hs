@@ -74,6 +74,15 @@ normaliseContentLineName = ContentLineName . CI.map T.toUpper . unContentLineNam
 
 -- | A value type is a parameter value, which is case-insensitive by the same
 -- sentence of section 3.1 as the names of properties.
+--
+-- [RFC 5545 section 3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1)
+--
+-- @
+-- All names of properties, property parameters, enumerated property
+-- values and property parameter values are case-insensitive.  However,
+-- all other property values are case-sensitive, unless otherwise
+-- stated.
+-- @
 normaliseOtherPropertyValueType :: OtherPropertyValue -> OtherPropertyValue
 normaliseOtherPropertyValueType = \case
   OtherPropertyValueOther valueType raw -> OtherPropertyValueOther (ciToParamValue (CI.map T.toUpper (paramValueCI valueType))) raw
@@ -92,13 +101,28 @@ normaliseOtherPropertyValueType = \case
   OtherPropertyValueURI v -> OtherPropertyValueURI v
   OtherPropertyValueUTCOffset v -> OtherPropertyValueUTCOffset v
 
--- | The names of parameters are case-insensitive by the same sentence of
--- section 3.1 as the names of properties.
+-- | The names of parameters are case-insensitive.
+--
+-- [RFC 5545 section 3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1)
+--
+-- @
+-- All names of properties, property parameters, enumerated property
+-- values and property parameter values are case-insensitive.  However,
+-- all other property values are case-sensitive, unless otherwise
+-- stated.
+-- @
 normaliseParamName :: ParamName -> ParamName
 normaliseParamName = ParamName . CI.map T.toUpper . unParamName
 
 -- | Nothing in RFC 5545 gives the order of the components of a calendar a
 -- meaning, so implementations may reorder them.
+--
+-- [RFC 5545 section 3.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6)
+--
+-- @
+-- component  = 1*(eventc / todoc / journalc / freebusyc /
+--              timezonec / iana-comp / x-comp)
+-- @
 normaliseComponentOrder :: Calendar -> Calendar
 normaliseComponentOrder c =
   c
@@ -280,6 +304,16 @@ integerToWordClamped = fromMaybe maxBound . toIntegralSized
 
 -- | Section 3.1 of RFC 3986 makes URI schemes case-insensitive, with
 -- lowercase as the canonical form.
+--
+-- [RFC 3986 section 3.1](https://datatracker.ietf.org/doc/html/rfc3986#section-3.1)
+--
+-- @
+-- Scheme names consist of a sequence of characters beginning with a
+-- letter and followed by any combination of letters, digits, plus
+-- ("+"), period ("."), or hyphen ("-").  Although schemes are case-
+-- insensitive, the canonical form is lowercase and documents that
+-- specify schemes must do so with lowercase letters.
+-- @
 normaliseURIScheme :: Network.URI -> Network.URI
 normaliseURIScheme u = u {Network.uriScheme = map Char.toLower (Network.uriScheme u)}
 
@@ -291,6 +325,20 @@ normaliseURIScheme u = u {Network.uriScheme = map Char.toLower (Network.uriSchem
 -- meaning.
 -- Text that does not nest properly stays as it is, as far as it goes, so
 -- that a comparison still shows the problem.
+--
+-- [RFC 5545 section 3.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.5)
+--
+-- @
+-- This memo imposes no ordering of properties within an iCalendar
+-- object.
+-- @
+--
+-- [RFC 5545 section 3.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6)
+--
+-- @
+-- component  = 1*(eventc / todoc / journalc / freebusyc /
+--              timezonec / iana-comp / x-comp)
+-- @
 normaliseContentOrder :: Text -> Text
 normaliseContentOrder text =
   let unfolded = T.replace (T.pack "\r\n\t") T.empty (T.replace (T.pack "\r\n ") T.empty text)

@@ -41,6 +41,14 @@ rustIcalendarExclusions =
     -- The crate escapes the commas, semicolons and backslashes in the value of
     -- a property of a value type that it does not know, as if it were TEXT,
     -- but RFC 5545 requires an application to keep such a value as it is.
+    --
+    -- [RFC 5545 section 3.2.20](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.20)
+    --
+    -- @
+    -- Applications MUST preserve the value data for x-name and iana-
+    -- token values that they don't recognize without attempting to
+    -- interpret or parse the value data.
+    -- @
     exclusion
       "separators in unknown value types"
       (changes (inEvent ["X-A;VALUE=X-FOO:a;b"]) :| [])
@@ -55,6 +63,27 @@ rustIcalendarExclusions =
     -- as able to occur more than once, which leaves out some that RFC 5545
     -- and RFC 7986 allow more than once, and lists RELATED instead of
     -- RELATED-TO.
+    --
+    -- [RFC 5545 section 3.6.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.3)
+    --
+    -- @
+    -- ; The following are OPTIONAL,
+    -- ; and MAY occur more than once.
+    -- ;
+    -- attach / attendee / categories / comment /
+    -- contact / description / exdate / related / rdate /
+    -- rstatus / x-prop / iana-prop
+    -- @
+    --
+    -- [RFC 7986 section 4](https://datatracker.ietf.org/doc/html/rfc7986#section-4)
+    --
+    -- @
+    -- ; The following are OPTIONAL,
+    -- ; and MAY occur more than once.
+    -- ;
+    -- conference / image
+    -- ;
+    -- @
     exclusion
       "properties that occur more than once"
       ( changes (inEvent ["RRULE:FREQ=DAILY", "RRULE:FREQ=WEEKLY"])
@@ -86,6 +115,66 @@ rustIcalendarExclusions =
 -- observance, but RFC 5545 gives them neither.
 -- This also removes a property of theirs by those names that the crate was
 -- given, which the comparison counts as dropped.
+--
+-- [RFC 5545 section 3.6.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.6)
+--
+-- @
+-- audioprop  = *(
+--            ;
+--            ; 'action' and 'trigger' are both REQUIRED,
+--
+--            ; but MUST NOT occur more than once.
+--            ;
+--            action / trigger /
+--            ;
+--            ; 'duration' and 'repeat' are both OPTIONAL,
+--            ; and MUST NOT occur more than once each;
+--            ; but if one occurs, so MUST the other.
+--            ;
+--            duration / repeat /
+--            ;
+--            ; The following is OPTIONAL,
+--            ; but MUST NOT occur more than once.
+--            ;
+--            attach /
+--            ;
+--            ; The following is OPTIONAL,
+--            ; and MAY occur more than once.
+--            ;
+--            x-prop / iana-prop
+-- @
+--
+-- [RFC 5545 section 3.6.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.5)
+--
+-- @
+-- tzprop     = *(
+--              ;
+--              ; The following are REQUIRED,
+--              ; but MUST NOT occur more than once.
+--              ;
+--              dtstart / tzoffsetto / tzoffsetfrom /
+--              ;
+--              ; The following is OPTIONAL,
+--              ; but SHOULD NOT occur more than once.
+--              ;
+--              rrule /
+--              ;
+--              ; The following are OPTIONAL,
+--              ; and MAY occur more than once.
+--              ;
+--              comment / rdate / tzname / x-prop / iana-prop
+--              ;
+--              )
+-- @
+--
+-- [Erratum 8398](https://www.rfc-editor.org/errata/eid8398)
+--
+-- @
+-- ; The following are OPTIONAL,
+-- ; and MAY occur more than once.
+-- ;
+-- comment / exdate / rdate / tzname / x-prop / iana-prop
+-- @
 withoutAddedIdentifiers :: SB.ByteString -> SB.ByteString
 withoutAddedIdentifiers output =
   let physicalLines = splitOn "\r\n" output

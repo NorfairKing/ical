@@ -172,6 +172,24 @@ libicalExclusions =
     -- libical rejects a property that it does not know unless its name starts
     -- with an upper case "X-", but names are case-insensitive and RFC 5545
     -- expects an application to parse an IANA property that it does not know.
+    --
+    -- [RFC 5545 section 3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1)
+    --
+    -- @
+    -- All names of properties, property parameters, enumerated property
+    -- values and property parameter values are case-insensitive.  However,
+    -- all other property values are case-sensitive, unless otherwise
+    -- stated.
+    -- @
+    --
+    -- [RFC 5545 section 3.8.8.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.8.1)
+    --
+    -- @
+    -- Description:  This specification allows other properties registered
+    --    with IANA to be specified in any calendar components.  Compliant
+    --    applications are expected to be able to parse these other IANA-
+    --    registered properties but can ignore them.
+    -- @
     exclusion
       "names of unknown properties without X-"
       ( rejects (inEvent ["DRESSCODE:casual"])

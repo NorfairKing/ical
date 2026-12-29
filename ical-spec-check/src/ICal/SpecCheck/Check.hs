@@ -14,7 +14,7 @@ import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.List.NonEmpty as NE
 import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as M
-import Data.Maybe (catMaybes, listToMaybe, mapMaybe)
+import Data.Maybe (catMaybes, mapMaybe)
 import Data.Ord (Down (..))
 import qualified Data.Set as S
 import Data.Text (Text)
@@ -45,77 +45,118 @@ unescapeHaddock =
 quoteIndexKeys :: Text -> [Text]
 quoteIndexKeys w = S.toList (S.fromList [w, unescapeHaddock w])
 
--- | Where a quote occurs in a haystack: one path per segment.
+-- | Where a quote occurs in a haystack: the positions of the words of each
+-- segment.
 data Match = Match
   { matchSource :: !SourceId,
-    matchPaths :: !(NonEmpty [Int])
+    matchSegments :: !(NonEmpty IntSet)
   }
   deriving (Show)
+
+matchWords :: Match -> IntSet
+matchWords = IS.unions . NE.toList . matchSegments
 
 haystackMatches :: Haystack -> Quote -> [Match]
 haystackMatches haystack quote =
   let (firstSegment :| otherSegments) = quoteSegments quote
-      paths s = pathsBy wordMatches quoteIndexKeys s haystack
-      laterPaths = map paths otherSegments
-      endPosition path = maybe 0 (nodePosition haystack) (lastMaybe path)
-      -- Each later segment is taken at its first occurrence after the
-      -- previous one.
-      rest :: Int -> [[[Int]]] -> Maybe [[Int]]
-      rest from = \case
-        [] -> Just []
-        (ps : others) ->
-          case filter (maybe False ((> from) . nodePosition haystack) . listToMaybe) ps of
-            [] -> Nothing
-            (p : _) -> (p :) <$> rest (endPosition p) others
+      occurrences s = occurrencesBy wordMatches quoteIndexKeys s haystack
+      laterSegments = map (\s -> (V.length s, occurrences s)) otherSegments
+      segmentAt start s = IS.fromDistinctAscList [start .. start + V.length s - 1]
    in mapMaybe
-        ( \p ->
-            ( \ps ->
+        ( \start ->
+            ( \laterStarts ->
                 Match
                   { matchSource = haystackSource haystack,
-                    matchPaths = p :| ps
+                    matchSegments = segmentAt start firstSegment :| zipWith segmentAt laterStarts otherSegments
                   }
             )
-              <$> rest (endPosition p) laterPaths
+              <$> laterOccurrences (start + V.length firstSegment) laterSegments
         )
-        (paths firstSegment)
+        (occurrences firstSegment)
 
 -- | The places in the spec that a quote is taken to quote.
 --
 -- Short quotes often occur more than once, so this prefers occurrences that
 -- agree with the link above the quote, and otherwise takes the first
 -- occurrence in each haystack.
-quoteMatches :: Map RfcName Rfc -> Map ErratumId Erratum -> [Haystack] -> Quote -> [(Haystack, Match)]
-quoteMatches rfcs errata haystacks quote =
-  let allMatches = concatMap (\h -> map (\m -> (h, m)) (haystackMatches h quote)) haystacks
-      fitsHint (h, m) = maybe False (\hint -> hintFits rfcs errata hint h m) (quoteHint quote)
-      preferred = filter fitsHint allMatches
+quoteMatches :: Map RfcName Rfc -> [Haystack] -> Quote -> [Match]
+quoteMatches rfcs haystacks quote =
+  let allMatches = concatMap (`haystackMatches` quote) haystacks
+      preferred = filter (\m -> maybe False (\hint -> hintFits rfcs hint m) (quoteHint quote)) allMatches
       chosen = if null preferred then allMatches else preferred
-   in M.elems (M.fromListWith (\_ earlier -> earlier) (map (\(h, m) -> (matchSource m, (h, m))) chosen))
-
-sourceRfc :: SourceId -> RfcName
-sourceRfc = \case
-  SourceIdRfc r -> r
-  SourceIdErratum r _ -> r
+   in M.elems (M.fromListWith (\_ earlier -> earlier) (map (\m -> (matchSource m, m)) chosen))
 
 -- | The RFC words that a match covers.
 --
--- Words that an erratum put in have no origin, so each path covers every
--- RFC word between the first and the last word it can trace back.
-matchCoverage :: Haystack -> Match -> Map RfcName IntSet
-matchCoverage haystack match =
-  M.unionsWith IS.union $
-    flip map (NE.toList (matchPaths match)) $ \path ->
-      let origins = mapMaybe hayWordOrigin (mapMaybe (haystackWords haystack V.!?) path)
-          byRfc = M.fromListWith (++) (map (\(WordRef r i) -> (r, [i])) origins)
-       in M.mapMaybe (fmap (\is -> IS.fromList [minimum is .. maximum is]) . NE.nonEmpty) byRfc
+-- Quoting an erratum does not cover the text that it changes, because the
+-- original has to be quoted next to it.
+matchCoverage :: Match -> Map RfcName IntSet
+matchCoverage match = case matchSource match of
+  SourceIdRfc rfc -> M.singleton rfc (matchWords match)
+  SourceIdErratum _ _ -> M.empty
+
+-- | A quote of text that an erratum changes, without the erratum right below it
+data MissingErratum = MissingErratum
+  { missingErratumQuote :: !Quote,
+    missingErratumId :: !ErratumId
+  }
+  deriving (Show)
+
+-- | The errata that are missing next to the quotes of one comment.
+--
+-- The quotes right below a quote of an RFC have to show every change that an
+-- erratum makes to the words in it.
+missingErrata :: Map ErratumId ErratumText -> [(Quote, [Match])] -> [MissingErratum]
+missingErrata errata = \case
+  [] -> []
+  ((quote, matches) : rest) ->
+    let isErratumQuote (q, _) = case quoteHint q of
+          Just (HintErratum _) -> True
+          Just (HintSection _ _) -> False
+          Nothing -> False
+        shown = concatMap snd (takeWhile isErratumQuote rest)
+        missing =
+          [ MissingErratum
+              { missingErratumQuote = quote,
+                missingErratumId = eid
+              }
+          | not (isErratumQuote (quote, matches)),
+            (eid, erratum) <- M.toList errata,
+            any (\change -> any (matchReads (erratumRfc (erratumTextErratum erratum)) change) matches && not (any (matchShows eid change) shown)) (erratumTextChanges erratum)
+          ]
+     in missing ++ missingErrata errata rest
+
+-- | Whether a match in an RFC reads words that an erratum changes.
+matchReads :: RfcName -> ErratumChange -> Match -> Bool
+matchReads rfc change match = case matchSource match of
+  SourceIdRfc r -> r == rfc && maybe False (intersects (matchWords match)) (erratumChangeOld change)
+  SourceIdErratum _ _ -> False
+
+-- | Whether a match reads the words that an erratum puts in place.
+matchShows :: ErratumId -> ErratumChange -> Match -> Bool
+matchShows eid change match = case matchSource match of
+  SourceIdErratum _ e -> e == eid && intersects (matchWords match) (erratumChangeNew change)
+  SourceIdRfc _ -> False
+
+intersects :: IntSet -> IntSet -> Bool
+intersects a b = not (IS.disjoint a b)
+
+-- | The errata with a change that no quote shows.
+--
+-- This finds the errata that do not say where in the RFC they add text.
+unquotedErrata :: Map ErratumId ErratumText -> [Match] -> [ErratumId]
+unquotedErrata errata matches =
+  [ eid
+  | (eid, erratum) <- M.toList errata,
+    any (\change -> not (any (matchShows eid change) matches)) (erratumTextChanges erratum)
+  ]
 
 -- | A quote that does not occur in the spec, compared to the text it most
 -- likely means to quote.
 data Mismatch = Mismatch
   { mismatchSource :: !SourceId,
-    mismatchReading :: !ReadingKind,
-    -- | The first RFC word of the compared text, if it has any
-    mismatchOrigin :: !(Maybe WordRef),
+    -- | The position of the first word of the compared text
+    mismatchPosition :: !Int,
     -- | First: only in the quote, Second: only in the spec
     mismatchDiff :: !(Vector (PolyDiff (Vector Text) (Vector Text)))
   }
@@ -132,35 +173,34 @@ closestMismatch haystacks quote =
   let qws = quoteWords quote
       unescaped = V.map unescapeHaddock qws
       quoteTrigrams = V.toList (V.izipWith3 (\i a b c -> (i, (a, b, c))) unescaped (V.drop 1 unescaped) (V.drop 2 unescaped))
-      readings = [(haystackSource h, r) | h <- haystacks, r <- haystackReadings h]
-      votesBy :: (Ord k) => [(Int, k)] -> (Reading -> Map k IntSet) -> Map (Int, Int) Int
+      votesBy :: (Ord k) => [(Int, k)] -> (Haystack -> Map k IntSet) -> Map (Int, Int) Int
       votesBy keys index =
         M.fromListWith
           (+)
           [ ((ri, rp - qi), 1 :: Int)
-          | (ri, (_, r)) <- zip [0 ..] readings,
+          | (ri, r) <- zip [0 ..] haystacks,
             (qi, key) <- keys,
             rp <- IS.toList (M.findWithDefault IS.empty key (index r))
           ]
-      trigramVotes = votesBy quoteTrigrams readingTrigrams
+      trigramVotes = votesBy quoteTrigrams haystackTrigrams
       votes =
         if M.null trigramVotes
-          then votesBy (V.toList (V.indexed unescaped)) readingUnigrams
+          then votesBy (V.toList (V.indexed unescaped)) haystackIndex
           else trigramVotes
-      -- The original reading comes first, so it wins ties.
+      -- An earlier haystack wins ties.
       best = case sortOn (\(key, count) -> (Down count, key)) (M.toList votes) of
         [] -> Nothing
         ((key, _) : _) -> Just key
       slack = 10
    in do
         (ri, offset) <- best
-        (source, reading) <- case drop ri readings of
+        haystack <- case drop ri haystacks of
           (r : _) -> Just r
           [] -> Nothing
-        let rws = readingWords reading
+        let rws = haystackWords haystack
         let start = max 0 (offset - slack)
         let end = min (V.length rws) (offset + V.length qws + slack)
-        let window = V.map hayWordText (V.slice start (max 0 (end - start)) rws)
+        let window = V.slice start (max 0 (end - start)) rws
         let diff = getGroupedVectorDiffBy wordMatches qws window
         let isSpecOnly = \case
               Second _ -> True
@@ -171,9 +211,8 @@ closestMismatch haystacks quote =
         let leadingLength = V.sum (V.map (\case Second ws -> V.length ws; First _ -> 0; Both _ _ -> 0) leading)
         pure
           Mismatch
-            { mismatchSource = source,
-              mismatchReading = readingKind reading,
-              mismatchOrigin = V.find (const True) (V.mapMaybe hayWordOrigin (V.drop (start + leadingLength) rws)),
+            { mismatchSource = haystackSource haystack,
+              mismatchPosition = start + leadingLength,
               mismatchDiff = trimmed
             }
 
@@ -286,29 +325,24 @@ uncoveredText unquoted covered rfc =
 --
 -- A section hint has to name the smallest section that contains the whole
 -- match.
--- An erratum hint fits a match in the erratum itself, and a match in the RFC
--- within the section that the erratum is about.
-hintFits :: Map RfcName Rfc -> Map ErratumId Erratum -> Hint -> Haystack -> Match -> Bool
-hintFits rfcs errata hint haystack match =
-  let section = matchSection rfcs haystack match
-   in case (hint, haystackSource haystack) of
-        (HintSection rfc s, SourceIdRfc r) -> r == rfc && section == Just s
-        (HintSection rfc s, SourceIdErratum r eid) ->
-          r == rfc && fmap erratumSection (M.lookup eid errata) == Just s
-        (HintErratum eid, SourceIdErratum _ e) -> e == eid
-        (HintErratum eid, SourceIdRfc r) -> case M.lookup eid errata of
-          Nothing -> False
-          Just erratum ->
-            erratumRfc erratum == r
-              && maybe False (sectionWithin (erratumSection erratum)) section
+-- It does not fit the text of an erratum, so that a comment does not present
+-- corrected text as the text of the RFC.
+hintFits :: Map RfcName Rfc -> Hint -> Match -> Bool
+hintFits rfcs hint match =
+  case (hint, matchSource match) of
+    (HintSection rfc s, SourceIdRfc r) -> r == rfc && matchSection rfcs match == Just s
+    (HintSection _ _, SourceIdErratum _ _) -> False
+    (HintErratum eid, SourceIdErratum _ e) -> e == eid
+    (HintErratum _, SourceIdRfc _) -> False
 
--- | The smallest section that contains every RFC word that a match traces
--- back to.
-matchSection :: Map RfcName Rfc -> Haystack -> Match -> Maybe SectionId
-matchSection rfcs haystack match =
-  fmap (foldr1 commonSection) $
-    NE.nonEmpty $
-      concatMap (mapMaybe (haystackWordSection rfcs haystack)) (NE.toList (matchPaths match))
+-- | The smallest section of the RFC that contains every word of a match.
+matchSection :: Map RfcName Rfc -> Match -> Maybe SectionId
+matchSection rfcs match = case matchSource match of
+  SourceIdErratum _ _ -> Nothing
+  SourceIdRfc name -> do
+    rfc <- M.lookup name rfcs
+    sections <- NE.nonEmpty $ mapMaybe (fmap rfcWordSection . (rfcWords rfc V.!?)) (IS.toList (matchWords match))
+    pure $ foldr1 commonSection sections
 
 commonSection :: SectionId -> SectionId -> SectionId
 commonSection (SectionId a) (SectionId b) =
@@ -327,12 +361,12 @@ data Attribution
     AttributionMisattributed !Hint !(NonEmpty (SourceId, Maybe SectionId))
   deriving (Show)
 
-quoteAttribution :: Map RfcName Rfc -> Map ErratumId Erratum -> Quote -> NonEmpty (Haystack, Match) -> Attribution
-quoteAttribution rfcs errata quote matches =
-  let places = fmap (\(h, m) -> (matchSource m, matchSection rfcs h m)) matches
+quoteAttribution :: Map RfcName Rfc -> Quote -> NonEmpty Match -> Attribution
+quoteAttribution rfcs quote matches =
+  let places = fmap (\m -> (matchSource m, matchSection rfcs m)) matches
    in case quoteHint quote of
         Nothing -> AttributionUnattributed places
         Just hint ->
-          if any (uncurry (hintFits rfcs errata hint)) matches
+          if any (hintFits rfcs hint) matches
             then AttributionAttributed
             else AttributionMisattributed hint places

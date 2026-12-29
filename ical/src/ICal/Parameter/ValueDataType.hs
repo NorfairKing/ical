@@ -168,6 +168,31 @@ valueDataTypeFromParamValue pv = case paramValueCI pv of
 
 -- | The value types that RFC 5545 defines.
 --
+-- [RFC 5545 section 3.2.20](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.20)
+--
+-- @
+-- valuetypeparam = "VALUE" "=" valuetype
+--
+-- valuetype  = ("BINARY"
+--            / "BOOLEAN"
+--            / "CAL-ADDRESS"
+--            / "DATE"
+--            / "DATE-TIME"
+--            / "DURATION"
+--            / "FLOAT"
+--            / "INTEGER"
+--            / "PERIOD"
+--            / "RECUR"
+--            / "TEXT"
+--            / "TIME"
+--            / "URI"
+--            / "UTC-OFFSET"
+--            / x-name
+--            ; Some experimental iCalendar value type.
+--            / iana-token)
+--            ; Some other IANA-registered iCalendar value type.
+-- @
+--
 -- [check:ref KnownValueDataTypes]
 knownValueDataTypes :: [ValueDataType]
 knownValueDataTypes =
