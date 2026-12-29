@@ -69,18 +69,21 @@ interoperabilitySpec implementation@Implementation {..} = do
   -- 'around' would start a process per example and turn off shrinking.
   let roundTrips :: (Show a, GenValid a) => String -> Gen a -> (a -> Calendar) -> Spec
       roundTrips description generator toCalendar =
-        aroundAll (withEcho implementationEchoProgram) $
-          itWithOuter (unwords ["round-trips", description, "through", fromRelFile implementationEchoProgram]) $ \echo ->
-            forAllShrink generator shrinkValid $ \generated ->
-              -- A component on its own may refer to time zones that only
-              -- a calendar defines.
-              forAll (withTimeZonesFor (toCalendar generated)) $ \calendar ->
-                do
-                  let avoided = avoidAll implementationExclusions calendar
-                  -- An exclusion that breaks validity would otherwise show up as
-                  -- a bug in the external implementation.
-                  shouldBeValid avoided
-                  echoRoundTrip echo implementationRepairOutput avoided >>= shouldBeFaithful
+        -- How long this takes is up to the implementation, and the slowest one
+        -- needs most of the default timeout even on an idle machine.
+        withTimeout (5 * 60 * 1000000) $
+          aroundAll (withEcho implementationEchoProgram) $
+            itWithOuter (unwords ["round-trips", description, "through", fromRelFile implementationEchoProgram]) $ \echo ->
+              forAllShrink generator shrinkValid $ \generated ->
+                -- A component on its own may refer to time zones that only
+                -- a calendar defines.
+                forAll (withTimeZonesFor (toCalendar generated)) $ \calendar ->
+                  do
+                    let avoided = avoidAll implementationExclusions calendar
+                    -- An exclusion that breaks validity would otherwise show up as
+                    -- a bug in the external implementation.
+                    shouldBeValid avoided
+                    echoRoundTrip echo implementationRepairOutput avoided >>= shouldBeFaithful
   -- One component at a time keeps the counterexamples small enough to shrink.
   -- A calendar needs a component, and the smallest is an event with only
   -- its required properties.
