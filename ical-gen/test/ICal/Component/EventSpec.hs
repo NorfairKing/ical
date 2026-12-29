@@ -7,6 +7,7 @@ module ICal.Component.EventSpec (spec) where
 import Conformance
 import Conformance.TestUtils
 import qualified Data.Map.Strict as M
+import qualified Data.Set as S
 import qualified Data.Text as T
 import Data.Time (fromGregorian)
 import ICal
@@ -25,6 +26,44 @@ spec = do
         forAllValid $ \event ->
           cover 20 (M.null (eventOtherProperties event)) "no unknown properties" True
     componentSpec @Event
+
+    -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+    --
+    -- @
+    -- The value of the UNTIL rule part MUST have the same
+    -- value type as the "DTSTART" property.
+    -- @
+    it "refuses exactly the UNTILs that do not match the DTSTART, when parsing strictly" $
+      forAllValid $ \uid ->
+        forAllValid $ \stamp ->
+          forAllValid $ \start ->
+            forAllValid $ \until_ -> do
+              let rule = (makeRecurrenceRule FrequencyDaily) {recurrenceRuleUntilCount = Just (Left until_)}
+              let event =
+                    (makeEvent uid stamp)
+                      { eventDateTimeStart = Just start,
+                        eventRecurrenceRules = S.singleton rule
+                      }
+              case runConformStrict (parseComponentFromText @Event (renderComponentText event)) of
+                Left _ -> shouldBeInvalid event
+                Right parsed -> do
+                  shouldBeValid parsed
+                  parsed `shouldBe` event
+    it "makes the UNTIL match the DTSTART, when parsing leniently" $
+      forAllValid $ \uid ->
+        forAllValid $ \stamp ->
+          forAllValid $ \start ->
+            forAllValid $ \until_ -> do
+              let rule = (makeRecurrenceRule FrequencyDaily) {recurrenceRuleUntilCount = Just (Left until_)}
+              let event =
+                    (makeEvent uid stamp)
+                      { eventDateTimeStart = Just start,
+                        eventRecurrenceRules = S.singleton rule
+                      }
+              parsed <- shouldConformLenient $ parseComponentFromText @Event $ renderComponentText event
+              shouldBeValid parsed
+              reparsed <- shouldConformStrict $ parseComponentFromText @Event $ renderComponentText parsed
+              reparsed `shouldBe` parsed
     -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
     --
     -- @

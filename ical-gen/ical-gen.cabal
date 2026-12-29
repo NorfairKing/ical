@@ -346,12 +346,24 @@ extra-source-files:
     test_resources/calendar/fixable/until-date-utc-start.fixed
     test_resources/calendar/fixable/until-date-utc-start.fixes
     test_resources/calendar/fixable/until-date-utc-start.ics
+    test_resources/calendar/fixable/until-date-zoned-start-daylight.ics
     test_resources/calendar/fixable/until-date-zoned-start.fixed
     test_resources/calendar/fixable/until-date-zoned-start.fixes
     test_resources/calendar/fixable/until-date-zoned-start.ics
+    test_resources/calendar/fixable/until-floating-date-start.ics
+    test_resources/calendar/fixable/until-floating-no-timezone.ics
+    test_resources/calendar/fixable/until-floating-utc-start.ics
+    test_resources/calendar/fixable/until-floating-zoned-start-journal.ics
+    test_resources/calendar/fixable/until-floating-zoned-start-todo.ics
+    test_resources/calendar/fixable/until-floating-zoned-start-year-9999.ics
+    test_resources/calendar/fixable/until-floating-zoned-start.ics
+    test_resources/calendar/fixable/until-utc-date-start.ics
     test_resources/calendar/fixable/until-utc-floating-start.fixed
     test_resources/calendar/fixable/until-utc-floating-start.fixes
     test_resources/calendar/fixable/until-utc-floating-start.ics
+    test_resources/calendar/fixable/until-utc-no-timezone-journal.ics
+    test_resources/calendar/fixable/until-utc-no-timezone-todo.ics
+    test_resources/calendar/fixable/until-utc-no-timezone.ics
     test_resources/calendar/fixable/uri-with-encoded-comma.fixed
     test_resources/calendar/fixable/uri-with-encoded-comma.fixes
     test_resources/calendar/fixable/uri-with-encoded-comma.ics

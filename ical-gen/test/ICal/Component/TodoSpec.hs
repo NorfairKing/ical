@@ -4,7 +4,9 @@
 
 module ICal.Component.TodoSpec (spec) where
 
+import Conformance
 import Conformance.TestUtils
+import qualified Data.Set as S
 import qualified Data.Text as T
 import ICal
 import ICal.Component.Gen
@@ -17,6 +19,44 @@ spec = do
   describe "Todo" $ do
     genValidSpec @Todo
     componentSpec @Todo
+
+    -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+    --
+    -- @
+    -- The value of the UNTIL rule part MUST have the same
+    -- value type as the "DTSTART" property.
+    -- @
+    it "refuses exactly the UNTILs that do not match the DTSTART, when parsing strictly" $
+      forAllValid $ \uid ->
+        forAllValid $ \stamp ->
+          forAllValid $ \start ->
+            forAllValid $ \until_ -> do
+              let rule = (makeRecurrenceRule FrequencyDaily) {recurrenceRuleUntilCount = Just (Left until_)}
+              let todo =
+                    (makeTodo uid stamp)
+                      { todoDateTimeStart = Just start,
+                        todoRecurrenceRules = S.singleton rule
+                      }
+              case runConformStrict (parseComponentFromText @Todo (renderComponentText todo)) of
+                Left _ -> shouldBeInvalid todo
+                Right parsed -> do
+                  shouldBeValid parsed
+                  parsed `shouldBe` todo
+    it "makes the UNTIL match the DTSTART, when parsing leniently" $
+      forAllValid $ \uid ->
+        forAllValid $ \stamp ->
+          forAllValid $ \start ->
+            forAllValid $ \until_ -> do
+              let rule = (makeRecurrenceRule FrequencyDaily) {recurrenceRuleUntilCount = Just (Left until_)}
+              let todo =
+                    (makeTodo uid stamp)
+                      { todoDateTimeStart = Just start,
+                        todoRecurrenceRules = S.singleton rule
+                      }
+              parsed <- shouldConformLenient $ parseComponentFromText @Todo $ renderComponentText todo
+              shouldBeValid parsed
+              reparsed <- shouldConformStrict $ parseComponentFromText @Todo $ renderComponentText parsed
+              reparsed `shouldBe` parsed
 
     -- [section 3.6.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.2)
     --
