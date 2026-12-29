@@ -27,6 +27,7 @@ import ICal.Interop.Avoid
 import ICal.Interop.Everywhere
 import ICal.Interop.Exclusion
 import ICal.Interop.Normalise (normaliseExceptionDateTimes, normaliseRecurrenceDateTimes)
+import ICal.Interop.Repair
 import qualified Network.URI as Network
 import Path
 
@@ -35,7 +36,8 @@ rubyIcalendarImplementation =
   Implementation
     { implementationEchoProgram = [relfile|ruby-icalendar-echo|],
       implementationExclusions = rubyIcalendarExclusions,
-      implementationRepairOutput = id
+      -- The gem drops the VALUE parameter that RFC 7986 requires on these.
+      implementationRepairOutput = withDroppedValueParameters [("REFRESH-INTERVAL", "DURATION"), ("SOURCE", "URI"), ("CONFERENCE", "URI")]
     }
 
 rubyIcalendarExclusions :: [Exclusion]

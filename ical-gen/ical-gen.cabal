@@ -76,6 +76,9 @@ extra-source-files:
     test_resources/calendar/fixable/completed-floating.fixed
     test_resources/calendar/fixable/completed-floating.fixes
     test_resources/calendar/fixable/completed-floating.ics
+    test_resources/calendar/fixable/conference-without-value.fixed
+    test_resources/calendar/fixable/conference-without-value.fixes
+    test_resources/calendar/fixable/conference-without-value.ics
     test_resources/calendar/fixable/control-character-in-parameter.fixed
     test_resources/calendar/fixable/control-character-in-parameter.fixes
     test_resources/calendar/fixable/control-character-in-parameter.ics
@@ -151,6 +154,9 @@ extra-source-files:
     test_resources/calendar/fixable/freebusy-zero-duration.fixed
     test_resources/calendar/fixable/freebusy-zero-duration.fixes
     test_resources/calendar/fixable/freebusy-zero-duration.ics
+    test_resources/calendar/fixable/image-without-value.fixed
+    test_resources/calendar/fixable/image-without-value.fixes
+    test_resources/calendar/fixable/image-without-value.ics
     test_resources/calendar/fixable/invalid-until.fixed
     test_resources/calendar/fixable/invalid-until.fixes
     test_resources/calendar/fixable/invalid-until.ics
@@ -232,6 +238,9 @@ extra-source-files:
     test_resources/calendar/fixable/rdate-zero-duration.fixed
     test_resources/calendar/fixable/rdate-zero-duration.fixes
     test_resources/calendar/fixable/rdate-zero-duration.ics
+    test_resources/calendar/fixable/refresh-interval-without-value.fixed
+    test_resources/calendar/fixable/refresh-interval-without-value.fixes
+    test_resources/calendar/fixable/refresh-interval-without-value.ics
     test_resources/calendar/fixable/relative-attach.fixed
     test_resources/calendar/fixable/relative-attach.fixes
     test_resources/calendar/fixable/relative-attach.ics
@@ -253,6 +262,9 @@ extra-source-files:
     test_resources/calendar/fixable/seattle.fixed
     test_resources/calendar/fixable/seattle.fixes
     test_resources/calendar/fixable/seattle.ics
+    test_resources/calendar/fixable/source-without-value.fixed
+    test_resources/calendar/fixable/source-without-value.fixes
+    test_resources/calendar/fixable/source-without-value.ics
     test_resources/calendar/fixable/trailing-white-space-without-crlf.fixed
     test_resources/calendar/fixable/trailing-white-space-without-crlf.fixes
     test_resources/calendar/fixable/trailing-white-space-without-crlf.ics

@@ -28,6 +28,7 @@ import qualified Data.Char as Char
 import Data.Int
 import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.List.NonEmpty as NE
+import qualified Data.Map.Strict as M
 import Data.Maybe
 import Data.Proxy
 import Data.Set (Set)
@@ -104,6 +105,9 @@ data PropertyFixableError
   | -- | A date-time that must be in UTC, but is not, which is read as if it
     -- were in UTC
     PropertyFixableErrorDateTimeNotUTC !DateTime
+  | -- | A property without the VALUE parameter that it requires, which is read
+    -- as the only value type that it can have
+    PropertyFixableErrorMissingValueDataType !ContentLineName !ValueDataType
   deriving (Show, Eq, Ord)
 
 instance Exception PropertyFixableError where
@@ -115,6 +119,8 @@ instance Exception PropertyFixableError where
       unwords ["The exception data of a request status contains unescaped semicolons:", show @Text t]
     PropertyFixableErrorDateTimeNotUTC dt ->
       unwords ["The date-time must be in UTC, but is not, so it was read as if it were in UTC:", show @DateTime dt]
+    PropertyFixableErrorMissingValueDataType name valueDataType ->
+      unwords ["The property", show @ContentLineName name, "must have a VALUE parameter, but does not, so its value type was assumed to be", show @ValueDataType valueDataType]
 
 -- | Calendar Properties
 --
@@ -191,6 +197,31 @@ wrapPropertyTypeP ::
   (propertyType -> property) ->
   (ContentLineValue -> Conform PropertyParseError PropertyFixableError Void property)
 wrapPropertyTypeP func = viaPropertyTypeP (pure . func)
+
+-- | A property without a default value type, that can have only one.
+--
+-- [RFC 7986 section 3](https://datatracker.ietf.org/doc/html/rfc7986#section-3)
+--
+-- @
+-- New properties defined in this specification use the term "no
+-- default" in the "Value Type" definition to indicate that the "VALUE"
+-- parameter has to be included.
+-- @
+--
+-- Parsing one without a VALUE parameter reads it as the only value type that it
+-- can have, as a fixable error.
+wrapPropertyTypeWithoutDefaultP ::
+  forall propertyType property.
+  (IsPropertyType propertyType, IsProperty property) =>
+  (propertyType -> property) ->
+  (ContentLineValue -> Conform PropertyParseError PropertyFixableError Void property)
+wrapPropertyTypeWithoutDefaultP func clv = do
+  when (M.notMember (parameterName (Proxy :: Proxy ValueDataType)) (contentLineValueParams clv)) $
+    emitFixableError $
+      PropertyFixableErrorMissingValueDataType
+        (propertyName (Proxy :: Proxy property))
+        (propertyTypeValueType (Proxy :: Proxy propertyType))
+  wrapPropertyTypeP func clv
 
 -- | A date-time that the spec requires to be in UTC.
 --
@@ -5355,7 +5386,7 @@ instance NFData RefreshInterval
 
 instance IsProperty RefreshInterval where
   propertyName Proxy = "REFRESH-INTERVAL"
-  propertyP = wrapPropertyTypeP RefreshInterval
+  propertyP = wrapPropertyTypeWithoutDefaultP RefreshInterval
   propertyB = typedPropertyTypeB . unRefreshInterval
 
 -- | Source
@@ -5403,7 +5434,7 @@ instance NFData Source
 
 instance IsProperty Source where
   propertyName Proxy = "SOURCE"
-  propertyP = wrapPropertyTypeP Source
+  propertyP = wrapPropertyTypeWithoutDefaultP Source
   propertyB = typedPropertyTypeB . unSource
 
 -- | Color
@@ -5733,7 +5764,7 @@ instance IsProperty Conference where
     conferenceFeatures <- propertyParamListP clv
     conferenceLabel <- propertyParamP clv
     conferenceLanguage <- propertyParamP clv
-    wrapPropertyTypeP (\conferenceURI -> Conference {..}) clv
+    wrapPropertyTypeWithoutDefaultP (\conferenceURI -> Conference {..}) clv
   propertyB Conference {..} =
     insertParamList conferenceFeatures $
       insertMParam conferenceLabel $

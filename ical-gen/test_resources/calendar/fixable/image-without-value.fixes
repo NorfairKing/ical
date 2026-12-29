@@ -1,0 +1,5 @@
+Property omitted because it did not parse: ContentLine {contentLineName = ContentLineName {unContentLineName = "IMAGE"}, contentLineValue = ContentLineValue {contentLineValueParams = fromList [], contentLineValueRaw = "https://example.com/images/party.png"}} Mismatched value type for: ContentLineName {unContentLineName = "IMAGE"}
+Actual: Nothing
+Default: none
+Other options: [ValueDataTypeURI,ValueDataTypeBinary]
+

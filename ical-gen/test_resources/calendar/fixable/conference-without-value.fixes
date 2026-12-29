@@ -1,0 +1,1 @@
+The property ContentLineName {unContentLineName = "CONFERENCE"} must have a VALUE parameter, but does not, so its value type was assumed to be ValueDataTypeURI

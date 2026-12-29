@@ -21,6 +21,7 @@ import ICal.Interop (Implementation (..))
 import ICal.Interop.Avoid
 import ICal.Interop.Everywhere
 import ICal.Interop.Exclusion
+import ICal.Interop.Repair
 import Path
 
 biweeklyImplementation :: Implementation
@@ -28,7 +29,8 @@ biweeklyImplementation =
   Implementation
     { implementationEchoProgram = [relfile|biweekly-echo|],
       implementationExclusions = biweeklyExclusions,
-      implementationRepairOutput = id
+      -- biweekly drops the VALUE=URI that RFC 7986 requires on these.
+      implementationRepairOutput = withDroppedValueParameters [("SOURCE", "URI"), ("CONFERENCE", "URI")]
     }
 
 biweeklyExclusions :: [Exclusion]

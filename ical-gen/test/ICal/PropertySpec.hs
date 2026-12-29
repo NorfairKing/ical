@@ -1740,6 +1740,33 @@ spec = do
     genValidSpec @RefreshInterval
     propertySpec @RefreshInterval
 
+    -- [RFC 7986 section 3](https://datatracker.ietf.org/doc/html/rfc7986#section-3)
+    --
+    -- @
+    -- New properties defined in this specification use the term "no
+    -- default" in the "Value Type" definition to indicate that the "VALUE"
+    -- parameter has to be included.
+    -- @
+    it "refuses one without a VALUE parameter when parsing strictly" $
+      runConformStrict (propertyContentLineP "REFRESH-INTERVAL:P1W")
+        `shouldBe` (Left (Right (Notes [PropertyFixableErrorMissingValueDataType "REFRESH-INTERVAL" ValueDataTypeDuration] [])) :: Either (Either PropertyParseError (Notes PropertyFixableError Void)) RefreshInterval)
+    it "assumes the only value type without a VALUE parameter when parsing leniently" $
+      runConformLenient (propertyContentLineP "REFRESH-INTERVAL:P1W")
+        `shouldBe` Right
+          ( RefreshInterval
+              ( DurationWeek
+                  DurWeek
+                    { durWeekSign = SignPositive,
+                      durWeekWeek = 1
+                    }
+              ),
+            Notes
+              { notesFixableErrors = [PropertyFixableErrorMissingValueDataType "REFRESH-INTERVAL" ValueDataTypeDuration],
+                notesWarnings = []
+              }
+          )
+    propertyRefusesSpec @RefreshInterval "REFRESH-INTERVAL;VALUE=TEXT:foo" (PropertyParseErrorPropertyType (PropertyTypeParseErrorUnexpectedValueType ValueDataTypeText ValueDataTypeDuration))
+
     it "is invalid for a duration that is not positive" $
       shouldBeInvalid
         ( RefreshInterval
@@ -1775,6 +1802,27 @@ spec = do
     genValidSpec @Source
     propertySpec @Source
 
+    -- [RFC 7986 section 3](https://datatracker.ietf.org/doc/html/rfc7986#section-3)
+    --
+    -- @
+    -- New properties defined in this specification use the term "no
+    -- default" in the "Value Type" definition to indicate that the "VALUE"
+    -- parameter has to be included.
+    -- @
+    it "refuses one without a VALUE parameter when parsing strictly" $
+      runConformStrict (propertyContentLineP "SOURCE:https://example.com/holidays.ics")
+        `shouldBe` (Left (Right (Notes [PropertyFixableErrorMissingValueDataType "SOURCE" ValueDataTypeURI] [])) :: Either (Either PropertyParseError (Notes PropertyFixableError Void)) Source)
+    it "assumes the only value type without a VALUE parameter when parsing leniently" $
+      runConformLenient (propertyContentLineP "SOURCE:https://example.com/holidays.ics")
+        `shouldBe` Right
+          ( Source "https://example.com/holidays.ics",
+            Notes
+              { notesFixableErrors = [PropertyFixableErrorMissingValueDataType "SOURCE" ValueDataTypeURI],
+                notesWarnings = []
+              }
+          )
+    propertyRefusesSpec @Source "SOURCE;VALUE=TEXT:foo" (PropertyParseErrorPropertyType (PropertyTypeParseErrorUnexpectedValueType ValueDataTypeText ValueDataTypeURI))
+
     -- [RFC 7986 section 5.8](https://datatracker.ietf.org/doc/html/rfc7986#section-5.8)
     --
     -- @
@@ -1789,6 +1837,27 @@ spec = do
   describe "Conference" $ do
     genValidSpec @Conference
     propertySpec @Conference
+
+    -- [RFC 7986 section 3](https://datatracker.ietf.org/doc/html/rfc7986#section-3)
+    --
+    -- @
+    -- New properties defined in this specification use the term "no
+    -- default" in the "Value Type" definition to indicate that the "VALUE"
+    -- parameter has to be included.
+    -- @
+    it "refuses one without a VALUE parameter when parsing strictly" $
+      runConformStrict (propertyContentLineP "CONFERENCE:https://example.com/chat")
+        `shouldBe` (Left (Right (Notes [PropertyFixableErrorMissingValueDataType "CONFERENCE" ValueDataTypeURI] [])) :: Either (Either PropertyParseError (Notes PropertyFixableError Void)) Conference)
+    it "assumes the only value type without a VALUE parameter when parsing leniently" $
+      runConformLenient (propertyContentLineP "CONFERENCE:https://example.com/chat")
+        `shouldBe` Right
+          ( makeConference "https://example.com/chat",
+            Notes
+              { notesFixableErrors = [PropertyFixableErrorMissingValueDataType "CONFERENCE" ValueDataTypeURI],
+                notesWarnings = []
+              }
+          )
+    propertyRefusesSpec @Conference "CONFERENCE;VALUE=TEXT:foo" (PropertyParseErrorPropertyType (PropertyTypeParseErrorUnexpectedValueType ValueDataTypeText ValueDataTypeURI))
 
     -- [RFC 7986 section 5.11](https://datatracker.ietf.org/doc/html/rfc7986#section-5.11)
     --

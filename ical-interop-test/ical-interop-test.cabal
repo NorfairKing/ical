@@ -34,6 +34,7 @@ library
       ICal.Interop.Normalise
       ICal.Interop.Python
       ICal.Interop.PythonVobject
+      ICal.Interop.Repair
       ICal.Interop.RubyIcalendar
       ICal.Interop.RustIcalendar
       ICal.Interop.SabreVObject
@@ -73,6 +74,7 @@ test-suite ical-interop-test
       ICal.Interop.DroppedSpec
       ICal.Interop.LibicalSpec
       ICal.Interop.NormaliseSpec
+      ICal.Interop.RepairSpec
       ICal.Interop.RustIcalendarSpec
       ICal.InteropSpec
       Ical4jInteropSpec

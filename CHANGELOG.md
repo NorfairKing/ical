@@ -236,6 +236,11 @@
   `VCALENDAR`, as `calendarRefreshInterval` and `calendarSource`. A
   `REFRESH-INTERVAL` that is not positive is invalid.
 
+* Parsing a `REFRESH-INTERVAL`, `SOURCE` or `CONFERENCE` without the `VALUE`
+  parameter that RFC 7986 requires assumes the only value type that it can have,
+  as the fixable error `PropertyFixableErrorMissingValueDataType`.
+  `wrapPropertyTypeWithoutDefaultP` parses such a property.
+
 * The `CONFERENCE` property of RFC 7986 is supported on `VEVENT` and `VTODO`, as
   `eventConferences` and `todoConferences`.
 
