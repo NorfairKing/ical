@@ -3556,12 +3556,11 @@ traverseRecurrenceIdentifierTimeZone visit = \case
   RecurrenceIdentifierDate range d -> pure $ RecurrenceIdentifierDate range d
   RecurrenceIdentifierDateTime range dt -> RecurrenceIdentifierDateTime range <$> traverseDateTimeTimeZone visit dt
 
-{-# ANN validateMRecurrenceIdentifierMDateTimeStart ("DisableMutations" :: String) #-}
-validateMRecurrenceIdentifierMDateTimeStart :: Maybe DateTimeStart -> Maybe RecurrenceIdentifier -> Validation
-validateMRecurrenceIdentifierMDateTimeStart mdts mrid = case (,) <$> mdts <*> mrid of
-  Nothing -> valid
-  Just (dts, rid) -> validateRecurrenceIdentifierDateTimeStart dts rid
-
+-- | Give a recurrence identifier the form of the DTSTART of the series that it
+-- identifies an instance of.
+--
+-- This changes nothing about a recurrence identifier that already has it.
+--
 -- [section 3.8.4.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4.4)
 --
 -- @
@@ -3573,12 +3572,46 @@ validateMRecurrenceIdentifierMDateTimeStart mdts mrid = case (,) <$> mdts <*> mr
 -- contained within the recurring component is specified as a date
 -- with local time.
 -- @
-{-# ANN validateRecurrenceIdentifierDateTimeStart ("DisableMutations" :: String) #-}
-validateRecurrenceIdentifierDateTimeStart :: DateTimeStart -> RecurrenceIdentifier -> Validation
-validateRecurrenceIdentifierDateTimeStart dts rid = case (dts, rid) of
-  (DateTimeStartDate _, RecurrenceIdentifierDate _ _) -> valid
-  (DateTimeStartDateTime _, RecurrenceIdentifierDateTime _ _) -> valid
-  _ -> invalid "Value type of RecurrenceIdentifier and DTSTART differ."
+--
+-- The recurring component is the series, rather than the component with the
+-- recurrence identifier, because the identifier is the original start of the
+-- instance:
+--
+-- @
+-- The property value is the original value of the "DTSTART" property
+-- of the recurrence instance.
+-- @
+--
+-- Most instances start at the same time of day as the series, so that is the
+-- guess for a date.
+matchRecurrenceIdentifier :: DateTimeStart -> RecurrenceIdentifier -> RecurrenceIdentifier
+matchRecurrenceIdentifier seriesStart recurrenceIdentifier =
+  case seriesStart of
+    DateTimeStartDate _ -> case recurrenceIdentifier of
+      RecurrenceIdentifierDate _ _ -> recurrenceIdentifier
+      RecurrenceIdentifierDateTime range dateTime ->
+        RecurrenceIdentifierDate range $ Date $ case dateTime of
+          DateTimeFloating lt -> wholeLocalTimeDay lt
+          DateTimeUTC ut -> wholeUTCTimeDay ut
+          DateTimeZoned _ lt -> wholeLocalTimeDay lt
+    DateTimeStartDateTime (DateTimeFloating (WholeLocalTime _ tod)) -> case recurrenceIdentifier of
+      RecurrenceIdentifierDate range (Date day) -> RecurrenceIdentifierDateTime range $ DateTimeFloating $ WholeLocalTime day tod
+      RecurrenceIdentifierDateTime range dateTime -> case dateTime of
+        DateTimeFloating _ -> recurrenceIdentifier
+        DateTimeUTC ut -> RecurrenceIdentifierDateTime range $ DateTimeFloating $ wholeUTCToLocalTime Time.utc ut
+        DateTimeZoned _ lt -> RecurrenceIdentifierDateTime range $ DateTimeFloating lt
+    DateTimeStartDateTime (DateTimeUTC (WholeUTCTime _ secondOfDay)) -> case recurrenceIdentifier of
+      RecurrenceIdentifierDate range (Date day) -> RecurrenceIdentifierDateTime range $ DateTimeUTC $ WholeUTCTime day secondOfDay
+      RecurrenceIdentifierDateTime range dateTime -> case dateTime of
+        DateTimeFloating lt -> RecurrenceIdentifierDateTime range $ DateTimeUTC $ wholeLocalTimeToUTC Time.utc lt
+        DateTimeUTC _ -> recurrenceIdentifier
+        DateTimeZoned _ _ -> recurrenceIdentifier
+    DateTimeStartDateTime (DateTimeZoned tzid (WholeLocalTime _ tod)) -> case recurrenceIdentifier of
+      RecurrenceIdentifierDate range (Date day) -> RecurrenceIdentifierDateTime range $ DateTimeZoned tzid $ WholeLocalTime day tod
+      RecurrenceIdentifierDateTime range dateTime -> case dateTime of
+        DateTimeFloating lt -> RecurrenceIdentifierDateTime range $ DateTimeZoned tzid lt
+        DateTimeUTC _ -> recurrenceIdentifier
+        DateTimeZoned _ _ -> recurrenceIdentifier
 
 -- | Related To
 --

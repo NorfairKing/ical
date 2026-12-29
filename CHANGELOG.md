@@ -57,6 +57,20 @@
 * A `Todo` is valid only with a `DTSTART` when it has a `DURATION`, as RFC 5545
   section 3.6.2 requires. Parsing omits such a `DURATION` as the fixable error
   `CalendarParseFixableErrorDurationOmittedWithoutStart`.
+* A `Calendar` is valid only when each `RECURRENCE-ID` has the same form as the
+  `DTSTART` of its series, as RFC 5545 section 3.8.4.4 requires, for events,
+  to-dos and journals.
+  Strict parsing refuses other ones, and lenient parsing converts them, reporting
+  `CalendarParseFixableErrorRecurrenceIdentifierGuess`.
+  This replaces the check that the `RECURRENCE-ID` of an event has the value type
+  of the `DTSTART` of that same event, because a timed instance may be moved to a
+  whole day. `matchRecurrenceIdentifier` replaces
+  `validateMRecurrenceIdentifierMDateTimeStart` and
+  `validateRecurrenceIdentifierDateTimeStart`.
+* Parsing omits an `RRULE` without a `DTSTART` as the fixable error
+  `CalendarParseFixableErrorRecurrenceRuleOmittedWithoutStart`, because RFC 5545
+  section 3.8.2.4 requires the `DTSTART`. Such a component was already not valid,
+  but parsed anyway.
 * `Version` follows the `vervalue` grammar: an optional minimum and a maximum
   `VersionIdentifier`. Parsing an empty `VERSION`, or one with more than two
   versions, fails with `PropertyParseErrorUnReadableVersion`.

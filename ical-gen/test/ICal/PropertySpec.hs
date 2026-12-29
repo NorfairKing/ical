@@ -748,6 +748,39 @@ spec = do
               }
           )
       )
+  describe "matchRecurrenceIdentifier" $ do
+    let day = fromGregorian 2020 01 03
+    let seriesDay = fromGregorian 2020 01 01
+    let time = WholeTimeOfDay 10 00 00
+    let seriesTime = WholeTimeOfDay 18 00 00
+    let onDate = RecurrenceIdentifierDate (Just RecurrenceIdentifierRangeThisAndFuture) (Date day)
+    let at = RecurrenceIdentifierDateTime (Just RecurrenceIdentifierRangeThisAndFuture)
+    let floating = at (DateTimeFloating (WholeLocalTime day time))
+    let inUTC = at (DateTimeUTC (WholeUTCTime day 36000))
+    let zoned = at (DateTimeZoned "A" (WholeLocalTime day time))
+    let identifiers = [onDate, floating, inUTC, zoned]
+    it "gives a valid recurrence identifier" $
+      forAllValid $ \seriesStart ->
+        forAllValid $ \recurrenceIdentifier ->
+          shouldBeValid $ matchRecurrenceIdentifier seriesStart recurrenceIdentifier
+    it "is idempotent" $
+      forAllValid $ \seriesStart ->
+        forAllValid $ \recurrenceIdentifier -> do
+          let once = matchRecurrenceIdentifier seriesStart recurrenceIdentifier
+          matchRecurrenceIdentifier seriesStart once `shouldBe` once
+    it "gives dates for a series that starts on a date" $
+      map (matchRecurrenceIdentifier (DateTimeStartDate (Date seriesDay))) identifiers
+        `shouldBe` [onDate, onDate, onDate, onDate]
+    it "gives floating times for a series that starts at a floating time" $
+      map (matchRecurrenceIdentifier (DateTimeStartDateTime (DateTimeFloating (WholeLocalTime seriesDay seriesTime)))) identifiers
+        `shouldBe` [at (DateTimeFloating (WholeLocalTime day seriesTime)), floating, floating, floating]
+    it "gives times that are not floating for a series that starts at a time in UTC" $
+      map (matchRecurrenceIdentifier (DateTimeStartDateTime (DateTimeUTC (WholeUTCTime seriesDay 64800)))) identifiers
+        `shouldBe` [at (DateTimeUTC (WholeUTCTime day 64800)), inUTC, inUTC, zoned]
+    it "gives times that are not floating for a series that starts at a time in a time zone" $
+      map (matchRecurrenceIdentifier (DateTimeStartDateTime (DateTimeZoned "B" (WholeLocalTime seriesDay seriesTime)))) identifiers
+        `shouldBe` [at (DateTimeZoned "B" (WholeLocalTime day seriesTime)), at (DateTimeZoned "B" (WholeLocalTime day time)), inUTC, zoned]
+
   describe "RelatedTo" $ do
     genValidSpec @RelatedTo
     propertySpec @RelatedTo

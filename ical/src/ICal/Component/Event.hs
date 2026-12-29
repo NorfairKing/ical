@@ -419,7 +419,6 @@ validateEvent e@Event {..} =
       validateMDateTimeStartRRule eventDateTimeStart eventRecurrenceRules,
       validateMDateTimeStartEndValueType eventDateTimeStart (eventDateTimeEndDuration >>= either (Just . dateTimeEndToEither) (const Nothing)),
       validateMDateTimeStartEndLater eventDateTimeStart (eventDateTimeEndDuration >>= either (Just . dateTimeEndToEither) (const Nothing)),
-      validateMRecurrenceIdentifierMDateTimeStart eventDateTimeStart eventRecurrenceIdentifier,
       validateOtherProperties eventOtherProperties
     ]
 
@@ -497,9 +496,7 @@ vEventP timeZoneOffsets Component {..} = do
   eventURL <- optionalPropertyP componentProperties
   eventRecurrenceIdentifier <- optionalPropertyP componentProperties
 
-  eventRecurrenceRules <-
-    S.fromList
-      <$> (listOfPropertiesP componentProperties >>= traverse (fixUntil timeZoneOffsets eventDateTimeStart))
+  eventRecurrenceRules <- listOfPropertiesP componentProperties >>= fixRecurrenceRules timeZoneOffsets eventDateTimeStart
   when (S.size eventRecurrenceRules > 1) $ emitWarning $ CalendarParseWarningMultipleRecurrenceRules eventRecurrenceRules
 
   mEnd <- optionalPropertyP componentProperties >>= traverse (fixDateTimeEnd eventDateTimeStart)

@@ -82,7 +82,12 @@ instance GenValid Calendar where
     calendarJournals <- resize c genValid
     calendarFreeBusys <- resize d genValid
     calendarTimeZones <- resize e genValid
-    withComponent (withDistinctLanguages Calendar {..}) >>= withTimeZonesFor
+    withMatchingRecurrenceIdentifiers <$> (withComponent (withDistinctLanguages Calendar {..}) >>= withTimeZonesFor)
+
+-- | Make a calendar valid with respect to RFC 5545 section 3.8.4.4.
+withMatchingRecurrenceIdentifiers :: Calendar -> Calendar
+withMatchingRecurrenceIdentifiers =
+  runIdentity . traverseCalendarRecurrenceIdentifiers (\seriesStart -> Identity . matchRecurrenceIdentifier seriesStart)
 
 -- | Make a calendar valid with respect to RFC 7986 sections 5.1 and 5.2, by
 -- keeping one name and one description per language.
@@ -243,15 +248,7 @@ instance GenValid Event where
     eventSummary <- genValid
     eventTransparency <- genValid
     eventURL <- genValid
-    eventRecurrenceIdentifier <- case eventDateTimeStart of
-      Nothing -> genValid
-      Just dtstart ->
-        oneof
-          [ pure Nothing,
-            Just <$> case dtstart of
-              DateTimeStartDate _ -> RecurrenceIdentifierDate <$> genValid <*> genValid
-              DateTimeStartDateTime _ -> RecurrenceIdentifierDateTime <$> genValid <*> genValid
-          ]
+    eventRecurrenceIdentifier <- genValid
     eventRecurrenceRules <- case eventDateTimeStart of
       Nothing -> pure S.empty
       Just dtstart -> genSetOf $ genValid >>= fixUntilCount dtstart

@@ -55,6 +55,7 @@ module ICal.Component.Class
     subComponentsB,
 
     -- * General fixers
+    fixRecurrenceRules,
     fixUntil,
     latestUTCTime,
     fixDateTimeEnd,
@@ -455,6 +456,16 @@ data CalendarParseFixableError
       !Duration
   | -- | A DURATION of a VTODO without a DTSTART, which is omitted
     CalendarParseFixableErrorDurationOmittedWithoutStart !Duration
+  | -- | A RECURRENCE-ID in another form than the DTSTART of its series
+    CalendarParseFixableErrorRecurrenceIdentifierGuess
+      -- The DTSTART of the series
+      !DateTimeStart
+      -- Old RECURRENCE-ID
+      !RecurrenceIdentifier
+      -- New guessed RECURRENCE-ID
+      !RecurrenceIdentifier
+  | -- | A recurrence rule of a component without a DTSTART, which is omitted
+    CalendarParseFixableErrorRecurrenceRuleOmittedWithoutStart !RecurrenceRule
   | CalendarParseFixableErrorEndValueTypeFixed
       !ContentLineName
       !DateTimeStart
@@ -522,6 +533,16 @@ instance Exception CalendarParseFixableError where
       unwords ["DURATION may not occur together with", show @ContentLineName name, "so it was omitted:", show @Duration duration]
     CalendarParseFixableErrorDurationOmittedWithoutStart duration ->
       unwords ["DURATION may only occur in a VTODO with a DTSTART, so it was omitted:", show @Duration duration]
+    CalendarParseFixableErrorRecurrenceIdentifierGuess seriesStart old new ->
+      unlines
+        [ "A RECURRENCE-ID must have the same form as the DTSTART of the series that it identifies an instance of.",
+          "This one did not, so it was replaced by a guess at the instance that it was meant to identify:",
+          show @DateTimeStart seriesStart,
+          show @RecurrenceIdentifier old,
+          show @RecurrenceIdentifier new
+        ]
+    CalendarParseFixableErrorRecurrenceRuleOmittedWithoutStart rrule ->
+      unwords ["An RRULE needs a DTSTART, but there was none, so the RRULE was omitted:", show @RecurrenceRule rrule]
     CalendarParseFixableErrorEndValueTypeFixed name start old new ->
       unwords ["The value type of", show @ContentLineName name, "did not match the value type of DTSTART, so it was changed:", show @DateTimeStart start, show @(Either Date DateTime) old, show @(Either Date DateTime) new]
     CalendarParseFixableErrorEndNotLaterOmitted name start end ->
@@ -841,6 +862,28 @@ validateDateTimeStartRRule dateTimeStart recurrenceRules =
                   (DateTimeZoned _ _, UntilDateTimeUTC _) -> True
       _ -> mempty
 
+-- | Make recurrence rules fit the DTSTART that they are beside, if any.
+--
+-- [section 3.8.2.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.4)
+--
+-- @
+-- This property is
+-- REQUIRED in all types of recurring calendar components that
+-- specify the "RRULE" property.
+-- @
+fixRecurrenceRules ::
+  -- | The offsets from UTC in each VTIMEZONE
+  [(TimeZoneIdentifier, [UTCOffset])] ->
+  Maybe DateTimeStart ->
+  [RecurrenceRule] ->
+  CP (Set RecurrenceRule)
+fixRecurrenceRules timeZoneOffsets mDateTimeStart recurrenceRules =
+  case mDateTimeStart of
+    Just dateTimeStart -> S.fromList <$> traverse (fixUntil timeZoneOffsets dateTimeStart) recurrenceRules
+    Nothing -> do
+      mapM_ (emitFixableError . CalendarParseFixableErrorRecurrenceRuleOmittedWithoutStart) recurrenceRules
+      pure S.empty
+
 -- It turns out that certain ical providers such as Google Calendar may output invalid
 -- ICal that we still have to be able to deal with somehow.
 -- For example, on 2022-06-26, google outputted an event with these properties:
@@ -891,12 +934,12 @@ validateDateTimeStartRRule dateTimeStart recurrenceRules =
 fixUntil ::
   -- | The offsets from UTC in each VTIMEZONE
   [(TimeZoneIdentifier, [UTCOffset])] ->
-  Maybe DateTimeStart ->
+  DateTimeStart ->
   RecurrenceRule ->
   CP RecurrenceRule
-fixUntil timeZoneOffsets mDateTimeStart rrule =
-  case (mDateTimeStart, recurrenceRuleUntilCount rrule) of
-    (Just dateTimeStart, Just (Left u)) -> do
+fixUntil timeZoneOffsets dateTimeStart rrule =
+  case recurrenceRuleUntilCount rrule of
+    Just (Left u) -> do
       let withUntil :: Until -> RecurrenceRule
           withUntil newUntil = rrule {recurrenceRuleUntilCount = Just $ Left newUntil}
       let guess :: Until -> CP RecurrenceRule
@@ -934,9 +977,8 @@ fixUntil timeZoneOffsets mDateTimeStart rrule =
           UntilDate (Date ud) -> guessInTimeZone tzid $ WholeLocalTime ud tod
           UntilDateTimeFloating lt -> guessInTimeZone tzid lt
           UntilDateTimeUTC _ -> pure rrule
-    (Just _, Just (Right _)) -> pure rrule
-    (Just _, Nothing) -> pure rrule
-    (Nothing, _) -> pure rrule
+    Just (Right _) -> pure rrule
+    Nothing -> pure rrule
 
 -- | The latest time in UTC that a local time can be with any of these offsets,
 -- and the offset that gives it.

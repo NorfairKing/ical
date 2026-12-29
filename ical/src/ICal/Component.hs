@@ -30,7 +30,7 @@ import Data.List (find)
 import Data.List.NonEmpty (NonEmpty)
 import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as M
-import Data.Maybe (maybeToList)
+import Data.Maybe (mapMaybe, maybeToList)
 import Data.Proxy
 import Data.Set (Set)
 import qualified Data.Set as S
@@ -343,6 +343,21 @@ validateCalendar calendar =
       -- @
       declare "No two VTIMEZONEs have TZIDs that one TZID parameter refers to" $
         distinctOn (tzidParam . timeZoneId) (calendarTimeZones calendar),
+      -- [section 3.8.4.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4.4)
+      --
+      -- @
+      -- This property MUST have the same
+      -- value type as the "DTSTART" property contained within the
+      -- recurring component.
+      -- @
+      getConst $
+        traverseCalendarRecurrenceIdentifiers
+          ( \seriesStart recurrenceIdentifier ->
+              Const $
+                declare "The RECURRENCE-ID has the same form as the DTSTART of its series" $
+                  matchRecurrenceIdentifier seriesStart recurrenceIdentifier == recurrenceIdentifier
+          )
+          calendar,
       -- [section 3.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6)
       --
       -- @
@@ -444,7 +459,8 @@ instance IsComponent Calendar where
     -- The UNTIL beside a DTSTART that became floating must be floating too.
     withFloatingUntils <- fixCalendarUntils withFloatingTimes
     -- Date-times that became floating can be compared when they could not before.
-    omitCalendarEndsNotLater emitFixableError withFloatingUntils
+    withLaterEnds <- omitCalendarEndsNotLater emitFixableError withFloatingUntils
+    traverseCalendarRecurrenceIdentifiers fixRecurrenceIdentifier withLaterEnds
 
   componentB Calendar {..} =
     Component
@@ -607,11 +623,68 @@ calendarTimeZoneIdentifierParams :: Calendar -> Set TimeZoneIdentifierParam
 calendarTimeZoneIdentifierParams =
   getConst . traverseCalendarTimeZones (Const . S.singleton)
 
+-- | Make a recurrence identifier match the DTSTART of its series.
+fixRecurrenceIdentifier :: DateTimeStart -> RecurrenceIdentifier -> CP RecurrenceIdentifier
+fixRecurrenceIdentifier seriesStart recurrenceIdentifier = do
+  let matching = matchRecurrenceIdentifier seriesStart recurrenceIdentifier
+  when (matching /= recurrenceIdentifier) $
+    emitFixableError $
+      CalendarParseFixableErrorRecurrenceIdentifierGuess seriesStart recurrenceIdentifier matching
+  pure matching
+
+-- | Visit every recurrence identifier in a calendar of which the series is in
+-- the calendar too, with the DTSTART of that series.
+--
+-- The series is the first component of the same kind with the same UID and a
+-- DTSTART, but without a recurrence identifier.
+traverseCalendarRecurrenceIdentifiers ::
+  forall f.
+  (Applicative f) =>
+  (DateTimeStart -> RecurrenceIdentifier -> f RecurrenceIdentifier) ->
+  Calendar ->
+  f Calendar
+traverseCalendarRecurrenceIdentifiers visit calendar =
+  let visitComponents ::
+        forall component.
+        (component -> UID) ->
+        (component -> Maybe DateTimeStart) ->
+        (component -> Maybe RecurrenceIdentifier) ->
+        (Maybe RecurrenceIdentifier -> component -> component) ->
+        [component] ->
+        f [component]
+      visitComponents uidOf startOf recurrenceIdentifierOf withRecurrenceIdentifier components =
+        let seriesStarts :: Map UID DateTimeStart
+            seriesStarts =
+              M.fromListWith (\_ earlier -> earlier) $
+                mapMaybe
+                  ( \component -> case recurrenceIdentifierOf component of
+                      Nothing -> (,) (uidOf component) <$> startOf component
+                      Just _ -> Nothing
+                  )
+                  components
+            visitComponent :: component -> f component
+            visitComponent component =
+              case (,) <$> recurrenceIdentifierOf component <*> M.lookup (uidOf component) seriesStarts of
+                Nothing -> pure component
+                Just (recurrenceIdentifier, seriesStart) ->
+                  (\new -> withRecurrenceIdentifier (Just new) component) <$> visit seriesStart recurrenceIdentifier
+         in traverse visitComponent components
+   in ( \events todos journals ->
+          calendar
+            { calendarEvents = events,
+              calendarTodos = todos,
+              calendarJournals = journals
+            }
+      )
+        <$> visitComponents eventUID eventDateTimeStart eventRecurrenceIdentifier (\rid event -> event {eventRecurrenceIdentifier = rid}) (calendarEvents calendar)
+        <*> visitComponents todoUID todoDateTimeStart todoRecurrenceIdentifier (\rid todo -> todo {todoRecurrenceIdentifier = rid}) (calendarTodos calendar)
+        <*> visitComponents journalUID journalDateTimeStart journalRecurrenceIdentifier (\rid journal -> journal {journalRecurrenceIdentifier = rid}) (calendarJournals calendar)
+
 -- | Make every UNTIL match its DTSTART, without knowing any time zones.
 fixCalendarUntils :: Calendar -> CP Calendar
 fixCalendarUntils calendar = do
   let fixUntils :: Maybe DateTimeStart -> Set RecurrenceRule -> CP (Set RecurrenceRule)
-      fixUntils start = fmap S.fromList . traverse (fixUntil [] start) . S.toList
+      fixUntils start = fixRecurrenceRules [] start . S.toList
   events <- forM (calendarEvents calendar) $ \event -> do
     rules <- fixUntils (eventDateTimeStart event) (eventRecurrenceRules event)
     pure $ event {eventRecurrenceRules = rules}

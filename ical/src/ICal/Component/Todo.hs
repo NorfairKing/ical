@@ -414,9 +414,7 @@ vTodoP timeZoneOffsets Component {..} = do
   todoSummary <- optionalPropertyP componentProperties
   todoURL <- optionalPropertyP componentProperties
 
-  todoRecurrenceRules <-
-    S.fromList
-      <$> (listOfPropertiesP componentProperties >>= traverse (fixUntil timeZoneOffsets todoDateTimeStart))
+  todoRecurrenceRules <- listOfPropertiesP componentProperties >>= fixRecurrenceRules timeZoneOffsets todoDateTimeStart
   when (S.size todoRecurrenceRules > 1) $ emitWarning $ CalendarParseWarningMultipleRecurrenceRules todoRecurrenceRules
 
   mDue <- optionalPropertyP componentProperties >>= traverse (fixDateTimeDue todoDateTimeStart)
