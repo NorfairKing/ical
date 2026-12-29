@@ -3,6 +3,7 @@
 {-# LANGUAGE QuasiQuotes #-}
 {-# LANGUAGE RecordWildCards #-}
 {-# LANGUAGE ScopedTypeVariables #-}
+{-# LANGUAGE TypeApplications #-}
 {-# OPTIONS_GHC -fno-warn-orphans #-}
 
 module ICal.Component.Gen where
@@ -11,6 +12,7 @@ import Conformance
 import Conformance.TestUtils
 import Control.Arrow (left)
 import Control.Exception
+import Control.Monad
 import qualified Data.ByteString as SB
 import qualified Data.CaseInsensitive as CI
 import Data.Containers.ListUtils (nubOrdOn)
@@ -535,11 +537,22 @@ componentSpec = do
     forAllValid $ \component ->
       shouldBeValid $ componentB (component :: a)
 
-  it "parses only valid things" $
-    forAllValid $ \component ->
-      case runConform (componentP (componentB (component :: a))) of
-        Left _ -> pure ()
-        Right (a, _) -> shouldBeValid (a :: a)
+  it "parses broken components leniently to valid values that parse without fixes after rendering" $
+    checkCoverage $
+      forAll (genBrokenComponent @a) $ \component -> do
+        let result = runConformLenient (componentP component)
+        let parses = either (const False) (const True) result
+        let needsFixes = either (const False) (not . null . notesFixableErrors . snd) result
+        cover 50 parses "parses" $
+          cover 2 needsFixes "needs fixes" $
+            case result of
+              Left _ -> pure () :: IO ()
+              Right (a, _) -> do
+                shouldBeValid (a :: a)
+                let renderedText = renderComponentText a
+                context (T.unpack renderedText) $ do
+                  parsed <- shouldConform $ parseComponentFromText renderedText
+                  parsed `shouldBe` a
 
   it "roundtrips through a General Component" $
     forAllValid $ \a ->
@@ -567,6 +580,82 @@ componentSpec = do
       let renderedText = renderComponentText (a :: a)
       parsed <- shouldConform $ parseComponentFromText renderedText
       parsed `shouldBe` a
+
+-- | A component that breaks a rule or two, but that is close enough to a valid
+-- one that it usually still parses leniently.
+genBrokenComponent :: forall a. (GenValid a, IsComponent a) => Gen Component
+genBrokenComponent = do
+  component <- componentB <$> (genValid :: Gen a)
+  donor <- componentB <$> (genValid :: Gen a)
+  breakages <- choose (1, 3)
+  foldM (\broken () -> breakComponent donor broken) component (replicate breakages ())
+
+-- | Break one thing about a component, or about one of its subcomponents.
+--
+-- Most breakages use a property of the donor, which is well-formed by itself,
+-- because the rules about how properties fit together are the interesting ones.
+breakComponent :: Component -> Component -> Gen Component
+breakComponent donor component = do
+  let breakProperties :: Gen Component
+      breakProperties = do
+        properties <- breakPropertyMap (componentProperties donor) (componentProperties component)
+        pure component {componentProperties = properties}
+  let breakSubcomponent :: (ComponentName, NonEmpty Component) -> Gen Component
+      breakSubcomponent (name, subcomponents) = do
+        index <- choose (0, NE.length subcomponents - 1)
+        -- A sibling is a donor too, so that two components can get the same UID.
+        let donors = NE.toList subcomponents ++ maybe [] NE.toList (M.lookup name (componentSubcomponents donor))
+        subcomponentDonor <- elements donors
+        broken <-
+          forM (NE.zip (NE.fromList [0 ..]) subcomponents) $ \(i, subcomponent) ->
+            if i == index
+              then breakComponent subcomponentDonor subcomponent
+              else pure subcomponent
+        pure component {componentSubcomponents = M.insert name broken (componentSubcomponents component)}
+  case M.toList (componentSubcomponents component) of
+    [] -> breakProperties
+    subcomponents ->
+      frequency
+        [ (1, breakProperties),
+          (3, elements subcomponents >>= breakSubcomponent)
+        ]
+
+breakPropertyMap ::
+  Map ContentLineName (NonEmpty ContentLineValue) ->
+  Map ContentLineName (NonEmpty ContentLineValue) ->
+  Gen (Map ContentLineName (NonEmpty ContentLineValue))
+breakPropertyMap donor properties = do
+  let fromDonor :: ((ContentLineName, NonEmpty ContentLineValue) -> Map ContentLineName (NonEmpty ContentLineValue)) -> Gen (Map ContentLineName (NonEmpty ContentLineValue))
+      fromDonor use =
+        case M.toList donor of
+          [] -> pure properties
+          donated -> use <$> elements donated
+  let removed :: Gen (Map ContentLineName (NonEmpty ContentLineValue))
+      removed =
+        case M.keys properties of
+          [] -> pure properties
+          names -> (`M.delete` properties) <$> elements names
+  -- The value of one property with the name or the parameters of another
+  let malformed :: Gen (Map ContentLineName (NonEmpty ContentLineValue))
+      malformed =
+        case (M.keys properties, concatMap NE.toList (M.elems donor)) of
+          (names@(_ : _), values@(_ : _)) -> do
+            name <- elements names
+            value <- elements values
+            break' <-
+              elements
+                [ const value,
+                  \old -> old {contentLineValueRaw = contentLineValueRaw value},
+                  \old -> old {contentLineValueParams = contentLineValueParams value}
+                ]
+            pure $ M.adjust (NE.map break') name properties
+          _ -> pure properties
+  frequency
+    [ (6, fromDonor (\(name, values) -> M.insert name values properties)),
+      (2, fromDonor (\(name, values) -> M.insertWith (<>) name values properties)),
+      (2, removed),
+      (1, malformed)
+    ]
 
 genOtherProperties :: Gen (Map ContentLineName (NonEmpty OtherProperty))
 genOtherProperties =
