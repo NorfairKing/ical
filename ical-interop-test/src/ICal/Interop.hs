@@ -17,7 +17,7 @@ where
 import Conformance (HaltReason)
 import Control.Concurrent.MVar
 import Control.Exception (IOException, bracket, catch, mask, onException, throwIO, try)
-import Control.Monad (forM_)
+import Control.Monad (forM_, when)
 import qualified Data.ByteString as SB
 import qualified Data.List.NonEmpty as NE
 import qualified Data.Text as T
@@ -145,8 +145,9 @@ exclusionExampleTest Implementation {..} others ExclusionExample {..} =
     withoutThis <- roundTripWith others
     case withoutThis of
       RoundTripFailed failure ->
-        context "without the exclusion" $
-          foldr context (failureSymptom failure `shouldBe` exclusionExampleSymptom) (roundTripFailureContext failure)
+        when (failureSymptom failure /= exclusionExampleSymptom) $
+          context (unwords ["without the exclusion, expected", show @Symptom exclusionExampleSymptom, "but got", show @Symptom (failureSymptom failure)]) $
+            foldr context (failForReason (roundTripFailureReason failure)) (roundTripFailureContext failure)
       RoundTripFaithful ->
         expectationFailure $
           unlines
