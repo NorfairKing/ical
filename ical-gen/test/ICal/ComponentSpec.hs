@@ -17,7 +17,7 @@ import ICal.Component.Gen
 import ICal.ContentLine (ParamValue (..))
 import ICal.ContentLine.Gen
 import ICal.Parameter (Language (..), TimeZoneIdentifierParam (..))
-import ICal.Property (DateTimeStart (..), Description (..), Name (..), ProductIdentifier (..), TimeZoneIdentifier (..), makeDescription, makeName, timeZoneIdentifierParamRefersTo)
+import ICal.Property (DateTimeStart (..), Description (..), Name (..), ProductIdentifier (..), TimeZoneIdentifier (..), makeDescription, makeName, timeZoneIdentifierParamRefersTo, timeZoneIdentifierParamsReferToSame)
 import ICal.PropertyType (DateTime (..))
 import ICal.WholeTime (WholeLocalTime (..), wholeMidnight)
 import Test.QuickCheck (checkCoverage, cover, forAll)
@@ -108,6 +108,29 @@ spec = do
           cover 10 (show param == show (TimeZoneIdentifierParam (ParamValueUnquoted "EUROPE/ZURICH"))) "another case" $
             cover 10 (show param == show (TimeZoneIdentifierParam (ParamValueQuoted "Europe/Zurich"))) "quoted" $
               timeZoneIdentifierParamRefersTo param (TimeZoneIdentifier "Europe/Zurich") `shouldBe` True
+
+  describe "timeZoneIdentifierParamsReferToSame" $ do
+    let unquoted = TimeZoneIdentifierParam . ParamValueUnquoted
+    let quoted = TimeZoneIdentifierParam . ParamValueQuoted
+    it "ignores the case of unquoted values" $ do
+      timeZoneIdentifierParamsReferToSame (unquoted "a") (unquoted "A") `shouldBe` True
+      timeZoneIdentifierParamsReferToSame (unquoted "a") (unquoted "b") `shouldBe` False
+    it "ignores the case of a quoted value and an unquoted one" $ do
+      timeZoneIdentifierParamsReferToSame (quoted "a") (unquoted "A") `shouldBe` True
+      timeZoneIdentifierParamsReferToSame (quoted "a") (unquoted "b") `shouldBe` False
+      timeZoneIdentifierParamsReferToSame (unquoted "a") (quoted "b") `shouldBe` False
+    it "tells quoted values that differ in case apart" $ do
+      timeZoneIdentifierParamsReferToSame (quoted "a") (quoted "a") `shouldBe` True
+      timeZoneIdentifierParamsReferToSame (quoted "a") (quoted "A") `shouldBe` False
+    it "does not depend on the order of its arguments" $
+      forAllValid $ \param1 ->
+        forAllValid $ \param2 ->
+          timeZoneIdentifierParamsReferToSame param1 param2 `shouldBe` timeZoneIdentifierParamsReferToSame param2 param1
+    it "holds for two values that refer to the same time zone" $
+      forAllValid $ \identifier ->
+        forAll (genReferringVariant identifier) $ \param1 ->
+          forAll (genReferringVariant identifier) $ \param2 ->
+            timeZoneIdentifierParamsReferToSame param1 param2 `shouldBe` True
 
   describe "timeZoneIdentifierParamRefersTo" $ do
     it "ignores case without quotes" $ do

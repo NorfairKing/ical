@@ -928,7 +928,7 @@ endIsLaterThanStart start end = case (start, end) of
   (DateTimeStartDateTime startDateTime, Right endDateTime) -> case (startDateTime, endDateTime) of
     (DateTimeFloating startTime, DateTimeFloating endTime) -> endTime > startTime
     (DateTimeUTC startTime, DateTimeUTC endTime) -> endTime > startTime
-    (DateTimeZoned startZone startTime, DateTimeZoned endZone endTime) -> startZone /= endZone || endTime > startTime
+    (DateTimeZoned startZone startTime, DateTimeZoned endZone endTime) -> not (timeZoneIdentifierParamsReferToSame startZone endZone) || endTime > startTime
     (DateTimeFloating _, _) -> True
     (DateTimeUTC _, _) -> True
     (DateTimeZoned _ _, _) -> True

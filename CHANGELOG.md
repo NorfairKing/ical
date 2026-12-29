@@ -295,6 +295,8 @@
   Parsing omits any other one, as the fixable error
   `CalendarParseFixableErrorEndNotLaterOmitted`.
   Two date-times in different time zones are not compared.
+  Two `TZID`s that differ only in case are the same time zone in this comparison,
+  unless both are quoted, as `timeZoneIdentifierParamsReferToSame` tells.
 * A `RecurrenceRule` with a `BYWEEKNO` is valid only if its `BYDAY` has no
   numbers, as RFC 5545 section 3.3.10 requires.
 

@@ -10,6 +10,7 @@ import qualified Data.Set as S
 import Data.Time (fromGregorian)
 import ICal.Component.Class
 import ICal.ContentLine
+import ICal.Parameter
 import ICal.Property
 import ICal.PropertyType
 import ICal.WholeTime
@@ -91,6 +92,21 @@ spec = do
       compareTo
         (DateTimeStartDateTime (DateTimeZoned "One" earlier))
         [Right (DateTimeZoned "One" earlier), Right (DateTimeZoned "One" later)]
+        `shouldBe` [False, True]
+    it "compares date-times in the same time zone whatever the case or the quotes of the TZID" $
+      compareTo
+        (DateTimeStartDateTime (DateTimeZoned (TimeZoneIdentifierParam (ParamValueUnquoted "One")) later))
+        [ Right (DateTimeZoned (TimeZoneIdentifierParam (ParamValueUnquoted "ONE")) earlier),
+          Right (DateTimeZoned (TimeZoneIdentifierParam (ParamValueQuoted "One")) earlier),
+          Right (DateTimeZoned (TimeZoneIdentifierParam (ParamValueQuoted "ONE")) earlier)
+        ]
+        `shouldBe` [False, False, False]
+    it "does not compare date-times in two time zones that only quotes tell apart" $
+      compareTo
+        (DateTimeStartDateTime (DateTimeZoned (TimeZoneIdentifierParam (ParamValueQuoted "One")) later))
+        [ Right (DateTimeZoned (TimeZoneIdentifierParam (ParamValueQuoted "One")) earlier),
+          Right (DateTimeZoned (TimeZoneIdentifierParam (ParamValueQuoted "ONE")) earlier)
+        ]
         `shouldBe` [False, True]
     it "accepts date-times that take a time zone to compare" $ do
       compareTo

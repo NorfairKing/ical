@@ -2631,6 +2631,24 @@ timeZoneIdentifierParamRefersTo (TimeZoneIdentifierParam pv) (TimeZoneIdentifier
     ParamValueUnquoted ci -> ci == CI.mk t
     ParamValueQuoted q -> q == t
 
+-- | Whether two TZID parameter values refer to the same VTIMEZONE.
+--
+-- An unquoted value refers to a VTIMEZONE whatever its case, and a calendar
+-- cannot have two whose identifiers differ only in case.
+-- So a quoted value and an unquoted one refer to the same VTIMEZONE when they
+-- differ only in case, if they refer to any.
+--
+-- The order of the arguments does not matter, so swapping them is an equivalent
+-- mutant.
+{-# ANN timeZoneIdentifierParamsReferToSame ("DisableMutation: TupleSwap" :: String) #-}
+timeZoneIdentifierParamsReferToSame :: TimeZoneIdentifierParam -> TimeZoneIdentifierParam -> Bool
+timeZoneIdentifierParamsReferToSame (TimeZoneIdentifierParam pv1) (TimeZoneIdentifierParam pv2) =
+  case (pv1, pv2) of
+    (ParamValueQuoted q1, ParamValueQuoted q2) -> q1 == q2
+    (ParamValueQuoted q, ParamValueUnquoted ci) -> CI.mk q == ci
+    (ParamValueUnquoted ci, ParamValueQuoted q) -> ci == CI.mk q
+    (ParamValueUnquoted ci1, ParamValueUnquoted ci2) -> ci1 == ci2
+
 -- | Timezone Name
 --
 -- === [section 3.8.3.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.3.2)
