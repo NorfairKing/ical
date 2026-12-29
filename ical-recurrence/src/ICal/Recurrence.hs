@@ -151,12 +151,12 @@ recurGroup limit group = do
   -- the calendar said, so both series are expanded.
   when (length series > 1) $ emitFixableErrorR $ RecurrenceFixableErrorMultipleSeries uid
   seriesOccurrences <- S.unions <$> mapM (expandRecurring limit) series
-  overriding <- winningOverrides uid (NE.toList group)
   interpretedOccurrences <-
     forM (S.toList seriesOccurrences) $ \occurrence -> do
       mStart <- mapM interpretDateTimeStart (occurrenceStart occurrence)
       pure (mStart, occurrence)
   let seriesStarts = S.fromList $ mapMaybe fst interpretedOccurrences
+  overriding <- winningOverrides uid seriesStarts (NE.toList group)
   -- An override that names no instance the series generates.  The spec says
   -- nothing about this, and dropping the override would lose what the calendar
   -- said, so it contributes its own instance and the calendar is reported as
@@ -294,17 +294,30 @@ shiftDateTimeStart named overrideStart start = case (named, overrideStart, start
 -- sharing a SEQUENCE contradict that, and the calendar does not say which to
 -- take, so 'Ord' settles it rather than the order the components happen to
 -- appear in the file.
+--
+-- A RECURRENCE-ID may be in UTC or in another time zone than the instance that
+-- it names, so each override is under the start of its instance as the series
+-- writes it, if it names one.
 winningOverrides ::
   (Ord component) =>
   UID ->
+  -- | The starts of the instances of the series
+  Set DateTimeStart ->
   [Recurring component] ->
   R (Map DateTimeStart (Recurring component))
-winningOverrides uid components = do
+winningOverrides uid seriesStarts components = do
+  startsByInstant <-
+    fmap (M.fromList . catMaybes) $
+      forM (S.toList seriesStarts) $ \start -> do
+        mInstant <- tryResolveDateTimeStart start
+        pure $ (\timestamp -> (timestamp, start)) <$> mInstant
   candidates <-
     fmap (M.fromListWith (<>) . catMaybes) $
       forM components $ \recurring ->
         forM (recurringRecurrenceIdentifier recurring) $ \identifier -> do
-          start <- interpretDateTimeStart $ recurrenceIdentifierDateTimeStart identifier
+          named <- interpretDateTimeStart $ recurrenceIdentifierDateTimeStart identifier
+          mInstant <- tryResolveDateTimeStart named
+          let start = fromMaybe named $ mInstant >>= (`M.lookup` startsByInstant)
           pure (start, recurring :| [])
   flip M.traverseWithKey candidates $ \start these -> do
     let winner =
@@ -351,10 +364,9 @@ recurrenceIdentifierRange = \case
 -- with local time.
 -- @
 --
--- So the value can be compared with a generated instance's start without
--- converting between time zones, and a RECURRENCE-ID that matches none of them
--- is non-conforming input rather than a near miss to be resolved.  The RANGE parameter is not
--- part of the value.
+-- So a floating value names a floating instance, but a value in UTC can name an
+-- instance in a time zone, and only the instants tell whether it does.
+-- The RANGE parameter is not part of the value.
 recurrenceIdentifierDateTimeStart :: RecurrenceIdentifier -> DateTimeStart
 recurrenceIdentifierDateTimeStart = \case
   RecurrenceIdentifierDate _ date -> DateTimeStartDate date

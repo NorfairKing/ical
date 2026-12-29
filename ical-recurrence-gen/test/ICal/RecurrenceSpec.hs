@@ -1088,6 +1088,18 @@ spec = do
         Right (occurrences, notes) -> do
           map occurrenceStart (S.toList (allOccurrences occurrences)) `shouldMatchList` map Just [day 01 01, day 01 02, day 03 01, day 03 02]
           notesFixableErrors notes `shouldBe` [RecurrenceFixableErrorMultipleSeries (UID "test")]
+    it "matches a RECURRENCE-ID at second 59 with an instance at second 60 in a time zone that the calendar does not define" $ do
+      let at :: WholeTimeOfDay -> DateTime
+          at timeOfDay = DateTimeZoned "Missing" $ WholeLocalTime (fromGregorian 2020 01 01) timeOfDay
+      let event = makeEvent (UID "test") (DateTimeStamp (WholeUTCTime (fromGregorian 2020 01 01) 0))
+      let series = event {eventDateTimeStart = Just $ DateTimeStartDateTime $ at (WholeTimeOfDay 10 59 60)}
+      let override =
+            event
+              { eventDateTimeStart = Just $ DateTimeStartDateTime $ at (WholeTimeOfDay 15 0 0),
+                eventRecurrenceIdentifier = Just $ RecurrenceIdentifierDateTime Nothing $ at (WholeTimeOfDay 10 59 59)
+              }
+      occurrences <- shouldConformStrict $ runRWithoutZones $ recurEvents limit [series, override]
+      map occurrenceStart (S.toList (allOccurrences occurrences)) `shouldBe` [eventDateTimeStart override]
   describe "runCalendarR" $
     it "supplies the VTIMEZONE that a quoted TZID refers to" $ do
       calendar <-

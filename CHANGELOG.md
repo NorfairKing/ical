@@ -364,6 +364,10 @@
 
 ## ical-recurrence 0.4.0.0
 
+* A `RECURRENCE-ID` names an instance at the same moment, also when it is written
+  in UTC or in another time zone than the `DTSTART` of the series. Before, such an
+  instance stayed in the recurrence set beside its override, and the calendar was
+  reported with `RecurrenceFixableErrorIdentifierUnmatched`.
 * `Timestamp`, `RecurrenceError`, `ResolutionCtx` and `UnresolutionCtx` hold
   the `WholeLocalTime` and `WholeUTCTime` of ical 0.4.0.0.
 
