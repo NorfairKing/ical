@@ -3,6 +3,7 @@
 {-# LANGUAGE QuasiQuotes #-}
 {-# LANGUAGE RecordWildCards #-}
 {-# LANGUAGE ScopedTypeVariables #-}
+{-# LANGUAGE TypeApplications #-}
 {-# OPTIONS_GHC -fno-warn-orphans #-}
 
 module ICal.Component.Gen where
@@ -522,6 +523,22 @@ componentSpec ::
   (Show a, Eq a, GenValid a, IsComponent a) =>
   Spec
 componentSpec = do
+  it "parses leniently to valid values, from components that are not" $
+    forAll (genBrokenComponent @a) $ \component ->
+      case runConformLenient (componentP component) of
+        Left _ -> pure ()
+        Right (a, _) -> shouldBeValid (a :: a)
+
+  it "parses leniently to values that parse without fixes after rendering, from components that are not valid" $
+    forAll (genBrokenComponent @a) $ \component ->
+      case runConformLenient (componentP component) of
+        Left _ -> pure ()
+        Right (a, _) -> do
+          let renderedText = renderComponentText (a :: a)
+          context (T.unpack renderedText) $ do
+            parsed <- shouldConform $ parseComponentFromText renderedText
+            parsed `shouldBe` a
+
   it "renders to a valid Component" $
     forAllValid $ \component ->
       shouldBeValid $ componentB (component :: a)
@@ -558,6 +575,65 @@ componentSpec = do
       let renderedText = renderComponentText (a :: a)
       parsed <- shouldConform $ parseComponentFromText renderedText
       parsed `shouldBe` a
+
+-- | A component that is likely not to be valid, but close enough to it that it
+-- often still parses leniently.
+genBrokenComponent :: forall a. (GenValid a, IsComponent a) => Gen Component
+genBrokenComponent = do
+  component1 <- componentB <$> (genValid :: Gen a)
+  component2 <- componentB <$> (genValid :: Gen a)
+  genMixedComponent component1 component2
+
+-- | Break the rules of a component by mixing it with another one.
+--
+-- This gives properties that do not fit together, that are missing, that occur
+-- too often, and that have the value or the parameters of another property.
+genMixedComponent :: Component -> Component -> Gen Component
+genMixedComponent component1 component2 = do
+  let valuesOf :: Component -> [ContentLineValue]
+      valuesOf = concatMap NE.toList . M.elems . componentProperties
+  let allValues :: [ContentLineValue]
+      allValues = valuesOf component1 ++ valuesOf component2
+  let breakValue :: ContentLineValue -> Gen ContentLineValue
+      breakValue value = do
+        other <- elements (value : allValues)
+        frequency
+          [ (20, pure value),
+            (1, pure other),
+            (1, pure value {contentLineValueRaw = contentLineValueRaw other}),
+            (1, pure value {contentLineValueParams = contentLineValueParams other}),
+            (1, pure value {contentLineValueParams = M.empty})
+          ]
+  let mixValues :: [ContentLineValue] -> [ContentLineValue] -> Gen [ContentLineValue]
+      mixValues values1 values2 = do
+        values <-
+          frequency
+            [ (10, pure values1),
+              (5, pure values2),
+              (1, pure (values1 ++ values2)),
+              (1, pure [])
+            ]
+        traverse breakValue values
+  let mixComponents :: [Component] -> [Component] -> Gen [Component]
+      mixComponents components1 components2 =
+        case (components1, components2) of
+          (c1 : rest1, c2 : rest2) -> (:) <$> genMixedComponent c1 c2 <*> mixComponents rest1 rest2
+          (rest1, []) -> traverse (\c -> genMixedComponent c c) rest1
+          ([], rest2) -> traverse (\c -> genMixedComponent c c) rest2
+  let mixMaps :: (Ord k) => ([v] -> [v] -> Gen [v]) -> Map k (NonEmpty v) -> Map k (NonEmpty v) -> Gen (Map k (NonEmpty v))
+      mixMaps mix map1 map2 =
+        let valuesIn m key = maybe [] NE.toList (M.lookup key m)
+         in M.mapMaybe NE.nonEmpty
+              <$> M.traverseWithKey
+                (\key _ -> mix (valuesIn map1 key) (valuesIn map2 key))
+                (M.union map1 map2)
+  properties <- mixMaps mixValues (componentProperties component1) (componentProperties component2)
+  subcomponents <- mixMaps mixComponents (componentSubcomponents component1) (componentSubcomponents component2)
+  pure
+    Component
+      { componentProperties = properties,
+        componentSubcomponents = subcomponents
+      }
 
 genOtherProperties :: Gen (Map ContentLineName (NonEmpty OtherProperty))
 genOtherProperties =
