@@ -84,7 +84,15 @@ instance GenValid Calendar where
     calendarTimeZones <- resize e genValid
     withMatchingRecurrenceIdentifiers <$> (withComponent (withDistinctLanguages Calendar {..}) >>= withTimeZonesFor)
 
--- | Make a calendar valid with respect to RFC 5545 section 3.8.4.4.
+-- | Make every recurrence identifier in a calendar match its series.
+--
+-- [section 3.8.4.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4.4)
+--
+-- @
+-- This property MUST have the same
+-- value type as the "DTSTART" property contained within the
+-- recurring component.
+-- @
 withMatchingRecurrenceIdentifiers :: Calendar -> Calendar
 withMatchingRecurrenceIdentifiers =
   runIdentity . traverseCalendarRecurrenceIdentifiers (\seriesStart -> Identity . matchRecurrenceIdentifier seriesStart)
