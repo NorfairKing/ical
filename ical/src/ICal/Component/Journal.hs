@@ -340,9 +340,7 @@ vJournalP timeZones Component {..} = do
   journalSummary <- optionalPropertyP componentProperties
   journalURL <- optionalPropertyP componentProperties
 
-  journalRecurrenceRules <-
-    S.fromList
-      <$> (listOfPropertiesP componentProperties >>= traverse (fixUntil timeZones journalDateTimeStart))
+  journalRecurrenceRules <- listOfPropertiesP componentProperties >>= fixRecurrenceRules timeZones journalDateTimeStart
   when (S.size journalRecurrenceRules > 1) $ emitWarning $ CalendarParseWarningMultipleRecurrenceRules journalRecurrenceRules
 
   journalAttachments <- setOfPropertiesP componentProperties

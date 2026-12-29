@@ -26,7 +26,7 @@ import ICal.Property.Other
 import ICal.PropertyType
 import ICal.PropertyType.Duration.Gen ()
 import ICal.WholeTime
-import Test.QuickCheck (checkCoverage, cover, forAll, oneof)
+import Test.QuickCheck (checkCoverage, choose, cover, forAll, oneof)
 import Test.Syd
 import Test.Syd.Validity hiding (Location)
 
@@ -748,6 +748,52 @@ spec = do
               }
           )
       )
+  describe "matchRecurrenceIdentifier" $ do
+    let day = fromGregorian 2020 01 03
+    let seriesDay = fromGregorian 2020 01 01
+    let time = WholeTimeOfDay 10 00 00
+    let seriesTime = WholeTimeOfDay 18 00 00
+    let onDate = RecurrenceIdentifierDate (Just RecurrenceIdentifierRangeThisAndFuture) (Date day)
+    let at = RecurrenceIdentifierDateTime (Just RecurrenceIdentifierRangeThisAndFuture)
+    let floating = at (DateTimeFloating (WholeLocalTime day time))
+    let inUTC = at (DateTimeUTC (WholeUTCTime day 36000))
+    let zoned = at (DateTimeZoned "A" (WholeLocalTime day time))
+    let identifiers = [onDate, floating, inUTC, zoned]
+    it "gives a valid recurrence identifier" $
+      forAllValid $ \seriesStart ->
+        forAllValid $ \recurrenceIdentifier ->
+          shouldBeValid $ matchRecurrenceIdentifier seriesStart recurrenceIdentifier
+    it "is idempotent" $
+      forAllValid $ \seriesStart ->
+        forAllValid $ \recurrenceIdentifier -> do
+          let once = matchRecurrenceIdentifier seriesStart recurrenceIdentifier
+          matchRecurrenceIdentifier seriesStart once `shouldBe` once
+    it "finds the instance that a time in UTC names, whichever offset the series had before it lost its time zone" $
+      forAll (choose (negate (10 * 3600), 14 * 3600 - 1)) $ \offset ->
+        forAllValid $ \timeOfDay -> do
+          let inUTCOf = RecurrenceIdentifierDateTime Nothing . DateTimeUTC . utcOffsetLocalTimeToUTC (UTCOffset offset)
+          let instanceStart = WholeLocalTime day timeOfDay
+          matchRecurrenceIdentifier (DateTimeStartDateTime (DateTimeFloating (WholeLocalTime seriesDay timeOfDay))) (inUTCOf instanceStart)
+            `shouldBe` RecurrenceIdentifierDateTime Nothing (DateTimeFloating instanceStart)
+          matchRecurrenceIdentifier (DateTimeStartDate (Date seriesDay)) (inUTCOf (WholeLocalTime day wholeMidnight))
+            `shouldBe` RecurrenceIdentifierDate Nothing (Date day)
+    it "keeps the clock time in UTC when the instance would be after the year 9999" $ do
+      let lastDay = fromGregorian 9999 12 31
+      matchRecurrenceIdentifier (DateTimeStartDateTime (DateTimeFloating (WholeLocalTime seriesDay time))) (at (DateTimeUTC (WholeUTCTime lastDay 82800)))
+        `shouldBe` at (DateTimeFloating (WholeLocalTime lastDay (WholeTimeOfDay 23 00 00)))
+    it "gives dates for a series that starts on a date" $
+      map (matchRecurrenceIdentifier (DateTimeStartDate (Date seriesDay))) identifiers
+        `shouldBe` [onDate, onDate, onDate, onDate]
+    it "gives floating times for a series that starts at a floating time" $
+      map (matchRecurrenceIdentifier (DateTimeStartDateTime (DateTimeFloating (WholeLocalTime seriesDay seriesTime)))) identifiers
+        `shouldBe` [at (DateTimeFloating (WholeLocalTime day seriesTime)), floating, at (DateTimeFloating (WholeLocalTime day seriesTime)), floating]
+    it "gives times that are not floating for a series that starts at a time in UTC" $
+      map (matchRecurrenceIdentifier (DateTimeStartDateTime (DateTimeUTC (WholeUTCTime seriesDay 64800)))) identifiers
+        `shouldBe` [at (DateTimeUTC (WholeUTCTime day 64800)), inUTC, inUTC, zoned]
+    it "gives times that are not floating for a series that starts at a time in a time zone" $
+      map (matchRecurrenceIdentifier (DateTimeStartDateTime (DateTimeZoned "B" (WholeLocalTime seriesDay seriesTime)))) identifiers
+        `shouldBe` [at (DateTimeZoned "B" (WholeLocalTime day seriesTime)), at (DateTimeZoned "B" (WholeLocalTime day time)), inUTC, zoned]
+
   describe "RelatedTo" $ do
     genValidSpec @RelatedTo
     propertySpec @RelatedTo

@@ -1,0 +1,6 @@
+A RECURRENCE-ID must have the same form as the DTSTART of the series that it identifies an instance of.
+This one did not, so it was replaced by a guess at the instance that it was meant to identify:
+DateTimeStartDate (Date {unDate = 2020-01-01})
+RecurrenceIdentifierDateTime Nothing (DateTimeFloating (WholeLocalTime {wholeLocalTimeDay = 2020-01-03, wholeLocalTimeTimeOfDay = WholeTimeOfDay {wholeTimeOfDayHour = 0, wholeTimeOfDayMinute = 0, wholeTimeOfDaySecond = 0}}))
+RecurrenceIdentifierDate Nothing (Date {unDate = 2020-01-03})
+

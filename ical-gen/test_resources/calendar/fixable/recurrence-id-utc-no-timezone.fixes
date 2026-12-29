@@ -1,0 +1,8 @@
+There was no VTIMEZONE for a TZID, so its date-times became floating: ParamValueUnquoted "Asia/Tokyo"
+There was no VTIMEZONE for a TZID, so its date-times became floating: ParamValueUnquoted "Asia/Tokyo"
+A RECURRENCE-ID must have the same form as the DTSTART of the series that it identifies an instance of.
+This one did not, so it was replaced by a guess at the instance that it was meant to identify:
+DateTimeStartDateTime (DateTimeFloating (WholeLocalTime {wholeLocalTimeDay = 2020-01-01, wholeLocalTimeTimeOfDay = WholeTimeOfDay {wholeTimeOfDayHour = 8, wholeTimeOfDayMinute = 0, wholeTimeOfDaySecond = 0}}))
+RecurrenceIdentifierDateTime Nothing (DateTimeUTC (WholeUTCTime {wholeUTCTimeDay = 2020-01-02, wholeUTCTimeSecondOfDay = 82800}))
+RecurrenceIdentifierDateTime Nothing (DateTimeFloating (WholeLocalTime {wholeLocalTimeDay = 2020-01-03, wholeLocalTimeTimeOfDay = WholeTimeOfDay {wholeTimeOfDayHour = 8, wholeTimeOfDayMinute = 0, wholeTimeOfDaySecond = 0}}))
+

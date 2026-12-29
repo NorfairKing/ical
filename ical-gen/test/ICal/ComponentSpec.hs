@@ -43,6 +43,57 @@ spec = do
   describe "Calendar" $ do
     genValidSpec @Calendar
     componentSpec @Calendar
+    it "makes the RECURRENCE-ID of a event match its series, when parsing leniently" $
+      forAllValid $ \uid ->
+        forAllValid $ \stamp ->
+          forAllValid $ \seriesStart ->
+            forAllValid $ \start ->
+              forAllValid $ \recurrenceIdentifier -> do
+                let series = (makeEvent uid stamp) {eventDateTimeStart = Just seriesStart}
+                let override =
+                      (makeEvent uid stamp)
+                        { eventDateTimeStart = Just start,
+                          eventRecurrenceIdentifier = Just recurrenceIdentifier
+                        }
+                let calendar = (makeCalendar (ProductIdentifier "Example")) {calendarEvents = [override, series]}
+                parsed <- shouldConformLenient (componentP (componentB calendar) :: Conform CalendarParseError CalendarParseFixableError CalendarParseWarning Calendar)
+                shouldBeValid parsed
+                reparsed <- shouldConformStrict (componentP (componentB parsed) :: Conform CalendarParseError CalendarParseFixableError CalendarParseWarning Calendar)
+                reparsed `shouldBe` parsed
+    it "makes the RECURRENCE-ID of a todo match its series, when parsing leniently" $
+      forAllValid $ \uid ->
+        forAllValid $ \stamp ->
+          forAllValid $ \seriesStart ->
+            forAllValid $ \start ->
+              forAllValid $ \recurrenceIdentifier -> do
+                let series = (makeTodo uid stamp) {todoDateTimeStart = Just seriesStart}
+                let override =
+                      (makeTodo uid stamp)
+                        { todoDateTimeStart = Just start,
+                          todoRecurrenceIdentifier = Just recurrenceIdentifier
+                        }
+                let calendar = (makeCalendar (ProductIdentifier "Example")) {calendarTodos = [override, series]}
+                parsed <- shouldConformLenient (componentP (componentB calendar) :: Conform CalendarParseError CalendarParseFixableError CalendarParseWarning Calendar)
+                shouldBeValid parsed
+                reparsed <- shouldConformStrict (componentP (componentB parsed) :: Conform CalendarParseError CalendarParseFixableError CalendarParseWarning Calendar)
+                reparsed `shouldBe` parsed
+    it "makes the RECURRENCE-ID of a journal match its series, when parsing leniently" $
+      forAllValid $ \uid ->
+        forAllValid $ \stamp ->
+          forAllValid $ \seriesStart ->
+            forAllValid $ \start ->
+              forAllValid $ \recurrenceIdentifier -> do
+                let series = (makeJournal uid stamp) {journalDateTimeStart = Just seriesStart}
+                let override =
+                      (makeJournal uid stamp)
+                        { journalDateTimeStart = Just start,
+                          journalRecurrenceIdentifier = Just recurrenceIdentifier
+                        }
+                let calendar = (makeCalendar (ProductIdentifier "Example")) {calendarJournals = [override, series]}
+                parsed <- shouldConformLenient (componentP (componentB calendar) :: Conform CalendarParseError CalendarParseFixableError CalendarParseWarning Calendar)
+                shouldBeValid parsed
+                reparsed <- shouldConformStrict (componentP (componentB parsed) :: Conform CalendarParseError CalendarParseFixableError CalendarParseWarning Calendar)
+                reparsed `shouldBe` parsed
 
     it "keeps the last instance when the VTIMEZONE of a DTSTART is missing, whichever offset it had" $
       forAll (choose (negate (12 * 3600), 14 * 3600)) $ \offset -> do

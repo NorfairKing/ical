@@ -259,6 +259,21 @@ extra-source-files:
     test_resources/calendar/fixable/rdate-zero-duration.fixed
     test_resources/calendar/fixable/rdate-zero-duration.fixes
     test_resources/calendar/fixable/rdate-zero-duration.ics
+    test_resources/calendar/fixable/recurrence-id-date-timed-series.fixed
+    test_resources/calendar/fixable/recurrence-id-date-timed-series.fixes
+    test_resources/calendar/fixable/recurrence-id-date-timed-series.ics
+    test_resources/calendar/fixable/recurrence-id-floating-utc-series-journal.fixed
+    test_resources/calendar/fixable/recurrence-id-floating-utc-series-journal.fixes
+    test_resources/calendar/fixable/recurrence-id-floating-utc-series-journal.ics
+    test_resources/calendar/fixable/recurrence-id-floating-utc-series-todo.fixed
+    test_resources/calendar/fixable/recurrence-id-floating-utc-series-todo.fixes
+    test_resources/calendar/fixable/recurrence-id-floating-utc-series-todo.ics
+    test_resources/calendar/fixable/recurrence-id-time-date-series.fixed
+    test_resources/calendar/fixable/recurrence-id-time-date-series.fixes
+    test_resources/calendar/fixable/recurrence-id-time-date-series.ics
+    test_resources/calendar/fixable/recurrence-id-utc-no-timezone.fixed
+    test_resources/calendar/fixable/recurrence-id-utc-no-timezone.fixes
+    test_resources/calendar/fixable/recurrence-id-utc-no-timezone.ics
     test_resources/calendar/fixable/refresh-interval-without-value.fixed
     test_resources/calendar/fixable/refresh-interval-without-value.fixes
     test_resources/calendar/fixable/refresh-interval-without-value.ics
@@ -292,6 +307,15 @@ extra-source-files:
     test_resources/calendar/fixable/request-status-unescaped-semicolon.fixed
     test_resources/calendar/fixable/request-status-unescaped-semicolon.fixes
     test_resources/calendar/fixable/request-status-unescaped-semicolon.ics
+    test_resources/calendar/fixable/rrule-without-start-event.fixed
+    test_resources/calendar/fixable/rrule-without-start-event.fixes
+    test_resources/calendar/fixable/rrule-without-start-event.ics
+    test_resources/calendar/fixable/rrule-without-start-journal.fixed
+    test_resources/calendar/fixable/rrule-without-start-journal.fixes
+    test_resources/calendar/fixable/rrule-without-start-journal.ics
+    test_resources/calendar/fixable/rrule-without-start-todo.fixed
+    test_resources/calendar/fixable/rrule-without-start-todo.fixes
+    test_resources/calendar/fixable/rrule-without-start-todo.ics
     test_resources/calendar/fixable/seattle.fixed
     test_resources/calendar/fixable/seattle.fixes
     test_resources/calendar/fixable/seattle.ics
@@ -442,6 +466,10 @@ extra-source-files:
     test_resources/calendar/valid/rdate-period.rendered
     test_resources/calendar/valid/rdate.ics
     test_resources/calendar/valid/rdate.rendered
+    test_resources/calendar/valid/recurrence-id-before-series.ics
+    test_resources/calendar/valid/recurrence-id-before-series.rendered
+    test_resources/calendar/valid/recurrence-id-moved-to-whole-day.ics
+    test_resources/calendar/valid/recurrence-id-moved-to-whole-day.rendered
     test_resources/calendar/valid/rfc-7986.ics
     test_resources/calendar/valid/rfc-7986.rendered
     test_resources/calendar/valid/rfc-9253.ics

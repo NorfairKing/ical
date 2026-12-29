@@ -256,10 +256,10 @@ rescheduleThisAndFuture overrides occurrence = case occurrenceStart occurrence o
 -- exactly after 09:00 is 11:00 in whichever offset that day is in, because
 -- 'addExactDuration' resolves and unresolves through the time zone.
 --
--- All three of these have to share a value type.  A RECURRENCE-ID and the
--- DTSTART of the component carrying it must, by section 3.8.4.4, and every
--- instance of a series has the value type of that series' own DTSTART, so
--- anything else is input that no rescheduling can be derived from.
+-- All three of these have to share a value type.
+-- The RECURRENCE-ID and the instances have that of the DTSTART of the series,
+-- but an override may move a timed instance to a whole day, or the other way
+-- around, and then there is no difference to reschedule the other instances by.
 shiftDateTimeStart ::
   -- | The instance the override names
   DateTimeStart ->

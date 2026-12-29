@@ -3556,12 +3556,11 @@ traverseRecurrenceIdentifierTimeZone visit = \case
   RecurrenceIdentifierDate range d -> pure $ RecurrenceIdentifierDate range d
   RecurrenceIdentifierDateTime range dt -> RecurrenceIdentifierDateTime range <$> traverseDateTimeTimeZone visit dt
 
-{-# ANN validateMRecurrenceIdentifierMDateTimeStart ("DisableMutations" :: String) #-}
-validateMRecurrenceIdentifierMDateTimeStart :: Maybe DateTimeStart -> Maybe RecurrenceIdentifier -> Validation
-validateMRecurrenceIdentifierMDateTimeStart mdts mrid = case (,) <$> mdts <*> mrid of
-  Nothing -> valid
-  Just (dts, rid) -> validateRecurrenceIdentifierDateTimeStart dts rid
-
+-- | Give a recurrence identifier the form of the DTSTART of the series that it
+-- identifies an instance of.
+--
+-- This changes nothing about a recurrence identifier that already has it.
+--
 -- [section 3.8.4.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4.4)
 --
 -- @
@@ -3573,12 +3572,67 @@ validateMRecurrenceIdentifierMDateTimeStart mdts mrid = case (,) <$> mdts <*> mr
 -- contained within the recurring component is specified as a date
 -- with local time.
 -- @
-{-# ANN validateRecurrenceIdentifierDateTimeStart ("DisableMutations" :: String) #-}
-validateRecurrenceIdentifierDateTimeStart :: DateTimeStart -> RecurrenceIdentifier -> Validation
-validateRecurrenceIdentifierDateTimeStart dts rid = case (dts, rid) of
-  (DateTimeStartDate _, RecurrenceIdentifierDate _ _) -> valid
-  (DateTimeStartDateTime _, RecurrenceIdentifierDateTime _ _) -> valid
-  _ -> invalid "Value type of RecurrenceIdentifier and DTSTART differ."
+--
+-- The recurring component is the series, rather than the component with the
+-- recurrence identifier, because the identifier is the original start of the
+-- instance:
+--
+-- @
+-- The property value is the original value of the "DTSTART" property
+-- of the recurrence instance.
+-- @
+--
+-- Most instances start at the same time of day as the series, or at midnight
+-- when it starts on a date.
+-- So that is the guess for a date, and for a time in UTC of which the offset
+-- from UTC is unknown.
+matchRecurrenceIdentifier :: DateTimeStart -> RecurrenceIdentifier -> RecurrenceIdentifier
+matchRecurrenceIdentifier seriesStart recurrenceIdentifier =
+  case seriesStart of
+    DateTimeStartDate _ -> case recurrenceIdentifier of
+      RecurrenceIdentifierDate _ _ -> recurrenceIdentifier
+      RecurrenceIdentifierDateTime range dateTime ->
+        RecurrenceIdentifierDate range $ Date $ case dateTime of
+          DateTimeFloating lt -> wholeLocalTimeDay lt
+          DateTimeUTC ut -> wholeLocalTimeDay $ localTimeAtTimeOfDay wholeMidnight ut
+          DateTimeZoned _ lt -> wholeLocalTimeDay lt
+    DateTimeStartDateTime (DateTimeFloating (WholeLocalTime _ tod)) -> case recurrenceIdentifier of
+      RecurrenceIdentifierDate range (Date day) -> RecurrenceIdentifierDateTime range $ DateTimeFloating $ WholeLocalTime day tod
+      RecurrenceIdentifierDateTime range dateTime -> case dateTime of
+        DateTimeFloating _ -> recurrenceIdentifier
+        DateTimeUTC ut -> RecurrenceIdentifierDateTime range $ DateTimeFloating $ localTimeAtTimeOfDay tod ut
+        DateTimeZoned _ lt -> RecurrenceIdentifierDateTime range $ DateTimeFloating lt
+    DateTimeStartDateTime (DateTimeUTC (WholeUTCTime _ secondOfDay)) -> case recurrenceIdentifier of
+      RecurrenceIdentifierDate range (Date day) -> RecurrenceIdentifierDateTime range $ DateTimeUTC $ WholeUTCTime day secondOfDay
+      RecurrenceIdentifierDateTime range dateTime -> case dateTime of
+        DateTimeFloating lt -> RecurrenceIdentifierDateTime range $ DateTimeUTC $ wholeLocalTimeToUTC Time.utc lt
+        DateTimeUTC _ -> recurrenceIdentifier
+        DateTimeZoned _ _ -> recurrenceIdentifier
+    DateTimeStartDateTime (DateTimeZoned tzid (WholeLocalTime _ tod)) -> case recurrenceIdentifier of
+      RecurrenceIdentifierDate range (Date day) -> RecurrenceIdentifierDateTime range $ DateTimeZoned tzid $ WholeLocalTime day tod
+      RecurrenceIdentifierDateTime range dateTime -> case dateTime of
+        DateTimeFloating lt -> RecurrenceIdentifierDateTime range $ DateTimeZoned tzid lt
+        DateTimeUTC _ -> recurrenceIdentifier
+        DateTimeZoned _ _ -> recurrenceIdentifier
+
+-- | The local time with this time of day that a time in UTC is, somewhere.
+--
+-- Offsets from UTC span more than a day, so for some times of day there are two
+-- such local times.
+-- This leaves out the offsets below -1000, where hardly anyone lives.
+--
+-- If the local time is in a year that cannot be written, this is the clock time
+-- in UTC.
+localTimeAtTimeOfDay :: WholeTimeOfDay -> WholeUTCTime -> WholeLocalTime
+localTimeAtTimeOfDay timeOfDay ut =
+  let WholeLocalTime earliestDay earliestTimeOfDay = utcOffsetUTCToLocalTime (UTCOffset (negate (10 * 60 * 60))) ut
+      day :: Time.Day
+      day = if timeOfDay >= earliestTimeOfDay then earliestDay else Time.addDays 1 earliestDay
+      localTime :: WholeLocalTime
+      localTime = WholeLocalTime day timeOfDay
+   in if isValid localTime
+        then localTime
+        else wholeUTCToLocalTime Time.utc ut
 
 -- | Related To
 --
