@@ -1,0 +1,3 @@
+There was no VTIMEZONE for a TZID, so its date-times became floating: ParamValueUnquoted "One"
+There was no VTIMEZONE for a TZID, so its date-times became floating: ParamValueUnquoted "Two"
+The ContentLineName {unContentLineName = "DTEND"} was not later than the DTSTART, so it was omitted: DateTimeStartDateTime (DateTimeFloating (WholeLocalTime {wholeLocalTimeDay = 2020-01-01, wholeLocalTimeTimeOfDay = WholeTimeOfDay {wholeTimeOfDayHour = 10, wholeTimeOfDayMinute = 0, wholeTimeOfDaySecond = 0}})) Right (DateTimeFloating (WholeLocalTime {wholeLocalTimeDay = 2020-01-01, wholeLocalTimeTimeOfDay = WholeTimeOfDay {wholeTimeOfDayHour = 9, wholeTimeOfDayMinute = 0, wholeTimeOfDaySecond = 0}}))

@@ -14,6 +14,7 @@ module ICal.Component.Todo
   ( Todo (..),
     makeTodo,
     traverseTodoTimeZones,
+    omitTodoDueNotLater,
     todoPropertyNames,
   )
 where
@@ -279,6 +280,7 @@ validateTodo t@Todo {..} =
     [ genericValidate t,
       validateMDateTimeStartRRule todoDateTimeStart todoRecurrenceRules,
       validateMDateTimeStartEndValueType todoDateTimeStart (todoDateTimeDueDuration >>= either (Just . dateTimeDueToEither) (const Nothing)),
+      validateMDateTimeStartEndLater todoDateTimeStart (todoDateTimeDueDuration >>= either (Just . dateTimeDueToEither) (const Nothing)),
       -- [section 3.6.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.2)
       --
       -- @
@@ -401,7 +403,16 @@ vTodoP Component {..} = do
   todoAlarms <- subComponentsP componentSubcomponents
 
   todoOtherProperties <- otherPropertiesP todoPropertyNames componentProperties
-  pure Todo {..}
+  omitTodoDueNotLater emitFixableError Todo {..}
+
+-- | Leave out a DUE that is not later than the DTSTART, and report it
+omitTodoDueNotLater :: (Applicative f) => (CalendarParseFixableError -> f ()) -> Todo -> f Todo
+omitTodoDueNotLater report todo = case todoDateTimeDueDuration todo of
+  Just (Left due) ->
+    (\mDue -> todo {todoDateTimeDueDuration = Left <$> mDue})
+      <$> omitEndNotLater report "DUE" dateTimeDueToEither (todoDateTimeStart todo) due
+  Just (Right _) -> pure todo
+  Nothing -> pure todo
 
 vTodoB :: Todo -> Component
 vTodoB Todo {..} =

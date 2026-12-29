@@ -66,6 +66,46 @@ spec = do
                 notesWarnings = []
               }
           )
+  describe "endIsLaterThanStart" $ do
+    let day = fromGregorian 2020 01 02
+    let earlier = WholeLocalTime day (WholeTimeOfDay 10 00 00)
+    let later = WholeLocalTime day (WholeTimeOfDay 11 00 00)
+    let utc = WholeUTCTime day
+    let compareTo start = map (endIsLaterThanStart start)
+    it "compares dates" $
+      compareTo
+        (DateTimeStartDate (Date day))
+        [Left (Date (fromGregorian 2020 01 01)), Left (Date day), Left (Date (fromGregorian 2020 01 03))]
+        `shouldBe` [False, False, True]
+    it "compares floating date-times" $
+      compareTo
+        (DateTimeStartDateTime (DateTimeFloating later))
+        [Right (DateTimeFloating earlier), Right (DateTimeFloating later)]
+        `shouldBe` [False, False]
+    it "compares UTC date-times" $
+      compareTo
+        (DateTimeStartDateTime (DateTimeUTC (utc 2)))
+        [Right (DateTimeUTC (utc 1)), Right (DateTimeUTC (utc 2)), Right (DateTimeUTC (utc 3))]
+        `shouldBe` [False, False, True]
+    it "compares date-times in the same time zone" $
+      compareTo
+        (DateTimeStartDateTime (DateTimeZoned "One" earlier))
+        [Right (DateTimeZoned "One" earlier), Right (DateTimeZoned "One" later)]
+        `shouldBe` [False, True]
+    it "accepts date-times that take a time zone to compare" $ do
+      compareTo
+        (DateTimeStartDateTime (DateTimeZoned "One" later))
+        [Right (DateTimeZoned "Two" earlier), Right (DateTimeFloating earlier), Right (DateTimeUTC (utc 0))]
+        `shouldBe` [True, True, True]
+      endIsLaterThanStart (DateTimeStartDateTime (DateTimeFloating later)) (Right (DateTimeUTC (utc 0)))
+        `shouldBe` True
+      endIsLaterThanStart (DateTimeStartDateTime (DateTimeUTC (utc 86399))) (Right (DateTimeFloating earlier))
+        `shouldBe` True
+    it "leaves an end of another value type to the check of value types" $ do
+      endIsLaterThanStart (DateTimeStartDate (Date day)) (Right (DateTimeUTC (WholeUTCTime (fromGregorian 2019 01 01) 0)))
+        `shouldBe` True
+      endIsLaterThanStart (DateTimeStartDateTime (DateTimeFloating later)) (Left (Date (fromGregorian 2019 01 01)))
+        `shouldBe` True
   describe "fixEndValueType" $
     it "cannot give a date to an end during the last day that four digits can write" $
       fixEndValueType

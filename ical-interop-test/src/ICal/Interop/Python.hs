@@ -178,7 +178,7 @@ icalendarExclusions =
     exclusion
       "leap seconds and the year 0"
       ( rejects (inEvent ["DTEND:19970630T235960Z"])
-          :| [ rejects (inEvent ["DTEND:00000101T000000Z"])
+          :| [ rejects (inEvent ["DTSTART:00000101T000000Z"])
              ]
       )
       ( withoutLeapSeconds

@@ -158,8 +158,8 @@ vobjectExclusions =
     -- the year 2000.
     exclusion
       "the year 0"
-      ( changes (inEvent ["DTEND:00000101T000000Z"])
-          :| [ rejects (inEvent ["DTSTART;VALUE=DATE:19960918", "DTEND;VALUE=DATE:00000101"])
+      ( changes (inEvent ["DTSTART:00000101T000000Z"])
+          :| [ rejects (inEvent ["DTSTART;VALUE=DATE:00000101"])
              ]
       )
       withoutYearZero,

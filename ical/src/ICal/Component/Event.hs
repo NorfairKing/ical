@@ -14,6 +14,7 @@ module ICal.Component.Event
   ( Event (..),
     makeEvent,
     traverseEventTimeZones,
+    omitEventEndNotLater,
     eventPropertyNames,
   )
 where
@@ -200,6 +201,16 @@ import ICal.PropertyType
 --     TRANSP:TRANSPARENT
 --     END:VEVENT
 -- @
+--
+-- [Erratum 6109](https://www.rfc-editor.org/errata/eid6109)
+--
+-- @
+-- It should say:
+--
+-- The anniversary type of "VEVENT" can span more than one date (i.e., "DTEND"
+-- property value is set to a calendar date at least two days after the "DTSTART"
+-- property value).
+-- @
 data Event = Event
   { -- [section 3.6.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.1)
     --
@@ -341,11 +352,26 @@ data Event = Event
     --              )
     -- @
 
-    -- | This property is one of the new properties specified in RFC 7986.
+    -- | [RFC 7986 section 5.9](https://datatracker.ietf.org/doc/html/rfc7986#section-5.9)
+    --
+    -- @
+    -- Purpose:  This property specifies a color used for displaying the
+    --    calendar, event, todo, or journal data.
+    -- @
     eventColor :: !(Maybe Color),
-    -- | This property is one of the new properties specified in RFC 7986.
+    -- | [RFC 7986 section 5.11](https://datatracker.ietf.org/doc/html/rfc7986#section-5.11)
+    --
+    -- @
+    -- Purpose:  This property specifies information for accessing a
+    --    conferencing system.
+    -- @
     eventConferences :: ![Conference],
-    -- | This property is one of the new properties specified in RFC 7986.
+    -- | [RFC 7986 section 5.10](https://datatracker.ietf.org/doc/html/rfc7986#section-5.10)
+    --
+    -- @
+    -- Purpose:  This property specifies an image associated with the
+    --    calendar or a calendar component.
+    -- @
     eventImages :: ![Image],
     -- [section 3.6.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.1)
     --
@@ -370,6 +396,7 @@ validateEvent e@Event {..} =
     [ genericValidate e,
       validateMDateTimeStartRRule eventDateTimeStart eventRecurrenceRules,
       validateMDateTimeStartEndValueType eventDateTimeStart (eventDateTimeEndDuration >>= either (Just . dateTimeEndToEither) (const Nothing)),
+      validateMDateTimeStartEndLater eventDateTimeStart (eventDateTimeEndDuration >>= either (Just . dateTimeEndToEither) (const Nothing)),
       validateMRecurrenceIdentifierMDateTimeStart eventDateTimeStart eventRecurrenceIdentifier,
       validateOtherProperties eventOtherProperties
     ]
@@ -472,7 +499,16 @@ vEventP Component {..} = do
   eventImages <- listOfPropertiesP componentProperties
   eventAlarms <- subComponentsP componentSubcomponents
   eventOtherProperties <- otherPropertiesP eventPropertyNames componentProperties
-  pure Event {..}
+  omitEventEndNotLater emitFixableError Event {..}
+
+-- | Leave out a DTEND that is not later than the DTSTART, and report it
+omitEventEndNotLater :: (Applicative f) => (CalendarParseFixableError -> f ()) -> Event -> f Event
+omitEventEndNotLater report event = case eventDateTimeEndDuration event of
+  Just (Left end) ->
+    (\mEnd -> event {eventDateTimeEndDuration = Left <$> mEnd})
+      <$> omitEndNotLater report "DTEND" dateTimeEndToEither (eventDateTimeStart event) end
+  Just (Right _) -> pure event
+  Nothing -> pure event
 
 vEventB :: Event -> Component
 vEventB Event {..} =

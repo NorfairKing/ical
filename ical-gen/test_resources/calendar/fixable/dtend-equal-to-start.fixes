@@ -1,0 +1,1 @@
+The ContentLineName {unContentLineName = "DTEND"} was not later than the DTSTART, so it was omitted: DateTimeStartDateTime (DateTimeUTC (WholeUTCTime {wholeUTCTimeDay = 2020-01-01, wholeUTCTimeSecondOfDay = 36000})) Right (DateTimeUTC (WholeUTCTime {wholeUTCTimeDay = 2020-01-01, wholeUTCTimeSecondOfDay = 36000}))

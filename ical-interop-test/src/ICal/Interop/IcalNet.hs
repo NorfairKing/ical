@@ -160,7 +160,7 @@ icalNetExclusions =
     -- Ical.Net holds date-times as a .NET DateTime, which starts at the year 1.
     exclusion
       "the year 0"
-      (rejects (inEvent ["DTEND:00000101T000000Z"]) :| [])
+      (rejects (inEvent ["DTSTART:00000101T000000Z"]) :| [])
       withoutYearZero,
     -- Ical.Net drops the FREEBUSY properties of a VFREEBUSY.
     exclusion

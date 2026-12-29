@@ -58,6 +58,8 @@ module ICal.Component.Class
     fixDateTimeEnd,
     fixDateTimeDue,
     fixEndValueType,
+    endIsLaterThanStart,
+    omitEndNotLater,
     dateTimeEndToEither,
     dateTimeEndFromEither,
     dateTimeDueToEither,
@@ -66,6 +68,7 @@ module ICal.Component.Class
     -- * Helper functions for validation
     validateMDateTimeStartRRule,
     validateMDateTimeStartEndValueType,
+    validateMDateTimeStartEndLater,
     validateDateTimeStartRRule,
   )
 where
@@ -448,6 +451,11 @@ data CalendarParseFixableError
       !(Either Date DateTime)
       -- New end, with the value type of the start
       !(Either Date DateTime)
+  | -- | An end that is not later than the start, which is omitted
+    CalendarParseFixableErrorEndNotLaterOmitted
+      !ContentLineName
+      !DateTimeStart
+      !(Either Date DateTime)
   | -- | A REPEAT in an alarm without the DURATION it needs, which is omitted
     CalendarParseFixableErrorAlarmRepeatWithoutDurationOmitted !Repeat
   | -- | A DURATION in an alarm without the REPEAT it needs, which is omitted
@@ -488,6 +496,8 @@ instance Exception CalendarParseFixableError where
       unwords ["DURATION may only occur in a VTODO with a DTSTART, so it was omitted:", show @Duration duration]
     CalendarParseFixableErrorEndValueTypeFixed name start old new ->
       unwords ["The value type of", show @ContentLineName name, "did not match the value type of DTSTART, so it was changed:", show @DateTimeStart start, show @(Either Date DateTime) old, show @(Either Date DateTime) new]
+    CalendarParseFixableErrorEndNotLaterOmitted name start end ->
+      unwords ["The", show @ContentLineName name, "was not later than the DTSTART, so it was omitted:", show @DateTimeStart start, show @(Either Date DateTime) end]
     CalendarParseFixableErrorAlarmRepeatWithoutDurationOmitted r ->
       unwords ["An alarm had a REPEAT without a DURATION, so the REPEAT was omitted:", show @Repeat r]
     CalendarParseFixableErrorAlarmDurationWithoutRepeatOmitted d ->
@@ -871,6 +881,75 @@ validateMDateTimeStartEndValueType mStart mEnd =
         fixEndValueType start end == Just end
     _ -> valid
 
+{-# ANN validateMDateTimeStartEndLater ("DisableMutations" :: String) #-}
+validateMDateTimeStartEndLater :: Maybe DateTimeStart -> Maybe (Either Date DateTime) -> Validation
+validateMDateTimeStartEndLater mStart mEnd =
+  case (mStart, mEnd) of
+    (Just start, Just end) ->
+      declare "The end is later than the start" $
+        endIsLaterThanStart start end
+    _ -> valid
+
+-- | Whether an end is later than a start, as far as the two can be compared
+--
+-- [section 3.8.2.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.2)
+--
+-- @
+-- The value type
+-- of this property MUST be the same as the "DTSTART" property, and
+-- its value MUST be later in time than the value of the "DTSTART"
+-- property.
+-- @
+--
+-- [section 3.8.2.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.3)
+--
+-- @
+-- the value type of this property MUST be the
+-- same as the "DTSTART" property, and the value of this property
+-- MUST be later in time than the value of the "DTSTART" property.
+-- @
+--
+-- [Erratum 4626](https://www.rfc-editor.org/errata/eid4626)
+--
+-- @
+-- It should say:
+--
+-- 6.  The value of the "DUE" property MUST be strictly later in time than
+--     the value of the "DTSTART" property (as opposed to only "equal or
+--     later in time").
+-- @
+--
+-- Comparing date-times in two different time zones takes the definitions of
+-- those time zones, which a component does not have, so any end passes then.
+-- Within one time zone, this compares the local times as written.
+endIsLaterThanStart :: DateTimeStart -> Either Date DateTime -> Bool
+endIsLaterThanStart start end = case (start, end) of
+  (DateTimeStartDate startDate, Left endDate) -> endDate > startDate
+  (DateTimeStartDateTime startDateTime, Right endDateTime) -> case (startDateTime, endDateTime) of
+    (DateTimeFloating startTime, DateTimeFloating endTime) -> endTime > startTime
+    (DateTimeUTC startTime, DateTimeUTC endTime) -> endTime > startTime
+    (DateTimeZoned startZone startTime, DateTimeZoned endZone endTime) -> startZone /= endZone || endTime > startTime
+    (DateTimeFloating _, _) -> True
+    (DateTimeUTC _, _) -> True
+    (DateTimeZoned _ _, _) -> True
+  (DateTimeStartDate _, Right _) -> True
+  (DateTimeStartDateTime _, Left _) -> True
+
+-- | Leave out an end that is not later than its start, and report it
+omitEndNotLater ::
+  (Applicative f) =>
+  (CalendarParseFixableError -> f ()) ->
+  ContentLineName ->
+  (end -> Either Date DateTime) ->
+  Maybe DateTimeStart ->
+  end ->
+  f (Maybe end)
+omitEndNotLater report name toEither mStart end = case mStart of
+  Just start
+    | not (endIsLaterThanStart start (toEither end)) ->
+        Nothing <$ report (CalendarParseFixableErrorEndNotLaterOmitted name start (toEither end))
+  _ -> pure (Just end)
+
 fixDateTimeEnd :: Maybe DateTimeStart -> DateTimeEnd -> CP DateTimeEnd
 fixDateTimeEnd mStart end =
   dateTimeEndFromEither <$> fixEnd "DTEND" mStart (dateTimeEndToEither end)
@@ -934,11 +1013,25 @@ dateTimeDueFromEither = either DateTimeDueDate DateTimeDueDateTime
 
 -- | The properties of a component that it has no field for.
 --
--- [section 3.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6)
--- allows @iana-prop@ and @x-prop@ in every component, so a component keeps
--- them.
+-- Every component allows @iana-prop@ and @x-prop@, so a component keeps them.
 -- A property that ical knows but that the component has no field for is not
 -- one of them, so parsing leaves it out as a fixable error.
+--
+-- [RFC 5545 section 3.8.8.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.8.1)
+--
+-- @
+-- Description:  This specification allows other properties registered
+--    with IANA to be specified in any calendar components.  Compliant
+--    applications are expected to be able to parse these other IANA-
+--    registered properties but can ignore them.
+-- @
+--
+-- [RFC 5545 section 3.8.8.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.8.2)
+--
+-- @
+-- Conformance:  This property can be specified in any calendar
+--    component.
+-- @
 otherPropertiesP ::
   -- | The names of the properties that the component has fields for
   Set ContentLineName ->

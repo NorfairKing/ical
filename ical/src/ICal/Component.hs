@@ -191,7 +191,7 @@ data Calendar = Calendar
     calendarCalendarScale :: !CalendarScale,
     calendarMethod :: !(Maybe Method),
     -- | The non-standard @X-WR-TIMEZONE@ property: the calendar's default
-    -- display time zone. Not part of RFC 5545, but ubiquitous in the wild.
+    -- display time zone. Not part of any specification, but ubiquitous in the wild.
     calendarTimeZoneIdentifier :: !(Maybe CalendarTimeZoneIdentifier),
     -- From [Section 4 of RFC 7986](https://datatracker.ietf.org/doc/html/rfc7986#section-4):
     --
@@ -216,25 +216,78 @@ data Calendar = Calendar
     --              )
     -- @
 
-    -- | This property is one of the new properties specified in RFC 7986.
+    -- | [RFC 7986 section 5.3](https://datatracker.ietf.org/doc/html/rfc7986#section-5.3)
+    --
+    -- @
+    -- Purpose:  This property specifies the persistent, globally unique
+    --    identifier for the iCalendar object.  This can be used, for
+    --    example, to identify duplicate calendar streams that a client may
+    --    have been given access to.  It can be used in conjunction with the
+    --    "LAST-MODIFIED" property also specified on the "VCALENDAR" object
+    --    to identify the most recent version of a calendar.
+    -- @
     calendarUID :: !(Maybe UID),
-    -- | This property is one of the new properties specified in RFC 7986.
+    -- | [RFC 7986 section 5.4](https://datatracker.ietf.org/doc/html/rfc7986#section-5.4)
+    --
+    -- @
+    -- Purpose:  This property specifies the date and time that the
+    --    information associated with the calendar was last revised.
+    -- @
     calendarLastModified :: !(Maybe LastModified),
-    -- | This property is one of the new properties specified in RFC 7986.
+    -- | [RFC 7986 section 5.5](https://datatracker.ietf.org/doc/html/rfc7986#section-5.5)
+    --
+    -- @
+    -- Purpose:  This property may be used to convey a location where a more
+    --    dynamic rendition of the calendar information can be found.
+    -- @
     calendarURL :: !(Maybe URL),
-    -- | This property is one of the new properties specified in RFC 7986.
+    -- | [RFC 7986 section 5.7](https://datatracker.ietf.org/doc/html/rfc7986#section-5.7)
+    --
+    -- @
+    -- Purpose:  This property specifies a suggested minimum interval for
+    --    polling for changes of the calendar data from the original source
+    --    of that data.
+    -- @
     calendarRefreshInterval :: !(Maybe RefreshInterval),
-    -- | This property is one of the new properties specified in RFC 7986.
+    -- | [RFC 7986 section 5.8](https://datatracker.ietf.org/doc/html/rfc7986#section-5.8)
+    --
+    -- @
+    -- Purpose:  This property identifies a URI where calendar data can be
+    --    refreshed from.
+    -- @
     calendarSource :: !(Maybe Source),
-    -- | This property is one of the new properties specified in RFC 7986.
+    -- | [RFC 7986 section 5.9](https://datatracker.ietf.org/doc/html/rfc7986#section-5.9)
+    --
+    -- @
+    -- Purpose:  This property specifies a color used for displaying the
+    --    calendar, event, todo, or journal data.
+    -- @
     calendarColor :: !(Maybe Color),
-    -- | This property is one of the new properties specified in RFC 7986.
+    -- | [RFC 7986 section 5.1](https://datatracker.ietf.org/doc/html/rfc7986#section-5.1)
+    --
+    -- @
+    -- Purpose:  This property specifies the name of the calendar.
+    -- @
     calendarNames :: ![Name],
-    -- | This property is one of the new properties specified in RFC 7986.
+    -- | [RFC 7986 section 5.2](https://datatracker.ietf.org/doc/html/rfc7986#section-5.2)
+    --
+    -- @
+    -- Purpose:  This property specifies the description of the calendar.
+    -- @
     calendarDescriptions :: ![Description],
-    -- | This property is one of the new properties specified in RFC 7986.
+    -- | [RFC 7986 section 5.6](https://datatracker.ietf.org/doc/html/rfc7986#section-5.6)
+    --
+    -- @
+    -- Purpose:  This property defines the categories for an entire
+    --    calendar.
+    -- @
     calendarCategories :: !(Set Categories),
-    -- | This property is one of the new properties specified in RFC 7986.
+    -- | [RFC 7986 section 5.10](https://datatracker.ietf.org/doc/html/rfc7986#section-5.10)
+    --
+    -- @
+    -- Purpose:  This property specifies an image associated with the
+    --    calendar or a calendar component.
+    -- @
     calendarImages :: ![Image],
     -- [section 3.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6)
     --
@@ -375,15 +428,18 @@ instance IsComponent Calendar where
 
     let calendar = Calendar {..}
     unless (calendarHasComponents calendar) $ unfixableError CalendarParseErrorCalendarWithoutComponents
-    traverseCalendarTimeZones
-      ( \tzid ->
-          if any (timeZoneIdentifierParamRefersTo tzid . timeZoneId) calendarTimeZones
-            then pure (Just tzid)
-            else do
-              emitFixableError $ CalendarParseFixableErrorTimeZoneIdentifierWithoutTimeZone tzid
-              pure Nothing
-      )
-      calendar
+    withFloatingTimes <-
+      traverseCalendarTimeZones
+        ( \tzid ->
+            if any (timeZoneIdentifierParamRefersTo tzid . timeZoneId) calendarTimeZones
+              then pure (Just tzid)
+              else do
+                emitFixableError $ CalendarParseFixableErrorTimeZoneIdentifierWithoutTimeZone tzid
+                pure Nothing
+        )
+        calendar
+    -- Date-times that became floating can be compared when they could not before.
+    omitCalendarEndsNotLater emitFixableError withFloatingTimes
 
   componentB Calendar {..} =
     Component
@@ -545,6 +601,20 @@ calendarHasComponents calendar =
 calendarTimeZoneIdentifierParams :: Calendar -> Set TimeZoneIdentifierParam
 calendarTimeZoneIdentifierParams =
   getConst . traverseCalendarTimeZones (Const . S.singleton)
+
+-- | Leave out every end that is not later than its start, and report it
+omitCalendarEndsNotLater :: (Applicative f) => (CalendarParseFixableError -> f ()) -> Calendar -> f Calendar
+omitCalendarEndsNotLater report calendar =
+  ( \events todos freeBusys ->
+      calendar
+        { calendarEvents = events,
+          calendarTodos = todos,
+          calendarFreeBusys = freeBusys
+        }
+  )
+    <$> traverse (omitEventEndNotLater report) (calendarEvents calendar)
+    <*> traverse (omitTodoDueNotLater report) (calendarTodos calendar)
+    <*> traverse (omitFreeBusyEndNotLater report) (calendarFreeBusys calendar)
 
 -- | Visit the time zones of a calendar, whose date-times become floating when
 -- the visit gives no time zone.

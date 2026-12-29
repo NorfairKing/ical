@@ -211,8 +211,8 @@ biweeklyExclusions =
     -- 0, so it changes the days that these do not have.
     exclusion
       "the year 0 and the days that the Gregorian cutover skipped"
-      ( changes (inEvent ["DTEND:15821010T000000Z"])
-          :| [ changes (inEvent ["DTEND:00000101T000000Z"])
+      ( changes (inEvent ["DTSTART:15821010T000000Z"])
+          :| [ changes (inEvent ["DTSTART:00000101T000000Z"])
              ]
       )
       ( withoutGregorianCutover

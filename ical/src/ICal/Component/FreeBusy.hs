@@ -14,10 +14,12 @@ module ICal.Component.FreeBusy
   ( FreeBusy (..),
     makeFreeBusy,
     traverseFreeBusyTimeZones,
+    omitFreeBusyEndNotLater,
     freebusyPropertyNames,
   )
 where
 
+import Conformance
 import Control.DeepSeq
 import Data.List.NonEmpty (NonEmpty)
 import Data.Map.Strict (Map)
@@ -172,19 +174,17 @@ import ICal.Property.Other (OtherProperty)
 --     URL:http://www.example.com/calendar/busytime/jsmith.ifb
 --     END:VFREEBUSY
 -- @
--- with erratum [1916](https://www.rfc-editor.org/errata/eid1916):
+--
+-- [Erratum 1916](https://www.rfc-editor.org/errata/eid1916)
+--
 -- @
---     BEGIN:VFREEBUSY
---     UID:19970901T115957Z-76A912@example.com
---     DTSTAMP:19970901T120000Z
---     ORGANIZER:mailto:jsmith@example.com
---     DTSTART:19980313T141711Z
---     DTEND:19980410T141711Z
---     FREEBUSY:19980314T233000Z/19980315T003000Z
---     FREEBUSY:19980316T153000Z/19980316T163000Z
---     FREEBUSY:19980318T030000Z/19980318T040000Z
---     URL:http://www.example.com/calendar/busytime/jsmith.ifb
---     END:VFREEBUSY
+-- It should say:
+--
+-- BEGIN:VFREEBUSY
+-- UID:19970901T115957Z-76A912@example.com
+-- DTSTAMP:19970901T120000Z
+-- ORGANIZER:mailto:jsmith@example.com
+--           ^^^^^^^
 -- @
 --
 -- [Appendix A.1](https://datatracker.ietf.org/doc/html/rfc5545#appendix-A.1)
@@ -192,6 +192,20 @@ import ICal.Property.Other (OtherProperty)
 -- @
 -- 5.  The "DURATION" property can no longer appear in "VFREEBUSY"
 --     components.
+-- @
+--
+-- [Erratum 2038](https://www.rfc-editor.org/errata/eid2038)
+--
+-- @
+-- It should say:
+--
+--    5.  The "DURATION" property can no longer appear in "VFREEBUSY"
+--        components.
+--
+--    6.  Use of the "charset" Content-Type parameter in MIME transports
+--        is now mandatory.
+--
+-- A.2. Restrictions Removed
 -- @
 --
 -- A free/busy component has no duration, so a DURATION is ignored.
@@ -249,6 +263,7 @@ validateFreeBusy :: FreeBusy -> Validation
 validateFreeBusy v@FreeBusy {..} =
   mconcat
     [ genericValidate v,
+      validateMDateTimeStartEndLater freebusyDateTimeStart (dateTimeEndToEither <$> freebusyDateTimeEnd),
       validateOtherProperties freebusyOtherProperties
     ]
 
@@ -296,7 +311,24 @@ vFreeBusyP Component {..} = do
   freebusyRequestStatuses <- setOfPropertiesP componentProperties
 
   freebusyOtherProperties <- otherPropertiesP freebusyPropertyNames componentProperties
-  pure FreeBusy {..}
+  omitFreeBusyEndNotLater emitFixableError FreeBusy {..}
+
+-- | Leave out a DTEND that is not later than the DTSTART, and report it
+--
+-- [section 3.8.2.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.2)
+--
+-- @
+-- Within the "VFREEBUSY" calendar component, this property defines
+-- the end date and time for the free or busy time information.  The
+-- time MUST be specified in the UTC time format.  The value MUST be
+-- later in time than the value of the "DTSTART" property.
+-- @
+omitFreeBusyEndNotLater :: (Applicative f) => (CalendarParseFixableError -> f ()) -> FreeBusy -> f FreeBusy
+omitFreeBusyEndNotLater report freeBusy = case freebusyDateTimeEnd freeBusy of
+  Just end ->
+    (\mEnd -> freeBusy {freebusyDateTimeEnd = mEnd})
+      <$> omitEndNotLater report "DTEND" dateTimeEndToEither (freebusyDateTimeStart freeBusy) end
+  Nothing -> pure freeBusy
 
 vFreeBusyB :: FreeBusy -> Component
 vFreeBusyB FreeBusy {..} =

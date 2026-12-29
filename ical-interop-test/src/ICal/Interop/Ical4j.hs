@@ -212,7 +212,7 @@ ical4jExclusions =
     -- ical4j parses the year as a year of an era, which starts at 1.
     exclusion
       "the year 0"
-      (rejects (inEvent ["DTEND:00000101T000000Z"]) :| [])
+      (rejects (inEvent ["DTSTART:00000101T000000Z"]) :| [])
       withoutYearZero,
     -- ical4j renders a duration of hours and seconds without minutes.
     exclusion

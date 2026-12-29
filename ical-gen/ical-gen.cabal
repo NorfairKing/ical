@@ -91,6 +91,9 @@ extra-source-files:
     test_resources/calendar/fixable/dtend-and-duration.fixed
     test_resources/calendar/fixable/dtend-and-duration.fixes
     test_resources/calendar/fixable/dtend-and-duration.ics
+    test_resources/calendar/fixable/dtend-date-before-start.fixed
+    test_resources/calendar/fixable/dtend-date-before-start.fixes
+    test_resources/calendar/fixable/dtend-date-before-start.ics
     test_resources/calendar/fixable/dtend-date-time-with-date-start.fixed
     test_resources/calendar/fixable/dtend-date-time-with-date-start.fixes
     test_resources/calendar/fixable/dtend-date-time-with-date-start.ics
@@ -103,6 +106,9 @@ extra-source-files:
     test_resources/calendar/fixable/dtend-date-with-zoned-start.fixed
     test_resources/calendar/fixable/dtend-date-with-zoned-start.fixes
     test_resources/calendar/fixable/dtend-date-with-zoned-start.ics
+    test_resources/calendar/fixable/dtend-equal-to-start.fixed
+    test_resources/calendar/fixable/dtend-equal-to-start.fixes
+    test_resources/calendar/fixable/dtend-equal-to-start.ics
     test_resources/calendar/fixable/dtend-midnight-with-date-start.fixed
     test_resources/calendar/fixable/dtend-midnight-with-date-start.fixes
     test_resources/calendar/fixable/dtend-midnight-with-date-start.ics
@@ -115,6 +121,9 @@ extra-source-files:
     test_resources/calendar/fixable/due-and-duration.fixed
     test_resources/calendar/fixable/due-and-duration.fixes
     test_resources/calendar/fixable/due-and-duration.ics
+    test_resources/calendar/fixable/due-before-start.fixed
+    test_resources/calendar/fixable/due-before-start.fixes
+    test_resources/calendar/fixable/due-before-start.ics
     test_resources/calendar/fixable/due-date-time-with-date-start.fixed
     test_resources/calendar/fixable/due-date-time-with-date-start.fixes
     test_resources/calendar/fixable/due-date-time-with-date-start.ics
@@ -151,6 +160,9 @@ extra-source-files:
     test_resources/calendar/fixable/fmttype-without-subtype.fixed
     test_resources/calendar/fixable/fmttype-without-subtype.fixes
     test_resources/calendar/fixable/fmttype-without-subtype.ics
+    test_resources/calendar/fixable/freebusy-dtend-equal-to-start.fixed
+    test_resources/calendar/fixable/freebusy-dtend-equal-to-start.fixes
+    test_resources/calendar/fixable/freebusy-dtend-equal-to-start.ics
     test_resources/calendar/fixable/freebusy-zero-duration.fixed
     test_resources/calendar/fixable/freebusy-zero-duration.fixes
     test_resources/calendar/fixable/freebusy-zero-duration.ics
@@ -268,6 +280,9 @@ extra-source-files:
     test_resources/calendar/fixable/trailing-white-space-without-crlf.fixed
     test_resources/calendar/fixable/trailing-white-space-without-crlf.fixes
     test_resources/calendar/fixable/trailing-white-space-without-crlf.ics
+    test_resources/calendar/fixable/tzid-without-vtimezone-dtend-before-start.fixed
+    test_resources/calendar/fixable/tzid-without-vtimezone-dtend-before-start.fixes
+    test_resources/calendar/fixable/tzid-without-vtimezone-dtend-before-start.ics
     test_resources/calendar/fixable/tzid-without-vtimezone-event.fixed
     test_resources/calendar/fixable/tzid-without-vtimezone-event.fixes
     test_resources/calendar/fixable/tzid-without-vtimezone-event.ics
@@ -328,6 +343,8 @@ extra-source-files:
     test_resources/calendar/valid/dash.rendered
     test_resources/calendar/valid/date.ics
     test_resources/calendar/valid/date.rendered
+    test_resources/calendar/valid/dtend-in-another-time-zone.ics
+    test_resources/calendar/valid/dtend-in-another-time-zone.rendered
     test_resources/calendar/valid/duration-time.ics
     test_resources/calendar/valid/duration-time.rendered
     test_resources/calendar/valid/duration-weeks.ics

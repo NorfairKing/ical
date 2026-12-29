@@ -163,7 +163,10 @@ withTimeZonesFor generated = do
     Nothing -> pure M.empty
     Just identifiers -> M.fromList . zip referred <$> vectorOf (length referred) (elements (NE.toList identifiers) >>= genReferringVariant)
   -- Two time zones can become the same one, whose date-times can be compared.
-  pure $ runIdentity $ traverseCalendarTimeZones (\tzid -> Identity (M.lookup tzid chosen)) calendar
+  pure $
+    runIdentity $
+      traverseCalendarTimeZones (\tzid -> Identity (M.lookup tzid chosen)) calendar
+        >>= omitCalendarEndsNotLater (const (pure ()))
 
 -- | A TZID parameter value that refers to a VTIMEZONE with the given TZID.
 -- Unquoted values refer to it whatever their case, and quoted ones may quote
@@ -274,7 +277,7 @@ instance GenValid Event where
     eventImages <- genValid
     eventAlarms <- genValid
     eventOtherProperties <- genOtherProperties
-    pure Event {..}
+    pure $ runIdentity $ omitEventEndNotLater (const (pure ())) Event {..}
 
 instance GenValid Todo where
   shrinkValid = shrinkValidFieldByField
@@ -327,7 +330,7 @@ instance GenValid Todo where
     todoAlarms <- genValid
     todoOtherProperties <- genOtherProperties
 
-    pure Todo {..}
+    pure $ runIdentity $ omitTodoDueNotLater (const (pure ())) Todo {..}
 
 instance GenValid Journal where
   shrinkValid = shrinkValidFieldByField
@@ -368,6 +371,7 @@ instance GenValid Journal where
 
 instance GenValid FreeBusy where
   shrinkValid = shrinkValidFieldByField
+  genValid = runIdentity . omitFreeBusyEndNotLater (const (pure ())) <$> genValidStructurallyWithoutExtraChecking
 
 instance GenValid Alarm where
   shrinkValid = shrinkValidFieldByField

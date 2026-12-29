@@ -73,7 +73,7 @@ rubyIcalendarExclusions =
     -- the cutover to the Gregorian one, so it rejects the days in between.
     exclusion
       "the days that the Gregorian cutover skipped"
-      (rejects (inEvent ["DTEND:15821010T000000Z"]) :| [])
+      (rejects (inEvent ["DTSTART:15821010T000000Z"]) :| [])
       withoutGregorianCutover,
     -- The gem reads the recurrence rules of time zone observances with
     -- ice_cube, which rejects BYWEEKNO and BYDAY occurrences beyond five.

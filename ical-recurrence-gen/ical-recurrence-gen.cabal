@@ -38,6 +38,9 @@ extra-source-files:
     test_resources/calendar/observance-exdate.ics
     test_resources/calendar/observance-exdate.occ
     test_resources/calendar/observance-exdate.res
+    test_resources/calendar/rdate-date-of-no-duration.ics
+    test_resources/calendar/rdate-date-of-no-duration.occ
+    test_resources/calendar/rdate-date-of-no-duration.res
     test_resources/calendar/this-and-future-other-timezone.ics
     test_resources/calendar/this-and-future-other-timezone.occ
     test_resources/calendar/this-and-future-other-timezone.res

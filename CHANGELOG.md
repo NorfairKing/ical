@@ -290,6 +290,11 @@
 * An `Observance` has its `EXDATE`s in `observanceExceptionDateTimes`, as
   RFC 5545 section 3.8.5.1 and erratum 8398 allow.
   Strict parsing used to refuse them and lenient parsing used to omit them.
+* A `DTEND` or `DUE` must be later than the `DTSTART`, as RFC 5545 sections
+  3.8.2.2 and 3.8.2.3 and erratum 4626 require.
+  Parsing omits any other one, as the fixable error
+  `CalendarParseFixableErrorEndNotLaterOmitted`.
+  Two date-times in different time zones are not compared.
 * A `RecurrenceRule` with a `BYWEEKNO` is valid only if its `BYDAY` has no
   numbers, as RFC 5545 section 3.3.10 requires.
 
