@@ -29,7 +29,7 @@ biweeklyImplementation =
   Implementation
     { implementationEchoProgram = [relfile|biweekly-echo|],
       implementationExclusions = biweeklyExclusions,
-      -- biweekly drops the VALUE=URI that RFC 7986 requires on these.
+      -- biweekly drops the VALUE that RFC 7986 requires on these.
       --
       -- [RFC 7986 section 3](https://datatracker.ietf.org/doc/html/rfc7986#section-3)
       --
@@ -38,12 +38,19 @@ biweeklyImplementation =
       -- properties not defined in [RFC5545] always include a "VALUE"
       -- parameter if the type is other than "TEXT".
       -- @
-      implementationRepairOutput = withDroppedValueParameters [("SOURCE", "URI"), ("CONFERENCE", "URI")]
+      implementationRepairOutput = withDroppedValueParameters [("REFRESH-INTERVAL", "DURATION"), ("SOURCE", "URI"), ("CONFERENCE", "URI")]
     }
 
 biweeklyExclusions :: [Exclusion]
 biweeklyExclusions =
-  [ -- biweekly decodes the RFC 6868 escapes ^n, ^' and ^^ in parameter values
+  [ -- biweekly holds the numbers of a duration as an int, and keeps a
+    -- REFRESH-INTERVAL that it cannot hold as it was given, with the VALUE
+    -- parameter that it drops from any other.
+    exclusion
+      "large numbers in a REFRESH-INTERVAL"
+      (rendersInvalid (inCalendar ["REFRESH-INTERVAL;VALUE=DURATION:P2147483648D"]) :| [])
+      (everywhere (\(RefreshInterval duration) -> RefreshInterval (withDurationNumbersAtMost int32Max int32Max duration))),
+    -- biweekly decodes the RFC 6868 escapes ^n, ^' and ^^ in parameter values
     -- when it parses, but does not encode them when it renders by default, so
     -- it refuses to render a parameter value with a newline or a double quote,
     -- and renders a caret as itself, which can start an escape.

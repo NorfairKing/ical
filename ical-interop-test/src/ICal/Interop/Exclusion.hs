@@ -26,6 +26,7 @@ module ICal.Interop.Exclusion
   )
 where
 
+import Data.Functor.Identity (runIdentity)
 import Data.List (inits, tails)
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.Text (Text)
@@ -94,8 +95,13 @@ rendersUnstably = ExclusionExample SymptomRendersUnstably
 --
 -- An exclusion that changes parameter values can give two names or
 -- descriptions the same language, which only one of them can keep.
+-- One that changes date-times can move an end to its start, which is not valid
+-- either.
 avoidAll :: [Exclusion] -> Calendar -> Calendar
-avoidAll exclusions = withDistinctLanguages . foldr ((.) . exclusionAvoid) id exclusions
+avoidAll exclusions = endsAfterStarts . withDistinctLanguages . foldr ((.) . exclusionAvoid) id exclusions
+
+endsAfterStarts :: Calendar -> Calendar
+endsAfterStarts = runIdentity . omitCalendarEndsNotLater (const (pure ()))
 
 -- | Each exclusion with all of the others.
 eachWithoutIt :: [Exclusion] -> [(Exclusion, [Exclusion])]
