@@ -140,6 +140,22 @@
               "ical-interop-test"
             ];
           };
+          mutation-ical = haskellPackages.sydtest.mutationCheck {
+            name = "ical";
+            configFile = ./mutation.yaml;
+            libraries = [ "ical" ];
+            tests = [ "ical-gen" ];
+            optimisation = 1;
+            coverageJobs = 32;
+          };
+          mutation-ical-recurrence = haskellPackages.sydtest.mutationCheck {
+            name = "ical-recurrence";
+            configFile = ./mutation.yaml;
+            libraries = [ "ical-recurrence" ];
+            tests = [ "ical-recurrence-gen" ];
+            optimisation = 1;
+            coverageJobs = 32;
+          };
           pre-commit = pre-commit-hooks.lib.${system}.run {
             src = ./.;
             hooks = {

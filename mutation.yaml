@@ -1,0 +1,29 @@
+operators:
+  ConstConstructor:
+    skip-calls-to:
+      - minBound
+      # An empty set or map is a constructor too.
+      - empty
+      - mempty
+      # Each of these is defined as a constructor, so replacing it with that
+      # constructor is an equivalent mutant.
+      - defaultAlarmTriggerRelationship
+      - defaultCalendarScale
+      - defaultCalendarUserType
+      - defaultClassification
+      - defaultEncoding
+      - defaultFreeBusyTimeType
+      - defaultParticipationRole
+      - defaultParticipationStatus
+      - defaultRelationshipType
+      - defaultRSVPExpectation
+      - defaultTransparency
+      # Always renders nothing, see its definition.
+      - calendarScaleB
+  ConstEmptyList:
+    skip-strings: true
+  SwitchFunctionArguments:
+    skip-calls-to:
+      # The order of the arguments does not matter.
+      - max
+      - min
