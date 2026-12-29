@@ -142,7 +142,7 @@ yearlyDayCandidate
         Just ms -> do
           month <- NE.toList ms
           md <-
-            if S.null byDays
+            if S.null byDays && isNothing mYearDays
               then byMonthDayExpand year month md_ byMonthDays
               else case byMonthDayExpandMonth year month byMonthDays of
                 Nothing -> [1 .. 31]

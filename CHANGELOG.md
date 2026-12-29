@@ -304,6 +304,9 @@
   the year that reaches before the start of the year, is dropped instead of
   wrapped around.
 
+* A yearly rule with both a `BYMONTH` and a `BYYEARDAY` generates every such day in
+  those months, instead of only those on the day of the month of `DTSTART`.
+
 ## ical-recurrence 0.3.0.0
 
 * `RECURRENCE-ID` is handled: a component carrying one replaces the instance it

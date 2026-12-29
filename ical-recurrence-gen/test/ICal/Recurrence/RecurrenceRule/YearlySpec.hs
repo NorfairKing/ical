@@ -60,6 +60,29 @@ spec = do
             `shouldReturn` [ l (d 2020 06 15) wholeMidnight,
                              l (d 2021 01 15) wholeMidnight
                            ]
+    specify "ByMonth limits ByYearDay, no matter on which day of the month DTSTART is" $
+      -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+      --
+      -- @
+      -- If multiple BYxxx rule parts are specified, then after evaluating
+      -- the specified FREQ and INTERVAL rule parts, the BYxxx rule parts
+      -- are applied to the current set of evaluated occurrences in the
+      -- following order: BYMONTH, BYWEEKNO, BYYEARDAY, BYMONTHDAY, BYDAY,
+      -- BYHOUR, BYMINUTE, BYSECOND and BYSETPOS; then COUNT and UNTIL are
+      -- evaluated.
+      -- @
+      let limit = d 2022 12 31
+          start = l (d 2020 01 15) wholeMidnight
+          rule =
+            (makeRecurrenceRule FrequencyYearly)
+              { recurrenceRuleByMonth = [ByMonth MonthJanuary],
+                recurrenceRuleByYearDay = [ByYearDay 1, ByYearDay 100]
+              }
+       in shouldRecur (recurRecurrenceRuleLocalTimes limit start rule)
+            `shouldReturn` [ l (d 2020 01 15) wholeMidnight,
+                             l (d 2021 01 01) wholeMidnight,
+                             l (d 2022 01 01) wholeMidnight
+                           ]
     specify "BySetPos selects within the whole year, no matter where the limit lies" $ do
       -- The other way the limit leaks into filterSetPos in this function.
       -- The set BYSETPOS numbers "starts at the beginning of the interval
