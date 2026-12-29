@@ -19,6 +19,7 @@ where
 
 import Conformance
 import Control.DeepSeq
+import Data.CaseInsensitive (CI)
 import qualified Data.CaseInsensitive as CI
 import qualified Data.Char as Char
 import Data.List.NonEmpty (NonEmpty (..))
@@ -716,6 +717,13 @@ instance IsParameter Language where
   parameterName Proxy = "LANGUAGE"
   parameterP = pure . Language
   parameterB = unLanguage
+
+-- | Which language this is, whatever the case or the quotes of its tag.
+--
+-- RFC 5646 section 2.1.1 makes language tags case-insensitive, so unlike in
+-- other parameter values, quotes do not make the case matter.
+languageTag :: Language -> CI Text
+languageTag = paramValueCI . unLanguage
 
 -- | Group or List Membership
 --

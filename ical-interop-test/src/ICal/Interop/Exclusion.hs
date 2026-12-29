@@ -31,6 +31,7 @@ import Data.List.NonEmpty (NonEmpty (..))
 import Data.Text (Text)
 import qualified Data.Text as T
 import ICal
+import ICal.Component.Gen (withDistinctLanguages)
 
 -- | A bug that an implementation has, or a limit, and what keeps the
 -- generated calendars clear of it.
@@ -90,8 +91,11 @@ rendersUnstably :: Text -> ExclusionExample
 rendersUnstably = ExclusionExample SymptomRendersUnstably
 
 -- | Applies the last exclusion first.
+--
+-- An exclusion that changes parameter values can give two names or
+-- descriptions the same language, which only one of them can keep.
 avoidAll :: [Exclusion] -> Calendar -> Calendar
-avoidAll = foldr ((.) . exclusionAvoid) id
+avoidAll exclusions = withDistinctLanguages . foldr ((.) . exclusionAvoid) id exclusions
 
 -- | Each exclusion with all of the others.
 eachWithoutIt :: [Exclusion] -> [(Exclusion, [Exclusion])]

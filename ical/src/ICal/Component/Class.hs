@@ -460,6 +460,8 @@ data CalendarParseFixableError
   | -- | A VTIMEZONE whose TZID refers to the same VTIMEZONE as an earlier
     -- one's, which is omitted
     CalendarParseFixableErrorDuplicateTimeZoneOmitted !TimeZoneIdentifierParam
+  | -- | A property in the same language as an earlier one, which is omitted
+    CalendarParseFixableErrorDuplicateLanguageOmitted !ContentLine
   deriving (Show, Eq, Ord)
 
 instance Exception CalendarParseFixableError where
@@ -496,6 +498,8 @@ instance Exception CalendarParseFixableError where
       unwords ["There was no VTIMEZONE for a TZID, so its date-times became floating:", show @TimeZoneIdentifierParam tzid]
     CalendarParseFixableErrorDuplicateTimeZoneOmitted tzid ->
       unwords ["There was more than one VTIMEZONE for a TZID, so all but the first were omitted:", show @TimeZoneIdentifierParam tzid]
+    CalendarParseFixableErrorDuplicateLanguageOmitted cl ->
+      unwords ["There was an earlier property with the same name in the same language, so this one was omitted:", show @ContentLine cl]
 
 data CalendarParseWarning
   = CalendarParseWarningMultipleRecurrenceRules !(Set RecurrenceRule)

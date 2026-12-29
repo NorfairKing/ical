@@ -82,6 +82,9 @@ extra-source-files:
     test_resources/calendar/fixable/control-character.fixed
     test_resources/calendar/fixable/control-character.fixes
     test_resources/calendar/fixable/control-character.ics
+    test_resources/calendar/fixable/descriptions-in-the-same-language.fixed
+    test_resources/calendar/fixable/descriptions-in-the-same-language.fixes
+    test_resources/calendar/fixable/descriptions-in-the-same-language.ics
     test_resources/calendar/fixable/dtend-and-duration.fixed
     test_resources/calendar/fixable/dtend-and-duration.fixes
     test_resources/calendar/fixable/dtend-and-duration.ics
@@ -181,6 +184,9 @@ extra-source-files:
     test_resources/calendar/fixable/multiple-tzids.fixed
     test_resources/calendar/fixable/multiple-tzids.fixes
     test_resources/calendar/fixable/multiple-tzids.ics
+    test_resources/calendar/fixable/names-in-the-same-language.fixed
+    test_resources/calendar/fixable/names-in-the-same-language.fixes
+    test_resources/calendar/fixable/names-in-the-same-language.ics
     test_resources/calendar/fixable/non-ascii-name.fixed
     test_resources/calendar/fixable/non-ascii-name.fixes
     test_resources/calendar/fixable/non-ascii-name.ics

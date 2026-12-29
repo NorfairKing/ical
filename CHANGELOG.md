@@ -221,6 +221,14 @@
 * The `NAME` property of RFC 7986 is supported on `VCALENDAR`, as
   `calendarNames`.
 
+* A `Calendar` is valid only if each `NAME`, and each `DESCRIPTION`, is in a
+  different language, as RFC 7986 sections 5.1 and 5.2 require.
+  Language tags compare case-insensitively, whether they are quoted or not, and
+  at most one of each may have no `LANGUAGE`.
+  `languageTag` gives what they compare by.
+  Parsing omits all but the first in each language, as the fixable error
+  `CalendarParseFixableErrorDuplicateLanguageOmitted`.
+
 * `CATEGORIES` is supported on `VCALENDAR`, as `calendarCategories`, as RFC
   7986 allows.
 

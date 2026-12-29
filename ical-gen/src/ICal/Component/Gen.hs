@@ -81,7 +81,16 @@ instance GenValid Calendar where
     calendarJournals <- resize c genValid
     calendarFreeBusys <- resize d genValid
     calendarTimeZones <- resize e genValid
-    withComponent Calendar {..} >>= withTimeZonesFor
+    withComponent (withDistinctLanguages Calendar {..}) >>= withTimeZonesFor
+
+-- | Make a calendar valid with respect to RFC 7986 sections 5.1 and 5.2, by
+-- keeping one name and one description per language.
+withDistinctLanguages :: Calendar -> Calendar
+withDistinctLanguages calendar =
+  calendar
+    { calendarNames = nubOrdOn (fmap languageTag . nameLanguage) (calendarNames calendar),
+      calendarDescriptions = nubOrdOn (fmap languageTag . descriptionLanguage) (calendarDescriptions calendar)
+    }
 
 -- | Give a calendar a component if it has none.
 --

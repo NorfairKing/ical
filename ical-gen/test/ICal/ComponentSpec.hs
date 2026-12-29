@@ -16,8 +16,8 @@ import ICal.Component
 import ICal.Component.Gen
 import ICal.ContentLine (ParamValue (..))
 import ICal.ContentLine.Gen
-import ICal.Parameter (TimeZoneIdentifierParam (..))
-import ICal.Property (DateTimeStart (..), TimeZoneIdentifier (..), timeZoneIdentifierParamRefersTo)
+import ICal.Parameter (Language (..), TimeZoneIdentifierParam (..))
+import ICal.Property (DateTimeStart (..), Description (..), Name (..), ProductIdentifier (..), TimeZoneIdentifier (..), makeDescription, makeName, timeZoneIdentifierParamRefersTo)
 import ICal.PropertyType (DateTime (..))
 import ICal.WholeTime (WholeLocalTime (..), wholeMidnight)
 import Test.QuickCheck (checkCoverage, cover, forAll)
@@ -41,6 +41,60 @@ spec = do
   describe "Calendar" $ do
     genValidSpec @Calendar
     componentSpec @Calendar
+
+    -- [RFC 7986 section 5.1](https://datatracker.ietf.org/doc/html/rfc7986#section-5.1)
+    --
+    -- @
+    -- Conformance:  This property can be specified multiple times in an
+    --    iCalendar object.  However, each property MUST represent the name
+    --    of the calendar in a different language.
+    -- @
+    it "is valid with names in different languages" $
+      forAllValid $ \event ->
+        shouldBeValid $
+          (makeCalendar (ProductIdentifier "Example"))
+            { calendarEvents = [makeEvent (eventUID event) (eventDateTimeStamp event)],
+              calendarNames =
+                [ makeName "Holidays",
+                  (makeName "Days off") {nameLanguage = Just "en"},
+                  (makeName "Holidays") {nameLanguage = Just "en-GB"}
+                ]
+            }
+    it "is not valid with two names without a language" $
+      forAllValid $ \event ->
+        shouldBeInvalid $
+          (makeCalendar (ProductIdentifier "Example"))
+            { calendarEvents = [makeEvent (eventUID event) (eventDateTimeStamp event)],
+              calendarNames = [makeName "Holidays", makeName "Days off"]
+            }
+    it "is not valid with two names in languages that differ in case only" $
+      forAllValid $ \event ->
+        shouldBeInvalid $
+          (makeCalendar (ProductIdentifier "Example"))
+            { calendarEvents = [makeEvent (eventUID event) (eventDateTimeStamp event)],
+              calendarNames =
+                [ (makeName "Holidays") {nameLanguage = Just "en-GB"},
+                  (makeName "Days off") {nameLanguage = Just "EN-gb"}
+                ]
+            }
+
+    -- [RFC 7986 section 5.2](https://datatracker.ietf.org/doc/html/rfc7986#section-5.2)
+    --
+    -- @
+    -- Conformance:  This property can be specified multiple times in an
+    --    iCalendar object.  However, each property MUST represent the
+    --    description of the calendar in a different language.
+    -- @
+    it "is not valid with two descriptions in the same language" $
+      forAllValid $ \event ->
+        shouldBeInvalid $
+          (makeCalendar (ProductIdentifier "Example"))
+            { calendarEvents = [makeEvent (eventUID event) (eventDateTimeStamp event)],
+              calendarDescriptions =
+                [ (makeDescription "Holidays") {descriptionLanguage = Just "en"},
+                  (makeDescription "Days off") {descriptionLanguage = Just (Language (ParamValueQuoted "EN"))}
+                ]
+            }
 
   describe "genReferringVariant" $ do
     it "gives a valid TZID parameter value that refers to the VTIMEZONE" $

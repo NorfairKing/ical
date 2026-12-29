@@ -288,7 +288,7 @@ validateCalendar calendar =
       -- iCalendar object.
       -- @
       declare "No two VTIMEZONEs have TZIDs that one TZID parameter refers to" $
-        length (calendarTimeZones calendar) == S.size (S.fromList (map (tzidParam . timeZoneId) (calendarTimeZones calendar))),
+        distinctOn (tzidParam . timeZoneId) (calendarTimeZones calendar),
       -- [section 3.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6)
       --
       -- @
@@ -296,6 +296,22 @@ validateCalendar calendar =
       --                  timezonec / iana-comp / x-comp)
       -- @
       declare "The calendar has at least one component" $ calendarHasComponents calendar,
+      -- [RFC 7986 section 5.1](https://datatracker.ietf.org/doc/html/rfc7986#section-5.1)
+      --
+      -- @
+      -- However, each property MUST represent the name
+      -- of the calendar in a different language.
+      -- @
+      declare "No two NAMEs are in the same language" $
+        distinctOn (fmap languageTag . nameLanguage) (calendarNames calendar),
+      -- [RFC 7986 section 5.2](https://datatracker.ietf.org/doc/html/rfc7986#section-5.2)
+      --
+      -- @
+      -- However, each property MUST represent the
+      -- description of the calendar in a different language.
+      -- @
+      declare "No two DESCRIPTIONs are in the same language" $
+        distinctOn (fmap languageTag . descriptionLanguage) (calendarDescriptions calendar),
       validateOtherProperties (calendarOtherProperties calendar)
     ]
 
@@ -345,8 +361,8 @@ instance IsComponent Calendar where
     calendarRefreshInterval <- optionalPropertyP componentProperties
     calendarSource <- optionalPropertyP componentProperties
     calendarColor <- optionalPropertyP componentProperties
-    calendarNames <- listOfPropertiesP componentProperties
-    calendarDescriptions <- listOfPropertiesP componentProperties
+    calendarNames <- listOfPropertiesP componentProperties >>= uniqueLanguagesP nameLanguage
+    calendarDescriptions <- listOfPropertiesP componentProperties >>= uniqueLanguagesP descriptionLanguage
     calendarCategories <- setOfPropertiesP componentProperties
     calendarImages <- listOfPropertiesP componentProperties
     calendarOtherProperties <- otherPropertiesP calendarPropertyNames componentProperties
@@ -466,16 +482,42 @@ makeCalendar prodId =
 -- | Omit, with a fixable error, each VTIMEZONE that a TZID parameter value
 -- for an earlier one would also refer to.
 uniqueTimeZonesP :: [TimeZone] -> CP [TimeZone]
-uniqueTimeZonesP timeZones = do
-  let keep :: (Set TimeZoneIdentifierParam, [TimeZone]) -> TimeZone -> CP (Set TimeZoneIdentifierParam, [TimeZone])
-      keep (seen, kept) timeZone = do
-        let tzid = tzidParam (timeZoneId timeZone)
-        if S.member tzid seen
+uniqueTimeZonesP =
+  uniqueOnP
+    (tzidParam . timeZoneId)
+    (CalendarParseFixableErrorDuplicateTimeZoneOmitted . tzidParam . timeZoneId)
+
+-- | Omit, with a fixable error, each property in the same language as an
+-- earlier one.
+--
+-- [section 3.2.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.10)
+--
+-- @
+-- Otherwise, no default language is assumed.
+-- @
+--
+-- So a property without a language may be in a different language than each of
+-- the others, but nothing tells two properties without a language apart.
+uniqueLanguagesP :: (IsProperty property) => (property -> Maybe Language) -> [property] -> CP [property]
+uniqueLanguagesP language =
+  uniqueOnP
+    (fmap languageTag . language)
+    (CalendarParseFixableErrorDuplicateLanguageOmitted . propertyContentLineB)
+
+-- | Omit, with a fixable error, each value with the same key as an earlier one.
+uniqueOnP :: forall a key. (Ord key) => (a -> key) -> (a -> CalendarParseFixableError) -> [a] -> CP [a]
+uniqueOnP key duplicateError values = do
+  let keep :: (Set key, [a]) -> a -> CP (Set key, [a])
+      keep (seen, kept) value =
+        if S.member (key value) seen
           then do
-            emitFixableError $ CalendarParseFixableErrorDuplicateTimeZoneOmitted tzid
+            emitFixableError $ duplicateError value
             pure (seen, kept)
-          else pure (S.insert tzid seen, timeZone : kept)
-  reverse . snd <$> foldM keep (S.empty, []) timeZones
+          else pure (S.insert (key value) seen, value : kept)
+  reverse . snd <$> foldM keep (S.empty, []) values
+
+distinctOn :: (Ord key) => (a -> key) -> [a] -> Bool
+distinctOn key values = length values == S.size (S.fromList (map key values))
 
 -- | The VTIMEZONE that each TZID parameter value in a calendar refers to.
 calendarTimeZoneMap :: Calendar -> Map TimeZoneIdentifierParam TimeZone
