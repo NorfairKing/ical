@@ -833,6 +833,9 @@ traverseObservanceTimeZones visit observance =
 -- An UNTIL in local time is relative to TZOFFSETFROM, like the onsets it
 -- bounds, so converting it is exact.
 -- An UNTIL date gets the local time of DTSTART, which is a guess.
+--
+-- An UNTIL close to either end of the years that four digits can write may have
+-- no counterpart in UTC, and then this fails.
 fixObservanceUntil :: WholeLocalTime -> TimeZoneOffsetFrom -> RecurrenceRule -> CP RecurrenceRule
 fixObservanceUntil start offsetFrom rrule =
   case recurrenceRuleUntilCount rrule of
@@ -845,8 +848,11 @@ fixObservanceUntil start offsetFrom rrule =
             UntilDate date -> Just $ UntilDateTimeUTC $ toUTC $ WholeLocalTime (unDate date) (wholeLocalTimeTimeOfDay start)
       case mNewUntil of
         Nothing -> pure rrule
-        Just newUntil -> do
-          emitFixableError $ CalendarParseFixableErrorObservanceUntilNotUTC offsetFrom u newUntil
-          pure $ rrule {recurrenceRuleUntilCount = Just $ Left newUntil}
+        Just newUntil ->
+          if isValid newUntil
+            then do
+              emitFixableError $ CalendarParseFixableErrorObservanceUntilNotUTC offsetFrom u newUntil
+              pure $ rrule {recurrenceRuleUntilCount = Just $ Left newUntil}
+            else unfixableError $ CalendarParseErrorObservanceUntilUnfixable offsetFrom u
     Just (Right _) -> pure rrule
     Nothing -> pure rrule

@@ -51,6 +51,10 @@ extra-source-files:
     test_resources/calendar/error/missing-prodid.ics
     test_resources/calendar/error/not-utf-8.error
     test_resources/calendar/error/not-utf-8.ics
+    test_resources/calendar/error/observance-until-after-year-9999.error
+    test_resources/calendar/error/observance-until-after-year-9999.ics
+    test_resources/calendar/error/observance-until-before-year-0.error
+    test_resources/calendar/error/observance-until-before-year-0.ics
     test_resources/calendar/error/timezone-dtstart-date.error
     test_resources/calendar/error/timezone-dtstart-date.ics
     test_resources/calendar/error/timezone-dtstart-utc.error

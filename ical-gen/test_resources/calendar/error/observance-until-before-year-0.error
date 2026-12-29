@@ -1,0 +1,3 @@
+The UNTIL of a STANDARD or DAYLIGHT rule must be in UTC, but converting it using TZOFFSETFROM gives a year that cannot be written:
+TimeZoneOffsetFrom {unTimeZoneOffsetFrom = UTCOffset {unUTCOffset = 3600}}
+UntilDateTimeFloating (WholeLocalTime {wholeLocalTimeDay = 0000-01-01, wholeLocalTimeTimeOfDay = WholeTimeOfDay {wholeTimeOfDayHour = 0, wholeTimeOfDayMinute = 0, wholeTimeOfDaySecond = 0}})

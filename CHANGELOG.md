@@ -32,6 +32,8 @@
   In a STANDARD or DAYLIGHT observance, the UNTIL must be in UTC, and lenient
   parsing converts a local UNTIL by TZOFFSETFROM, reporting
   `CalendarParseFixableErrorObservanceUntilNotUTC`.
+  If that leaves the years 0 to 9999, parsing fails with
+  `CalendarParseErrorObservanceUntilUnfixable`.
 * Dates and date-times are valid only in years that four digits can write,
   0 to 9999, as the `date-fullyear = 4DIGIT` grammar requires, and years before
   1000 render with leading zeros. `validateDay` checks the year.

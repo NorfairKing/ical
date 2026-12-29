@@ -333,6 +333,9 @@ data CalendarParseError
   | -- | An end that cannot get the value type of its start without excluding
     -- time that it included
     CalendarParseErrorEndValueTypeUnfixable !ContentLineName !DateTimeStart !(Either Date DateTime)
+  | -- | The UNTIL of an observance that is not in UTC, and that is in a year
+    -- without four digits once it is
+    CalendarParseErrorObservanceUntilUnfixable !TimeZoneOffsetFrom !Until
   deriving (Show, Eq, Ord)
 
 instance Exception CalendarParseError where
@@ -361,6 +364,12 @@ instance Exception CalendarParseError where
             ],
           show @DateTimeStart start,
           show @(Either Date DateTime) end
+        ]
+    CalendarParseErrorObservanceUntilUnfixable offsetFrom until1 ->
+      unlines
+        [ "The UNTIL of a STANDARD or DAYLIGHT rule must be in UTC, but converting it using TZOFFSETFROM gives a year that cannot be written:",
+          show @TimeZoneOffsetFrom offsetFrom,
+          show @Until until1
         ]
     CalendarParseErrorAlarm ape -> displayException ape
     CalendarParseErrorTimeZone tzpe -> displayException tzpe
