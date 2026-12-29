@@ -291,6 +291,13 @@ spec = do
           )
     it "is not valid with a space" $
       shouldBeInvalid (FormatType (RegName "text") (RegName " plain"))
+    it "does not parse with a space, even when parsing leniently" $
+      runConformLenient (parameterP @FormatType "text/ plain")
+        `shouldBe` Left (ParameterParseErrorInvalidValue "text/ plain")
+    -- reg-name-chars = ALPHA / DIGIT / "!" /
+    --                 "#" / "$" / "&" / "." /
+    --                 "+" / "-" / "^" / "_"
+    parameterExampleSpec "aZ09/!#$&.+-^_" (FormatType (RegName "aZ09") (RegName "!#$&.+-^_"))
     it "is valid with a type and a subtype" $
       shouldBeValid (FormatType (RegName "application") (RegName "vnd.ms-excel"))
     -- From the spec:
@@ -684,6 +691,25 @@ spec = do
     genValidSpec @ValueDataType
     parameterSpec @ValueDataType
     it "lists every value type that ical knows" $
+      map parameterB knownValueDataTypes
+        `shouldBe` [ "BINARY",
+                     "BOOLEAN",
+                     "CAL-ADDRESS",
+                     "DATE",
+                     "DATE-TIME",
+                     "DURATION",
+                     "FLOAT",
+                     "INTEGER",
+                     "PERIOD",
+                     "RECUR",
+                     "TEXT",
+                     "TIME",
+                     "URI",
+                     "UTC-OFFSET"
+                   ]
+    it "does not consider a value type that ical knows another one" $
+      filter isValueDataTypeOther knownValueDataTypes `shouldBe` []
+    it "considers every value type that it does not list another one" $
       forAllValid $ \valueType ->
         (valueType `elem` knownValueDataTypes) `shouldBe` not (isValueDataTypeOther valueType)
     parameterExampleSpec "BINARY" ValueDataTypeBinary

@@ -4930,7 +4930,7 @@ instance IsProperty RequestStatus where
     let t = contentLineValueRaw clv
     case splitOnSemicolons t of
       code : description : exceptionData -> do
-        requestStatusCode <- case parseRequestStatusCode (unEscapeText code) of
+        requestStatusCode <- case parseRequestStatusCode code of
           Nothing -> unfixableError $ PropertyParseErrorUnReadableStatusCode t
           Just c -> pure c
         let requestStatusDescription = unEscapeText description
@@ -4989,12 +4989,20 @@ parseRequestStatusCode code = do
          in if isValid level then Just level else Nothing
   levels <- mapM parseLevel (T.splitOn "." code)
   case levels of
-    [requestStatusCodeClass, requestStatusCodeSubclass] -> do
-      let requestStatusCodeDetail = Nothing
-      pure RequestStatusCode {..}
-    [requestStatusCodeClass, requestStatusCodeSubclass, detail] -> do
-      let requestStatusCodeDetail = Just detail
-      pure RequestStatusCode {..}
+    [levelClass, levelSubclass] ->
+      Just
+        RequestStatusCode
+          { requestStatusCodeClass = levelClass,
+            requestStatusCodeSubclass = levelSubclass,
+            requestStatusCodeDetail = Nothing
+          }
+    [levelClass, levelSubclass, levelDetail] ->
+      Just
+        RequestStatusCode
+          { requestStatusCodeClass = levelClass,
+            requestStatusCodeSubclass = levelSubclass,
+            requestStatusCodeDetail = Just levelDetail
+          }
     _ -> Nothing
 
 renderRequestStatusCode :: RequestStatusCode -> Text
@@ -5740,6 +5748,3 @@ makeConference conferenceURI =
       conferenceLabel = Nothing,
       conferenceLanguage = Nothing
     }
-
-traverseSet :: (Applicative f, Ord b) => (a -> f b) -> Set a -> f (Set b)
-traverseSet visit = fmap S.fromList . traverse visit . S.toList

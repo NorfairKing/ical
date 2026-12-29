@@ -1488,11 +1488,7 @@ data Month
   deriving (Show, Eq, Ord, Enum, Bounded, Generic)
 
 instance Validity Month where
-  validate = validateMonth
-
-{-# ANN validateMonth ("DisableMutations" :: String) #-}
-validateMonth :: Month -> Validation
-validateMonth = trivialValidation
+  validate = trivialValidation
 
 instance NFData Month
 

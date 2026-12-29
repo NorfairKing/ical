@@ -58,7 +58,12 @@ spec = do
           `shouldBe` ( length (takeWhile (<= d) sameWeekDay),
                        negate (length (dropWhile (< d) sameWeekDay))
                      )
-  describe "specificYearWeekDayIndex" $
+  describe "specificYearWeekDayIndex" $ do
+    it "counts from the last day of a common year and of a leap year" $ do
+      specificYearWeekDayIndex (Time.fromGregorian 2019 12 25) `shouldBe` (52, -1)
+      specificYearWeekDayIndex (Time.fromGregorian 2019 12 24) `shouldBe` (52, -2)
+      specificYearWeekDayIndex (Time.fromGregorian 2020 12 25) `shouldBe` (52, -1)
+      specificYearWeekDayIndex (Time.fromGregorian 2020 12 24) `shouldBe` (52, -2)
     it "counts the occurrences of the weekday in the year from either end" $
       forAllValid $ \d -> do
         let (y, _, _) = Time.toGregorian d

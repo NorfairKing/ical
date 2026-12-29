@@ -54,6 +54,17 @@ spec = do
             }
       )
     propertyTypeExampleSpec
+      (mkSimpleContentLineValue "P15D")
+      ( DurationDate $
+          DurDate
+            { durDateSign = SignPositive,
+              durDateDay = 15,
+              durDateHour = 0,
+              durDateMinute = 0,
+              durDateSecond = 0
+            }
+      )
+    propertyTypeExampleSpec
       (mkSimpleContentLineValue "P7W")
       ( DurationWeek $
           DurWeek

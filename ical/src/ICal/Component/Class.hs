@@ -601,6 +601,10 @@ optionalPropertyWithDefaultB defaultValue value =
 
 -- | Run a parser for a content line, or omit the content line as a fixable
 -- error that says why when it does not parse.
+--
+-- The errors of the parser are caught before they are mapped, so nothing can
+-- tell which error the mapping would give.
+{-# ANN parsedPropertyP ("DisableMutation: ConstConstructor" :: String) #-}
 parsedPropertyP ::
   ContentLine ->
   Conform PropertyParseError PropertyFixableError Void a ->

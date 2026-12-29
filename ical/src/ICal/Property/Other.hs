@@ -20,6 +20,7 @@ module ICal.Property.Other
     traverseOtherPropertyTimeZone,
     otherPropertyValueType,
     valueTypeParameterNames,
+    knownParameterParsers,
   )
 where
 
@@ -165,12 +166,11 @@ otherPropertyP clv = do
     ValueDataTypeUTCOffset -> OtherPropertyValueUTCOffset <$> propertyTypeP clv
     ValueDataTypeOther valueType -> pure $ OtherPropertyValueOther valueType (contentLineValueRaw clv)
   let rendered = M.keysSet (contentLineValueParams (otherPropertyValueB otherPropertyValue))
-  let unused = M.restrictKeys (contentLineValueParams clv) (S.difference (valueTypeParameterNames (otherPropertyValueType otherPropertyValue)) rendered)
+  let readParameters = valueTypeParameterNames (otherPropertyValueType otherPropertyValue)
+  let unused = M.restrictKeys (contentLineValueParams clv) (S.difference readParameters rendered)
   forM_ (M.toList unused) $ \(name, values) ->
     emitFixableError $ PropertyTypeFixableErrorParameterOmitted name values
-  let taken =
-        S.insert (parameterName (Proxy :: Proxy ValueDataType)) $
-          S.union (valueTypeParameterNames (otherPropertyValueType otherPropertyValue)) rendered
+  let taken = S.insert (parameterName (Proxy :: Proxy ValueDataType)) readParameters
   otherPropertyParameters <-
     conformMapAll PropertyTypeParseErrorParameter PropertyTypeFixableErrorParameter id $
       M.traverseWithKey knownParameterFixP (M.withoutKeys (contentLineValueParams clv) taken)

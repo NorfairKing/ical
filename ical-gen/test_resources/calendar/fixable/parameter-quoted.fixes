@@ -1,0 +1,6 @@
+A parameter value is quoted where the grammar has no quotes.
+parameter:
+ParamName {unParamName = "PARTSTAT"}
+value:
+"ACCEPTED"
+

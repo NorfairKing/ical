@@ -88,10 +88,8 @@ parseFloat t = do
   let unsigned = fromMaybe t (T.stripPrefix "+" t <|> T.stripPrefix "-" t)
   let isDigits :: Text -> Bool
       isDigits digits = not (T.null digits) && T.all Char.isDigit digits
-  let inGrammar = case T.splitOn "." unsigned of
-        [whole] -> isDigits whole
-        [whole, fraction] -> isDigits whole && isDigits fraction
-        _ -> False
+  let (whole, dotAndFraction) = T.breakOn "." unsigned
+  let inGrammar = isDigits whole && maybe True isDigits (T.stripPrefix "." dotAndFraction)
   let s = T.unpack t
   let withoutPlus = fromMaybe s (stripPrefix "+" s)
   let (sign, magnitude) = case withoutPlus of

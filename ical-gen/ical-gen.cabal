@@ -29,12 +29,16 @@ extra-source-files:
     test_resources/calendar/error/alarm-trigger-value-type.ics
     test_resources/calendar/error/content-line-without-colon.error
     test_resources/calendar/error/content-line-without-colon.ics
+    test_resources/calendar/error/dtend-on-the-last-day.error
+    test_resources/calendar/error/dtend-on-the-last-day.ics
     test_resources/calendar/error/dtstamp-unparseable.error
     test_resources/calendar/error/dtstamp-unparseable.ics
     test_resources/calendar/error/dtstamp-value-type.error
     test_resources/calendar/error/dtstamp-value-type.ics
     test_resources/calendar/error/empty.error
     test_resources/calendar/error/empty.ics
+    test_resources/calendar/error/end-with-value-type.error
+    test_resources/calendar/error/end-with-value-type.ics
     test_resources/calendar/error/missing-begin.error
     test_resources/calendar/error/missing-begin.ics
     test_resources/calendar/error/missing-end-event.error
@@ -57,6 +61,8 @@ extra-source-files:
     test_resources/calendar/error/timezone-offset-unparseable.ics
     test_resources/calendar/error/timezone-without-observances.error
     test_resources/calendar/error/timezone-without-observances.ics
+    test_resources/calendar/error/without-components.error
+    test_resources/calendar/error/without-components.ics
     test_resources/calendar/fixable/alarm-duration-without-repeat.fixed
     test_resources/calendar/fixable/alarm-duration-without-repeat.fixes
     test_resources/calendar/fixable/alarm-duration-without-repeat.ics
@@ -108,6 +114,12 @@ extra-source-files:
     test_resources/calendar/fixable/duplicate-parameter.fixed
     test_resources/calendar/fixable/duplicate-parameter.fixes
     test_resources/calendar/fixable/duplicate-parameter.ics
+    test_resources/calendar/fixable/duplicate-timezones.fixed
+    test_resources/calendar/fixable/duplicate-timezones.fixes
+    test_resources/calendar/fixable/duplicate-timezones.ics
+    test_resources/calendar/fixable/duration-without-start.fixed
+    test_resources/calendar/fixable/duration-without-start.fixes
+    test_resources/calendar/fixable/duration-without-start.ics
     test_resources/calendar/fixable/empty-exdate-date.fixed
     test_resources/calendar/fixable/empty-exdate-date.fixes
     test_resources/calendar/fixable/empty-exdate-date.ics
@@ -135,6 +147,9 @@ extra-source-files:
     test_resources/calendar/fixable/invalid-until.fixed
     test_resources/calendar/fixable/invalid-until.fixes
     test_resources/calendar/fixable/invalid-until.ics
+    test_resources/calendar/fixable/journal-with-geo.fixed
+    test_resources/calendar/fixable/journal-with-geo.fixes
+    test_resources/calendar/fixable/journal-with-geo.ics
     test_resources/calendar/fixable/lf-only-with-carriage-return.fixed
     test_resources/calendar/fixable/lf-only-with-carriage-return.fixes
     test_resources/calendar/fixable/lf-only-with-carriage-return.ics
@@ -180,6 +195,18 @@ extra-source-files:
     test_resources/calendar/fixable/observance-rdate-zoned.fixed
     test_resources/calendar/fixable/observance-rdate-zoned.fixes
     test_resources/calendar/fixable/observance-rdate-zoned.ics
+    test_resources/calendar/fixable/other-properties-omitted.fixed
+    test_resources/calendar/fixable/other-properties-omitted.fixes
+    test_resources/calendar/fixable/other-properties-omitted.ics
+    test_resources/calendar/fixable/other-properties.fixed
+    test_resources/calendar/fixable/other-properties.fixes
+    test_resources/calendar/fixable/other-properties.ics
+    test_resources/calendar/fixable/other-property-invalid.fixed
+    test_resources/calendar/fixable/other-property-invalid.fixes
+    test_resources/calendar/fixable/other-property-invalid.ics
+    test_resources/calendar/fixable/parameter-quoted.fixed
+    test_resources/calendar/fixable/parameter-quoted.fixes
+    test_resources/calendar/fixable/parameter-quoted.ics
     test_resources/calendar/fixable/partstat-not-a-token.fixed
     test_resources/calendar/fixable/partstat-not-a-token.fixes
     test_resources/calendar/fixable/partstat-not-a-token.ics
@@ -261,6 +288,9 @@ extra-source-files:
     test_resources/calendar/fixable/until-date-zoned-start.fixed
     test_resources/calendar/fixable/until-date-zoned-start.fixes
     test_resources/calendar/fixable/until-date-zoned-start.ics
+    test_resources/calendar/fixable/until-utc-floating-start.fixed
+    test_resources/calendar/fixable/until-utc-floating-start.fixes
+    test_resources/calendar/fixable/until-utc-floating-start.ics
     test_resources/calendar/fixable/uri-with-encoded-comma.fixed
     test_resources/calendar/fixable/uri-with-encoded-comma.fixes
     test_resources/calendar/fixable/uri-with-encoded-comma.ics
@@ -364,6 +394,8 @@ extra-source-files:
     test_resources/free-busy/spec-3.6.4-3
     test_resources/journal/image
     test_resources/journal/spec-3.6.3-1
+    test_resources/known-parameters.txt
+    test_resources/known-property-names.txt
     test_resources/rendered/alarm/spec-3.6.6-1
     test_resources/rendered/alarm/spec-3.6.6-2
     test_resources/rendered/alarm/spec-3.6.6-3

@@ -26,9 +26,11 @@ import Control.DeepSeq
 import Control.Monad
 import Data.DList (DList (..))
 import Data.Functor.Const (Const (..))
+import Data.List (find)
 import Data.List.NonEmpty (NonEmpty)
 import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as M
+import Data.Maybe (maybeToList)
 import Data.Proxy
 import Data.Set (Set)
 import qualified Data.Set as S
@@ -481,7 +483,7 @@ calendarTimeZoneMap calendar =
   M.fromList
     [ (tzid, timeZone)
     | tzid <- S.toList (calendarTimeZoneIdentifierParams calendar),
-      timeZone <- take 1 (filter (timeZoneIdentifierParamRefersTo tzid . timeZoneId) (calendarTimeZones calendar))
+      timeZone <- maybeToList (find (timeZoneIdentifierParamRefersTo tzid . timeZoneId) (calendarTimeZones calendar))
     ]
 
 calendarHasComponents :: Calendar -> Bool

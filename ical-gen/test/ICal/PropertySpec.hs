@@ -1907,6 +1907,93 @@ spec = do
         case runConformStrict (otherPropertyP (otherPropertyB otherProperty)) of
           Left err -> expectationFailure $ show err
           Right parsed -> parsed `shouldBe` otherProperty
+    let otherPropertyExampleSpec contentLineValue valueType value =
+          describe (unwords ["the value type", show (parameterB valueType)]) $ do
+            it "parses an example strictly" $
+              runConformStrict (otherPropertyP contentLineValue)
+                `shouldBe` Right
+                  OtherProperty
+                    { otherPropertyValue = value,
+                      otherPropertyParameters = M.empty
+                    }
+            it "is the value type of an example" $
+              otherPropertyValueType value `shouldBe` valueType
+    let typedContentLineValue valueType raw =
+          ContentLineValue
+            { contentLineValueParams = M.singleton "VALUE" (ParamValueUnquoted valueType :| []),
+              contentLineValueRaw = raw
+            }
+    otherPropertyExampleSpec
+      ContentLineValue
+        { contentLineValueParams = M.fromList [("VALUE", ParamValueUnquoted "BINARY" :| []), ("ENCODING", ParamValueUnquoted "BASE64" :| [])],
+          contentLineValueRaw = "YQ=="
+        }
+      ValueDataTypeBinary
+      (OtherPropertyValueBinary (Binary "a"))
+    otherPropertyExampleSpec
+      (typedContentLineValue "BOOLEAN" "TRUE")
+      ValueDataTypeBoolean
+      (OtherPropertyValueBoolean True)
+    otherPropertyExampleSpec
+      (typedContentLineValue "CAL-ADDRESS" "mailto:a@example.com")
+      ValueDataTypeCalendarAddress
+      (OtherPropertyValueCalendarAddress "mailto:a@example.com")
+    otherPropertyExampleSpec
+      (typedContentLineValue "DATE" "20000101")
+      ValueDataTypeDate
+      (OtherPropertyValueDate (Date (fromGregorian 2000 1 1)))
+    otherPropertyExampleSpec
+      (typedContentLineValue "DATE-TIME" "20000101T000000")
+      ValueDataTypeDateTime
+      (OtherPropertyValueDateTime (DateTimeFloating (WholeLocalTime (fromGregorian 2000 1 1) wholeMidnight)))
+    otherPropertyExampleSpec
+      (typedContentLineValue "DURATION" "P7W")
+      ValueDataTypeDuration
+      (OtherPropertyValueDuration (DurationWeek (DurWeek SignPositive 7)))
+    otherPropertyExampleSpec
+      (typedContentLineValue "FLOAT" "1.5")
+      ValueDataTypeFloat
+      (OtherPropertyValueFloat (FloatingPoint 1.5))
+    otherPropertyExampleSpec
+      (typedContentLineValue "INTEGER" "5")
+      ValueDataTypeInteger
+      (OtherPropertyValueInteger 5)
+    otherPropertyExampleSpec
+      (typedContentLineValue "PERIOD" "20000101T000000Z/P7W")
+      ValueDataTypePeriod
+      (OtherPropertyValuePeriod (PeriodStartDuration (WholeUTCTime (fromGregorian 2000 1 1) 0) (DurationWeek (DurWeek SignPositive 7))))
+    otherPropertyExampleSpec
+      (typedContentLineValue "RECUR" "FREQ=DAILY")
+      ValueDataTypeRecur
+      (OtherPropertyValueRecur (makeRecurrenceRule FrequencyDaily))
+    otherPropertyExampleSpec
+      ContentLineValue
+        { contentLineValueParams = M.empty,
+          contentLineValueRaw = "a"
+        }
+      ValueDataTypeText
+      (OtherPropertyValueText "a")
+    otherPropertyExampleSpec
+      (typedContentLineValue "TIME" "000000")
+      ValueDataTypeTime
+      (OtherPropertyValueTime (TimeFloating wholeMidnight))
+    otherPropertyExampleSpec
+      (typedContentLineValue "URI" "https://example.com")
+      ValueDataTypeURI
+      (OtherPropertyValueURI "https://example.com")
+    otherPropertyExampleSpec
+      (typedContentLineValue "UTC-OFFSET" "+0100")
+      ValueDataTypeUTCOffset
+      (OtherPropertyValueUTCOffset (UTCOffset 3600))
+    otherPropertyExampleSpec
+      (typedContentLineValue "X-A" "a")
+      (ValueDataTypeOther "X-A")
+      (OtherPropertyValueOther "X-A" "a")
+    it "knows the same parameters as before" $
+      pureGoldenStringFile "test_resources/known-parameters.txt" $
+        unlines $
+          map (show @ParamName) $
+            M.keys knownParameterParsers
     it "generates values of value types that ical does not know" $
       checkCoverage $
         forAllValid $ \value ->
@@ -2099,5 +2186,6 @@ spec = do
               PropertyParseErrorValueMismatch "ATTACH" (Just ValueDataTypeText) (Just ValueDataTypeURI) [ValueDataTypeBinary],
               PropertyParseErrorValueMismatch "IMAGE" Nothing Nothing [ValueDataTypeURI, ValueDataTypeBinary],
               PropertyParseErrorUnReadableStatusCode "success",
+              PropertyParseErrorUnReadableVersion "two",
               PropertyParseErrorIntegerOutOfRange "PERCENT-COMPLETE" 101
             ]

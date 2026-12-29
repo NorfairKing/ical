@@ -9,13 +9,17 @@ import Conformance
 import Conformance.TestUtils
 import Control.Exception (displayException)
 import qualified Data.DList as DList
+import qualified Data.Map.Strict as M
 import qualified Data.Text as T
+import Data.Time (fromGregorian)
 import ICal.Component
 import ICal.Component.Gen
 import ICal.ContentLine (ParamValue (..))
 import ICal.ContentLine.Gen
 import ICal.Parameter (TimeZoneIdentifierParam (..))
-import ICal.Property (TimeZoneIdentifier (..), timeZoneIdentifierParamRefersTo)
+import ICal.Property (DateTimeStart (..), TimeZoneIdentifier (..), timeZoneIdentifierParamRefersTo)
+import ICal.PropertyType (DateTime (..))
+import ICal.WholeTime (WholeLocalTime (..), wholeMidnight)
 import Test.QuickCheck (checkCoverage, cover, forAll)
 import Test.Syd
 import Test.Syd.Validity
@@ -50,6 +54,31 @@ spec = do
           cover 10 (show param == show (TimeZoneIdentifierParam (ParamValueUnquoted "EUROPE/ZURICH"))) "another case" $
             cover 10 (show param == show (TimeZoneIdentifierParam (ParamValueQuoted "Europe/Zurich"))) "quoted" $
               timeZoneIdentifierParamRefersTo param (TimeZoneIdentifier "Europe/Zurich") `shouldBe` True
+
+  describe "timeZoneIdentifierParamRefersTo" $ do
+    it "ignores case without quotes" $ do
+      timeZoneIdentifierParamRefersTo "a" (TimeZoneIdentifier "A") `shouldBe` True
+      timeZoneIdentifierParamRefersTo "a" (TimeZoneIdentifier "B") `shouldBe` False
+    it "respects case with quotes" $ do
+      timeZoneIdentifierParamRefersTo (TimeZoneIdentifierParam (ParamValueQuoted "A")) (TimeZoneIdentifier "A") `shouldBe` True
+      timeZoneIdentifierParamRefersTo (TimeZoneIdentifierParam (ParamValueQuoted "a")) (TimeZoneIdentifier "A") `shouldBe` False
+
+  describe "calendarTimeZoneMap" $
+    it "finds the time zone of every date-time in a calendar" $
+      forAllValid $ \calendar ->
+        forAllValid $ \event ->
+          forAllValid $ \observances -> do
+            let timeZones = [makeTimeZone (TimeZoneIdentifier "A") observances, makeTimeZone (TimeZoneIdentifier "B") observances]
+            let zonedEvent tzid =
+                  (makeEvent (eventUID event) (eventDateTimeStamp event))
+                    { eventDateTimeStart = Just (DateTimeStartDateTime (DateTimeZoned tzid (WholeLocalTime (fromGregorian 2020 1 1) wholeMidnight)))
+                    }
+            calendarTimeZoneMap
+              (makeCalendar (calendarProductIdentifier calendar))
+                { calendarEvents = [zonedEvent "a", zonedEvent "B"],
+                  calendarTimeZones = timeZones
+                }
+              `shouldBe` M.fromList (zip ["a", "B"] timeZones)
 
   describe "namedComponentP" $
     it "refuses a component with another name" $

@@ -16,4 +16,5 @@ Default: none
 Other options: [ValueDataTypeURI,ValueDataTypeBinary]
 
 Unreadable status code: "success"
+Unreadable version: "two"
 Integer out of range for ContentLineName {unContentLineName = "PERCENT-COMPLETE"} property: 101

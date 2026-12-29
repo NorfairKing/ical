@@ -17,6 +17,18 @@ import Test.Syd
 
 spec :: Spec
 spec = do
+  describe "knownPropertyNames" $
+    it "has the same names as before" $
+      pureGoldenStringFile "test_resources/known-property-names.txt" $
+        unlines $
+          map (show @ContentLineName) $
+            S.toList knownPropertyNames
+
+  describe "parseGeneralComponent" $
+    it "refuses no content lines" $
+      runConformLenient (parseGeneralComponent [])
+        `shouldBe` Left (CalendarParseErrorGeneralComponent ComponentParseErrorMissingBegin)
+
   describe "optionalPropertyP" $
     it "says why it omits a property that does not parse" $ do
       let value = mkSimpleContentLineValue "a"

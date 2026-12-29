@@ -1,0 +1,4 @@
+The float is not in the form that the grammar allows, so it was read as Haskell reads a number: "1e1"
+The UTC offset has no sign, so it was read as ahead of UTC: "0500"
+A parameter that the value has no use for was omitted: ParamName {unParamName = "TZID"} ParamValueUnquoted "A" :| []
+The UTC offset is a negative zero, which is not allowed, so it was read as no offset: "-0000"
