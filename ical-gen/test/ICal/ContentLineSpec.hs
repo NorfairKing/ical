@@ -45,6 +45,48 @@ spec = do
         let rendered = escapeParamValue t
         context (show rendered) $ unescapeParamValue rendered `shouldBe` t
 
+  -- [section 3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1)
+  --
+  -- @
+  --   name          = iana-token / x-name
+  --   iana-token    = 1*(ALPHA / DIGIT / "-")
+  -- @
+  describe "validateNameChar" $
+    it "allows letters, digits and hyphens" $
+      filter (validationIsValid . validateNameChar) ['\NUL' .. '\x80']
+        `shouldBe` concat @[] ["-", ['0' .. '9'], ['A' .. 'Z'], ['a' .. 'z']]
+
+  -- [section 3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1)
+  --
+  -- @
+  --   VALUE-CHAR    = WSP / %x21-7E / NON-US-ASCII
+  -- @
+  describe "validateValueChar" $
+    it "allows every character except controls other than a tab" $
+      filter (validationIsValid . validateValueChar) ['\NUL' .. '\x80']
+        `shouldBe` concat @[] ["\t", ['\x20' .. '\x7E'], "\x80"]
+
+  -- [section 3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1)
+  --
+  -- @
+  --   QSAFE-CHAR    = WSP / %x21 / %x23-7E / NON-US-ASCII
+  -- @
+  describe "validateQSafeChar" $
+    it "allows every value character except a double quote" $
+      filter (validationIsValid . validateQSafeChar) ['\NUL' .. '\x80']
+        `shouldBe` concat @[] ["\t", ['\x20' .. '\x21'], ['\x23' .. '\x7E'], "\x80"]
+
+  -- [section 3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1)
+  --
+  -- @
+  --   SAFE-CHAR     = WSP / %x21 / %x23-2B / %x2D-39 / %x3C-7E
+  --                 / NON-US-ASCII
+  -- @
+  describe "validateSafeChar" $
+    it "allows every quote-safe character except a comma, a colon and a semicolon" $
+      filter (validationIsValid . validateSafeChar) ['\NUL' .. '\x80']
+        `shouldBe` concat @[] ["\t", ['\x20' .. '\x21'], ['\x23' .. '\x2B'], ['\x2D' .. '\x39'], ['\x3C' .. '\x7E'], "\x80"]
+
   describe "ciToParamValue" $ do
     it "quotes a value with a character that has to be quoted" $
       map ciToParamValue ["a;b", "a:b", "a,b", "a\nb"]

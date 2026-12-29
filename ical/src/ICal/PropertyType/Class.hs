@@ -41,8 +41,6 @@ module ICal.PropertyType.Class
     unEscapeText,
     splitOnCommas,
     readSizedMaybe,
-
-    -- * Validation Helpers
   )
 where
 

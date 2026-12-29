@@ -460,13 +460,11 @@ tokenTextP = CI.mk . T.pack <$> some (letterChar <|> digitChar <|> char '-')
 --   VALUE-CHAR    = WSP / %x21-7E / NON-US-ASCII
 --   ; Any textual character
 -- @
-{-# ANN validateValueChar ("DisableMutations" :: String) #-}
 validateValueChar :: Char -> Validation
 validateValueChar c =
   declare "The character is a value character" $
-    c == '\t' || not (Char.ord c < 0x20 || c == '\DEL')
+    c == '\t' || (c >= ' ' && c /= '\DEL')
 
-{-# ANN validateNameChar ("DisableMutations" :: String) #-}
 validateNameChar :: Char -> Validation
 validateNameChar c = declare "The character is a name character" $ Char.isAsciiUpper c || Char.isAsciiLower c || Char.isDigit c || c == '-'
 
@@ -558,21 +556,10 @@ quotedStringP = do
 qSafeCharP :: P Char
 qSafeCharP = satisfy $ validationIsValid . validateQSafeChar
 
-{-# ANN validateQSafeChar ("DisableMutations" :: String) #-}
 validateQSafeChar :: Char -> Validation
-validateQSafeChar c = do
-  let o = ord c
-  declare "The character is a quote-safe character" $ case c of
-    _ | o < 0x09 -> False -- CONTROL
-    '\t' -> True -- 0x09, part of WSP
-    _ | 0x09 < o && o < 0x20 -> False -- CONTROL
-    ' ' -> True -- 0x20, part of WSP
-    _ | 0x21 == o -> True -- %x21
-    '"' -> False -- 0x22
-    _ | 0x23 <= o && o <= 0x7E -> True -- %x23-7E
-    '\DEL' -> False -- 0x7F
-    _ | o >= 0x80 -> True -- NON-US-ASCII
-    _ -> False
+validateQSafeChar c =
+  declare "The character is a quote-safe character" $
+    c == '\t' || (c >= ' ' && c `notElem` ['"', '\DEL'])
 
 -- [section 3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1)
 --
@@ -590,26 +577,10 @@ validateQSafeChar c = do
 safeCharP :: P Char
 safeCharP = satisfy $ validationIsValid . validateSafeChar
 
-{-# ANN validateSafeChar ("DisableMutations" :: String) #-}
 validateSafeChar :: Char -> Validation
-validateSafeChar c = do
-  let o = ord c
-  declare "The character is a safe character" $ case c of
-    _ | o < 0x09 -> False -- CONTROL
-    '\t' -> True -- 0x09, part of WSP
-    _ | 0x09 < o && o < 0x20 -> False -- CONTROL
-    ' ' -> True -- 0x20, part of WSP
-    _ | 0x21 == o -> True -- %x21
-    '"' -> False -- 0x22
-    _ | 0x23 <= o && o <= 0x2B -> True -- %x23-2B
-    ',' -> False -- 0x2C
-    _ | 0x2D <= o && o <= 0x39 -> True -- %x2D-39
-    ':' -> False -- 0x3A
-    ';' -> False -- 0x3B
-    _ | 0x3C <= o && o <= 0x7E -> True -- %x3C-7E
-    '\DEL' -> False -- 0x7F
-    _ | o >= 0x80 -> True -- NON-US-ASCII
-    _ -> False
+validateSafeChar c =
+  declare "The character is a safe character" $
+    c == '\t' || (c >= ' ' && c `notElem` ['"', ',', ':', ';', '\DEL'])
 
 contentLineB :: ContentLine -> Text.Builder
 contentLineB ContentLine {..} =
