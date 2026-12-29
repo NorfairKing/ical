@@ -14,7 +14,6 @@ import ICal.Parameter
 import ICal.Property
 import ICal.PropertyType
 import ICal.PropertyType.Gen ()
-import ICal.PropertyType.UTCOffset
 import ICal.WholeTime
 import Test.Syd
 import Test.Syd.Validity
