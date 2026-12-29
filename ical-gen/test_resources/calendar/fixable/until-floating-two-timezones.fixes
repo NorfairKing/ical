@@ -1,0 +1,18 @@
+The UNTIL of a recurrence rule must be in UTC when its DTSTART has a TZID.
+This one was not, so it was read as a time in the time zone of DTSTART, which is a guess.
+It was converted using the offset in the VTIMEZONE that gives the latest time in UTC.
+That keeps the last instance, but it can also keep instances shortly after the UNTIL:
+DateTimeStartDateTime (DateTimeZoned (ParamValueUnquoted "America/New_York") (WholeLocalTime {wholeLocalTimeDay = 2020-01-01, wholeLocalTimeTimeOfDay = WholeTimeOfDay {wholeTimeOfDayHour = 18, wholeTimeOfDayMinute = 0, wholeTimeOfDaySecond = 0}}))
+UTCOffset {unUTCOffset = -18000}
+UntilDateTimeFloating (WholeLocalTime {wholeLocalTimeDay = 2020-01-03, wholeLocalTimeTimeOfDay = WholeTimeOfDay {wholeTimeOfDayHour = 18, wholeTimeOfDayMinute = 0, wholeTimeOfDaySecond = 0}})
+UntilDateTimeUTC (WholeUTCTime {wholeUTCTimeDay = 2020-01-03, wholeUTCTimeSecondOfDay = 82800})
+
+The UNTIL of a recurrence rule must be in UTC when its DTSTART has a TZID.
+This one was not, so it was read as a time in the time zone of DTSTART, which is a guess.
+It was converted using the offset in the VTIMEZONE that gives the latest time in UTC.
+That keeps the last instance, but it can also keep instances shortly after the UNTIL:
+DateTimeStartDateTime (DateTimeZoned (ParamValueUnquoted "Asia/Tokyo") (WholeLocalTime {wholeLocalTimeDay = 2020-01-01, wholeLocalTimeTimeOfDay = WholeTimeOfDay {wholeTimeOfDayHour = 18, wholeTimeOfDayMinute = 0, wholeTimeOfDaySecond = 0}}))
+UTCOffset {unUTCOffset = 32400}
+UntilDateTimeFloating (WholeLocalTime {wholeLocalTimeDay = 2020-01-03, wholeLocalTimeTimeOfDay = WholeTimeOfDay {wholeTimeOfDayHour = 18, wholeTimeOfDayMinute = 0, wholeTimeOfDaySecond = 0}})
+UntilDateTimeUTC (WholeUTCTime {wholeUTCTimeDay = 2020-01-03, wholeUTCTimeSecondOfDay = 32400})
+

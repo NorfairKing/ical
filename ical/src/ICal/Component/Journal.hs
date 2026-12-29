@@ -13,6 +13,7 @@
 module ICal.Component.Journal
   ( Journal (..),
     makeJournal,
+    vJournalP,
     traverseJournalTimeZones,
     journalPropertyNames,
   )
@@ -278,7 +279,7 @@ instance NFData Journal
 
 instance IsComponent Journal where
   componentName Proxy = ComponentName "VJOURNAL"
-  componentP = vJournalP
+  componentP = vJournalP CalendarTimeZonesUnknown
   componentB = vJournalB
 
 -- [check:tag JournalPropertyNames]
@@ -318,8 +319,13 @@ journalPropertyNames =
     ]
 
 -- [check:ref JournalPropertyNames]
-vJournalP :: Component -> CP Journal
-vJournalP Component {..} = do
+
+-- | Parse this component, given the time zones of its calendar.
+--
+-- Beside a DTSTART with a TZID that the calendar has no VTIMEZONE for, an UNTIL
+-- becomes floating, so the result is valid only once the DTSTART is too.
+vJournalP :: CalendarTimeZones -> Component -> CP Journal
+vJournalP timeZones Component {..} = do
   journalDateTimeStamp <- requiredPropertyP componentProperties
   journalUID <- requiredPropertyP componentProperties
 
@@ -336,7 +342,7 @@ vJournalP Component {..} = do
 
   journalRecurrenceRules <-
     S.fromList
-      <$> (listOfPropertiesP componentProperties >>= traverse (fixUntil journalDateTimeStart))
+      <$> (listOfPropertiesP componentProperties >>= traverse (fixUntil timeZones journalDateTimeStart))
   when (S.size journalRecurrenceRules > 1) $ emitWarning $ CalendarParseWarningMultipleRecurrenceRules journalRecurrenceRules
 
   journalAttachments <- setOfPropertiesP componentProperties

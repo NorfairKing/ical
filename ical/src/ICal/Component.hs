@@ -420,11 +420,13 @@ instance IsComponent Calendar where
     calendarImages <- listOfPropertiesP componentProperties
     calendarOtherProperties <- otherPropertiesP calendarPropertyNames componentProperties
 
-    calendarEvents <- subComponentsP componentSubcomponents
-    calendarTodos <- subComponentsP componentSubcomponents
-    calendarJournals <- subComponentsP componentSubcomponents
-    calendarFreeBusys <- subComponentsP componentSubcomponents
     calendarTimeZones <- subComponentsP componentSubcomponents >>= uniqueTimeZonesP
+    let timeZones :: CalendarTimeZones
+        timeZones = CalendarTimeZones $ map (\timeZone -> (timeZoneId timeZone, timeZoneUTCOffsets timeZone)) calendarTimeZones
+    calendarEvents <- subComponentsWithP (vEventP timeZones) componentSubcomponents
+    calendarTodos <- subComponentsWithP (vTodoP timeZones) componentSubcomponents
+    calendarJournals <- subComponentsWithP (vJournalP timeZones) componentSubcomponents
+    calendarFreeBusys <- subComponentsP componentSubcomponents
 
     let calendar = Calendar {..}
     unless (calendarHasComponents calendar) $ unfixableError CalendarParseErrorCalendarWithoutComponents

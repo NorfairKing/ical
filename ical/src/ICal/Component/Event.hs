@@ -13,6 +13,7 @@
 module ICal.Component.Event
   ( Event (..),
     makeEvent,
+    vEventP,
     traverseEventTimeZones,
     omitEventEndNotLater,
     eventPropertyNames,
@@ -426,7 +427,7 @@ instance NFData Event
 
 instance IsComponent Event where
   componentName Proxy = ComponentName "VEVENT"
-  componentP = vEventP
+  componentP = vEventP CalendarTimeZonesUnknown
   componentB = vEventB
 
 -- [check:tag EventPropertyNames]
@@ -474,8 +475,13 @@ eventPropertyNames =
     ]
 
 -- [check:ref EventPropertyNames]
-vEventP :: Component -> CP Event
-vEventP Component {..} = do
+
+-- | Parse this component, given the time zones of its calendar.
+--
+-- Beside a DTSTART with a TZID that the calendar has no VTIMEZONE for, an UNTIL
+-- becomes floating, so the result is valid only once the DTSTART is too.
+vEventP :: CalendarTimeZones -> Component -> CP Event
+vEventP timeZones Component {..} = do
   eventDateTimeStamp <- requiredPropertyP componentProperties
   eventUID <- requiredPropertyP componentProperties
   eventDateTimeStart <- optionalPropertyP componentProperties
@@ -496,7 +502,7 @@ vEventP Component {..} = do
 
   eventRecurrenceRules <-
     S.fromList
-      <$> (listOfPropertiesP componentProperties >>= traverse (fixUntil eventDateTimeStart))
+      <$> (listOfPropertiesP componentProperties >>= traverse (fixUntil timeZones eventDateTimeStart))
   when (S.size eventRecurrenceRules > 1) $ emitWarning $ CalendarParseWarningMultipleRecurrenceRules eventRecurrenceRules
 
   mEnd <- optionalPropertyP componentProperties >>= traverse (fixDateTimeEnd eventDateTimeStart)

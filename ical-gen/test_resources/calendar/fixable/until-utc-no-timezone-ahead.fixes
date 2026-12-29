@@ -1,0 +1,8 @@
+The DTSTART beside this UNTIL has a TZID without a VTIMEZONE, so both became floating, but the offset to convert the UNTIL with is unknown.
+It was read as a time in the time zone that is the furthest ahead of UTC, which is a guess.
+That keeps the last instance, but it can also keep instances shortly after the UNTIL:
+DateTimeStartDateTime (DateTimeZoned (ParamValueUnquoted "Europe/Berlin") (WholeLocalTime {wholeLocalTimeDay = 2020-01-01, wholeLocalTimeTimeOfDay = WholeTimeOfDay {wholeTimeOfDayHour = 10, wholeTimeOfDayMinute = 0, wholeTimeOfDaySecond = 0}}))
+UntilDateTimeUTC (WholeUTCTime {wholeUTCTimeDay = 2020-01-03, wholeUTCTimeSecondOfDay = 32400})
+UntilDateTimeFloating (WholeLocalTime {wholeLocalTimeDay = 2020-01-03, wholeLocalTimeTimeOfDay = WholeTimeOfDay {wholeTimeOfDayHour = 23, wholeTimeOfDayMinute = 0, wholeTimeOfDaySecond = 0}})
+
+There was no VTIMEZONE for a TZID, so its date-times became floating: ParamValueUnquoted "Europe/Berlin"

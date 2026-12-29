@@ -1,0 +1,6 @@
+The value type of the UNTIL of a recurrence rule did not match its DTSTART, so it was replaced by a guess:
+This is the date in UTC, so the last instance is lost if the UNTIL was meant as a later date in a time zone ahead of UTC.
+DateTimeStartDate (Date {unDate = 2020-01-01})
+UntilDateTimeUTC (WholeUTCTime {wholeUTCTimeDay = 2020-01-03, wholeUTCTimeSecondOfDay = 36000})
+UntilDate (Date {unDate = 2020-01-03})
+

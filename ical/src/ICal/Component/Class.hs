@@ -39,6 +39,7 @@ module ICal.Component.Class
     listOfPropertiesP,
     setOfPropertiesP,
     subComponentsP,
+    subComponentsWithP,
     otherPropertiesP,
     traverseOtherPropertiesTimeZones,
     validateOtherProperties,
@@ -55,6 +56,8 @@ module ICal.Component.Class
 
     -- * General fixers
     fixUntil,
+    CalendarTimeZones (..),
+    latestUTCTime,
     fixDateTimeEnd,
     fixDateTimeDue,
     fixEndValueType,
@@ -433,6 +436,22 @@ data CalendarParseFixableError
       !Until
       -- New guessed 'UNTIL
       !Until
+  | -- | An UNTIL that is not in UTC, beside a DTSTART with a TZID
+    CalendarParseFixableErrorUntilInTimeZoneGuess
+      !DateTimeStart
+      -- The offset from UTC that the UNTIL was converted with
+      !UTCOffset
+      -- Old 'UNTIL'
+      !Until
+      -- New guessed 'UNTIL'
+      !Until
+  | -- | A UTC UNTIL, beside a DTSTART with a TZID that has no VTIMEZONE
+    CalendarParseFixableErrorUntilWithoutTimeZoneGuess
+      !DateTimeStart
+      -- Old 'UNTIL'
+      !Until
+      -- New guessed 'UNTIL'
+      !Until
   | CalendarParseFixableErrorMoreThanOneRequiredPropertyValue !ContentLineName !ContentLineValue !ContentLineValue ![ContentLineValue]
   | CalendarParseFixableErrorInvalidPropertyOmitted !ContentLine
   | -- | A property that did not parse, which is omitted, with the reason why
@@ -483,7 +502,40 @@ instance Exception CalendarParseFixableError where
           show @Until until1,
           show @Until until2
         ]
-    CalendarParseFixableErrorUntilTypeGuess dateTimeStart until1 until2 -> unwords ["UntilTypeGuess", show @DateTimeStart dateTimeStart, show @Until until1, show @Until until2]
+    CalendarParseFixableErrorUntilTypeGuess dateTimeStart until1 until2 ->
+      let caveat = case (dateTimeStart, until1) of
+            (DateTimeStartDate _, UntilDateTimeUTC _) ->
+              ["This is the date in UTC, so the last instance is lost if the UNTIL was meant as a later date in a time zone ahead of UTC."]
+            _ -> []
+       in unlines $
+            concat
+              [ ["The value type of the UNTIL of a recurrence rule did not match its DTSTART, so it was replaced by a guess:"],
+                caveat,
+                [ show @DateTimeStart dateTimeStart,
+                  show @Until until1,
+                  show @Until until2
+                ]
+              ]
+    CalendarParseFixableErrorUntilWithoutTimeZoneGuess dateTimeStart until1 until2 ->
+      unlines
+        [ "The DTSTART beside this UNTIL has a TZID without a VTIMEZONE, so both became floating, but the offset to convert the UNTIL with is unknown.",
+          "It was read as a time in the time zone that is the furthest ahead of UTC, which is a guess.",
+          "That keeps the last instance, but it can also keep instances shortly after the UNTIL:",
+          show @DateTimeStart dateTimeStart,
+          show @Until until1,
+          show @Until until2
+        ]
+    CalendarParseFixableErrorUntilInTimeZoneGuess dateTimeStart offset until1 until2 ->
+      unlines
+        [ "The UNTIL of a recurrence rule must be in UTC when its DTSTART has a TZID.",
+          "This one was not, so it was read as a time in the time zone of DTSTART, which is a guess.",
+          "It was converted using the offset in the VTIMEZONE that gives the latest time in UTC.",
+          "That keeps the last instance, but it can also keep instances shortly after the UNTIL:",
+          show @DateTimeStart dateTimeStart,
+          show @UTCOffset offset,
+          show @Until until1,
+          show @Until until2
+        ]
     CalendarParseFixableErrorMoreThanOneRequiredPropertyValue name v1 v2 vRest ->
       unlines $ unwords ["Multiple values of required property, guessing the first:", show @ContentLineName name] : map (show @ContentLineValue) (v1 : v2 : vRest)
     CalendarParseFixableErrorInvalidPropertyOmitted cl -> unwords ["Invalid property omitted:", show @ContentLine cl]
@@ -732,8 +784,16 @@ subComponentsP ::
   (IsComponent component) =>
   Map ComponentName (NonEmpty Component) ->
   CP [component]
-subComponentsP =
-  mapM componentP
+subComponentsP = subComponentsWithP componentP
+
+subComponentsWithP ::
+  forall component.
+  (IsComponent component) =>
+  (Component -> CP component) ->
+  Map ComponentName (NonEmpty Component) ->
+  CP [component]
+subComponentsWithP parser =
+  mapM parser
     . maybe [] NE.toList
     . M.lookup (componentName (Proxy :: Proxy component))
 
@@ -805,6 +865,27 @@ validateDateTimeStartRRule dateTimeStart recurrenceRules =
                   (DateTimeZoned _ _, UntilDateTimeUTC _) -> True
       _ -> mempty
 
+-- | What is known about the time zones that a component refers to
+data CalendarTimeZones
+  = -- | The component is parsed by itself, so its calendar is not known.
+    CalendarTimeZonesUnknown
+  | -- | The offsets from UTC in each VTIMEZONE of the calendar
+    CalendarTimeZones ![(TimeZoneIdentifier, [UTCOffset])]
+
+data TimeZoneOffsets
+  = -- | The calendar has no VTIMEZONE for this time zone.
+    TimeZoneOffsetsMissing
+  | -- | These are the offsets that are known, if any.
+    TimeZoneOffsets ![UTCOffset]
+
+lookupTimeZoneOffsets :: TimeZoneIdentifierParam -> CalendarTimeZones -> TimeZoneOffsets
+lookupTimeZoneOffsets tzid = \case
+  CalendarTimeZonesUnknown -> TimeZoneOffsets []
+  CalendarTimeZones timeZones ->
+    case filter (timeZoneIdentifierParamRefersTo tzid . fst) timeZones of
+      [] -> TimeZoneOffsetsMissing
+      found -> TimeZoneOffsets (concatMap snd found)
+
 -- It turns out that certain ical providers such as Google Calendar may output invalid
 -- ICal that we still have to be able to deal with somehow.
 -- For example, on 2022-06-26, google outputted an event with these properties:
@@ -837,34 +918,101 @@ validateDateTimeStartRRule dateTimeStart recurrenceRules =
 --
 -- So when the UNTIL has a date without time, we will guess the time that is
 -- specified in DTSTART.
-fixUntil :: Maybe DateTimeStart -> RecurrenceRule -> CP RecurrenceRule
-fixUntil mDateTimeStart rrule =
-  case mDateTimeStart of
-    Nothing -> pure rrule
-    Just dateTimeStart ->
-      case recurrenceRuleUntilCount rrule of
-        Just (Left u) -> case (dateTimeStart, u) of
+--
+-- The spec also says:
+--
+-- @
+-- If the "DTSTART" property is specified as a date with UTC
+-- time or a date with local time and time zone reference, then the
+-- UNTIL rule part MUST be specified as a date with UTC time.
+-- @
+--
+-- When DTSTART has a time zone reference, we guess that an UNTIL without one is
+-- in the same time zone.
+-- Finding the offset that applies at that time takes expanding the recurrence
+-- of the VTIMEZONE, which this library does not do.
+-- Instead, we use whichever of its offsets gives the latest time, because
+-- keeping an instance too many is better than losing the last one.
+--
+-- When the calendar has no VTIMEZONE for the time zone reference, the DTSTART
+-- will become floating, so this already makes the UNTIL floating too.
+fixUntil ::
+  CalendarTimeZones ->
+  Maybe DateTimeStart ->
+  RecurrenceRule ->
+  CP RecurrenceRule
+fixUntil timeZones mDateTimeStart rrule =
+  case (mDateTimeStart, recurrenceRuleUntilCount rrule) of
+    (Just dateTimeStart, Just (Left u)) -> do
+      let withUntil :: Until -> RecurrenceRule
+          withUntil newUntil = rrule {recurrenceRuleUntilCount = Just $ Left newUntil}
+      let guess :: Until -> CP RecurrenceRule
+          guess newUntil = do
+            emitFixableError $ CalendarParseFixableErrorUntilTypeGuess dateTimeStart u newUntil
+            pure $ withUntil newUntil
+      let guessInTimeZone :: [UTCOffset] -> WholeLocalTime -> CP RecurrenceRule
+          guessInTimeZone offsets lt =
+            case latestUTCTime offsets lt of
+              -- There is nothing to convert with, so this reads the local
+              -- clock time as UTC.
+              Nothing -> guess $ UntilDateTimeUTC $ wholeLocalTimeToUTC Time.utc lt
+              Just (ut, offset) -> do
+                let newUntil = UntilDateTimeUTC ut
+                emitFixableError $ CalendarParseFixableErrorUntilInTimeZoneGuess dateTimeStart offset u newUntil
+                pure $ withUntil newUntil
+      case dateTimeStart of
+        DateTimeStartDate _ -> case u of
+          UntilDate _ -> pure rrule
+          UntilDateTimeFloating lt -> guess $ UntilDate $ Date $ wholeLocalTimeDay lt
+          UntilDateTimeUTC ut -> guess $ UntilDate $ Date $ wholeUTCTimeDay ut
+        DateTimeStartDateTime (DateTimeFloating (WholeLocalTime _ tod)) -> case u of
+          UntilDate (Date ud) -> guess $ UntilDateTimeFloating $ WholeLocalTime ud tod
+          UntilDateTimeFloating _ -> pure rrule
           -- A floating time has no zone to convert to, so this reads the UTC
           -- clock time as the floating time it most likely meant.
-          (DateTimeStartDateTime (DateTimeFloating _), UntilDateTimeUTC ut) -> do
-            let newUntil = UntilDateTimeFloating (wholeUTCToLocalTime Time.utc ut)
-            emitFixableError $ CalendarParseFixableErrorUntilTypeGuess dateTimeStart u newUntil
-            pure $ rrule {recurrenceRuleUntilCount = Just $ Left newUntil}
-          (DateTimeStartDateTime dt, UntilDate (Date ud)) -> do
-            let newUntil = case dt of
-                  -- This guess is somewhat sensible.
-                  DateTimeUTC (WholeUTCTime _ sdt) ->
-                    UntilDateTimeUTC (WholeUTCTime ud sdt)
-                  -- This guess is fine as well.
-                  DateTimeFloating (WholeLocalTime _ tod) ->
-                    UntilDateTimeFloating (WholeLocalTime ud tod)
-                  -- This guess is bad
-                  DateTimeZoned _ (WholeLocalTime _ tod) ->
-                    UntilDateTimeUTC (wholeLocalTimeToUTC Time.utc (WholeLocalTime ud tod))
-            emitFixableError $ CalendarParseFixableErrorUntilTypeGuess dateTimeStart u newUntil
-            pure $ rrule {recurrenceRuleUntilCount = Just $ Left newUntil}
-          _ -> pure rrule
-        _ -> pure rrule
+          UntilDateTimeUTC ut -> guess $ UntilDateTimeFloating $ wholeUTCToLocalTime Time.utc ut
+        DateTimeStartDateTime (DateTimeUTC (WholeUTCTime _ sdt)) -> case u of
+          UntilDate (Date ud) -> guess $ UntilDateTimeUTC $ WholeUTCTime ud sdt
+          UntilDateTimeFloating lt -> guess $ UntilDateTimeUTC $ wholeLocalTimeToUTC Time.utc lt
+          UntilDateTimeUTC _ -> pure rrule
+        DateTimeStartDateTime (DateTimeZoned tzid (WholeLocalTime _ tod)) -> case lookupTimeZoneOffsets tzid timeZones of
+          TimeZoneOffsets offsets -> case u of
+            UntilDate (Date ud) -> guessInTimeZone offsets $ WholeLocalTime ud tod
+            UntilDateTimeFloating lt -> guessInTimeZone offsets lt
+            UntilDateTimeUTC _ -> pure rrule
+          TimeZoneOffsetsMissing -> case u of
+            UntilDate (Date ud) -> guess $ UntilDateTimeFloating $ WholeLocalTime ud tod
+            UntilDateTimeFloating _ -> pure rrule
+            UntilDateTimeUTC ut -> do
+              let newUntil = UntilDateTimeFloating $ latestLocalTime ut
+              emitFixableError $ CalendarParseFixableErrorUntilWithoutTimeZoneGuess dateTimeStart u newUntil
+              pure $ withUntil newUntil
+    (Just _, Just (Right _)) -> pure rrule
+    (Just _, Nothing) -> pure rrule
+    (Nothing, _) -> pure rrule
+
+-- | The latest local time that this is in any time zone in use.
+--
+-- If that is in a year that cannot be written, this is the clock time in UTC.
+latestLocalTime :: WholeUTCTime -> WholeLocalTime
+latestLocalTime ut =
+  let furthestAhead :: WholeLocalTime
+      furthestAhead = utcOffsetUTCToLocalTime (UTCOffset (14 * 60 * 60)) ut
+   in if isValid furthestAhead
+        then furthestAhead
+        else wholeUTCToLocalTime Time.utc ut
+
+-- | The latest time in UTC that a local time can be with any of these offsets,
+-- and the offset that gives it.
+--
+-- An offset that gives a time in a year that cannot be written does not count.
+-- An UNTIL at the very end of the year 9999 is a way to write "forever", so
+-- that is not as unlikely as it looks.
+latestUTCTime :: [UTCOffset] -> WholeLocalTime -> Maybe (WholeUTCTime, UTCOffset)
+latestUTCTime offsets lt =
+  let candidates :: [(WholeUTCTime, UTCOffset)]
+      candidates = filter (isValid . fst) $ map (\offset -> (utcOffsetLocalTimeToUTC offset lt, offset)) offsets
+   in fst <$> S.maxView (S.fromList candidates)
 
 -- [Appendix A.1](https://datatracker.ietf.org/doc/html/rfc5545#appendix-A.1)
 --

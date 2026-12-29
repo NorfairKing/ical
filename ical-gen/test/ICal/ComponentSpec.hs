@@ -1,4 +1,5 @@
 {-# LANGUAGE AllowAmbiguousTypes #-}
+{-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE ScopedTypeVariables #-}
 {-# LANGUAGE TypeApplications #-}
@@ -10,6 +11,7 @@ import Conformance.TestUtils
 import Control.Exception (displayException)
 import qualified Data.DList as DList
 import qualified Data.Map.Strict as M
+import qualified Data.Set as S
 import qualified Data.Text as T
 import Data.Time (fromGregorian)
 import ICal.Component
@@ -17,10 +19,10 @@ import ICal.Component.Gen
 import ICal.ContentLine (ParamValue (..))
 import ICal.ContentLine.Gen
 import ICal.Parameter (Language (..), TimeZoneIdentifierParam (..))
-import ICal.Property (DateTimeStart (..), Description (..), Name (..), ProductIdentifier (..), TimeZoneIdentifier (..), makeDescription, makeName, timeZoneIdentifierParamRefersTo, timeZoneIdentifierParamsReferToSame)
-import ICal.PropertyType (DateTime (..))
-import ICal.WholeTime (WholeLocalTime (..), wholeMidnight)
-import Test.QuickCheck (checkCoverage, cover, forAll)
+import ICal.Property (DateTimeStamp (..), DateTimeStart (..), Description (..), Name (..), ProductIdentifier (..), TimeZoneIdentifier (..), UID (..), makeDescription, makeName, timeZoneIdentifierParamRefersTo, timeZoneIdentifierParamsReferToSame)
+import ICal.PropertyType (DateTime (..), Frequency (..), RecurrenceRule (..), UTCOffset (..), Until (..), makeRecurrenceRule, utcOffsetLocalTimeToUTC)
+import ICal.WholeTime (WholeLocalTime (..), WholeTimeOfDay (..), WholeUTCTime (..), wholeMidnight)
+import Test.QuickCheck (checkCoverage, choose, cover, forAll)
 import Test.Syd
 import Test.Syd.Validity
 
@@ -41,6 +43,31 @@ spec = do
   describe "Calendar" $ do
     genValidSpec @Calendar
     componentSpec @Calendar
+
+    it "keeps the last instance when the VTIMEZONE of a DTSTART is missing, whichever offset it had" $
+      forAll (choose (negate (12 * 3600), 14 * 3600)) $ \offset -> do
+        let timeOfDay = WholeTimeOfDay 10 0 0
+        let lastInstance = WholeLocalTime (fromGregorian 2020 01 03) timeOfDay
+        let start =
+              DateTimeStartDateTime $
+                DateTimeZoned
+                  (TimeZoneIdentifierParam (ParamValueUnquoted "Missing"))
+                  (WholeLocalTime (fromGregorian 2020 01 01) timeOfDay)
+        let until_ = UntilDateTimeUTC $ utcOffsetLocalTimeToUTC (UTCOffset offset) lastInstance
+        let rule = (makeRecurrenceRule FrequencyDaily) {recurrenceRuleUntilCount = Just (Left until_)}
+        let event =
+              (makeEvent (UID "0") (DateTimeStamp (WholeUTCTime (fromGregorian 2020 01 01) 0)))
+                { eventDateTimeStart = Just start,
+                  eventRecurrenceRules = S.singleton rule
+                }
+        let calendar = (makeCalendar (ProductIdentifier "Example")) {calendarEvents = [event]}
+        parsed <- shouldConformLenient (componentP (componentB calendar) :: Conform CalendarParseError CalendarParseFixableError CalendarParseWarning Calendar)
+        shouldBeValid parsed
+        map recurrenceRuleUntilCount (concatMap (S.toList . eventRecurrenceRules) (calendarEvents parsed))
+          `shouldSatisfy` \case
+            [Just (Left (UntilDateTimeFloating lt))] ->
+              lt >= lastInstance && lt < WholeLocalTime (fromGregorian 2020 01 05) timeOfDay
+            _ -> False
 
     -- [RFC 7986 section 5.1](https://datatracker.ietf.org/doc/html/rfc7986#section-5.1)
     --

@@ -334,6 +334,9 @@ extra-source-files:
     test_resources/calendar/fixable/until-date-floating-start.fixed
     test_resources/calendar/fixable/until-date-floating-start.fixes
     test_resources/calendar/fixable/until-date-floating-start.ics
+    test_resources/calendar/fixable/until-date-no-timezone.fixed
+    test_resources/calendar/fixable/until-date-no-timezone.fixes
+    test_resources/calendar/fixable/until-date-no-timezone.ics
     test_resources/calendar/fixable/until-date-timezone.fixed
     test_resources/calendar/fixable/until-date-timezone.fixes
     test_resources/calendar/fixable/until-date-timezone.ics
@@ -346,12 +349,57 @@ extra-source-files:
     test_resources/calendar/fixable/until-date-utc-start.fixed
     test_resources/calendar/fixable/until-date-utc-start.fixes
     test_resources/calendar/fixable/until-date-utc-start.ics
+    test_resources/calendar/fixable/until-date-zoned-start-daylight.fixed
+    test_resources/calendar/fixable/until-date-zoned-start-daylight.fixes
+    test_resources/calendar/fixable/until-date-zoned-start-daylight.ics
     test_resources/calendar/fixable/until-date-zoned-start.fixed
     test_resources/calendar/fixable/until-date-zoned-start.fixes
     test_resources/calendar/fixable/until-date-zoned-start.ics
+    test_resources/calendar/fixable/until-floating-date-start.fixed
+    test_resources/calendar/fixable/until-floating-date-start.fixes
+    test_resources/calendar/fixable/until-floating-date-start.ics
+    test_resources/calendar/fixable/until-floating-no-timezone.fixed
+    test_resources/calendar/fixable/until-floating-no-timezone.fixes
+    test_resources/calendar/fixable/until-floating-no-timezone.ics
+    test_resources/calendar/fixable/until-floating-two-timezones.fixed
+    test_resources/calendar/fixable/until-floating-two-timezones.fixes
+    test_resources/calendar/fixable/until-floating-two-timezones.ics
+    test_resources/calendar/fixable/until-floating-utc-start.fixed
+    test_resources/calendar/fixable/until-floating-utc-start.fixes
+    test_resources/calendar/fixable/until-floating-utc-start.ics
+    test_resources/calendar/fixable/until-floating-zoned-start-journal.fixed
+    test_resources/calendar/fixable/until-floating-zoned-start-journal.fixes
+    test_resources/calendar/fixable/until-floating-zoned-start-journal.ics
+    test_resources/calendar/fixable/until-floating-zoned-start-todo.fixed
+    test_resources/calendar/fixable/until-floating-zoned-start-todo.fixes
+    test_resources/calendar/fixable/until-floating-zoned-start-todo.ics
+    test_resources/calendar/fixable/until-floating-zoned-start-year-9999.fixed
+    test_resources/calendar/fixable/until-floating-zoned-start-year-9999.fixes
+    test_resources/calendar/fixable/until-floating-zoned-start-year-9999.ics
+    test_resources/calendar/fixable/until-floating-zoned-start.fixed
+    test_resources/calendar/fixable/until-floating-zoned-start.fixes
+    test_resources/calendar/fixable/until-floating-zoned-start.ics
+    test_resources/calendar/fixable/until-utc-date-start.fixed
+    test_resources/calendar/fixable/until-utc-date-start.fixes
+    test_resources/calendar/fixable/until-utc-date-start.ics
     test_resources/calendar/fixable/until-utc-floating-start.fixed
     test_resources/calendar/fixable/until-utc-floating-start.fixes
     test_resources/calendar/fixable/until-utc-floating-start.ics
+    test_resources/calendar/fixable/until-utc-no-timezone-ahead.fixed
+    test_resources/calendar/fixable/until-utc-no-timezone-ahead.fixes
+    test_resources/calendar/fixable/until-utc-no-timezone-ahead.ics
+    test_resources/calendar/fixable/until-utc-no-timezone-forever.fixed
+    test_resources/calendar/fixable/until-utc-no-timezone-forever.fixes
+    test_resources/calendar/fixable/until-utc-no-timezone-forever.ics
+    test_resources/calendar/fixable/until-utc-no-timezone-journal.fixed
+    test_resources/calendar/fixable/until-utc-no-timezone-journal.fixes
+    test_resources/calendar/fixable/until-utc-no-timezone-journal.ics
+    test_resources/calendar/fixable/until-utc-no-timezone-todo.fixed
+    test_resources/calendar/fixable/until-utc-no-timezone-todo.fixes
+    test_resources/calendar/fixable/until-utc-no-timezone-todo.ics
+    test_resources/calendar/fixable/until-utc-no-timezone.fixed
+    test_resources/calendar/fixable/until-utc-no-timezone.fixes
+    test_resources/calendar/fixable/until-utc-no-timezone.ics
     test_resources/calendar/fixable/uri-with-encoded-comma.fixed
     test_resources/calendar/fixable/uri-with-encoded-comma.fixes
     test_resources/calendar/fixable/uri-with-encoded-comma.ics

@@ -113,4 +113,16 @@ spec = do
     genValidSpec @TimeZone
     componentSpec @TimeZone
 
+  describe "timeZoneUTCOffsets" $
+    it "has the offsets before and after the onsets of every observance" $
+      forAllValid $ \start -> do
+        let standard = makeObservance start (TimeZoneOffsetFrom (UTCOffset 1172)) (TimeZoneOffsetTo (UTCOffset 3600))
+        let daylight = makeObservance start (TimeZoneOffsetFrom (UTCOffset 5400)) (TimeZoneOffsetTo (UTCOffset 7200))
+        let timeZone =
+              makeTimeZone
+                (TimeZoneIdentifier "Example")
+                (S.fromList [TimeZoneObservanceStandard (Standard standard), TimeZoneObservanceDaylight (Daylight daylight)])
+        S.fromList (timeZoneUTCOffsets timeZone)
+          `shouldBe` S.fromList [UTCOffset 1172, UTCOffset 3600, UTCOffset 5400, UTCOffset 7200]
+
   componentScenarioDir @TimeZone [reldir|test_resources/timezone|]

@@ -15,6 +15,7 @@ module ICal.Component.TimeZone
     makeTimeZone,
     timeZonePropertyNames,
     traverseTimeZoneTimeZones,
+    timeZoneUTCOffsets,
     TimeZoneObservance (..),
     Daylight (..),
     Standard (..),
@@ -48,7 +49,7 @@ import ICal.PropertyType.Date (Date (..))
 import ICal.PropertyType.DateTime
 import ICal.PropertyType.DateTimes (DateTimes (..))
 import ICal.PropertyType.RecurrenceRule
-import ICal.PropertyType.UTCOffset (utcOffsetLocalTimeToUTC)
+import ICal.PropertyType.UTCOffset (UTCOffset, utcOffsetLocalTimeToUTC)
 import ICal.WholeTime
 
 -- |
@@ -957,6 +958,21 @@ observanceB Observance {..} =
           ],
       componentSubcomponents = M.empty
     }
+
+-- | Every offset from UTC that a time zone can have
+timeZoneUTCOffsets :: TimeZone -> [UTCOffset]
+timeZoneUTCOffsets timeZone =
+  let observanceOffsets :: Observance -> [UTCOffset]
+      observanceOffsets observance =
+        [ unTimeZoneOffsetFrom (observanceTimeZoneOffsetFrom observance),
+          unTimeZoneOffsetTo (observanceTimeZoneOffsetTo observance)
+        ]
+   in concatMap
+        ( \case
+            TimeZoneObservanceStandard (Standard o) -> observanceOffsets o
+            TimeZoneObservanceDaylight (Daylight o) -> observanceOffsets o
+        )
+        (S.toList (timeZoneObservances timeZone))
 
 -- | Visit the time zones that a time zone refers to, in the properties that
 -- it and its observances have no field for.

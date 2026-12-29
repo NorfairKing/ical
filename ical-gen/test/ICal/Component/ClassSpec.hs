@@ -13,8 +13,10 @@ import ICal.ContentLine
 import ICal.Parameter
 import ICal.Property
 import ICal.PropertyType
+import ICal.PropertyType.Gen ()
 import ICal.WholeTime
 import Test.Syd
+import Test.Syd.Validity
 
 spec :: Spec
 spec = do
@@ -67,6 +69,23 @@ spec = do
                 notesWarnings = []
               }
           )
+  describe "latestUTCTime" $ do
+    it "gives no time without any offsets" $
+      forAllValid $ \lt ->
+        latestUTCTime [] lt `shouldBe` Nothing
+    it "gives a valid time that is no earlier than with any other offset" $
+      forAllValid $ \offsets ->
+        forAllValid $ \lt -> do
+          let candidates = filter isValid $ map (\offset -> utcOffsetLocalTimeToUTC offset lt) offsets
+          case latestUTCTime offsets lt of
+            Nothing -> candidates `shouldBe` []
+            Just (ut, offset) -> do
+              ut `shouldBe` maximum candidates
+              ut `shouldBe` utcOffsetLocalTimeToUTC offset lt
+    it "leaves out an offset that gives a year that four digits cannot write" $ do
+      let lt = WholeLocalTime (fromGregorian 9999 12 31) (WholeTimeOfDay 19 30 00)
+      latestUTCTime [UTCOffset (-18000), UTCOffset (-14400)] lt
+        `shouldBe` Just (WholeUTCTime (fromGregorian 9999 12 31) 84600, UTCOffset (-14400))
   describe "endIsLaterThanStart" $ do
     let day = fromGregorian 2020 01 02
     let earlier = WholeLocalTime day (WholeTimeOfDay 10 00 00)
