@@ -152,7 +152,11 @@ recurGroup limit group = do
   when (length series > 1) $ emitFixableErrorR $ RecurrenceFixableErrorMultipleSeries uid
   seriesOccurrences <- S.unions <$> mapM (expandRecurring limit) series
   overriding <- winningOverrides uid (NE.toList group)
-  let seriesStarts = S.fromList $ mapMaybe occurrenceStart $ S.toList seriesOccurrences
+  interpretedOccurrences <-
+    forM (S.toList seriesOccurrences) $ \occurrence -> do
+      mStart <- mapM interpretDateTimeStart (occurrenceStart occurrence)
+      pure (mStart, occurrence)
+  let seriesStarts = S.fromList $ mapMaybe fst interpretedOccurrences
   -- An override that names no instance the series generates.  The spec says
   -- nothing about this, and dropping the override would lose what the calendar
   -- said, so it contributes its own instance and the calendar is reported as
@@ -162,7 +166,7 @@ recurGroup limit group = do
       emitFixableErrorR $
         RecurrenceFixableErrorIdentifierUnmatched uid start
   let notOverridden =
-        S.filter (maybe True (not . (`M.member` overriding)) . occurrenceStart) seriesOccurrences
+        map snd $ filter (maybe True (`M.notMember` overriding) . fst) interpretedOccurrences
   let thisAndFuture =
         M.mapMaybe
           ( \override -> do
@@ -172,7 +176,7 @@ recurGroup limit group = do
                 Nothing -> Nothing
           )
           overriding
-  rescheduled <- mapM (rescheduleThisAndFuture thisAndFuture) (S.toList notOverridden)
+  rescheduled <- mapM (rescheduleThisAndFuture thisAndFuture) notOverridden
   pure $ S.fromList rescheduled <> S.fromList (map recurringOccurrence (M.elems overriding))
 
 -- | Reschedule an instance that a RANGE=THISANDFUTURE override covers
@@ -295,27 +299,25 @@ winningOverrides ::
   UID ->
   [Recurring component] ->
   R (Map DateTimeStart (Recurring component))
-winningOverrides uid components =
-  let candidates =
-        M.fromListWith (<>) $
-          mapMaybe
-            ( \recurring -> do
-                identifier <- recurringRecurrenceIdentifier recurring
-                pure (recurrenceIdentifierDateTimeStart identifier, recurring :| [])
+winningOverrides uid components = do
+  candidates <-
+    fmap (M.fromListWith (<>) . catMaybes) $
+      forM components $ \recurring ->
+        forM (recurringRecurrenceIdentifier recurring) $ \identifier -> do
+          start <- interpretDateTimeStart $ recurrenceIdentifierDateTimeStart identifier
+          pure (start, recurring :| [])
+  flip M.traverseWithKey candidates $ \start these -> do
+    let winner =
+          snd $ maximum $ NE.map (\recurring -> (recurringSequenceNumber recurring, recurring)) these
+    let tied =
+          NE.filter
+            ( \recurring ->
+                recurring /= winner
+                  && recurringSequenceNumber recurring == recurringSequenceNumber winner
             )
-            components
-   in flip M.traverseWithKey candidates $ \start these -> do
-        let winner =
-              snd $ maximum $ NE.map (\recurring -> (recurringSequenceNumber recurring, recurring)) these
-        let tied =
-              NE.filter
-                ( \recurring ->
-                    recurring /= winner
-                      && recurringSequenceNumber recurring == recurringSequenceNumber winner
-                )
-                these
-        unless (null tied) $ emitFixableErrorR $ RecurrenceFixableErrorIdentifierDuplicate uid start
-        pure winner
+            these
+    unless (null tied) $ emitFixableErrorR $ RecurrenceFixableErrorIdentifierDuplicate uid start
+    pure winner
 
 -- | The effective range of a RECURRENCE-ID, if it has one
 --
@@ -349,9 +351,9 @@ recurrenceIdentifierRange = \case
 -- with local time.
 -- @
 --
--- So the value can be compared with a generated instance's start as written,
--- and a RECURRENCE-ID that matches none of them exactly is non-conforming
--- input rather than a near miss to be resolved.  The RANGE parameter is not
+-- So the value can be compared with a generated instance's start without
+-- converting between time zones, and a RECURRENCE-ID that matches none of them
+-- is non-conforming input rather than a near miss to be resolved.  The RANGE parameter is not
 -- part of the value.
 recurrenceIdentifierDateTimeStart :: RecurrenceIdentifier -> DateTimeStart
 recurrenceIdentifierDateTimeStart = \case
@@ -576,8 +578,8 @@ recurRecurrenceRule ::
   R (Set (Occurrence component))
 recurRecurrenceRule component limit start mEndOrDuration recurrenceRule = do
   localisedRule <- localiseUntil start recurrenceRule
-  exists <- localTimeExists start
-  generatedStarts <- recurRecurrenceRuleDateTimeStarts exists limit start localisedRule
+  interpret <- localTimeInterpretation start
+  generatedStarts <- recurRecurrenceRuleDateTimeStarts interpret limit start localisedRule
   starts <- boundByUntil start recurrenceRule generatedStarts
   fmap S.fromList $
     forM (S.toList starts) $ \newStart -> do
@@ -589,88 +591,81 @@ recurRecurrenceRule component limit start mEndOrDuration recurrenceRule = do
             occurrenceEnd = newMEndOrDuration
           }
 
--- | Express a UTC 'Until' in the local time of the time zone of 'DateTimeStart'
+-- | How to interpret the local times that a rule generates for a
+-- 'DateTimeStart'
 --
 -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
 --
 -- @
--- The UNTIL rule part defines a DATE or DATE-TIME value that bounds
--- the recurrence rule in an inclusive manner.
+-- If the computed local start time of a recurrence instance does not
+-- exist, or occurs more than once, for the specified time zone, the
+-- time of the recurrence instance is interpreted in the same manner
+-- as an explicit DATE-TIME value describing that date and time, as
+-- specified in Section 3.3.5.
 -- @
 --
--- @
--- If the "DTSTART" property
--- is specified as a date with UTC time or a date with local time and time
--- zone reference, then the UNTIL rule part MUST be specified as a date
--- with UTC time.
--- @
---
--- So a zoned 'DateTimeStart' is bounded by an 'Until' in UTC, while the
--- occurrences are generated as local times in that same time zone.  The two
--- have to be brought into the same time zone before they can be compared,
--- otherwise the comparison is out by that zone's offset from UTC: east of UTC
--- the last instance is dropped, and west of it an instance past the bound is
--- kept.
---
--- We move the 'Until' rather than the occurrences because
--- 'recurRecurrenceRuleDateTimeStarts' is given a bare 'WholeLocalTime' and has
--- no time zone to resolve with, and because unresolving one bound is cheaper
--- than resolving every occurrence.
--- | Whether a local time exists in the time zone that a 'DateTimeStart' names
+-- [section 3.3.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.5)
 --
 -- @
--- Recurrence rules may generate recurrence instances with an invalid
--- date (e.g., February 30) or nonexistent local time (e.g., 1:30 AM
--- on a day where the local time is moved forward by an hour at 1:00
--- AM).  Such recurrence instances MUST be ignored and MUST NOT be
--- counted as part of the recurrence set.
+-- If the local time described does not occur (when
+-- changing from standard to daylight time), the DATE-TIME value is
+-- interpreted using the UTC offset before the gap in local times.
 -- @
 --
--- An hour that a transition skips has no instant that maps to it, so resolving
--- a local time inside it lands on an instant belonging to a different local
--- time.  Resolving and unresolving is therefore the test: a local time exists
--- exactly when that round trip gives it back.
+-- Resolving a local time does that, and unresolving the instant gives the
+-- local time that a clock shows then.
+-- Every local time that exists comes out unchanged.
 --
--- That round trip needs a time zone, so it only judges a zoned start.  For
--- anything else it says yes and leaves the occurrences alone.  A leap second is
--- judged either way, because it needs no time zone to rule out.
-localTimeExists :: DateTimeStart -> R (WholeLocalTime -> Bool)
-localTimeExists start = do
+-- Only a zoned start has a time zone that can skip local times.
+-- When the calendar does not define that time zone, the local times stay as
+-- they are.
+--
+-- @
+-- Implementations that do not support leap seconds SHOULD interpret
+-- the second 60 as equivalent to the second 59.
+-- @
+--
+-- Leap seconds are announced for particular dates, and nothing here knows
+-- which.
+localTimeInterpretation :: DateTimeStart -> R (WholeLocalTime -> WholeLocalTime)
+localTimeInterpretation start = do
   mTimeZoneCtx <- case start of
     DateTimeStartDateTime (DateTimeZoned tzid _) -> asks (M.lookup tzid)
     DateTimeStartDateTime (DateTimeFloating _) -> pure Nothing
     DateTimeStartDateTime (DateTimeUTC _) -> pure Nothing
     DateTimeStartDate _ -> pure Nothing
   pure $ \localTime ->
-    let mRoundtripped = do
+    let withoutLeapSecond :: WholeLocalTime
+        withoutLeapSecond = interpretLeapSecond localTime
+        mInterpreted :: Maybe WholeLocalTime
+        mInterpreted = do
           (resolutionCtx, unresolutionCtx) <- mTimeZoneCtx
-          utcTime <- tryToResolveLocalTime' resolutionCtx localTime
+          utcTime <- tryToResolveLocalTime' resolutionCtx withoutLeapSecond
           tryToUnresolveUTCTime' unresolutionCtx utcTime
-     in not (isLeapSecond localTime)
-          && maybe True (== localTime) mRoundtripped
+     in fromMaybe withoutLeapSecond mInterpreted
 
--- | Whether a local time names a leap second
+-- | Interpret second 60 as second 59
+interpretLeapSecond :: WholeLocalTime -> WholeLocalTime
+interpretLeapSecond localTime =
+  let timeOfDay = wholeLocalTimeTimeOfDay localTime
+   in localTime
+        { wholeLocalTimeTimeOfDay =
+            timeOfDay {wholeTimeOfDaySecond = min 59 (wholeTimeOfDaySecond timeOfDay)}
+        }
+
+-- | Interpret a start the way that a generated instance is interpreted
 --
--- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
---
--- @
--- The BYSECOND rule part specifies a COMMA-separated list of seconds
--- within a minute.  Valid values are 0 to 60.
--- @
---
--- So a rule may ask for second 60, and 'bySecondExpand' puts it into a
--- 'WholeTimeOfDay' as it stands.  Dividing an instant into a wall clock never
--- produces one, though: whether such a local time survives being resolved and
--- unresolved depends on the time of day and on the offset, so honouring it
--- would make the recurrence set depend on facts about neither the rule nor the
--- calendar.
---
--- A leap second is therefore treated as a local time that does not exist, which
--- is the same answer whatever DTSTART's value type is.  The cost is that
--- BYSECOND=60 never generates an instance.  That is the honest outcome: real
--- leap seconds are announced for particular dates, and nothing here knows which.
-isLeapSecond :: WholeLocalTime -> Bool
-isLeapSecond = (>= 60) . wholeTimeOfDaySecond . wholeLocalTimeTimeOfDay
+-- A calendar can name an instance by the local time that the rule generates or
+-- by the local time that it is interpreted as, so both sides of a comparison
+-- go through this.
+interpretDateTimeStart :: DateTimeStart -> R DateTimeStart
+interpretDateTimeStart start = do
+  interpret <- localTimeInterpretation start
+  pure $ case start of
+    DateTimeStartDateTime (DateTimeZoned tzid localTime) -> DateTimeStartDateTime $ DateTimeZoned tzid $ interpret localTime
+    DateTimeStartDateTime (DateTimeFloating localTime) -> DateTimeStartDateTime $ DateTimeFloating $ interpret localTime
+    DateTimeStartDateTime (DateTimeUTC _) -> start
+    DateTimeStartDate _ -> start
 
 -- | Drop the instances that fall after a UTC 'Until'
 --
@@ -706,6 +701,34 @@ boundByUntil start recurrenceRule starts = case (start, recurrenceRuleUntilCount
          in S.filter (maybe True (<= untilTime) . toUTC) starts
   _ -> pure starts
 
+-- | Express a UTC 'Until' in the local time of the time zone of 'DateTimeStart'
+--
+-- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+--
+-- @
+-- The UNTIL rule part defines a DATE or DATE-TIME value that bounds
+-- the recurrence rule in an inclusive manner.
+-- @
+--
+-- @
+-- If the "DTSTART" property
+-- is specified as a date with UTC time or a date with local time and time
+-- zone reference, then the UNTIL rule part MUST be specified as a date
+-- with UTC time.
+-- @
+--
+-- So a zoned 'DateTimeStart' is bounded by an 'Until' in UTC, while the
+-- occurrences are generated as local times in that same time zone.  The two
+-- have to be brought into the same time zone before they can be compared,
+-- otherwise the comparison is out by that zone's offset from UTC: east of UTC
+-- the last instance is dropped, and west of it an instance past the bound is
+-- kept.
+--
+-- We move the 'Until' rather than the occurrences because
+-- 'recurRecurrenceRuleDateTimeStarts' is given a bare 'WholeLocalTime' and has
+-- no time zone to resolve with, and because unresolving one bound is cheaper
+-- than resolving every occurrence.
+--
 -- If the time zone is unknown we leave the 'Until' alone rather than failing.
 -- Computing the recurrence set of a zoned event never needed the time zone
 -- before, so requiring it here would turn calendars that refer to a time zone
@@ -802,6 +825,21 @@ recurRecurrenceDateTimes component dateTimeStart endOrDuration recurrenceDateTim
 -- AM).  Such recurrence instances MUST be ignored and MUST NOT be
 -- counted as part of the recurrence set.
 -- @
+--
+-- [Erratum 4271](https://www.rfc-editor.org/errata/eid4271)
+--
+-- @
+-- It should say:
+--
+-- Recurrence rules may generate recurrence instances with an invalid
+-- date (e.g., February 30). Such recurrence instances MUST be ignored
+-- and MUST NOT be counted as part of the recurrence set.
+--
+-- Recurrence rules may generate recurrence instances with a nonexistent
+-- local time ((e.g., 1:30 AM on a day where the local time is moved
+-- forward by an hour at 1:00 AM).  Such recurrence instances are
+-- handled as specified in Section 3.3.5.
+-- @
 
 -- TODO About computing end and duration:
 -- [section 3.8.5.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.3)
@@ -829,8 +867,8 @@ removeExceptionDatetimesSet ::
   Set (Occurrence component) ->
   R (Set (Occurrence component))
 removeExceptionDatetimesSet exceptionSet occurrences =
-  removeExceptionInstants exceptionSet $
-    S.foldl' (flip removeExceptionDatetimes) occurrences exceptionSet
+  foldM (flip removeExceptionDatetimes) occurrences (S.toList exceptionSet)
+    >>= removeExceptionInstants exceptionSet
 
 -- | Remove the occurrences that an exception date names the same instant as
 --
@@ -840,6 +878,22 @@ removeExceptionDatetimesSet exceptionSet occurrences =
 -- Value Type:  The default value type for this property is DATE-TIME.
 --    The value type can be set to DATE.
 -- @
+--
+-- [Erratum 6316](https://www.rfc-editor.org/errata/eid6316)
+--
+-- @
+-- It should say:
+--
+-- Value Type:  The default value type for this property is DATE-TIME.
+--    The value type can be set to DATE.  This property MUST have the same
+--    value type as the "DTSTART" property contained within the
+--    recurring component.  Furthermore, this property MUST be specified
+--    as a date with local time if and only if the "DTSTART" property
+--    contained within the recurring component is specified as a date
+--    with local time.
+-- @
+--
+-- [section 3.8.5.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.1)
 --
 -- @
 -- Property Parameters:  IANA, non-standard, value data type, and time
@@ -903,14 +957,20 @@ tryResolveDateTime = \case
 -- Only a date-time can be floating or name a time zone that the calendar does
 -- not define.  A date always resolves, so 'removeExceptionInstants' covers those.
 removeExceptionDatetimes ::
+  (Ord component) =>
   ExceptionDateTimes ->
   Set (Occurrence component) ->
-  Set (Occurrence component)
-removeExceptionDatetimes = \case
-  ExceptionDateTimesDates _ -> id
-  ExceptionDateTimes dateTimes ->
-    let excludedStarts = S.map (Just . DateTimeStartDateTime) (NES.toSet (DateTimes.toSet dateTimes))
-     in S.filter ((`S.notMember` excludedStarts) . occurrenceStart)
+  R (Set (Occurrence component))
+removeExceptionDatetimes exception occurrences = case exception of
+  ExceptionDateTimesDates _ -> pure occurrences
+  ExceptionDateTimes dateTimes -> do
+    excludedStarts <-
+      S.fromList
+        <$> mapM (interpretDateTimeStart . DateTimeStartDateTime) (NE.toList (NES.toList (DateTimes.toSet dateTimes)))
+    fmap S.fromList $
+      flip filterM (S.toList occurrences) $ \occurrence -> do
+        mStart <- mapM interpretDateTimeStart (occurrenceStart occurrence)
+        pure $ maybe True (`S.notMember` excludedStarts) mStart
 
 resolveEndOrDurationDate ::
   DateTimeStart ->
@@ -1141,13 +1201,34 @@ chooseResolutionOffset zone localTime = do
   offsetMap <- timeZoneRuleOccurrences (wholeLocalTimeDay localTime) zone
   pure $ chooseResolutionOffset' offsetMap localTime
 
+-- | The offset from UTC that a local time is in
+--
+-- [section 3.3.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.5)
+--
+-- @
+-- If, based on the definition of the referenced time zone, the local
+-- time described occurs more than once (when changing from daylight
+-- to standard time), the DATE-TIME value refers to the first
+-- occurrence of the referenced time.
+-- @
+--
+-- @
+-- If the local time described does not occur (when
+-- changing from standard to daylight time), the DATE-TIME value is
+-- interpreted using the UTC offset before the gap in local times.
+-- @
+--
+-- So the offset before a transition that moves the clock forward applies until
+-- the clock would have shown the end of the gap.
 chooseResolutionOffset' :: ResolutionCtx -> WholeLocalTime -> Maybe UTCOffset
 chooseResolutionOffset' offsetMap localTime =
   let mTransition = M.lookupLE localTime offsetMap <|> M.lookupGE localTime offsetMap
    in do
         (transitionTime, (from, to)) <- mTransition
+        let gapSeconds = toInteger (unUTCOffset to) - toInteger (unUTCOffset from)
+        let gapEnd = addSecondsToLocalTime (max 0 gapSeconds) transitionTime
         pure $
-          if localTime < transitionTime
+          if localTime < gapEnd
             then from
             else to
 
@@ -1275,7 +1356,7 @@ observanceOccurrences :: Time.Day -> Observance -> R (Set WholeLocalTime)
 observanceOccurrences limit Observance {..} = do
   let recurrence =
         Recurrence
-          { recurrenceExceptionDateTimes = S.empty,
+          { recurrenceExceptionDateTimes = S.map (localiseObservanceException observanceTimeZoneOffsetFrom) observanceExceptionDateTimes,
             recurrenceRecurrenceDateTimes = observanceRecurrenceDateTimes,
             recurrenceRecurrenceRules = S.map (localiseObservanceUntil observanceTimeZoneOffsetFrom) observanceRecurrenceRules
           }
@@ -1302,6 +1383,19 @@ observanceOccurrences limit Observance {..} = do
             DateTimeFloating lt -> Just lt
 
   pure $ S.fromList $ mapMaybe go $ S.toList occurrences
+
+-- | Put the UTC EXDATE of an observance in the local time of its onsets.
+--
+-- The onsets are floating, so only a floating exception can name one.
+localiseObservanceException :: TimeZoneOffsetFrom -> ExceptionDateTimes -> ExceptionDateTimes
+localiseObservanceException offsetFrom exception = case exception of
+  ExceptionDateTimes (DateTimesUTC uts) ->
+    ExceptionDateTimes $
+      DateTimesFloating $
+        NES.map (utcOffsetUTCToLocalTime (unTimeZoneOffsetFrom offsetFrom)) uts
+  ExceptionDateTimes (DateTimesFloating _) -> exception
+  ExceptionDateTimes (DateTimesZoned _ _) -> exception
+  ExceptionDateTimesDates _ -> exception
 
 -- | Put the UTC UNTIL of an observance's rule in the local time of its onsets.
 --

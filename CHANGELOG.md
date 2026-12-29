@@ -287,6 +287,12 @@
   part of a CRLF as a line break, and removes a CR that is not part of one,
   both as fixable errors.
 
+* An `Observance` has its `EXDATE`s in `observanceExceptionDateTimes`, as
+  RFC 5545 section 3.8.5.1 and erratum 8398 allow.
+  Strict parsing used to refuse them and lenient parsing used to omit them.
+* A `RecurrenceRule` with a `BYWEEKNO` is valid only if its `BYDAY` has no
+  numbers, as RFC 5545 section 3.3.10 requires.
+
 ## ical-recurrence 0.4.0.0
 
 * `Timestamp`, `RecurrenceError`, `ResolutionCtx` and `UnresolutionCtx` hold
@@ -304,8 +310,22 @@
   the year that reaches before the start of the year, is dropped instead of
   wrapped around.
 
+* An instance of a recurrence rule at a local time that a time zone skips is
+  interpreted with the UTC offset before the gap, as erratum 4271 to RFC 5545
+  requires, so 02:30 becomes 03:30. Such instances used to be omitted.
+  A `RECURRENCE-ID` or `EXDATE` can name one either way.
+* Resolving any date-time at a skipped local time uses the UTC offset before the
+  gap, as RFC 5545 section 3.3.5 requires, instead of the one after it.
+* `BYSECOND=60` generates second 59, as RFC 5545 section 3.3.5 recommends,
+  instead of nothing.
+* An `EXDATE` in a time zone observance removes that onset.
+* A `BYDAY` with a number in a yearly rule with a `BYWEEKNO` is the fixable error
+  `RecurrenceFixableErrorByDayNumeric`. The number used to be ignored silently.
 * A yearly rule with both a `BYMONTH` and a `BYYEARDAY` generates every such day in
   those months, instead of only those on the day of the month of `DTSTART`.
+* `localTimeInterpretation` replaces `localTimeExists`, and
+  `recurRecurrenceRuleDateTimeStarts` takes an interpretation of local times
+  instead of a predicate.
 
 ## ical-recurrence 0.3.0.0
 

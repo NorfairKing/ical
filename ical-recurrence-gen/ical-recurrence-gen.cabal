@@ -35,6 +35,9 @@ extra-source-files:
     test_resources/calendar/fixable/two-series.occ
     test_resources/calendar/journals/override.ics
     test_resources/calendar/journals/override.occ
+    test_resources/calendar/observance-exdate.ics
+    test_resources/calendar/observance-exdate.occ
+    test_resources/calendar/observance-exdate.res
     test_resources/calendar/this-and-future-other-timezone.ics
     test_resources/calendar/this-and-future-other-timezone.occ
     test_resources/calendar/this-and-future-other-timezone.res
@@ -92,6 +95,9 @@ extra-source-files:
     test_resources/event/fixable/multiple-rrules.error
     test_resources/event/fixable/multiple-rrules.ics
     test_resources/event/fixable/multiple-rrules.occ
+    test_resources/event/fixable/numeric-by-day-with-week-number.error
+    test_resources/event/fixable/numeric-by-day-with-week-number.ics
+    test_resources/event/fixable/numeric-by-day-with-week-number.occ
     test_resources/event/fixable/secondly-byday-numeric.error
     test_resources/event/fixable/secondly-byday-numeric.ics
     test_resources/event/fixable/secondly-byday-numeric.occ
@@ -148,6 +154,8 @@ extra-source-files:
     test_resources/event/monthly-limit.occ
     test_resources/event/monthly-time-of-day.ics
     test_resources/event/monthly-time-of-day.occ
+    test_resources/event/no-dtstart-exdate.ics
+    test_resources/event/no-dtstart-exdate.occ
     test_resources/event/no-dtstart.ics
     test_resources/event/no-dtstart.occ
     test_resources/event/one-recurrence-invalid-end.ics
@@ -280,7 +288,10 @@ test-suite ical-recurrence-test
       ICal.Recurrence.GoldenSpec
       ICal.Recurrence.RecurrenceDateTimesSpec
       ICal.Recurrence.RecurrenceRule.DailySpec
+      ICal.Recurrence.RecurrenceRule.HourlySpec
+      ICal.Recurrence.RecurrenceRule.MinutelySpec
       ICal.Recurrence.RecurrenceRule.MonthlySpec
+      ICal.Recurrence.RecurrenceRule.SecondlySpec
       ICal.Recurrence.RecurrenceRule.UtilSpec
       ICal.Recurrence.RecurrenceRule.WeekDateSpec
       ICal.Recurrence.RecurrenceRule.WeeklySpec

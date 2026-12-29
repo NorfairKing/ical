@@ -25,8 +25,9 @@ DTSTART;TZID=Europe/Zurich:20220325T023000
 DTEND;TZID=Europe/Zurich:20220325T033000
 SUMMARY:An instance that falls in a daylight saving time gap
 DESCRIPTION:On the 27th of March 2022 the local time jumps from 02:00 to
-  03:00\, so 02:30 does not exist that day.  Like an invalid date it is
-  ignored and does not use up one of the four counted instances.
+  03:00\, so 02:30 does not exist that day.  It is interpreted with the o
+ ffset before the gap\, as 03:30\, and is one of the four counted instan
+ ces.
 RRULE:FREQ=DAILY;COUNT=4
 END:VEVENT
 END:VCALENDAR

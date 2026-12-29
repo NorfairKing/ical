@@ -140,16 +140,15 @@ instance GenValid RecurrenceRule where
     recurrenceRuleByHour <- genByPart genValid
     recurrenceRuleByDay <-
       genByPart $
-        genSetOf
-          ( case recurrenceRuleFrequency of
-              FrequencyMonthly -> genValid
-              FrequencyYearly -> genValid
-              FrequencySecondly -> ByDayEvery <$> genValid
-              FrequencyMinutely -> ByDayEvery <$> genValid
-              FrequencyHourly -> ByDayEvery <$> genValid
-              FrequencyDaily -> ByDayEvery <$> genValid
-              FrequencyWeekly -> ByDayEvery <$> genValid
-          )
+        case recurrenceRuleFrequency of
+          FrequencyMonthly -> genValid
+          -- Half of these have no numbers, so that they can go with BYWEEKNO.
+          FrequencyYearly -> oneof [genValid, genSetOf (ByDayEvery <$> genValid)]
+          FrequencySecondly -> genSetOf (ByDayEvery <$> genValid)
+          FrequencyMinutely -> genSetOf (ByDayEvery <$> genValid)
+          FrequencyHourly -> genSetOf (ByDayEvery <$> genValid)
+          FrequencyDaily -> genSetOf (ByDayEvery <$> genValid)
+          FrequencyWeekly -> genSetOf (ByDayEvery <$> genValid)
     recurrenceRuleByMonthDay <- case recurrenceRuleFrequency of
       FrequencyWeekly -> pure S.empty
       FrequencySecondly -> genByPart genValid
@@ -167,7 +166,14 @@ instance GenValid RecurrenceRule where
       FrequencyHourly -> genByPart genValid
       FrequencyYearly -> genByPart genValid
     recurrenceRuleByWeekNo <- case recurrenceRuleFrequency of
-      FrequencyYearly -> genByPart genValid
+      FrequencyYearly ->
+        let isNumeric :: ByDay -> Bool
+            isNumeric = \case
+              ByDayEvery _ -> False
+              ByDaySpecific _ _ -> True
+         in if any isNumeric recurrenceRuleByDay
+              then pure S.empty
+              else genByPart genValid
       FrequencySecondly -> pure S.empty
       FrequencyMinutely -> pure S.empty
       FrequencyHourly -> pure S.empty

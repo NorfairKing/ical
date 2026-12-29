@@ -140,7 +140,6 @@ deriving instance Bounded Time.DayOfWeek -- Silly that this doesn't exist.
 --     ;Corresponding to SUNDAY, MONDAY, TUESDAY, WEDNESDAY, THURSDAY,
 --     ;FRIDAY, and SATURDAY days of the week.
 --
---
 --     bymodaylist = ( monthdaynum *("," monthdaynum) )
 --
 --     monthdaynum = [plus / minus] ordmoday
@@ -187,7 +186,6 @@ deriving instance Bounded Time.DayOfWeek -- Silly that this doesn't exist.
 --    MONTHLY, to specify repeating events based on an interval of a
 --    month or more; and YEARLY, to specify repeating events based on an
 --    interval of a year or more.
---
 --
 --    The INTERVAL rule part contains a positive integer representing at
 --    which intervals the recurrence rule repeats.  The default value is
@@ -238,14 +236,13 @@ deriving instance Bounded Time.DayOfWeek -- Silly that this doesn't exist.
 --    negative (-n) integer.  If present, this indicates the nth
 --    occurrence of a specific day within the MONTHLY or YEARLY "RRULE".
 --
---
 --    For example, within a MONTHLY rule, +1MO (or simply 1MO)
 --    represents the first Monday within the month, whereas -1MO
 --    represents the last Monday of the month.  The numeric value in a
 --    BYDAY rule part with the FREQ rule part set to YEARLY corresponds
 --    to an offset within the month when the BYMONTH rule part is
 --    present, and corresponds to an offset within the year when the
---    BYMONTH rule part is not present.  If an integer
+--    BYWEEKNO or BYMONTH rule parts are present.  If an integer
 --    modifier is not present, it means all days of this type within the
 --    specified frequency.  For example, within a MONTHLY rule, MO
 --    represents all Mondays within the month.  The BYDAY rule part MUST
@@ -288,8 +285,6 @@ deriving instance Bounded Time.DayOfWeek -- Silly that this doesn't exist.
 --    The WKST rule part specifies the day on which the workweek starts.
 --    Valid values are MO, TU, WE, TH, FR, SA, and SU.  This is
 --
---
---
 --    significant when a WEEKLY "RRULE" has an interval greater than 1,
 --    and a BYDAY rule part is specified.  This is also significant when
 --    in a YEARLY "RRULE" when a BYWEEKNO rule part is specified.  The
@@ -314,13 +309,10 @@ deriving instance Bounded Time.DayOfWeek -- Silly that this doesn't exist.
 --    rule.
 --
 --    Recurrence rules may generate recurrence instances with an invalid
---    date (e.g., February 30). Such recurrence instances MUST be ignored
---    and MUST NOT be counted as part of the recurrence set.
---
---    Recurrence rules may generate recurrence instances with a nonexistent
---    local time ((e.g., 1:30 AM on a day where the local time is moved
---    forward by an hour at 1:00 AM).  Such recurrence instances are
---    handled as specified in Section 3.3.5.
+--    date (e.g., February 30) or nonexistent local time (e.g., 1:30 AM
+--    on a day where the local time is moved forward by an hour at 1:00
+--    AM).  Such recurrence instances MUST be ignored and MUST NOT be
+--    counted as part of the recurrence set.
 --
 --    Information, not contained in the rule, necessary to determine the
 --    various recurrence instance start time and dates are derived from
@@ -340,7 +332,6 @@ deriving instance Bounded Time.DayOfWeek -- Silly that this doesn't exist.
 --    For example, "FREQ=YEARLY;BYMONTH=1,2" increases the number of
 --    days within the yearly recurrence set from 1 (if BYMONTH rule part
 --    is not present) to 2.
---
 --
 --    If multiple BYxxx rule parts are specified, then after evaluating
 --    the specified FREQ and INTERVAL rule parts, the BYxxx rule parts
@@ -384,6 +375,8 @@ deriving instance Bounded Time.DayOfWeek -- Silly that this doesn't exist.
 --             for MONTHLY.
 --
 --    Note 2:  Limit if BYYEARDAY or BYMONTHDAY is present; otherwise,
+--             special expand for WEEKLY if BYWEEKNO present; otherwise,
+--             special expand for MONTHLY if BYMONTH present; otherwise,
 --             special expand for YEARLY.
 --
 --    Here is an example of evaluating multiple BYxxx rule parts.
@@ -424,11 +417,108 @@ deriving instance Bounded Time.DayOfWeek -- Silly that this doesn't exist.
 --    There are other examples specified in Section 3.8.5.3.
 -- @
 --
--- The above already contains:
+-- [Erratum 1913](https://www.rfc-editor.org/errata/eid1913)
 --
--- * [Erratum 4271](https://www.rfc-editor.org/errata/eid4271)
--- * [Erratum 3779](https://www.rfc-editor.org/errata/eid3779)
--- * [Erratum 3747](https://www.rfc-editor.org/errata/eid3747)
+-- @
+-- It should say:
+--
+-- represents the last Monday of the month.  The numeric value in a
+-- BYDAY rule part with the FREQ rule part set to YEARLY corresponds
+-- to an offset within the month when the BYMONTH rule part is
+-- present, and corresponds to an offset within the year when the
+-- BYWEEKNO or BYMONTH rule parts are not present.  If an integer
+--                                    ^^^
+-- @
+--
+-- [Erratum 3747](https://www.rfc-editor.org/errata/eid3747)
+--
+-- @
+-- It should say:
+--
+-- +----------+--------+--------+-------+-------+------+-------+------+
+-- |          |SECONDLY|MINUTELY|HOURLY |DAILY  |WEEKLY|MONTHLY|YEARLY|
+-- +----------+--------+--------+-------+-------+------+-------+------+
+-- |BYMONTH   |Limit   |Limit   |Limit  |Limit  |Limit |Limit  |Expand|
+-- +----------+--------+--------+-------+-------+------+-------+------+
+-- |BYWEEKNO  |N/A     |N/A     |N/A    |N/A    |N/A   |N/A    |Expand|
+-- +----------+--------+--------+-------+-------+------+-------+------+
+-- |BYYEARDAY |Limit   |Limit   |Limit  |N/A    |N/A   |N/A    |Expand|
+-- +----------+--------+--------+-------+-------+------+-------+------+
+-- |BYMONTHDAY|Limit   |Limit   |Limit  |Limit  |N/A   |Expand |Expand|
+-- +----------+--------+--------+-------+-------+------+-------+------+
+-- |BYDAY     |Limit   |Limit   |Limit  |Limit  |Expand|Note 1 |Note 2|
+-- +----------+--------+--------+-------+-------+------+-------+------+
+-- |BYHOUR    |Limit   |Limit   |Limit  |Expand |Expand|Expand |Expand|
+-- +----------+--------+--------+-------+-------+------+-------+------+
+-- |BYMINUTE  |Limit   |Limit   |Expand |Expand |Expand|Expand |Expand|
+-- +----------+--------+--------+-------+-------+------+-------+------+
+-- |BYSECOND  |Limit   |Expand  |Expand |Expand |Expand|Expand |Expand|
+-- +----------+--------+--------+-------+-------+------+-------+------+
+-- |BYSETPOS  |Limit   |Limit   |Limit  |Limit  |Limit |Limit  |Limit |
+-- +----------+--------+--------+-------+-------+------+-------+------+
+--
+--    Note 1:  Limit if BYMONTHDAY is present; otherwise, special expand
+--             for MONTHLY.
+--
+--    Note 2:  Limit if BYYEARDAY or BYMONTHDAY is present; otherwise,
+--             special expand for YEARLY.
+-- @
+--
+-- [Erratum 3779](https://www.rfc-editor.org/errata/eid3779)
+--
+-- @
+-- It should say:
+--
+-- represents the last Monday of the month.  The numeric value in a
+-- BYDAY rule part with the FREQ rule part set to YEARLY corresponds
+-- to an offset within the month when the BYMONTH rule part is
+-- present, and corresponds to an offset within the year when the
+-- BYMONTH rule part is not present.  If an integer
+-- modifier is not present, it means all days of this type within the
+-- specified frequency.  For example, within a MONTHLY rule, MO
+-- represents all Mondays within the month.  The BYDAY rule part MUST
+-- NOT be specified with a numeric value when the FREQ rule part is
+-- not set to MONTHLY or YEARLY.  Furthermore, the BYDAY rule part
+-- MUST NOT be specified with a numeric value with the FREQ rule part
+-- set to YEARLY when the BYWEEKNO rule part is specified.
+-- @
+--
+-- [Erratum 4271](https://www.rfc-editor.org/errata/eid4271)
+--
+-- @
+-- It should say:
+--
+-- Recurrence rules may generate recurrence instances with an invalid
+-- date (e.g., February 30). Such recurrence instances MUST be ignored
+-- and MUST NOT be counted as part of the recurrence set.
+--
+-- Recurrence rules may generate recurrence instances with a nonexistent
+-- local time ((e.g., 1:30 AM on a day where the local time is moved
+-- forward by an hour at 1:00 AM).  Such recurrence instances are
+-- handled as specified in Section 3.3.5.
+-- @
+--
+-- [Erratum 4414](https://www.rfc-editor.org/errata/eid4414)
+--
+-- @
+-- It should say:
+--
+-- The UNTIL rule part defines a DATE or DATE-TIME value that bounds
+-- the recurrence rule in an inclusive manner.  If the value
+-- specified by UNTIL is synchronized with the specified recurrence,
+-- this DATE or DATE-TIME becomes the last instance of the
+-- recurrence.  The value of the UNTIL rule part MUST have the same
+-- value type as the "DTSTART" property.  Furthermore, if the
+-- "DTSTART" property is specified as a date with local time, then
+-- the UNTIL rule part MUST also be specified as a date with local
+-- time.  If the "DTSTART" property is specified as a date with UTC
+-- time or a date with local time and time zone reference, then the
+-- UNTIL rule part MUST be specified as a date with UTC time.  In the
+-- case of the "STANDARD" and "DAYLIGHT" sub-components the UNTIL
+-- rule part MUST always be specified as a date with UTC time.
+-- If not present, and the COUNT rule part is also not
+-- present, the "RRULE" is considered to repeat forever.
+-- @
 data RecurrenceRule = RecurrenceRule
   { -- | The FREQ rule part identifies the type of recurrence rule.
     --
@@ -588,6 +678,23 @@ validateRecurrenceRule rule@RecurrenceRule {..} =
                 FrequencyHourly -> care
                 FrequencyDaily -> care
                 FrequencyWeekly -> care,
+      declare "The BYDAY rule part MUST NOT be specified with a numeric value with the FREQ rule part set to YEARLY when the BYWEEKNO rule part is specified." $
+        let noNumericByDay :: Bool
+            noNumericByDay =
+              all
+                ( \case
+                    ByDayEvery _ -> True
+                    ByDaySpecific _ _ -> False
+                )
+                (S.toList recurrenceRuleByDay)
+         in case recurrenceRuleFrequency of
+              FrequencyYearly -> S.null recurrenceRuleByWeekNo || noNumericByDay
+              FrequencySecondly -> True
+              FrequencyMinutely -> True
+              FrequencyHourly -> True
+              FrequencyDaily -> True
+              FrequencyWeekly -> True
+              FrequencyMonthly -> True,
       declare "The BYMONTHDAY rule part MUST NOT be specified when the FREQ rule part is set to WEEKLY" $
         case recurrenceRuleFrequency of
           FrequencyWeekly -> S.null recurrenceRuleByMonthDay
@@ -1323,18 +1430,23 @@ byYearDayB = T.pack . show @Int . unByYearDay
 
 -- | A week within a year
 --
--- Valid values are 1 to 53 or -53 to -1.  This corresponds to weeks according
--- to week numbering as defined in
--- [ISO.8601.2004](https://datatracker.ietf.org/doc/html/rfc5545#ref-ISO.8601.2004).  A
--- week is defined as a seven day period, starting on the day of the week
--- defined to be the week start (see WKST).  Week number one of the calendar
--- year is the first week that contains at least four (4) days in that calendar
--- year.
+-- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
 --
--- For example, 3 represents the third week of the year.
+-- @
+-- Valid values are 1 to 53
+-- or -53 to -1.  This corresponds to weeks according to week
+-- numbering as defined in [ISO.8601.2004].  A week is defined as a
+-- seven day period, starting on the day of the week defined to be
+-- the week start (see WKST).  Week number one of the calendar year
+-- is the first week that contains at least four (4) days in that
+-- calendar year.  This rule part MUST NOT be used when the FREQ rule
+-- part is set to anything other than YEARLY.  For example, 3
+-- represents the third week of the year.
 --
--- Note: Assuming a Monday week start, week 53 can only occur when Thursday is
--- January 1 or if it is a leap year and Wednesday is January 1.
+--    Note: Assuming a Monday week start, week 53 can only occur when
+--    Thursday is January 1 or if it is a leap year and Wednesday is
+--    January 1.
+-- @
 newtype ByWeekNo = ByWeekNo {unByWeekNo :: Int}
   deriving (Show, Eq, Ord, Generic)
 

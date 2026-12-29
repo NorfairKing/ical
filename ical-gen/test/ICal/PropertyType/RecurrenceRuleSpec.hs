@@ -257,6 +257,19 @@ spec = do
     genValidSpec @WeekStart
   describe "RecurrenceRule" $ do
     genValidSpec @RecurrenceRule
+    -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+    --
+    -- @
+    -- Furthermore, the BYDAY rule part
+    -- MUST NOT be specified with a numeric value with the FREQ rule part
+    -- set to YEARLY when the BYWEEKNO rule part is specified.
+    -- @
+    it "is not valid with a numeric BYDAY and a BYWEEKNO" $
+      shouldBeInvalid
+        (makeRecurrenceRule FrequencyYearly)
+          { recurrenceRuleByWeekNo = [ByWeekNo 20],
+            recurrenceRuleByDay = [ByDaySpecific 1 Monday]
+          }
     it "generates rules without BY parts" $
       checkCoverage $
         forAllValid $ \rule ->

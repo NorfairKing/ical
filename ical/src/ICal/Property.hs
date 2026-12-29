@@ -448,7 +448,7 @@ instance IsProperty Method where
 
 -- | X-WR-TIMEZONE
 --
--- This property is __not__ part of RFC 5545, but it is emitted by many calendar
+-- This property is __not__ part of any specification, but it is emitted by many calendar
 -- producers (Google Calendar, Apple Calendar, ...) to declare the calendar's
 -- default display time zone. Because it is so common in the wild, we keep it
 -- rather than dropping it, so that consumers can render floating and absolute
@@ -1634,7 +1634,7 @@ defaultPriority = Priority 0
 --    representation, and language property parameters can be specified
 --    on this property.
 --
--- Conformance:  This property can be specified in "VEVENT" or
+-- Conformance:  This property can be specified once in "VEVENT" or
 --    "VTODO" calendar component.
 --
 -- Description:  The property value is an arbitrary text.  More than one
@@ -1666,9 +1666,14 @@ defaultPriority = Priority 0
 --     RESOURCES;LANGUAGE=fr:Nettoyeur haute pression
 -- @
 --
--- The above includes:
+-- [Erratum 2677](https://www.rfc-editor.org/errata/eid2677)
 --
--- * [Erratum 2677](https://www.rfc-editor.org/errata/eid2677)
+-- @
+-- It should say:
+--
+-- Conformance:
+-- This property can be specified in "VEVENT" or "VTODO" calendar component.
+-- @
 --
 -- [section 5](https://datatracker.ietf.org/doc/html/rfc5545#section-5)
 --
@@ -3166,6 +3171,20 @@ makeAttendee calAddress =
 --     CONTACT;ALTREP="http://example.com/pdi/jdoe.vcf":Jim
 --       Dolittle\, ABC Industries\, +1-919-555-1234
 -- @
+--
+-- [Erratum 7691](https://www.rfc-editor.org/errata/eid7691)
+--
+-- @
+-- It should say:
+--
+-- The following is an example of this property with an alternate
+-- representation of an LDAP URI to a directory entry containing the
+-- contact information:
+--
+-- CONTACT;ALTREP="ldap://example.com:6666/o=ABC%20Industries,
+--  c=US???(cn=Jim%20Dolittle)":Jim Dolittle\, ABC Industries\,
+--  +1-919-555-1234
+-- @
 data Contact = Contact
   { contactInfo :: !Text,
     contactAlternateTextRepresentation :: !(Maybe AlternateTextRepresentation),
@@ -3922,9 +3941,7 @@ instance IsProperty UID where
 -- (Of course, the problem could be that 3.6.5 should include EXDATE.)
 -- @
 --
--- TODO parse exception dates for those too, just to be sure?
---
---
+-- That erratum was rejected, so time zone definitions can have this property.
 --
 -- The above also does not include [Erratum 6316](https://www.rfc-editor.org/errata/eid6316)
 -- because, while I agree with the sentiment, it adds an additional restriction
@@ -3962,8 +3979,8 @@ instance IsProperty UID where
 -- instances of a FREQ=HOURLY recurrence on the given day?
 -- @
 --
---
 -- TODO check this SHOULD and warn about it:
+-- [section 3.8.5.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.1)
 --
 -- @
 --    defines the first instance in the recurrence set.  The "DTSTART"
@@ -4653,6 +4670,26 @@ instance IsProperty Created where
 --
 --     DTSTAMP:19971210T080000Z
 -- @
+--
+-- [Erratum 3038](https://www.rfc-editor.org/errata/eid3038)
+--
+-- @
+-- It should say:
+--
+-- Value Type:  DATE-TIME. The time value MUST be in the DATE WITH UTC
+--       TIME form defined for the DATE-TIME value type.
+--
+--    Property Parameters:  IANA and non-standard property parameters can
+--       be specified on this property.
+--
+--    Conformance:  This property MUST be included in the "VEVENT",
+--       "VTODO", "VJOURNAL", or "VFREEBUSY" calendar components.
+--
+--    Description:  This property is also useful to protocols such as
+--       [2447bis] that have inherent latency issues with the delivery of
+--       content.  This property will assist in the proper sequencing of
+--       messages containing iCalendar objects.
+-- @
 newtype DateTimeStamp = DateTimeStamp {unDateTimeStamp :: WholeUTCTime}
   deriving (Show, Eq, Ord, Generic)
 
@@ -4889,7 +4926,7 @@ defaultSequenceNumber = SequenceNumber 0
 --    notation:
 --
 --     rstatus    = "REQUEST-STATUS" rstatparam ":"
---                  statcode ";" statdesc [";" extdata] CRLF
+--                  statcode ";" statdesc [";" extdata]
 --
 --     rstatparam = *(
 --                ;
@@ -4932,6 +4969,15 @@ defaultSequenceNumber = SequenceNumber 0
 --
 --     REQUEST-STATUS:3.7;Invalid calendar user;ATTENDEE:
 --      mailto:jsmith@example.com
+-- @
+--
+-- [Erratum 7945](https://www.rfc-editor.org/errata/eid7945)
+--
+-- @
+-- It should say:
+--
+-- rstatus    = "REQUEST-STATUS" rstatparam ":"
+--              statcode ";" statdesc [";" extdata] CRLF
 -- @
 data RequestStatus = RequestStatus
   { requestStatusCode :: !RequestStatusCode,
@@ -5509,6 +5555,13 @@ parseColor t =
 -- | The color names of
 -- [section 4.3 of CSS Color Module Level 3](https://www.w3.org/TR/2011/REC-css3-color-20110607/#svg-color),
 -- which is the set that RFC 7986 refers to.
+--
+-- [RFC 7986 section 5.9](https://datatracker.ietf.org/doc/html/rfc7986#section-5.9)
+--
+-- @
+-- value is a case-insensitive color name taken from the CSS3 set of
+-- names, defined in Section 4.3 of [W3C.REC-css3-color-20110607].
+-- @
 cssColorNames :: Set Text
 cssColorNames =
   S.fromList

@@ -32,7 +32,7 @@ spec = do
                 recurrenceRuleByMinute = [ByMinute 0, ByMinute 30],
                 recurrenceRuleBySecond = [BySecond 0, BySecond 30]
               }
-      actual <- shouldConformStrict $ runRWithoutZones $ recurRecurrenceRuleDateTimeStarts (const True) (fromGregorian 1998 01 01) dtstart rule
+      actual <- shouldConformStrict $ runRWithoutZones $ recurRecurrenceRuleDateTimeStarts id (fromGregorian 1998 01 01) dtstart rule
       actual `shouldBe` S.fromList (map (DateTimeStartDate . Date) [fromGregorian 1997 09 02 .. fromGregorian 1997 09 05])
   describe "Examples from the spec in section 3.8.5.3" $ do
     let exampleSpec limit dtstart rule expected = do
@@ -1322,7 +1322,6 @@ spec = do
           WholeLocalTime (fromGregorian 1998 02 26) (WholeTimeOfDay 09 00 00),
           WholeLocalTime (fromGregorian 1998 03 30) (WholeTimeOfDay 09 00 00)
         ]
-    -- Corrected based on [erratum 3883](https://www.rfc-editor.org/errata/eid3883)
     -- This one cannot be expressed here.  DTSTART is in America/New_York and the
     -- UNTIL is in UTC, as the spec requires for a zoned DTSTART, but
     -- 'recurRecurrenceRuleLocalTimes' is handed a bare 'LocalTime' and has no
@@ -1556,6 +1555,21 @@ spec = do
     -- on a day where the local time is moved forward by an hour at 1:00
     -- AM).  Such recurrence instances MUST be ignored and MUST NOT be
     -- counted as part of the recurrence set.
+    -- @
+    --
+    -- [Erratum 4271](https://www.rfc-editor.org/errata/eid4271)
+    --
+    -- @
+    -- It should say:
+    --
+    -- Recurrence rules may generate recurrence instances with an invalid
+    -- date (e.g., February 30). Such recurrence instances MUST be ignored
+    -- and MUST NOT be counted as part of the recurrence set.
+    --
+    -- Recurrence rules may generate recurrence instances with a nonexistent
+    -- local time ((e.g., 1:30 AM on a day where the local time is moved
+    -- forward by an hour at 1:00 AM).  Such recurrence instances are
+    -- handled as specified in Section 3.3.5.
     -- @
     it "An example where an invalid date (i.e., February 30) is ignored" $ do
       -- [section 3.8.5.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.3)

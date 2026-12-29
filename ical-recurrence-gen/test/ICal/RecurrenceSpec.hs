@@ -81,6 +81,18 @@ spec = do
       -- stop covering folding if the fold width ever changes.
       renderOccurrences occurrences `shouldSatisfy` T.isInfixOf "\r\n "
       parseOccurrences (renderOccurrences occurrences) `shouldBe` occurrences
+  describe "removeExceptionDatetimes" $
+    it "keeps an occurrence without a start" $
+      forAllValid $ \exception -> do
+        let occurrences =
+              S.singleton
+                Occurrence
+                  { occurrenceComponent = (),
+                    occurrenceStart = Nothing,
+                    occurrenceEnd = Nothing
+                  }
+        shouldConform (runRWithoutZones (removeExceptionDatetimes exception occurrences))
+          `shouldReturn` occurrences
   describe "recurRecurrenceRuleLocalTimes" $
     it "gives the same occurrences below a limit no matter where the limit is" $
       -- The limit is an implementation detail of this library rather than
@@ -378,7 +390,7 @@ spec = do
         startsOf limit (calendarWith (plusOne <> plusTwo) ["DTSTART;TZID=Test/PlusOne:20200101T010000", "RRULE:FREQ=DAILY;COUNT=3", "EXDATE;TZID=Test/PlusTwo:20200102T010000"])
           `shouldReturn` S.fromList [utcAt 2020 01 01 0, utcAt 2020 01 02 0, utcAt 2020 01 03 0]
     describe "nonexistent local times" $ do
-      it "ignores an instance that falls in the gap of a daylight saving time transition" $
+      it "interprets an instance that falls in a gap using the offset before the gap" $
         -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
         --
         -- @
@@ -388,42 +400,90 @@ spec = do
         -- AM).  Such recurrence instances MUST be ignored and MUST NOT be
         -- counted as part of the recurrence set.
         -- @
+        --
+        -- [Erratum 4271](https://www.rfc-editor.org/errata/eid4271)
+        --
+        -- @
+        -- It should say:
+        --
+        -- Recurrence rules may generate recurrence instances with an invalid
+        -- date (e.g., February 30). Such recurrence instances MUST be ignored
+        -- and MUST NOT be counted as part of the recurrence set.
+        --
+        -- Recurrence rules may generate recurrence instances with a nonexistent
+        -- local time ((e.g., 1:30 AM on a day where the local time is moved
+        -- forward by an hour at 1:00 AM).  Such recurrence instances are
+        -- handled as specified in Section 3.3.5.
+        -- @
+        --
+        -- [section 3.3.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.5)
+        --
+        -- @
+        -- If the local time described does not occur (when
+        -- changing from standard to daylight time), the DATE-TIME value is
+        -- interpreted using the UTC offset before the gap in local times.
+        -- @
         startsOf (fromGregorian 2022 03 29) (calendarWith zurich ["DTSTART;TZID=Europe/Zurich:20220325T023000", "RRULE:FREQ=DAILY"])
           `shouldReturn` S.fromList
             [ utcAt 2022 03 25 (1 * 3600 + 30 * 60),
               utcAt 2022 03 26 (1 * 3600 + 30 * 60),
+              utcAt 2022 03 27 (1 * 3600 + 30 * 60),
               utcAt 2022 03 28 (30 * 60),
               utcAt 2022 03 29 (30 * 60)
             ]
-      it "does not spend a Count on an instance that falls in the gap" $
-        -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
-        --
-        -- @
-        -- Such recurrence instances MUST be ignored and MUST NOT be
-        -- counted as part of the recurrence set.
-        -- @
-        --
-        -- @
-        -- the BYxxx rule parts
-        -- are applied to the current set of evaluated occurrences in the
-        -- following order: [...] and BYSETPOS; then COUNT and UNTIL are
-        -- evaluated.
-        -- @
-        --
-        -- An ignored instance never becomes an occurrence, and COUNT counts
-        -- occurrences and is evaluated last, so the 27th being skipped must not
-        -- use up one of the four.
-        --
-        -- leapdays.ics already relies on that for the other half of the same
-        -- sentence: three counted instances there, with the 29th of February
-        -- skipped in every year that does not have one.
+      it "spends a Count on an instance that falls in a gap" $
         startsOf (fromGregorian 2022 04 30) (calendarWith zurich ["DTSTART;TZID=Europe/Zurich:20220325T023000", "RRULE:FREQ=DAILY;COUNT=4"])
           `shouldReturn` S.fromList
             [ utcAt 2022 03 25 (1 * 3600 + 30 * 60),
               utcAt 2022 03 26 (1 * 3600 + 30 * 60),
-              utcAt 2022 03 28 (30 * 60),
-              utcAt 2022 03 29 (30 * 60)
+              utcAt 2022 03 27 (1 * 3600 + 30 * 60),
+              utcAt 2022 03 28 (30 * 60)
             ]
+      it "counts an instant once when a gap maps two local times to it" $
+        -- 02:30 is interpreted as 03:30, which the rule generates as well.
+        startsOf (fromGregorian 2022 04 30) (calendarWith zurich ["DTSTART;TZID=Europe/Zurich:20220327T003000", "RRULE:FREQ=HOURLY;COUNT=4"])
+          `shouldReturn` S.fromList
+            [ utcAt 2022 03 26 (23 * 3600 + 30 * 60),
+              utcAt 2022 03 27 (30 * 60),
+              utcAt 2022 03 27 (1 * 3600 + 30 * 60),
+              utcAt 2022 03 27 (2 * 3600 + 30 * 60)
+            ]
+      it "counts a DTSTART in a gap once" $
+        startsOf (fromGregorian 2022 04 30) (calendarWith zurich ["DTSTART;TZID=Europe/Zurich:20220327T023000", "RRULE:FREQ=HOURLY;COUNT=2"])
+          `shouldReturn` S.fromList
+            [ utcAt 2022 03 27 (1 * 3600 + 30 * 60),
+              utcAt 2022 03 27 (2 * 3600 + 30 * 60)
+            ]
+      it "excludes an instance in a gap that an ExceptionDateTimes names as the rule generates it" $
+        startsOf (fromGregorian 2022 04 30) (calendarWith zurich ["DTSTART;TZID=Europe/Zurich:20220326T023000", "RRULE:FREQ=DAILY;COUNT=3", "EXDATE;TZID=Europe/Zurich:20220327T023000"])
+          `shouldReturn` S.fromList
+            [ utcAt 2022 03 26 (1 * 3600 + 30 * 60),
+              utcAt 2022 03 28 (30 * 60)
+            ]
+      let overriddenBy :: Text -> [Text]
+          overriddenBy identifier =
+            [ "DTSTART;TZID=Europe/Zurich:20220326T023000",
+              "RRULE:FREQ=DAILY;COUNT=3",
+              "END:VEVENT",
+              "BEGIN:VEVENT",
+              "DTSTAMP:20200101T000000Z",
+              "UID:test",
+              T.concat ["RECURRENCE-ID;TZID=Europe/Zurich:", identifier],
+              "DTSTART;TZID=Europe/Zurich:20220327T120000"
+            ]
+      let overridden :: Set (Maybe Timestamp)
+          overridden =
+            S.fromList
+              [ utcAt 2022 03 26 (1 * 3600 + 30 * 60),
+                utcAt 2022 03 27 (10 * 3600),
+                utcAt 2022 03 28 (30 * 60)
+              ]
+      it "overrides an instance in a gap that a RecurrenceIdentifier names as the rule generates it" $
+        startsOf (fromGregorian 2022 04 30) (calendarWith zurich (overriddenBy "20220327T023000"))
+          `shouldReturn` overridden
+      it "overrides an instance in a gap that a RecurrenceIdentifier names as it is interpreted" $
+        startsOf (fromGregorian 2022 04 30) (calendarWith zurich (overriddenBy "20220327T033000"))
+          `shouldReturn` overridden
       it "resolves an ambiguous instance to the earlier of the two" $
         -- On the 30th of October 2022 the local time in Zurich goes back from
         -- 03:00 to 02:00, so 02:30 happens twice that day.  This is not broken
@@ -460,6 +520,19 @@ spec = do
         --  ==> (September 2, 1997 EDT) 09:00,12:00,15:00
         -- @
         --
+        -- [Erratum 3883](https://www.rfc-editor.org/errata/eid3883)
+        --
+        -- @
+        -- It should say:
+        --
+        -- Every 3 hours from 9:00 AM to 5:00 PM on a specific day:
+        --
+        --  DTSTART;TZID=America/New_York:19970902T090000
+        --  RRULE:FREQ=HOURLY;INTERVAL=3;UNTIL=19970902T210000Z
+        --
+        --  ==> (September 2, 1997 EDT) 09:00,12:00,15:00
+        -- @
+        --
         -- With the UNTIL corrected to 19970902T210000Z, which is 17:00 at the
         -- -0400 that New York was on in September 1997.  The example as printed
         -- says 17:00 UTC, which is 13:00 there, and would stop after the first
@@ -491,16 +564,11 @@ spec = do
       -- within a minute.  Valid values are 0 to 60.
       -- @
       --
-      -- So 60 is legal, and names a leap second.  'bySecondExpand' puts it
-      -- straight into a 'TimeOfDay' without normalising, so a rule can generate
-      -- a local time that no wall clock ever shows.
+      -- [section 3.3.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.5)
       --
       -- @
-      -- Recurrence rules may generate recurrence instances with an invalid
-      -- date (e.g., February 30) or nonexistent local time (e.g., 1:30 AM
-      -- on a day where the local time is moved forward by an hour at 1:00
-      -- AM).  Such recurrence instances MUST be ignored and MUST NOT be
-      -- counted as part of the recurrence set.
+      -- Implementations that do not support leap seconds SHOULD interpret
+      -- the second 60 as equivalent to the second 59.
       -- @
       --
       -- These assert the local starts rather than resolved instants, because
@@ -519,20 +587,46 @@ spec = do
               DateTimeStartDateTime $
                 DateTimeFloating $
                   WholeLocalTime (fromGregorian 2020 01 01) tod
-      it "is ignored when DTSTART is floating" $
+      it "is interpreted as second 59 when DTSTART is floating" $
         localStartsOf
           (fromGregorian 2020 01 02)
           (calendarWith [] ["DTSTART:20200101T120000", "RRULE:FREQ=MINUTELY;BYSECOND=60;COUNT=3"])
-          `shouldReturn` S.fromList [floatingAt (WholeTimeOfDay 12 00 00)]
-      it "is ignored when DTSTART is zoned" $
+          `shouldReturn` S.fromList
+            [ floatingAt (WholeTimeOfDay 12 00 00),
+              floatingAt (WholeTimeOfDay 12 00 59),
+              floatingAt (WholeTimeOfDay 12 01 59)
+            ]
+      it "counts once together with second 59" $
+        localStartsOf
+          (fromGregorian 2020 01 02)
+          (calendarWith [] ["DTSTART:20200101T120000", "RRULE:FREQ=MINUTELY;BYSECOND=59,60;COUNT=3"])
+          `shouldReturn` S.fromList
+            [ floatingAt (WholeTimeOfDay 12 00 00),
+              floatingAt (WholeTimeOfDay 12 00 59),
+              floatingAt (WholeTimeOfDay 12 01 59)
+            ]
+      it "is excluded by a floating EXDATE at second 60" $
+        localStartsOf
+          (fromGregorian 2020 01 02)
+          (calendarWith [] ["DTSTART:20200101T120000", "RRULE:FREQ=MINUTELY;BYSECOND=60;COUNT=3", "EXDATE:20200101T120060"])
+          `shouldReturn` S.fromList
+            [ floatingAt (WholeTimeOfDay 12 00 00),
+              floatingAt (WholeTimeOfDay 12 01 59)
+            ]
+      let zonedAt :: WholeTimeOfDay -> Maybe DateTimeStart
+          zonedAt tod =
+            Just $
+              DateTimeStartDateTime $
+                DateTimeZoned "Test/PlusOne" $
+                  WholeLocalTime (fromGregorian 2020 01 01) tod
+      it "is interpreted as second 59 when DTSTART is zoned" $
         localStartsOf
           (fromGregorian 2020 01 02)
           (calendarWith plusOne ["DTSTART;TZID=Test/PlusOne:20200101T120000", "RRULE:FREQ=MINUTELY;BYSECOND=60;COUNT=3"])
           `shouldReturn` S.fromList
-            [ Just $
-                DateTimeStartDateTime $
-                  DateTimeZoned "Test/PlusOne" $
-                    WholeLocalTime (fromGregorian 2020 01 01) (WholeTimeOfDay 12 00 00)
+            [ zonedAt (WholeTimeOfDay 12 00 00),
+              zonedAt (WholeTimeOfDay 12 00 59),
+              zonedAt (WholeTimeOfDay 12 01 59)
             ]
   describe "recurEvents" $ do
     let calendarWithEvents :: [[Text]] -> Text

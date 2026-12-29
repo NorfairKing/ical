@@ -199,6 +199,11 @@ ical4jExclusions =
       "UTC offsets beyond 18 hours"
       (rejects (inObservance ["TZOFFSETTO:+1900"]) :| [])
       (everywhere (\(UTCOffset o) -> UTCOffset (max (-zoneOffsetMax) (min zoneOffsetMax o)))),
+    -- ical4j drops the TZID of an EXDATE in a time zone observance.
+    exclusion
+      "time zone identifiers of an EXDATE in an observance"
+      (changes (inObservance ["EXDATE;TZID=Test:19671029T020000"]) :| [])
+      (mapObservanceExceptions (pure . withFloatingObservanceException)),
     -- ical4j holds times as java.time values, which have no leap seconds.
     exclusion
       "leap seconds"

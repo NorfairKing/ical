@@ -139,6 +139,12 @@ vobjectExclusions =
       "more than one date-time in the RDATE of an observance"
       (changes (inObservance ["RDATE:19700101T000000,19710101T000000"]) :| [])
       (everywhere (\o -> o {observanceRecurrenceDateTimes = S.fromList (concatMap oneDateTimePerRDate (S.toList (observanceRecurrenceDateTimes o)))})),
+    -- vobject keeps only the first value of an EXDATE in a time zone
+    -- observance too.
+    exclusion
+      "more than one value in the EXDATE of an observance"
+      (changes (inObservance ["EXDATE:19700101T000000,19710101T000000"]) :| [])
+      (mapObservanceExceptions oneValuePerExDate),
     -- dateutil, which vobject uses to read date-times, rejects a second of
     -- 60, which RFC 5545 allows for a leap second.
     -- vobject then reads the value as a DATE instead.
@@ -354,12 +360,20 @@ durationThatVobjectKeeps = withoutHoursAndSecondsOnly . withoutWholeDaysOfHours
 
 oneDateTimePerRDate :: RecurrenceDateTimes -> [RecurrenceDateTimes]
 oneDateTimePerRDate = \case
-  RecurrenceDateTimes dateTimes -> case dateTimes of
-    DateTimesFloating lts -> map (RecurrenceDateTimes . DateTimesFloating . NES.singleton) (NE.toList (NES.toList lts))
-    DateTimesUTC us -> map (RecurrenceDateTimes . DateTimesUTC . NES.singleton) (NE.toList (NES.toList us))
-    DateTimesZoned tzid lts -> map (RecurrenceDateTimes . DateTimesZoned tzid . NES.singleton) (NE.toList (NES.toList lts))
+  RecurrenceDateTimes dateTimes -> map RecurrenceDateTimes (oneDateTimeEach dateTimes)
   RecurrenceDateTimesDates ds -> map (RecurrenceDateTimesDates . NES.singleton) (NE.toList (NES.toList ds))
   RecurrenceDateTimesPeriods ps -> map (RecurrenceDateTimesPeriods . NES.singleton) (NE.toList (NES.toList ps))
+
+oneValuePerExDate :: ExceptionDateTimes -> [ExceptionDateTimes]
+oneValuePerExDate = \case
+  ExceptionDateTimes dateTimes -> map ExceptionDateTimes (oneDateTimeEach dateTimes)
+  ExceptionDateTimesDates ds -> map (ExceptionDateTimesDates . NES.singleton) (NE.toList (NES.toList ds))
+
+oneDateTimeEach :: DateTimes -> [DateTimes]
+oneDateTimeEach = \case
+  DateTimesFloating lts -> map (DateTimesFloating . NES.singleton) (NE.toList (NES.toList lts))
+  DateTimesUTC us -> map (DateTimesUTC . NES.singleton) (NE.toList (NES.toList us))
+  DateTimesZoned tzid lts -> map (DateTimesZoned tzid . NES.singleton) (NE.toList (NES.toList lts))
 
 isReadAsTextAttachment :: Attachment -> Bool
 isReadAsTextAttachment attachment = case attachment of

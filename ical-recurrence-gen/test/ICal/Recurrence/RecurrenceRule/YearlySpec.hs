@@ -2,11 +2,12 @@
 
 module ICal.Recurrence.RecurrenceRule.YearlySpec (spec) where
 
+import Conformance.TestUtils
 import Data.GenValidity.Time ()
 import Data.Maybe
-import qualified Data.Set as S
-import Data.Time (DayOfWeek (..), dayOfWeek, fromGregorian)
+import Data.Time (DayOfWeek (..), fromGregorian)
 import ICal.PropertyType.RecurrenceRule
+import ICal.Recurrence (runRWithoutZones)
 import ICal.Recurrence.RecurrenceRule
 import ICal.Recurrence.RecurrenceRule.Yearly
 import ICal.Recurrence.TestUtils
@@ -446,10 +447,7 @@ spec = do
       -- is specified.
       -- @
       --
-      -- So this rule does not conform and there is a choice about what to do
-      -- with it, but no reading of it puts an occurrence on a day other than
-      -- Monday.  That part is asserted first, and holds whichever way the
-      -- non-conformance is resolved.
+      -- So this rule does not conform, and the number is ignored.
       let limit = d 2020 12 31
       let rule =
             (makeRecurrenceRule FrequencyYearly)
@@ -457,14 +455,8 @@ spec = do
                 recurrenceRuleByDay = [ByDaySpecific 2 Monday]
               }
       let start = l (d 2020 01 01) wholeMidnight
-      occurrences <- shouldRecur (recurRecurrenceRuleLocalTimes limit start rule)
-      S.filter (\lt -> lt /= start && dayOfWeek (wholeLocalTimeDay lt) /= Monday) occurrences
-        `shouldBe` S.empty
-      -- The assertion above is also satisfied by producing nothing at all, so
-      -- assert that the Monday of week 20 is still there.  That does commit to
-      -- reading 2MO as MO; reporting a fixable error and keeping the week day
-      -- is the same outcome here.
-      occurrences `shouldSatisfy` S.member (l (d 2020 05 11) wholeMidnight)
+      shouldConformLenient (runRWithoutZones (recurRecurrenceRuleLocalTimes limit start rule))
+        `shouldReturn` [start, l (d 2020 05 11) wholeMidnight]
   describe "yearlyDateTimeRecurrence" $ do
     --  An unimportant limit because we don't specify any rules that have no occurrences
     let limit = d 2030 01 01

@@ -277,6 +277,9 @@ extra-source-files:
     test_resources/calendar/fixable/tzid-without-vtimezone-journal.fixed
     test_resources/calendar/fixable/tzid-without-vtimezone-journal.fixes
     test_resources/calendar/fixable/tzid-without-vtimezone-journal.ics
+    test_resources/calendar/fixable/tzid-without-vtimezone-observance-exdate.fixed
+    test_resources/calendar/fixable/tzid-without-vtimezone-observance-exdate.fixes
+    test_resources/calendar/fixable/tzid-without-vtimezone-observance-exdate.ics
     test_resources/calendar/fixable/tzid-without-vtimezone-range.fixed
     test_resources/calendar/fixable/tzid-without-vtimezone-range.fixes
     test_resources/calendar/fixable/tzid-without-vtimezone-range.ics
@@ -431,9 +434,11 @@ extra-source-files:
     test_resources/rendered/event/spec-3.6.1-4
     test_resources/rendered/journal/image
     test_resources/rendered/journal/spec-3.6.3-1
+    test_resources/rendered/timezone/exdate
     test_resources/rendered/timezone/inbetween
     test_resources/rendered/timezone/jerusalem
     test_resources/rendered/timezone/only-daylight
+    test_resources/rendered/timezone/properties-after-observances
     test_resources/rendered/timezone/spec-3.6.5-1
     test_resources/rendered/timezone/spec-3.6.5-2
     test_resources/rendered/timezone/spec-3.6.5-3
@@ -443,9 +448,11 @@ extra-source-files:
     test_resources/rendered/todo/image
     test_resources/rendered/todo/spec-3.6.2-1
     test_resources/rendered/todo/spec-3.6.2-2
+    test_resources/timezone/exdate
     test_resources/timezone/inbetween
     test_resources/timezone/jerusalem
     test_resources/timezone/only-daylight
+    test_resources/timezone/properties-after-observances
     test_resources/timezone/spec-3.6.5-1
     test_resources/timezone/spec-3.6.5-2
     test_resources/timezone/spec-3.6.5-3

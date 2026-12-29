@@ -85,6 +85,22 @@ instance GenValid Calendar where
 
 -- | Make a calendar valid with respect to RFC 7986 sections 5.1 and 5.2, by
 -- keeping one name and one description per language.
+--
+-- [RFC 7986 section 5.1](https://datatracker.ietf.org/doc/html/rfc7986#section-5.1)
+--
+-- @
+-- Conformance:  This property can be specified multiple times in an
+--    iCalendar object.  However, each property MUST represent the name
+--    of the calendar in a different language.
+-- @
+--
+-- [RFC 7986 section 5.2](https://datatracker.ietf.org/doc/html/rfc7986#section-5.2)
+--
+-- @
+-- Conformance:  This property can be specified multiple times in an
+--    iCalendar object.  However, each property MUST represent the
+--    description of the calendar in a different language.
+-- @
 withDistinctLanguages :: Calendar -> Calendar
 withDistinctLanguages calendar =
   calendar
@@ -118,6 +134,22 @@ withComponent calendar =
 -- way a calendar is written: time zones first, then what refers to them.
 -- A calendar that refers to a time zone but has no VTIMEZONE gets some first.
 -- A TZID parameter may differ in case or quoting from the TZID it refers to.
+--
+-- [RFC 5545 section 3.6.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.5)
+--
+-- @
+-- An individual "VTIMEZONE" calendar component MUST be specified for
+-- each unique "TZID" parameter value specified in the iCalendar
+-- object.
+-- @
+--
+-- [RFC 5545 section 3.8.3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.3.1)
+--
+-- @
+-- Purpose:  This property specifies the text value that uniquely
+--    identifies the "VTIMEZONE" calendar component in the scope of an
+--    iCalendar object.
+-- @
 withTimeZonesFor :: Calendar -> Gen Calendar
 withTimeZonesFor generated = do
   timeZones <-
@@ -130,6 +162,7 @@ withTimeZonesFor generated = do
   chosen <- case NE.nonEmpty timeZoneIdentifiers of
     Nothing -> pure M.empty
     Just identifiers -> M.fromList . zip referred <$> vectorOf (length referred) (elements (NE.toList identifiers) >>= genReferringVariant)
+  -- Two time zones can become the same one, whose date-times can be compared.
   pure $ runIdentity $ traverseCalendarTimeZones (\tzid -> Identity (M.lookup tzid chosen)) calendar
 
 -- | A TZID parameter value that refers to a VTIMEZONE with the given TZID.
@@ -375,6 +408,7 @@ instance GenValid Observance where
     observanceRecurrenceRules <- genSetOf $ genValid >>= fixObservanceUntilCount
 
     observanceComment <- genValid
+    observanceExceptionDateTimes <- genValid
     observanceRecurrenceDateTimes <- genSetOf (RecurrenceDateTimes . DateTimesFloating . NES.fromList <$> genNonEmptyOf genValid)
     observanceTimeZoneName <- genValid
     observanceOtherProperties <- genOtherProperties

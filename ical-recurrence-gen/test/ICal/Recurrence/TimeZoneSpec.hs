@@ -33,17 +33,10 @@ spec = do
               let to = TimeZoneOffsetTo toOffset
               let tz = makeTimeZone tzid [TimeZoneObservanceStandard $ Standard $ makeObservance start from to]
               -- A transition that moves the clock forward skips the local
-              -- times between the two offsets, so no instant maps to them
-              -- and resolving one lands on an instant belonging to an
-              -- earlier local time.
-              --
-              -- 'localTimeExists' in 'ICal.Recurrence' defines existence as
-              -- exactly this round trip, and 'recurEvents' drops the
-              -- instances that fail it.  So the gap is derived from the two
-              -- offsets here, the same way the neighbouring tests derive
-              -- which offset each direction picks.  Deriving it from the
-              -- round trip would assert a tautology.  The gap itself is
-              -- covered separately below.
+              -- times between the two offsets, so no instant maps to them.
+              -- The gap is derived from the two offsets here, because
+              -- deriving it from the round trip would assert a tautology.
+              -- The gap itself is covered separately below.
               let inTransitionGap =
                     lt >= start
                       && wholeLocalTimeToUTC (utcOffsetTimeZone toOffset) lt
@@ -53,11 +46,9 @@ spec = do
               -- offset it survives, and everywhere else it normalises into the
               -- following minute.  That is a property of splitting an instant
               -- into a wall clock rather than anything about time zones, so it
-              -- is out of scope here.  'isLeapSecond' is the same predicate
-              -- 'localTimeExists' uses to rule one out, and it is a syntactic
-              -- check on the local time rather than anything derived from this
-              -- round trip.  The cases below pin what actually happens to one.
-              when (not inTransitionGap && not (isLeapSecond lt)) $ do
+              -- is out of scope here.  The cases below pin what actually
+              -- happens to one.
+              when (not inTransitionGap && wholeTimeOfDaySecond (wholeLocalTimeTimeOfDay lt) < 60) $ do
                 actual <- shouldConform $ do
                   resolved <- resolveLocalTime tz lt
                   unresolveUTCTime tz resolved
@@ -98,6 +89,45 @@ spec = do
           resolveLocalTime tz (WholeLocalTime (Time.fromGregorian 1996 11 15) (WholeTimeOfDay 12 0 0))
       resolved `shouldBe` WholeUTCTime (Time.fromGregorian 1996 11 15) (11 * 60 * 60)
 
+    -- [section 3.3.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.5)
+    --
+    -- @
+    -- If, based on the definition of the referenced time zone, the local
+    -- time described occurs more than once (when changing from daylight
+    -- to standard time), the DATE-TIME value refers to the first
+    -- occurrence of the referenced time.  Thus, TZID=America/
+    -- New_York:20071104T013000 indicates November 4, 2007 at 1:30 A.M.
+    -- EDT (UTC-04:00).  If the local time described does not occur (when
+    -- changing from standard to daylight time), the DATE-TIME value is
+    -- interpreted using the UTC offset before the gap in local times.
+    -- Thus, TZID=America/New_York:20070311T023000 indicates March 11,
+    -- 2007 at 3:30 A.M. EDT (UTC-04:00), one hour after 1:30 A.M. EST
+    -- (UTC-05:00).
+    -- @
+    describe "the examples of local times that do not occur exactly once" $ do
+      let newYork =
+            makeTimeZone
+              (TimeZoneIdentifier "America/New_York")
+              [ TimeZoneObservanceDaylight $
+                  Daylight $
+                    makeObservance
+                      (WholeLocalTime (Time.fromGregorian 2007 03 11) (WholeTimeOfDay 02 00 00))
+                      (TimeZoneOffsetFrom (UTCOffset (-(5 * 3600))))
+                      (TimeZoneOffsetTo (UTCOffset (-(4 * 3600)))),
+                TimeZoneObservanceStandard $
+                  Standard $
+                    makeObservance
+                      (WholeLocalTime (Time.fromGregorian 2007 11 04) (WholeTimeOfDay 02 00 00))
+                      (TimeZoneOffsetFrom (UTCOffset (-(4 * 3600))))
+                      (TimeZoneOffsetTo (UTCOffset (-(5 * 3600))))
+              ]
+      it "resolves a local time that occurs twice to its first occurrence" $
+        shouldConform (resolveLocalTime newYork (WholeLocalTime (Time.fromGregorian 2007 11 04) (WholeTimeOfDay 01 30 00)))
+          `shouldReturn` WholeUTCTime (Time.fromGregorian 2007 11 04) (5 * 3600 + 30 * 60)
+      it "resolves a local time that does not occur with the offset before the gap" $
+        shouldConform (resolveLocalTime newYork (WholeLocalTime (Time.fromGregorian 2007 03 11) (WholeTimeOfDay 02 30 00)))
+          `shouldReturn` WholeUTCTime (Time.fromGregorian 2007 03 11) (7 * 3600 + 30 * 60)
+
     it "Works for any single-standard-observance timezone just like the time library would" $
       forAllValid $ \tzid ->
         forAllValid $ \start ->
@@ -107,9 +137,17 @@ spec = do
                 let from = TimeZoneOffsetFrom fromOffset
                 let to = TimeZoneOffsetTo toOffset
                 let tz = makeTimeZone tzid [TimeZoneObservanceStandard $ Standard $ makeObservance start from to]
+                -- [section 3.3.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.5)
+                --
+                -- @
+                -- If the local time described does not occur (when
+                -- changing from standard to daylight time), the DATE-TIME value is
+                -- interpreted using the UTC offset before the gap in local times.
+                -- @
+                let gapEnd = addSecondsToLocalTime (toInteger (unUTCOffset toOffset) - toInteger (unUTCOffset fromOffset)) start
                 let expectedTz =
                       utcOffsetTimeZone $
-                        if lt < start
+                        if lt < max start gapEnd
                           then fromOffset
                           else toOffset
                 resolved <- shouldConform $ resolveLocalTime tz lt
@@ -124,14 +162,31 @@ spec = do
                 let from = TimeZoneOffsetFrom fromOffset
                 let to = TimeZoneOffsetTo toOffset
                 let tz = makeTimeZone tzid [TimeZoneObservanceDaylight $ Daylight $ makeObservance start from to]
+                -- [section 3.3.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.5)
+                --
+                -- @
+                -- If the local time described does not occur (when
+                -- changing from standard to daylight time), the DATE-TIME value is
+                -- interpreted using the UTC offset before the gap in local times.
+                -- @
+                let gapEnd = addSecondsToLocalTime (toInteger (unUTCOffset toOffset) - toInteger (unUTCOffset fromOffset)) start
                 let expectedTz =
                       utcOffsetTimeZone $
-                        if lt < start
+                        if lt < max start gapEnd
                           then fromOffset
                           else toOffset
                 resolved <- shouldConform $ resolveLocalTime tz lt
                 resolved `shouldBe` wholeLocalTimeToUTC expectedTz lt
 
+  describe "chooseResolutionOffset'" $ do
+    let day = Time.fromGregorian 2023 10 29
+    let backward = M.singleton (WholeLocalTime day (WholeTimeOfDay 03 00 00)) (UTCOffset 7200, UTCOffset 3600)
+    it "uses the offset before a transition that moves the clock backward until that transition" $
+      chooseResolutionOffset' backward (WholeLocalTime day (WholeTimeOfDay 02 59 59))
+        `shouldBe` Just (UTCOffset 7200)
+    it "uses the offset after a transition that moves the clock backward from that transition on" $
+      chooseResolutionOffset' backward (WholeLocalTime day (WholeTimeOfDay 03 00 00))
+        `shouldBe` Just (UTCOffset 3600)
   describe "a transition that moves the clock forward" $ do
     -- The property above generates its local time independently of the
     -- transition it generates, so the two land within an hour of each other
@@ -154,12 +209,12 @@ spec = do
     it "keeps a local time before the gap" $
       roundTrip (WholeTimeOfDay 01 30 00)
         `shouldReturn` WholeLocalTime day (WholeTimeOfDay 01 30 00)
-    it "moves the local time at which the gap starts" $
+    it "moves the local time at which the gap starts to where it ends" $
       roundTrip (WholeTimeOfDay 02 00 00)
-        `shouldReturn` WholeLocalTime day (WholeTimeOfDay 01 00 00)
-    it "moves a local time inside the gap" $
+        `shouldReturn` WholeLocalTime day (WholeTimeOfDay 03 00 00)
+    it "moves a local time inside the gap by the size of the gap" $
       roundTrip (WholeTimeOfDay 02 30 00)
-        `shouldReturn` WholeLocalTime day (WholeTimeOfDay 01 30 00)
+        `shouldReturn` WholeLocalTime day (WholeTimeOfDay 03 30 00)
     it "keeps the local time at which the gap ends" $
       roundTrip (WholeTimeOfDay 03 00 00)
         `shouldReturn` WholeLocalTime day (WholeTimeOfDay 03 00 00)

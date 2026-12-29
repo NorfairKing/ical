@@ -180,6 +180,18 @@ biweeklyExclusions =
           :| []
       )
       (mapReferencedTimeZones withoutDaylightTime),
+    -- biweekly drops the TZID of an EXDATE in a time zone observance, and
+    -- renders a DATE in one as a DATE-TIME.
+    exclusion
+      "time zone identifiers and dates in an EXDATE in an observance"
+      ( changes (inObservance ["EXDATE;TZID=Test:19671029T020000"])
+          :| [ rendersInvalid (inObservance ["EXDATE;VALUE=DATE:19671029"])
+             ]
+      )
+      ( mapObservanceExceptions $ \case
+          ExceptionDateTimesDates _ -> []
+          ExceptionDateTimes dateTimes -> [withFloatingObservanceException (ExceptionDateTimes dateTimes)]
+      ),
     -- biweekly renders a date-time at a leap second as the second after it.
     exclusion
       "leap seconds"

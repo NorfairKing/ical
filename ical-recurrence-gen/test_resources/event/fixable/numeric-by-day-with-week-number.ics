@@ -1,0 +1,9 @@
+BEGIN:VEVENT
+DTSTAMP:20200101T000000Z
+UID:0
+DTSTART;VALUE=DATE:20200106
+SUMMARY:A numeric BYDAY in a yearly rule with a BYWEEKNO
+DESCRIPTION:RFC 5545 forbids the number here\, so it is ignored and every Mo
+ nday of week 20 is an instance.
+RRULE:FREQ=YEARLY;BYWEEKNO=20;BYDAY=1MO;COUNT=3
+END:VEVENT

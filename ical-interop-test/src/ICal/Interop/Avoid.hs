@@ -13,6 +13,8 @@ module ICal.Interop.Avoid
     withoutWholeDaysOfHours,
     withoutByParts,
     mapObservanceRules,
+    mapObservanceExceptions,
+    withFloatingObservanceException,
     withIntervalsAndCountsAtMost,
     withPlainTimeZoneIdentifiers,
     withExactTimeZoneIdentifierParams,
@@ -156,6 +158,20 @@ mapObservanceRules :: (RecurrenceRule -> RecurrenceRule) -> Calendar -> Calendar
 mapObservanceRules change =
   everywhere $ \observance ->
     observance {observanceRecurrenceRules = S.map change (observanceRecurrenceRules observance)}
+
+-- | Changes the EXDATEs of time zones only.
+mapObservanceExceptions :: (ExceptionDateTimes -> [ExceptionDateTimes]) -> Calendar -> Calendar
+mapObservanceExceptions change =
+  everywhere $ \observance ->
+    observance {observanceExceptionDateTimes = S.fromList (concatMap change (S.toList (observanceExceptionDateTimes observance)))}
+
+-- | For implementations that drop the TZID of an EXDATE in an observance.
+withFloatingObservanceException :: ExceptionDateTimes -> ExceptionDateTimes
+withFloatingObservanceException = \case
+  ExceptionDateTimes (DateTimesZoned _ localTimes) -> ExceptionDateTimes (DateTimesFloating localTimes)
+  ExceptionDateTimes (DateTimesFloating localTimes) -> ExceptionDateTimes (DateTimesFloating localTimes)
+  ExceptionDateTimes (DateTimesUTC utcTimes) -> ExceptionDateTimes (DateTimesUTC utcTimes)
+  ExceptionDateTimesDates dates -> ExceptionDateTimesDates dates
 
 -- | Bounds INTERVAL and COUNT, for implementations that hold them in a bounded
 -- type.

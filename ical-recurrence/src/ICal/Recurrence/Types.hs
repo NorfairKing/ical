@@ -59,7 +59,7 @@ instance Validity CalendarRecurrence
 
 -- | A component's recurrence, and the component itself
 --
--- This is everything RFC 5545 uses to define a recurrence set, and nothing
+-- This is everything that defines a recurrence set, and nothing
 -- else.  It carries the UID and the SEQUENCE because reconciling overrides
 -- needs both: the UID says which components form one recurrence set, and the
 -- SEQUENCE settles two overrides that name the same instance.

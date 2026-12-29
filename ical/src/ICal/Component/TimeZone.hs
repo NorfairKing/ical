@@ -464,6 +464,31 @@ import ICal.WholeTime
 --     END:DAYLIGHT
 --     END:VTIMEZONE
 -- @
+--
+-- [Erratum 8398](https://www.rfc-editor.org/errata/eid8398)
+--
+-- @
+-- It should say:
+--
+-- tzprop     = *(
+--              ;
+--              ; The following are REQUIRED,
+--              ; but MUST NOT occur more than once.
+--              ;
+--              dtstart / tzoffsetto / tzoffsetfrom /
+--              ;
+--              ; The following is OPTIONAL,
+--              ; but SHOULD NOT occur more than once.
+--              ;
+--              rrule /
+--              ;
+--              ; The following are OPTIONAL,
+--              ; and MAY occur more than once.
+--              ;
+--              comment / exdate / rdate / tzname / x-prop / iana-prop
+--              ;
+--              )
+-- @
 data TimeZone = TimeZone
   { -- [section 3.6.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.5)
     --
@@ -655,7 +680,33 @@ data Observance = Observance
     -- ;
     -- comment / rdate / tzname / x-prop / iana-prop
     -- @
+    --
+    -- [Erratum 8398](https://www.rfc-editor.org/errata/eid8398)
+    --
+    -- @
+    -- It should say:
+    --
+    -- tzprop     = *(
+    --              ;
+    --              ; The following are REQUIRED,
+    --              ; but MUST NOT occur more than once.
+    --              ;
+    --              dtstart / tzoffsetto / tzoffsetfrom /
+    --              ;
+    --              ; The following is OPTIONAL,
+    --              ; but SHOULD NOT occur more than once.
+    --              ;
+    --              rrule /
+    --              ;
+    --              ; The following are OPTIONAL,
+    --              ; and MAY occur more than once.
+    --              ;
+    --              comment / exdate / rdate / tzname / x-prop / iana-prop
+    --              ;
+    --              )
+    -- @
     observanceComment :: !(Set Comment),
+    observanceExceptionDateTimes :: !(Set ExceptionDateTimes),
     observanceRecurrenceDateTimes :: !(Set RecurrenceDateTimes),
     observanceTimeZoneName :: !(Set TimeZoneName),
     -- | The properties that the observance has no field for.
@@ -701,6 +752,7 @@ makeObservance start from to =
       observanceTimeZoneOffsetTo = to,
       observanceRecurrenceRules = S.empty,
       observanceComment = S.empty,
+      observanceExceptionDateTimes = S.empty,
       observanceRecurrenceDateTimes = S.empty,
       observanceTimeZoneName = S.empty,
       observanceOtherProperties = M.empty
@@ -717,6 +769,7 @@ observancePropertyNames =
       propertyName (Proxy @TimeZoneOffsetFrom),
       propertyName (Proxy @RecurrenceRule),
       propertyName (Proxy @Comment),
+      propertyName (Proxy @ExceptionDateTimes),
       propertyName (Proxy @RecurrenceDateTimes),
       propertyName (Proxy @TimeZoneName)
     ]
@@ -750,6 +803,7 @@ observanceP Component {..} = do
       CalendarParseWarningMultipleRecurrenceRules observanceRecurrenceRules
 
   observanceComment <- setOfPropertiesP componentProperties
+  observanceExceptionDateTimes <- setOfPropertiesP componentProperties
   -- [section 3.6.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.5)
   --
   -- @
@@ -786,6 +840,7 @@ observanceB Observance {..} =
             requiredPropertyB observanceTimeZoneOffsetFrom,
             setOfPropertiesB observanceRecurrenceRules,
             setOfPropertiesB observanceComment,
+            setOfPropertiesB observanceExceptionDateTimes,
             setOfPropertiesB observanceRecurrenceDateTimes,
             setOfPropertiesB observanceTimeZoneName,
             otherPropertiesB observanceOtherProperties
@@ -824,9 +879,15 @@ traverseObservanceTimeZones ::
 traverseObservanceTimeZones visit observance =
   -- The undefined trick makes a new field a compile error here, so that
   -- a new date-time field gets visited too.
-  let Observance _ _ _ _ _ _ _ _ = undefined
-   in (\others -> observance {observanceOtherProperties = others})
-        <$> traverseOtherPropertiesTimeZones visit (observanceOtherProperties observance)
+  let Observance _ _ _ _ _ _ _ _ _ = undefined
+   in ( \exceptions others ->
+          observance
+            { observanceExceptionDateTimes = S.fromList exceptions,
+              observanceOtherProperties = others
+            }
+      )
+        <$> traverse (traverseExceptionDateTimesTimeZone visit) (S.toList (observanceExceptionDateTimes observance))
+        <*> traverseOtherPropertiesTimeZones visit (observanceOtherProperties observance)
 
 -- | Put the UNTIL of an observance's rule in UTC.
 --
