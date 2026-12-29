@@ -34,6 +34,16 @@
   `CalendarParseFixableErrorObservanceUntilNotUTC`.
   If that leaves the years 0 to 9999, parsing fails with
   `CalendarParseErrorObservanceUntilUnfixable`.
+  With a DTSTART that is a date, in UTC or with a TZID, strict parsing refuses
+  every UNTIL that does not match it, and lenient parsing repairs each of them.
+  With a TZID, lenient parsing reads the UNTIL as a time in that time zone, and
+  converts it by the offset in the VTIMEZONE that gives the latest time in UTC,
+  reporting `CalendarParseFixableErrorUntilInTimeZoneGuess`.
+  That keeps the last instance, but can also keep instances shortly after the
+  UNTIL. Before, it read a date UNTIL as a time in UTC, which could drop the last
+  instance.
+  When a DTSTART becomes floating because its VTIMEZONE is missing, its UNTIL
+  becomes floating too.
 * Dates and date-times are valid only in years that four digits can write,
   0 to 9999, as the `date-fullyear = 4DIGIT` grammar requires, and years before
   1000 render with leading zeros. `validateDay` checks the year.

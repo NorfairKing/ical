@@ -1,0 +1,11 @@
+The value type of the UNTIL of a recurrence rule did not match its DTSTART, so it was replaced by a guess:
+DateTimeStartDateTime (DateTimeZoned (ParamValueUnquoted "America/New_York") (WholeLocalTime {wholeLocalTimeDay = 2020-01-01, wholeLocalTimeTimeOfDay = WholeTimeOfDay {wholeTimeOfDayHour = 18, wholeTimeOfDayMinute = 0, wholeTimeOfDaySecond = 0}}))
+UntilDateTimeFloating (WholeLocalTime {wholeLocalTimeDay = 2020-01-03, wholeLocalTimeTimeOfDay = WholeTimeOfDay {wholeTimeOfDayHour = 18, wholeTimeOfDayMinute = 0, wholeTimeOfDaySecond = 0}})
+UntilDateTimeUTC (WholeUTCTime {wholeUTCTimeDay = 2020-01-03, wholeUTCTimeSecondOfDay = 64800})
+
+There was no VTIMEZONE for a TZID, so its date-times became floating: ParamValueUnquoted "America/New_York"
+The value type of the UNTIL of a recurrence rule did not match its DTSTART, so it was replaced by a guess:
+DateTimeStartDateTime (DateTimeFloating (WholeLocalTime {wholeLocalTimeDay = 2020-01-01, wholeLocalTimeTimeOfDay = WholeTimeOfDay {wholeTimeOfDayHour = 18, wholeTimeOfDayMinute = 0, wholeTimeOfDaySecond = 0}}))
+UntilDateTimeUTC (WholeUTCTime {wholeUTCTimeDay = 2020-01-03, wholeUTCTimeSecondOfDay = 64800})
+UntilDateTimeFloating (WholeLocalTime {wholeLocalTimeDay = 2020-01-03, wholeLocalTimeTimeOfDay = WholeTimeOfDay {wholeTimeOfDayHour = 18, wholeTimeOfDayMinute = 0, wholeTimeOfDaySecond = 0}})
+

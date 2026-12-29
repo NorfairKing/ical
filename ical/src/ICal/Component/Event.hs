@@ -13,6 +13,7 @@
 module ICal.Component.Event
   ( Event (..),
     makeEvent,
+    vEventP,
     traverseEventTimeZones,
     omitEventEndNotLater,
     eventPropertyNames,
@@ -426,7 +427,7 @@ instance NFData Event
 
 instance IsComponent Event where
   componentName Proxy = ComponentName "VEVENT"
-  componentP = vEventP
+  componentP = vEventP (const [])
   componentB = vEventB
 
 -- [check:tag EventPropertyNames]
@@ -474,8 +475,11 @@ eventPropertyNames =
     ]
 
 -- [check:ref EventPropertyNames]
-vEventP :: Component -> CP Event
-vEventP Component {..} = do
+
+-- | Parse this component, given the offsets from UTC in the VTIMEZONE that a
+-- TZID refers to.
+vEventP :: (TimeZoneIdentifierParam -> [UTCOffset]) -> Component -> CP Event
+vEventP timeZoneOffsets Component {..} = do
   eventDateTimeStamp <- requiredPropertyP componentProperties
   eventUID <- requiredPropertyP componentProperties
   eventDateTimeStart <- optionalPropertyP componentProperties
@@ -496,7 +500,7 @@ vEventP Component {..} = do
 
   eventRecurrenceRules <-
     S.fromList
-      <$> (listOfPropertiesP componentProperties >>= traverse (fixUntil eventDateTimeStart))
+      <$> (listOfPropertiesP componentProperties >>= traverse (fixUntil timeZoneOffsets eventDateTimeStart))
   when (S.size eventRecurrenceRules > 1) $ emitWarning $ CalendarParseWarningMultipleRecurrenceRules eventRecurrenceRules
 
   mEnd <- optionalPropertyP componentProperties >>= traverse (fixDateTimeEnd eventDateTimeStart)

@@ -13,6 +13,7 @@
 module ICal.Component.Todo
   ( Todo (..),
     makeTodo,
+    vTodoP,
     traverseTodoTimeZones,
     omitTodoDueNotLater,
     todoPropertyNames,
@@ -340,7 +341,7 @@ instance NFData Todo
 
 instance IsComponent Todo where
   componentName Proxy = ComponentName "VTODO"
-  componentP = vTodoP
+  componentP = vTodoP (const [])
   componentB = vTodoB
 
 -- [check:tag TodoPropertyNames]
@@ -389,8 +390,11 @@ todoPropertyNames =
     ]
 
 -- [check:ref TodoPropertyNames]
-vTodoP :: Component -> CP Todo
-vTodoP Component {..} = do
+
+-- | Parse this component, given the offsets from UTC in the VTIMEZONE that a
+-- TZID refers to.
+vTodoP :: (TimeZoneIdentifierParam -> [UTCOffset]) -> Component -> CP Todo
+vTodoP timeZoneOffsets Component {..} = do
   todoDateTimeStamp <- requiredPropertyP componentProperties
   todoUID <- requiredPropertyP componentProperties
 
@@ -413,7 +417,7 @@ vTodoP Component {..} = do
 
   todoRecurrenceRules <-
     S.fromList
-      <$> (listOfPropertiesP componentProperties >>= traverse (fixUntil todoDateTimeStart))
+      <$> (listOfPropertiesP componentProperties >>= traverse (fixUntil timeZoneOffsets todoDateTimeStart))
   when (S.size todoRecurrenceRules > 1) $ emitWarning $ CalendarParseWarningMultipleRecurrenceRules todoRecurrenceRules
 
   mDue <- optionalPropertyP componentProperties >>= traverse (fixDateTimeDue todoDateTimeStart)

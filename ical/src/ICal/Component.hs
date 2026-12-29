@@ -49,6 +49,7 @@ import ICal.ContentLine
 import ICal.Parameter
 import ICal.Property
 import ICal.Property.Other (OtherProperty)
+import ICal.PropertyType (RecurrenceRule, UTCOffset)
 
 -- | [section 3.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.4)
 --
@@ -420,11 +421,13 @@ instance IsComponent Calendar where
     calendarImages <- listOfPropertiesP componentProperties
     calendarOtherProperties <- otherPropertiesP calendarPropertyNames componentProperties
 
-    calendarEvents <- subComponentsP componentSubcomponents
-    calendarTodos <- subComponentsP componentSubcomponents
-    calendarJournals <- subComponentsP componentSubcomponents
-    calendarFreeBusys <- subComponentsP componentSubcomponents
     calendarTimeZones <- subComponentsP componentSubcomponents >>= uniqueTimeZonesP
+    let timeZoneOffsets :: TimeZoneIdentifierParam -> [UTCOffset]
+        timeZoneOffsets tzid = concatMap timeZoneUTCOffsets $ find (timeZoneIdentifierParamRefersTo tzid . timeZoneId) calendarTimeZones
+    calendarEvents <- subComponentsWithP (vEventP timeZoneOffsets) componentSubcomponents
+    calendarTodos <- subComponentsWithP (vTodoP timeZoneOffsets) componentSubcomponents
+    calendarJournals <- subComponentsWithP (vJournalP timeZoneOffsets) componentSubcomponents
+    calendarFreeBusys <- subComponentsP componentSubcomponents
 
     let calendar = Calendar {..}
     unless (calendarHasComponents calendar) $ unfixableError CalendarParseErrorCalendarWithoutComponents
@@ -438,8 +441,10 @@ instance IsComponent Calendar where
                 pure Nothing
         )
         calendar
+    -- The UNTIL beside a DTSTART that became floating must be floating too.
+    withFloatingUntils <- fixCalendarUntils withFloatingTimes
     -- Date-times that became floating can be compared when they could not before.
-    omitCalendarEndsNotLater emitFixableError withFloatingTimes
+    omitCalendarEndsNotLater emitFixableError withFloatingUntils
 
   componentB Calendar {..} =
     Component
@@ -601,6 +606,27 @@ calendarHasComponents calendar =
 calendarTimeZoneIdentifierParams :: Calendar -> Set TimeZoneIdentifierParam
 calendarTimeZoneIdentifierParams =
   getConst . traverseCalendarTimeZones (Const . S.singleton)
+
+-- | Make every UNTIL match its DTSTART, without knowing any time zones.
+fixCalendarUntils :: Calendar -> CP Calendar
+fixCalendarUntils calendar = do
+  let fixUntils :: Maybe DateTimeStart -> Set RecurrenceRule -> CP (Set RecurrenceRule)
+      fixUntils start = fmap S.fromList . traverse (fixUntil (const []) start) . S.toList
+  events <- forM (calendarEvents calendar) $ \event -> do
+    rules <- fixUntils (eventDateTimeStart event) (eventRecurrenceRules event)
+    pure $ event {eventRecurrenceRules = rules}
+  todos <- forM (calendarTodos calendar) $ \todo -> do
+    rules <- fixUntils (todoDateTimeStart todo) (todoRecurrenceRules todo)
+    pure $ todo {todoRecurrenceRules = rules}
+  journals <- forM (calendarJournals calendar) $ \journal -> do
+    rules <- fixUntils (journalDateTimeStart journal) (journalRecurrenceRules journal)
+    pure $ journal {journalRecurrenceRules = rules}
+  pure
+    calendar
+      { calendarEvents = events,
+        calendarTodos = todos,
+        calendarJournals = journals
+      }
 
 -- | Leave out every end that is not later than its start, and report it
 omitCalendarEndsNotLater :: (Applicative f) => (CalendarParseFixableError -> f ()) -> Calendar -> f Calendar
