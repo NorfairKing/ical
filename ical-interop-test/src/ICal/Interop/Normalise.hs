@@ -100,6 +100,8 @@ normaliseOtherPropertyValueType = \case
   OtherPropertyValueTime v -> OtherPropertyValueTime v
   OtherPropertyValueURI v -> OtherPropertyValueURI v
   OtherPropertyValueUTCOffset v -> OtherPropertyValueUTCOffset v
+  OtherPropertyValueUID v -> OtherPropertyValueUID v
+  OtherPropertyValueXMLReference v -> OtherPropertyValueXMLReference v
 
 -- | The names of parameters are case-insensitive.
 --

@@ -250,6 +250,43 @@ data FreeBusy = FreeBusy
     freebusyComments :: !(Set Comment),
     freebusyFreeBusyIntervals :: !(Set FreeBusyIntervals),
     freebusyRequestStatuses :: !(Set RequestStatus),
+    -- | RFC 5545 does not allow RELATED-TO in this component, but RFC 9253 does.
+    --
+    -- [RFC 5545 section 3.8.4.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4.5)
+    --
+    -- @
+    -- Conformance:  This property can be specified in the "VEVENT",
+    --    "VTODO", and "VJOURNAL" calendar components.
+    -- @
+    --
+    -- [RFC 9253 section 9.1](https://datatracker.ietf.org/doc/html/rfc9253#section-9.1)
+    --
+    -- @
+    -- Conformance:  This property MAY be specified in any iCalendar
+    --    component.
+    -- @
+    freebusyRelatedTos :: !(Set RelatedTo),
+    -- | [RFC 9253 section 8.1](https://datatracker.ietf.org/doc/html/rfc9253#section-8.1)
+    --
+    -- @
+    -- Purpose:  This property defines the formal categories for a calendar
+    --    component.
+    -- @
+    freebusyConcepts :: !(Set Concept),
+    -- | [RFC 9253 section 8.2](https://datatracker.ietf.org/doc/html/rfc9253#section-8.2)
+    --
+    -- @
+    -- Purpose:  This property provides a reference to external information
+    --    related to a component.
+    -- @
+    freebusyLinks :: !(Set Link),
+    -- | [RFC 9253 section 8.3](https://datatracker.ietf.org/doc/html/rfc9253#section-8.3)
+    --
+    -- @
+    -- Purpose:  This property value acts as a key for associated iCalendar
+    --    entities.
+    -- @
+    freebusyReferenceIdentifiers :: !(Set ReferenceIdentifier),
     -- | The properties that the free/busy component has no field for.
     freebusyOtherProperties :: !(Map ContentLineName (NonEmpty OtherProperty))
   }
@@ -290,7 +327,11 @@ freebusyPropertyNames =
       propertyName (Proxy @Attendee),
       propertyName (Proxy @Comment),
       propertyName (Proxy @FreeBusyIntervals),
-      propertyName (Proxy @RequestStatus)
+      propertyName (Proxy @RequestStatus),
+      propertyName (Proxy @RelatedTo),
+      propertyName (Proxy @Concept),
+      propertyName (Proxy @Link),
+      propertyName (Proxy @ReferenceIdentifier)
     ]
 
 -- [check:ref FreeBusyPropertyNames]
@@ -310,6 +351,10 @@ vFreeBusyP Component {..} = do
   freebusyFreeBusyIntervals <- setOfPropertiesP componentProperties
   freebusyRequestStatuses <- setOfPropertiesP componentProperties
 
+  freebusyRelatedTos <- setOfPropertiesP componentProperties
+  freebusyConcepts <- setOfPropertiesP componentProperties
+  freebusyLinks <- setOfPropertiesP componentProperties
+  freebusyReferenceIdentifiers <- setOfPropertiesP componentProperties
   freebusyOtherProperties <- otherPropertiesP freebusyPropertyNames componentProperties
   omitFreeBusyEndNotLater emitFixableError FreeBusy {..}
 
@@ -347,6 +392,10 @@ vFreeBusyB FreeBusy {..} =
             setOfPropertiesB freebusyComments,
             setOfPropertiesB freebusyFreeBusyIntervals,
             setOfPropertiesB freebusyRequestStatuses,
+            setOfPropertiesB freebusyRelatedTos,
+            setOfPropertiesB freebusyConcepts,
+            setOfPropertiesB freebusyLinks,
+            setOfPropertiesB freebusyReferenceIdentifiers,
             otherPropertiesB freebusyOtherProperties
           ],
       componentSubcomponents = M.empty
@@ -366,6 +415,10 @@ makeFreeBusy uid dateTimeStamp =
       freebusyComments = S.empty,
       freebusyFreeBusyIntervals = S.empty,
       freebusyRequestStatuses = S.empty,
+      freebusyRelatedTos = S.empty,
+      freebusyConcepts = S.empty,
+      freebusyLinks = S.empty,
+      freebusyReferenceIdentifiers = S.empty,
       freebusyOtherProperties = M.empty
     }
 
@@ -379,7 +432,7 @@ traverseFreeBusyTimeZones ::
 traverseFreeBusyTimeZones visit freeBusy =
   -- The undefined trick makes a new field a compile error here, so that
   -- a new date-time field gets visited too.
-  let FreeBusy _ _ _ _ _ _ _ _ _ _ _ _ = undefined
+  let FreeBusy _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ = undefined
    in ( \start end others ->
           freeBusy
             { freebusyDateTimeStart = start,

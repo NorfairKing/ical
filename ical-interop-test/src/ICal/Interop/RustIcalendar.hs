@@ -32,7 +32,19 @@ rustIcalendarImplementation =
 
 rustIcalendarExclusions :: [Exclusion]
 rustIcalendarExclusions =
-  [ -- The crate takes the unquoted values of a parameter that it does not know
+  [ -- The crate keeps only the last LINKREL of a property, but the grammar allows more
+    -- than one.
+    --
+    -- [RFC 9253 section 8.2](https://datatracker.ietf.org/doc/html/rfc9253#section-8.2)
+    --
+    -- @
+    -- 1*(";" linkrelparam)
+    -- @
+    exclusion
+      "more than one LINKREL"
+      (changes (inEvent ["LINK;LINKREL=\"https://example.com/a\";LINKREL=\"https://example.com/b\";VALUE=URI:https://example.com/c"]) :| [])
+      withOneLinkRelation,
+    -- The crate takes the unquoted values of a parameter that it does not know
     -- as one value.
     exclusion
       "more than one value of an unknown parameter"
@@ -51,8 +63,13 @@ rustIcalendarExclusions =
     -- @
     exclusion
       "separators in unknown value types"
-      (changes (inEvent ["X-A;VALUE=X-FOO:a;b"]) :| [])
-      (everywhere (mapOtherPropertyUnknownValue (T.filter (`notElem` [',', ';', '\\'])))),
+      ( changes (inEvent ["X-A;VALUE=X-FOO:a;b"])
+          :| [ rendersInvalid (inEvent ["X-A;VALUE=XML-REFERENCE:https://example.com/a;b#c"])
+             ]
+      )
+      ( everywhere (mapOtherPropertyUnknownValue (T.filter (`notElem` [',', ';', '\\'])))
+          . everywhere withoutSeparatorsInXMLReference
+      ),
     -- The crate escapes the semicolons that separate the parts of a
     -- REQUEST-STATUS.
     exclusion
@@ -60,8 +77,8 @@ rustIcalendarExclusions =
       (rendersInvalid (inEvent ["REQUEST-STATUS:2.0;Success"]) :| [])
       (everywhere (const S.empty :: Set RequestStatus -> Set RequestStatus)),
     -- The crate keeps one property per name, except for the names it lists
-    -- as able to occur more than once, which leaves out some that RFC 5545
-    -- and RFC 7986 allow more than once, and lists RELATED instead of
+    -- as able to occur more than once, which leaves out some that RFC 5545,
+    -- RFC 7986 and RFC 9253 allow more than once, and lists RELATED instead of
     -- RELATED-TO.
     --
     -- [RFC 5545 section 3.6.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.3)
@@ -84,6 +101,13 @@ rustIcalendarExclusions =
     -- conference / image
     -- ;
     -- @
+    --
+    -- [RFC 9253 section 8.1](https://datatracker.ietf.org/doc/html/rfc9253#section-8.1)
+    --
+    -- @
+    -- Conformance:  This property can be specified zero or more times in
+    --    any iCalendar component.
+    -- @
     exclusion
       "properties that occur more than once"
       ( changes (inEvent ["RRULE:FREQ=DAILY", "RRULE:FREQ=WEEKLY"])
@@ -91,7 +115,10 @@ rustIcalendarExclusions =
                changes (inObservance ["TZNAME:a", "TZNAME:b"]),
                changes (inJournal ["DESCRIPTION:a", "DESCRIPTION:b"]),
                changes (inEvent ["IMAGE;VALUE=URI:https://example.com/a", "IMAGE;VALUE=URI:https://example.com/b"]),
-               changes (inEvent ["CONFERENCE;VALUE=URI:https://example.com/a", "CONFERENCE;VALUE=URI:https://example.com/b"])
+               changes (inEvent ["CONFERENCE;VALUE=URI:https://example.com/a", "CONFERENCE;VALUE=URI:https://example.com/b"]),
+               changes (inEvent ["CONCEPT;VALUE=URI:https://example.com/a", "CONCEPT;VALUE=URI:https://example.com/b"]),
+               changes (inEvent ["LINK;LINKREL=about;VALUE=URI:https://example.com/a", "LINK;LINKREL=about;VALUE=URI:https://example.com/b"]),
+               changes (inEvent ["REFID:a", "REFID:b"])
              ]
       )
       ( everywhere (S.take 1 :: Set RecurrenceRule -> Set RecurrenceRule)
@@ -100,6 +127,9 @@ rustIcalendarExclusions =
           . everywhere (S.take 1 :: Set Description -> Set Description)
           . everywhere (take 1 :: [Image] -> [Image])
           . everywhere (take 1 :: [Conference] -> [Conference])
+          . everywhere (S.take 1 :: Set Concept -> Set Concept)
+          . everywhere (S.take 1 :: Set Link -> Set Link)
+          . everywhere (S.take 1 :: Set ReferenceIdentifier -> Set ReferenceIdentifier)
       ),
     -- The crate quotes a parameter with multiple values as one value.
     exclusion

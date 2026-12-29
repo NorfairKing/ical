@@ -1,6 +1,8 @@
 Expected at least one value, but the list of values is empty.
 Expected content line with name ContentLineName {unContentLineName = "CALSCALE"} but got ContentLineName {unContentLineName = "METHOD"} instead.
 Unknown Calendar Scale: "JULIAN"
+The property ContentLineName {unContentLineName = "LINK"} must have a parameter ParamName {unParamName = "LINKREL"} but does not.
+A relationship of type RelationshipTypeParent must have a UID as its value, but has a URI: URI {unURI = https://example.com/a}
 Unreadable Geographic position: "somewhere"
 Unknown Status: "WAITING"
 Unknown Transparency: "GLASS"

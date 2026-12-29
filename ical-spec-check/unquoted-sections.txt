@@ -32,3 +32,9 @@ rfc7986 9: IANA registrations.
 rfc7986 10: References.
 rfc7986 Acknowledgments: Acknowledgments.
 
+rfc9253 Abstract: Summarises the RFC.
+rfc9253 1: Introduction, nothing to implement.
+rfc9253 10: Security considerations for applications, not for a data format library.
+rfc9253 11: IANA registrations.
+rfc9253 12: References.
+rfc9253 Acknowledgements: Acknowledgements.

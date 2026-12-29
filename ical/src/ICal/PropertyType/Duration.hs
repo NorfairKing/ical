@@ -36,7 +36,7 @@ import Data.Void
 import GHC.Generics (Generic)
 import ICal.ContentLine
 import ICal.Number
-import ICal.Parameter
+import ICal.Parameter.ValueDataType
 import ICal.PropertyType.Class
 import Text.Megaparsec
 import Text.Megaparsec.Char

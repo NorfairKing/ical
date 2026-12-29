@@ -43,13 +43,38 @@ biweeklyImplementation =
 
 biweeklyExclusions :: [Exclusion]
 biweeklyExclusions =
-  [ -- biweekly holds the numbers of a duration as an int, and keeps a
+  [ -- biweekly renders a repeated LINKREL as one with a list of values, which the
+    -- grammar does not allow.
+    --
+    -- [RFC 9253 section 8.2](https://datatracker.ietf.org/doc/html/rfc9253#section-8.2)
+    --
+    -- @
+    -- 1*(";" linkrelparam)
+    -- @
+    exclusion
+      "more than one LINKREL"
+      (rendersInvalid (inEvent ["LINK;LINKREL=\"https://example.com/a\";LINKREL=\"https://example.com/b\";VALUE=URI:https://example.com/c"]) :| [])
+      withOneLinkRelation,
+    -- biweekly holds the numbers of a duration as an int, and keeps a
     -- REFRESH-INTERVAL that it cannot hold as it was given, with the VALUE
     -- parameter that it drops from any other.
     exclusion
       "large numbers in a REFRESH-INTERVAL"
       (rendersInvalid (inCalendar ["REFRESH-INTERVAL;VALUE=DURATION:P2147483648D"]) :| [])
       (everywhere (\(RefreshInterval duration) -> RefreshInterval (withDurationNumbersAtMost int32Max int32Max duration))),
+    -- biweekly drops the VALUE parameter of a RELATED-TO, which makes its
+    -- value a UID.
+    exclusion
+      "RELATED-TO with a URI or a TEXT"
+      ( changes (inEvent ["RELATED-TO;RELTYPE=CONCEPT;VALUE=URI:https://example.com/a"])
+          :| [ changes (inEvent ["RELATED-TO;RELTYPE=REFID;VALUE=TEXT:a"])
+             ]
+      )
+      ( withoutRelatives $ \case
+          RelativeUID _ -> False
+          RelativeURI _ -> True
+          RelativeText _ -> True
+      ),
     -- biweekly decodes the RFC 6868 escapes ^n, ^' and ^^ in parameter values
     -- when it parses, but does not encode them when it renders by default, so
     -- it refuses to render a parameter value with a newline or a double quote,

@@ -43,6 +43,7 @@ import Data.Void
 import GHC.Generics (Generic)
 import ICal.ContentLine
 import ICal.Parameter
+import ICal.Property (UID (..))
 import ICal.PropertyType
 
 -- | A property that a component has no field for.
@@ -69,7 +70,7 @@ validateOtherProperty otherProperty@OtherProperty {..} =
       declare "The parameters do not include VALUE" $
         M.notMember (parameterName (Proxy :: Proxy ValueDataType)) otherPropertyParameters,
       decorateList (M.toList otherPropertyParameters) $ \(name, values) ->
-        declare "A parameter that RFC 5545 or RFC 7986 defines has values that its grammar allows" $
+        declare "A parameter that ical knows has values that its grammar allows" $
           maybe True (\parser -> isRight (runConformStrict (parser values))) (M.lookup name knownParameterParsers)
     ]
 
@@ -92,6 +93,8 @@ data OtherPropertyValue
   | OtherPropertyValueTime !Time
   | OtherPropertyValueURI !URI
   | OtherPropertyValueUTCOffset !UTCOffset
+  | OtherPropertyValueUID !UID
+  | OtherPropertyValueXMLReference !XMLReference
   | -- | A value type that ical does not know.
     --
     -- [section 3.2.20](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.20)
@@ -138,6 +141,8 @@ validateOtherPropertyValue value =
         OtherPropertyValueTime _ -> valid
         OtherPropertyValueURI _ -> valid
         OtherPropertyValueUTCOffset _ -> valid
+        OtherPropertyValueUID _ -> valid
+        OtherPropertyValueXMLReference _ -> valid
     ]
 
 instance NFData OtherPropertyValue
@@ -164,6 +169,8 @@ otherPropertyP clv = do
     ValueDataTypeTime -> OtherPropertyValueTime <$> propertyTypeP clv
     ValueDataTypeURI -> OtherPropertyValueURI <$> propertyTypeP clv
     ValueDataTypeUTCOffset -> OtherPropertyValueUTCOffset <$> propertyTypeP clv
+    ValueDataTypeUID -> OtherPropertyValueUID <$> propertyTypeP clv
+    ValueDataTypeXMLReference -> OtherPropertyValueXMLReference <$> propertyTypeP clv
     ValueDataTypeOther valueType -> pure $ OtherPropertyValueOther valueType (contentLineValueRaw clv)
   let rendered = M.keysSet (contentLineValueParams (otherPropertyValueB otherPropertyValue))
   let readParameters = valueTypeParameterNames (otherPropertyValueType otherPropertyValue)
@@ -224,7 +231,9 @@ knownParameterParsers =
       listParameterP (Proxy :: Proxy Display),
       singleParameterP (Proxy :: Proxy Email),
       listParameterP (Proxy :: Proxy Feature),
-      singleParameterP (Proxy :: Proxy Label)
+      singleParameterP (Proxy :: Proxy Label),
+      listParameterP (Proxy :: Proxy LinkRelation),
+      singleParameterP (Proxy :: Proxy Gap)
     ]
 
 singleParameterP ::
@@ -273,6 +282,8 @@ otherPropertyValueB = \case
   OtherPropertyValueTime v -> typedPropertyTypeB v
   OtherPropertyValueURI v -> typedPropertyTypeB v
   OtherPropertyValueUTCOffset v -> typedPropertyTypeB v
+  OtherPropertyValueUID v -> typedPropertyTypeB v
+  OtherPropertyValueXMLReference v -> typedPropertyTypeB v
   OtherPropertyValueOther valueType raw ->
     ContentLineValue
       { contentLineValueParams = M.singleton (parameterName (Proxy :: Proxy ValueDataType)) (pure valueType),
@@ -302,6 +313,8 @@ traverseOtherPropertyTimeZone visit otherProperty =
     value@(OtherPropertyValueText _) -> pure value
     value@(OtherPropertyValueURI _) -> pure value
     value@(OtherPropertyValueUTCOffset _) -> pure value
+    value@(OtherPropertyValueUID _) -> pure value
+    value@(OtherPropertyValueXMLReference _) -> pure value
     value@(OtherPropertyValueOther _ _) -> pure value
 
 -- | The parameters that parsing a value of this value type reads, even where
@@ -322,6 +335,8 @@ valueTypeParameterNames = \case
   ValueDataTypeText -> S.empty
   ValueDataTypeURI -> S.empty
   ValueDataTypeUTCOffset -> S.empty
+  ValueDataTypeUID -> S.empty
+  ValueDataTypeXMLReference -> S.empty
   ValueDataTypeOther _ -> S.empty
 
 otherPropertyValueType :: OtherPropertyValue -> ValueDataType
@@ -340,4 +355,6 @@ otherPropertyValueType = \case
   OtherPropertyValueTime _ -> ValueDataTypeTime
   OtherPropertyValueURI _ -> ValueDataTypeURI
   OtherPropertyValueUTCOffset _ -> ValueDataTypeUTCOffset
+  OtherPropertyValueUID _ -> ValueDataTypeUID
+  OtherPropertyValueXMLReference _ -> ValueDataTypeXMLReference
   OtherPropertyValueOther valueType _ -> ValueDataTypeOther valueType

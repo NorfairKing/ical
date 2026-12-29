@@ -50,7 +50,44 @@ rubyIcalendarImplementation =
 
 rubyIcalendarExclusions :: [Exclusion]
 rubyIcalendarExclusions =
-  [ -- The gem drops the empty values from the values of a parameter that it
+  [ -- The gem renders a repeated LINKREL as one with a list of values, which the
+    -- grammar does not allow.
+    --
+    -- [RFC 9253 section 8.2](https://datatracker.ietf.org/doc/html/rfc9253#section-8.2)
+    --
+    -- @
+    -- 1*(";" linkrelparam)
+    -- @
+    exclusion
+      "more than one LINKREL"
+      (rendersInvalid (inEvent ["LINK;LINKREL=\"https://example.com/a\";LINKREL=\"https://example.com/b\";VALUE=URI:https://example.com/c"]) :| [])
+      withOneLinkRelation,
+    -- The gem drops a VALUE of UID or XML-REFERENCE, and the VALUE of a
+    -- RELATED-TO with a TEXT, which makes its value a UID.
+    exclusion
+      "the value types of RFC 9253"
+      ( rendersInvalid (inEvent ["LINK;LINKREL=about;VALUE=UID:a"])
+          :| [ rendersInvalid (inEvent ["LINK;LINKREL=about;VALUE=XML-REFERENCE:https://example.com/a#b"]),
+               changes (inEvent ["RELATED-TO;RELTYPE=REFID;VALUE=TEXT:a"]),
+               changes (inEvent ["X-A;VALUE=UID:a"]),
+               changes (inEvent ["X-A;VALUE=XML-REFERENCE:https://example.com/a#b"])
+             ]
+      )
+      ( withoutLinkTargets
+          ( \case
+              LinkTargetURI _ -> False
+              LinkTargetUID _ -> True
+              LinkTargetXMLReference _ -> True
+          )
+          . withoutRelatives
+            ( \case
+                RelativeUID _ -> False
+                RelativeURI _ -> False
+                RelativeText _ -> True
+            )
+          . everywhere (withoutOtherPropertiesOfType (`elem` [ValueDataTypeUID, ValueDataTypeXMLReference]))
+      ),
+    -- The gem drops the empty values from the values of a parameter that it
     -- does not know.
     exclusion
       "empty values of an unknown parameter"
@@ -187,6 +224,9 @@ rubyIcalendarExclusions =
                changes (inTimeZone ["TZURL:http://example.com:080/"]),
                changes (inCalendar ["SOURCE;VALUE=URI:http://example.com:080/"]),
                changes (inEvent ["CONFERENCE;VALUE=URI:http://example.com:080/"]),
+               changes (inEvent ["CONCEPT;VALUE=URI:http://example.com:080/"]),
+               changes (inEvent ["LINK;LINKREL=about;VALUE=URI:http://example.com:080/"]),
+               changes (inEvent ["RELATED-TO;RELTYPE=CONCEPT;VALUE=URI:http://example.com:080/"]),
                changes (inEvent ["ATTACH:http://example.com:080/"]),
                changes (inEvent ["ATTENDEE:http://example.com:080/"]),
                changes (inEvent ["ORGANIZER:http://example.com:080/"]),

@@ -37,15 +37,28 @@ pythonVobjectImplementation =
 
 vobjectExclusions :: [Exclusion]
 vobjectExclusions =
-  [ -- vobject drops a parameter whose value is empty, and renders an empty
+  [ -- vobject renders a repeated LINKREL as one with a list of values, which the
+    -- grammar does not allow.
+    --
+    -- [RFC 9253 section 8.2](https://datatracker.ietf.org/doc/html/rfc9253#section-8.2)
+    --
+    -- @
+    -- 1*(";" linkrelparam)
+    -- @
+    exclusion
+      "more than one LINKREL"
+      (rendersInvalid (inEvent ["LINK;LINKREL=\"https://example.com/a\";LINKREL=\"https://example.com/b\";VALUE=URI:https://example.com/c"]) :| [])
+      withOneLinkRelation,
+    -- vobject drops a parameter whose value is empty, and renders an empty
     -- quoted value without quotes, but param-value allows an empty value.
     exclusion
       "empty parameter values"
       (changes (inEvent ["ATTENDEE;CN=:mailto:a@example.com"]) :| [])
       (everywhere withoutEmptyParamValue),
     -- vobject reads every property that it does not know, including those
-    -- of RFC 7986, as TEXT: it escapes the semicolons and backslashes in a
-    -- value of another type and keeps only what comes before its first comma.
+    -- of RFC 7986, CONCEPT and LINK, as TEXT, and a RELATED-TO with a URI too.
+    -- It escapes the semicolons and backslashes in a value of another type and
+    -- keeps only what comes before its first comma.
     --
     -- [RFC 7986 section 3](https://datatracker.ietf.org/doc/html/rfc7986#section-3)
     --
@@ -58,12 +71,29 @@ vobjectExclusions =
       "unknown properties that are not TEXT"
       ( changes (inEvent ["X-A;VALUE=URI:https://example.com/a,b"])
           :| [ rendersInvalid (inEvent ["IMAGE;VALUE=URI:https://example.com/a;b"]),
-               changes (inEvent ["CONFERENCE;VALUE=URI:https://example.com/a,b"])
+               changes (inEvent ["CONFERENCE;VALUE=URI:https://example.com/a,b"]),
+               changes (inEvent ["CONCEPT;VALUE=URI:https://example.com/a,b"]),
+               changes (inEvent ["LINK;LINKREL=about;VALUE=URI:https://example.com/a,b"]),
+               changes (inEvent ["LINK;LINKREL=about;VALUE=XML-REFERENCE:https://example.com/a#b,c"]),
+               changes (inEvent ["RELATED-TO;RELTYPE=CONCEPT;VALUE=URI:https://example.com/a,b"])
              ]
       )
       ( everywhere withoutOtherPropertiesNotReadAsText
           . everywhere (filter (hasNoTextSpecials . contentLineValueRaw . propertyB) :: [Image] -> [Image])
           . everywhere (filter (hasNoTextSpecials . contentLineValueRaw . propertyB) :: [Conference] -> [Conference])
+          . everywhere (S.filter (hasNoTextSpecials . renderURI . unConcept) :: Set Concept -> Set Concept)
+          . withoutLinkTargets
+            ( \case
+                LinkTargetUID _ -> False
+                LinkTargetURI uri -> not (hasNoTextSpecials (renderURI uri))
+                LinkTargetXMLReference (XMLReference uri) -> not (hasNoTextSpecials (renderURI uri))
+            )
+          . withoutRelatives
+            ( \case
+                RelativeUID _ -> False
+                RelativeText _ -> False
+                RelativeURI uri -> not (hasNoTextSpecials (renderURI uri))
+            )
       ),
     -- vobject also reads an ATTACH of an alarm as TEXT, and crashes when it
     -- renders a binary one.

@@ -36,6 +36,11 @@ module ICal.Interop.Avoid
     withGeographicPositionsBetween,
     withDurationNumbersAtMost,
     withPeriodsEndingBeforeYear10000,
+    replacedURICharacters,
+    withoutSeparatorsInXMLReference,
+    withoutRelatives,
+    withoutLinkTargets,
+    withOneLinkRelation,
   )
 where
 
@@ -46,6 +51,9 @@ import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.List.NonEmpty as NE
 import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as M
+import Data.Maybe (fromMaybe)
+import Data.Proxy (Proxy (..))
+import Data.Set (Set)
 import qualified Data.Set as S
 import Data.Text (Text)
 import qualified Data.Text as T
@@ -54,6 +62,7 @@ import Data.Typeable (Typeable)
 import ICal
 import ICal.Interop.Everywhere
 import ICal.Interop.Normalise (normaliseDuration)
+import qualified Network.URI as Network
 import Numeric (showFFloat)
 
 -- | The largest value of a signed 32-bit integer, for implementations that
@@ -362,6 +371,8 @@ mapOtherPropertyText f = \case
   v@(OtherPropertyValueTime _) -> v
   v@(OtherPropertyValueURI _) -> v
   v@(OtherPropertyValueUTCOffset _) -> v
+  v@(OtherPropertyValueUID _) -> v
+  v@(OtherPropertyValueXMLReference _) -> v
   v@(OtherPropertyValueOther _ _) -> v
 
 -- | Changes the value data of an other property of a value type that ical
@@ -383,6 +394,8 @@ mapOtherPropertyUnknownValue f = \case
   v@(OtherPropertyValueTime _) -> v
   v@(OtherPropertyValueURI _) -> v
   v@(OtherPropertyValueUTCOffset _) -> v
+  v@(OtherPropertyValueUID _) -> v
+  v@(OtherPropertyValueXMLReference _) -> v
 
 -- | Replaces a FLOAT outside of a range of magnitudes by zero, for
 -- implementations that render those with an exponent, which the grammar of
@@ -490,3 +503,35 @@ withPeriodsEndingBeforeYear10000 = \case
      in if start >= lastSecond || addSecondsToUTCTime (durationSeconds duration) start <= lastSecond
           then PeriodStartDuration start duration
           else PeriodStartEnd start lastSecond
+
+-- | Replaces characters of a URI by another sub-delimiter, which is allowed
+-- wherever they are.
+replacedURICharacters :: String -> Network.URI -> Network.URI
+replacedURICharacters characters u =
+  let replace :: Char -> Char
+      replace c = if c `elem` characters then '!' else c
+   in fromMaybe u (Network.parseURI (map replace (Network.uriToString id u "")))
+
+-- | For implementations that escape an XML-REFERENCE as if it were TEXT.
+withoutSeparatorsInXMLReference :: XMLReference -> XMLReference
+withoutSeparatorsInXMLReference (XMLReference (URI u)) = XMLReference (URI (replacedURICharacters ",;" u))
+
+-- | Leaves out the RELATED-TO properties whose value an implementation does
+-- not handle.
+withoutRelatives :: (Relative -> Bool) -> Calendar -> Calendar
+withoutRelatives isAvoided =
+  everywhere (S.filter (not . isAvoided . relatedToRelative) :: Set RelatedTo -> Set RelatedTo)
+
+-- | Leaves out the LINK properties whose value an implementation does not
+-- handle.
+withoutLinkTargets :: (LinkTarget -> Bool) -> Calendar -> Calendar
+withoutLinkTargets isAvoided =
+  everywhere (S.filter (not . isAvoided . linkTarget) :: Set Link -> Set Link)
+
+-- | For implementations that do not keep a repeated LINKREL as it is.
+withOneLinkRelation :: Calendar -> Calendar
+withOneLinkRelation =
+  let onlyFirst :: NonEmpty a -> NonEmpty a
+      onlyFirst = pure . NE.head
+   in everywhere (\link -> link {linkRelations = onlyFirst (linkRelations link)})
+        . everywhere (\p -> p {otherPropertyParameters = M.adjust onlyFirst (parameterName (Proxy :: Proxy LinkRelation)) (otherPropertyParameters p)})

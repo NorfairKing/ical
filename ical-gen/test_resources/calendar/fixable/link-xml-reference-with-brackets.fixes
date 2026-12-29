@@ -1,0 +1,1 @@
+The square brackets in the fragment of an XML-REFERENCE were not percent-encoded, but should have been: "https://example.com/xmlDocs/bidFramework.xml#xpointer(descendant::CostStruc/range-to(following::CostStrucEND[1]))"

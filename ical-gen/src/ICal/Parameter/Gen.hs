@@ -19,6 +19,7 @@ import ICal.ContentLine
 import ICal.ContentLine.Gen (genNameChar, genNonEmptyTextBy)
 import ICal.Parameter
 import ICal.PropertyType.CalAddress.Gen ()
+import ICal.PropertyType.Duration.Gen ()
 import ICal.PropertyType.URI.Gen ()
 import Test.QuickCheck
 import Test.Syd
@@ -113,6 +114,15 @@ instance GenValid RelationshipType where
       [ pure RelationshipTypeParent,
         pure RelationshipTypeChild,
         pure RelationshipTypeSibling,
+        pure RelationshipTypeFinishToStart,
+        pure RelationshipTypeFinishToFinish,
+        pure RelationshipTypeStartToFinish,
+        pure RelationshipTypeStartToStart,
+        pure RelationshipTypeFirst,
+        pure RelationshipTypeNext,
+        pure RelationshipTypeDependsOn,
+        pure RelationshipTypeReferenceIdentifier,
+        pure RelationshipTypeConcept,
         (RelationshipTypeOther . ParamValueUnquoted . CI.mk <$> genNonEmptyTextBy genNameChar) `suchThat` isValid
       ]
 
@@ -163,6 +173,8 @@ instance GenValid ValueDataType where
         pure ValueDataTypeTime,
         pure ValueDataTypeURI,
         pure ValueDataTypeUTCOffset,
+        pure ValueDataTypeUID,
+        pure ValueDataTypeXMLReference,
         (ValueDataTypeOther . ParamValueUnquoted . CI.mk <$> genNonEmptyTextBy genNameChar) `suchThat` isValid
       ]
 
@@ -184,6 +196,18 @@ instance GenValid Feature where
       ]
 
 instance GenValid Label where
+  genValid = genValidStructurallyWithoutExtraChecking
+  shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
+
+instance GenValid LinkRelation where
+  genValid =
+    oneof
+      [ LinkRelationURI <$> genValid,
+        elements (map LinkRelationToken ["about", "related", "latest-version"]),
+        LinkRelationToken . ParamValueUnquoted . CI.mk <$> genNonEmptyTextBy genNameChar
+      ]
+
+instance GenValid Gap where
   genValid = genValidStructurallyWithoutExtraChecking
   shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
 

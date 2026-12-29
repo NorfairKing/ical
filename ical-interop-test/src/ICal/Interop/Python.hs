@@ -14,6 +14,7 @@ import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.List.NonEmpty as NE
 import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as M
+import Data.Proxy (Proxy (..))
 import Data.Set (Set)
 import qualified Data.Set as S
 import Data.Text (Text)
@@ -36,7 +37,67 @@ pythonImplementation =
 
 icalendarExclusions :: [Exclusion]
 icalendarExclusions =
-  [ -- icalendar escapes the semicolons that separate the parts of a
+  [ -- icalendar keeps only the last LINKREL of a property, but the grammar allows more
+    -- than one.
+    --
+    -- [RFC 9253 section 8.2](https://datatracker.ietf.org/doc/html/rfc9253#section-8.2)
+    --
+    -- @
+    -- 1*(";" linkrelparam)
+    -- @
+    exclusion
+      "more than one LINKREL"
+      (changes (inEvent ["LINK;LINKREL=\"https://example.com/a\";LINKREL=\"https://example.com/b\";VALUE=URI:https://example.com/c"]) :| [])
+      withOneLinkRelation,
+    -- icalendar quotes every LINKREL, but the grammar only allows quotes around
+    -- a URI.
+    --
+    -- [RFC 9253 section 6.1](https://datatracker.ietf.org/doc/html/rfc9253#section-6.1)
+    --
+    -- @
+    -- linkrelparam = "LINKREL" "="
+    --                 (DQUOTE uri DQUOTE
+    --                / iana-token)   ; Other IANA registered type
+    -- @
+    exclusion
+      "a LINKREL that is not a URI"
+      ( rendersInvalid (inEvent ["LINK;LINKREL=about;VALUE=URI:https://example.com/a"])
+          :| [ rendersInvalid (inEvent ["X-A;LINKREL=about:a"])
+             ]
+      )
+      ( everywhere
+          ( \case
+              LinkRelationURI uri -> LinkRelationURI uri
+              LinkRelationToken _ -> LinkRelationURI "https://example.com/linkrel"
+          )
+          . everywhere (\p -> p {otherPropertyParameters = M.delete (parameterName (Proxy :: Proxy LinkRelation)) (otherPropertyParameters p)})
+      ),
+    -- dateutil, which icalendar uses for time zones, rejects a RELATED-TO,
+    -- CONCEPT, LINK or REFID in a time zone or an observance.
+    exclusion
+      "relationships of time zones"
+      ( rejects (inTimeZone ["RELATED-TO:a"])
+          :| [ rejects (inTimeZone ["CONCEPT;VALUE=URI:https://example.com/a"]),
+               rejects (inTimeZone ["LINK;LINKREL=\"https://example.com/r\";VALUE=URI:https://example.com/a"]),
+               rejects (inTimeZone ["REFID:a"]),
+               rejects (inObservance ["RELATED-TO:a"]),
+               rejects (inObservance ["CONCEPT;VALUE=URI:https://example.com/a"]),
+               rejects (inObservance ["LINK;LINKREL=\"https://example.com/r\";VALUE=URI:https://example.com/a"]),
+               rejects (inObservance ["REFID:a"])
+             ]
+      )
+      ( \calendar ->
+          calendar
+            { calendarTimeZones =
+                ( everywhere (const S.empty :: Set RelatedTo -> Set RelatedTo)
+                    . everywhere (const S.empty :: Set Concept -> Set Concept)
+                    . everywhere (const S.empty :: Set Link -> Set Link)
+                    . everywhere (const S.empty :: Set ReferenceIdentifier -> Set ReferenceIdentifier)
+                )
+                  (calendarTimeZones calendar)
+            }
+      ),
+    -- icalendar escapes the semicolons that separate the parts of a
     -- REQUEST-STATUS.
     exclusion
       "REQUEST-STATUS"

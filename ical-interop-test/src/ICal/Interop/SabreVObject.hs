@@ -17,10 +17,9 @@ import Data.Maybe (fromMaybe)
 import qualified Data.Text as T
 import ICal
 import ICal.Interop (Implementation (..))
-import ICal.Interop.Avoid (mapOtherPropertyUnknownValue, withFloatsBetween, withGeographicPositionsBetween, xNamed)
+import ICal.Interop.Avoid (mapOtherPropertyUnknownValue, replacedURICharacters, withFloatsBetween, withGeographicPositionsBetween, withOneLinkRelation, withoutSeparatorsInXMLReference, xNamed)
 import ICal.Interop.Everywhere
 import ICal.Interop.Exclusion
-import qualified Network.URI as Network
 import Numeric (showEFloat)
 import Path
 import Text.Read (readMaybe)
@@ -35,7 +34,19 @@ sabreVObjectImplementation =
 
 sabreVObjectExclusions :: [Exclusion]
 sabreVObjectExclusions =
-  [ -- sabre/vobject renders a float as PHP converts it to a string: with 14
+  [ -- sabre/vobject renders a repeated LINKREL as one with a list of values, which the
+    -- grammar does not allow.
+    --
+    -- [RFC 9253 section 8.2](https://datatracker.ietf.org/doc/html/rfc9253#section-8.2)
+    --
+    -- @
+    -- 1*(";" linkrelparam)
+    -- @
+    exclusion
+      "more than one LINKREL"
+      (rendersInvalid (inEvent ["LINK;LINKREL=\"https://example.com/a\";LINKREL=\"https://example.com/b\";VALUE=URI:https://example.com/c"]) :| [])
+      withOneLinkRelation,
+    -- sabre/vobject renders a float as PHP converts it to a string: with 14
     -- significant digits, and with an exponent from 1e14 on and below 1e-4,
     -- which the grammar of FLOAT does not allow.
     exclusion
@@ -65,18 +76,28 @@ sabreVObjectExclusions =
     exclusion
       "separators in URIs"
       ( rendersInvalid (inEvent ["URL:https://example.com/a,b"])
-          :| [ rendersInvalid (inEvent ["ORGANIZER:mailto:a;c@example.com"])
+          :| [ rendersInvalid (inEvent ["ORGANIZER:mailto:a;c@example.com"]),
+               rendersInvalid (inEvent ["CONCEPT;VALUE=URI:https://example.com/a,b"]),
+               rendersInvalid (inEvent ["LINK;LINKREL=about;VALUE=URI:https://example.com/a,b"]),
+               rendersInvalid (inEvent ["RELATED-TO;RELTYPE=CONCEPT;VALUE=URI:https://example.com/a,b"])
              ]
       )
       ( everywhere (\(URI u) -> URI (replacedURICharacters "," u))
           . everywhere (\(CalAddress u) -> CalAddress (replacedURICharacters ",;" u))
       ),
     -- sabre/vobject escapes backslashes and semicolons in the data of a value
-    -- type that it does not know, as if it were TEXT.
+    -- type that it does not know, as if it were TEXT, and XML-REFERENCE is one
+    -- of those.
     exclusion
       "separators in unknown value types"
-      (changes (inEvent ["X-A;VALUE=X-FOO:a;b"]) :| [])
-      (everywhere (mapOtherPropertyUnknownValue (T.map withoutBackslashOrSemicolon))),
+      ( changes (inEvent ["X-A;VALUE=X-FOO:a;b"])
+          :| [ rendersInvalid (inEvent ["X-A;VALUE=XML-REFERENCE:https://example.com/a;b#c"]),
+               rendersInvalid (inEvent ["LINK;LINKREL=about;VALUE=XML-REFERENCE:https://example.com/a;b#c"])
+             ]
+      )
+      ( everywhere (mapOtherPropertyUnknownValue (T.map withoutBackslashOrSemicolon))
+          . everywhere withoutSeparatorsInXMLReference
+      ),
     -- sabre/vobject drops the values of a parameter that repeat its first value
     -- exactly before any other value, and the empty values of a parameter with
     -- other values.
@@ -148,14 +169,6 @@ withoutLeadingRepeats (first :| rest) =
 
 withoutLeadingRepeatsInList :: (IsParameter param) => [param] -> [param]
 withoutLeadingRepeatsInList = maybe [] (NE.toList . withoutLeadingRepeats) . NE.nonEmpty
-
--- | Replaces characters of a URI by another sub-delimiter, which is allowed
--- wherever they are.
-replacedURICharacters :: String -> Network.URI -> Network.URI
-replacedURICharacters characters u =
-  let replace :: Char -> Char
-      replace c = if c `elem` characters then '!' else c
-   in fromMaybe u (Network.parseURI (map replace (Network.uriToString id u "")))
 
 phpGeographicPosition :: GeographicPosition -> GeographicPosition
 phpGeographicPosition (GeographicPosition latitude longitude) =

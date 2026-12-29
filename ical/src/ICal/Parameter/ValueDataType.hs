@@ -62,6 +62,22 @@ import ICal.Parameter.Class
 --    interpret or parse the value data.
 -- @
 --
+-- [section 7 of RFC 9253](https://datatracker.ietf.org/doc/html/rfc9253#section-7)
+--
+-- @
+-- This specification defines the following new value types to be used
+-- with the VALUE property parameter:
+--
+-- UID:  VALUE=UID indicates that the associated value is the UID for a
+--    component.
+--
+-- XML-REFERENCE:  VALUE=XML-REFERENCE indicates that the associated
+--    value references an associated XML artifact and is a URI with an
+--    XPointer anchor value.  The XPointer is defined in
+--    [W3C.WD-xptr-xpointer-20021219], and its use as an anchor is
+--    defined in [W3C.REC-xptr-framework-20030325].
+-- @
+--
 -- [check:tag KnownValueDataTypes] A new value type needs a case in
 -- 'valueDataTypeFromParamValue', an entry in 'knownValueDataTypes' and a
 -- case in the generator of 'ValueDataType'.
@@ -80,6 +96,25 @@ data ValueDataType
   | ValueDataTypeTime
   | ValueDataTypeURI
   | ValueDataTypeUTCOffset
+  | -- | From RFC 9253
+    --
+    -- [RFC 9253 section 7](https://datatracker.ietf.org/doc/html/rfc9253#section-7)
+    --
+    -- @
+    -- UID:  VALUE=UID indicates that the associated value is the UID for a
+    --    component.
+    -- @
+    ValueDataTypeUID
+  | -- | From RFC 9253
+    --
+    -- [RFC 9253 section 7](https://datatracker.ietf.org/doc/html/rfc9253#section-7)
+    --
+    -- @
+    -- XML-REFERENCE:  VALUE=XML-REFERENCE indicates that the associated
+    --    value references an associated XML artifact and is a URI with an
+    --    XPointer anchor value.
+    -- @
+    ValueDataTypeXMLReference
   | -- | Other value type
     --
     -- [section 3.2.20](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.20)
@@ -117,6 +152,8 @@ validateValueDataType vdt =
         ValueDataTypeTime -> valid
         ValueDataTypeURI -> valid
         ValueDataTypeUTCOffset -> valid
+        ValueDataTypeUID -> valid
+        ValueDataTypeXMLReference -> valid
     ]
 
 instance NFData ValueDataType
@@ -145,6 +182,8 @@ instance IsParameter ValueDataType where
     ValueDataTypeTime -> "TIME"
     ValueDataTypeURI -> "URI"
     ValueDataTypeUTCOffset -> "UTC-OFFSET"
+    ValueDataTypeUID -> "UID"
+    ValueDataTypeXMLReference -> "XML-REFERENCE"
     ValueDataTypeOther pv -> pv
 
 -- [check:ref KnownValueDataTypes]
@@ -164,9 +203,11 @@ valueDataTypeFromParamValue pv = case paramValueCI pv of
   "TIME" -> ValueDataTypeTime
   "URI" -> ValueDataTypeURI
   "UTC-OFFSET" -> ValueDataTypeUTCOffset
+  "UID" -> ValueDataTypeUID
+  "XML-REFERENCE" -> ValueDataTypeXMLReference
   _ -> ValueDataTypeOther pv
 
--- | The value types that RFC 5545 defines.
+-- | The value types that RFC 5545 and RFC 9253 define.
 --
 -- [RFC 5545 section 3.2.20](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.20)
 --
@@ -193,6 +234,22 @@ valueDataTypeFromParamValue pv = case paramValueCI pv of
 --            ; Some other IANA-registered iCalendar value type.
 -- @
 --
+-- [section 7 of RFC 9253](https://datatracker.ietf.org/doc/html/rfc9253#section-7)
+--
+-- @
+-- This specification defines the following new value types to be used
+-- with the VALUE property parameter:
+--
+-- UID:  VALUE=UID indicates that the associated value is the UID for a
+--    component.
+--
+-- XML-REFERENCE:  VALUE=XML-REFERENCE indicates that the associated
+--    value references an associated XML artifact and is a URI with an
+--    XPointer anchor value.  The XPointer is defined in
+--    [W3C.WD-xptr-xpointer-20021219], and its use as an anchor is
+--    defined in [W3C.REC-xptr-framework-20030325].
+-- @
+--
 -- [check:ref KnownValueDataTypes]
 knownValueDataTypes :: [ValueDataType]
 knownValueDataTypes =
@@ -209,7 +266,9 @@ knownValueDataTypes =
     ValueDataTypeText,
     ValueDataTypeTime,
     ValueDataTypeURI,
-    ValueDataTypeUTCOffset
+    ValueDataTypeUTCOffset,
+    ValueDataTypeUID,
+    ValueDataTypeXMLReference
   ]
 
 isValueDataTypeOther :: ValueDataType -> Bool
@@ -229,3 +288,5 @@ isValueDataTypeOther = \case
   ValueDataTypeTime -> False
   ValueDataTypeURI -> False
   ValueDataTypeUTCOffset -> False
+  ValueDataTypeUID -> False
+  ValueDataTypeXMLReference -> False

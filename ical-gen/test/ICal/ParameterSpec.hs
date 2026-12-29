@@ -12,6 +12,7 @@ import Data.Proxy (Proxy (..))
 import ICal.ContentLine
 import ICal.Parameter
 import ICal.Parameter.Gen
+import ICal.PropertyType.Duration
 import Test.Syd
 import Test.Syd.Validity
 
@@ -572,6 +573,15 @@ spec = do
               RelationshipTypeParent -> False
               RelationshipTypeChild -> False
               RelationshipTypeSibling -> False
+              RelationshipTypeFinishToStart -> False
+              RelationshipTypeFinishToFinish -> False
+              RelationshipTypeStartToFinish -> False
+              RelationshipTypeStartToStart -> False
+              RelationshipTypeFirst -> False
+              RelationshipTypeNext -> False
+              RelationshipTypeDependsOn -> False
+              RelationshipTypeReferenceIdentifier -> False
+              RelationshipTypeConcept -> False
               RelationshipTypeOther _ -> True
         unless isOther $ shouldBeInvalid (RelationshipTypeOther (parameterB value))
     genValidSpec @RelationshipType
@@ -611,6 +621,115 @@ spec = do
     parameterExampleSpec "PARENT" RelationshipTypeParent
     parameterExampleSpec "CHILD" RelationshipTypeChild
     parameterExampleSpec "SIBLING" RelationshipTypeSibling
+
+    -- [section 4 of RFC 9253](https://datatracker.ietf.org/doc/html/rfc9253#section-4)
+    --
+    -- @
+    -- This section defines the usual temporal relationships for use with
+    -- the RELTYPE parameter defined in Section 3.2.15 of [RFC5545]:
+    -- FINISHTOSTART, FINISHTOFINISH, STARTTOFINISH, or STARTTOSTART.
+    -- @
+    parameterExampleSpec "FINISHTOSTART" RelationshipTypeFinishToStart
+    parameterExampleSpec "FINISHTOFINISH" RelationshipTypeFinishToFinish
+    parameterExampleSpec "STARTTOFINISH" RelationshipTypeStartToFinish
+    parameterExampleSpec "STARTTOSTART" RelationshipTypeStartToStart
+    parameterExampleSpec "FIRST" RelationshipTypeFirst
+    parameterExampleSpec "NEXT" RelationshipTypeNext
+    parameterExampleSpec "DEPENDS-ON" RelationshipTypeDependsOn
+    parameterExampleSpec "REFID" RelationshipTypeReferenceIdentifier
+    parameterExampleSpec "CONCEPT" RelationshipTypeConcept
+
+  describe "knownRelationshipTypes" $
+    it "lists every relationship type that ical knows" $
+      map parameterB knownRelationshipTypes
+        `shouldBe` [ "PARENT",
+                     "CHILD",
+                     "SIBLING",
+                     "FINISHTOSTART",
+                     "FINISHTOFINISH",
+                     "STARTTOFINISH",
+                     "STARTTOSTART",
+                     "FIRST",
+                     "NEXT",
+                     "DEPENDS-ON",
+                     "REFID",
+                     "CONCEPT"
+                   ]
+
+  describe "isHierarchicalRelationshipType" $ do
+    it "is true for exactly the relationship types of RFC 5545" $
+      filter isHierarchicalRelationshipType knownRelationshipTypes
+        `shouldBe` [RelationshipTypeParent, RelationshipTypeChild, RelationshipTypeSibling]
+    it "is false for a relationship type that ical does not know" $
+      isHierarchicalRelationshipType (RelationshipTypeOther "X-FOO") `shouldBe` False
+
+  describe "LinkRelation" $ do
+    genValidSpec @LinkRelation
+    parameterSpec @LinkRelation
+
+    -- [section 6.1 of RFC 9253](https://datatracker.ietf.org/doc/html/rfc9253#section-6.1)
+    --
+    -- @
+    -- LINKREL=latest-version:  This identifies the latest version of the
+    --    event information.
+    -- @
+    parameterExampleSpec "latest-version" (LinkRelationToken "latest-version")
+
+    -- [section 8.2 of RFC 9253](https://datatracker.ietf.org/doc/html/rfc9253#section-8.2)
+    --
+    -- @
+    -- LINK;LINKREL="https://example.com/linkrel/derivedFrom";
+    --  VALUE=URI:
+    --  https://example.com/tasks/01234567-abcd1234.ics
+    -- @
+    parameterExampleSpec
+      (ParamValueQuoted "https://example.com/linkrel/derivedFrom")
+      (LinkRelationURI "https://example.com/linkrel/derivedFrom")
+    it "unquotes a quoted token, when parsing leniently" $
+      runConformLenient (parameterP (ParamValueQuoted "about"))
+        `shouldBe` Right
+          ( LinkRelationToken "about",
+            Notes
+              { notesFixableErrors = [ParameterParseFixableErrorQuotedValue "LINKREL" "about"],
+                notesWarnings = []
+              }
+          )
+    it "refuses a value that is neither a URI nor a token" $
+      fmap fst (runConformLenient (parameterP @LinkRelation "a b"))
+        `shouldBe` Left (ParameterParseErrorInvalidValue "a b")
+    it "is not valid with an empty token" $
+      shouldBeInvalid (LinkRelationToken "")
+
+  describe "Gap" $ do
+    genValidSpec @Gap
+    parameterSpec @Gap
+    let dayGap :: Sign -> Gap
+        dayGap sign =
+          Gap $
+            DurationDate
+              DurDate
+                { durDateSign = sign,
+                  durDateDay = 1,
+                  durDateHour = 0,
+                  durDateMinute = 0,
+                  durDateSecond = 0
+                }
+    parameterExampleSpec "P1D" (dayGap SignPositive)
+    parameterExampleSpec "-P1D" (dayGap SignNegative)
+    parameterParseExampleSpec "+P1D" (dayGap SignPositive)
+    parameterParseExampleSpec "p1d" (dayGap SignPositive)
+    it "refuses a value that is not a duration" $
+      fmap fst (runConformLenient (parameterP @Gap "tomorrow"))
+        `shouldBe` Left (ParameterParseErrorInvalidValue "tomorrow")
+    it "unquotes a quoted value, when parsing leniently" $
+      runConformLenient (parameterP (ParamValueQuoted "P1D"))
+        `shouldBe` Right
+          ( dayGap SignPositive,
+            Notes
+              { notesFixableErrors = [ParameterParseFixableErrorQuotedValue "GAP" "P1D"],
+                notesWarnings = []
+              }
+          )
 
   describe "ParticipationRole" $ do
     it "is not valid with an other value that a constructor of its own represents" $
@@ -728,7 +847,9 @@ spec = do
                      "TEXT",
                      "TIME",
                      "URI",
-                     "UTC-OFFSET"
+                     "UTC-OFFSET",
+                     "UID",
+                     "XML-REFERENCE"
                    ]
     it "does not consider a value type that ical knows another one" $
       filter isValueDataTypeOther knownValueDataTypes `shouldBe` []
@@ -749,6 +870,8 @@ spec = do
     parameterExampleSpec "TIME" ValueDataTypeTime
     parameterExampleSpec "URI" ValueDataTypeURI
     parameterExampleSpec "UTC-OFFSET" ValueDataTypeUTCOffset
+    parameterExampleSpec "UID" ValueDataTypeUID
+    parameterExampleSpec "XML-REFERENCE" ValueDataTypeXMLReference
     parameterExampleSpec "X-OTHER" (ValueDataTypeOther "X-OTHER")
 
     parameterExampleSpec "DATE" ValueDataTypeDate

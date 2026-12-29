@@ -381,6 +381,27 @@ data Event = Event
     --                  "END" ":" "VEVENT" CRLF
     -- @
     eventAlarms :: ![Alarm],
+    -- | [RFC 9253 section 8.1](https://datatracker.ietf.org/doc/html/rfc9253#section-8.1)
+    --
+    -- @
+    -- Purpose:  This property defines the formal categories for a calendar
+    --    component.
+    -- @
+    eventConcepts :: !(Set Concept),
+    -- | [RFC 9253 section 8.2](https://datatracker.ietf.org/doc/html/rfc9253#section-8.2)
+    --
+    -- @
+    -- Purpose:  This property provides a reference to external information
+    --    related to a component.
+    -- @
+    eventLinks :: !(Set Link),
+    -- | [RFC 9253 section 8.3](https://datatracker.ietf.org/doc/html/rfc9253#section-8.3)
+    --
+    -- @
+    -- Purpose:  This property value acts as a key for associated iCalendar
+    --    entities.
+    -- @
+    eventReferenceIdentifiers :: !(Set ReferenceIdentifier),
     -- | The properties that the event has no field for.
     eventOtherProperties :: !(Map ContentLineName (NonEmpty OtherProperty))
   }
@@ -446,7 +467,10 @@ eventPropertyNames =
       propertyName (Proxy @RecurrenceDateTimes),
       propertyName (Proxy @Color),
       propertyName (Proxy @Conference),
-      propertyName (Proxy @Image)
+      propertyName (Proxy @Image),
+      propertyName (Proxy @Concept),
+      propertyName (Proxy @Link),
+      propertyName (Proxy @ReferenceIdentifier)
     ]
 
 -- [check:ref EventPropertyNames]
@@ -498,6 +522,9 @@ vEventP Component {..} = do
   eventConferences <- listOfPropertiesP componentProperties
   eventImages <- listOfPropertiesP componentProperties
   eventAlarms <- subComponentsP componentSubcomponents
+  eventConcepts <- setOfPropertiesP componentProperties
+  eventLinks <- setOfPropertiesP componentProperties
+  eventReferenceIdentifiers <- setOfPropertiesP componentProperties
   eventOtherProperties <- otherPropertiesP eventPropertyNames componentProperties
   omitEventEndNotLater emitFixableError Event {..}
 
@@ -552,6 +579,9 @@ vEventB Event {..} =
             optionalPropertyB eventColor,
             listOfPropertiesB eventConferences,
             listOfPropertiesB eventImages,
+            setOfPropertiesB eventConcepts,
+            setOfPropertiesB eventLinks,
+            setOfPropertiesB eventReferenceIdentifiers,
             otherPropertiesB eventOtherProperties
           ],
       componentSubcomponents =
@@ -595,6 +625,9 @@ makeEvent uid dateTimeStamp =
       eventConferences = [],
       eventImages = [],
       eventAlarms = [],
+      eventConcepts = S.empty,
+      eventLinks = S.empty,
+      eventReferenceIdentifiers = S.empty,
       eventOtherProperties = M.empty
     }
 
@@ -608,7 +641,7 @@ traverseEventTimeZones ::
 traverseEventTimeZones visit event =
   -- The undefined trick makes a new field a compile error here, so that
   -- a new date-time field gets visited too.
-  let Event _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ = undefined
+  let Event _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ = undefined
    in ( \start rid endDuration exdates rdates others alarms ->
           event
             { eventDateTimeStart = start,

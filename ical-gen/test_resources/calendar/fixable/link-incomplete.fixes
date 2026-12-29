@@ -1,0 +1,6 @@
+Property omitted because it did not parse: ContentLine {contentLineName = ContentLineName {unContentLineName = "LINK"}, contentLineValue = ContentLineValue {contentLineValueParams = fromList [(ParamName {unParamName = "VALUE"},ParamValueUnquoted "URI" :| [])], contentLineValueRaw = "https://example.com/without-linkrel"}} The property ContentLineName {unContentLineName = "LINK"} must have a parameter ParamName {unParamName = "LINKREL"} but does not.
+Property omitted because it did not parse: ContentLine {contentLineName = ContentLineName {unContentLineName = "LINK"}, contentLineValue = ContentLineValue {contentLineValueParams = fromList [(ParamName {unParamName = "LINKREL"},ParamValueUnquoted "about" :| [])], contentLineValueRaw = "https://example.com/without-value"}} Mismatched value type for: ContentLineName {unContentLineName = "LINK"}
+Actual: Nothing
+Default: none
+Other options: [ValueDataTypeURI,ValueDataTypeUID,ValueDataTypeXMLReference]
+

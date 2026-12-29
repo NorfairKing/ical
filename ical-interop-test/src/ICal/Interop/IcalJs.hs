@@ -1,3 +1,4 @@
+{-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE QuasiQuotes #-}
 
@@ -9,6 +10,7 @@ where
 
 import qualified Data.ByteString as SB
 import Data.List.NonEmpty (NonEmpty (..))
+import ICal
 import ICal.Interop (Implementation (..))
 import ICal.Interop.Avoid
 import ICal.Interop.Everywhere
@@ -25,7 +27,29 @@ icalJsImplementation =
 
 icalJsExclusions :: [Exclusion]
 icalJsExclusions =
-  [ -- ical.js takes the values of a parameter that it does not know as one
+  [ -- ical.js keeps only the last LINKREL of a property, but the grammar allows more
+    -- than one.
+    --
+    -- [RFC 9253 section 8.2](https://datatracker.ietf.org/doc/html/rfc9253#section-8.2)
+    --
+    -- @
+    -- 1*(";" linkrelparam)
+    -- @
+    exclusion
+      "more than one LINKREL"
+      (changes (inEvent ["LINK;LINKREL=\"https://example.com/a\";LINKREL=\"https://example.com/b\";VALUE=URI:https://example.com/c"]) :| [])
+      withOneLinkRelation,
+    -- ical.js drops the VALUE parameter of a RELATED-TO with a TEXT, which
+    -- makes its value a UID.
+    exclusion
+      "RELATED-TO with a TEXT"
+      (changes (inEvent ["RELATED-TO;RELTYPE=REFID;VALUE=TEXT:a"]) :| [])
+      ( withoutRelatives $ \case
+          RelativeUID _ -> False
+          RelativeURI _ -> False
+          RelativeText _ -> True
+      ),
+    -- ical.js takes the values of a parameter that it does not know as one
     -- value if one of them is empty, and keeps only the first of them if they
     -- are quoted.
     exclusion

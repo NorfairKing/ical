@@ -296,6 +296,43 @@ data Alarm = Alarm
     alarmRepeatDuration :: !(Maybe (Repeat, Duration)),
     alarmAttendees :: !(Set Attendee),
     alarmAttachments :: !(Set Attachment),
+    -- | RFC 5545 does not allow RELATED-TO in this component, but RFC 9253 does.
+    --
+    -- [RFC 5545 section 3.8.4.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4.5)
+    --
+    -- @
+    -- Conformance:  This property can be specified in the "VEVENT",
+    --    "VTODO", and "VJOURNAL" calendar components.
+    -- @
+    --
+    -- [RFC 9253 section 9.1](https://datatracker.ietf.org/doc/html/rfc9253#section-9.1)
+    --
+    -- @
+    -- Conformance:  This property MAY be specified in any iCalendar
+    --    component.
+    -- @
+    alarmRelatedTos :: !(Set RelatedTo),
+    -- | [RFC 9253 section 8.1](https://datatracker.ietf.org/doc/html/rfc9253#section-8.1)
+    --
+    -- @
+    -- Purpose:  This property defines the formal categories for a calendar
+    --    component.
+    -- @
+    alarmConcepts :: !(Set Concept),
+    -- | [RFC 9253 section 8.2](https://datatracker.ietf.org/doc/html/rfc9253#section-8.2)
+    --
+    -- @
+    -- Purpose:  This property provides a reference to external information
+    --    related to a component.
+    -- @
+    alarmLinks :: !(Set Link),
+    -- | [RFC 9253 section 8.3](https://datatracker.ietf.org/doc/html/rfc9253#section-8.3)
+    --
+    -- @
+    -- Purpose:  This property value acts as a key for associated iCalendar
+    --    entities.
+    -- @
+    alarmReferenceIdentifiers :: !(Set ReferenceIdentifier),
     -- | The properties that the alarm has no field for.
     alarmOtherProperties :: !(Map ContentLineName (NonEmpty OtherProperty))
   }
@@ -425,7 +462,11 @@ alarmPropertyNames =
       propertyName (Proxy @Repeat),
       propertyName (Proxy @Duration),
       propertyName (Proxy @Attendee),
-      propertyName (Proxy @Attachment)
+      propertyName (Proxy @Attachment),
+      propertyName (Proxy @RelatedTo),
+      propertyName (Proxy @Concept),
+      propertyName (Proxy @Link),
+      propertyName (Proxy @ReferenceIdentifier)
     ]
 
 -- [check:ref AlarmPropertyNames]
@@ -467,6 +508,10 @@ vAlarmP Component {..} = do
   -- ATTACH
   alarmAttachments <- setOfPropertiesP componentProperties
 
+  alarmRelatedTos <- setOfPropertiesP componentProperties
+  alarmConcepts <- setOfPropertiesP componentProperties
+  alarmLinks <- setOfPropertiesP componentProperties
+  alarmReferenceIdentifiers <- setOfPropertiesP componentProperties
   alarmOtherProperties <- otherPropertiesP alarmPropertyNames componentProperties
   pure Alarm {..}
 
@@ -490,6 +535,10 @@ vAlarmB Alarm {..} =
                   ],
             setOfPropertiesB alarmAttendees,
             setOfPropertiesB alarmAttachments,
+            setOfPropertiesB alarmRelatedTos,
+            setOfPropertiesB alarmConcepts,
+            setOfPropertiesB alarmLinks,
+            setOfPropertiesB alarmReferenceIdentifiers,
             otherPropertiesB alarmOtherProperties
           ],
       componentSubcomponents = M.empty
@@ -533,6 +582,10 @@ makeAudioAlarm alarmTrigger =
       alarmRepeatDuration = Nothing,
       alarmAttendees = S.empty,
       alarmAttachments = S.empty,
+      alarmRelatedTos = S.empty,
+      alarmConcepts = S.empty,
+      alarmLinks = S.empty,
+      alarmReferenceIdentifiers = S.empty,
       alarmOtherProperties = M.empty
     }
 
@@ -569,6 +622,10 @@ makeDisplayAlarm description alarmTrigger =
       alarmRepeatDuration = Nothing,
       alarmAttendees = S.empty,
       alarmAttachments = S.empty,
+      alarmRelatedTos = S.empty,
+      alarmConcepts = S.empty,
+      alarmLinks = S.empty,
+      alarmReferenceIdentifiers = S.empty,
       alarmOtherProperties = M.empty
     }
 
@@ -611,6 +668,10 @@ makeEmailAlarm description alarmTrigger summary attendee =
       alarmRepeatDuration = Nothing,
       alarmAttendees = S.singleton attendee,
       alarmAttachments = S.empty,
+      alarmRelatedTos = S.empty,
+      alarmConcepts = S.empty,
+      alarmLinks = S.empty,
+      alarmReferenceIdentifiers = S.empty,
       alarmOtherProperties = M.empty
     }
 
@@ -622,6 +683,6 @@ traverseAlarmTimeZones ::
 traverseAlarmTimeZones visit alarm =
   -- The undefined trick makes a new field a compile error here, so that
   -- a new date-time field gets visited too.
-  let Alarm _ _ _ _ _ _ _ _ = undefined
+  let Alarm _ _ _ _ _ _ _ _ _ _ _ _ = undefined
    in (\others -> alarm {alarmOtherProperties = others})
         <$> traverseOtherPropertiesTimeZones visit (alarmOtherProperties alarm)

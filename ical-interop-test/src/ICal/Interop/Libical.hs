@@ -40,7 +40,47 @@ libicalImplementation =
 
 libicalExclusions :: [Exclusion]
 libicalExclusions =
-  [ -- libical only accepts the status codes it knows, drops the third level of
+  [ -- libical rejects a CONCEPT, LINK or REFID, as it does every property that
+    -- it does not know, but RFC 5545 expects an application to parse them.
+    --
+    -- [RFC 5545 section 3.8.8.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.8.1)
+    --
+    -- @
+    -- Description:  This specification allows other properties registered
+    --    with IANA to be specified in any calendar components.  Compliant
+    --    applications are expected to be able to parse these other IANA-
+    --    registered properties but can ignore them.
+    -- @
+    exclusion
+      "CONCEPT, LINK and REFID"
+      ( rejects (inEvent ["CONCEPT;VALUE=URI:https://example.com/a"])
+          :| [ rejects (inEvent ["LINK;LINKREL=about;VALUE=URI:https://example.com/a"]),
+               rejects (inEvent ["REFID:a"])
+             ]
+      )
+      ( everywhere (const S.empty :: Set Concept -> Set Concept)
+          . everywhere (const S.empty :: Set Link -> Set Link)
+          . everywhere (const S.empty :: Set ReferenceIdentifier -> Set ReferenceIdentifier)
+      ),
+    -- libical rejects a RELATED-TO with a URI, and drops the VALUE parameter of
+    -- one with a TEXT, which makes its value a UID.
+    exclusion
+      "RELATED-TO with a URI or a TEXT"
+      ( rejects (inEvent ["RELATED-TO;RELTYPE=CONCEPT;VALUE=URI:https://example.com/a"])
+          :| [ changes (inEvent ["RELATED-TO;RELTYPE=REFID;VALUE=TEXT:a"])
+             ]
+      )
+      ( withoutRelatives $ \case
+          RelativeUID _ -> False
+          RelativeURI _ -> True
+          RelativeText _ -> True
+      ),
+    -- libical drops the GAP parameter, which it does not know.
+    exclusion
+      "GAP"
+      (changes (inEvent ["RELATED-TO;RELTYPE=FINISHTOSTART;GAP=P1D:a"]) :| [])
+      (everywhere (\relatedTo -> relatedTo {relatedToGap = Nothing})),
+    -- libical only accepts the status codes it knows, drops the third level of
     -- a status code, and replaces the description with its own.
     exclusion
       "REQUEST-STATUS"
@@ -203,10 +243,12 @@ libicalExclusions =
     exclusion
       "unknown properties of type TIME and unknown types"
       ( changes (inEvent ["X-A;VALUE=TIME:010203"])
-          :| [ changes (inEvent ["X-A;VALUE=X-FOO:a;b"])
+          :| [ changes (inEvent ["X-A;VALUE=X-FOO:a;b"]),
+               changes (inEvent ["X-A;VALUE=UID:a"]),
+               changes (inEvent ["X-A;VALUE=XML-REFERENCE:https://example.com/a#b"])
              ]
       )
-      (everywhere (withoutOtherPropertiesOfType (\t -> t == ValueDataTypeTime || isValueDataTypeOther t))),
+      (everywhere (withoutOtherPropertiesOfType (\t -> t `elem` [ValueDataTypeTime, ValueDataTypeUID, ValueDataTypeXMLReference] || isValueDataTypeOther t))),
     -- libical holds a FLOAT as a single-precision float, and renders it with
     -- six decimals, but the grammar bounds neither its precision nor its
     -- magnitude.

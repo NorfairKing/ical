@@ -66,6 +66,10 @@ data PropertyParseError
   | PropertyParseErrorUnReadableStatusCode !Text
   | PropertyParseErrorUnReadableVersion !Text
   | PropertyParseErrorIntegerOutOfRange !ContentLineName !Int32
+  | -- | A property without a parameter that it requires, and that has no default
+    PropertyParseErrorMissingParameter !ContentLineName !ParamName
+  | -- | A hierarchical relationship with a URI, where only a UID is allowed
+    PropertyParseErrorHierarchicalRelationshipWithURI !RelationshipType !URI
   deriving (Show, Eq, Ord)
 
 instance Exception PropertyParseError where
@@ -87,6 +91,8 @@ instance Exception PropertyParseError where
     PropertyParseErrorUnReadableStatusCode t -> unwords ["Unreadable status code:", show @Text t]
     PropertyParseErrorUnReadableVersion t -> unwords ["Unreadable version:", show @Text t]
     PropertyParseErrorIntegerOutOfRange name i -> unwords ["Integer out of range for", show @ContentLineName name, "property:", show @Int32 i]
+    PropertyParseErrorMissingParameter name param -> unwords ["The property", show @ContentLineName name, "must have a parameter", show @ParamName param, "but does not."]
+    PropertyParseErrorHierarchicalRelationshipWithURI relationshipType uri -> unwords ["A relationship of type", show @RelationshipType relationshipType, "must have a UID as its value, but has a URI:", show @URI uri]
     PropertyParseErrorValueMismatch name actualType mDefaultType otherTypes ->
       unlines
         [ unwords ["Mismatched value type for:", show @ContentLineName name],
@@ -108,6 +114,9 @@ data PropertyFixableError
   | -- | A property without the VALUE parameter that it requires, which is read
     -- as the only value type that it can have
     PropertyFixableErrorMissingValueDataType !ContentLineName !ValueDataType
+  | -- | A hierarchical relationship with a TEXT, where only a UID is allowed,
+    -- which is read as a UID
+    PropertyFixableErrorHierarchicalRelationshipWithText !RelationshipType !Text
   deriving (Show, Eq, Ord)
 
 instance Exception PropertyFixableError where
@@ -121,6 +130,8 @@ instance Exception PropertyFixableError where
       unwords ["The date-time must be in UTC, but is not, so it was read as if it were in UTC:", show @DateTime dt]
     PropertyFixableErrorMissingValueDataType name valueDataType ->
       unwords ["The property", show @ContentLineName name, "must have a VALUE parameter, but does not, so its value type was assumed to be", show @ValueDataType valueDataType]
+    PropertyFixableErrorHierarchicalRelationshipWithText relationshipType t ->
+      unwords ["A relationship of type", show @RelationshipType relationshipType, "must have a UID as its value, but has a TEXT, so it was read as a UID:", show @Text t]
 
 -- | Calendar Properties
 --
@@ -270,6 +281,23 @@ propertyParamWithDefaultP ::
     Void
     param
 propertyParamWithDefaultP defaultValue clv = fromMaybe defaultValue <$> propertyParamP clv
+
+-- | The values of a parameter that the property requires, and that has no
+-- default.
+requiredPropertyParamsP ::
+  forall param.
+  (IsParameter param) =>
+  ContentLineName ->
+  ContentLineValue ->
+  Conform
+    PropertyParseError
+    PropertyFixableError
+    Void
+    (NonEmpty param)
+requiredPropertyParamsP name clv =
+  propertyParamListP clv >>= \case
+    param : params -> pure (param :| params)
+    [] -> unfixableError $ PropertyParseErrorMissingParameter name (parameterName (Proxy :: Proxy param))
 
 propertyParamListP ::
   (IsParameter param) =>
@@ -3059,6 +3087,12 @@ data Attendee = Attendee
     attendeeParticipationRole :: !ParticipationRole,
     attendeeRSVPExpectation :: !RSVPExpectation,
     attendeeSentBy :: !(Maybe SentBy),
+    -- | [RFC 7986 section 6.2](https://datatracker.ietf.org/doc/html/rfc7986#section-6.2)
+    --
+    -- @
+    -- Purpose:  To specify an email address that is used to identify or
+    --    contact an organizer or attendee.
+    -- @
     attendeeEmail :: !(Maybe Email)
   }
   deriving (Show, Eq, Ord, Generic)
@@ -3329,6 +3363,12 @@ data Organizer = Organizer
     organizerDirectoryEntryReference :: !(Maybe DirectoryEntryReference),
     organizerLanguage :: !(Maybe Language),
     organizerSentBy :: !(Maybe SentBy),
+    -- | [RFC 7986 section 6.2](https://datatracker.ietf.org/doc/html/rfc7986#section-6.2)
+    --
+    -- @
+    -- Purpose:  To specify an email address that is used to identify or
+    --    contact an organizer or attendee.
+    -- @
     organizerEmail :: !(Maybe Email)
   }
   deriving (Show, Eq, Ord, Generic)
@@ -3612,9 +3652,131 @@ validateRecurrenceIdentifierDateTimeStart dts rid = case (dts, rid) of
 --
 --     RELATED-TO:19960401-080045-4000F192713-0052@example.com
 -- @
+--
+-- [section 9 of RFC 9253](https://datatracker.ietf.org/doc/html/rfc9253#section-9)
+--
+-- @
+-- This specification updates the RELATED-TO property defined in
+-- Section 3.8.4.5 of [RFC5545].  The contents of Section 9.1 replace
+-- that section.
+--
+-- The RELTYPE parameter is extended to take new values defining
+-- temporal relationships, a GAP parameter is defined to provide lead
+-- and lag values, and RELATED-TO is extended to allow URI values.
+-- These changes allow the RELATED-TO property to define a richer set of
+-- relationships useful for project management.
+-- @
+--
+-- [section 9.1 of RFC 9253](https://datatracker.ietf.org/doc/html/rfc9253#section-9.1)
+--
+-- @
+-- Property name:  RELATED-TO
+--
+-- Purpose:  This property is used to represent a relationship or
+--    reference between one calendar component and another.  The
+--    definition here extends the definition in Section 3.8.4.5 of
+--    [RFC5545] by allowing URI or UID values and a GAP parameter.
+--
+-- Value Type:  URI, UID, or TEXT
+--
+-- Property Parameters:  Relationship type, IANA, and non-standard
+--    property parameters can be specified on this property.
+--
+-- Conformance:  This property MAY be specified in any iCalendar
+--    component.
+--
+-- Description:  By default or when VALUE=UID is specified, the property
+--    value consists of the persistent, globally unique identifier of
+--    another calendar component.  This value would be represented in a
+--    calendar component by the UID property.
+--
+--    By default, the property value points to another calendar
+--    component that has a PARENT relationship to the referencing
+--    object.  The RELTYPE property parameter is used to either
+--    explicitly state the default PARENT relationship type to the
+--    referenced calendar component or to override the default PARENT
+--    relationship type and specify either a CHILD or SIBLING
+--    relationship or a temporal relationship.
+--
+--    The PARENT relationship indicates that the calendar component is a
+--    subordinate of the referenced calendar component.  The CHILD
+--    relationship indicates that the calendar component is a superior
+--    of the referenced calendar component.  The SIBLING relationship
+--    indicates that the calendar component is a peer of the referenced
+--    calendar component.
+--
+--    To preserve backwards compatibility, the value type MUST be UID
+--    when the PARENT, SIBLING, or CHILD relationships are specified.
+--
+--    The FINISHTOSTART, FINISHTOFINISH, STARTTOFINISH, or STARTTOSTART
+--    relationships define temporal relationships, as specified in the
+--    RELTYPE parameter definition.
+--
+--    The FIRST and NEXT define ordering relationships between calendar
+--    components.
+--
+--    The DEPENDS-ON relationship indicates that the current calendar
+--    component depends on the referenced calendar component in some
+--    manner.  For example, a task may be blocked waiting on the other,
+--    referenced, task.
+--
+--    The REFID and CONCEPT relationships establish a reference from the
+--    current component to the referenced component.
+--
+--    Changes to a calendar component referenced by this property can
+--    have an implicit impact on the related calendar component.  For
+--    example, if a group event changes its start or end date or time,
+--    then the related, dependent events will need to have their start
+--    and end dates and times changed in a corresponding way.
+--    Similarly, if a PARENT calendar component is canceled or deleted,
+--    then there is an implied impact to the related CHILD calendar
+--    components.  This property is intended only to provide information
+--    on the relationship of calendar components.
+--
+--    Deletion of the target component, for example, the target of a
+--    FIRST, NEXT, or temporal relationship, can result in broken links.
+--
+--    It is up to the target calendar system to maintain any property
+--    implications of these relationships.
+--
+-- Format Definition:  This property is defined by the following
+--    notation:
+--
+--       related    = "RELATED-TO" relparam ":"
+--                                ( text / ; for VALUE=UID
+--                                  uri /  ; for VALUE=URI
+--                                  text ) ; for VALUE=TEXT or default
+--                    CRLF
+--
+--       relparam   = ; the elements herein may appear in any order,
+--                    ; and the order is not significant.
+--                    [";" "VALUE" "=" ("UID" /
+--                                      "URI" /
+--                                      "TEXT")]
+--                    [";" reltypeparam]
+--                    [";" gapparam]
+--                    *(";" other-param)
+--
+-- Example:  The following are examples of this property.
+--
+--      RELATED-TO:jsmith.part7.19960817T083000.xyzMail@example.com
+--
+--      RELATED-TO:19960401-080045-4000F192713-0052@example.com
+--
+--      RELATED-TO;VALUE=URI;RELTYPE=STARTTOFINISH:
+--       https://example.com/caldav/user/jb/cal/
+--       19960401-080045-4000F192713.ics
+-- @
 data RelatedTo = RelatedTo
-  { relatedToRelative :: !Text,
-    relatedToRelationshipType :: !RelationshipType
+  { relatedToRelative :: !Relative,
+    relatedToRelationshipType :: !RelationshipType,
+    -- | [RFC 9253 section 6.2](https://datatracker.ietf.org/doc/html/rfc9253#section-6.2)
+    --
+    -- @
+    -- Purpose:  This property specifies the length of the gap, positive or
+    --    negative, between two components with a temporal relationship.
+    -- @
+    relatedToGap :: !(Maybe Gap)
   }
   deriving (Show, Eq, Ord, Generic)
 
@@ -3626,26 +3788,141 @@ validateRelatedTo :: RelatedTo -> Validation
 validateRelatedTo x =
   mconcat
     [ genericValidate x,
-      validateTextValue (relatedToRelative x)
+      -- [section 9.1 of RFC 9253](https://datatracker.ietf.org/doc/html/rfc9253#section-9.1)
+      --
+      -- @
+      -- To preserve backwards compatibility, the value type MUST be UID
+      -- when the PARENT, SIBLING, or CHILD relationships are specified.
+      -- @
+      declare "A hierarchical relationship has a UID as its value" $
+        case relatedToRelative x of
+          RelativeUID _ -> True
+          RelativeURI _ -> not $ isHierarchicalRelationshipType $ relatedToRelationshipType x
+          RelativeText _ -> not $ isHierarchicalRelationshipType $ relatedToRelationshipType x
     ]
 
 instance NFData RelatedTo
 
 instance IsProperty RelatedTo where
   propertyName Proxy = "RELATED-TO"
-  propertyP clv = flip viaPropertyTypeP clv $ \relatedToRelative -> do
+  propertyP clv = do
+    mValue <- propertyParamP clv
     relatedToRelationshipType <- propertyParamWithDefaultP defaultRelationshipType clv
+    relatedToGap <- propertyParamP clv
+    relative <- case mValue of
+      -- [section 9.1 of RFC 9253](https://datatracker.ietf.org/doc/html/rfc9253#section-9.1)
+      --
+      -- @
+      -- By default or when VALUE=UID is specified, the property
+      -- value consists of the persistent, globally unique identifier of
+      -- another calendar component.
+      -- @
+      --
+      -- A comment in the grammar contradicts this:
+      --
+      -- @
+      -- text ) ; for VALUE=TEXT or default
+      -- @
+      --
+      -- The grammar is what settles an ambiguous text, but this text is not
+      -- ambiguous.
+      --
+      -- [RFC 5545 section 1](https://datatracker.ietf.org/doc/html/rfc5545#section-1)
+      --
+      -- @
+      -- This ABNF is required for
+      -- the implementation of parsers and to serve as the definitive
+      -- reference when ambiguities or questions arise in interpreting the
+      -- descriptive prose definition of the memo.
+      -- @
+      --
+      -- With TEXT as the default, a property with neither VALUE nor RELTYPE
+      -- would be invalid, because it is a PARENT relationship and those must
+      -- have a UID, yet the examples of the RFC are written that way.
+      Nothing -> wrapPropertyTypeP RelativeUID clv
+      Just ValueDataTypeUID -> wrapPropertyTypeP RelativeUID clv
+      Just ValueDataTypeURI -> wrapPropertyTypeP RelativeURI clv
+      Just ValueDataTypeText -> wrapPropertyTypeP RelativeText clv
+      Just _ -> unfixableError $ PropertyParseErrorValueMismatch "RELATED-TO" mValue (Just ValueDataTypeUID) [ValueDataTypeURI, ValueDataTypeText]
+    relatedToRelative <-
+      if isHierarchicalRelationshipType relatedToRelationshipType
+        then RelativeUID <$> hierarchicalRelativeP relatedToRelationshipType relative
+        else pure relative
     pure RelatedTo {..}
   propertyB RelatedTo {..} =
     insertParamWithDefault defaultRelationshipType relatedToRelationshipType $
-      propertyTypeB relatedToRelative
+      insertMParam relatedToGap $
+        case relatedToRelative of
+          -- Without a VALUE parameter, implementations of only RFC 5545 can
+          -- read this too, as section 3.8.4.5 defines it.
+          --
+          -- [section 3.8.4.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4.5)
+          --
+          -- @
+          -- related    = "RELATED-TO" relparam ":" text CRLF
+          -- @
+          RelativeUID uid -> propertyTypeB uid
+          RelativeURI uri -> typedPropertyTypeB uri
+          RelativeText t -> typedPropertyTypeB t
 
-makeRelatedTo :: Text -> RelatedTo
-makeRelatedTo relatedToRelative =
+-- | The UID of a relationship that allows only a UID
+--
+-- A TEXT is written the same way as a UID, so it is read as one.
+-- A URI does not say which UID it stands for, so it is refused.
+hierarchicalRelativeP :: RelationshipType -> Relative -> Conform PropertyParseError PropertyFixableError Void UID
+hierarchicalRelativeP relationshipType = \case
+  RelativeUID uid -> pure uid
+  RelativeText t -> do
+    emitFixableError $ PropertyFixableErrorHierarchicalRelationshipWithText relationshipType t
+    pure $ UID t
+  RelativeURI uri -> unfixableError $ PropertyParseErrorHierarchicalRelationshipWithURI relationshipType uri
+
+makeRelatedTo :: UID -> RelatedTo
+makeRelatedTo uid =
   RelatedTo
-    { relatedToRelative = relatedToRelative,
-      relatedToRelationshipType = defaultRelationshipType
+    { relatedToRelative = RelativeUID uid,
+      relatedToRelationshipType = defaultRelationshipType,
+      relatedToGap = Nothing
     }
+
+-- | What a component is related to
+--
+-- RFC 5545 only allows a UID. The other two come from RFC 9253.
+--
+-- [RFC 5545 section 3.8.4.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4.5)
+--
+-- @
+-- Description:  The property value consists of the persistent, globally
+--    unique identifier of another calendar component.
+-- @
+--
+-- [RFC 9253 section 9.1](https://datatracker.ietf.org/doc/html/rfc9253#section-9.1)
+--
+-- @
+-- definition here extends the definition in Section 3.8.4.5 of
+-- [RFC5545] by allowing URI or UID values and a GAP parameter.
+-- @
+data Relative
+  = RelativeUID !UID
+  | RelativeURI !URI
+  | RelativeText !Text
+  deriving (Show, Eq, Ord, Generic)
+
+instance Validity Relative where
+  validate = validateRelative
+
+{-# ANN validateRelative ("DisableMutations" :: String) #-}
+validateRelative :: Relative -> Validation
+validateRelative x =
+  mconcat
+    [ genericValidate x,
+      case x of
+        RelativeUID _ -> valid
+        RelativeURI _ -> valid
+        RelativeText t -> validateTextValue t
+    ]
+
+instance NFData Relative
 
 -- | Uniform Resource Locator
 --
@@ -3838,6 +4115,17 @@ validateUID x =
 
 instance NFData UID
 
+-- [section 7 of RFC 9253](https://datatracker.ietf.org/doc/html/rfc9253#section-7)
+--
+-- @
+-- UID:  VALUE=UID indicates that the associated value is the UID for a
+--    component.
+-- @
+instance IsPropertyType UID where
+  propertyTypeValueType Proxy = ValueDataTypeUID
+  propertyTypeP = fmap UID . propertyTypeP
+  propertyTypeB = propertyTypeB . unUID
+
 instance IsProperty UID where
   propertyName Proxy = "UID"
   propertyP = wrapPropertyTypeP UID
@@ -3965,6 +4253,8 @@ instance IsProperty UID where
 -- because, while I agree with the sentiment, it adds an additional restriction
 -- that is not adhered to in existing implementations.
 -- As such we have to deal with the less restrictive version.
+-- All implementations that we test with accept an EXDATE of another value type
+-- than DTSTART.
 --
 -- @
 -- Section 3.8.5.1 says:
@@ -5850,3 +6140,346 @@ makeConference conferenceURI =
       conferenceLabel = Nothing,
       conferenceLanguage = Nothing
     }
+
+-- | Concept
+--
+-- === [section 8.1 of RFC 9253](https://datatracker.ietf.org/doc/html/rfc9253#section-8.1)
+--
+-- @
+-- Property name:  CONCEPT
+--
+-- Purpose:  This property defines the formal categories for a calendar
+--    component.
+--
+-- Value type:  URI
+--
+-- Property Parameters:  IANA and non-standard parameters can be
+--    specified on this property.
+--
+-- Conformance:  This property can be specified zero or more times in
+--    any iCalendar component.
+--
+-- Description:  This property is used to specify formal categories or
+--    classifications of the calendar component.  The values are useful
+--    in searching for a calendar component of a particular type and
+--    category.
+--
+--    This categorization is distinct from the more informal "tagging"
+--    of components provided by the existing CATEGORIES property.  It is
+--    expected that the value of the CONCEPT property will reference an
+--    external resource that provides information about the
+--    categorization.
+--
+--    In addition, a structured URI value allows for hierarchical
+--    categorization of events.
+--
+--    Possible category resources are the various proprietary systems,
+--    for example, the Library of Congress, or an open source of
+--    categorization data.
+--
+-- Format Definition:  This property is defined by the following
+--    notation:
+--
+--      concept        =  "CONCEPT" conceptparam ":"
+--                            uri CRLF
+--
+--      conceptparam = *(";" other-param)
+--
+-- Example:  The following is an example of this property.  It points to
+--    a server acting as the source for the calendar object.
+--
+--      CONCEPT:https://example.com/event-types/arts/music
+-- @
+newtype Concept = Concept {unConcept :: URI}
+  deriving (Show, Eq, Ord, Generic)
+
+instance Validity Concept
+
+instance NFData Concept
+
+instance IsProperty Concept where
+  propertyName Proxy = "CONCEPT"
+  propertyP = wrapPropertyTypeP Concept
+
+  -- [RFC 7986 section 3](https://datatracker.ietf.org/doc/html/rfc7986#section-3)
+  --
+  -- @
+  -- To avoid this problem, this specification recommends that all
+  -- properties not defined in [RFC5545] always include a "VALUE"
+  -- parameter if the type is other than "TEXT".
+  -- @
+  propertyB = typedPropertyTypeB . unConcept
+
+-- | Link
+--
+-- === [section 8.2 of RFC 9253](https://datatracker.ietf.org/doc/html/rfc9253#section-8.2)
+--
+-- @
+-- Property name:  LINK
+--
+-- Purpose:  This property provides a reference to external information
+--    related to a component.
+--
+-- Value type:  URI, UID, or XML-REFERENCE
+--
+-- Property Parameters:  The VALUE parameter is required.  Non-standard,
+--    link relation type, format type, label, and language parameters
+--    can also be specified on this property.  The LABEL parameter is
+--    defined in [RFC7986].
+--
+-- Conformance:  This property can be specified zero or more times in
+--    any iCalendar component.
+--
+-- Description:  When used in a component, the value of this property
+--    points to additional information related to the component.  For
+--    example, it may reference the originating web server.
+--
+-- Format Definition:  This property is defined by the following
+--    notation:
+--
+--       link           = "LINK" linkparam ":"
+--                          ( uri /  ; for VALUE=XML-REFERENCE
+--                            uri /  ; for VALUE=URI
+--                            text ) ; for VALUE=UID
+--                        CRLF
+--
+--       linkparam      = (";" "VALUE" "=" ("XML-REFERENCE" /
+--                                    "URI" /
+--                                    "UID"))
+--                        1*(";" linkrelparam)
+--                        1*(";" fmttypeparam)
+--                        1*(";" labelparam)
+--                        1*(";" languageparam)
+--                        *(";" other-param)
+--                        ; the elements herein may appear in any order,
+--                        ; and the order is not significant.
+--
+--    This property is a serialization of the model in [RFC8288], where
+--    the link target is carried in the property value, the link context
+--    is the containing calendar entity, and the link relation type and
+--    any target attributes are carried in iCalendar property
+--    parameters.
+--
+--    The LINK property parameters map to [RFC8288] attributes as
+--    follows:
+--
+--    LABEL:  This parameter maps to the "title" attribute defined in
+--       Section 3.4.1 of [RFC8288].
+--
+--    LANGUAGE:  This parameter maps to the "hreflang" attribute defined
+--       in Section 3.4.1 of [RFC8288].
+--
+--    LINKREL:  This parameter maps to the link relation type defined in
+--       Section 2.1 of [RFC8288].
+--
+--    FMTTYPE:  This parameter maps to the "type" attribute defined in
+--       Section 3.4.1 of [RFC8288].
+--
+--    There is no mapping for "title*", "anchor", "rev", or "media"
+--    [RFC8288].
+--
+-- Example:  The following is an example of this property, which
+--    provides a reference to the source for the calendar object.
+--
+--      LINK;LINKREL=SOURCE;LABEL=Venue;VALUE=URI:
+--       https://example.com/events
+--
+-- Example:  The following is an example of this property, which
+--    provides a reference to an entity from which this one was derived.
+--    The link relation is a vendor-defined value.
+--
+--      LINK;LINKREL="https://example.com/linkrel/derivedFrom";
+--       VALUE=URI:
+--       https://example.com/tasks/01234567-abcd1234.ics
+--
+-- Example:  The following is an example of this property, which
+--    provides a reference to a fragment of an XML document.  The link
+--    relation is a vendor-defined value.
+--
+--      LINK;LINKREL="https://example.com/linkrel/costStructure";
+--       VALUE=XML-REFERENCE:
+--       https://example.com/xmlDocs/bidFramework.xml
+--       #xpointer(descendant::CostStruc/range-to(
+--       following::CostStrucEND[1]))
+-- @
+--
+-- [Erratum 8156](https://www.rfc-editor.org/errata/eid8156)
+--
+-- @
+-- It should say:
+--
+--    linkparam      = (";" "VALUE" "=" ("XML-REFERENCE" /
+--                                 "URI" /
+--                                 "UID"))
+--                     1*(";" linkrelparam)
+--                     [";" fmttypeparam]
+--                     [";" labelparam]
+--                     [";" languageparam]
+--                     *(";" other-param)
+--                     ; the elements herein may appear in any order,
+--                     ; and the order is not significant.
+-- @
+--
+-- [Erratum 8157](https://www.rfc-editor.org/errata/eid8157)
+--
+-- @
+-- It should say:
+--
+-- LINK;LINKREL=ABOUT;LABEL=Venue;VALUE=URI:
+--  https://example.com/events
+-- @
+--
+-- Both errata are only reported, so these are our own decisions:
+--
+-- * We follow erratum 8156.
+--   None of the examples of the RFC has a FMTTYPE or a LANGUAGE, and the
+--   implementations of this RFC that we test with, ical4j and Python's
+--   icalendar, accept a LINK without them.
+-- * We allow more than one LINKREL, as the grammar does.
+--   The notes of erratum 8156 doubt that this was intended, but its corrected
+--   grammar still allows it, and refusing it would refuse valid calendars.
+--   ical4j keeps them all, icalendar only the last.
+-- * We accept any token as a LINKREL, so also the SOURCE that erratum 8157
+--   replaces because it is not a registered link relation type.
+--   Registrations change, and both of those implementations accept it too.
+data Link = Link
+  { linkTarget :: !LinkTarget,
+    linkRelations :: !(NonEmpty LinkRelation),
+    linkFormatType :: !(Maybe FormatType),
+    linkLabel :: !(Maybe Label),
+    linkLanguage :: !(Maybe Language)
+  }
+  deriving (Show, Eq, Ord, Generic)
+
+instance Validity Link
+
+instance NFData Link
+
+instance IsProperty Link where
+  propertyName Proxy = "LINK"
+  propertyP clv = do
+    mValue <- propertyParamP clv
+    linkRelations <- requiredPropertyParamsP (propertyName (Proxy :: Proxy Link)) clv
+    linkFormatType <- propertyParamP clv
+    linkLabel <- propertyParamP clv
+    linkLanguage <- propertyParamP clv
+    linkTarget <- case mValue of
+      Just ValueDataTypeURI -> wrapPropertyTypeP LinkTargetURI clv
+      Just ValueDataTypeUID -> wrapPropertyTypeP LinkTargetUID clv
+      Just ValueDataTypeXMLReference -> wrapPropertyTypeP LinkTargetXMLReference clv
+      _ -> unfixableError $ PropertyParseErrorValueMismatch "LINK" mValue Nothing [ValueDataTypeURI, ValueDataTypeUID, ValueDataTypeXMLReference]
+    pure Link {..}
+  propertyB Link {..} =
+    insertParamNE linkRelations $
+      insertMParam linkFormatType $
+        insertMParam linkLabel $
+          insertMParam linkLanguage $
+            case linkTarget of
+              LinkTargetURI uri -> typedPropertyTypeB uri
+              LinkTargetUID uid -> typedPropertyTypeB uid
+              LinkTargetXMLReference reference -> typedPropertyTypeB reference
+
+makeLink :: LinkRelation -> LinkTarget -> Link
+makeLink linkRelation linkTarget =
+  Link
+    { linkTarget = linkTarget,
+      linkRelations = pure linkRelation,
+      linkFormatType = Nothing,
+      linkLabel = Nothing,
+      linkLanguage = Nothing
+    }
+
+-- | What a link refers to
+--
+-- [section 2 of RFC 9253](https://datatracker.ietf.org/doc/html/rfc9253#section-2)
+--
+-- @
+-- The reference value in the LINK property defined below can take three
+-- forms specified by the VALUE parameter:
+--
+-- URI:  This is a URI referring to the target.
+--
+-- UID:  This allows for linking within a single collection of calendar
+--    components, and the value MUST refer to another component within
+--    the same collection.
+--
+-- XML-REFERENCE:  In an XML environment, it may be necessary to refer
+--    to a fragment of an external XML artifact.  This value is a URI
+--    with an XPointer anchor value.  The XPointer is defined in
+--    [W3C.WD-xptr-xpointer-20021219], and its use as an anchor is
+--    defined in [W3C.REC-xptr-framework-20030325].
+--
+-- Note that UID references may need updating on import.  An example is
+-- data to be imported from a file containing VTODO and VEVENT
+-- components, with a VTODO referring to VEVENT components by UID.  When
+-- imported into a CalDAV system, the VTODO components are typically
+-- placed in a different collection from the VEVENT components.  This
+-- would require the UID reference to be replaced with a URI.
+-- @
+data LinkTarget
+  = LinkTargetURI !URI
+  | LinkTargetUID !UID
+  | LinkTargetXMLReference !XMLReference
+  deriving (Show, Eq, Ord, Generic)
+
+instance Validity LinkTarget
+
+instance NFData LinkTarget
+
+-- | Reference Identifier
+--
+-- === [section 8.3 of RFC 9253](https://datatracker.ietf.org/doc/html/rfc9253#section-8.3)
+--
+-- @
+-- Property name:  REFID
+--
+-- Purpose:  This property value acts as a key for associated iCalendar
+--    entities.
+--
+-- Value type:  TEXT
+--
+-- Property Parameters:  Non-standard parameters can be specified on
+--    this property.
+--
+-- Conformance:  This property can be specified zero or more times in
+--    any iCalendar component.
+--
+-- Description:  The value of this property is free-form text that
+--    creates an identifier for associated components.  All components
+--    that use the same REFID value are associated through that value
+--    and can be located or retrieved as a group.  For example, all of
+--    the events in a travel itinerary would have the same REFID value,
+--    so as to be grouped together.
+--
+-- Format Definition:  This property is defined by the following
+--    notation:
+--
+--      refid      = "REFID" refidparam ":" text CRLF
+--
+--
+--      refidparam      = *(";" other-param)
+--
+-- Example:  The following is an example of this property.
+--
+--      REFID:itinerary-2014-11-17
+-- @
+newtype ReferenceIdentifier = ReferenceIdentifier {unReferenceIdentifier :: Text}
+  deriving (Show, Eq, Ord, Generic)
+
+instance Validity ReferenceIdentifier where
+  validate = validateReferenceIdentifier
+
+{-# ANN validateReferenceIdentifier ("DisableMutations" :: String) #-}
+validateReferenceIdentifier :: ReferenceIdentifier -> Validation
+validateReferenceIdentifier x =
+  mconcat
+    [ genericValidate x,
+      validateTextValue (unReferenceIdentifier x)
+    ]
+
+instance NFData ReferenceIdentifier
+
+instance IsProperty ReferenceIdentifier where
+  propertyName Proxy = "REFID"
+  propertyP = wrapPropertyTypeP ReferenceIdentifier
+  propertyB = propertyTypeB . unReferenceIdentifier

@@ -489,6 +489,10 @@ import ICal.WholeTime
 --              ;
 --              )
 -- @
+--
+-- That erratum is only reported, but we follow it, because the definition of
+-- EXDATE allows it in STANDARD and DAYLIGHT.
+-- All implementations that we test with accept it there.
 data TimeZone = TimeZone
   { -- [section 3.6.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.5)
     --
@@ -518,6 +522,43 @@ data TimeZone = TimeZone
     -- standardc / daylightc /
     -- @
     timeZoneObservances :: !(Set TimeZoneObservance),
+    -- | RFC 5545 does not allow RELATED-TO in this component, but RFC 9253 does.
+    --
+    -- [RFC 5545 section 3.8.4.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4.5)
+    --
+    -- @
+    -- Conformance:  This property can be specified in the "VEVENT",
+    --    "VTODO", and "VJOURNAL" calendar components.
+    -- @
+    --
+    -- [RFC 9253 section 9.1](https://datatracker.ietf.org/doc/html/rfc9253#section-9.1)
+    --
+    -- @
+    -- Conformance:  This property MAY be specified in any iCalendar
+    --    component.
+    -- @
+    timeZoneRelatedTos :: !(Set RelatedTo),
+    -- | [RFC 9253 section 8.1](https://datatracker.ietf.org/doc/html/rfc9253#section-8.1)
+    --
+    -- @
+    -- Purpose:  This property defines the formal categories for a calendar
+    --    component.
+    -- @
+    timeZoneConcepts :: !(Set Concept),
+    -- | [RFC 9253 section 8.2](https://datatracker.ietf.org/doc/html/rfc9253#section-8.2)
+    --
+    -- @
+    -- Purpose:  This property provides a reference to external information
+    --    related to a component.
+    -- @
+    timeZoneLinks :: !(Set Link),
+    -- | [RFC 9253 section 8.3](https://datatracker.ietf.org/doc/html/rfc9253#section-8.3)
+    --
+    -- @
+    -- Purpose:  This property value acts as a key for associated iCalendar
+    --    entities.
+    -- @
+    timeZoneReferenceIdentifiers :: !(Set ReferenceIdentifier),
     -- [section 3.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6)
     --
     -- @
@@ -558,6 +599,10 @@ makeTimeZone tzid observances =
       timeZoneLastModified = Nothing,
       timeZoneURL = Nothing,
       timeZoneObservances = observances,
+      timeZoneRelatedTos = S.empty,
+      timeZoneConcepts = S.empty,
+      timeZoneLinks = S.empty,
+      timeZoneReferenceIdentifiers = S.empty,
       timeZoneOtherProperties = M.empty
     }
 
@@ -569,7 +614,11 @@ timeZonePropertyNames =
   S.fromList
     [ propertyName (Proxy @TimeZoneIdentifier),
       propertyName (Proxy @LastModified),
-      propertyName (Proxy @TimeZoneURL)
+      propertyName (Proxy @TimeZoneURL),
+      propertyName (Proxy @RelatedTo),
+      propertyName (Proxy @Concept),
+      propertyName (Proxy @Link),
+      propertyName (Proxy @ReferenceIdentifier)
     ]
 
 -- [check:ref TimeZonePropertyNames]
@@ -587,6 +636,10 @@ vTimeZoneP Component {..} = do
     Nothing -> unfixableError $ CalendarParseErrorTimeZone TimeZoneParseErrorNoObservances
     Just ne -> pure $ S.fromList $ NE.toList ne
 
+  timeZoneRelatedTos <- setOfPropertiesP componentProperties
+  timeZoneConcepts <- setOfPropertiesP componentProperties
+  timeZoneLinks <- setOfPropertiesP componentProperties
+  timeZoneReferenceIdentifiers <- setOfPropertiesP componentProperties
   timeZoneOtherProperties <- otherPropertiesP timeZonePropertyNames componentProperties
   pure TimeZone {..}
 
@@ -598,6 +651,10 @@ vTimeZoneB TimeZone {..} =
           [ requiredPropertyB timeZoneId,
             optionalPropertyB timeZoneLastModified,
             optionalPropertyB timeZoneURL,
+            setOfPropertiesB timeZoneRelatedTos,
+            setOfPropertiesB timeZoneConcepts,
+            setOfPropertiesB timeZoneLinks,
+            setOfPropertiesB timeZoneReferenceIdentifiers,
             otherPropertiesB timeZoneOtherProperties
           ],
       componentSubcomponents =
@@ -709,6 +766,43 @@ data Observance = Observance
     observanceExceptionDateTimes :: !(Set ExceptionDateTimes),
     observanceRecurrenceDateTimes :: !(Set RecurrenceDateTimes),
     observanceTimeZoneName :: !(Set TimeZoneName),
+    -- | RFC 5545 does not allow RELATED-TO in this component, but RFC 9253 does.
+    --
+    -- [RFC 5545 section 3.8.4.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4.5)
+    --
+    -- @
+    -- Conformance:  This property can be specified in the "VEVENT",
+    --    "VTODO", and "VJOURNAL" calendar components.
+    -- @
+    --
+    -- [RFC 9253 section 9.1](https://datatracker.ietf.org/doc/html/rfc9253#section-9.1)
+    --
+    -- @
+    -- Conformance:  This property MAY be specified in any iCalendar
+    --    component.
+    -- @
+    observanceRelatedTos :: !(Set RelatedTo),
+    -- | [RFC 9253 section 8.1](https://datatracker.ietf.org/doc/html/rfc9253#section-8.1)
+    --
+    -- @
+    -- Purpose:  This property defines the formal categories for a calendar
+    --    component.
+    -- @
+    observanceConcepts :: !(Set Concept),
+    -- | [RFC 9253 section 8.2](https://datatracker.ietf.org/doc/html/rfc9253#section-8.2)
+    --
+    -- @
+    -- Purpose:  This property provides a reference to external information
+    --    related to a component.
+    -- @
+    observanceLinks :: !(Set Link),
+    -- | [RFC 9253 section 8.3](https://datatracker.ietf.org/doc/html/rfc9253#section-8.3)
+    --
+    -- @
+    -- Purpose:  This property value acts as a key for associated iCalendar
+    --    entities.
+    -- @
+    observanceReferenceIdentifiers :: !(Set ReferenceIdentifier),
     -- | The properties that the observance has no field for.
     observanceOtherProperties :: !(Map ContentLineName (NonEmpty OtherProperty))
   }
@@ -755,6 +849,10 @@ makeObservance start from to =
       observanceExceptionDateTimes = S.empty,
       observanceRecurrenceDateTimes = S.empty,
       observanceTimeZoneName = S.empty,
+      observanceRelatedTos = S.empty,
+      observanceConcepts = S.empty,
+      observanceLinks = S.empty,
+      observanceReferenceIdentifiers = S.empty,
       observanceOtherProperties = M.empty
     }
 
@@ -771,7 +869,11 @@ observancePropertyNames =
       propertyName (Proxy @Comment),
       propertyName (Proxy @ExceptionDateTimes),
       propertyName (Proxy @RecurrenceDateTimes),
-      propertyName (Proxy @TimeZoneName)
+      propertyName (Proxy @TimeZoneName),
+      propertyName (Proxy @RelatedTo),
+      propertyName (Proxy @Concept),
+      propertyName (Proxy @Link),
+      propertyName (Proxy @ReferenceIdentifier)
     ]
 
 -- [check:ref ObservancePropertyNames]
@@ -818,6 +920,10 @@ observanceP Component {..} = do
   forM_ otherRDates $ \rdate ->
     emitFixableError $ CalendarParseFixableErrorInvalidPropertyOmitted $ propertyContentLineB rdate
   observanceTimeZoneName <- setOfPropertiesP componentProperties
+  observanceRelatedTos <- setOfPropertiesP componentProperties
+  observanceConcepts <- setOfPropertiesP componentProperties
+  observanceLinks <- setOfPropertiesP componentProperties
+  observanceReferenceIdentifiers <- setOfPropertiesP componentProperties
   observanceOtherProperties <- otherPropertiesP observancePropertyNames componentProperties
   pure Observance {..}
 
@@ -843,6 +949,10 @@ observanceB Observance {..} =
             setOfPropertiesB observanceExceptionDateTimes,
             setOfPropertiesB observanceRecurrenceDateTimes,
             setOfPropertiesB observanceTimeZoneName,
+            setOfPropertiesB observanceRelatedTos,
+            setOfPropertiesB observanceConcepts,
+            setOfPropertiesB observanceLinks,
+            setOfPropertiesB observanceReferenceIdentifiers,
             otherPropertiesB observanceOtherProperties
           ],
       componentSubcomponents = M.empty
@@ -858,7 +968,7 @@ traverseTimeZoneTimeZones ::
 traverseTimeZoneTimeZones visit timeZone =
   -- The undefined trick makes a new field a compile error here, so that
   -- a new date-time field gets visited too.
-  let TimeZone _ _ _ _ _ = undefined
+  let TimeZone _ _ _ _ _ _ _ _ _ = undefined
       timeZoneObservance = \case
         TimeZoneObservanceStandard (Standard o) -> TimeZoneObservanceStandard . Standard <$> traverseObservanceTimeZones visit o
         TimeZoneObservanceDaylight (Daylight o) -> TimeZoneObservanceDaylight . Daylight <$> traverseObservanceTimeZones visit o
@@ -879,7 +989,7 @@ traverseObservanceTimeZones ::
 traverseObservanceTimeZones visit observance =
   -- The undefined trick makes a new field a compile error here, so that
   -- a new date-time field gets visited too.
-  let Observance _ _ _ _ _ _ _ _ _ = undefined
+  let Observance _ _ _ _ _ _ _ _ _ _ _ _ _ = undefined
    in ( \exceptions others ->
           observance
             { observanceExceptionDateTimes = S.fromList exceptions,

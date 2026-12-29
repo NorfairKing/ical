@@ -70,21 +70,12 @@ ical4jExclusions =
              ]
       )
       withOneValuePerOtherParameter,
-    -- ical4j parses a GAP parameter as the duration of RFC 9253 on every
-    -- property, and rejects the calendar when it is not one.
-    -- ical does not implement RFC 9253, so it holds GAP as a parameter that
-    -- it does not know.
-    --
-    -- [RFC 9253 section 6.2](https://datatracker.ietf.org/doc/html/rfc9253#section-6.2)
-    --
-    -- @
-    -- Purpose:  This property specifies the length of the gap, positive or
-    --    negative, between two components with a temporal relationship.
-    -- @
+    -- ical4j parses a GAP on a property that it does not know as a duration too,
+    -- and renders it in another form, such as PT1H30M for PT90M.
     exclusion
-      "GAP parameters"
-      (rejects (inEvent ["X-A;GAP=a:x"]) :| [])
-      (everywhere (\p -> p {otherPropertyParameters = M.delete (ParamName (CI.mk "GAP")) (otherPropertyParameters p)})),
+      "GAP on unknown properties"
+      (changes (inEvent ["X-A;GAP=PT90M:x"]) :| [])
+      (everywhere (\p -> p {otherPropertyParameters = M.delete (parameterName (Proxy :: Proxy Gap)) (otherPropertyParameters p)})),
     -- ical4j drops the TZID parameter of every property in an observance,
     -- which makes a date-time or time in a property that it does not know
     -- floating.

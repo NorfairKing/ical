@@ -77,7 +77,7 @@
   of a floating date-time.
   Parsing omits such a parameter as the fixable error
   `PropertyTypeFixableErrorParameterOmitted`.
-  A parameter that RFC 5545 or RFC 7986 defines, such as `RSVP`, must have
+  A parameter that RFC 5545, RFC 7986 or RFC 9253 defines, such as `RSVP`, must have
   values that its grammar allows, whatever property it is on.
   Parsing fixes what the parser of that parameter can fix, such as a quoted
   `PARTSTAT`, and refuses the property otherwise.
@@ -123,7 +123,7 @@
   it as a fixable error.
   `validParameterP` parses a parameter that must be valid, and fails with
   `ParameterParseErrorInvalidValue` otherwise.
-  `knownValueDataTypes` lists the value types that RFC 5545 defines.
+  `knownValueDataTypes` lists the value types that RFC 5545 and RFC 9253 define.
 * `CalendarUserType`, `FreeBusyTimeType` and `RelationshipType` have `Other`
   constructors too, so an unknown `CUTYPE`, `FBTYPE` or `RELTYPE` value is
   kept as written. Parsing used to replace it with `UNKNOWN`, `BUSY` or
@@ -247,6 +247,34 @@
 * The `COLOR` property of RFC 7986 is supported on `VCALENDAR`, `VEVENT`,
   `VTODO` and `VJOURNAL`. Its value must be a CSS3 color name, in any case,
   and is stored in lower case.
+
+* RFC 9253, Support for iCalendar Relationships, is supported:
+  - The `CONCEPT`, `LINK` and `REFID` properties, as `Concept`, `Link` and
+    `ReferenceIdentifier`, on every component, such as `eventConcepts`,
+    `eventLinks` and `eventReferenceIdentifiers`.
+    They used to be other properties.
+    Parsing leaves them out of a `VCALENDAR` itself, as the fixable error
+    `CalendarParseFixableErrorPropertyNotInComponent`.
+  - `RELATED-TO` on every component, so on `VALARM`, `VFREEBUSY`, `VTIMEZONE`,
+    `STANDARD` and `DAYLIGHT` too.
+  - `relatedToRelative` is a `Relative`, which is a UID, a URI or a text,
+    and `makeRelatedTo` takes a `UID`.
+    A `PARENT`, `CHILD` or `SIBLING` relationship must have a UID. Parsing reads
+    a text as a UID, as the fixable error
+    `PropertyFixableErrorHierarchicalRelationshipWithText`, and leaves out a
+    `RELATED-TO` with a URI.
+    `isHierarchicalRelationshipType` tells which types these are.
+  - The `GAP` parameter, as `relatedToGap`, and the `LINKREL` parameter, as
+    `linkRelations`.
+    A `LINK` can have more than one `LINKREL`. Parsing reads a comma-separated
+    list in one `LINKREL` as several, as the fixable error
+    `ContentLineFixableErrorParameterValueList`.
+  - The relationship types `FINISHTOSTART`, `FINISHTOFINISH`, `STARTTOFINISH`,
+    `STARTTOSTART`, `FIRST`, `NEXT`, `DEPENDS-ON`, `REFID` and `CONCEPT`.
+  - The value types `UID` and `XML-REFERENCE`, the latter as `XMLReference`, a
+    `URI` with an anchor. Parsing percent-encodes square brackets in that
+    anchor, which a URI does not allow, as the fixable error
+    `PropertyTypeFixableErrorXMLReferenceUnencodedBrackets`.
 
 * Every constructor and record field is named after its type, so a name says
   which type it belongs to. For example, `TypeDate` is now `ValueDataTypeDate`,

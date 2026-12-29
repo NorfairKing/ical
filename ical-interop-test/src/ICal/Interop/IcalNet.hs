@@ -107,6 +107,11 @@ icalNetExclusions =
                rendersInvalid (inCalendar ["SOURCE;VALUE=URI:https://example.com/a,b"]),
                rendersInvalid (inEvent ["ORGANIZER:mailto:a,b@example.com"]),
                rendersInvalid (inEvent ["X-A;VALUE=URI:https://example.com/a,b"]),
+               rendersInvalid (inEvent ["CONCEPT;VALUE=URI:https://example.com/a,b"]),
+               rendersInvalid (inEvent ["LINK;LINKREL=about;VALUE=URI:https://example.com/a,b"]),
+               rendersInvalid (inEvent ["LINK;LINKREL=about;VALUE=XML-REFERENCE:https://example.com/a,b#c"]),
+               rendersInvalid (inEvent ["RELATED-TO;RELTYPE=CONCEPT;VALUE=URI:https://example.com/a,b"]),
+               rendersInvalid (inEvent ["X-A;VALUE=XML-REFERENCE:https://example.com/a,b#c"]),
                changes (inEvent ["X-A;VALUE=X-FOO:a,b"])
              ]
       )
@@ -115,6 +120,20 @@ icalNetExclusions =
           . everywhere (\(Source s) -> Source (withoutTextSpecials s))
           . everywhere (\o -> o {organizerCalAddress = CalAddress (unURI (withoutTextSpecials (URI (unCalAddress (organizerCalAddress o)))))})
           . everywhere withoutTextSpecialsInOtherValue
+          . everywhere (\(Concept uri) -> Concept (withoutTextSpecials uri))
+          . everywhere
+            ( \case
+                LinkTargetURI uri -> LinkTargetURI (withoutTextSpecials uri)
+                LinkTargetUID uid -> LinkTargetUID uid
+                LinkTargetXMLReference reference -> LinkTargetXMLReference reference
+            )
+          . everywhere
+            ( \case
+                RelativeUID uid -> RelativeUID uid
+                RelativeURI uri -> RelativeURI (withoutTextSpecials uri)
+                RelativeText text -> RelativeText text
+            )
+          . everywhere withoutSeparatorsInXMLReference
       ),
     -- A RECUR value cannot do without semicolons.
     exclusion
@@ -351,6 +370,8 @@ utf8OtherBinary = \case
   v@(OtherPropertyValueTime _) -> v
   v@(OtherPropertyValueURI _) -> v
   v@(OtherPropertyValueUTCOffset _) -> v
+  v@(OtherPropertyValueUID _) -> v
+  v@(OtherPropertyValueXMLReference _) -> v
   v@(OtherPropertyValueOther _ _) -> v
 
 -- | Replaces a URI with a comma, semicolon or backslash.
@@ -382,6 +403,8 @@ withoutTextSpecialsInOtherValue = \case
   v@(OtherPropertyValueRecur _) -> v
   v@(OtherPropertyValueTime _) -> v
   v@(OtherPropertyValueUTCOffset _) -> v
+  v@(OtherPropertyValueUID _) -> v
+  v@(OtherPropertyValueXMLReference _) -> v
 
 icalNetReadsRequestStatus :: RequestStatus -> Bool
 icalNetReadsRequestStatus status =

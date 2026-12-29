@@ -1,0 +1,59 @@
+{-# LANGUAGE OverloadedStrings #-}
+{-# LANGUAGE TypeApplications #-}
+
+module ICal.PropertyType.XMLReferenceSpec (spec) where
+
+import Conformance
+import ICal.ContentLine
+import ICal.PropertyType
+import ICal.PropertyType.Gen
+import Test.Syd
+import Test.Syd.Validity
+
+spec :: Spec
+spec = do
+  describe "encodeFragmentBrackets" $ do
+    it "encodes the brackets in the fragment" $
+      encodeFragmentBrackets "https://example.com/a.xml#b[1]" `shouldBe` "https://example.com/a.xml#b%5B1%5D"
+    it "leaves the brackets around an IPv6 address alone" $
+      encodeFragmentBrackets "https://[::1]/a.xml#b[1]" `shouldBe` "https://[::1]/a.xml#b%5B1%5D"
+    it "leaves a URI without a fragment alone" $
+      encodeFragmentBrackets "https://[::1]/a.xml" `shouldBe` "https://[::1]/a.xml"
+
+  describe "XMLReference" $ do
+    genValidSpec @XMLReference
+    propertyTypeSpec @XMLReference
+
+    -- [section 7 of RFC 9253](https://datatracker.ietf.org/doc/html/rfc9253#section-7)
+    --
+    -- @
+    -- XML-REFERENCE:  VALUE=XML-REFERENCE indicates that the associated
+    --    value references an associated XML artifact and is a URI with an
+    --    XPointer anchor value.
+    -- @
+    it "is not valid without an anchor" $
+      shouldBeInvalid (XMLReference "https://example.com/a.xml")
+    it "is not valid with an empty anchor" $
+      shouldBeInvalid (XMLReference "https://example.com/a.xml#")
+    propertyTypeRefusesSpec @XMLReference
+      (mkSimpleContentLineValue "https://example.com/a.xml#")
+      (PropertyTypeParseErrorXMLReferenceWithoutAnchor "https://example.com/a.xml#")
+    propertyTypeRefusesSpec @XMLReference
+      (mkSimpleContentLineValue "https://example.com/a.xml")
+      (PropertyTypeParseErrorXMLReferenceWithoutAnchor "https://example.com/a.xml")
+    propertyTypeRefusesSpec @XMLReference
+      (mkSimpleContentLineValue "no uri")
+      (PropertyTypeParseErrorUnparseableURI "no uri")
+    propertyTypeExampleSpec
+      (mkSimpleContentLineValue "https://example.com/a.xml#xpointer(b)")
+      (XMLReference "https://example.com/a.xml#xpointer(b)")
+
+    it "encodes the brackets in the fragment as a fixable error" $
+      runConformLenient (propertyTypeP (mkSimpleContentLineValue "https://example.com/a.xml#b[1]"))
+        `shouldBe` Right
+          ( XMLReference "https://example.com/a.xml#b%5B1%5D",
+            Notes
+              { notesFixableErrors = [PropertyTypeFixableErrorXMLReferenceUnencodedBrackets "https://example.com/a.xml#b[1]"],
+                notesWarnings = []
+              }
+          )

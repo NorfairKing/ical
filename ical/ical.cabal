@@ -42,6 +42,7 @@ library
       ICal.PropertyType.Time
       ICal.PropertyType.URI
       ICal.PropertyType.UTCOffset
+      ICal.PropertyType.XMLReference
       ICal.UnfoldedLine
       ICal.WholeTime
   other-modules:

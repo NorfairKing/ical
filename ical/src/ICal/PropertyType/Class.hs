@@ -90,6 +90,8 @@ data PropertyTypeParseError
   | PropertyTypeParseErrorUnparseableBoolean !Text
   | PropertyTypeParseErrorUnparseableInteger !Text
   | PropertyTypeParseErrorUnparseableURI !Text
+  | -- | An XML-REFERENCE without the anchor that it must have
+    PropertyTypeParseErrorXMLReferenceWithoutAnchor !Text
   | PropertyTypeParseErrorUnparseableUTCOffset !Text
   | PropertyTypeParseErrorUnparseablePeriod !Text
   | PropertyTypeParseErrorUnparseableDuration !(ParseErrorBundle Text Void)
@@ -137,6 +139,7 @@ instance Exception PropertyTypeParseError where
     PropertyTypeParseErrorUnparseableBoolean t -> unwords ["Unparseable BOOLEAN", show @Text t]
     PropertyTypeParseErrorUnparseableInteger t -> unwords ["Unparseable INTEGER", show @Text t]
     PropertyTypeParseErrorUnparseableURI t -> unwords ["Unparseable URI", show @Text t]
+    PropertyTypeParseErrorXMLReferenceWithoutAnchor t -> unwords ["The XML-REFERENCE has no anchor:", show @Text t]
     PropertyTypeParseErrorUnparseableUTCOffset t -> unwords ["Unparseable UTC Offset", show @Text t]
     PropertyTypeParseErrorUnparseablePeriod t -> unwords ["Unparseable Period", show @Text t]
     PropertyTypeParseErrorUnparseableDuration t -> unwords ["Unparseable Duration", show @(ParseErrorBundle Text Void) t]
@@ -162,6 +165,9 @@ instance Exception PropertyTypeParseError where
 data PropertyTypeFixableError
   = PropertyTypeFixableErrorParameter !ParameterParseFixableError
   | PropertyTypeFixableErrorUrlTextEncoded !Text
+  | -- | An XML-REFERENCE with square brackets in its fragment, which were
+    -- percent-encoded
+    PropertyTypeFixableErrorXMLReferenceUnencodedBrackets !Text
   | -- | A recurrence rule specified both UNTIL and COUNT
     --
     -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
@@ -191,6 +197,7 @@ instance Exception PropertyTypeFixableError where
     PropertyTypeFixableErrorParameter ppfe -> displayException ppfe
     PropertyTypeFixableErrorParameterOmitted name values -> unwords ["A parameter that the value has no use for was omitted:", show @ParamName name, show @(NonEmpty ParamValue) values]
     PropertyTypeFixableErrorUrlTextEncoded t -> unwords ["URL was TEXT-encoded but should not have been:", show @Text t]
+    PropertyTypeFixableErrorXMLReferenceUnencodedBrackets t -> unwords ["The square brackets in the fragment of an XML-REFERENCE were not percent-encoded, but should have been:", show @Text t]
     PropertyTypeFixableErrorRecurrenceRuleHasBothUntilAndCount u c ->
       unwords
         [ "Recurrence rule specified both UNTIL",

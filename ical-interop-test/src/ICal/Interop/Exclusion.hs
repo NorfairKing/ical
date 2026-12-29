@@ -33,6 +33,8 @@ import Data.Text (Text)
 import qualified Data.Text as T
 import ICal
 import ICal.Component.Gen (withDistinctLanguages)
+import ICal.Interop.Everywhere
+import qualified Network.URI as Network
 
 -- | A bug that an implementation has, or a limit, and what keeps the
 -- generated calendars clear of it.
@@ -95,13 +97,19 @@ rendersUnstably = ExclusionExample SymptomRendersUnstably
 --
 -- An exclusion that changes parameter values can give two names or
 -- descriptions the same language, which only one of them can keep.
+-- One that changes URIs can take away the anchor of an XML-REFERENCE, which is
+-- not valid without one.
 -- One that changes date-times can move an end to its start, which is not valid
 -- either.
 avoidAll :: [Exclusion] -> Calendar -> Calendar
-avoidAll exclusions = endsAfterStarts . withDistinctLanguages . foldr ((.) . exclusionAvoid) id exclusions
+avoidAll exclusions = endsAfterStarts . everywhere withAnchor . withDistinctLanguages . foldr ((.) . exclusionAvoid) id exclusions
 
 endsAfterStarts :: Calendar -> Calendar
 endsAfterStarts = runIdentity . omitCalendarEndsNotLater (const (pure ()))
+
+withAnchor :: XMLReference -> XMLReference
+withAnchor (XMLReference uri) =
+  XMLReference (if hasAnchor uri then uri else URI ((unURI uri) {Network.uriFragment = "#a"}))
 
 -- | Each exclusion with all of the others.
 eachWithoutIt :: [Exclusion] -> [(Exclusion, [Exclusion])]

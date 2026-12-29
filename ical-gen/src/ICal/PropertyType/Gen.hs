@@ -26,6 +26,7 @@ import ICal.PropertyType
 import ICal.PropertyType.CalAddress.Gen ()
 import ICal.PropertyType.Duration.Gen ()
 import ICal.PropertyType.URI.Gen ()
+import ICal.PropertyType.XMLReference.Gen ()
 import ICal.WholeTime
 import ICal.WholeTime.Gen
 import Test.QuickCheck

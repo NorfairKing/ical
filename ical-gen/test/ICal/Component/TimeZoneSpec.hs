@@ -98,6 +98,10 @@ spec = do
                 timeZoneLastModified = Nothing,
                 timeZoneURL = Nothing,
                 timeZoneObservances = observances,
+                timeZoneRelatedTos = S.empty,
+                timeZoneConcepts = S.empty,
+                timeZoneLinks = S.empty,
+                timeZoneReferenceIdentifiers = S.empty,
                 timeZoneOtherProperties = M.empty
               }
 

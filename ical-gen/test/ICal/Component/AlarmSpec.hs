@@ -30,6 +30,10 @@ spec = do
               alarmRepeatDuration = Nothing,
               alarmAttendees = S.empty,
               alarmAttachments = S.empty,
+              alarmRelatedTos = S.empty,
+              alarmConcepts = S.empty,
+              alarmLinks = S.empty,
+              alarmReferenceIdentifiers = S.empty,
               alarmOtherProperties = M.empty
             }
     it "produces valid alarms" $

@@ -221,8 +221,42 @@ data Journal = Journal
     --              ;
     --              )
     -- @
+
+    -- | [RFC 7986 section 5.9](https://datatracker.ietf.org/doc/html/rfc7986#section-5.9)
+    --
+    -- @
+    -- Purpose:  This property specifies a color used for displaying the
+    --    calendar, event, todo, or journal data.
+    -- @
     journalColor :: !(Maybe Color),
+    -- | [RFC 7986 section 5.10](https://datatracker.ietf.org/doc/html/rfc7986#section-5.10)
+    --
+    -- @
+    -- Purpose:  This property specifies an image associated with the
+    --    calendar or a calendar component.
+    -- @
     journalImages :: ![Image],
+    -- | [RFC 9253 section 8.1](https://datatracker.ietf.org/doc/html/rfc9253#section-8.1)
+    --
+    -- @
+    -- Purpose:  This property defines the formal categories for a calendar
+    --    component.
+    -- @
+    journalConcepts :: !(Set Concept),
+    -- | [RFC 9253 section 8.2](https://datatracker.ietf.org/doc/html/rfc9253#section-8.2)
+    --
+    -- @
+    -- Purpose:  This property provides a reference to external information
+    --    related to a component.
+    -- @
+    journalLinks :: !(Set Link),
+    -- | [RFC 9253 section 8.3](https://datatracker.ietf.org/doc/html/rfc9253#section-8.3)
+    --
+    -- @
+    -- Purpose:  This property value acts as a key for associated iCalendar
+    --    entities.
+    -- @
+    journalReferenceIdentifiers :: !(Set ReferenceIdentifier),
     -- | The properties that the journal has no field for.
     journalOtherProperties :: !(Map ContentLineName (NonEmpty OtherProperty))
   }
@@ -277,7 +311,10 @@ journalPropertyNames =
       propertyName (Proxy @RelatedTo),
       propertyName (Proxy @RecurrenceDateTimes),
       propertyName (Proxy @Color),
-      propertyName (Proxy @Image)
+      propertyName (Proxy @Image),
+      propertyName (Proxy @Concept),
+      propertyName (Proxy @Link),
+      propertyName (Proxy @ReferenceIdentifier)
     ]
 
 -- [check:ref JournalPropertyNames]
@@ -315,6 +352,9 @@ vJournalP Component {..} = do
   journalColor <- optionalPropertyP componentProperties
   journalImages <- listOfPropertiesP componentProperties
 
+  journalConcepts <- setOfPropertiesP componentProperties
+  journalLinks <- setOfPropertiesP componentProperties
+  journalReferenceIdentifiers <- setOfPropertiesP componentProperties
   journalOtherProperties <- otherPropertiesP journalPropertyNames componentProperties
   pure Journal {..}
 
@@ -349,6 +389,9 @@ vJournalB Journal {..} =
             setOfPropertiesB journalRecurrenceDateTimes,
             optionalPropertyB journalColor,
             listOfPropertiesB journalImages,
+            setOfPropertiesB journalConcepts,
+            setOfPropertiesB journalLinks,
+            setOfPropertiesB journalReferenceIdentifiers,
             otherPropertiesB journalOtherProperties
           ],
       componentSubcomponents = mempty
@@ -382,6 +425,9 @@ makeJournal uid dateTimeStamp =
       journalRecurrenceDateTimes = S.empty,
       journalColor = Nothing,
       journalImages = [],
+      journalConcepts = S.empty,
+      journalLinks = S.empty,
+      journalReferenceIdentifiers = S.empty,
       journalOtherProperties = M.empty
     }
 
@@ -395,7 +441,7 @@ traverseJournalTimeZones ::
 traverseJournalTimeZones visit journal =
   -- The undefined trick makes a new field a compile error here, so that
   -- a new date-time field gets visited too.
-  let Journal _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ = undefined
+  let Journal _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ = undefined
    in ( \start rid exdates rdates others ->
           journal
             { journalDateTimeStart = start,

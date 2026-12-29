@@ -35,6 +35,7 @@ import ICal.ContentLine
 import ICal.Parameter.Class
 import ICal.Parameter.ValueDataType
 import ICal.PropertyType.CalAddress
+import ICal.PropertyType.Duration
 import ICal.PropertyType.URI
 
 -- [section 3.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2)
@@ -1108,10 +1109,210 @@ defaultAlarmTriggerRelationship = AlarmTriggerRelationshipStart
 --     RELATED-TO;RELTYPE=SIBLING:19960401-080045-4000F192713@
 --      example.com
 -- @
+--
+-- [section 4 of RFC 9253](https://datatracker.ietf.org/doc/html/rfc9253#section-4)
+--
+-- @
+-- This section defines the usual temporal relationships for use with
+-- the RELTYPE parameter defined in Section 3.2.15 of [RFC5545]:
+-- FINISHTOSTART, FINISHTOFINISH, STARTTOFINISH, or STARTTOSTART.
+--
+-- The [RFC5545] RELATED-TO property with one or more of these temporal
+-- relationships will be present in the predecessor entity and will
+-- refer to the successor entity.
+--
+-- The GAP parameter (see Section 6.2) specifies the lead (a negative
+-- value) or lag (a positive value) time between the predecessor and the
+-- successor.
+--
+-- In the description of each temporal relationship below, we refer to
+-- Task-A, which contains and controls the relationship, and Task-B,
+-- which is the target of the relationship.  This is indicated by the
+-- direction of the arrows in the diagrams below.
+--
+-- Also, each relationship may be modified by the addition of a GAP
+-- parameter to the relationship that applies to the targeted component.
+--
+-- RELTYPE=FINISHTOSTART:  Task-B cannot start until Task-A finishes.
+--    For example, when painting is complete, carpet laying can begin.
+--
+--                ============
+--                |  Task-A  |
+--                ============
+--                           |
+--                           V
+--                           ============
+--                           |  Task-B  |
+--                           ============
+--
+--                  Figure 1: Finish-to-Start Relationship
+--
+-- RELTYPE=FINISHTOFINISH:  Task-B can only be completed after Task-A is
+--    finished.  The related tasks may run in parallel before
+--    completion.
+--
+--    For example, in the development of two related pieces of software
+--    (e.g., the API and the implementation), the design of the
+--    implementation (Task-B) cannot be completed until the design of
+--    the API (Task-A) has been completed.
+--
+--                        ==================
+--                        |     Task-A     |--+
+--                        ==================  |
+--                                            |
+--                              ============  |
+--                              |  Task-B  |<-+
+--                              ============
+--
+--                 Figure 2: Finish-to-Finish Relationship
+--
+-- RELTYPE=STARTTOFINISH:  The start of Task-A (which occurs after Task-
+--    B) controls the finish of Task-B.  For example, ticket sales
+--    (Task-B) end after the game starts (Task-A).
+--
+--                               ============
+--                            +--|  Task-A  |
+--                            |  ============
+--                            +---------+
+--                        ============  |
+--                        |  Task-B  |<-+
+--                        ============
+--
+--                  Figure 3: Start-to-Finish Relationship
+--
+-- RELTYPE=STARTTOSTART:  The start of Task-A triggers the start of
+--    Task-B, that is, Task-B can start anytime after Task-A starts.
+--
+--                        ============
+--                     +--|  Task-A  |
+--                     |  ============
+--                     |
+--                     |  ============
+--                     +->|  Task-B  |
+--                        ============
+--
+--                  Figure 4: Start-to-Start Relationship
+-- @
+--
+-- [section 5 of RFC 9253](https://datatracker.ietf.org/doc/html/rfc9253#section-5)
+--
+-- @
+-- This section defines the additional relationships below:
+--
+-- RELTYPE=FIRST:  This indicates that the referenced calendar component
+--    is the first in a series the referencing calendar component is
+--    part of.
+--
+-- RELTYPE=NEXT:  This indicates that the referenced calendar component
+--    is the next in a series the referencing calendar component is part
+--    of.
+--
+-- RELTYPE=DEPENDS-ON:  This indicates that the current calendar
+--    component depends on the referenced calendar component in some
+--    manner.  For example, a task may be blocked waiting on the other,
+--    referenced, task.
+--
+-- RELTYPE=REFID:  This establishes a reference from the current
+--    component to components with a REFID property that matches the
+--    value given in the associated RELATED-TO property.
+--
+-- RELTYPE=CONCEPT:  This establishes a reference from the current
+--    component to components with a CONCEPT property that matches the
+--    value given in the associated RELATED-TO property.
+--
+-- Note that the relationship types of PARENT, CHILD, and SIBLING
+-- establish a hierarchical relationship.  The new types of FIRST and
+-- NEXT are an ordering relationship.
+-- @
 data RelationshipType
   = RelationshipTypeParent
   | RelationshipTypeChild
   | RelationshipTypeSibling
+  | -- | From RFC 9253
+    --
+    -- [RFC 9253 section 4](https://datatracker.ietf.org/doc/html/rfc9253#section-4)
+    --
+    -- @
+    -- RELTYPE=FINISHTOSTART:  Task-B cannot start until Task-A finishes.
+    -- @
+    RelationshipTypeFinishToStart
+  | -- | From RFC 9253
+    --
+    -- [RFC 9253 section 4](https://datatracker.ietf.org/doc/html/rfc9253#section-4)
+    --
+    -- @
+    -- RELTYPE=FINISHTOFINISH:  Task-B can only be completed after Task-A is
+    --    finished.
+    -- @
+    RelationshipTypeFinishToFinish
+  | -- | From RFC 9253
+    --
+    -- [RFC 9253 section 4](https://datatracker.ietf.org/doc/html/rfc9253#section-4)
+    --
+    -- @
+    -- RELTYPE=STARTTOFINISH:  The start of Task-A (which occurs after Task-
+    --    B) controls the finish of Task-B.
+    -- @
+    RelationshipTypeStartToFinish
+  | -- | From RFC 9253
+    --
+    -- [RFC 9253 section 4](https://datatracker.ietf.org/doc/html/rfc9253#section-4)
+    --
+    -- @
+    -- RELTYPE=STARTTOSTART:  The start of Task-A triggers the start of
+    --    Task-B, that is, Task-B can start anytime after Task-A starts.
+    -- @
+    RelationshipTypeStartToStart
+  | -- | From RFC 9253
+    --
+    -- [RFC 9253 section 5](https://datatracker.ietf.org/doc/html/rfc9253#section-5)
+    --
+    -- @
+    -- RELTYPE=FIRST:  This indicates that the referenced calendar component
+    --    is the first in a series the referencing calendar component is
+    --    part of.
+    -- @
+    RelationshipTypeFirst
+  | -- | From RFC 9253
+    --
+    -- [RFC 9253 section 5](https://datatracker.ietf.org/doc/html/rfc9253#section-5)
+    --
+    -- @
+    -- RELTYPE=NEXT:  This indicates that the referenced calendar component
+    --    is the next in a series the referencing calendar component is part
+    --    of.
+    -- @
+    RelationshipTypeNext
+  | -- | From RFC 9253
+    --
+    -- [RFC 9253 section 5](https://datatracker.ietf.org/doc/html/rfc9253#section-5)
+    --
+    -- @
+    -- RELTYPE=DEPENDS-ON:  This indicates that the current calendar
+    --    component depends on the referenced calendar component in some
+    --    manner.
+    -- @
+    RelationshipTypeDependsOn
+  | -- | From RFC 9253
+    --
+    -- [RFC 9253 section 5](https://datatracker.ietf.org/doc/html/rfc9253#section-5)
+    --
+    -- @
+    -- RELTYPE=REFID:  This establishes a reference from the current
+    --    component to components with a REFID property that matches the
+    --    value given in the associated RELATED-TO property.
+    -- @
+    RelationshipTypeReferenceIdentifier
+  | -- | From RFC 9253
+    --
+    -- [RFC 9253 section 5](https://datatracker.ietf.org/doc/html/rfc9253#section-5)
+    --
+    -- @
+    -- RELTYPE=CONCEPT:  This establishes a reference from the current
+    --    component to components with a CONCEPT property that matches the
+    --    value given in the associated RELATED-TO property.
+    -- @
+    RelationshipTypeConcept
   | -- | An x-name or iana-token that ical does not know, which applications
     -- treat as PARENT.
     RelationshipTypeOther !ParamValue
@@ -1129,9 +1330,18 @@ validateRelationshipType rt =
         RelationshipTypeParent -> valid
         RelationshipTypeChild -> valid
         RelationshipTypeSibling -> valid
+        RelationshipTypeFinishToStart -> valid
+        RelationshipTypeFinishToFinish -> valid
+        RelationshipTypeStartToFinish -> valid
+        RelationshipTypeStartToStart -> valid
+        RelationshipTypeFirst -> valid
+        RelationshipTypeNext -> valid
+        RelationshipTypeDependsOn -> valid
+        RelationshipTypeReferenceIdentifier -> valid
+        RelationshipTypeConcept -> valid
         RelationshipTypeOther pv ->
           validateOtherToken
-            (map parameterB [RelationshipTypeParent, RelationshipTypeChild, RelationshipTypeSibling])
+            (map parameterB knownRelationshipTypes)
             pv
     ]
 
@@ -1145,13 +1355,72 @@ instance IsParameter RelationshipType where
           "PARENT" -> RelationshipTypeParent
           "CHILD" -> RelationshipTypeChild
           "SIBLING" -> RelationshipTypeSibling
+          "FINISHTOSTART" -> RelationshipTypeFinishToStart
+          "FINISHTOFINISH" -> RelationshipTypeFinishToFinish
+          "STARTTOFINISH" -> RelationshipTypeStartToFinish
+          "STARTTOSTART" -> RelationshipTypeStartToStart
+          "FIRST" -> RelationshipTypeFirst
+          "NEXT" -> RelationshipTypeNext
+          "DEPENDS-ON" -> RelationshipTypeDependsOn
+          "REFID" -> RelationshipTypeReferenceIdentifier
+          "CONCEPT" -> RelationshipTypeConcept
           _ -> RelationshipTypeOther pv
       )
   parameterB = \case
     RelationshipTypeParent -> "PARENT"
     RelationshipTypeChild -> "CHILD"
     RelationshipTypeSibling -> "SIBLING"
+    RelationshipTypeFinishToStart -> "FINISHTOSTART"
+    RelationshipTypeFinishToFinish -> "FINISHTOFINISH"
+    RelationshipTypeStartToFinish -> "STARTTOFINISH"
+    RelationshipTypeStartToStart -> "STARTTOSTART"
+    RelationshipTypeFirst -> "FIRST"
+    RelationshipTypeNext -> "NEXT"
+    RelationshipTypeDependsOn -> "DEPENDS-ON"
+    RelationshipTypeReferenceIdentifier -> "REFID"
+    RelationshipTypeConcept -> "CONCEPT"
     RelationshipTypeOther pv -> pv
+
+-- | Whether a relationship places components in a hierarchy
+--
+-- [section 5 of RFC 9253](https://datatracker.ietf.org/doc/html/rfc9253#section-5)
+--
+-- @
+-- Note that the relationship types of PARENT, CHILD, and SIBLING
+-- establish a hierarchical relationship.  The new types of FIRST and
+-- NEXT are an ordering relationship.
+-- @
+isHierarchicalRelationshipType :: RelationshipType -> Bool
+isHierarchicalRelationshipType = \case
+  RelationshipTypeParent -> True
+  RelationshipTypeChild -> True
+  RelationshipTypeSibling -> True
+  RelationshipTypeFinishToStart -> False
+  RelationshipTypeFinishToFinish -> False
+  RelationshipTypeStartToFinish -> False
+  RelationshipTypeStartToStart -> False
+  RelationshipTypeFirst -> False
+  RelationshipTypeNext -> False
+  RelationshipTypeDependsOn -> False
+  RelationshipTypeReferenceIdentifier -> False
+  RelationshipTypeConcept -> False
+  RelationshipTypeOther _ -> False
+
+knownRelationshipTypes :: [RelationshipType]
+knownRelationshipTypes =
+  [ RelationshipTypeParent,
+    RelationshipTypeChild,
+    RelationshipTypeSibling,
+    RelationshipTypeFinishToStart,
+    RelationshipTypeFinishToFinish,
+    RelationshipTypeStartToFinish,
+    RelationshipTypeStartToStart,
+    RelationshipTypeFirst,
+    RelationshipTypeNext,
+    RelationshipTypeDependsOn,
+    RelationshipTypeReferenceIdentifier,
+    RelationshipTypeConcept
+  ]
 
 -- [section 3.2.15](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.15)
 --
@@ -1750,3 +2019,153 @@ instance IsParameter Label where
   parameterName Proxy = "LABEL"
   parameterP = pure . Label
   parameterB = unLabel
+
+-- | Link Relation
+--
+-- [section 6.1 of RFC 9253](https://datatracker.ietf.org/doc/html/rfc9253#section-6.1)
+--
+-- @
+-- Parameter name:  LINKREL
+--
+-- Purpose:  This property specifies the relationship of data referenced
+--    by a LINK property.
+--
+-- Format Definition:  This parameter is defined by the following
+--    notation:
+--
+--    linkrelparam = "LINKREL" "="
+--                    (DQUOTE uri DQUOTE
+--                   / iana-token)   ; Other IANA registered type
+--
+-- Description:  This parameter MUST be specified on all LINK properties
+--    and define the type of reference.  This allows programs consuming
+--    this data to automatically scan for references they support.
+--    There is no default relation type.
+--
+--    Any link relation in the link registry established by [RFC8288],
+--    or new link relations, may be used.  It is expected that link
+--    relation types seeing significant usage in calendaring will have
+--    the calendaring usage described in an RFC.
+--
+-- LINKREL=latest-version:  This identifies the latest version of the
+--    event information.
+--
+-- Registration:  These relation types are registered in [RFC8288].
+-- @
+--
+-- [section 3 of RFC 9253](https://datatracker.ietf.org/doc/html/rfc9253#section-3)
+--
+-- @
+-- Two forms of relation types are defined in [RFC8288]: registered and
+-- extension.  Registered relation types are added to the "Link
+-- Relations" registry, as specified in Section 2.1.1 of [RFC8288].
+-- Extension relation types, defined in Section 2.1.2 of [RFC8288], are
+-- specified as unique URIs that are not registered in the registry.
+--
+-- The relation types defined in Section 6.1 will be registered with
+-- IANA in accordance with the specifications in [RFC8288].
+-- @
+data LinkRelation
+  = -- | An extension relation type
+    LinkRelationURI !URI
+  | -- | A registered relation type
+    LinkRelationToken !ParamValue
+  deriving stock (Show, Eq, Ord, Generic)
+
+instance Validity LinkRelation where
+  validate = validateLinkRelation
+
+{-# ANN validateLinkRelation ("DisableMutations" :: String) #-}
+validateLinkRelation :: LinkRelation -> Validation
+validateLinkRelation lr =
+  mconcat
+    [ genericValidate lr,
+      case lr of
+        LinkRelationURI _ -> valid
+        LinkRelationToken pv -> validateOtherToken [] pv
+    ]
+
+instance NFData LinkRelation
+
+instance IsParameter LinkRelation where
+  parameterName Proxy = "LINKREL"
+
+  -- A token cannot contain the colon that every URI has, so a quoted value is
+  -- never ambiguous.
+  parameterP pv = case pv of
+    ParamValueQuoted t -> maybe (validUnquotedParameterP LinkRelationToken pv) (pure . LinkRelationURI) (parseURI t)
+    ParamValueUnquoted _ -> validUnquotedParameterP LinkRelationToken pv
+  parameterB = \case
+    LinkRelationURI uri -> quotedParamB renderURI uri
+    LinkRelationToken pv -> pv
+
+-- | Gap
+--
+-- [section 6.2 of RFC 9253](https://datatracker.ietf.org/doc/html/rfc9253#section-6.2)
+--
+-- @
+-- Parameter name:  GAP
+--
+-- Purpose:  This property specifies the length of the gap, positive or
+--    negative, between two components with a temporal relationship.
+--
+-- Format Definition:  This parameter is defined by the following
+--    notation, where dur-value is defined in Section 3.3.6 of
+--    [RFC5545]. :
+--
+--      gapparam      = "GAP" "=" dur-value
+--
+-- Description:  This parameter MAY be specified on the RELATED-TO
+--    property and defines the duration of time between the predecessor
+--    and successor in an interval.  When positive, it defines the lag
+--    time between a task and its logical successor.  When negative, it
+--    defines the lead time.
+--
+--    An example of lag time might be if Task-A is "paint the room" and
+--    Task-B is "lay the carpets".  Then, Task-A may be related to
+--    Task-B with RELTYPE=FINISHTOSTART with a gap of 1 day -- long
+--    enough for the paint to dry.
+--
+--                ====================
+--                |  paint the room  |--+
+--                ====================  |
+--                                      |(lag of one day)
+--                                      |
+--                                      |  ===================
+--                                      +->| lay the carpet  |
+--                                         ===================
+--
+--             Figure 5: Finish-to-Start Relationship with Lag
+--
+--    For an example of lead time, in constructing a two-story building,
+--    the electrical work must be done before painting.  However, the
+--    painter can move in to the first floor as the electricians move
+--    upstairs.
+--
+--                =====================
+--                |  electrical work  |--+
+--                =====================  |
+--                         +-------------+
+--                         |(lead of estimated time)
+--                         |  ==================
+--                         +->|    painting    |
+--                            ==================
+--
+--             Figure 6: Finish-to-Start Relationship with Lead
+-- @
+newtype Gap = Gap {unGap :: Duration}
+  deriving stock (Show, Eq, Ord, Generic)
+
+instance Validity Gap
+
+instance NFData Gap
+
+instance IsParameter Gap where
+  parameterName Proxy = "GAP"
+  parameterP quoted = do
+    pv <- unquotedParameterValueP (parameterName (Proxy :: Proxy Gap)) quoted
+    -- Unquoted parameter values are case-insensitive, but durations are not.
+    case runConformStrict (parseDuration (T.toUpper (CI.original (paramValueCI pv)))) of
+      Left _ -> unfixableError $ ParameterParseErrorInvalidValue pv
+      Right duration -> pure $ Gap duration
+  parameterB = ParamValueUnquoted . CI.mk . renderDuration . unGap

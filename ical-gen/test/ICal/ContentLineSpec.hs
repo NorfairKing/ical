@@ -45,6 +45,14 @@ spec = do
         let rendered = escapeParamValue t
         context (show rendered) $ unescapeParamValue rendered `shouldBe` t
 
+  describe "paramMap" $ do
+    it "keeps the values of all occurrences of a LINKREL, in order" $
+      paramMap [("LINKREL", ["a"]), ("LINKREL", ["b", "c"]), ("X-A", ["x"]), ("LINKREL", ["d"])]
+        `shouldBe` [("LINKREL", ["a", "b", "c", "d"]), ("X-A", ["x"])]
+    it "keeps the last occurrence of any other parameter" $
+      paramMap [("X-A", ["a"]), ("X-A", ["b"]), ("X-A", ["c", "d"])]
+        `shouldBe` [("X-A", ["c", "d"])]
+
   -- [section 3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1)
   --
   -- @

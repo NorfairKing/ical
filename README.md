@@ -7,10 +7,11 @@ An implementation of:
 * [RCF5545: Internet Calendaring and Scheduling Core Object Specification (iCalendar)](https://tools.ietf.org/html/rfc5545)
 * [RFC6868: Parameter Value Encoding in iCalendar and vCard](https://datatracker.ietf.org/doc/html/rfc6868)
 * [RFC7986: New Properties for iCalendar](https://datatracker.ietf.org/doc/html/rfc7986#section-5.10).
+* [RFC9253: Support for iCalendar Relationships](https://datatracker.ietf.org/doc/html/rfc9253)
 
 ## Status
 
-This library now covers all of `RFC 5545` and `RFC 7986`.
+This library now covers all of `RFC 5545`, `RFC 7986` and `RFC 9253`.
 
 It's already being used in production at https://smos.online and https://social-dance.today.
 
@@ -239,7 +240,7 @@ cabal test ical-interop-test --test-options="--seed 3"
 - [x] [2495](https://www.rfc-editor.org/errata/eid2495)
 - [x] [4626](https://www.rfc-editor.org/errata/eid4626)
 - [x] [3038](https://www.rfc-editor.org/errata/eid3038)
-- [x] [8398](https://www.rfc-editor.org/errata/eid8398)
+- [x] [8398 (Only reported, but followed, because the definition of `EXDATE` agrees)](https://www.rfc-editor.org/errata/eid8398)
 - [x] [2676 (Rejected, so there is nothing to implement)](https://www.rfc-editor.org/errata/eid2676)
 - [x] [3405 (Rejected, so there is nothing to implement)](https://www.rfc-editor.org/errata/eid3405)
 - [x] [3457 (Rejected, so there is nothing to implement)](https://www.rfc-editor.org/errata/eid3457)
@@ -301,3 +302,42 @@ cabal test ical-interop-test --test-options="--seed 3"
 #### [Errata](https://www.rfc-editor.org/errata/rfc7986)
 
 - [x] [5449 (Rejected, so there is nothing to implement)](https://www.rfc-editor.org/errata/eid5449)
+
+### RFC 9253
+
+- [x] 1. Introduction
+   - [x] 1.1. Structured iCalendar Relationships
+   - [x] 1.2. Grouped iCalendar Relationships
+   - [x] 1.3. Concept Relationships
+   - [x] 1.4. Linked Relationships
+   - [x] 1.5. Caching and Offline Use
+   - [x] 1.6. Conventions Used in This Document
+- [x] 2. LINK Property Reference Types
+- [x] 3. Link Relation Types
+- [x] 4. New Temporal RELTYPE Parameter Values
+- [x] 5. Additional New RELTYPE Parameter Values
+- [x] 6. New Property Parameters
+   - [x] 6.1. Link Relation
+   - [x] 6.2. Gap
+- [x] 7. New Value Data Types
+- [x] 8. New Properties
+   - [x] 8.1. Concept
+   - [x] 8.2. Link (More than one `LINKREL` is allowed, as in the grammar)
+   - [x] 8.3. Refid
+- [x] 9. Updates to RFC 5545
+   - [x] 9.1. RELATED-TO (The default value type is `UID`, as in the text, although a comment in the grammar says `TEXT`)
+- [x] 10. Security Considerations
+- [x] 11. IANA Considerations
+   - [x] 11.1. iCalendar Property Registrations
+   - [x] 11.2. iCalendar Property Parameter Registrations
+   - [x] 11.3. iCalendar Value Data Type Registrations
+   - [x] 11.4. iCalendar RELTYPE Value Registrations
+- [x] 12. References
+   - [x] 12.1. Normative References
+   - [x] 12.2. Informative References
+- [x] Acknowledgements
+
+#### [Errata](https://www.rfc-editor.org/errata/rfc9253)
+
+- [x] [8156 (Only reported, but followed, because the examples and other implementations do)](https://www.rfc-editor.org/errata/eid8156)
+- [x] [8157 (Only reported. Both the original and the corrected example are accepted)](https://www.rfc-editor.org/errata/eid8157)

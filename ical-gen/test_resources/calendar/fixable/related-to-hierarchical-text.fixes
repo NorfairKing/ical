@@ -1,0 +1,2 @@
+A relationship of type RelationshipTypeParent must have a UID as its value, but has a TEXT, so it was read as a UID: "parent"
+A relationship of type RelationshipTypeChild must have a UID as its value, but has a TEXT, so it was read as a UID: "child"

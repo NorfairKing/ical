@@ -12,6 +12,7 @@ module ICal.PropertyType
     module ICal.PropertyType.Time,
     module ICal.PropertyType.URI,
     module ICal.PropertyType.UTCOffset,
+    module ICal.PropertyType.XMLReference,
   )
 where
 
@@ -28,3 +29,4 @@ import ICal.PropertyType.RecurrenceRule
 import ICal.PropertyType.Time
 import ICal.PropertyType.URI
 import ICal.PropertyType.UTCOffset
+import ICal.PropertyType.XMLReference

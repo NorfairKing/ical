@@ -30,6 +30,7 @@ module ICal.ContentLine
     contentLineP,
     contentLineNameP,
     contentLineValueP,
+    paramMap,
     paramNameP,
     paramValueP,
 
@@ -311,6 +312,9 @@ data ContentLineFixableError
   | -- | A parameter that occurs more than once, of which only the last
     -- occurrence is kept
     ContentLineFixableErrorDuplicateParameter !ParamName
+  | -- | A list of values for a parameter that is repeated instead, whose values
+    -- are all kept
+    ContentLineFixableErrorParameterValueList !ParamName !(NonEmpty ParamValue)
   deriving (Show, Eq)
 
 instance Exception ContentLineFixableError where
@@ -323,12 +327,15 @@ instance Exception ContentLineFixableError where
       unwords ["The parameter name contains letters outside of ASCII, so the parameter was omitted:", show @Text n]
     ContentLineFixableErrorDuplicateParameter n ->
       unwords ["The parameter occurs more than once, so only its last occurrence was kept:", show @Text (CI.original (unParamName n))]
+    ContentLineFixableErrorParameterValueList n values ->
+      unwords ["The parameter allows only one value for each time that it occurs, so its values were read as separate occurrences:", show @Text (CI.original (unParamName n)), show @[ParamValue] (NE.toList values)]
 
 -- | Parse a content line, with a fixable error for each way in which it breaks
 -- the grammar but can be read anyway.
 --
 -- The ALPHA of the grammar is ASCII only, and the property definitions say
--- of each parameter that it MUST NOT occur more than once.
+-- of each parameter that it MUST NOT occur more than once, except for the
+-- repeatable ones.
 --
 -- No part of a content line can hold a CONTROL character other than HTAB.
 --
@@ -352,7 +359,11 @@ conformContentLineFromUnfoldedLine (UnfoldedLine t) = do
     emitFixableError $ ContentLineFixableErrorNonAsciiParameterName (CI.original (unParamName n))
   let counts = M.fromListWith (+) (map (\(n, _) -> (n, 1 :: Int)) params)
   forM_ (M.keys (M.filter (> 1) counts)) $ \n ->
-    emitFixableError $ ContentLineFixableErrorDuplicateParameter n
+    unless (isRepeatableParameter n) $ emitFixableError $ ContentLineFixableErrorDuplicateParameter n
+  forM_ params $ \(n, values) ->
+    when (isRepeatableParameter n && length values > 1) $
+      emitFixableError $
+        ContentLineFixableErrorParameterValueList n values
   if isAsciiName (unContentLineName name)
     then
       pure $
@@ -361,7 +372,7 @@ conformContentLineFromUnfoldedLine (UnfoldedLine t) = do
             { contentLineName = name,
               contentLineValue =
                 ContentLineValue
-                  { contentLineValueParams = M.fromList params,
+                  { contentLineValueParams = paramMap params,
                     contentLineValueRaw = raw
                   }
             }
@@ -415,8 +426,38 @@ contentLineNameP = ContentLineName <$> tokenTextP
 contentLineValueP :: P ContentLineValue
 contentLineValueP = do
   (params, contentLineValueRaw) <- contentLineValuePartsP
-  let contentLineValueParams = M.fromList params
+  let contentLineValueParams = paramMap params
   pure ContentLineValue {..}
+
+-- | The last occurrence of each parameter, or the values of all occurrences for
+-- a repeatable one
+--
+-- This goes from the last occurrence to the first, because adding values to
+-- the end of a growing list would take quadratic time.
+paramMap :: [(ParamName, NonEmpty ParamValue)] -> Map ParamName (NonEmpty ParamValue)
+paramMap =
+  let combine :: ParamName -> NonEmpty ParamValue -> NonEmpty ParamValue -> NonEmpty ParamValue
+      combine name earlier later = if isRepeatableParameter name then earlier <> later else later
+   in foldr (uncurry (M.insertWithKey combine)) M.empty
+
+-- | Whether a parameter is given several values by repeating it, instead of by
+-- a list of values.
+--
+-- [RFC 9253 section 8.2](https://datatracker.ietf.org/doc/html/rfc9253#section-8.2)
+--
+-- @
+-- 1*(";" linkrelparam)
+-- @
+--
+-- [RFC 9253 section 6.1](https://datatracker.ietf.org/doc/html/rfc9253#section-6.1)
+--
+-- @
+-- linkrelparam = "LINKREL" "="
+--                 (DQUOTE uri DQUOTE
+--                / iana-token)   ; Other IANA registered type
+-- @
+isRepeatableParameter :: ParamName -> Bool
+isRepeatableParameter = (== "LINKREL")
 
 -- | The parts of a content line, with its parameters in the order they are in
 contentLinePartsP :: P (ContentLineName, [(ParamName, NonEmpty ParamValue)], Text)
@@ -614,12 +655,18 @@ contentLineParamsB = foldMap go . M.toList
   where
     go :: (ParamName, NonEmpty ParamValue) -> Text.Builder
     go (key, values) =
-      mconcat
-        [ LTB.singleton ';',
-          paramNameB key,
-          LTB.singleton '=',
-          paramValuesB values
-        ]
+      if isRepeatableParameter key
+        then foldMap (paramB key . pure) values
+        else paramB key values
+
+paramB :: ParamName -> NonEmpty ParamValue -> Text.Builder
+paramB key values =
+  mconcat
+    [ LTB.singleton ';',
+      paramNameB key,
+      LTB.singleton '=',
+      paramValuesB values
+    ]
 
 paramValuesB :: NonEmpty ParamValue -> Text.Builder
 paramValuesB = mconcat . intersperse (LTB.singleton ',') . map paramValueB . NE.toList
@@ -729,6 +776,12 @@ escapeParamValue = T.concatMap go
 --    the ones above, parsers MUST leave both the ^ and the following
 --    character in place
 -- @
+--
+-- That erratum is only reported, and we do not follow it.
+-- Escaping turns a ^ before an n into ^^n, which the erratum decodes into a ^
+-- and a line break, so a value would not survive being rendered and parsed.
+-- Decoding from left to right does give back the original value.
+-- No implementation that we test with decodes in the order of the erratum.
 unescapeParamValue :: Text -> Text
 unescapeParamValue = T.pack . go . T.unpack
   where

@@ -4,7 +4,12 @@
 {-# OPTIONS_GHC -Wno-duplicate-exports #-}
 
 -- | An implementation of iCalendar, as specified in RFC 5545 and extended by
--- RFC 6868 and RFC 7986.
+-- RFC 6868, RFC 7986 and RFC 9253.
+--
+-- Other applications may not support the extensions, so you may want to decide
+-- for each of them whether to use it.
+-- Types, fields and constructors come from RFC 5545, unless their documentation
+-- says that they come from another RFC or from none.
 --
 -- The comments quote these specifications verbatim, next to the code that
 -- implements what they quote.
@@ -31,6 +36,16 @@
 -- variants with clearly defined definitions and semantics.  In
 -- addition, some new elements are introduced for features that vendors
 -- have recently been requesting.
+-- @
+--
+-- [RFC 9253 section 1.1](https://datatracker.ietf.org/doc/html/rfc9253#section-1.1)
+--
+-- @
+-- The RELTYPE parameter is extended to take new values defining
+-- temporal relationships, a GAP parameter is defined to provide lead
+-- and lag values, and RELATED-TO is extended to allow URI values.
+-- These changes allow the RELATED-TO property to define a richer set of
+-- relationships useful for project management.
 -- @
 --
 -- [RFC 5545 section 2](https://datatracker.ietf.org/doc/html/rfc5545#section-2)

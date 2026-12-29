@@ -145,7 +145,7 @@ headingSection line =
 
 unnumberedHeadings :: [Text]
 unnumberedHeadings =
-  "Abstract" : "Acknowledgments" : boilerplateHeadings
+  "Abstract" : "Acknowledgments" : "Acknowledgements" : boilerplateHeadings
 
 -- | Headings of the sections that every RFC has, and that never say anything
 -- for an implementation to do.

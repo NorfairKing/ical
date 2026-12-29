@@ -153,6 +153,22 @@ instance GenValid Status where
 instance GenValid RelatedTo where
   shrinkValid = shrinkValidFieldByField
 
+instance GenValid Relative
+
+instance GenValid Concept where
+  genValid = genValidStructurallyWithoutExtraChecking
+  shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
+
+instance GenValid Link where
+  genValid = genValidStructurallyWithoutExtraChecking
+  shrinkValid = shrinkValidFieldByField
+
+instance GenValid LinkTarget where
+  genValid = genValidStructurallyWithoutExtraChecking
+  shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
+
+instance GenValid ReferenceIdentifier
+
 instance GenValid URL where
   genValid = genValidStructurallyWithoutExtraChecking
   shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
@@ -331,6 +347,8 @@ instance GenValid OtherPropertyValue where
         OtherPropertyValueTime <$> genValid,
         OtherPropertyValueURI <$> genValid,
         OtherPropertyValueUTCOffset <$> genValid,
+        OtherPropertyValueUID <$> genValid,
+        OtherPropertyValueXMLReference <$> genValid,
         ( OtherPropertyValueOther . ParamValueUnquoted . CI.mk
             <$> genNonEmptyTextBy genNameChar
             <*> genTextBy genValueChar
@@ -387,7 +405,9 @@ genKnownParameter =
       genListParameter (Proxy :: Proxy Display),
       genSingleParameter (Proxy :: Proxy Email),
       genListParameter (Proxy :: Proxy Feature),
-      genSingleParameter (Proxy :: Proxy Label)
+      genSingleParameter (Proxy :: Proxy Label),
+      genListParameter (Proxy :: Proxy LinkRelation),
+      genSingleParameter (Proxy :: Proxy Gap)
     ]
 
 genSingleParameter :: forall param. (IsParameter param, GenValid param) => Proxy param -> Gen (ParamName, NonEmpty ParamValue)

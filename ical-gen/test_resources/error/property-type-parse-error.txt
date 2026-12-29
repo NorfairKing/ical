@@ -4,6 +4,7 @@ Invalid uri in a parameter
 Could not parse time value: "yesterday"
 using format string: "%Y%m%d"
 
+The XML-REFERENCE has no anchor: "https://example.com/a.xml"
 Unexpected value type.
 actual:    ValueDataTypeText
 expected:  ValueDataTypeURI

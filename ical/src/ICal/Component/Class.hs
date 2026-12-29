@@ -1143,7 +1143,10 @@ knownPropertyNames =
       propertyName (Proxy @RefreshInterval),
       propertyName (Proxy @Source),
       propertyName (Proxy @Color),
-      propertyName (Proxy @Conference)
+      propertyName (Proxy @Conference),
+      propertyName (Proxy @Concept),
+      propertyName (Proxy @Link),
+      propertyName (Proxy @ReferenceIdentifier)
     ]
 
 -- | Visit the time zones of the date-time and time values of the properties

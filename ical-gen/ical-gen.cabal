@@ -181,6 +181,15 @@ extra-source-files:
     test_resources/calendar/fixable/lf-only.fixed
     test_resources/calendar/fixable/lf-only.fixes
     test_resources/calendar/fixable/lf-only.ics
+    test_resources/calendar/fixable/link-incomplete.fixed
+    test_resources/calendar/fixable/link-incomplete.fixes
+    test_resources/calendar/fixable/link-incomplete.ics
+    test_resources/calendar/fixable/link-relation-list.fixed
+    test_resources/calendar/fixable/link-relation-list.fixes
+    test_resources/calendar/fixable/link-relation-list.ics
+    test_resources/calendar/fixable/link-xml-reference-with-brackets.fixed
+    test_resources/calendar/fixable/link-xml-reference-with-brackets.fixes
+    test_resources/calendar/fixable/link-xml-reference-with-brackets.ics
     test_resources/calendar/fixable/lone-carriage-return.fixed
     test_resources/calendar/fixable/lone-carriage-return.fixes
     test_resources/calendar/fixable/lone-carriage-return.ics
@@ -253,6 +262,18 @@ extra-source-files:
     test_resources/calendar/fixable/refresh-interval-without-value.fixed
     test_resources/calendar/fixable/refresh-interval-without-value.fixes
     test_resources/calendar/fixable/refresh-interval-without-value.ics
+    test_resources/calendar/fixable/related-to-gap-unparseable.fixed
+    test_resources/calendar/fixable/related-to-gap-unparseable.fixes
+    test_resources/calendar/fixable/related-to-gap-unparseable.ics
+    test_resources/calendar/fixable/related-to-hierarchical-text.fixed
+    test_resources/calendar/fixable/related-to-hierarchical-text.fixes
+    test_resources/calendar/fixable/related-to-hierarchical-text.ics
+    test_resources/calendar/fixable/related-to-hierarchical-uri.fixed
+    test_resources/calendar/fixable/related-to-hierarchical-uri.fixes
+    test_resources/calendar/fixable/related-to-hierarchical-uri.ics
+    test_resources/calendar/fixable/relationships-in-calendar.fixed
+    test_resources/calendar/fixable/relationships-in-calendar.fixes
+    test_resources/calendar/fixable/relationships-in-calendar.ics
     test_resources/calendar/fixable/relative-attach.fixed
     test_resources/calendar/fixable/relative-attach.fixes
     test_resources/calendar/fixable/relative-attach.ics
@@ -375,6 +396,8 @@ extra-source-files:
     test_resources/calendar/valid/rdate.rendered
     test_resources/calendar/valid/rfc-7986.ics
     test_resources/calendar/valid/rfc-7986.rendered
+    test_resources/calendar/valid/rfc-9253.ics
+    test_resources/calendar/valid/rfc-9253.rendered
     test_resources/calendar/valid/spec-3.4.ics
     test_resources/calendar/valid/spec-3.4.rendered
     test_resources/calendar/valid/spec-4-1.ics
@@ -493,6 +516,7 @@ library
       ICal.PropertyType.Gen
       ICal.PropertyType.RecurrenceRule.Gen
       ICal.PropertyType.URI.Gen
+      ICal.PropertyType.XMLReference.Gen
       ICal.Shrink.Gen
       ICal.UnfoldedLine.Gen
       ICal.WholeTime.Gen
@@ -553,6 +577,7 @@ test-suite ical-test
       ICal.PropertyType.TimeSpec
       ICal.PropertyType.URISpec
       ICal.PropertyType.UTCOffsetSpec
+      ICal.PropertyType.XMLReferenceSpec
       ICal.PropertyTypeSpec
       ICal.Shrink.GenSpec
       ICal.UnfoldedLineSpec

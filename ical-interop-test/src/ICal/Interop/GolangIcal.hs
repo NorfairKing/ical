@@ -12,6 +12,7 @@ import Data.Set (Set)
 import qualified Data.Set as S
 import ICal
 import ICal.Interop (Implementation (..))
+import ICal.Interop.Avoid
 import ICal.Interop.Everywhere
 import ICal.Interop.Exclusion
 import Path
@@ -26,7 +27,19 @@ golangIcalImplementation =
 
 golangIcalExclusions :: [Exclusion]
 golangIcalExclusions =
-  [ -- The module escapes the semicolons that separate the parts of a
+  [ -- The module renders a repeated LINKREL as one with a list of values, which the
+    -- grammar does not allow.
+    --
+    -- [RFC 9253 section 8.2](https://datatracker.ietf.org/doc/html/rfc9253#section-8.2)
+    --
+    -- @
+    -- 1*(";" linkrelparam)
+    -- @
+    exclusion
+      "more than one LINKREL"
+      (rendersInvalid (inEvent ["LINK;LINKREL=\"https://example.com/a\";LINKREL=\"https://example.com/b\";VALUE=URI:https://example.com/c"]) :| [])
+      withOneLinkRelation,
+    -- The module escapes the semicolons that separate the parts of a
     -- REQUEST-STATUS.
     exclusion
       "REQUEST-STATUS"

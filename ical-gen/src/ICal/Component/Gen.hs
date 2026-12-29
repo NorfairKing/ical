@@ -276,6 +276,9 @@ instance GenValid Event where
     eventConferences <- genValid
     eventImages <- genValid
     eventAlarms <- genValid
+    eventConcepts <- genValid
+    eventLinks <- genValid
+    eventReferenceIdentifiers <- genValid
     eventOtherProperties <- genOtherProperties
     pure $ runIdentity $ omitEventEndNotLater (const (pure ())) Event {..}
 
@@ -328,6 +331,9 @@ instance GenValid Todo where
     todoConferences <- genValid
     todoImages <- genValid
     todoAlarms <- genValid
+    todoConcepts <- genValid
+    todoLinks <- genValid
+    todoReferenceIdentifiers <- genValid
     todoOtherProperties <- genOtherProperties
 
     pure $ runIdentity $ omitTodoDueNotLater (const (pure ())) Todo {..}
@@ -365,6 +371,9 @@ instance GenValid Journal where
     journalRequestStatusses <- genValid
     journalColor <- genValid
     journalImages <- genValid
+    journalConcepts <- genValid
+    journalLinks <- genValid
+    journalReferenceIdentifiers <- genValid
     journalOtherProperties <- genOtherProperties
 
     pure Journal {..}
@@ -380,6 +389,10 @@ instance GenValid Alarm where
     alarmTrigger <- genValid
     alarmRepeatDuration <- genValid
     alarmAttachments <- genValid
+    alarmRelatedTos <- genValid
+    alarmConcepts <- genValid
+    alarmLinks <- genValid
+    alarmReferenceIdentifiers <- genValid
     alarmOtherProperties <- genOtherProperties
     case alarmAction of
       ActionAudio -> do
@@ -415,6 +428,10 @@ instance GenValid Observance where
     observanceExceptionDateTimes <- genValid
     observanceRecurrenceDateTimes <- genSetOf (RecurrenceDateTimes . DateTimesFloating . NES.fromList <$> genNonEmptyOf genValid)
     observanceTimeZoneName <- genValid
+    observanceRelatedTos <- genValid
+    observanceConcepts <- genValid
+    observanceLinks <- genValid
+    observanceReferenceIdentifiers <- genValid
     observanceOtherProperties <- genOtherProperties
 
     pure Observance {..}
@@ -442,6 +459,10 @@ instance GenValid TimeZone where
     timeZoneLastModified <- genValid
     timeZoneURL <- genValid
     timeZoneObservances <- S.fromList . NE.toList <$> genValid
+    timeZoneRelatedTos <- genValid
+    timeZoneConcepts <- genValid
+    timeZoneLinks <- genValid
+    timeZoneReferenceIdentifiers <- genValid
     timeZoneOtherProperties <- genOtherProperties
     pure TimeZone {..}
 

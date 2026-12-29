@@ -138,6 +138,7 @@ spec = do
             (displayException @PropertyTypeParseError)
             [ PropertyTypeParseErrorParameter (ParameterParseErrorInvalidURI "no uri"),
               PropertyTypeParseErrorTimeStr "%Y%m%d" "yesterday",
+              PropertyTypeParseErrorXMLReferenceWithoutAnchor "https://example.com/a.xml",
               PropertyTypeParseErrorUnexpectedValueType ValueDataTypeText ValueDataTypeURI,
               PropertyTypeParseErrorUnexpectedValueType ValueDataTypeURI ValueDataTypeText,
               PropertyTypeParseErrorUnparseableBinary "%%%" "not base64",

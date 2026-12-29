@@ -9,6 +9,7 @@ module ICal.PropertySpec (spec) where
 import Conformance
 import Conformance.TestUtils (shouldConformStrict)
 import Control.Exception (displayException)
+import Control.Monad (forM_)
 import Data.GenValidity.Text
 import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.Map.Strict as M
@@ -761,10 +762,92 @@ spec = do
     -- @
     propertyExampleSpec
       "RELATED-TO:jsmith.part7.19960817T083000.xyzMail@example.com"
-      (makeRelatedTo "jsmith.part7.19960817T083000.xyzMail@example.com")
+      (makeRelatedTo (UID "jsmith.part7.19960817T083000.xyzMail@example.com"))
     propertyExampleSpec
       "RELATED-TO:19960401-080045-4000F192713-0052@example.com"
-      (makeRelatedTo "19960401-080045-4000F192713-0052@example.com")
+      (makeRelatedTo (UID "19960401-080045-4000F192713-0052@example.com"))
+
+    -- [section 9.1 of RFC 9253](https://datatracker.ietf.org/doc/html/rfc9253#section-9.1)
+    --
+    -- @
+    -- Example:  The following are examples of this property.
+    --
+    --      RELATED-TO:jsmith.part7.19960817T083000.xyzMail@example.com
+    --
+    --      RELATED-TO:19960401-080045-4000F192713-0052@example.com
+    --
+    --      RELATED-TO;VALUE=URI;RELTYPE=STARTTOFINISH:
+    --       https://example.com/caldav/user/jb/cal/
+    --       19960401-080045-4000F192713.ics
+    -- @
+    propertyExampleSpec
+      "RELATED-TO;VALUE=URI;RELTYPE=STARTTOFINISH:https://example.com/caldav/user/jb/cal/19960401-080045-4000F192713.ics"
+      RelatedTo
+        { relatedToRelative = RelativeURI "https://example.com/caldav/user/jb/cal/19960401-080045-4000F192713.ics",
+          relatedToRelationshipType = RelationshipTypeStartToFinish,
+          relatedToGap = Nothing
+        }
+    propertyExampleSpec
+      "RELATED-TO;RELTYPE=FINISHTOSTART;GAP=P1D:a"
+      RelatedTo
+        { relatedToRelative = RelativeUID (UID "a"),
+          relatedToRelationshipType = RelationshipTypeFinishToStart,
+          relatedToGap = Just (Gap durationOneDay)
+        }
+    propertyExampleSpec
+      "RELATED-TO;RELTYPE=REFID;VALUE=TEXT:a"
+      RelatedTo
+        { relatedToRelative = RelativeText "a",
+          relatedToRelationshipType = RelationshipTypeReferenceIdentifier,
+          relatedToGap = Nothing
+        }
+    propertyParseExampleSpec "RELATED-TO;VALUE=UID:a" (makeRelatedTo (UID "a"))
+    propertyRefusesSpec @RelatedTo
+      "RELATED-TO;VALUE=DATE:20200101"
+      (PropertyParseErrorValueMismatch "RELATED-TO" (Just ValueDataTypeDate) (Just ValueDataTypeUID) [ValueDataTypeURI, ValueDataTypeText])
+
+    -- [section 9.1 of RFC 9253](https://datatracker.ietf.org/doc/html/rfc9253#section-9.1)
+    --
+    -- @
+    -- To preserve backwards compatibility, the value type MUST be UID
+    -- when the PARENT, SIBLING, or CHILD relationships are specified.
+    -- @
+    forM_ ([RelationshipTypeParent, RelationshipTypeSibling, RelationshipTypeChild] :: [RelationshipType]) $ \relationshipType ->
+      describe (show relationshipType) $ do
+        it "is not valid with a URI" $
+          shouldBeInvalid
+            RelatedTo
+              { relatedToRelative = RelativeURI "https://example.com/a",
+                relatedToRelationshipType = relationshipType,
+                relatedToGap = Nothing
+              }
+        it "is not valid with a TEXT" $
+          shouldBeInvalid
+            RelatedTo
+              { relatedToRelative = RelativeText "a",
+                relatedToRelationshipType = relationshipType,
+                relatedToGap = Nothing
+              }
+        it "refuses a URI, even when parsing leniently" $
+          fmap fst (runConformLenient (hierarchicalRelativeP relationshipType (RelativeURI "https://example.com/a")))
+            `shouldBe` Left (PropertyParseErrorHierarchicalRelationshipWithURI relationshipType "https://example.com/a")
+        it "reads a TEXT as a UID, as a fixable error" $
+          runConformLenient (hierarchicalRelativeP relationshipType (RelativeText "a"))
+            `shouldBe` Right
+              ( UID "a",
+                Notes
+                  { notesFixableErrors = [PropertyFixableErrorHierarchicalRelationshipWithText relationshipType "a"],
+                    notesWarnings = []
+                  }
+              )
+    propertyRefusesSpec @RelatedTo
+      "RELATED-TO;VALUE=URI:https://example.com/a"
+      (PropertyParseErrorHierarchicalRelationshipWithURI RelationshipTypeParent "https://example.com/a")
+
+  describe "Relative" $ do
+    genValidSpec @Relative
+    it "is not valid with a control character in a TEXT" $
+      shouldBeInvalid (RelativeText "a\bb")
 
   describe "URL" $ do
     genValidSpec @URL
@@ -1968,6 +2051,127 @@ spec = do
       runConformStrict (propertyContentLineP "COLOR:#FF0000")
         `shouldBe` (Left (Left (PropertyParseErrorUnknownColor "#FF0000")) :: Either (Either PropertyParseError (Notes PropertyFixableError Void)) Color)
 
+  describe "Concept" $ do
+    genValidSpec @Concept
+    propertySpec @Concept
+
+    -- [section 8.1 of RFC 9253](https://datatracker.ietf.org/doc/html/rfc9253#section-8.1)
+    --
+    -- @
+    -- CONCEPT:https://example.com/event-types/arts/music
+    -- @
+    propertyParseExampleSpec
+      "CONCEPT:https://example.com/event-types/arts/music"
+      (Concept "https://example.com/event-types/arts/music")
+    propertyExampleSpec
+      "CONCEPT;VALUE=URI:https://example.com/event-types/arts/music"
+      (Concept "https://example.com/event-types/arts/music")
+    propertyRefusesSpec @Concept "CONCEPT;VALUE=TEXT:foo" (PropertyParseErrorPropertyType (PropertyTypeParseErrorUnexpectedValueType ValueDataTypeText ValueDataTypeURI))
+
+  describe "Link" $ do
+    genValidSpec @Link
+    propertySpec @Link
+
+    -- [section 8.2 of RFC 9253](https://datatracker.ietf.org/doc/html/rfc9253#section-8.2)
+    --
+    -- @
+    -- LINK;LINKREL="https://example.com/linkrel/derivedFrom";
+    --  VALUE=URI:
+    --  https://example.com/tasks/01234567-abcd1234.ics
+    -- @
+    propertyExampleSpec
+      "LINK;LINKREL=\"https://example.com/linkrel/derivedFrom\";VALUE=URI:https://example.com/tasks/01234567-abcd1234.ics"
+      ( makeLink
+          (LinkRelationURI "https://example.com/linkrel/derivedFrom")
+          (LinkTargetURI "https://example.com/tasks/01234567-abcd1234.ics")
+      )
+    propertyExampleSpec
+      "LINK;LINKREL=SOURCE;LABEL=Venue;VALUE=URI:https://example.com/events"
+      ( (makeLink (LinkRelationToken "SOURCE") (LinkTargetURI "https://example.com/events"))
+          { linkLabel = Just "Venue"
+          }
+      )
+
+    -- [Erratum 8157](https://www.rfc-editor.org/errata/eid8157)
+    --
+    -- @
+    -- It should say:
+    --
+    -- LINK;LINKREL=ABOUT;LABEL=Venue;VALUE=URI:
+    --  https://example.com/events
+    -- @
+    propertyExampleSpec
+      "LINK;LINKREL=ABOUT;LABEL=Venue;VALUE=URI:https://example.com/events"
+      ( (makeLink (LinkRelationToken "ABOUT") (LinkTargetURI "https://example.com/events"))
+          { linkLabel = Just "Venue"
+          }
+      )
+    propertyExampleSpec
+      "LINK;LINKREL=about;FMTTYPE=text/calendar;LANGUAGE=en;VALUE=UID:a"
+      ( (makeLink (LinkRelationToken "about") (LinkTargetUID (UID "a")))
+          { linkFormatType =
+              Just
+                FormatType
+                  { formatTypeName = RegName "text",
+                    formatTypeSubtypeName = RegName "calendar"
+                  },
+            linkLanguage = Just "en"
+          }
+      )
+    propertyExampleSpec
+      "LINK;LINKREL=about;VALUE=XML-REFERENCE:https://example.com/a.xml#xpointer(b)"
+      (makeLink (LinkRelationToken "about") (LinkTargetXMLReference (XMLReference "https://example.com/a.xml#xpointer(b)")))
+
+    -- [Erratum 8156](https://www.rfc-editor.org/errata/eid8156)
+    --
+    -- @
+    -- 1*(";" linkrelparam)
+    -- @
+    propertyExampleSpec
+      "LINK;LINKREL=about;LINKREL=\"https://example.com/a,b\";VALUE=UID:a"
+      ( (makeLink (LinkRelationToken "about") (LinkTargetUID (UID "a")))
+          { linkRelations = LinkRelationToken "about" :| [LinkRelationURI "https://example.com/a,b"]
+          }
+      )
+
+    -- [section 8.2 of RFC 9253](https://datatracker.ietf.org/doc/html/rfc9253#section-8.2)
+    --
+    -- @
+    -- Property Parameters:  The VALUE parameter is required.
+    -- @
+    propertyRefusesSpec @Link
+      "LINK;LINKREL=about:https://example.com/events"
+      (PropertyParseErrorValueMismatch "LINK" Nothing Nothing [ValueDataTypeURI, ValueDataTypeUID, ValueDataTypeXMLReference])
+    propertyRefusesSpec @Link
+      "LINK;LINKREL=about;VALUE=TEXT:a"
+      (PropertyParseErrorValueMismatch "LINK" (Just ValueDataTypeText) Nothing [ValueDataTypeURI, ValueDataTypeUID, ValueDataTypeXMLReference])
+
+    -- [section 6.1 of RFC 9253](https://datatracker.ietf.org/doc/html/rfc9253#section-6.1)
+    --
+    -- @
+    -- Description:  This parameter MUST be specified on all LINK properties
+    --    and define the type of reference.
+    -- @
+    propertyRefusesSpec @Link
+      "LINK;VALUE=URI:https://example.com/events"
+      (PropertyParseErrorMissingParameter "LINK" "LINKREL")
+
+  describe "LinkTarget" $
+    genValidSpec @LinkTarget
+
+  describe "ReferenceIdentifier" $ do
+    genValidSpec @ReferenceIdentifier
+    propertySpec @ReferenceIdentifier
+    it "is not valid with a control character" $
+      shouldBeInvalid (ReferenceIdentifier "a\bb")
+
+    -- [section 8.3 of RFC 9253](https://datatracker.ietf.org/doc/html/rfc9253#section-8.3)
+    --
+    -- @
+    -- REFID:itinerary-2014-11-17
+    -- @
+    propertyExampleSpec "REFID:itinerary-2014-11-17" (ReferenceIdentifier "itinerary-2014-11-17")
+
   describe "OtherProperty" $ do
     genValidSpec @OtherPropertyValue
     genValidSpec @OtherProperty
@@ -2054,6 +2258,14 @@ spec = do
       (typedContentLineValue "UTC-OFFSET" "+0100")
       ValueDataTypeUTCOffset
       (OtherPropertyValueUTCOffset (UTCOffset 3600))
+    otherPropertyExampleSpec
+      (typedContentLineValue "UID" "a")
+      ValueDataTypeUID
+      (OtherPropertyValueUID (UID "a"))
+    otherPropertyExampleSpec
+      (typedContentLineValue "XML-REFERENCE" "https://example.com/a.xml#b")
+      ValueDataTypeXMLReference
+      (OtherPropertyValueXMLReference (XMLReference "https://example.com/a.xml#b"))
     otherPropertyExampleSpec
       (typedContentLineValue "X-A" "a")
       (ValueDataTypeOther "X-A")
@@ -2222,10 +2434,11 @@ spec = do
             contactAlternateTextRepresentation = Nothing,
             contactLanguage = Nothing
           }
-      makeRelatedTo "a"
+      makeRelatedTo (UID "a")
         `shouldBe` RelatedTo
-          { relatedToRelative = "a",
-            relatedToRelationshipType = RelationshipTypeParent
+          { relatedToRelative = RelativeUID (UID "a"),
+            relatedToRelationshipType = RelationshipTypeParent,
+            relatedToGap = Nothing
           }
       makeName "a"
         `shouldBe` Name
@@ -2248,6 +2461,8 @@ spec = do
             [ PropertyParseErrorPropertyType PropertyTypeParseErrorEmptyList,
               PropertyParseErrorMismatchedPropertyName "CALSCALE" "METHOD",
               PropertyParseErrorUnknownCalendarScale "JULIAN",
+              PropertyParseErrorMissingParameter "LINK" "LINKREL",
+              PropertyParseErrorHierarchicalRelationshipWithURI RelationshipTypeParent "https://example.com/a",
               PropertyParseErrorUnReadableGeographicPosition "somewhere",
               PropertyParseErrorUnknownStatus "WAITING",
               PropertyParseErrorUnknownTransparency "GLASS",

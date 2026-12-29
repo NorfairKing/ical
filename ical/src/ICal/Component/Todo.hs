@@ -254,8 +254,27 @@ data Todo = Todo
     --              ;
     --              )
     -- @
+
+    -- | [RFC 7986 section 5.9](https://datatracker.ietf.org/doc/html/rfc7986#section-5.9)
+    --
+    -- @
+    -- Purpose:  This property specifies a color used for displaying the
+    --    calendar, event, todo, or journal data.
+    -- @
     todoColor :: !(Maybe Color),
+    -- | [RFC 7986 section 5.11](https://datatracker.ietf.org/doc/html/rfc7986#section-5.11)
+    --
+    -- @
+    -- Purpose:  This property specifies information for accessing a
+    --    conferencing system.
+    -- @
     todoConferences :: ![Conference],
+    -- | [RFC 7986 section 5.10](https://datatracker.ietf.org/doc/html/rfc7986#section-5.10)
+    --
+    -- @
+    -- Purpose:  This property specifies an image associated with the
+    --    calendar or a calendar component.
+    -- @
     todoImages :: ![Image],
     -- [section 3.6.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.2)
     --
@@ -265,6 +284,27 @@ data Todo = Todo
     --                  "END" ":" "VTODO" CRLF
     -- @
     todoAlarms :: ![Alarm],
+    -- | [RFC 9253 section 8.1](https://datatracker.ietf.org/doc/html/rfc9253#section-8.1)
+    --
+    -- @
+    -- Purpose:  This property defines the formal categories for a calendar
+    --    component.
+    -- @
+    todoConcepts :: !(Set Concept),
+    -- | [RFC 9253 section 8.2](https://datatracker.ietf.org/doc/html/rfc9253#section-8.2)
+    --
+    -- @
+    -- Purpose:  This property provides a reference to external information
+    --    related to a component.
+    -- @
+    todoLinks :: !(Set Link),
+    -- | [RFC 9253 section 8.3](https://datatracker.ietf.org/doc/html/rfc9253#section-8.3)
+    --
+    -- @
+    -- Purpose:  This property value acts as a key for associated iCalendar
+    --    entities.
+    -- @
+    todoReferenceIdentifiers :: !(Set ReferenceIdentifier),
     -- | The properties that the todo has no field for.
     todoOtherProperties :: !(Map ContentLineName (NonEmpty OtherProperty))
   }
@@ -342,7 +382,10 @@ todoPropertyNames =
       propertyName (Proxy @RecurrenceDateTimes),
       propertyName (Proxy @Color),
       propertyName (Proxy @Conference),
-      propertyName (Proxy @Image)
+      propertyName (Proxy @Image),
+      propertyName (Proxy @Concept),
+      propertyName (Proxy @Link),
+      propertyName (Proxy @ReferenceIdentifier)
     ]
 
 -- [check:ref TodoPropertyNames]
@@ -402,6 +445,9 @@ vTodoP Component {..} = do
   todoImages <- listOfPropertiesP componentProperties
   todoAlarms <- subComponentsP componentSubcomponents
 
+  todoConcepts <- setOfPropertiesP componentProperties
+  todoLinks <- setOfPropertiesP componentProperties
+  todoReferenceIdentifiers <- setOfPropertiesP componentProperties
   todoOtherProperties <- otherPropertiesP todoPropertyNames componentProperties
   omitTodoDueNotLater emitFixableError Todo {..}
 
@@ -456,6 +502,9 @@ vTodoB Todo {..} =
             optionalPropertyB todoColor,
             listOfPropertiesB todoConferences,
             listOfPropertiesB todoImages,
+            setOfPropertiesB todoConcepts,
+            setOfPropertiesB todoLinks,
+            setOfPropertiesB todoReferenceIdentifiers,
             otherPropertiesB todoOtherProperties
           ],
       componentSubcomponents =
@@ -500,6 +549,9 @@ makeTodo uid dateTimeStamp =
       todoConferences = [],
       todoImages = [],
       todoAlarms = [],
+      todoConcepts = S.empty,
+      todoLinks = S.empty,
+      todoReferenceIdentifiers = S.empty,
       todoOtherProperties = M.empty
     }
 
@@ -513,7 +565,7 @@ traverseTodoTimeZones ::
 traverseTodoTimeZones visit todo =
   -- The undefined trick makes a new field a compile error here, so that
   -- a new date-time field gets visited too.
-  let Todo _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ = undefined
+  let Todo _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ = undefined
    in ( \start rid dueDuration exdates rdates others alarms ->
           todo
             { todoDateTimeStart = start,

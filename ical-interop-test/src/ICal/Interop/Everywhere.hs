@@ -196,6 +196,8 @@ instance Everywhere Comment
 
 instance Everywhere CommonName
 
+instance Everywhere Concept
+
 instance Everywhere ContentLineName
 
 instance Everywhere OtherProperty
@@ -266,6 +268,8 @@ instance Everywhere FreeBusyIntervals
 
 instance Everywhere FreeBusyTimeType
 
+instance Everywhere Gap
+
 instance Everywhere Frequency
 
 instance Everywhere GeographicPosition
@@ -281,6 +285,12 @@ instance Everywhere Label
 instance Everywhere Language
 
 instance Everywhere LastModified
+
+instance Everywhere Link
+
+instance Everywhere LinkRelation
+
+instance Everywhere LinkTarget
 
 instance Everywhere Location
 
@@ -316,11 +326,15 @@ instance Everywhere RecurrenceIdentifierRange
 
 instance Everywhere RecurrenceRule
 
+instance Everywhere ReferenceIdentifier
+
 instance Everywhere RefreshInterval
 
 instance Everywhere RelatedTo
 
 instance Everywhere RelationshipType
+
+instance Everywhere Relative
 
 instance Everywhere Repeat
 
@@ -389,6 +403,8 @@ instance Everywhere Version
 instance Everywhere VersionIdentifier
 
 instance Everywhere WeekStart
+
+instance Everywhere XMLReference
 
 instance Everywhere Duration
 
