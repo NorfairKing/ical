@@ -422,8 +422,8 @@ instance IsComponent Calendar where
     calendarOtherProperties <- otherPropertiesP calendarPropertyNames componentProperties
 
     calendarTimeZones <- subComponentsP componentSubcomponents >>= uniqueTimeZonesP
-    let timeZoneOffsets :: TimeZoneIdentifierParam -> [UTCOffset]
-        timeZoneOffsets tzid = concatMap timeZoneUTCOffsets $ find (timeZoneIdentifierParamRefersTo tzid . timeZoneId) calendarTimeZones
+    let timeZoneOffsets :: [(TimeZoneIdentifier, [UTCOffset])]
+        timeZoneOffsets = map (\timeZone -> (timeZoneId timeZone, timeZoneUTCOffsets timeZone)) calendarTimeZones
     calendarEvents <- subComponentsWithP (vEventP timeZoneOffsets) componentSubcomponents
     calendarTodos <- subComponentsWithP (vTodoP timeZoneOffsets) componentSubcomponents
     calendarJournals <- subComponentsWithP (vJournalP timeZoneOffsets) componentSubcomponents
@@ -611,7 +611,7 @@ calendarTimeZoneIdentifierParams =
 fixCalendarUntils :: Calendar -> CP Calendar
 fixCalendarUntils calendar = do
   let fixUntils :: Maybe DateTimeStart -> Set RecurrenceRule -> CP (Set RecurrenceRule)
-      fixUntils start = fmap S.fromList . traverse (fixUntil (const []) start) . S.toList
+      fixUntils start = fmap S.fromList . traverse (fixUntil [] start) . S.toList
   events <- forM (calendarEvents calendar) $ \event -> do
     rules <- fixUntils (eventDateTimeStart event) (eventRecurrenceRules event)
     pure $ event {eventRecurrenceRules = rules}

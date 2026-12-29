@@ -279,7 +279,7 @@ instance NFData Journal
 
 instance IsComponent Journal where
   componentName Proxy = ComponentName "VJOURNAL"
-  componentP = vJournalP (const [])
+  componentP = vJournalP []
   componentB = vJournalB
 
 -- [check:tag JournalPropertyNames]
@@ -320,9 +320,8 @@ journalPropertyNames =
 
 -- [check:ref JournalPropertyNames]
 
--- | Parse this component, given the offsets from UTC in the VTIMEZONE that a
--- TZID refers to.
-vJournalP :: (TimeZoneIdentifierParam -> [UTCOffset]) -> Component -> CP Journal
+-- | Parse this component, given the offsets from UTC in each VTIMEZONE.
+vJournalP :: [(TimeZoneIdentifier, [UTCOffset])] -> Component -> CP Journal
 vJournalP timeZoneOffsets Component {..} = do
   journalDateTimeStamp <- requiredPropertyP componentProperties
   journalUID <- requiredPropertyP componentProperties

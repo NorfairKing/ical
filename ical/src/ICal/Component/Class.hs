@@ -889,8 +889,8 @@ validateDateTimeStartRRule dateTimeStart recurrenceRules =
 -- Instead, we use whichever of its offsets gives the latest time, because
 -- keeping an instance too many is better than losing the last one.
 fixUntil ::
-  -- | The offsets from UTC in the VTIMEZONE that a TZID refers to, if any
-  (TimeZoneIdentifierParam -> [UTCOffset]) ->
+  -- | The offsets from UTC in each VTIMEZONE
+  [(TimeZoneIdentifier, [UTCOffset])] ->
   Maybe DateTimeStart ->
   RecurrenceRule ->
   CP RecurrenceRule
@@ -903,9 +903,11 @@ fixUntil timeZoneOffsets mDateTimeStart rrule =
           guess newUntil = do
             emitFixableError $ CalendarParseFixableErrorUntilTypeGuess dateTimeStart u newUntil
             pure $ withUntil newUntil
+      let offsetsOf :: TimeZoneIdentifierParam -> [UTCOffset]
+          offsetsOf tzid = concatMap snd $ filter (timeZoneIdentifierParamRefersTo tzid . fst) timeZoneOffsets
       let guessInTimeZone :: TimeZoneIdentifierParam -> WholeLocalTime -> CP RecurrenceRule
           guessInTimeZone tzid lt =
-            case latestUTCTime (timeZoneOffsets tzid) lt of
+            case latestUTCTime (offsetsOf tzid) lt of
               -- There is nothing to convert with, so this reads the local
               -- clock time as UTC.
               Nothing -> guess $ UntilDateTimeUTC $ wholeLocalTimeToUTC Time.utc lt

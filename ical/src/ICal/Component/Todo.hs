@@ -341,7 +341,7 @@ instance NFData Todo
 
 instance IsComponent Todo where
   componentName Proxy = ComponentName "VTODO"
-  componentP = vTodoP (const [])
+  componentP = vTodoP []
   componentB = vTodoB
 
 -- [check:tag TodoPropertyNames]
@@ -391,9 +391,8 @@ todoPropertyNames =
 
 -- [check:ref TodoPropertyNames]
 
--- | Parse this component, given the offsets from UTC in the VTIMEZONE that a
--- TZID refers to.
-vTodoP :: (TimeZoneIdentifierParam -> [UTCOffset]) -> Component -> CP Todo
+-- | Parse this component, given the offsets from UTC in each VTIMEZONE.
+vTodoP :: [(TimeZoneIdentifier, [UTCOffset])] -> Component -> CP Todo
 vTodoP timeZoneOffsets Component {..} = do
   todoDateTimeStamp <- requiredPropertyP componentProperties
   todoUID <- requiredPropertyP componentProperties

@@ -358,6 +358,9 @@ extra-source-files:
     test_resources/calendar/fixable/until-floating-no-timezone.fixed
     test_resources/calendar/fixable/until-floating-no-timezone.fixes
     test_resources/calendar/fixable/until-floating-no-timezone.ics
+    test_resources/calendar/fixable/until-floating-two-timezones.fixed
+    test_resources/calendar/fixable/until-floating-two-timezones.fixes
+    test_resources/calendar/fixable/until-floating-two-timezones.ics
     test_resources/calendar/fixable/until-floating-utc-start.fixed
     test_resources/calendar/fixable/until-floating-utc-start.fixes
     test_resources/calendar/fixable/until-floating-utc-start.ics

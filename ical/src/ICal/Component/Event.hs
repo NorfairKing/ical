@@ -427,7 +427,7 @@ instance NFData Event
 
 instance IsComponent Event where
   componentName Proxy = ComponentName "VEVENT"
-  componentP = vEventP (const [])
+  componentP = vEventP []
   componentB = vEventB
 
 -- [check:tag EventPropertyNames]
@@ -476,9 +476,8 @@ eventPropertyNames =
 
 -- [check:ref EventPropertyNames]
 
--- | Parse this component, given the offsets from UTC in the VTIMEZONE that a
--- TZID refers to.
-vEventP :: (TimeZoneIdentifierParam -> [UTCOffset]) -> Component -> CP Event
+-- | Parse this component, given the offsets from UTC in each VTIMEZONE.
+vEventP :: [(TimeZoneIdentifier, [UTCOffset])] -> Component -> CP Event
 vEventP timeZoneOffsets Component {..} = do
   eventDateTimeStamp <- requiredPropertyP componentProperties
   eventUID <- requiredPropertyP componentProperties
