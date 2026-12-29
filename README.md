@@ -10,7 +10,7 @@ An implementation of:
 
 ## Status
 
-This library now covers all of `RFC 5545` and some of `RFC 7986`.
+This library now covers all of `RFC 5545` and `RFC 7986`.
 
 It's already being used in production at https://smos.online and https://social-dance.today.
 
@@ -257,29 +257,29 @@ cabal test ical-interop-test --test-options="--seed 3"
 
 ### RFC 7986
 
-- [ ] 1. Introduction
-- [ ] 2. Conventions Used in This Document
-- [ ] 3. Backwards-Compatible Extension Properties
-- [ ] 4. Modifications to Calendar Components
-- [ ] 5. Properties
-   - [ ] 5.1. NAME Property
+- [x] 1. Introduction
+- [x] 2. Conventions Used in This Document
+- [x] 3. Backwards-Compatible Extension Properties
+- [x] 4. Modifications to Calendar Components
+- [x] 5. Properties
+   - [x] 5.1. NAME Property
    - [x] 5.2. DESCRIPTION Property
    - [x] 5.3. UID Property
    - [x] 5.4. LAST-MODIFIED Property
    - [x] 5.5. URL Property
-   - [ ] 5.6. CATEGORIES Property
-   - [ ] 5.7. REFRESH-INTERVAL Property
-   - [ ] 5.8. SOURCE Property
-   - [ ] 5.9. COLOR Property
+   - [x] 5.6. CATEGORIES Property
+   - [x] 5.7. REFRESH-INTERVAL Property
+   - [x] 5.8. SOURCE Property
+   - [x] 5.9. COLOR Property
    - [x] 5.10. IMAGE Property
-   - [ ] 5.11. CONFERENCE Property
-- [ ] 6. Property Parameters
+   - [x] 5.11. CONFERENCE Property
+- [x] 6. Property Parameters
    - [x] 6.1. DISPLAY Property Parameter
-   - [ ] 6.2. EMAIL Property Parameter
-   - [ ] 6.3. FEATURE Property Parameter
-   - [ ] 6.4. LABEL Property Parameter
-- [ ] 7. Security Considerations
-- [ ] 8. Privacy Considerations
+   - [x] 6.2. EMAIL Property Parameter
+   - [x] 6.3. FEATURE Property Parameter
+   - [x] 6.4. LABEL Property Parameter
+- [x] 7. Security Considerations
+- [x] 8. Privacy Considerations
 - [x] 9. IANA Considerations
    - [x] 9.1. Property Registrations
    - [x] 9.2. Parameter Registrations
@@ -288,6 +288,6 @@ cabal test ical-interop-test --test-options="--seed 3"
    - [x] 10.1. Normative References
    - [x] 10.2. Informative References
 
-#### Errata
+#### [Errata](https://www.rfc-editor.org/errata/rfc7986)
 
-TODO
+- [x] [5449 (Rejected, so there is nothing to implement)](https://www.rfc-editor.org/errata/eid5449)

@@ -1,0 +1,52 @@
+BEGIN:VCALENDAR
+PRODID:Example
+VERSION:2.0
+UID:5FC53010-1267-4F8E-BC28-1D7AE55A7C99
+LAST-MODIFIED:20161001T120000Z
+URL:https://example.com/holidays
+REFRESH-INTERVAL;VALUE=DURATION:P1W
+SOURCE;VALUE=URI:https://example.com/holidays.ics
+COLOR:turquoise
+NAME:Company Vacation Days
+NAME;LANGUAGE=en:Vacation Days
+NAME;LANGUAGE=en-GB:Holidays
+NAME;LANGUAGE=nl:Vakantiedagen
+DESCRIPTION:The days that the company is closed
+DESCRIPTION;LANGUAGE=en:The days that we are closed
+DESCRIPTION;LANGUAGE=en-GB:The days that the office is closed
+DESCRIPTION;LANGUAGE=nl:De dagen dat we gesloten zijn
+CATEGORIES:Company,Vacation
+CATEGORIES:Public
+IMAGE;VALUE=URI;DISPLAY=BADGE;FMTTYPE=image/png:http://example.com/images/p
+ arty.png
+IMAGE;ENCODING=BASE64;VALUE=BINARY;DISPLAY=THUMBNAIL;FMTTYPE=image/png:iVBO
+ Rw0KGgo=
+BEGIN:VEVENT
+DTSTAMP:20161001T120000Z
+UID:5FC53010-1267-4F8E-BC28-1D7AE55A7C9A
+ORGANIZER;EMAIL=organizer@example.com:mailto:opaque-token-1@example.com
+ATTENDEE;CN=Cyrus Daboo;EMAIL=cyrus@example.com:mailto:opaque-token-1234@ex
+ ample.com
+COLOR:tomato
+CONFERENCE;VALUE=URI;FEATURE=PHONE,MODERATOR;LABEL=Moderator dial-in:tel:+1
+ -412-555-0123,,,654321
+CONFERENCE;VALUE=URI;FEATURE=VIDEO;LANGUAGE=en;LABEL="Web video chat, acces
+ s code=76543":https://video-chat.example.com/;group-id=1234
+IMAGE;VALUE=URI;DISPLAY=BADGE,THUMBNAIL;FMTTYPE=image/png:https://example.c
+ om/images/weather-cloudy.png
+END:VEVENT
+BEGIN:VTODO
+DTSTAMP:20161001T120000Z
+UID:5FC53010-1267-4F8E-BC28-1D7AE55A7C9B
+COLOR:gold
+CONFERENCE;VALUE=URI;FEATURE=CHAT;LABEL=Chat room:xmpp:chat-123@conference.
+ example.com
+IMAGE;VALUE=URI;DISPLAY=GRAPHIC:https://example.com/images/todo.png
+END:VTODO
+BEGIN:VJOURNAL
+DTSTAMP:20161001T120000Z
+UID:5FC53010-1267-4F8E-BC28-1D7AE55A7C9C
+COLOR:plum
+IMAGE;VALUE=URI;DISPLAY=FULLSIZE:https://example.com/images/journal.png
+END:VJOURNAL
+END:VCALENDAR

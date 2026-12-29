@@ -353,6 +353,8 @@ extra-source-files:
     test_resources/calendar/valid/rdate-period.rendered
     test_resources/calendar/valid/rdate.ics
     test_resources/calendar/valid/rdate.rendered
+    test_resources/calendar/valid/rfc-7986.ics
+    test_resources/calendar/valid/rfc-7986.rendered
     test_resources/calendar/valid/spec-3.4.ics
     test_resources/calendar/valid/spec-3.4.rendered
     test_resources/calendar/valid/spec-4-1.ics
