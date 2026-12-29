@@ -1076,15 +1076,18 @@ spec = do
                            (UID "test")
                            (DateTimeStartDateTime (DateTimeUTC (WholeUTCTime (fromGregorian 2020 01 02) 0)))
                        ]
-    it "reports two components of one UID that both leave out the RECURRENCE-ID" $
-      fixableErrorsOf
-        limit
-        ( calendarWithEvents
-            [ ["UID:test", "DTSTART:20200101T000000Z"],
-              ["UID:test", "DTSTART:20200301T000000Z"]
-            ]
-        )
-        `shouldReturn` [RecurrenceFixableErrorMultipleSeries (UID "test")]
+    it "expands and reports two components of one UID that both leave out the RECURRENCE-ID" $ do
+      let day month dayOfMonth = DateTimeStartDate $ Date $ fromGregorian 2020 month dayOfMonth
+      let series start =
+            (makeEvent (UID "test") (DateTimeStamp (WholeUTCTime (fromGregorian 2020 01 01) 0)))
+              { eventDateTimeStart = Just start,
+                eventRecurrenceRules = S.singleton $ (makeRecurrenceRule FrequencyDaily) {recurrenceRuleUntilCount = Just (Right (Count 2))}
+              }
+      case runConformLenient $ runRWithoutZones $ recurEvents limit [series (day 01 01), series (day 03 01)] of
+        Left err -> expectationFailure $ show err
+        Right (occurrences, notes) -> do
+          map occurrenceStart (S.toList (allOccurrences occurrences)) `shouldMatchList` map Just [day 01 01, day 01 02, day 03 01, day 03 02]
+          notesFixableErrors notes `shouldBe` [RecurrenceFixableErrorMultipleSeries (UID "test")]
   describe "runCalendarR" $
     it "supplies the VTIMEZONE that a quoted TZID refers to" $ do
       calendar <-

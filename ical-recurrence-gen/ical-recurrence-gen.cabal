@@ -31,8 +31,6 @@ extra-source-files:
     test_resources/calendar/fixable/override-of-series-without-dtstart.occ
     test_resources/calendar/fixable/overrides-only.ics
     test_resources/calendar/fixable/overrides-only.occ
-    test_resources/calendar/fixable/two-series.ics
-    test_resources/calendar/fixable/two-series.occ
     test_resources/calendar/journals/override.ics
     test_resources/calendar/journals/override.occ
     test_resources/calendar/observance-exdate.ics

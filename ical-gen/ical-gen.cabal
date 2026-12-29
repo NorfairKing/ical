@@ -349,6 +349,18 @@ extra-source-files:
     test_resources/calendar/fixable/tzid-without-vtimezone.fixed
     test_resources/calendar/fixable/tzid-without-vtimezone.fixes
     test_resources/calendar/fixable/tzid-without-vtimezone.ics
+    test_resources/calendar/fixable/uid-exact-copies.fixed
+    test_resources/calendar/fixable/uid-exact-copies.fixes
+    test_resources/calendar/fixable/uid-exact-copies.ics
+    test_resources/calendar/fixable/uid-new-one-taken.fixed
+    test_resources/calendar/fixable/uid-new-one-taken.fixes
+    test_resources/calendar/fixable/uid-new-one-taken.ics
+    test_resources/calendar/fixable/uid-twice-per-kind.fixed
+    test_resources/calendar/fixable/uid-twice-per-kind.fixes
+    test_resources/calendar/fixable/uid-twice-per-kind.ics
+    test_resources/calendar/fixable/uid-two-series.fixed
+    test_resources/calendar/fixable/uid-two-series.fixes
+    test_resources/calendar/fixable/uid-two-series.ics
     test_resources/calendar/fixable/uid.fixed
     test_resources/calendar/fixable/uid.fixes
     test_resources/calendar/fixable/uid.ics
@@ -492,6 +504,8 @@ extra-source-files:
     test_resources/calendar/valid/two-calendars.rendered
     test_resources/calendar/valid/tzid-quoted-unlike-its-vtimezone.ics
     test_resources/calendar/valid/tzid-quoted-unlike-its-vtimezone.rendered
+    test_resources/calendar/valid/uid-shared-by-every-kind.ics
+    test_resources/calendar/valid/uid-shared-by-every-kind.rendered
     test_resources/calendar/valid/uid.ics
     test_resources/calendar/valid/uid.rendered
     test_resources/calendar/valid/visit.ics

@@ -61,6 +61,12 @@
 * A `Todo` is valid only with a `DTSTART` when it has a `DURATION`, as RFC 5545
   section 3.6.2 requires. Parsing omits such a `DURATION` as the fixable error
   `CalendarParseFixableErrorDurationOmittedWithoutStart`.
+* A `Calendar` is valid only when no two components of the same kind have the same
+  `UID`, unless they have a `RECURRENCE-ID`, because RFC 5545 section 3.8.4.7
+  requires unique ones.
+  Strict parsing refuses other ones. Lenient parsing omits an exact copy, reporting
+  `CalendarParseFixableErrorCopyOmitted`, and gives any other later component a new
+  `UID`, reporting `CalendarParseFixableErrorDuplicateUIDReplaced`.
 * A `Calendar` is valid only when each `RECURRENCE-ID` has the same form as the
   `DTSTART` of its series, as RFC 5545 section 3.8.4.4 requires, for events,
   to-dos and journals.

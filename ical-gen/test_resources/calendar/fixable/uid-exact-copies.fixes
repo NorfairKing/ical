@@ -1,0 +1,10 @@
+A calendar must not have the same component twice, so the copy was omitted: UID {unUID = "0"}
+A calendar must not have the same component twice, so the copy was omitted: UID {unUID = "0"}
+A calendar must not have the same component twice, so the copy was omitted: UID {unUID = "0"}
+A calendar must not have the same component twice, so the copy was omitted: UID {unUID = "0"}
+A calendar must not have the same component twice, so the copy was omitted: UID {unUID = "0"}
+A UID must be unique, except that a recurring component shares it with the components that have a RECURRENCE-ID for one of its instances.
+This one was not, so the later component got a new UID, which other systems will not know it by:
+UID {unUID = "0"}
+UID {unUID = "0-2"}
+

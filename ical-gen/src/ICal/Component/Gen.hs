@@ -81,7 +81,11 @@ instance GenValid Calendar where
     calendarJournals <- resize c genValid
     calendarFreeBusys <- resize d genValid
     calendarTimeZones <- resize e genValid
-    withMatchingRecurrenceIdentifiers <$> (withComponent (withDistinctLanguages Calendar {..}) >>= withTimeZonesFor)
+    withMatchingRecurrenceIdentifiers . withUniqueUIDs <$> (withComponent (withDistinctLanguages Calendar {..}) >>= withTimeZonesFor)
+
+-- | Make the UIDs in a calendar unique.
+withUniqueUIDs :: Calendar -> Calendar
+withUniqueUIDs = runIdentity . replaceDuplicateUIDs (\_ _ -> Identity ())
 
 -- | Make every recurrence identifier in a calendar match its series.
 --

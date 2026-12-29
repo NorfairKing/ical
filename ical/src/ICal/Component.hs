@@ -2,6 +2,7 @@
 {-# LANGUAGE DeriveGeneric #-}
 {-# LANGUAGE DerivingVia #-}
 {-# LANGUAGE FlexibleInstances #-}
+{-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE RecordWildCards #-}
 {-# LANGUAGE ScopedTypeVariables #-}
@@ -30,10 +31,12 @@ import Data.List (find)
 import Data.List.NonEmpty (NonEmpty)
 import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as M
-import Data.Maybe (mapMaybe, maybeToList)
+import Data.Maybe (catMaybes, isNothing, mapMaybe, maybeToList)
 import Data.Proxy
 import Data.Set (Set)
 import qualified Data.Set as S
+import qualified Data.Text as T
+import Data.Traversable (mapAccumM)
 import Data.Validity
 import Data.Validity.Text ()
 import Data.Validity.Time ()
@@ -364,6 +367,33 @@ validateCalendar calendar =
       --                  timezonec / iana-comp / x-comp)
       -- @
       declare "The calendar has at least one component" $ calendarHasComponents calendar,
+      -- [section 3.8.4.7](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4.7)
+      --
+      -- @
+      -- The "UID" itself MUST be a globally unique identifier.
+      -- @
+      --
+      -- @
+      -- The full range of calendar components specified by a recurrence
+      -- set is referenced by referring to just the "UID" property value
+      -- corresponding to the calendar component.  The "RECURRENCE-ID"
+      -- property allows the reference to an individual instance within the
+      -- recurrence set.
+      -- @
+      --
+      -- [tag:UIDPerKind] A UID names a recurrence set within one kind of
+      -- component, so we allow, for example, an event and a to-do to share one.
+      declare "No two events without a RECURRENCE-ID have the same UID" $
+        distinctOn eventUID $
+          filter (isNothing . eventRecurrenceIdentifier) (calendarEvents calendar),
+      declare "No two to-dos without a RECURRENCE-ID have the same UID" $
+        distinctOn todoUID $
+          filter (isNothing . todoRecurrenceIdentifier) (calendarTodos calendar),
+      declare "No two journals without a RECURRENCE-ID have the same UID" $
+        distinctOn journalUID $
+          filter (isNothing . journalRecurrenceIdentifier) (calendarJournals calendar),
+      declare "No two free/busy components have the same UID" $
+        distinctOn freebusyUID (calendarFreeBusys calendar),
       -- [RFC 7986 section 5.1](https://datatracker.ietf.org/doc/html/rfc7986#section-5.1)
       --
       -- @
@@ -445,6 +475,8 @@ instance IsComponent Calendar where
 
     let calendar = Calendar {..}
     unless (calendarHasComponents calendar) $ unfixableError CalendarParseErrorCalendarWithoutComponents
+    withoutCopies <- omitCalendarCopies (emitFixableError . CalendarParseFixableErrorCopyOmitted) calendar
+    withUniqueUIDs <- replaceDuplicateUIDs (\old new -> emitFixableError (CalendarParseFixableErrorDuplicateUIDReplaced old new)) withoutCopies
     withFloatingTimes <-
       traverseCalendarTimeZones
         ( \tzid ->
@@ -454,7 +486,7 @@ instance IsComponent Calendar where
                 emitFixableError $ CalendarParseFixableErrorTimeZoneIdentifierWithoutTimeZone tzid
                 pure Nothing
         )
-        calendar
+        withUniqueUIDs
     -- Date-times that became floating can be compared when they could not before.
     withLaterEnds <- omitCalendarEndsNotLater emitFixableError withFloatingTimes
     traverseCalendarRecurrenceIdentifiers fixRecurrenceIdentifier withLaterEnds
@@ -676,6 +708,131 @@ traverseCalendarRecurrenceIdentifiers visit calendar =
         <$> visitComponents eventUID eventDateTimeStart eventRecurrenceIdentifier (\rid event -> event {eventRecurrenceIdentifier = rid}) (calendarEvents calendar)
         <*> visitComponents todoUID todoDateTimeStart todoRecurrenceIdentifier (\rid todo -> todo {todoRecurrenceIdentifier = rid}) (calendarTodos calendar)
         <*> visitComponents journalUID journalDateTimeStart journalRecurrenceIdentifier (\rid journal -> journal {journalRecurrenceIdentifier = rid}) (calendarJournals calendar)
+
+-- | Leave out every component that equals an earlier one, while its UID must be
+-- unique, and report that UID.
+--
+-- With a new UID, the copy would show up as another component.
+omitCalendarCopies :: (Monad m) => (UID -> m ()) -> Calendar -> m Calendar
+omitCalendarCopies report calendar = do
+  events <- omitCopies report eventUniqueUID (calendarEvents calendar)
+  todos <- omitCopies report todoUniqueUID (calendarTodos calendar)
+  journals <- omitCopies report journalUniqueUID (calendarJournals calendar)
+  freeBusys <- omitCopies report (Just . freebusyUID) (calendarFreeBusys calendar)
+  pure
+    calendar
+      { calendarEvents = events,
+        calendarTodos = todos,
+        calendarJournals = journals,
+        calendarFreeBusys = freeBusys
+      }
+
+omitCopies ::
+  forall m component.
+  (Monad m, Ord component) =>
+  (UID -> m ()) ->
+  -- | The UID, if it must be unique
+  (component -> Maybe UID) ->
+  [component] ->
+  m [component]
+omitCopies report uniqueUIDOf components = do
+  let omitCopy :: Set component -> component -> m (Set component, Maybe component)
+      omitCopy seen component =
+        case uniqueUIDOf component of
+          Nothing -> pure (seen, Just component)
+          Just uid ->
+            if S.member component seen
+              then do
+                report uid
+                pure (seen, Nothing)
+              else pure (S.insert component seen, Just component)
+  (_, kept) <- mapAccumM omitCopy S.empty components
+  pure (catMaybes kept)
+
+-- | Give each component without a recurrence identifier that has the UID of an
+-- earlier one of the same kind a new UID, and report the old and the new one.
+--
+-- See [ref:UIDPerKind].
+--
+-- Components with a recurrence identifier keep their UID, so they stay with the
+-- first component that has it.
+replaceDuplicateUIDs :: (Monad m) => (UID -> UID -> m ()) -> Calendar -> m Calendar
+replaceDuplicateUIDs report calendar = do
+  let allUIDs :: Set UID
+      allUIDs =
+        S.fromList $
+          concat
+            [ map eventUID (calendarEvents calendar),
+              map todoUID (calendarTodos calendar),
+              map journalUID (calendarJournals calendar),
+              map freebusyUID (calendarFreeBusys calendar)
+            ]
+  (uids1, events) <- replaceDuplicateUIDsIn report eventUniqueUID (\uid event -> event {eventUID = uid}) allUIDs (calendarEvents calendar)
+  (uids2, todos) <- replaceDuplicateUIDsIn report todoUniqueUID (\uid todo -> todo {todoUID = uid}) uids1 (calendarTodos calendar)
+  (uids3, journals) <- replaceDuplicateUIDsIn report journalUniqueUID (\uid journal -> journal {journalUID = uid}) uids2 (calendarJournals calendar)
+  (_, freeBusys) <- replaceDuplicateUIDsIn report (Just . freebusyUID) (\uid freeBusy -> freeBusy {freebusyUID = uid}) uids3 (calendarFreeBusys calendar)
+  pure
+    calendar
+      { calendarEvents = events,
+        calendarTodos = todos,
+        calendarJournals = journals,
+        calendarFreeBusys = freeBusys
+      }
+
+eventUniqueUID :: Event -> Maybe UID
+eventUniqueUID event = uniqueUID (eventUID event) (eventRecurrenceIdentifier event)
+
+todoUniqueUID :: Todo -> Maybe UID
+todoUniqueUID todo = uniqueUID (todoUID todo) (todoRecurrenceIdentifier todo)
+
+journalUniqueUID :: Journal -> Maybe UID
+journalUniqueUID journal = uniqueUID (journalUID journal) (journalRecurrenceIdentifier journal)
+
+-- | The UID of a component, if no other component of its kind may have it.
+uniqueUID :: UID -> Maybe RecurrenceIdentifier -> Maybe UID
+uniqueUID uid = \case
+  Nothing -> Just uid
+  Just _ -> Nothing
+
+-- | Give each component that has the UID of an earlier one, while it must be
+-- unique, a new UID that is not taken.
+--
+-- This also gives the UIDs that are taken afterwards.
+replaceDuplicateUIDsIn ::
+  forall m component.
+  (Monad m) =>
+  (UID -> UID -> m ()) ->
+  -- | The UID, if it must be unique
+  (component -> Maybe UID) ->
+  (UID -> component -> component) ->
+  Set UID ->
+  [component] ->
+  m (Set UID, [component])
+replaceDuplicateUIDsIn report uniqueUIDOf withUID takenBefore components = do
+  -- The first component with a UID keeps it, the second one gets the suffix 2,
+  -- and so on.
+  -- Counting them, rather than looking for the first free suffix, keeps this
+  -- fast for a producer that gives every component the same UID.
+  let replaceOne :: (Map UID Word, Set UID) -> component -> m ((Map UID Word, Set UID), component)
+      replaceOne (nextSuffixes, taken) component =
+        case uniqueUIDOf component of
+          Nothing -> pure ((nextSuffixes, taken), component)
+          Just uid -> case M.lookup uid nextSuffixes of
+            Nothing -> pure ((M.insert uid 2 nextSuffixes, taken), component)
+            Just suffix -> do
+              let new = unusedUID taken suffix uid
+              report uid new
+              pure ((M.insert uid (suffix + 1) nextSuffixes, S.insert new taken), withUID new component)
+  ((_, takenAfter), replaced) <- mapAccumM replaceOne (M.empty, takenBefore) components
+  pure (takenAfter, replaced)
+
+-- | Add a suffix to a UID, as often as it takes to get one that is not taken.
+unusedUID :: Set UID -> Word -> UID -> UID
+unusedUID taken suffix (UID uid) =
+  let candidate = UID (T.concat [uid, "-", T.pack (show @Word suffix)])
+   in if S.member candidate taken
+        then unusedUID taken suffix candidate
+        else candidate
 
 -- | Leave out every end that is not later than its start, and report it
 omitCalendarEndsNotLater :: (Applicative f) => (CalendarParseFixableError -> f ()) -> Calendar -> f Calendar

@@ -464,6 +464,14 @@ data CalendarParseFixableError
       !Duration
   | -- | A DURATION of a VTODO without a DTSTART, which is omitted
     CalendarParseFixableErrorDurationOmittedWithoutStart !Duration
+  | -- | A component that equals an earlier one, which is omitted
+    CalendarParseFixableErrorCopyOmitted !UID
+  | -- | A component without a RECURRENCE-ID that has the UID of an earlier one
+    CalendarParseFixableErrorDuplicateUIDReplaced
+      -- Old UID
+      !UID
+      -- New UID
+      !UID
   | -- | A RECURRENCE-ID in another form than the DTSTART of its series
     CalendarParseFixableErrorRecurrenceIdentifierGuess
       -- The DTSTART of the series
@@ -557,6 +565,15 @@ instance Exception CalendarParseFixableError where
       unwords ["DURATION may not occur together with", show @ContentLineName name, "so it was omitted:", show @Duration duration]
     CalendarParseFixableErrorDurationOmittedWithoutStart duration ->
       unwords ["DURATION may only occur in a VTODO with a DTSTART, so it was omitted:", show @Duration duration]
+    CalendarParseFixableErrorCopyOmitted uid ->
+      unwords ["A calendar must not have the same component twice, so the copy was omitted:", show @UID uid]
+    CalendarParseFixableErrorDuplicateUIDReplaced old new ->
+      unlines
+        [ "A UID must be unique, except that a recurring component shares it with the components that have a RECURRENCE-ID for one of its instances.",
+          "This one was not, so the later component got a new UID, which other systems will not know it by:",
+          show @UID old,
+          show @UID new
+        ]
     CalendarParseFixableErrorRecurrenceIdentifierGuess seriesStart old new ->
       unlines
         [ "A RECURRENCE-ID must have the same form as the DTSTART of the series that it identifies an instance of.",
