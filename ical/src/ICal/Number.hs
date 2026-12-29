@@ -4,6 +4,8 @@ module ICal.Number
   ( int32ToWord8Clamped,
     intToWord8Clamped,
     integerToWordClamped,
+    integerToWord8Clamped,
+    integerToWord32Clamped,
     integerToNominalDiffTime,
     word8ToPico,
     word32ToDiffTime,
@@ -25,6 +27,12 @@ intToWord8Clamped = fromMaybe maxBound . toIntegralSized . max 0
 
 integerToWordClamped :: Integer -> Word
 integerToWordClamped = fromMaybe maxBound . toIntegralSized . max 0
+
+integerToWord8Clamped :: Integer -> Word8
+integerToWord8Clamped = fromMaybe maxBound . toIntegralSized . max 0
+
+integerToWord32Clamped :: Integer -> Word32
+integerToWord32Clamped = fromMaybe maxBound . toIntegralSized . max 0
 
 -- | A 'NominalDiffTime' holds every whole number of seconds exactly.
 integerToNominalDiffTime :: Integer -> NominalDiffTime

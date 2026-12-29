@@ -38,6 +38,9 @@ spec = do
         floorTimeOfDay (toTimeOfDay timeOfDay) `shouldBe` timeOfDay
     it "drops the fraction of the second" $
       floorTimeOfDay (Time.TimeOfDay 1 2 3.9) `shouldBe` WholeTimeOfDay 1 2 3
+    it "clamps parts that do not fit" $ do
+      floorTimeOfDay (Time.TimeOfDay 300 300 300) `shouldBe` WholeTimeOfDay 255 255 255
+      floorTimeOfDay (Time.TimeOfDay (-1) (-1) (-1)) `shouldBe` WholeTimeOfDay 0 0 0
   describe "WholeLocalTime" $ do
     genValidSpec @WholeLocalTime
     it "is invalid before the year 0" $
@@ -80,6 +83,10 @@ spec = do
     it "roundtrips with toUTCTime" $
       forAllValid $ \utcTime ->
         floorUTCTime (toUTCTime utcTime) `shouldBe` utcTime
+    it "clamps seconds that do not fit" $ do
+      let day = Time.fromGregorian 2020 01 01
+      floorUTCTime (Time.UTCTime day (-1)) `shouldBe` WholeUTCTime day 0
+      floorUTCTime (Time.UTCTime day 4294967296) `shouldBe` WholeUTCTime day 4294967295
   describe "addSecondsToUTCTime" $ do
     it "crosses into the next day" $
       addSecondsToUTCTime 2 (WholeUTCTime (Time.fromGregorian 2020 02 28) 86399)

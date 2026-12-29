@@ -21,6 +21,14 @@ spec = do
       forAllValid $ \w ->
         integerToWordClamped (toInteger w) `shouldBe` w
 
+  describe "integerToWord8Clamped" $
+    it "is the nearest number that fits" $
+      map integerToWord8Clamped [-1, 0, 1, 255, 256] `shouldBe` [0, 0, 1, 255, 255]
+
+  describe "integerToWord32Clamped" $
+    it "is the nearest number that fits" $
+      map integerToWord32Clamped [-1, 0, 1, 4294967295, 4294967296] `shouldBe` [0, 0, 1, 4294967295, 4294967295]
+
   describe "integerToNominalDiffTime" $
     it "roundtrips with truncate" $
       forAllValid $ \i ->

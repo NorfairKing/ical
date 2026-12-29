@@ -105,7 +105,7 @@ floorTimeOfDay Time.TimeOfDay {..} =
   WholeTimeOfDay
     { wholeTimeOfDayHour = intToWord8Clamped todHour,
       wholeTimeOfDayMinute = intToWord8Clamped todMin,
-      wholeTimeOfDaySecond = floor todSec
+      wholeTimeOfDaySecond = integerToWord8Clamped (floor todSec)
     }
 
 -- | A local date and time, without a fraction of a second.
@@ -189,7 +189,7 @@ floorUTCTime :: Time.UTCTime -> WholeUTCTime
 floorUTCTime Time.UTCTime {..} =
   WholeUTCTime
     { wholeUTCTimeDay = utctDay,
-      wholeUTCTimeSecondOfDay = floor utctDayTime
+      wholeUTCTimeSecondOfDay = integerToWord32Clamped (floor utctDayTime)
     }
 
 -- | This can leave the years that four digits can write.
