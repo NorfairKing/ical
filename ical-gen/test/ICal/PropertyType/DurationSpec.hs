@@ -33,6 +33,7 @@ spec = do
         forAllValid $ \duration ->
           cover 1 (abs (durationNominalDiffTime duration) > 1000 * 86400) "over a thousand days" True
     propertyTypeSpec @Duration
+    -- [check:tag PropertyTypeParseErrorUnparseableDuration] Make sure that this still reaches the error.
     propertyTypeRefusesSpec @Duration
       (mkSimpleContentLineValue "soon")
       ( PropertyTypeParseErrorUnparseableDuration

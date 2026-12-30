@@ -35,6 +35,7 @@ spec = do
       shouldBeInvalid (XMLReference "https://example.com/a.xml")
     it "is not valid with an empty anchor" $
       shouldBeInvalid (XMLReference "https://example.com/a.xml#")
+    -- [check:tag PropertyTypeParseErrorXMLReferenceWithoutAnchor] Make sure that this still reaches the error.
     propertyTypeRefusesSpec @XMLReference
       (mkSimpleContentLineValue "https://example.com/a.xml#")
       (PropertyTypeParseErrorXMLReferenceWithoutAnchor "https://example.com/a.xml#")
@@ -48,6 +49,7 @@ spec = do
       (mkSimpleContentLineValue "https://example.com/a.xml#xpointer(b)")
       (XMLReference "https://example.com/a.xml#xpointer(b)")
 
+    -- [check:tag PropertyTypeFixableErrorXMLReferenceUnencodedBrackets] Make sure that this still reaches the error.
     it "encodes the brackets in the fragment as a fixable error" $
       runConformLenient (propertyTypeP (mkSimpleContentLineValue "https://example.com/a.xml#b[1]"))
         `shouldBe` Right

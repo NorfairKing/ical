@@ -362,6 +362,7 @@ data CalendarParseError
 
 instance Exception CalendarParseError where
   displayException = \case
+    -- [check:ref CalendarParseErrorComponentIncorrectName]
     CalendarParseErrorComponentIncorrectName actual expected ->
       unwords
         [ "Tried to parse a component with name",
@@ -370,14 +371,19 @@ instance Exception CalendarParseError where
           show @Text (CI.original (unComponentName actual)),
           "instead"
         ]
+    -- [check:ref CalendarParseErrorMissingRequiredProperty]
     CalendarParseErrorMissingRequiredProperty name ->
       unwords
         [ "Missing required property:",
           show @Text (renderContentLineName name)
         ]
+    -- [check:ref CalendarParseErrorGeneralComponent]
     CalendarParseErrorGeneralComponent cpe -> displayException cpe
+    -- [check:ref CalendarParseErrorCalendarWithoutComponents]
     CalendarParseErrorCalendarWithoutComponents -> "The calendar has no components, but needs at least one."
+    -- [check:ref CalendarParseErrorStreamWithoutCalendars]
     CalendarParseErrorStreamWithoutCalendars -> "The stream has no calendars, but needs at least one."
+    -- [check:ref CalendarParseErrorEndValueTypeUnfixable]
     CalendarParseErrorEndValueTypeUnfixable name start end ->
       unlines
         [ unwords
@@ -388,14 +394,18 @@ instance Exception CalendarParseError where
           show @DateTimeStart start,
           show @(Either Date DateTime) end
         ]
+    -- [check:ref CalendarParseErrorObservanceUntilUnfixable]
     CalendarParseErrorObservanceUntilUnfixable offsetFrom until1 ->
       unlines
         [ "The UNTIL of a STANDARD or DAYLIGHT rule must be in UTC, but converting it using TZOFFSETFROM gives a year that cannot be written:",
           show @TimeZoneOffsetFrom offsetFrom,
           show @Until until1
         ]
+    -- [check:ref CalendarParseErrorAlarm]
     CalendarParseErrorAlarm ape -> displayException ape
+    -- [check:ref CalendarParseErrorTimeZone]
     CalendarParseErrorTimeZone tzpe -> displayException tzpe
+    -- [check:ref CalendarParseErrorProperty]
     CalendarParseErrorProperty ppe -> displayException ppe
 
 data ComponentParseError
@@ -406,12 +416,15 @@ data ComponentParseError
 
 instance Exception ComponentParseError where
   displayException = \case
+    -- [check:ref ComponentParseErrorMissingBegin]
     ComponentParseErrorMissingBegin -> "Tried to parse a component, but didn't find a BEGIN property."
+    -- [check:ref ComponentParseErrorMissingEnd]
     ComponentParseErrorMissingEnd n ->
       unwords
         [ "Missing END property for component with name",
           show @Text (CI.original (unComponentName n))
         ]
+    -- [check:ref ComponentParseErrorIncorrectEnd]
     ComponentParseErrorIncorrectEnd expected actual ->
       unwords
         [ unwords ["Missing END property for component with name", show @Text (CI.original (unComponentName expected))],
@@ -424,6 +437,7 @@ data AlarmParseError
 
 instance Exception AlarmParseError where
   displayException = \case
+    -- [check:ref AlarmParseErrorMissingAttendees]
     AlarmParseErrorMissingAttendees ->
       "Missing ATTENDEE for alarm with EMAIL ACTION"
 
@@ -434,7 +448,9 @@ data TimeZoneParseError
 
 instance Exception TimeZoneParseError where
   displayException = \case
+    -- [check:ref TimeZoneParseErrorNoObservances]
     TimeZoneParseErrorNoObservances -> "Time zone had no observances but must have at least one standard or daylight observance."
+    -- [check:ref TimeZoneParseErrorDTStartNotDateTime]
     TimeZoneParseErrorDTStartNotDateTime dtstart ->
       unwords
         [ "Time zone DTSTART must be specified as a datetime, but found:",
@@ -530,10 +546,14 @@ data CalendarParseFixableError
 
 instance Exception CalendarParseFixableError where
   displayException = \case
+    -- [check:ref CalendarParseFixableErrorComponentOutsideCalendarOmitted]
     CalendarParseFixableErrorComponentOutsideCalendarOmitted name ->
       unwords ["Components outside of a calendar were omitted:", show @Text (CI.original (unComponentName name))]
+    -- [check:ref CalendarParseFixableErrorProperty]
     CalendarParseFixableErrorProperty fe -> displayException fe
+    -- [check:ref CalendarParseFixableErrorMissingProductIdentifier]
     CalendarParseFixableErrorMissingProductIdentifier prodid -> unwords ["Missing PRODID, added", show @ProductIdentifier prodid]
+    -- [check:ref CalendarParseFixableErrorObservanceUntilNotUTC]
     CalendarParseFixableErrorObservanceUntilNotUTC offsetFrom until1 until2 ->
       unlines
         [ "The UNTIL of a STANDARD or DAYLIGHT rule must be in UTC, so it was converted using TZOFFSETFROM:",
@@ -541,6 +561,7 @@ instance Exception CalendarParseFixableError where
           show @Until until1,
           show @Until until2
         ]
+    -- [check:ref CalendarParseFixableErrorUntilTypeGuess]
     CalendarParseFixableErrorUntilTypeGuess dateTimeStart until1 until2 ->
       let caveat = case (dateTimeStart, until1) of
             (DateTimeStartDate _, UntilDateTimeUTC _) ->
@@ -555,6 +576,7 @@ instance Exception CalendarParseFixableError where
                   show @Until until2
                 ]
               ]
+    -- [check:ref CalendarParseFixableErrorUntilWithoutTimeZoneGuess]
     CalendarParseFixableErrorUntilWithoutTimeZoneGuess dateTimeStart until1 until2 ->
       unlines
         [ "The DTSTART beside this UNTIL has a TZID without a VTIMEZONE, so both became floating, but the offset to convert the UNTIL with is unknown.",
@@ -564,6 +586,7 @@ instance Exception CalendarParseFixableError where
           show @Until until1,
           show @Until until2
         ]
+    -- [check:ref CalendarParseFixableErrorUntilInTimeZoneGuess]
     CalendarParseFixableErrorUntilInTimeZoneGuess dateTimeStart offset until1 until2 ->
       unlines
         [ "The UNTIL of a recurrence rule must be in UTC when its DTSTART has a TZID.",
@@ -575,18 +598,26 @@ instance Exception CalendarParseFixableError where
           show @Until until1,
           show @Until until2
         ]
+    -- [check:ref CalendarParseFixableErrorMoreThanOneRequiredPropertyValue]
     CalendarParseFixableErrorMoreThanOneRequiredPropertyValue name v1 v2 vRest ->
       unlines $ unwords ["Multiple values of required property, guessing the first:", show @ContentLineName name] : map (show @ContentLineValue) (v1 : v2 : vRest)
+    -- [check:ref CalendarParseFixableErrorInvalidPropertyOmitted]
     CalendarParseFixableErrorInvalidPropertyOmitted cl -> unwords ["Invalid property omitted:", show @ContentLine cl]
+    -- [check:ref CalendarParseFixableErrorUnparsablePropertyOmitted]
     CalendarParseFixableErrorUnparsablePropertyOmitted cl reason ->
       unwords ["Property omitted because it did not parse:", show @ContentLine cl, either displayException displayException reason]
+    -- [check:ref CalendarParseFixableErrorPropertyNotInComponent]
     CalendarParseFixableErrorPropertyNotInComponent cl -> unwords ["Property that the component does not allow omitted:", show @ContentLine cl]
+    -- [check:ref CalendarParseFixableErrorDurationOmittedBesideEnd]
     CalendarParseFixableErrorDurationOmittedBesideEnd name duration ->
       unwords ["DURATION may not occur together with", show @ContentLineName name, "so it was omitted:", show @Duration duration]
+    -- [check:ref CalendarParseFixableErrorDurationOmittedWithoutStart]
     CalendarParseFixableErrorDurationOmittedWithoutStart duration ->
       unwords ["DURATION may only occur in a VTODO with a DTSTART, so it was omitted:", show @Duration duration]
+    -- [check:ref CalendarParseFixableErrorCopyOmitted]
     CalendarParseFixableErrorCopyOmitted uid ->
       unwords ["A calendar must not have the same component twice, so the copy was omitted:", show @UID uid]
+    -- [check:ref CalendarParseFixableErrorDuplicateUIDReplaced]
     CalendarParseFixableErrorDuplicateUIDReplaced old new ->
       unlines
         [ "A UID must be unique, except that a recurring component shares it with the components that have a RECURRENCE-ID for one of its instances.",
@@ -594,6 +625,7 @@ instance Exception CalendarParseFixableError where
           show @UID old,
           show @UID new
         ]
+    -- [check:ref CalendarParseFixableErrorRecurrenceIdentifierGuess]
     CalendarParseFixableErrorRecurrenceIdentifierGuess seriesStart old new ->
       unlines
         [ "A RECURRENCE-ID must have the same form as the DTSTART of the series that it identifies an instance of.",
@@ -602,22 +634,31 @@ instance Exception CalendarParseFixableError where
           show @RecurrenceIdentifier old,
           show @RecurrenceIdentifier new
         ]
+    -- [check:ref CalendarParseFixableErrorRecurrenceRuleOmittedWithoutStart]
     CalendarParseFixableErrorRecurrenceRuleOmittedWithoutStart rrule ->
       unwords ["An RRULE needs a DTSTART, but there was none, so the RRULE was omitted:", show @RecurrenceRule rrule]
+    -- [check:ref CalendarParseFixableErrorEndValueTypeFixed]
     CalendarParseFixableErrorEndValueTypeFixed name start old new ->
       unwords ["The value type of", show @ContentLineName name, "did not match the value type of DTSTART, so it was changed:", show @DateTimeStart start, show @(Either Date DateTime) old, show @(Either Date DateTime) new]
+    -- [check:ref CalendarParseFixableErrorEndNotLaterOmitted]
     CalendarParseFixableErrorEndNotLaterOmitted name start end ->
       unwords ["The", show @ContentLineName name, "was not later than the DTSTART, so it was omitted:", show @DateTimeStart start, show @(Either Date DateTime) end]
+    -- [check:ref CalendarParseFixableErrorAlarmRepeatWithoutDurationOmitted]
     CalendarParseFixableErrorAlarmRepeatWithoutDurationOmitted r ->
       unwords ["An alarm had a REPEAT without a DURATION, so the REPEAT was omitted:", show @Repeat r]
+    -- [check:ref CalendarParseFixableErrorAlarmDurationWithoutRepeatOmitted]
     CalendarParseFixableErrorAlarmDurationWithoutRepeatOmitted d ->
       unwords ["An alarm had a DURATION without a REPEAT, so the DURATION was omitted:", show @Duration d]
+    -- [check:ref CalendarParseFixableErrorTrailingContentLinesOmitted]
     CalendarParseFixableErrorTrailingContentLinesOmitted cls ->
       unwords ["There were content lines after the end of the component, so they were omitted:", show @(NonEmpty ContentLine) cls]
+    -- [check:ref CalendarParseFixableErrorTimeZoneIdentifierWithoutTimeZone]
     CalendarParseFixableErrorTimeZoneIdentifierWithoutTimeZone tzid ->
       unwords ["There was no VTIMEZONE for a TZID, so its date-times became floating:", show @TimeZoneIdentifierParam tzid]
+    -- [check:ref CalendarParseFixableErrorDuplicateTimeZoneOmitted]
     CalendarParseFixableErrorDuplicateTimeZoneOmitted tzid ->
       unwords ["There was more than one VTIMEZONE for a TZID, so all but the first were omitted:", show @TimeZoneIdentifierParam tzid]
+    -- [check:ref CalendarParseFixableErrorDuplicateLanguageOmitted]
     CalendarParseFixableErrorDuplicateLanguageOmitted cl ->
       unwords ["There was an earlier property with the same name in the same language, so this one was omitted:", show @ContentLine cl]
 

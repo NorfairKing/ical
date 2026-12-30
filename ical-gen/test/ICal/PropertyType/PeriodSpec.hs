@@ -21,6 +21,7 @@ spec :: Spec
 spec = do
   genValidSpec @Period
   propertyTypeSpec @Period
+  -- [check:tag PropertyTypeParseErrorUnparseablePeriod] Make sure that this still reaches the error.
   propertyTypeRefusesSpec @Period (mkSimpleContentLineValue "19970101T180000Z") (PropertyTypeParseErrorUnparseablePeriod "19970101T180000Z")
   propertyTypeRefusesSpec @Period (mkSimpleContentLineValue "19970101T180000Z/PT0S") (PropertyTypeParseErrorUnparseablePeriod "19970101T180000Z/PT0S")
   propertyTypeSpec @(NESet Period)

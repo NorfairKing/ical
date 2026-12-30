@@ -141,6 +141,7 @@ data Base64Error
 
 renderBase64Error :: Base64Error -> Text
 renderBase64Error = \case
+  -- [check:ref Base64ErrorUndecodable]
   Base64ErrorUndecodable reason -> reason
 
 #if MIN_VERSION_base64(1,0,0)

@@ -470,15 +470,26 @@ spec = do
   describe "parseICalendarByteString" $ do
     let fixableCalendars :: [(Path Rel File, [ICalParseFixableError])]
         fixableCalendars =
-          [ ([relfile|without-crlf.ics|], [ICalParseFixableErrorUnfolding UnfoldingFixableErrorNoCRLFAtEnd]),
+          [ -- [check:tag ICalParseFixableErrorUnfolding] Make sure that this still reaches the error.
+            -- [check:tag UnfoldingFixableErrorNoCRLFAtEnd] Make sure that this still reaches the error.
+            ([relfile|without-crlf.ics|], [ICalParseFixableErrorUnfolding UnfoldingFixableErrorNoCRLFAtEnd]),
+            -- [check:tag UnfoldingFixableErrorLFOnlyLineEndings] Make sure that this still reaches the error.
             ([relfile|lf-only.ics|], [ICalParseFixableErrorUnfolding UnfoldingFixableErrorLFOnlyLineEndings]),
+            -- [check:tag ICalParseFixableErrorContentLine] Make sure that this still reaches the error.
+            -- [check:tag ContentLineFixableErrorControlCharacters] Make sure that this still reaches the error.
             ([relfile|control-character.ics|], [ICalParseFixableErrorContentLine (ContentLineFixableErrorControlCharacters "\a")]),
+            -- [check:tag ContentLineFixableErrorNonAsciiPropertyName] Make sure that this still reaches the error.
             ([relfile|non-ascii-name.ics|], [ICalParseFixableErrorContentLine (ContentLineFixableErrorNonAsciiPropertyName "X-\196RGER")]),
+            -- [check:tag ContentLineFixableErrorNonAsciiParameterName] Make sure that this still reaches the error.
             ([relfile|non-ascii-parameter-name.ics|], [ICalParseFixableErrorContentLine (ContentLineFixableErrorNonAsciiParameterName "X-\196RGER")]),
+            -- [check:tag ContentLineFixableErrorDuplicateParameter] Make sure that this still reaches the error.
             ([relfile|duplicate-parameter.ics|], [ICalParseFixableErrorContentLine (ContentLineFixableErrorDuplicateParameter "LANGUAGE")]),
+            -- [check:tag ContentLineFixableErrorParameterValueList] Make sure that this still reaches the error.
             ( [relfile|link-relation-list.ics|],
               [ICalParseFixableErrorContentLine (ContentLineFixableErrorParameterValueList "LINKREL" (ParamValueUnquoted "about" :| [ParamValueUnquoted "related"]))]
             ),
+            -- [check:tag PropertyTypeFixableErrorParameter] Make sure that this still reaches the error.
+            -- [check:tag ParameterParseFixableErrorMultipleParametersFound] Make sure that this still reaches the error.
             ( [relfile|multiple-tzids.ics|],
               [ ICalParseFixableErrorCalendar
                   ( CalendarParseFixableErrorProperty
@@ -490,6 +501,7 @@ spec = do
                   )
               ]
             ),
+            -- [check:tag PropertyTypeFixableErrorRecurrenceRuleHasBothUntilAndCount] Make sure that this still reaches the error.
             ( [relfile|until-and-count.ics|],
               [ ICalParseFixableErrorCalendar
                   ( CalendarParseFixableErrorProperty
@@ -497,6 +509,9 @@ spec = do
                   )
               ]
             ),
+            -- [check:tag ICalParseFixableErrorCalendar] Make sure that this still reaches the error.
+            -- [check:tag CalendarParseFixableErrorProperty] Make sure that this still reaches the error.
+            -- [check:tag PropertyFixableErrorDateTimeNotUTC] Make sure that this still reaches the error.
             ( [relfile|dtstamp-floating.ics|],
               [ ICalParseFixableErrorCalendar
                   ( CalendarParseFixableErrorProperty
@@ -504,12 +519,15 @@ spec = do
                   )
               ]
             ),
+            -- [check:tag CalendarParseFixableErrorComponentOutsideCalendarOmitted] Make sure that this still reaches the error.
             ([relfile|component-outside-calendar.ics|], [ICalParseFixableErrorCalendar (CalendarParseFixableErrorComponentOutsideCalendarOmitted (ComponentName "VEVENT"))]),
+            -- [check:tag CalendarParseFixableErrorMissingProductIdentifier] Make sure that this still reaches the error.
             ( [relfile|missing-prodid.ics|],
               [ ICalParseFixableErrorCalendar
                   (CalendarParseFixableErrorMissingProductIdentifier (ProductIdentifier "-//CompanyThatOutputsInvalidIcal/AppThatOutputsInvalidIcal//EN"))
               ]
             ),
+            -- [check:tag CalendarParseFixableErrorObservanceUntilNotUTC] Make sure that this still reaches the error.
             ( [relfile|until-date-timezone.ics|],
               [ ICalParseFixableErrorCalendar
                   ( CalendarParseFixableErrorObservanceUntilNotUTC
@@ -519,6 +537,7 @@ spec = do
                   )
               ]
             ),
+            -- [check:tag CalendarParseFixableErrorUntilTypeGuess] Make sure that this still reaches the error.
             ( [relfile|until-utc-date-start.ics|],
               [ ICalParseFixableErrorCalendar
                   ( CalendarParseFixableErrorUntilTypeGuess
@@ -528,6 +547,7 @@ spec = do
                   )
               ]
             ),
+            -- [check:tag CalendarParseFixableErrorUntilInTimeZoneGuess] Make sure that this still reaches the error.
             ( [relfile|invalid-until.ics|],
               [ ICalParseFixableErrorCalendar
                   ( CalendarParseFixableErrorUntilInTimeZoneGuess
@@ -538,6 +558,7 @@ spec = do
                   )
               ]
             ),
+            -- [check:tag CalendarParseFixableErrorUntilWithoutTimeZoneGuess] Make sure that this still reaches the error.
             ( [relfile|until-utc-no-timezone-ahead.ics|],
               [ ICalParseFixableErrorCalendar
                   ( CalendarParseFixableErrorUntilWithoutTimeZoneGuess
@@ -548,6 +569,7 @@ spec = do
                 ICalParseFixableErrorCalendar (CalendarParseFixableErrorTimeZoneIdentifierWithoutTimeZone "Europe/Berlin")
               ]
             ),
+            -- [check:tag CalendarParseFixableErrorMoreThanOneRequiredPropertyValue] Make sure that this still reaches the error.
             ( [relfile|multiple-of-required-property.ics|],
               [ ICalParseFixableErrorCalendar
                   ( CalendarParseFixableErrorMoreThanOneRequiredPropertyValue
@@ -558,14 +580,20 @@ spec = do
                   )
               ]
             ),
+            -- [check:tag CalendarParseFixableErrorInvalidPropertyOmitted] Make sure that this still reaches the error.
             ([relfile|method-not-iana-token.ics|], [ICalParseFixableErrorCalendar (CalendarParseFixableErrorInvalidPropertyOmitted "METHOD:not a token")]),
+            -- [check:tag CalendarParseFixableErrorPropertyNotInComponent] Make sure that this still reaches the error.
             ([relfile|journal-with-geo.ics|], [ICalParseFixableErrorCalendar (CalendarParseFixableErrorPropertyNotInComponent "GEO:1.0;2.0")]),
+            -- [check:tag CalendarParseFixableErrorDurationOmittedBesideEnd] Make sure that this still reaches the error.
             ( [relfile|due-and-duration.ics|],
               [ICalParseFixableErrorCalendar (CalendarParseFixableErrorDurationOmittedBesideEnd "DUE" (DurationTime (DurTime SignPositive 1 0 0)))]
             ),
+            -- [check:tag CalendarParseFixableErrorDurationOmittedWithoutStart] Make sure that this still reaches the error.
             ( [relfile|duration-without-start.ics|],
               [ICalParseFixableErrorCalendar (CalendarParseFixableErrorDurationOmittedWithoutStart (DurationTime (DurTime SignPositive 1 0 0)))]
             ),
+            -- [check:tag CalendarParseFixableErrorCopyOmitted] Make sure that this still reaches the error.
+            -- [check:tag CalendarParseFixableErrorDuplicateUIDReplaced] Make sure that this still reaches the error.
             ( [relfile|uid-exact-copies.ics|],
               [ ICalParseFixableErrorCalendar (CalendarParseFixableErrorCopyOmitted (UID "0")),
                 ICalParseFixableErrorCalendar (CalendarParseFixableErrorCopyOmitted (UID "0")),
@@ -575,6 +603,7 @@ spec = do
                 ICalParseFixableErrorCalendar (CalendarParseFixableErrorDuplicateUIDReplaced (UID "0") (UID "0-2"))
               ]
             ),
+            -- [check:tag CalendarParseFixableErrorRecurrenceIdentifierGuess] Make sure that this still reaches the error.
             ( [relfile|recurrence-id-date-timed-series.ics|],
               [ ICalParseFixableErrorCalendar
                   ( CalendarParseFixableErrorRecurrenceIdentifierGuess
@@ -584,9 +613,11 @@ spec = do
                   )
               ]
             ),
+            -- [check:tag CalendarParseFixableErrorRecurrenceRuleOmittedWithoutStart] Make sure that this still reaches the error.
             ( [relfile|rrule-without-start-todo.ics|],
               [ICalParseFixableErrorCalendar (CalendarParseFixableErrorRecurrenceRuleOmittedWithoutStart (makeRecurrenceRule FrequencyDaily))]
             ),
+            -- [check:tag CalendarParseFixableErrorEndValueTypeFixed] Make sure that this still reaches the error.
             ( [relfile|dtend-midnight-with-date-start.ics|],
               [ ICalParseFixableErrorCalendar
                   ( CalendarParseFixableErrorEndValueTypeFixed
@@ -597,6 +628,7 @@ spec = do
                   )
               ]
             ),
+            -- [check:tag CalendarParseFixableErrorEndNotLaterOmitted] Make sure that this still reaches the error.
             ( [relfile|dtend-date-before-start.ics|],
               [ ICalParseFixableErrorCalendar
                   ( CalendarParseFixableErrorEndNotLaterOmitted
@@ -606,16 +638,21 @@ spec = do
                   )
               ]
             ),
+            -- [check:tag CalendarParseFixableErrorAlarmRepeatWithoutDurationOmitted] Make sure that this still reaches the error.
             ([relfile|alarm-repeat-without-duration.ics|], [ICalParseFixableErrorCalendar (CalendarParseFixableErrorAlarmRepeatWithoutDurationOmitted (Repeat 4))]),
+            -- [check:tag CalendarParseFixableErrorAlarmDurationWithoutRepeatOmitted] Make sure that this still reaches the error.
             ( [relfile|alarm-duration-without-repeat.ics|],
               [ICalParseFixableErrorCalendar (CalendarParseFixableErrorAlarmDurationWithoutRepeatOmitted (DurationTime (DurTime SignPositive 0 15 0)))]
             ),
+            -- [check:tag CalendarParseFixableErrorTimeZoneIdentifierWithoutTimeZone] Make sure that this still reaches the error.
             ([relfile|tzid-without-vtimezone-range.ics|], [ICalParseFixableErrorCalendar (CalendarParseFixableErrorTimeZoneIdentifierWithoutTimeZone "Nowhere")]),
+            -- [check:tag CalendarParseFixableErrorDuplicateTimeZoneOmitted] Make sure that this still reaches the error.
             ( [relfile|duplicate-timezones.ics|],
               [ ICalParseFixableErrorCalendar (CalendarParseFixableErrorDuplicateTimeZoneOmitted "a"),
                 ICalParseFixableErrorCalendar (CalendarParseFixableErrorDuplicateTimeZoneOmitted "B")
               ]
             ),
+            -- [check:tag CalendarParseFixableErrorDuplicateLanguageOmitted] Make sure that this still reaches the error.
             ( [relfile|names-in-the-same-language.ics|],
               [ ICalParseFixableErrorCalendar (CalendarParseFixableErrorDuplicateLanguageOmitted "NAME:Vacations"),
                 ICalParseFixableErrorCalendar (CalendarParseFixableErrorDuplicateLanguageOmitted "NAME;LANGUAGE=EN:Free days"),
@@ -630,17 +667,30 @@ spec = do
           `shouldBe` Right expected
     let errorCalendars :: [(Path Rel File, ICalParseError)]
         errorCalendars =
-          [ ([relfile|not-utf-8.ics|], ICalParseErrorTextDecoding (DecodeError "Data.Text.Encoding: Invalid UTF-8 stream" (Just 0xff))),
+          [ -- [check:tag ICalParseErrorTextDecoding] Make sure that this still reaches the error.
+            ([relfile|not-utf-8.ics|], ICalParseErrorTextDecoding (DecodeError "Data.Text.Encoding: Invalid UTF-8 stream" (Just 0xff))),
+            -- [check:tag ICalParseErrorUnfolding] Make sure that this still reaches the error.
+            -- [check:tag UnfoldingErrorNoCRLFAtEnd] Make sure that this still reaches the error.
             ([relfile|missing-line-break-at-the-end.ics|], ICalParseErrorUnfolding UnfoldingErrorNoCRLFAtEnd),
+            -- [check:tag CalendarParseErrorMissingRequiredProperty] Make sure that this still reaches the error.
             ([relfile|alarm-display-without-description.ics|], ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty "DESCRIPTION")),
+            -- [check:tag CalendarParseErrorAlarm] Make sure that this still reaches the error.
+            -- [check:tag AlarmParseErrorMissingAttendees] Make sure that this still reaches the error.
             ([relfile|alarm-email-without-attendees.ics|], ICalParseErrorCalendar (CalendarParseErrorAlarm AlarmParseErrorMissingAttendees)),
+            -- [check:tag CalendarParseErrorTimeZone] Make sure that this still reaches the error.
+            -- [check:tag TimeZoneParseErrorNoObservances] Make sure that this still reaches the error.
             ([relfile|timezone-without-observances.ics|], ICalParseErrorCalendar (CalendarParseErrorTimeZone TimeZoneParseErrorNoObservances)),
+            -- [check:tag TimeZoneParseErrorDTStartNotDateTime] Make sure that this still reaches the error.
             ( [relfile|timezone-dtstart-date.ics|],
               ICalParseErrorCalendar (CalendarParseErrorTimeZone (TimeZoneParseErrorDTStartNotDateTime (DateTimeStartDate (Date (fromGregorian 1970 1 1)))))
             ),
+            -- [check:tag CalendarParseErrorProperty] Make sure that this still reaches the error.
             ([relfile|missing-begin.ics|], ICalParseErrorCalendar (CalendarParseErrorProperty (PropertyParseErrorMismatchedPropertyName "BEGIN" "PRODID"))),
+            -- [check:tag CalendarParseErrorCalendarWithoutComponents] Make sure that this still reaches the error.
             ([relfile|without-components.ics|], ICalParseErrorCalendar CalendarParseErrorCalendarWithoutComponents),
+            -- [check:tag CalendarParseErrorStreamWithoutCalendars] Make sure that this still reaches the error.
             ([relfile|stream-without-calendars.ics|], ICalParseErrorCalendar CalendarParseErrorStreamWithoutCalendars),
+            -- [check:tag CalendarParseErrorObservanceUntilUnfixable] Make sure that this still reaches the error.
             ( [relfile|observance-until-before-year-0.ics|],
               ICalParseErrorCalendar
                 ( CalendarParseErrorObservanceUntilUnfixable
@@ -648,7 +698,9 @@ spec = do
                     (UntilDateTimeFloating (WholeLocalTime (fromGregorian 0 1 1) (WholeTimeOfDay 0 0 0)))
                 )
             ),
+            -- [check:tag ComponentParseErrorMissingEnd] Make sure that this still reaches the error.
             ([relfile|missing-end.ics|], ICalParseErrorCalendar (CalendarParseErrorGeneralComponent (ComponentParseErrorMissingEnd (ComponentName "VCALENDAR")))),
+            -- [check:tag ComponentParseErrorIncorrectEnd] Make sure that this still reaches the error.
             ( [relfile|missing-end-event.ics|],
               ICalParseErrorCalendar (CalendarParseErrorGeneralComponent (ComponentParseErrorIncorrectEnd (ComponentName "VEVENT") (ComponentName "VCALENDAR")))
             )
@@ -713,6 +765,7 @@ spec = do
         `shouldBe` (makeCalendar (ProductIdentifier "Example"))
           { calendarEvents = [makeEvent (UID "1") (DateTimeStamp (WholeUTCTime (fromGregorian 2020 1 1) 0))]
           }
+    -- [check:tag CalendarParseFixableErrorTrailingContentLinesOmitted] Make sure that this still reaches the error.
     it "reports the content lines that it omits after the calendar" $
       fmap
         (notesFixableErrors . snd)
@@ -1050,6 +1103,7 @@ spec = do
     it "parses a property" $ do
       actual <- shouldConformStrict $ parsePropertyFromText "SUMMARY:Example\r\n"
       actual `shouldBe` makeSummary "Example"
+    -- [check:tag ICalParseErrorContentLine] Make sure that this still reaches the error.
     it "refuses an empty text" $
       runConformLenient (parsePropertyFromText "" :: Conform ICalParseError ICalParseFixableError ICalParseWarning Summary)
         `shouldBe` Left (ICalParseErrorContentLine "No unfolded lines.")

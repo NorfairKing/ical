@@ -19,6 +19,7 @@ spec = do
   describe "DateTimes" $ do
     genValidSpec @DateTimes
     propertyTypeSpec @DateTimes
+    -- [check:tag PropertyTypeParseErrorEmptyList] Make sure that this still reaches the error.
     propertyTypeRefusesSpec @DateTimes (mkSimpleContentLineValue "") PropertyTypeParseErrorEmptyList
 
   describe "dateTimeP" $ do

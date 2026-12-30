@@ -1051,6 +1051,7 @@ spec = do
           case runConformLenient $ runCalendarR lim calendar $ recurEvents lim (calendarEvents calendar) of
             Left err -> expectationFailure $ show err
             Right (_, notes) -> pure $ notesFixableErrors notes
+    -- [check:tag RecurrenceFixableErrorIdentifierUnmatched] Make sure that this still reaches the error.
     it "reports an override that names no instance of its series" $
       fixableErrorsOf
         limit
@@ -1063,6 +1064,7 @@ spec = do
                            (UID "test")
                            (DateTimeStartDateTime (DateTimeUTC (WholeUTCTime (fromGregorian 2020 02 05) 0)))
                        ]
+    -- [check:tag RecurrenceFixableErrorIdentifierDuplicate] Make sure that this still reaches the error.
     it "reports two overrides that name the same instance at the same SEQUENCE" $
       fixableErrorsOf
         limit
@@ -1076,6 +1078,7 @@ spec = do
                            (UID "test")
                            (DateTimeStartDateTime (DateTimeUTC (WholeUTCTime (fromGregorian 2020 01 02) 0)))
                        ]
+    -- [check:tag RecurrenceFixableErrorMultipleSeries] Make sure that this still reaches the error.
     it "expands and reports two components of one UID that both leave out the RECURRENCE-ID" $ do
       let day month dayOfMonth = DateTimeStartDate $ Date $ fromGregorian 2020 month dayOfMonth
       let series start =
@@ -1101,6 +1104,7 @@ spec = do
       occurrences <- shouldConformStrict $ runRWithoutZones $ recurEvents limit [series, override]
       map occurrenceStart (S.toList (allOccurrences occurrences)) `shouldBe` [eventDateTimeStart override]
   describe "shiftDateTimeStart" $
+    -- [check:tag RecurrenceErrorThisAndFutureMismatch] Make sure that this still reaches the error.
     it "refuses starts of different value types" $ do
       let date = DateTimeStartDate (Date (fromGregorian 2020 01 05))
       let dateTime day = DateTimeStartDateTime (DateTimeUTC (WholeUTCTime (fromGregorian 2020 01 day) 36000))
@@ -1108,11 +1112,13 @@ spec = do
         `shouldBe` Left (RecurrenceErrorThisAndFutureMismatch (dateTime 2) date (dateTime 3))
   describe "recurRecurrenceRules" $ do
     let start = DateTimeStartDate (Date (fromGregorian 2020 01 01))
+    -- [check:tag RecurrenceFixableErrorMultipleRecurrenceRules] Make sure that this still reaches the error.
     it "reports multiple recurrence rules" $ do
       let ruleWithCount frequency count = (makeRecurrenceRule frequency) {recurrenceRuleUntilCount = Just (Right (Count count))}
       let rules = S.fromList [ruleWithCount FrequencyDaily 2, ruleWithCount FrequencyWeekly 3]
       fmap (notesFixableErrors . snd) (runConformLenient (runRWithoutZones (recurRecurrenceRules () limit start Nothing rules)))
         `shouldBe` Right [RecurrenceFixableErrorMultipleRecurrenceRules rules]
+    -- [check:tag RecurrenceFixableErrorByDayNumeric] Make sure that this still reaches the error.
     it "reports a numbered week day in a weekly rule" $ do
       let byDay = ByDaySpecific 2 Monday
       let rule =
@@ -1123,18 +1129,21 @@ spec = do
       fmap (notesFixableErrors . snd) (runConformLenient (runRWithoutZones (recurRecurrenceRules () limit start Nothing (S.singleton rule))))
         `shouldBe` Right [RecurrenceFixableErrorByDayNumeric byDay]
   describe "computeNewEnd" $
+    -- [check:tag RecurrenceErrorStartEndMismatch] Make sure that this still reaches the error.
     it "refuses an end of another value type than the start" $ do
       let start = DateTimeStartDate (Date (fromGregorian 2020 01 01))
       let end = RecurrenceEndDateTime (DateTimeUTC (WholeUTCTime (fromGregorian 2020 01 02) 36000))
       runConformLenient (runRWithoutZones (computeNewEnd start end start))
         `shouldBe` Left (RecurrenceErrorStartEndMismatch start end)
   describe "dateTimeExactDuration" $
+    -- [check:tag RecurrenceErrorExactDurationMismatch] Make sure that this still reaches the error.
     it "refuses a floating time beside a UTC time" $ do
       let start = DateTimeUTC (WholeUTCTime (fromGregorian 2020 01 01) 36000)
       let end = DateTimeFloating (WholeLocalTime (fromGregorian 2020 01 01) (WholeTimeOfDay 11 0 0))
       runConformLenient (runRWithoutZones (dateTimeExactDuration start end))
         `shouldBe` Left (RecurrenceErrorExactDurationMismatch start end)
   describe "resolveLocalTimeR" $
+    -- [check:tag RecurrenceErrorTimeZoneNotFound] Make sure that this still reaches the error.
     it "refuses a time zone that is not in the context" $
       runConformLenient (runRWithoutZones (resolveLocalTimeR "Nowhere" (WholeLocalTime (fromGregorian 2020 01 01) (WholeTimeOfDay 10 0 0))))
         `shouldBe` Left (RecurrenceErrorTimeZoneNotFound "Nowhere")

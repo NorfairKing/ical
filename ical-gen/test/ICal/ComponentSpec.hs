@@ -236,6 +236,7 @@ spec = do
               `shouldBe` M.fromList (zip ["a", "B"] timeZones)
 
   describe "namedComponentP" $
+    -- [check:tag CalendarParseErrorComponentIncorrectName] Make sure that this still reaches the error.
     it "refuses a component with another name" $
       forAllValid $ \component ->
         runConformLenient (namedComponentP (ComponentName "VEVENT") component :: Conform CalendarParseError CalendarParseFixableError CalendarParseWarning Alarm)

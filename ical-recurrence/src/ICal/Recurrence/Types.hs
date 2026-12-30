@@ -164,12 +164,14 @@ data RecurrenceError
 
 instance Exception RecurrenceError where
   displayException = \case
+    -- [check:ref RecurrenceErrorStartEndMismatch]
     RecurrenceErrorStartEndMismatch start end ->
       unlines
         [ "The start and the end have different value types.",
           unwords ["start:", show @DateTimeStart start],
           unwords ["end:  ", show @RecurrenceEnd end]
         ]
+    -- [check:ref RecurrenceErrorThisAndFutureMismatch]
     RecurrenceErrorThisAndFutureMismatch named overrideStart start ->
       unlines
         [ "An override of this and future instances, the instance that it names, and an instance that it covers have different value types.",
@@ -177,20 +179,26 @@ instance Exception RecurrenceError where
           unwords ["named:   ", show @DateTimeStart named],
           unwords ["covered: ", show @DateTimeStart start]
         ]
+    -- [check:ref RecurrenceErrorExactDurationMismatch]
     RecurrenceErrorExactDurationMismatch start end ->
       unlines
         [ "There is no exact duration between a floating time and a time that is not floating.",
           unwords ["start:", show @DateTime start],
           unwords ["end:  ", show @DateTime end]
         ]
+    -- [check:ref RecurrenceErrorTimeZoneNotFound]
     RecurrenceErrorTimeZoneNotFound tzid ->
       unwords ["No time zone found with identifier", show @TimeZoneIdentifierParam tzid]
+    -- [check:ref RecurrenceErrorFailedToResolveLocalTime]
     RecurrenceErrorFailedToResolveLocalTime zone localTime ->
       unwords ["Time zone", show @TimeZoneIdentifier (timeZoneId zone), "has no UTC offset for the local time", show @WholeLocalTime localTime]
+    -- [check:ref RecurrenceErrorFailedToResolveLocalTimeCached]
     RecurrenceErrorFailedToResolveLocalTimeCached _ localTime ->
       unwords ["The time zone has no UTC offset for the local time", show @WholeLocalTime localTime]
+    -- [check:ref RecurrenceErrorFailedToUnresolveUTCTime]
     RecurrenceErrorFailedToUnresolveUTCTime zone utcTime ->
       unwords ["Time zone", show @TimeZoneIdentifier (timeZoneId zone), "has no UTC offset for the UTC time", show @WholeUTCTime utcTime]
+    -- [check:ref RecurrenceErrorFailedToUnresolveUTCTimeCached]
     RecurrenceErrorFailedToUnresolveUTCTimeCached _ utcTime ->
       unwords ["The time zone has no UTC offset for the UTC time", show @WholeUTCTime utcTime]
 
@@ -207,14 +215,19 @@ data RecurrenceFixableError
 
 instance Exception RecurrenceFixableError where
   displayException = \case
+    -- [check:ref RecurrenceFixableErrorMultipleRecurrenceRules]
     RecurrenceFixableErrorMultipleRecurrenceRules rules ->
       unlines $ "Multiple recurrence rules, of which the instances were combined:" : map (show @RecurrenceRule) (S.toList rules)
+    -- [check:ref RecurrenceFixableErrorByDayNumeric]
     RecurrenceFixableErrorByDayNumeric byDay ->
       unwords ["The number of a week day was ignored, because its recurrence rule cannot have one:", show @ByDay byDay]
+    -- [check:ref RecurrenceFixableErrorIdentifierUnmatched]
     RecurrenceFixableErrorIdentifierUnmatched uid start ->
       unwords ["The component with", show @UID uid, "overrides an instance that is not in its series:", show @DateTimeStart start]
+    -- [check:ref RecurrenceFixableErrorIdentifierDuplicate]
     RecurrenceFixableErrorIdentifierDuplicate uid start ->
       unwords ["Multiple components with", show @UID uid, "override the same instance:", show @DateTimeStart start]
+    -- [check:ref RecurrenceFixableErrorMultipleSeries]
     RecurrenceFixableErrorMultipleSeries uid ->
       unwords ["Multiple components with", show @UID uid, "have no RECURRENCE-ID."]
 

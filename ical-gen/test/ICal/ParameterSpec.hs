@@ -21,7 +21,9 @@ spec = do
   describe "AlternateTextRepresentation" $ do
     genValidSpec @AlternateTextRepresentation
     parameterSpec @AlternateTextRepresentation
+    -- [check:tag ParameterParseErrorInvalidURI] Make sure that this still reaches the error.
     parameterRefusesSpec @AlternateTextRepresentation (ParamValueQuoted "no uri") (ParameterParseErrorInvalidURI "no uri")
+    -- [check:tag ParameterParseErrorUnquotedParameterFound] Make sure that this still reaches the error.
     parameterRefusesSpec @AlternateTextRepresentation (ParamValueUnquoted "jane") (ParameterParseErrorUnquotedParameterFound "jane")
     -- [section 3.2.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.1)
     --
@@ -181,6 +183,7 @@ spec = do
       case runConformStrict (parameterP @CalendarUserType (ParamValueQuoted "GROUP")) of
         Left _ -> pure ()
         Right value -> expectationFailure $ show value
+    -- [check:tag ParameterParseFixableErrorQuotedValue] Make sure that this still reaches the error.
     it "unquotes a quoted value, when parsing leniently" $
       runConformLenient (parameterP @CalendarUserType (ParamValueQuoted "GROUP"))
         `shouldBe` Right
@@ -215,6 +218,7 @@ spec = do
   describe "Delegator" $ do
     genValidSpec @Delegator
     parameterSpec @Delegator
+    -- [check:tag ParameterParseErrorInvalidCalAddress] Make sure that this still reaches the error.
     parameterRefusesSpec @Delegator (ParamValueQuoted "no address") (ParameterParseErrorInvalidCalAddress "no address")
     parameterRefusesSpec @Delegator (ParamValueUnquoted "jane") (ParameterParseErrorUnquotedParameterFound "jane")
 
@@ -272,6 +276,7 @@ spec = do
           )
     parameterExampleSpec "8BIT" Encoding8Bit
     parameterExampleSpec "BASE64" EncodingBase64
+    -- [check:tag ParameterParseErrorUnknownEncoding] Make sure that this still reaches the error.
     parameterRefusesSpec @Encoding "7BIT" (ParameterParseErrorUnknownEncoding "7BIT")
     -- From the spec:
     -- [section 3.2.7](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.7)
@@ -306,6 +311,7 @@ spec = do
           )
     it "is not valid with a space" $
       shouldBeInvalid (FormatType (RegName "text") (RegName " plain"))
+    -- [check:tag ParameterParseErrorInvalidValue] Make sure that this still reaches the error.
     it "does not parse with a space, even when parsing leniently" $
       runConformLenient (parameterP @FormatType "text/ plain")
         `shouldBe` Left (ParameterParseErrorInvalidValue "text/ plain")
@@ -534,6 +540,7 @@ spec = do
                 notesWarnings = []
               }
           )
+    -- [check:tag ParameterParseErrorUnknownRecurrenceIdentifierRange] Make sure that this still reaches the error.
     parameterRefusesSpec @RecurrenceIdentifierRange "THISANDPRIOR" (ParameterParseErrorUnknownRecurrenceIdentifierRange "THISANDPRIOR")
 
     -- [section 3.2.13](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.13)
@@ -561,6 +568,7 @@ spec = do
                 notesWarnings = []
               }
           )
+    -- [check:tag ParameterParseErrorUnknownAlarmTriggerRelationship] Make sure that this still reaches the error.
     parameterRefusesSpec @AlarmTriggerRelationship "MIDDLE" (ParameterParseErrorUnknownAlarmTriggerRelationship "MIDDLE")
 
     parameterExampleSpec "START" AlarmTriggerRelationshipStart
@@ -787,6 +795,7 @@ spec = do
                 notesWarnings = []
               }
           )
+    -- [check:tag ParameterParseErrorUnknownRSVPExpectation] Make sure that this still reaches the error.
     parameterRefusesSpec @RSVPExpectation "MAYBE" (ParameterParseErrorUnknownRSVPExpectation "MAYBE")
 
     -- [section 3.2.17](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.17)

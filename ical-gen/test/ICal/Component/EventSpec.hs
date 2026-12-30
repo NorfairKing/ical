@@ -108,6 +108,8 @@ spec = do
                 "END:VEVENT\r\n"
               ]
       event `shouldBe` expected
+    -- [check:tag CalendarParseErrorEndValueTypeUnfixable] Make sure that this still reaches the error.
+    -- [check:tag ICalParseErrorCalendar] Make sure that this still reaches the error.
     it "refuses an end that cannot get the value type of its start, when parsing leniently" $ do
       let rendered =
             T.concat

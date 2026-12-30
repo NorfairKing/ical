@@ -22,6 +22,7 @@ spec = do
   describe "Frequency" $ do
     genValidSpec @Frequency
     recurrenceRulePartSpec @Frequency
+    -- [check:tag PropertyTypeParseErrorUnknownFrequency] Make sure that this still reaches the error.
     recurrenceRulePartRefusesSpec @Frequency "FORTNIGHTLY" (PropertyTypeParseErrorUnknownFrequency "FORTNIGHTLY")
   describe "Interval" $ do
     genValidSpec @Interval
@@ -30,6 +31,7 @@ spec = do
         forAllValid $ \interval ->
           cover 1 (unInterval interval > 1000) "large interval" True
     recurrenceRulePartSpec @Interval
+    -- [check:tag PropertyTypeParseErrorUnReadableInterval] Make sure that this still reaches the error.
     recurrenceRulePartRefusesSpec @Interval "-1" (PropertyTypeParseErrorUnReadableInterval "-1")
     recurrenceRulePartExampleSpec "1" (Interval 1)
     -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
@@ -39,6 +41,7 @@ spec = do
     --    which intervals the recurrence rule repeats.
     -- @
     recurrenceRulePartRefusesSpec @Interval "many" (PropertyTypeParseErrorUnReadableInterval "many")
+    -- [check:tag PropertyTypeParseErrorRecurrenceRulePartOutOfRange] Make sure that this still reaches the error.
     recurrenceRulePartRefusesSpec @Interval "0" (PropertyTypeParseErrorRecurrenceRulePartOutOfRange "INTERVAL" "0")
 
   describe "Until" $ do
@@ -54,6 +57,7 @@ spec = do
   describe "Count" $ do
     genValidSpec @Count
     recurrenceRulePartSpec @Count
+    -- [check:tag PropertyTypeParseErrorUnReadableCount] Make sure that this still reaches the error.
     recurrenceRulePartRefusesSpec @Count "-1" (PropertyTypeParseErrorUnReadableCount "-1")
     recurrenceRulePartRefusesSpec @Count "many" (PropertyTypeParseErrorUnReadableCount "many")
     recurrenceRulePartExampleSpec "1" (Count 1)
@@ -75,6 +79,7 @@ spec = do
   describe "BySecond" $ do
     genValidSpec @BySecond
     recurrenceRulePartSpec @(Set BySecond)
+    -- [check:tag PropertyTypeParseErrorUnReadableBySecond] Make sure that this still reaches the error.
     recurrenceRulePartRefusesSpec @(Set BySecond) "18446744073709551616" (PropertyTypeParseErrorUnReadableBySecond "18446744073709551616")
     recurrenceRulePartExampleSpec @(Set BySecond) "1" [BySecond 1]
     -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
@@ -88,6 +93,7 @@ spec = do
   describe "ByMinute" $ do
     genValidSpec @ByMinute
     recurrenceRulePartSpec @(Set ByMinute)
+    -- [check:tag PropertyTypeParseErrorUnReadableByMinute] Make sure that this still reaches the error.
     recurrenceRulePartRefusesSpec @(Set ByMinute) "18446744073709551616" (PropertyTypeParseErrorUnReadableByMinute "18446744073709551616")
     recurrenceRulePartExampleSpec @(Set ByMinute) "1" [ByMinute 1]
     -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
@@ -102,6 +108,7 @@ spec = do
     genValidSpec @ByHour
     recurrenceRulePartSpec @(Set ByHour)
     recurrenceRulePartExampleSpec @(Set ByHour) "" []
+    -- [check:tag PropertyTypeParseErrorUnReadableByHour] Make sure that this still reaches the error.
     recurrenceRulePartRefusesSpec @(Set ByHour) "18446744073709551616" (PropertyTypeParseErrorUnReadableByHour "18446744073709551616")
     recurrenceRulePartExampleSpec @(Set ByHour) "1" [ByHour 1]
     -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
@@ -118,9 +125,11 @@ spec = do
     it "parses a positive ordinal with a sign" $ do
       actual <- shouldConformStrict $ recurrenceRulePartP "+1MO"
       actual `shouldBe` ([ByDaySpecific 1 Monday] :: Set ByDay)
+    -- [check:tag PropertyTypeParseErrorUnReadableByDay] Make sure that this still reaches the error.
     recurrenceRulePartRefusesSpec @(Set ByDay) "18446744073709551617MO" (PropertyTypeParseErrorUnReadableByDay "18446744073709551617MO")
     recurrenceRulePartRefusesSpec @(Set ByDay) "+-1MO" (PropertyTypeParseErrorUnReadableByDay "+-1MO")
     recurrenceRulePartRefusesSpec @(Set ByDay) "XX" (PropertyTypeParseErrorUnReadableByDay "XX")
+    -- [check:tag PropertyTypeParseErrorUnReadableDayOfWeek] Make sure that this still reaches the error.
     recurrenceRulePartRefusesSpec @(Set ByDay) "1XX" (PropertyTypeParseErrorUnReadableDayOfWeek "XX")
     recurrenceRulePartExampleSpec @(Set ByDay)
       "SU"
@@ -173,6 +182,7 @@ spec = do
   describe "ByMonthDay" $ do
     genValidSpec @ByMonthDay
     recurrenceRulePartSpec @(Set ByMonthDay)
+    -- [check:tag PropertyTypeParseErrorUnReadableByMonthDay] Make sure that this still reaches the error.
     recurrenceRulePartRefusesSpec @(Set ByMonthDay) "18446744073709551617" (PropertyTypeParseErrorUnReadableByMonthDay "18446744073709551617")
     recurrenceRulePartExampleSpec @(Set ByMonthDay) "1" [ByMonthDay 1]
     -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
@@ -187,6 +197,7 @@ spec = do
   describe "ByYearDay" $ do
     genValidSpec @ByYearDay
     recurrenceRulePartSpec @(Set ByYearDay)
+    -- [check:tag PropertyTypeParseErrorUnReadableByYearDay] Make sure that this still reaches the error.
     recurrenceRulePartRefusesSpec @(Set ByYearDay) "18446744073709551617" (PropertyTypeParseErrorUnReadableByYearDay "18446744073709551617")
     recurrenceRulePartExampleSpec @(Set ByYearDay) "1" [ByYearDay 1]
     -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
@@ -201,6 +212,7 @@ spec = do
   describe "ByWeekNo" $ do
     genValidSpec @ByWeekNo
     recurrenceRulePartSpec @(Set ByWeekNo)
+    -- [check:tag PropertyTypeParseErrorUnReadableByWeekNo] Make sure that this still reaches the error.
     recurrenceRulePartRefusesSpec @(Set ByWeekNo) "18446744073709551617" (PropertyTypeParseErrorUnReadableByWeekNo "18446744073709551617")
     recurrenceRulePartExampleSpec @(Set ByWeekNo) "1" [ByWeekNo 1]
     -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
@@ -217,6 +229,7 @@ spec = do
   describe "ByMonth" $ do
     genValidSpec @ByMonth
     recurrenceRulePartSpec @(Set ByMonth)
+    -- [check:tag PropertyTypeParseErrorUnReadableByMonth] Make sure that this still reaches the error.
     recurrenceRulePartRefusesSpec @(Set ByMonth) "18446744073709551617" (PropertyTypeParseErrorUnReadableByMonth "18446744073709551617")
     recurrenceRulePartRefusesSpec @(Set ByMonth) "13" (PropertyTypeParseErrorUnReadableByMonth "13")
     recurrenceRulePartExampleSpec @(Set ByMonth) "1" [ByMonth MonthJanuary]
@@ -228,6 +241,7 @@ spec = do
         forAllValid $ \setPos ->
           cover 1 (abs (unBySetPos setPos) == 366) "bound" True
     recurrenceRulePartSpec @(Set BySetPos)
+    -- [check:tag PropertyTypeParseErrorUnReadableBySetPos] Make sure that this still reaches the error.
     recurrenceRulePartRefusesSpec @(Set BySetPos) "18446744073709551617" (PropertyTypeParseErrorUnReadableBySetPos "18446744073709551617")
     recurrenceRulePartExampleSpec @(Set BySetPos) "1" [BySetPos 1]
     -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
@@ -281,6 +295,7 @@ spec = do
                   }
            in cover 5 (rule == plainRule) "no BY parts" True
     propertyTypeSpec @RecurrenceRule
+    -- [check:tag PropertyTypeParseErrorRecurrenceRulePartNotFound] Make sure that this still reaches the error.
     propertyTypeRefusesSpec @RecurrenceRule (mkSimpleContentLineValue "COUNT=1") (PropertyTypeParseErrorRecurrenceRulePartNotFound "FREQ")
     propertyTypeExampleSpec
       (mkSimpleContentLineValue "FREQ=YEARLY;INTERVAL=2;BYMINUTE=30;BYHOUR=8,9;BYDAY=SU;BYMONTH=1")

@@ -33,12 +33,14 @@ spec = do
         case runConformLenient (parseUnfoldedLines t) of
           Left _ -> pure ()
           Right (unfoldedLines, _) -> shouldBeValid unfoldedLines
+    -- [check:tag UnfoldingFixableErrorLoneLineFeed] Make sure that this still reaches the error.
     it "refuses a lone line feed in a document with CRLF line breaks when parsing strictly" $
       runConformStrict (parseUnfoldedLines "A\r\nB\nC\r\n")
         `shouldBe` (Left (Right (Notes [UnfoldingFixableErrorLoneLineFeed] [])) :: Either (Either UnfoldingError (Notes UnfoldingFixableError Void)) [UnfoldedLine])
     it "reads a lone line feed in a document with CRLF line breaks as a line break when parsing leniently" $
       (fst <$> runConformLenient (parseUnfoldedLines "A\r\nB\nC\r\n"))
         `shouldBe` (Right ["A", "B", "C"] :: Either UnfoldingError [UnfoldedLine])
+    -- [check:tag UnfoldingFixableErrorLoneCarriageReturnRemoved] Make sure that this still reaches the error.
     it "refuses a lone carriage return when parsing strictly" $
       runConformStrict (parseUnfoldedLines "A\rB\r\n")
         `shouldBe` (Left (Right (Notes [UnfoldingFixableErrorLoneCarriageReturnRemoved] [])) :: Either (Either UnfoldingError (Notes UnfoldingFixableError Void)) [UnfoldedLine])

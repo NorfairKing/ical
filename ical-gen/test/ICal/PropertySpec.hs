@@ -35,7 +35,9 @@ spec = do
   describe "CalendarScale" $ do
     genValidSpec @CalendarScale
     propertySpec @CalendarScale
+    -- [check:tag PropertyParseErrorUnknownCalendarScale] Make sure that this still reaches the error.
     propertyRefusesSpec @CalendarScale "CALSCALE:JULIAN" (PropertyParseErrorUnknownCalendarScale "JULIAN")
+    -- [check:tag PropertyParseErrorMismatchedPropertyName] Make sure that this still reaches the error.
     propertyRefusesSpec @CalendarScale "METHOD:GREGORIAN" (PropertyParseErrorMismatchedPropertyName "CALSCALE" "METHOD")
 
     -- [section 3.7.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.7.1)
@@ -113,8 +115,11 @@ spec = do
             versionMaximum = VersionIdentifier "2.0"
           }
       )
+    -- [check:tag PropertyParseErrorUnReadableVersion] Make sure that this still reaches the error.
     propertyRefusesSpec @Version "VERSION:a\\b" (PropertyParseErrorUnReadableVersion "a\\b")
     propertyParseExampleSpec "VERSION;VALUE=TEXT:2.0" version20
+    -- [check:tag PropertyParseErrorPropertyType] Make sure that this still reaches the error.
+    -- [check:tag PropertyTypeParseErrorUnexpectedValueType] Make sure that this still reaches the error.
     propertyRefusesSpec @Version
       "VERSION;VALUE=FLOAT:2.0"
       (PropertyParseErrorPropertyType (PropertyTypeParseErrorUnexpectedValueType ValueDataTypeFloat ValueDataTypeText))
@@ -141,6 +146,7 @@ spec = do
     propertyParseExampleSpec
       "ATTACH;VALUE=URI;FMTTYPE=text/plain:https://example.com/a.txt"
       (AttachmentURI (Just (FormatType (RegName "text") (RegName "plain"))) "https://example.com/a.txt")
+    -- [check:tag PropertyParseErrorValueMismatch] Make sure that this still reaches the error.
     propertyRefusesSpec @Attachment "ATTACH;VALUE=TEXT:foo" (PropertyParseErrorValueMismatch "ATTACH" (Just ValueDataTypeText) (Just ValueDataTypeURI) [ValueDataTypeBinary])
     -- From [Erratum 5602](https://www.rfc-editor.org/errata/eid5602):
     --
@@ -557,6 +563,7 @@ spec = do
             geographicPositionLon = 0
           }
       )
+    -- [check:tag PropertyParseErrorUnReadableGeographicPosition] Make sure that this still reaches the error.
     propertyRefusesSpec @GeographicPosition "GEO:somewhere" (PropertyParseErrorUnReadableGeographicPosition "somewhere")
     -- [section 3.8.1.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.6)
     --
@@ -574,6 +581,7 @@ spec = do
     propertyRefusesSpec @GeographicPosition
       "GEO;VALUE=TEXT:37.386013;-122.082932"
       (PropertyParseErrorPropertyType (PropertyTypeParseErrorUnexpectedValueType ValueDataTypeText ValueDataTypeFloat))
+    -- [check:tag PropertyFixableErrorGeographicPositionTextEncoded] Make sure that this still reaches the error.
     it "parses a position with an escaped semicolon, with a fixable error" $
       runConformLenient (propertyContentLineP "GEO:12.3\\;45.6")
         `shouldBe` Right
@@ -608,6 +616,7 @@ spec = do
             geographicPositionLon = 122.082932
           }
       )
+    -- [check:tag PropertyFixableErrorPropertyType] Make sure that this still reaches the error.
     it "reads an exponent, when parsing leniently" $
       runConformLenient (propertyContentLineP "GEO:1e1;1")
         `shouldBe` Right
@@ -668,6 +677,7 @@ spec = do
   describe "Status" $ do
     genValidSpec @Status
     propertySpec @Status
+    -- [check:tag PropertyParseErrorUnknownStatus] Make sure that this still reaches the error.
     propertyRefusesSpec @Status "STATUS:WAITING" (PropertyParseErrorUnknownStatus "WAITING")
     -- From the spec:
     -- [section 3.8.1.11](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.11)
@@ -683,6 +693,7 @@ spec = do
   describe "PercentComplete" $ do
     genValidSpec @PercentComplete
     propertySpec @PercentComplete
+    -- [check:tag PropertyParseErrorIntegerOutOfRange] Make sure that this still reaches the error.
     propertyRefusesSpec @PercentComplete "PERCENT-COMPLETE:101" (PropertyParseErrorIntegerOutOfRange "PERCENT-COMPLETE" 101)
     propertyRefusesSpec @PercentComplete "PERCENT-COMPLETE:256" (PropertyParseErrorIntegerOutOfRange "PERCENT-COMPLETE" 256)
     propertyRefusesSpec @PercentComplete "PERCENT-COMPLETE:-1" (PropertyParseErrorIntegerOutOfRange "PERCENT-COMPLETE" (-1))
@@ -730,6 +741,7 @@ spec = do
 
     it "is invalid above 9" $
       shouldBeInvalid (Priority 10)
+    -- [check:tag PropertyFixableErrorPriorityClamped] Make sure that this still reaches the error.
     it "refuses a priority above 9 when parsing strictly" $
       runConformStrict (propertyContentLineP "PRIORITY:15")
         `shouldBe` (Left (Right (Notes [PropertyFixableErrorPriorityClamped 15 (Priority 9)] [])) :: Either (Either PropertyParseError (Notes PropertyFixableError Void)) Priority)
@@ -930,9 +942,11 @@ spec = do
                 relatedToRelationshipType = relationshipType,
                 relatedToGap = Nothing
               }
+        -- [check:tag PropertyParseErrorHierarchicalRelationshipWithURI] Make sure that this still reaches the error.
         it "refuses a URI, even when parsing leniently" $
           fmap fst (runConformLenient (hierarchicalRelativeP relationshipType (RelativeURI "https://example.com/a")))
             `shouldBe` Left (PropertyParseErrorHierarchicalRelationshipWithURI relationshipType "https://example.com/a")
+        -- [check:tag PropertyFixableErrorHierarchicalRelationshipWithText] Make sure that this still reaches the error.
         it "reads a TEXT as a UID, as a fixable error" $
           runConformLenient (hierarchicalRelativeP relationshipType (RelativeText "a"))
             `shouldBe` Right
@@ -1143,6 +1157,7 @@ spec = do
   describe "Transparency" $ do
     genValidSpec @Transparency
     propertySpec @Transparency
+    -- [check:tag PropertyParseErrorUnknownTransparency] Make sure that this still reaches the error.
     propertyRefusesSpec @Transparency "TRANSP:GLASS" (PropertyParseErrorUnknownTransparency "GLASS")
 
     -- [section 3.8.2.7](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.7)
@@ -1761,6 +1776,7 @@ spec = do
     genValidSpec @RequestStatusCode
     genValidSpec @RequestStatusLevel
     propertySpec @RequestStatus
+    -- [check:tag PropertyParseErrorUnReadableStatusCode] Make sure that this still reaches the error.
     propertyRefusesSpec @RequestStatus "REQUEST-STATUS:success;Success" (PropertyParseErrorUnReadableStatusCode "success;Success")
     propertyRefusesSpec @RequestStatus "REQUEST-STATUS:2.0" (PropertyParseErrorUnReadableStatusCode "2.0")
 
@@ -1786,6 +1802,7 @@ spec = do
       (makeRequestStatus (RequestStatusCode (RequestStatusLevel "2") (RequestStatusLevel "01") Nothing) "Success")
     -- statcode ";" statdesc [";" extdata]
     -- extdata    = text
+    -- [check:tag PropertyFixableErrorRequestStatusUnescapedSemicolon] Make sure that this still reaches the error.
     it "keeps unescaped semicolons in the exception data, with a fixable error" $
       case runConformLenient $ propertyContentLineP "REQUEST-STATUS:3.1;Invalid property value;RRULE:FREQ=WEEKLY;INTERVAL=2" of
         Left err -> expectationFailure $ show err
@@ -1945,6 +1962,7 @@ spec = do
     -- default" in the "Value Type" definition to indicate that the "VALUE"
     -- parameter has to be included.
     -- @
+    -- [check:tag PropertyFixableErrorMissingValueDataType] Make sure that this still reaches the error.
     it "refuses one without a VALUE parameter when parsing strictly" $
       runConformStrict (propertyContentLineP "REFRESH-INTERVAL:P1W")
         `shouldBe` (Left (Right (Notes [PropertyFixableErrorMissingValueDataType "REFRESH-INTERVAL" ValueDataTypeDuration] [])) :: Either (Either PropertyParseError (Notes PropertyFixableError Void)) RefreshInterval)
@@ -2133,6 +2151,7 @@ spec = do
   describe "Color" $ do
     genValidSpec @Color
     propertySpec @Color
+    -- [check:tag PropertyParseErrorUnknownColor] Make sure that this still reaches the error.
     propertyRefusesSpec @Color "COLOR:octarine" (PropertyParseErrorUnknownColor "octarine")
 
     it "accepts the same color names as before" $
@@ -2267,6 +2286,7 @@ spec = do
     -- Description:  This parameter MUST be specified on all LINK properties
     --    and define the type of reference.
     -- @
+    -- [check:tag PropertyParseErrorMissingParameter] Make sure that this still reaches the error.
     propertyRefusesSpec @Link
       "LINK;VALUE=URI:https://example.com/events"
       (PropertyParseErrorMissingParameter "LINK" "LINKREL")
@@ -2490,6 +2510,7 @@ spec = do
         case runConformStrict (otherPropertyP withTimeZoneIdentifier) of
           Left _ -> pure ()
           Right otherProperty -> expectationFailure $ show otherProperty
+      -- [check:tag PropertyTypeFixableErrorParameterOmitted] Make sure that this still reaches the error.
       it "omits the TZID, when parsing leniently" $ do
         expected <- shouldConformStrict (otherPropertyP withoutTimeZoneIdentifier)
         case runConformLenient (otherPropertyP withTimeZoneIdentifier) of

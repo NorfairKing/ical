@@ -74,7 +74,9 @@ data PropertyParseError
 
 instance Exception PropertyParseError where
   displayException = \case
+    -- [check:ref PropertyParseErrorPropertyType]
     PropertyParseErrorPropertyType ptpe -> displayException ptpe
+    -- [check:ref PropertyParseErrorMismatchedPropertyName]
     PropertyParseErrorMismatchedPropertyName expected actual ->
       unwords
         [ "Expected content line with name",
@@ -83,16 +85,27 @@ instance Exception PropertyParseError where
           show @ContentLineName actual,
           "instead."
         ]
+    -- [check:ref PropertyParseErrorUnknownCalendarScale]
     PropertyParseErrorUnknownCalendarScale t -> unwords ["Unknown Calendar Scale:", show @Text t]
+    -- [check:ref PropertyParseErrorUnReadableGeographicPosition]
     PropertyParseErrorUnReadableGeographicPosition t -> unwords ["Unreadable Geographic position:", show @Text t]
+    -- [check:ref PropertyParseErrorUnknownStatus]
     PropertyParseErrorUnknownStatus t -> unwords ["Unknown Status:", show @Text t]
+    -- [check:ref PropertyParseErrorUnknownTransparency]
     PropertyParseErrorUnknownTransparency t -> unwords ["Unknown Transparency:", show @Text t]
+    -- [check:ref PropertyParseErrorUnknownColor]
     PropertyParseErrorUnknownColor t -> unwords ["Unknown Color:", show @Text t]
+    -- [check:ref PropertyParseErrorUnReadableStatusCode]
     PropertyParseErrorUnReadableStatusCode t -> unwords ["Unreadable status code:", show @Text t]
+    -- [check:ref PropertyParseErrorUnReadableVersion]
     PropertyParseErrorUnReadableVersion t -> unwords ["Unreadable version:", show @Text t]
+    -- [check:ref PropertyParseErrorIntegerOutOfRange]
     PropertyParseErrorIntegerOutOfRange name i -> unwords ["Integer out of range for", show @ContentLineName name, "property:", show @Int32 i]
+    -- [check:ref PropertyParseErrorMissingParameter]
     PropertyParseErrorMissingParameter name param -> unwords ["The property", show @ContentLineName name, "must have a parameter", show @ParamName param, "but does not."]
+    -- [check:ref PropertyParseErrorHierarchicalRelationshipWithURI]
     PropertyParseErrorHierarchicalRelationshipWithURI relationshipType uri -> unwords ["A relationship of type", show @RelationshipType relationshipType, "must have a UID as its value, but has a URI:", show @URI uri]
+    -- [check:ref PropertyParseErrorValueMismatch]
     PropertyParseErrorValueMismatch name actualType mDefaultType otherTypes ->
       unlines
         [ unwords ["Mismatched value type for:", show @ContentLineName name],
@@ -123,17 +136,24 @@ data PropertyFixableError
 
 instance Exception PropertyFixableError where
   displayException = \case
+    -- [check:ref PropertyFixableErrorPropertyType]
     PropertyFixableErrorPropertyType ptfe -> displayException ptfe
+    -- [check:ref PropertyFixableErrorPriorityClamped]
     PropertyFixableErrorPriorityClamped i p ->
       unwords ["The priority", show @Int32 i, "is outside of the range 0 to 9, so it was clamped to", show @Word8 (unPriority p)]
+    -- [check:ref PropertyFixableErrorRequestStatusUnescapedSemicolon]
     PropertyFixableErrorRequestStatusUnescapedSemicolon t ->
       unwords ["The exception data of a request status contains unescaped semicolons:", show @Text t]
+    -- [check:ref PropertyFixableErrorDateTimeNotUTC]
     PropertyFixableErrorDateTimeNotUTC dt ->
       unwords ["The date-time must be in UTC, but is not, so it was read as if it were in UTC:", show @DateTime dt]
+    -- [check:ref PropertyFixableErrorMissingValueDataType]
     PropertyFixableErrorMissingValueDataType name valueDataType ->
       unwords ["The property", show @ContentLineName name, "must have a VALUE parameter, but does not, so its value type was assumed to be", show @ValueDataType valueDataType]
+    -- [check:ref PropertyFixableErrorHierarchicalRelationshipWithText]
     PropertyFixableErrorHierarchicalRelationshipWithText relationshipType t ->
       unwords ["A relationship of type", show @RelationshipType relationshipType, "must have a UID as its value, but has a TEXT, so it was read as a UID:", show @Text t]
+    -- [check:ref PropertyFixableErrorGeographicPositionTextEncoded]
     PropertyFixableErrorGeographicPositionTextEncoded t ->
       unwords ["The geographic position was TEXT-encoded but should not have been:", show @Text t]
 

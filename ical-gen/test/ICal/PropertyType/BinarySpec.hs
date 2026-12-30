@@ -18,6 +18,7 @@ spec = do
   describe "Binary" $ do
     genValidSpec @Binary
     propertyTypeSpec @Binary
+    -- [check:tag PropertyTypeParseErrorParameter] Make sure that this still reaches the error.
     propertyTypeRefusesSpec @Binary
       ( ContentLineValue
           { contentLineValueParams = M.singleton "ENCODING" (pure "7BIT"),
@@ -25,10 +26,12 @@ spec = do
           }
       )
       (PropertyTypeParseErrorParameter (ParameterParseErrorUnknownEncoding "7BIT"))
+    -- [check:tag PropertyTypeParseErrorUnparseableBinary] Make sure that this still reaches the error.
     propertyTypeRefusesSpec @Binary (mkSimpleContentLineValue "Zm9v") (PropertyTypeParseErrorUnparseableBinary "Zm9v" "No ENCODING=BASE64 found for BINARY value")
     propertyTypeRefusesSpec @Binary (insertParam Encoding8Bit (mkSimpleContentLineValue "Zm9v")) (PropertyTypeParseErrorUnparseableBinary "Zm9v" "ENCODING=8BIT found for BINARY value instead of ENCODING=BASE64")
 
   describe "propertyTypeP" $
+    -- [check:tag Base64ErrorUndecodable] Make sure that this still reaches the error.
     it "refuses a value that is not BASE64 with the reason" $
       case parseBinary "%%%" of
         Right b -> expectationFailure $ show b

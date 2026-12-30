@@ -296,15 +296,19 @@ spec = do
     let tz = makeTimeZone (TimeZoneIdentifier "Nowhere") S.empty
     let localTime = WholeLocalTime (Time.fromGregorian 2023 7 25) (WholeTimeOfDay 19 0 0)
     let utcTime = wholeLocalTimeToUTC Time.utc localTime
+    -- [check:tag RecurrenceErrorFailedToResolveLocalTime] Make sure that this still reaches the error.
     it "fails to resolve a local time without a context" $
       runConformLenient (resolveLocalTime tz localTime)
         `shouldBe` Left (RecurrenceErrorFailedToResolveLocalTime tz localTime)
+    -- [check:tag RecurrenceErrorFailedToUnresolveUTCTime] Make sure that this still reaches the error.
     it "fails to unresolve a UTC time without a context" $
       runConformLenient (unresolveUTCTime tz utcTime)
         `shouldBe` Left (RecurrenceErrorFailedToUnresolveUTCTime tz utcTime)
+    -- [check:tag RecurrenceErrorFailedToResolveLocalTimeCached] Make sure that this still reaches the error.
     it "fails to resolve a local time" $
       runConformLenient (runR limit [(param, tz)] (resolveLocalTimeR param localTime))
         `shouldBe` Left (RecurrenceErrorFailedToResolveLocalTimeCached M.empty localTime)
+    -- [check:tag RecurrenceErrorFailedToUnresolveUTCTimeCached] Make sure that this still reaches the error.
     it "fails to unresolve a UTC time" $
       runConformLenient (runR limit [(param, tz)] (unresolveUTCTimeR param utcTime))
         `shouldBe` Left (RecurrenceErrorFailedToUnresolveUTCTimeCached M.empty utcTime)

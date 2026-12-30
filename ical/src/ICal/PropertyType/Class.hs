@@ -140,47 +140,75 @@ data PropertyTypeParseError
 
 instance Exception PropertyTypeParseError where
   displayException = \case
+    -- [check:ref PropertyTypeParseErrorParameter]
     PropertyTypeParseErrorParameter pe -> displayException pe
+    -- [check:ref PropertyTypeParseErrorTimeStr]
     PropertyTypeParseErrorTimeStr formatStr inputStr ->
       unlines
         [ unwords ["Could not parse time value:", show @String inputStr],
           unwords ["using format string:", show @String formatStr]
         ]
+    -- [check:ref PropertyTypeParseErrorUnexpectedValueType]
     PropertyTypeParseErrorUnexpectedValueType actual expected ->
       unlines
         [ "Unexpected value type.",
           unwords ["actual:   ", show @ValueDataType actual],
           unwords ["expected: ", show @ValueDataType expected]
         ]
+    -- [check:ref PropertyTypeParseErrorUnparseableBinary]
     PropertyTypeParseErrorUnparseableBinary t err ->
       unlines
         [ unwords ["Unparseable BINARY:", show @Text err],
           show @Text t
         ]
+    -- [check:ref PropertyTypeParseErrorUnparseableBoolean]
     PropertyTypeParseErrorUnparseableBoolean t -> unwords ["Unparseable BOOLEAN", show @Text t]
+    -- [check:ref PropertyTypeParseErrorUnparseableInteger]
     PropertyTypeParseErrorUnparseableInteger t -> unwords ["Unparseable INTEGER", show @Text t]
+    -- [check:ref PropertyTypeParseErrorUnparseableURI]
     PropertyTypeParseErrorUnparseableURI t -> unwords ["Unparseable URI", show @Text t]
+    -- [check:ref PropertyTypeParseErrorXMLReferenceWithoutAnchor]
     PropertyTypeParseErrorXMLReferenceWithoutAnchor t -> unwords ["The XML-REFERENCE has no anchor:", show @Text t]
+    -- [check:ref PropertyTypeParseErrorUnparseableUTCOffset]
     PropertyTypeParseErrorUnparseableUTCOffset t -> unwords ["Unparseable UTC Offset", show @Text t]
+    -- [check:ref PropertyTypeParseErrorUnparseablePeriod]
     PropertyTypeParseErrorUnparseablePeriod t -> unwords ["Unparseable Period", show @Text t]
+    -- [check:ref PropertyTypeParseErrorUnparseableDuration]
     PropertyTypeParseErrorUnparseableDuration t -> unwords ["Unparseable Duration", show @(ParseErrorBundle Text Void) t]
+    -- [check:ref PropertyTypeParseErrorRecurrenceRulePartNotFound]
     PropertyTypeParseErrorRecurrenceRulePartNotFound t -> unwords ["Recurrence rule part not found:", show @Text t]
+    -- [check:ref PropertyTypeParseErrorRecurrenceRulePartOutOfRange]
     PropertyTypeParseErrorRecurrenceRulePartOutOfRange name t ->
       unwords ["Recurrence rule part", T.unpack name, "value out of range:", show @Text t]
+    -- [check:ref PropertyTypeParseErrorUnparseableFloatingPoint]
     PropertyTypeParseErrorUnparseableFloatingPoint t -> unwords ["Unparseable Floating point number", show @Text t]
+    -- [check:ref PropertyTypeParseErrorUnknownFrequency]
     PropertyTypeParseErrorUnknownFrequency s -> unwords ["Unknown FREQ value:", show @Text s]
+    -- [check:ref PropertyTypeParseErrorUnReadableInterval]
     PropertyTypeParseErrorUnReadableInterval s -> unwords ["Unreadable INTERVAL value:", show @Text s]
+    -- [check:ref PropertyTypeParseErrorUnReadableCount]
     PropertyTypeParseErrorUnReadableCount s -> unwords ["Unreadable COUNT value:", show @Text s]
+    -- [check:ref PropertyTypeParseErrorUnReadableBySecond]
     PropertyTypeParseErrorUnReadableBySecond s -> unwords ["Unreadable BYSECOND value:", show @Text s]
+    -- [check:ref PropertyTypeParseErrorUnReadableByMinute]
     PropertyTypeParseErrorUnReadableByMinute s -> unwords ["Unreadable BYMINUTE value:", show @Text s]
+    -- [check:ref PropertyTypeParseErrorUnReadableByHour]
     PropertyTypeParseErrorUnReadableByHour s -> unwords ["Unreadable BYHOUR value:", show @Text s]
+    -- [check:ref PropertyTypeParseErrorUnReadableByDay]
     PropertyTypeParseErrorUnReadableByDay s -> unwords ["Unreadable BYDAY value:", show @Text s]
+    -- [check:ref PropertyTypeParseErrorUnReadableByMonthDay]
     PropertyTypeParseErrorUnReadableByMonthDay s -> unwords ["Unreadable BYMONTHDAY value:", show @Text s]
+    -- [check:ref PropertyTypeParseErrorUnReadableByYearDay]
     PropertyTypeParseErrorUnReadableByYearDay s -> unwords ["Unreadable BYYEARDAY value:", show @Text s]
+    -- [check:ref PropertyTypeParseErrorUnReadableByWeekNo]
     PropertyTypeParseErrorUnReadableByWeekNo s -> unwords ["Unreadable BYWEEKNO value:", show @Text s]
+    -- [check:ref PropertyTypeParseErrorUnReadableByMonth]
     PropertyTypeParseErrorUnReadableByMonth s -> unwords ["Unreadable BYMONTH value:", show @Text s]
+    -- [check:ref PropertyTypeParseErrorUnReadableBySetPos]
     PropertyTypeParseErrorUnReadableBySetPos s -> unwords ["Unreadable BYSETPOS value:", show @Text s]
+    -- [check:ref PropertyTypeParseErrorUnReadableDayOfWeek]
     PropertyTypeParseErrorUnReadableDayOfWeek s -> unwords ["Unknown day of week value:", show @(CI Text) s]
+    -- [check:ref PropertyTypeParseErrorEmptyList]
     PropertyTypeParseErrorEmptyList -> "Expected at least one value, but the list of values is empty."
 
 data PropertyTypeFixableError
@@ -226,12 +254,19 @@ data PropertyTypeFixableError
 
 instance Exception PropertyTypeFixableError where
   displayException = \case
+    -- [check:ref PropertyTypeFixableErrorParameter]
     PropertyTypeFixableErrorParameter ppfe -> displayException ppfe
+    -- [check:ref PropertyTypeFixableErrorParameterOmitted]
     PropertyTypeFixableErrorParameterOmitted name values -> unwords ["A parameter that the value has no use for was omitted:", show @ParamName name, show @(NonEmpty ParamValue) values]
+    -- [check:ref PropertyTypeFixableErrorUrlTextEncoded]
     PropertyTypeFixableErrorUrlTextEncoded t -> unwords ["URL was TEXT-encoded but should not have been:", show @Text t]
+    -- [check:ref PropertyTypeFixableErrorUndefinedEscape]
     PropertyTypeFixableErrorUndefinedEscape t -> unwords ["The text has a backslash that does not start an escape that TEXT defines:", show @Text t]
+    -- [check:ref PropertyTypeFixableErrorUnescapedSeparator]
     PropertyTypeFixableErrorUnescapedSeparator t -> unwords ["The text has a comma or a semicolon that is not escaped, but should have been:", show @Text t]
+    -- [check:ref PropertyTypeFixableErrorXMLReferenceUnencodedBrackets]
     PropertyTypeFixableErrorXMLReferenceUnencodedBrackets t -> unwords ["The square brackets in the fragment of an XML-REFERENCE were not percent-encoded, but should have been:", show @Text t]
+    -- [check:ref PropertyTypeFixableErrorRecurrenceRuleHasBothUntilAndCount]
     PropertyTypeFixableErrorRecurrenceRuleHasBothUntilAndCount u c ->
       unwords
         [ "Recurrence rule specified both UNTIL",
@@ -240,10 +275,13 @@ instance Exception PropertyTypeFixableError where
           show @Text c,
           "but must specify at most one of them. Kept the COUNT."
         ]
+    -- [check:ref PropertyTypeFixableErrorFloatNotInGrammar]
     PropertyTypeFixableErrorFloatNotInGrammar t ->
       unwords ["The float is not in the form that the grammar allows, so it was read as Haskell reads a number:", show @Text t]
+    -- [check:ref PropertyTypeFixableErrorUTCOffsetWithoutSign]
     PropertyTypeFixableErrorUTCOffsetWithoutSign t ->
       unwords ["The UTC offset has no sign, so it was read as ahead of UTC:", show @Text t]
+    -- [check:ref PropertyTypeFixableErrorUTCOffsetNegativeZero]
     PropertyTypeFixableErrorUTCOffsetNegativeZero t ->
       unwords ["The UTC offset is a negative zero, which is not allowed, so it was read as no offset:", show @Text t]
 

@@ -28,6 +28,7 @@ spec = do
             cover 1 (offset `mod` 60 /= 0) "seconds" $
               cover 1 (abs offset == utcOffsetAbsBound - 1) "bound" True
     propertyTypeSpec @UTCOffset
+    -- [check:tag PropertyTypeParseErrorUnparseableUTCOffset] Make sure that this still reaches the error.
     propertyTypeRefusesSpec @UTCOffset (mkSimpleContentLineValue "one") (PropertyTypeParseErrorUnparseableUTCOffset "one")
 
     propertyTypeExampleSpec
@@ -63,6 +64,7 @@ spec = do
       runConformLenient (parseUTCOffset "+ 500") `shouldBe` Left (PropertyTypeParseErrorUnparseableUTCOffset "+ 500")
     -- The PLUS SIGN character MUST be specified for positive
     -- UTC offsets (i.e., ahead of UTC).
+    -- [check:tag PropertyTypeFixableErrorUTCOffsetWithoutSign] Make sure that this still reaches the error.
     it "refuses an offset without a sign, when parsing strictly" $
       runConformStrict (parseUTCOffset "0500")
         `shouldBe` Left
@@ -83,6 +85,7 @@ spec = do
           )
     -- The
     -- value of "-0000" and "-000000" are not allowed.
+    -- [check:tag PropertyTypeFixableErrorUTCOffsetNegativeZero] Make sure that this still reaches the error.
     it "refuses -0000, when parsing strictly" $
       runConformStrict (parseUTCOffset "-0000")
         `shouldBe` Left

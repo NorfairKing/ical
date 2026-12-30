@@ -226,9 +226,13 @@ data ICalParseError
 
 instance Exception ICalParseError where
   displayException = \case
+    -- [check:ref ICalParseErrorTextDecoding]
     ICalParseErrorTextDecoding e -> displayException e
+    -- [check:ref ICalParseErrorUnfolding]
     ICalParseErrorUnfolding ue -> displayException ue
+    -- [check:ref ICalParseErrorContentLine]
     ICalParseErrorContentLine s -> s
+    -- [check:ref ICalParseErrorCalendar]
     ICalParseErrorCalendar peb -> displayException peb
 
 -- | Fixable parse error
@@ -242,8 +246,11 @@ data ICalParseFixableError
 
 instance Exception ICalParseFixableError where
   displayException = \case
+    -- [check:ref ICalParseFixableErrorUnfolding]
     ICalParseFixableErrorUnfolding fe -> displayException fe
+    -- [check:ref ICalParseFixableErrorContentLine]
     ICalParseFixableErrorContentLine fe -> displayException fe
+    -- [check:ref ICalParseFixableErrorCalendar]
     ICalParseFixableErrorCalendar fe -> displayException fe
 
 -- | Parse warning

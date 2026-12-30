@@ -93,6 +93,7 @@ data UnfoldingError = UnfoldingErrorNoCRLFAtEnd
 
 instance Exception UnfoldingError where
   displayException = \case
+    -- [check:ref UnfoldingErrorNoCRLFAtEnd]
     UnfoldingErrorNoCRLFAtEnd -> "Document did not end in a crlf."
 
 data UnfoldingFixableError
@@ -104,9 +105,13 @@ data UnfoldingFixableError
 
 instance Exception UnfoldingFixableError where
   displayException = \case
+    -- [check:ref UnfoldingFixableErrorNoCRLFAtEnd]
     UnfoldingFixableErrorNoCRLFAtEnd -> "Document did not end in a crlf, but it ended in END:VCALENDAR so tried to parse it anyway."
+    -- [check:ref UnfoldingFixableErrorLFOnlyLineEndings]
     UnfoldingFixableErrorLFOnlyLineEndings -> "Document uses LF line endings instead of CRLF as required by the spec."
+    -- [check:ref UnfoldingFixableErrorLoneLineFeed]
     UnfoldingFixableErrorLoneLineFeed -> "Document uses LF line endings beside CRLF ones, so they were read as line breaks too."
+    -- [check:ref UnfoldingFixableErrorLoneCarriageReturnRemoved]
     UnfoldingFixableErrorLoneCarriageReturnRemoved -> "Document contains a CR that is not part of a CRLF line break, so it was removed."
 
 data UnfoldingWarning = UnfoldingWarningLineTooLong

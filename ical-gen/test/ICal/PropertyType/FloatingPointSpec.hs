@@ -18,6 +18,7 @@ spec = do
   describe "FloatingPoint" $ do
     genValidSpec @FloatingPoint
     propertyTypeSpec @FloatingPoint
+    -- [check:tag PropertyTypeParseErrorUnparseableFloatingPoint] Make sure that this still reaches the error.
     propertyTypeRefusesSpec @FloatingPoint (mkSimpleContentLineValue "pi") (PropertyTypeParseErrorUnparseableFloatingPoint "pi")
     propertyTypeExampleSpec
       (mkSimpleContentLineValue "7.8")
@@ -56,6 +57,7 @@ spec = do
   describe "parseFloat" $ do
     it "parses a leading plus sign, when parsing strictly" $
       runConformStrict (parseFloat "+3.14") `shouldBe` Right 3.14
+    -- [check:tag PropertyTypeFixableErrorFloatNotInGrammar] Make sure that this still reaches the error.
     it "refuses an exponent, when parsing strictly" $
       runConformStrict (parseFloat "1e1")
         `shouldBe` Left

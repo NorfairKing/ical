@@ -41,6 +41,7 @@ spec = do
 
   describe "Integer" $ do
     propertyTypeSpec @Int32
+    -- [check:tag PropertyTypeParseErrorUnparseableInteger] Make sure that this still reaches the error.
     propertyTypeRefusesSpec @Int32 (mkSimpleContentLineValue "many") (PropertyTypeParseErrorUnparseableInteger "many")
     propertyTypeRefusesSpec @Int32 (mkSimpleContentLineValue "2147483648") (PropertyTypeParseErrorUnparseableInteger "2147483648")
     propertyTypeExampleSpec
@@ -58,6 +59,7 @@ spec = do
 
   describe "Boolean" $ do
     propertyTypeSpec @Bool
+    -- [check:tag PropertyTypeParseErrorUnparseableBoolean] Make sure that this still reaches the error.
     propertyTypeRefusesSpec @Bool (mkSimpleContentLineValue "MAYBE") (PropertyTypeParseErrorUnparseableBoolean "MAYBE")
     propertyTypeExampleSpec
       (mkSimpleContentLineValue "TRUE")
@@ -71,6 +73,7 @@ spec = do
     propertyTypeExampleSpec
       (mkSimpleContentLineValue "Project XYZ Final Review\\nConference Room - 3B\\nCome Prepared.")
       ("Project XYZ Final Review\nConference Room - 3B\nCome Prepared." :: Text)
+    -- [check:tag PropertyTypeFixableErrorUndefinedEscape] Make sure that this still reaches the error.
     it "drops the backslash in front of a double quote, with a fixable error" $
       runConformLenient (propertyTypeP (mkSimpleContentLineValue "a \\\"b\\\"\\, c"))
         `shouldBe` Right
@@ -113,6 +116,7 @@ spec = do
     -- TSAFE-CHAR = WSP / %x21 / %x23-2B / %x2D-39 / %x3C-5B /
     --              %x5D-7E / NON-US-ASCII
     -- @
+    -- [check:tag PropertyTypeFixableErrorUnescapedSeparator] Make sure that this still reaches the error.
     it "keeps an unescaped comma and semicolon, with a fixable error" $
       runConformLenient (propertyTypeP (mkSimpleContentLineValue "a, b; c"))
         `shouldBe` Right

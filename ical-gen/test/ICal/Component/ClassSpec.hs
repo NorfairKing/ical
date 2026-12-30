@@ -28,11 +28,14 @@ spec = do
             S.toList knownPropertyNames
 
   describe "parseGeneralComponent" $
+    -- [check:tag CalendarParseErrorGeneralComponent] Make sure that this still reaches the error.
+    -- [check:tag ComponentParseErrorMissingBegin] Make sure that this still reaches the error.
     it "refuses no content lines" $
       runConformLenient (parseGeneralComponent [])
         `shouldBe` Left (CalendarParseErrorGeneralComponent ComponentParseErrorMissingBegin)
 
   describe "optionalPropertyP" $
+    -- [check:tag CalendarParseFixableErrorUnparsablePropertyOmitted] Make sure that this still reaches the error.
     it "says why it omits a property that does not parse" $ do
       let value = mkSimpleContentLineValue "a"
       runConformLenient (optionalPropertyP @GeographicPosition (M.singleton "GEO" (value :| [])))
@@ -55,6 +58,7 @@ spec = do
               }
           )
   describe "otherPropertiesP" $
+    -- [check:tag PropertyTypeParseErrorTimeStr] Make sure that this still reaches the error.
     it "says why it omits a property whose value does not fit its value type" $ do
       let value =
             ContentLineValue

@@ -342,14 +342,19 @@ data ContentLineFixableError
 
 instance Exception ContentLineFixableError where
   displayException = \case
+    -- [check:ref ContentLineFixableErrorControlCharacters]
     ContentLineFixableErrorControlCharacters cs ->
       unwords ["The content line contained control characters, which were removed:", show @Text cs]
+    -- [check:ref ContentLineFixableErrorNonAsciiPropertyName]
     ContentLineFixableErrorNonAsciiPropertyName n ->
       unwords ["The property name contains letters outside of ASCII, so its content line was omitted:", show @Text n]
+    -- [check:ref ContentLineFixableErrorNonAsciiParameterName]
     ContentLineFixableErrorNonAsciiParameterName n ->
       unwords ["The parameter name contains letters outside of ASCII, so the parameter was omitted:", show @Text n]
+    -- [check:ref ContentLineFixableErrorDuplicateParameter]
     ContentLineFixableErrorDuplicateParameter n ->
       unwords ["The parameter occurs more than once, so only its last occurrence was kept:", show @Text (CI.original (unParamName n))]
+    -- [check:ref ContentLineFixableErrorParameterValueList]
     ContentLineFixableErrorParameterValueList n values ->
       unwords ["The parameter allows only one value for each time that it occurs, so its values were read as separate occurrences:", show @Text (CI.original (unParamName n)), show @[ParamValue] (NE.toList values)]
 

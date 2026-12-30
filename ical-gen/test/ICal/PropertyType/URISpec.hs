@@ -20,6 +20,7 @@ spec = do
   describe "URI" $ do
     genValidSpec @URI
     propertyTypeSpec @URI
+    -- [check:tag PropertyTypeParseErrorUnparseableURI] Make sure that this still reaches the error.
     propertyTypeRefusesSpec @URI (mkSimpleContentLineValue "no uri") (PropertyTypeParseErrorUnparseableURI "no uri")
 
     -- uri = <As defined in Section 3 of [RFC3986]>
@@ -54,6 +55,7 @@ spec = do
       (mkSimpleContentLineValue "http://some.url.with.a.comma/foo,bar")
       (URI uri2)
 
+    -- [check:tag PropertyTypeFixableErrorUrlTextEncoded] Make sure that this still reaches the error.
     it "can parse (with a fixable error) an incorrectly text-encoded uri" $
       let clv = mkSimpleContentLineValue "http://some.url.with.a.comma/foo\\,bar"
           expected = URI uri2

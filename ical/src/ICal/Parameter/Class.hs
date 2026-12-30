@@ -49,39 +49,47 @@ data ParameterParseError
 
 instance Exception ParameterParseError where
   displayException = \case
+    -- [check:ref ParameterParseErrorUnquotedParameterFound]
     ParameterParseErrorUnquotedParameterFound value ->
       unlines
         [ "An unquoted parameter value found where a quoted one was expected.",
           "value:",
           show @(CI Text) value
         ]
+    -- [check:ref ParameterParseErrorUnknownEncoding]
     ParameterParseErrorUnknownEncoding pv ->
       unlines
         [ "Unknown ENCODING Value:",
           show @ParamValue pv
         ]
+    -- [check:ref ParameterParseErrorUnknownRecurrenceIdentifierRange]
     ParameterParseErrorUnknownRecurrenceIdentifierRange pv ->
       unlines
         [ "Unknown RANGE Value:",
           show @ParamValue pv
         ]
+    -- [check:ref ParameterParseErrorUnknownRSVPExpectation]
     ParameterParseErrorUnknownRSVPExpectation pv ->
       unlines
         [ "Unknown RSVP Value:",
           show @ParamValue pv
         ]
+    -- [check:ref ParameterParseErrorUnknownAlarmTriggerRelationship]
     ParameterParseErrorUnknownAlarmTriggerRelationship pv ->
       unlines
         [ "Unknown RELATED Value:",
           show @ParamValue pv
         ]
+    -- [check:ref ParameterParseErrorInvalidCalAddress]
     ParameterParseErrorInvalidCalAddress t ->
       unlines
         [ "Invalid cal-address in a parameter",
           show @Text t
         ]
+    -- [check:ref ParameterParseErrorInvalidValue]
     ParameterParseErrorInvalidValue pv ->
       unwords ["Invalid parameter value:", show @ParamValue pv]
+    -- [check:ref ParameterParseErrorInvalidURI]
     ParameterParseErrorInvalidURI t ->
       unlines
         [ "Invalid uri in a parameter",
@@ -95,12 +103,14 @@ data ParameterParseFixableError
 
 instance Exception ParameterParseFixableError where
   displayException = \case
+    -- [check:ref ParameterParseFixableErrorMultipleParametersFound]
     ParameterParseFixableErrorMultipleParametersFound values ->
       unlines
         [ "Multiple parameter values found where one was expected.",
           "values:",
           show @(NonEmpty ParamValue) values
         ]
+    -- [check:ref ParameterParseFixableErrorQuotedValue]
     ParameterParseFixableErrorQuotedValue name value ->
       unlines
         [ "A parameter value is quoted where the grammar has no quotes.",
