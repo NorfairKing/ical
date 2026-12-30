@@ -14,7 +14,7 @@ def expand(request):
     # Without this, dateutil looks for instances until the year 9999.
     datetime.MAXYEAR = limit.year
     lines = calendar.replace("\r\n ", "").split("\r\n")
-    event = lines[lines.index("BEGIN:VEVENT"):]
+    event = lines[lines.index("BEGIN:VEVENT"):lines.index("END:VEVENT")]
     [start] = [line for line in event if line.startswith("DTSTART")]
     [rule] = [line for line in event if line.startswith("RRULE")]
     tzids = {}

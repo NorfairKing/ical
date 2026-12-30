@@ -28,16 +28,17 @@ import Data.Text (Text)
 import qualified Data.Text as T
 import qualified Data.Text.Encoding as TE
 import Data.Text.Encoding.Error (UnicodeException)
-import Data.Time (Day)
+import Data.Time (Day, addDays)
 import Data.Void (Void)
 import ICal
 import ICal.Interop
 import ICal.Interop.Exclusion
 import ICal.Interop.Recurrence.Gen
+import ICal.Interop.Recurrence.ZonedGen
 import ICal.Recurrence
 import Path
 import System.Timeout
-import Test.QuickCheck (forAllShrink)
+import Test.QuickCheck (forAll, forAllShrink)
 import Test.Syd
 import Test.Syd.Validity
 
@@ -70,16 +71,23 @@ recurrenceInteroperabilitySpec expander@Expander {..} = do
   withTimeout (5 * 60 * 1000000) $
     aroundAll (withEcho expanderProgram) $
       itWithOuter (unwords ["computes the same recurrence sets as", fromRelFile expanderProgram]) $ \echo ->
-        forAllShrink genRecurringCalendar shrinkRecurringCalendar $ \generated -> do
-          let avoided = avoidAll expanderExclusions generated
-          shouldBeValid avoided
-          expansion echo avoided >>= shouldAgree
+        forAllShrink genRecurringCalendar shrinkRecurringCalendar $ shouldExpandTheSame expander echo
+  withTimeout (5 * 60 * 1000000) $
+    aroundAll (withEcho expanderProgram) $
+      itWithOuter (unwords ["converts the same local times to UTC as", fromRelFile expanderProgram]) $ \echo ->
+        forAll genZonedCalendar $ shouldExpandTheSame expander echo
   describe (unwords ["the exclusions for", fromRelFile expanderProgram]) $
     forM_ (eachWithoutIt expanderExclusions) $ \(this, others) ->
       describe (exclusionName this) $
         forM_ (zip [1 :: Int ..] (NE.toList (exclusionExamples this))) $ \(number, example) ->
           it (unwords ["needs the exclusion for example", show @Int number]) $
             expansionExampleTest expander others example
+
+shouldExpandTheSame :: Expander -> Echo -> Calendar -> IO ()
+shouldExpandTheSame Expander {..} echo generated = do
+  let avoided = avoidAll expanderExclusions generated
+  shouldBeValid avoided
+  expansion echo avoided >>= shouldAgree
 
 -- | Test that the implementation has the symptom of an example of an
 -- exclusion without that exclusion, and agrees on the example with it.
@@ -155,15 +163,18 @@ expansion echo calendar = do
     Just limit -> pure limit
     Nothing -> expectationFailure "Expected an event with a DTSTART and an RRULE"
   let rendered = renderVCalendar calendar
+  -- The day of a local time can be a day away from its day in UTC, so ask for
+  -- more than what we compare.
+  let expandedLimit = if null (calendarTimeZones calendar) then limit else addDays 2 limit
   let upToLimit :: Set Timestamp -> Set Timestamp
       upToLimit = S.filter ((<= limit) . timestampDay)
-  ours <- timeout expansionTimeoutMicroseconds $ case ourExpansion limit calendar of
+  ours <- timeout expansionTimeoutMicroseconds $ case ourExpansion expandedLimit calendar of
     Left err -> expectationFailure $ unlines ["We could not expand this ourselves:", show @(HaltReason RecurrenceError RecurrenceFixableError) err, T.unpack rendered]
     Right starts -> evaluate (upToLimit starts)
   expansionOurs <- case ours of
     Just starts -> pure starts
     Nothing -> expectationFailure $ unlines ["We timed out on expanding this ourselves:", T.unpack rendered]
-  response <- echoRendered echo $ SB.concat [TE.encodeUtf8 (renderDate (Date limit)), "\r\n", TE.encodeUtf8 rendered]
+  response <- echoRendered echo $ SB.concat [TE.encodeUtf8 (renderDate (Date expandedLimit)), "\r\n", TE.encodeUtf8 rendered]
   pure
     Expansion
       { expansionInput = rendered,

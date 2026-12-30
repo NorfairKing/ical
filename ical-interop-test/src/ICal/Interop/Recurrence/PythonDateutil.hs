@@ -15,6 +15,7 @@ import ICal.Interop.Everywhere
 import ICal.Interop.Exclusion
 import ICal.Interop.Recurrence (Expander (..))
 import ICal.Interop.Recurrence.Avoid
+import ICal.Interop.Recurrence.ZonedAvoid
 import Path
 
 pythonDateutilExpander :: Expander
@@ -132,5 +133,34 @@ pythonDateutilExclusions =
     exclusion
       "leap seconds"
       (rejects (inEvent ["DTSTART:20010101T000000Z", "RRULE:FREQ=DAILY;BYSECOND=0,60"]) :| [])
-      (everywhere (\(BySecond s) -> BySecond (min 59 s)))
+      (everywhere (\(BySecond s) -> BySecond (min 59 s))),
+    gapExclusion,
+    -- dateutil compares the UNTIL, in UTC, to the local times of the onsets.
+    exclusion
+      "the UNTIL of an observance"
+      ( changes
+          ( withTimeZone
+              [ "BEGIN:STANDARD",
+                "DTSTART:20000101T030000",
+                "TZOFFSETFROM:+0200",
+                "TZOFFSETTO:+0100",
+                "END:STANDARD",
+                "BEGIN:DAYLIGHT",
+                "DTSTART:20010401T020000",
+                "RRULE:FREQ=YEARLY;UNTIL=20020401T010000Z;BYMONTH=4;BYMONTHDAY=1",
+                "TZOFFSETFROM:+0100",
+                "TZOFFSETTO:+0200",
+                "END:DAYLIGHT",
+                "BEGIN:STANDARD",
+                "DTSTART:20011001T030000",
+                "RRULE:FREQ=YEARLY;UNTIL=20021001T010000Z;BYMONTH=10;BYMONTHDAY=1",
+                "TZOFFSETFROM:+0200",
+                "TZOFFSETTO:+0100",
+                "END:STANDARD"
+              ]
+              ["DTSTART;TZID=Test:20020701T120000", "RRULE:FREQ=DAILY"]
+          )
+          :| []
+      )
+      withLaterUntilOfObservances
   ]

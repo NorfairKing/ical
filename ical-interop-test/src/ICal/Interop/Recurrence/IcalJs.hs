@@ -14,6 +14,7 @@ import ICal.Interop.Everywhere
 import ICal.Interop.Exclusion
 import ICal.Interop.Recurrence (Expander (..))
 import ICal.Interop.Recurrence.Avoid
+import ICal.Interop.Recurrence.ZonedAvoid
 import Path
 
 icalJsExpander :: Expander
@@ -151,5 +152,7 @@ icalJsExclusions =
     exclusion
       "the day of a DTSTART that a month does not have"
       (changes (inEvent ["DTSTART:20010131T000000Z", "RRULE:FREQ=YEARLY;BYMONTH=1,2"]) :| [])
-      (everywhere withLongMonths)
+      (everywhere withLongMonths),
+    gapExclusion,
+    repeatedTimeExclusion
   ]

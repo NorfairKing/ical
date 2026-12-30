@@ -64,6 +64,8 @@ library
       ICal.Interop.Recurrence.IcalJs
       ICal.Interop.Recurrence.Libical
       ICal.Interop.Recurrence.PythonDateutil
+      ICal.Interop.Recurrence.ZonedAvoid
+      ICal.Interop.Recurrence.ZonedGen
       ICal.Interop.Repair
       ICal.Interop.RubyIcalendar
       ICal.Interop.RustIcalendar

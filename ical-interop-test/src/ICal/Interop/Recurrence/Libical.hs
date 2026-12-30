@@ -15,6 +15,7 @@ import ICal.Interop.Everywhere
 import ICal.Interop.Exclusion
 import ICal.Interop.Recurrence (Expander (..))
 import ICal.Interop.Recurrence.Avoid
+import ICal.Interop.Recurrence.ZonedAvoid
 import Path
 
 libicalExpander :: Expander
@@ -117,5 +118,7 @@ libicalExclusions =
                 then rule {recurrenceRuleByMonthDay = S.empty}
                 else rule
           )
-      )
+      ),
+    gapExclusion,
+    repeatedTimeExclusion
   ]
