@@ -5,14 +5,11 @@
 -- | The C library libical.
 module ICal.Interop.Libical
   ( libicalImplementation,
-    withoutCRLFSplitByFolding,
-    withSortedByDay,
   )
 where
 
 import qualified Data.ByteString as SB
 import qualified Data.CaseInsensitive as CI
-import Data.List (sort)
 import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.List.NonEmpty as NE
 import qualified Data.Map.Strict as M
@@ -25,7 +22,6 @@ import GHC.Float (double2Float, float2Double)
 import ICal
 import ICal.Interop (Implementation (..))
 import ICal.Interop.Avoid
-import ICal.Interop.Bytes
 import ICal.Interop.Everywhere
 import ICal.Interop.Exclusion
 import Path
@@ -35,51 +31,27 @@ libicalImplementation =
   Implementation
     { implementationEchoProgram = [relfile|libical-echo|],
       implementationExclusions = libicalExclusions,
-      implementationRepairOutput = withSortedByDay . withoutCRLFSplitByFolding
+      implementationRepairOutput = id
     }
 
 libicalExclusions :: [Exclusion]
 libicalExclusions =
-  [ -- libical rejects a CONCEPT, LINK or REFID, as it does every property that
-    -- it does not know, but RFC 5545 expects an application to parse them.
-    --
-    -- [RFC 5545 section 3.8.8.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.8.1)
-    --
-    -- @
-    -- Description:  This specification allows other properties registered
-    --    with IANA to be specified in any calendar components.  Compliant
-    --    applications are expected to be able to parse these other IANA-
-    --    registered properties but can ignore them.
-    -- @
+  [ -- libical drops the VALUE parameter of a RELATED-TO with a TEXT, which makes
+    -- its value a UID.
     exclusion
-      "CONCEPT, LINK and REFID"
-      ( rejects (inEvent ["CONCEPT;VALUE=URI:https://example.com/a"])
-          :| [ rejects (inEvent ["LINK;LINKREL=about;VALUE=URI:https://example.com/a"]),
-               rejects (inEvent ["REFID:a"])
-             ]
-      )
-      ( everywhere (const S.empty :: Set Concept -> Set Concept)
-          . everywhere (const S.empty :: Set Link -> Set Link)
-          . everywhere (const S.empty :: Set ReferenceIdentifier -> Set ReferenceIdentifier)
-      ),
-    -- libical rejects a RELATED-TO with a URI, and drops the VALUE parameter of
-    -- one with a TEXT, which makes its value a UID.
-    exclusion
-      "RELATED-TO with a URI or a TEXT"
-      ( rejects (inEvent ["RELATED-TO;RELTYPE=CONCEPT;VALUE=URI:https://example.com/a"])
-          :| [ changes (inEvent ["RELATED-TO;RELTYPE=REFID;VALUE=TEXT:a"])
-             ]
-      )
+      "RELATED-TO with a TEXT"
+      (changes (inEvent ["RELATED-TO;RELTYPE=REFID;VALUE=TEXT:a"]) :| [])
       ( withoutRelatives $ \case
           RelativeUID _ -> False
-          RelativeURI _ -> True
+          RelativeURI _ -> False
           RelativeText _ -> True
       ),
-    -- libical drops the GAP parameter, which it does not know.
+    -- libical renders a GAP that it cannot parse as PT0S, also on a property that
+    -- it does not know.
     exclusion
-      "GAP"
-      (changes (inEvent ["RELATED-TO;RELTYPE=FINISHTOSTART;GAP=P1D:a"]) :| [])
-      (everywhere (\relatedTo -> relatedTo {relatedToGap = Nothing})),
+      "GAP on unknown properties"
+      (changes (inEvent ["X-A;GAP=P2147483648D:x"]) :| [])
+      (everywhere (\p -> p {otherPropertyParameters = M.delete (parameterName (Proxy :: Proxy Gap)) (otherPropertyParameters p)})),
     -- libical only accepts the status codes it knows, drops the third level of
     -- a status code, and replaces the description with its own.
     exclusion
@@ -89,8 +61,7 @@ libicalExclusions =
              ]
       )
       (everywhere (const S.empty :: Set RequestStatus -> Set RequestStatus)),
-    -- libical strips the whitespace around values, also around each value in a
-    -- list, and rejects empty values, but the grammar allows an empty text.
+    -- libical rejects empty values, but the grammar allows an empty text.
     -- The link between a TZID and its VTIMEZONE has to survive the change.
     --
     -- [section 3.3.11](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.11)
@@ -99,14 +70,10 @@ libicalExclusions =
     -- text       = *(TSAFE-CHAR / ":" / DQUOTE / ESCAPED-CHAR)
     -- @
     exclusion
-      "whitespace around values and empty values"
-      ( changes (inEvent ["SUMMARY:  a  "])
-          :| [ rejects (inEvent ["SUMMARY:"]),
-               changes (inEvent ["CATEGORIES:a ,b"])
-             ]
-      )
-      ( everywhere (\t -> let stripped = withoutSurroundingWhitespace t in if T.null stripped then "empty" else stripped)
-          . withPlainTimeZoneIdentifiers (\t -> not (T.null t) && withoutSurroundingWhitespace t == t)
+      "empty values"
+      (rejects (inEvent ["SUMMARY:"]) :| [])
+      ( everywhere (\t -> if T.null t then "empty" else t)
+          . withPlainTimeZoneIdentifiers (not . T.null)
       ),
     -- libical renders the values of CATEGORIES and RESOURCES without the
     -- backslash before a comma or a semicolon, so that a value with a comma
@@ -154,14 +121,6 @@ libicalExclusions =
       "an UNTIL in the year 0"
       (changes (inEvent ["RRULE:FREQ=DAILY;UNTIL=00000101T000000Z"]) :| [])
       (everywhere (withoutYearZero :: Until -> Until)),
-    -- libical takes an unquoted TZID parameter value up to the last colon of
-    -- the line, and renders a TZID without quotes when it needs none, so it
-    -- breaks a TZID parameter on a value with a colon in it when it parses
-    -- its own output.
-    exclusion
-      "TZID on unknown properties"
-      (rendersUnstably (inEvent ["X-A;VALUE=URI;TZID=a:ftp://x"]) :| [])
-      (everywhere withoutTimeZoneIdentifierParameter),
     -- libical strips the whitespace around unquoted parameter values.
     exclusion
       "whitespace around parameter values"
@@ -214,12 +173,7 @@ libicalExclusions =
                 }
           )
       ),
-    -- libical renders a GEO with six decimals.
-    exclusion
-      "more than six decimals in GEO"
-      (changes (inEvent ["GEO:1.12345678;2.0"]) :| [])
-      (everywhere (\(GeographicPosition lat lon) -> GeographicPosition (roundToMicro lat) (roundToMicro lon))),
-    -- libical renders a GEO into 80 bytes, and cuts off what does not fit, but
+    -- libical keeps the first 15 characters of each number of a GEO, but
     -- the grammar bounds neither number.
     --
     -- [section 3.8.1.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.6)
@@ -235,10 +189,13 @@ libicalExclusions =
     -- @
     exclusion
       "long GEO numbers"
-      (changes (inEvent ["GEO:-33.126162;10000000000000000000000000000000000000000000000000000000000000000000000.0"]) :| [])
-      (everywhere (withGeographicPositionsBetween 0 1e59)),
-    -- libical reads at most ten digits of each number of a duration, into an
-    -- int, but the grammar bounds neither.
+      ( changes (inEvent ["GEO:1.12345678901234;2.0"])
+          :| [ changes (inEvent ["GEO:2.0;12345678901234567.0"])
+             ]
+      )
+      (everywhere (withGeographicPositionsBetween 0 1e7 . (\(GeographicPosition lat lon) -> GeographicPosition (roundToMicro lat) (roundToMicro lon)))),
+    -- libical rejects a duration with a number beyond the range of an int, but
+    -- the grammar does not bound them.
     --
     -- [section 3.3.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.6)
     --
@@ -251,20 +208,54 @@ libicalExclusions =
     -- @
     exclusion
       "large numbers in durations"
-      (changes (inEvent ["DURATION:P4294967295D"]) :| [])
+      (rejects (inEvent ["DURATION:P2147483648D"]) :| [])
       (everywhere (withDurationNumbersAtMost int32Max int32Max)),
-    -- libical quotes a parameter with multiple values as one value.
+    -- libical takes a DISPLAY or a FEATURE for a known value if that starts with
+    -- it, such as a "b" for a BADGE, but a client must not display an image with
+    -- a DISPLAY that it does not recognize.
+    --
+    -- [RFC 7986 section 6.1](https://datatracker.ietf.org/doc/html/rfc7986#section-6.1)
+    --
+    -- @
+    -- Servers and clients MUST handle x-name and iana-token values they
+    -- don't recognize by not displaying any image at all.
+    -- @
     exclusion
-      "more than one value of a parameter"
-      ( changes (inEvent ["ATTENDEE;DELEGATED-FROM=\"mailto:a@example.com\",\"mailto:b@example.com\":mailto:c@example.com"])
-          :| [ changes (inEvent ["ATTENDEE;DELEGATED-TO=\"mailto:a@example.com\",\"mailto:b@example.com\":mailto:c@example.com"]),
-               changes (inEvent ["ATTENDEE;MEMBER=\"mailto:a@example.com\",\"mailto:b@example.com\":mailto:c@example.com"]),
-               rendersInvalid (inEvent ["IMAGE;VALUE=URI;DISPLAY=BADGE,THUMBNAIL:https://example.com/a.png"]),
-               rendersInvalid (inEvent ["CONFERENCE;VALUE=URI;FEATURE=AUDIO,VIDEO:https://example.com/a"])
+      "prefixes of DISPLAY and FEATURE values"
+      ( changes (inEvent ["IMAGE;VALUE=URI;DISPLAY=B:https://example.com/a.png"])
+          :| [ changes (inEvent ["CONFERENCE;VALUE=URI;FEATURE=A:https://example.com/a"]),
+               changes (inEvent ["X-A;DISPLAY=B:x"]),
+               changes (inEvent ["X-A;FEATURE=A:x"])
              ]
       )
-      ( everywhere withOneCalendarAddressPerParameter
-          . withOneDisplayAndFeature
+      ( everywhere
+          ( \case
+              DisplayBadge -> DisplayBadge
+              DisplayGraphic -> DisplayGraphic
+              DisplayFullSize -> DisplayFullSize
+              DisplayThumbnail -> DisplayThumbnail
+              DisplayOther value -> DisplayOther (withoutPrefixOf displayValues value)
+          )
+          . everywhere
+            ( \case
+                FeatureAudio -> FeatureAudio
+                FeatureChat -> FeatureChat
+                FeatureFeed -> FeatureFeed
+                FeatureModerator -> FeatureModerator
+                FeaturePhone -> FeaturePhone
+                FeatureScreen -> FeatureScreen
+                FeatureVideo -> FeatureVideo
+                FeatureOther value -> FeatureOther (withoutPrefixOf featureValues value)
+            )
+          . everywhere
+            ( \p ->
+                p
+                  { otherPropertyParameters =
+                      M.adjust (NE.map (withoutPrefixOf displayValues)) (parameterName (Proxy :: Proxy Display))
+                        . M.adjust (NE.map (withoutPrefixOf featureValues)) (parameterName (Proxy :: Proxy Feature))
+                        $ otherPropertyParameters p
+                  }
+            )
       ),
     -- libical renders a duration of hours and seconds without minutes, such
     -- as PT1H1S, which the grammar does not allow.
@@ -283,17 +274,8 @@ libicalExclusions =
       (rendersInvalid (inEvent ["DURATION:PT1H0M1S"]) :| [])
       (everywhere withoutHoursAndSecondsOnly),
     -- libical rejects a property that it does not know unless its name starts
-    -- with an upper case "X-", but names are case-insensitive and RFC 5545
-    -- expects an application to parse an IANA property that it does not know.
-    --
-    -- [RFC 5545 section 3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1)
-    --
-    -- @
-    -- All names of properties, property parameters, enumerated property
-    -- values and property parameter values are case-insensitive.  However,
-    -- all other property values are case-sensitive, unless otherwise
-    -- stated.
-    -- @
+    -- with "X-", but RFC 5545 expects an application to parse an IANA property
+    -- that it does not know.
     --
     -- [RFC 5545 section 3.8.8.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.8.1)
     --
@@ -305,10 +287,7 @@ libicalExclusions =
     -- @
     exclusion
       "names of unknown properties without X-"
-      ( rejects (inEvent ["DRESSCODE:casual"])
-          :| [ rejects (inEvent ["x-foo:a"])
-             ]
-      )
+      (rejects (inEvent ["DRESSCODE:casual"]) :| [])
       (everywhere xNamedOtherProperties),
     -- libical renders a property that it does not know without a VALUE of
     -- TIME or of a value type that it does not know, which makes its value
@@ -316,12 +295,10 @@ libicalExclusions =
     exclusion
       "unknown properties of type TIME and unknown types"
       ( changes (inEvent ["X-A;VALUE=TIME:010203"])
-          :| [ rendersInvalid (inEvent ["X-A;VALUE=X-FOO:a;b"]),
-               changes (inEvent ["X-A;VALUE=UID:a"]),
-               changes (inEvent ["X-A;VALUE=XML-REFERENCE:https://example.com/a#b"])
+          :| [ rendersInvalid (inEvent ["X-A;VALUE=X-FOO:a;b"])
              ]
       )
-      (everywhere (withoutOtherPropertiesOfType (\t -> t `elem` [ValueDataTypeTime, ValueDataTypeUID, ValueDataTypeXMLReference] || isValueDataTypeOther t))),
+      (everywhere (withoutOtherPropertiesOfType (\t -> t == ValueDataTypeTime || isValueDataTypeOther t))),
     -- libical holds a FLOAT as a single-precision float, and renders it with
     -- six decimals, but the grammar bounds neither its precision nor its
     -- magnitude.
@@ -358,44 +335,25 @@ libicalFloat d =
   let single = double2Float d
    in if abs single >= 1e30 then 0 else roundToMicro (float2Double single)
 
-withoutTimeZoneIdentifierParameter :: OtherProperty -> OtherProperty
-withoutTimeZoneIdentifierParameter p =
-  p {otherPropertyParameters = M.delete (parameterName (Proxy :: Proxy TimeZoneIdentifierParam)) (otherPropertyParameters p)}
+displayValues :: [Text]
+displayValues = ["BADGE", "GRAPHIC", "FULLSIZE", "THUMBNAIL"]
+
+featureValues :: [Text]
+featureValues = ["AUDIO", "CHAT", "FEED", "MODERATOR", "PHONE", "SCREEN", "VIDEO"]
+
+-- | Replaces a value that one of the given values starts with, but that is not
+-- one of them.
+withoutPrefixOf :: [Text] -> ParamValue -> ParamValue
+withoutPrefixOf known value =
+  let name = T.toUpper (CI.original (paramValueCI value))
+   in if name `notElem` known && any (name `T.isPrefixOf`) known
+        then ParamValueUnquoted "X-A"
+        else value
 
 stripUnquoted :: ParamValue -> ParamValue
 stripUnquoted = \case
   ParamValueUnquoted ci -> ParamValueUnquoted (CI.map withoutSurroundingWhitespace ci)
   ParamValueQuoted t -> ParamValueQuoted (if haveToQuoteText t then t else withoutSurroundingWhitespace t)
-
--- | libical folds a line between its CR and LF when the rest of the line,
--- with its CRLF, is exactly 75 octets without a semicolon, colon or space.
--- It then renders "\r\r\n \n" where "\r\n" was meant.
-withoutCRLFSplitByFolding :: SB.ByteString -> SB.ByteString
-withoutCRLFSplitByFolding output =
-  let (before, rest) = SB.breakSubstring "\r\r\n \n" output
-   in if SB.null rest
-        then before
-        else SB.concat [before, "\r\n", withoutCRLFSplitByFolding (SB.drop 5 rest)]
-
--- | libical renders the BYDAY entries of one weekday in an order that changes
--- each time it parses and renders them again, but the order carries no
--- meaning.
--- This unfolds the lines, to find every BYDAY entry.
-withSortedByDay :: SB.ByteString -> SB.ByteString
-withSortedByDay output =
-  let unfolded = replaceAll "\r\n\t" "" (replaceAll "\r\n " "" output)
-      sortByDay :: SB.ByteString -> SB.ByteString
-      sortByDay part = case SB.stripPrefix "BYDAY=" part of
-        Just byDays -> SB.concat ["BYDAY=", SB.intercalate "," (sort (splitOn "," byDays))]
-        Nothing -> part
-      sortLine :: SB.ByteString -> SB.ByteString
-      sortLine line =
-        if any (`SB.isPrefixOf` line) ["RRULE:", "EXRULE:"]
-          -- A property that libical does not know renders its VALUE first.
-          || any (`SB.isInfixOf` line) [";VALUE=RECUR:", ";VALUE=RECUR;"]
-          then SB.intercalate ";" (map sortByDay (splitOn ";" line))
-          else line
-   in SB.intercalate "\r\n" (map sortLine (splitOn "\r\n" unfolded))
 
 int16Max :: Word
 int16Max = 2 ^ (15 :: Int) - 1

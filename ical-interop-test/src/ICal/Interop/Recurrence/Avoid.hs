@@ -13,9 +13,6 @@ module ICal.Interop.Recurrence.Avoid
     withPositionsOnlyIn,
     withoutCountOfLimits,
     withoutTimesIn,
-    withoutCountOfTimes,
-    withoutPositionsOfTimes,
-    withFirstAndLastPositions,
     withoutIntervalOfMonths,
     withoutLimitsOnWeekNumbers,
     withoutLimitsOnYearDays,
@@ -104,10 +101,6 @@ withoutIntervalOfLimitedTimes rule =
     then rule {recurrenceRuleInterval = Interval 1}
     else rule
 
--- | Only the first and the last position, which every set of instances has.
-withFirstAndLastPositions :: BySetPos -> BySetPos
-withFirstAndLastPositions (BySetPos position) = BySetPos (signum position)
-
 -- | Without an INTERVAL in a monthly rule with months.
 withoutIntervalOfMonths :: RecurrenceRule -> RecurrenceRule
 withoutIntervalOfMonths rule =
@@ -151,23 +144,6 @@ withoutTimesIn frequencies rule =
           recurrenceRuleBySecond = S.empty
         }
     else rule
-
--- | Without a COUNT in a rule of a frequency of less than a day.
-withoutCountOfTimes :: RecurrenceRule -> RecurrenceRule
-withoutCountOfTimes rule =
-  if isShorterThanDaily (recurrenceRuleFrequency rule)
-    then case recurrenceRuleUntilCount rule of
-      Just (Right _) -> rule {recurrenceRuleUntilCount = Nothing}
-      Just (Left _) -> rule
-      Nothing -> rule
-    else rule
-
--- | Without positions in rules with times of day.
-withoutPositionsOfTimes :: RecurrenceRule -> RecurrenceRule
-withoutPositionsOfTimes rule =
-  if S.null (recurrenceRuleByHour rule) && S.null (recurrenceRuleByMinute rule) && S.null (recurrenceRuleBySecond rule)
-    then rule
-    else rule {recurrenceRuleBySetPos = S.empty}
 
 -- | Without a COUNT in a rule that has any limits.
 withoutCountOfLimits :: RecurrenceRule -> RecurrenceRule

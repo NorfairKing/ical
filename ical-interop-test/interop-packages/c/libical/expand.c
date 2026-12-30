@@ -22,14 +22,14 @@ static void expand_event(icalcomponent *event, struct icaltimetype limit) {
     respond_error("libical dropped the DTSTART or the RRULE");
     return;
   }
-  struct icalrecurrencetype rule = icalproperty_get_rrule(rrule);
+  struct icalrecurrencetype *rule = icalproperty_get_rrule(rrule);
   /* libical looks for the next instance until the end of the rule, or until the
    * last year that it supports, however late that is.
    * The margin is for the difference between local time and UTC. */
   struct icaltimetype end = limit;
   icaltime_adjust(&end, 2, 0, 0, 0);
-  if (icaltime_is_null_time(rule.until) || icaltime_compare(end, rule.until) < 0) {
-    rule.until = end;
+  if (icaltime_is_null_time(rule->until) || icaltime_compare(end, rule->until) < 0) {
+    rule->until = end;
   }
   icalrecur_iterator *iterator = icalrecur_iterator_new(rule, start);
   if (iterator == NULL) {

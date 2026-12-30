@@ -1,7 +1,10 @@
 { stdenv
-, libical
+, callPackage
 , pkg-config
 }:
+let
+  libical = callPackage ./libical-4.nix { };
+in
 stdenv.mkDerivation {
   pname = "libical-interop";
   version = "0.0";

@@ -1,7 +1,5 @@
 biweekly/src/test/resources/biweekly/issues/issue115-1.ics: renders invalid
 biweekly/src/test/resources/biweekly/issues/issue115-2.ics: renders invalid
-biweekly/src/test/resources/biweekly/issues/issue85-1980.ics: changes
-biweekly/src/test/resources/biweekly/issues/issue85.ics: changes
 golang-ical/testdata/issue52/issue52_notworking.ics: rejects
 golang-ical/testdata/issue52/issue52_working.ics: rejects
 golang-ical/testdata/rfc_roundtrip.ics: changes
@@ -15,17 +13,10 @@ ical.net/Ical.Net.Tests/Calendars/Serialization/DateTime1.ics: rejects
 ical.net/Ical.Net.Tests/Calendars/Serialization/Google1.ics: rejects
 ical.net/Ical.Net.Tests/Calendars/Serialization/Language1.ics: renders invalid
 ical.net/Ical.Net.Tests/Calendars/Serialization/Language4.ics: renders invalid
-ical4j/src/test/resources/samples/valid/4.ics: changes
-ical4j/src/test/resources/samples/valid/Dryway.ics: changes
 ical4j/src/test/resources/samples/valid/Session6.ics: renders invalid
-ical4j/src/test/resources/samples/valid/afl2004.ics: changes
 ical4j/src/test/resources/samples/valid/blankTzid.ics: rejects
 ical4j/src/test/resources/samples/valid/categories.ics: changes
-ical4j/src/test/resources/samples/valid/dst-only-vtimezone.ics: changes
-libical/test-data/4.ics: changes
-python-icalendar/src/icalendar/tests/calendars/invalid_duration.ics: changes
+python-icalendar/src/icalendar/tests/calendars/invalid_duration.ics: rejects
 python-icalendar/src/icalendar/tests/calendars/issue_127_categories_with_commas.ics: changes
-python-icalendar/src/icalendar/tests/calendars/rfc_9253_gap.ics: rejects
-python-icalendar/src/icalendar/tests/calendars/rfc_9253_related_to.ics: rejects
 ruby-icalendar/spec/fixtures/two_day_events.ics: rejects
 rust-icalendar/fixtures/icalendar-rb/two_day_events.ics: rejects
