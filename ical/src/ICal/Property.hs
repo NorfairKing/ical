@@ -117,6 +117,8 @@ data PropertyFixableError
   | -- | A hierarchical relationship with a TEXT, where only a UID is allowed,
     -- which is read as a UID
     PropertyFixableErrorHierarchicalRelationshipWithText !RelationshipType !Text
+  | -- | A geographic position with escapes, which only a TEXT can have
+    PropertyFixableErrorGeographicPositionTextEncoded !Text
   deriving (Show, Eq, Ord)
 
 instance Exception PropertyFixableError where
@@ -132,6 +134,8 @@ instance Exception PropertyFixableError where
       unwords ["The property", show @ContentLineName name, "must have a VALUE parameter, but does not, so its value type was assumed to be", show @ValueDataType valueDataType]
     PropertyFixableErrorHierarchicalRelationshipWithText relationshipType t ->
       unwords ["A relationship of type", show @RelationshipType relationshipType, "must have a UID as its value, but has a TEXT, so it was read as a UID:", show @Text t]
+    PropertyFixableErrorGeographicPositionTextEncoded t ->
+      unwords ["The geographic position was TEXT-encoded but should not have been:", show @Text t]
 
 -- | Calendar Properties
 --
@@ -1356,7 +1360,10 @@ instance NFData GeographicPosition
 
 instance IsProperty GeographicPosition where
   propertyName Proxy = "GEO"
-  propertyP = viaPropertyTypeP parseGeographicPosition
+  propertyP clv = do
+    conformMapAll PropertyParseErrorPropertyType PropertyFixableErrorPropertyType id $
+      propertyTypeValueTypeP ValueDataTypeFloat clv
+    parseGeographicPosition (contentLineValueRaw clv)
   propertyB = mkSimpleContentLineValue . renderGeographicPosition
 
 -- | [section 3.1.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1.1)
@@ -1367,13 +1374,16 @@ instance IsProperty GeographicPosition where
 -- SEMICOLON character.
 -- @
 parseGeographicPosition :: Text -> Conform PropertyParseError PropertyFixableError Void GeographicPosition
-parseGeographicPosition t = case T.splitOn ";" t of
-  [latText, lonText] -> do
-    let floatP = conformMapAll PropertyParseErrorPropertyType PropertyFixableErrorPropertyType id . parseFloat
-    geographicPositionLat <- floatP latText
-    geographicPositionLon <- floatP lonText
-    pure GeographicPosition {..}
-  _ -> unfixableError $ PropertyParseErrorUnReadableGeographicPosition t
+parseGeographicPosition t = do
+  let unescaped = unEscapeText t
+  case T.splitOn ";" unescaped of
+    [latText, lonText] -> do
+      when (unescaped /= t) $ emitFixableError $ PropertyFixableErrorGeographicPositionTextEncoded t
+      let floatP = conformMapAll PropertyParseErrorPropertyType PropertyFixableErrorPropertyType id . parseFloat
+      geographicPositionLat <- floatP latText
+      geographicPositionLon <- floatP lonText
+      pure GeographicPosition {..}
+    _ -> unfixableError $ PropertyParseErrorUnReadableGeographicPosition t
 
 renderGeographicPosition :: GeographicPosition -> Text
 renderGeographicPosition GeographicPosition {..} =

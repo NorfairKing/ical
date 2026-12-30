@@ -1,6 +1,5 @@
 golang-ical/testdata/rfc_roundtrip.ics: renders invalid
 ical.net/Ical.Net.Tests/Calendars/Serialization/DateTime1.ics: rejects
-ical4j/src/test/resources/samples/invalid/sogo-geo-escaped-semicolon.ics: changes
 ical4j/src/test/resources/samples/valid/Christian32Holidays.ics: changes
 ical4j/src/test/resources/samples/valid/Misc.History.ics: changes
 ical4j/src/test/resources/samples/valid/blankTzid.ics: changes

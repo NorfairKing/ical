@@ -530,6 +530,34 @@ spec = do
           }
       )
     propertyRefusesSpec @GeographicPosition "GEO:somewhere" (PropertyParseErrorUnReadableGeographicPosition "somewhere")
+    -- [section 3.8.1.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.6)
+    --
+    -- @
+    -- Value Type:  FLOAT.  The value MUST be two SEMICOLON-separated FLOAT
+    --    values.
+    -- @
+    propertyParseExampleSpec
+      "GEO;VALUE=FLOAT:37.386013;-122.082932"
+      ( GeographicPosition
+          { geographicPositionLat = 37.386013,
+            geographicPositionLon = -122.082932
+          }
+      )
+    propertyRefusesSpec @GeographicPosition
+      "GEO;VALUE=TEXT:37.386013;-122.082932"
+      (PropertyParseErrorPropertyType (PropertyTypeParseErrorUnexpectedValueType ValueDataTypeText ValueDataTypeFloat))
+    it "parses a position with an escaped semicolon, with a fixable error" $
+      runConformLenient (propertyContentLineP "GEO:12.3\\;45.6")
+        `shouldBe` Right
+          ( GeographicPosition
+              { geographicPositionLat = 12.3,
+                geographicPositionLon = 45.6
+              },
+            Notes
+              { notesFixableErrors = [PropertyFixableErrorGeographicPositionTextEncoded "12.3\\;45.6"],
+                notesWarnings = []
+              }
+          )
     propertyExampleSpec
       "GEO:37.386013;-122.082932"
       ( GeographicPosition

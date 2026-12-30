@@ -17,6 +17,7 @@ module ICal.PropertyType.Class
 
     -- ** Parsers
     typedPropertyTypeP,
+    propertyTypeValueTypeP,
     propertyTypeListP,
     propertyTypeSetP,
     propertyTypeNonEmptyP,
@@ -46,6 +47,7 @@ where
 
 import Conformance
 import Control.Exception
+import Control.Monad (forM_, when)
 import Data.Bits (Bits, toIntegralSized)
 import Data.CaseInsensitive (CI)
 import qualified Data.Char as Char
@@ -499,17 +501,22 @@ typedPropertyTypeP ::
   ContentLineValue ->
   Conform PropertyTypeParseError PropertyTypeFixableError Void propertyType
 typedPropertyTypeP clv = do
+  propertyTypeValueTypeP (propertyTypeValueType (Proxy :: Proxy propertyType)) clv
+  propertyTypeP clv
+
+-- | Refuse a value that says that it has another value type than this one
+propertyTypeValueTypeP ::
+  ValueDataType ->
+  ContentLineValue ->
+  Conform PropertyTypeParseError PropertyTypeFixableError Void ()
+propertyTypeValueTypeP expected clv = do
   mValueDataType <-
     propertyTypeParameterP $
       optionalParam (contentLineValueParams clv)
-  let typ = propertyTypeValueType (Proxy :: Proxy propertyType)
-  case mValueDataType of
-    Just typ' ->
-      if typ == typ'
-        then pure ()
-        else unfixableError $ PropertyTypeParseErrorUnexpectedValueType typ' typ
-    _ -> pure ()
-  propertyTypeP clv
+  forM_ mValueDataType $ \actual ->
+    when (actual /= expected) $
+      unfixableError $
+        PropertyTypeParseErrorUnexpectedValueType actual expected
 
 propertyTypeParameterP ::
   Conform ParameterParseError ParameterParseFixableError Void param ->

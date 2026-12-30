@@ -185,6 +185,9 @@
 * `GEO` renders its floats without an exponent, as the `float` grammar
   requires: `0.05` instead of `5.0e-2`.
 * `GEO` and `FLOAT` values parse with a leading `+`, as the grammar allows.
+* `GEO` is a pair of `FLOAT`s instead of a `TEXT`, so `GEO;VALUE=FLOAT` parses and
+  `GEO;VALUE=TEXT` does not. Escapes in it, as in `GEO:12.3\;45.6`, are the
+  fixable error `PropertyFixableErrorGeographicPositionTextEncoded`.
   `parseFloat` and `renderFloat` parse and render them.
   Parsing a float outside the grammar, such as `1e1`, `.5` or `5.`, reads it
   as Haskell reads a number, with a missing whole part or fraction read as

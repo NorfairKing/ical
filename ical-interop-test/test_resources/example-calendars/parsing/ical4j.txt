@@ -19,6 +19,7 @@ src/test/resources/samples/invalid/overlaps.ics: rejected: ICalParseErrorContent
 src/test/resources/samples/invalid/phpicalendar_sample.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "DTSTAMP"}))
 src/test/resources/samples/invalid/schedule-unstable.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorCalendar (CalendarParseFixableErrorUnparsablePropertyOmitted (ContentLine {contentLineName = ContentLineName {unContentLineName = "CREATED"}, contentLin
 src/test/resources/samples/invalid/smallcluster.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "VERSION"}))
+src/test/resources/samples/invalid/sogo-geo-escaped-semicolon.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorCalendar (CalendarParseFixableErrorUnparsablePropertyOmitted (ContentLine {contentLineName = ContentLineName {unContentLineName = "GEO"}, contentLineVal
 src/test/resources/samples/invalid/talios.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorUnfolding UnfoldingFixableErrorNoCRLFAtEnd)
 src/test/resources/samples/invalid/tmeher.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorUnfolding UnfoldingFixableErrorNoCRLFAtEnd)
 src/test/resources/samples/invalid/twinkle.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "ACTION"}))

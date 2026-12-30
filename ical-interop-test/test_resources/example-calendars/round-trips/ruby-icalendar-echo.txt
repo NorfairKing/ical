@@ -1,2 +1,1 @@
-ical4j/src/test/resources/samples/invalid/sogo-geo-escaped-semicolon.ics: renders invalid
 ical4j/src/test/resources/samples/valid/categories.ics: changes

@@ -1012,7 +1012,6 @@ ical4j/src/main/resources/zoneinfo/US/Pacific.ics: changes
 ical4j/src/main/resources/zoneinfo/US/Samoa.ics: changes
 ical4j/src/main/resources/zoneinfo/W-SU.ics: changes
 ical4j/src/main/resources/zoneinfo/WET.ics: changes
-ical4j/src/test/resources/samples/invalid/sogo-geo-escaped-semicolon.ics: renders invalid
 ical4j/src/test/resources/samples/valid/Casablanca.ics: changes
 ical4j/src/test/resources/samples/valid/Christian32Holidays.ics: changes
 ical4j/src/test/resources/samples/valid/Misc.History.ics: changes

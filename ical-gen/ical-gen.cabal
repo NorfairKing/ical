@@ -166,6 +166,9 @@ extra-source-files:
     test_resources/calendar/fixable/freebusy-zero-duration.fixed
     test_resources/calendar/fixable/freebusy-zero-duration.fixes
     test_resources/calendar/fixable/freebusy-zero-duration.ics
+    test_resources/calendar/fixable/geo-with-escaped-semicolon.fixed
+    test_resources/calendar/fixable/geo-with-escaped-semicolon.fixes
+    test_resources/calendar/fixable/geo-with-escaped-semicolon.ics
     test_resources/calendar/fixable/image-without-value.fixed
     test_resources/calendar/fixable/image-without-value.fixes
     test_resources/calendar/fixable/image-without-value.ics
