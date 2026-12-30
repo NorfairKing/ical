@@ -16,10 +16,10 @@ tests.
 | --- | --- | --- | --- |
 | #60 | [python-icalendar.md](python-icalendar.md) | 6 | yes |
 | #61 | [python-vobject.md](python-vobject.md) | 5 | yes |
-| #60, #61, #58 | [dateutil.md](dateutil.md) | 8 | yes |
+| #60, #61, #58 | [dateutil.md](dateutil.md) | 9 | yes |
 | #62 | [libical.md](libical.md) | 9 | no |
-| #63 | [ical-js.md](ical-js.md) | 6 | yes |
-| #64 | [ical4j.md](ical4j.md) | 11 | no |
+| #63 | [ical-js.md](ical-js.md) | 7 | yes |
+| #64 | [ical4j.md](ical4j.md) | 12 | no |
 | #65 | [biweekly.md](biweekly.md) | 9 | no, 0.6.8 is the last release |
 | #66 | [rust-icalendar.md](rust-icalendar.md) | 4 | no |
 | #67 | [ruby-icalendar.md](ruby-icalendar.md) | 6 | yes |

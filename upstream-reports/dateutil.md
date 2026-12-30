@@ -7,16 +7,13 @@ They come from #60, #61 and #58.
 | Draft | State |
 | --- | --- |
 | A | Already reported for `X-` properties and `TZUNTIL`: [#1185](https://github.com/dateutil/dateutil/issues/1185), [#1368](https://github.com/dateutil/dateutil/issues/1368) and [#1268](https://github.com/dateutil/dateutil/issues/1268) are open, and so is the pull request [#1273](https://github.com/dateutil/dateutil/pull/1273). A comment there about `TZID-ALIAS-OF` and the `LANGUAGE` of a TZNAME is enough. |
-| B, D, E, F, H | No issue found |
+| B, D, E, F, H, I | No issue found |
 | C | A pull request was closed without merging: [#1454](https://github.com/dateutil/dateutil/pull/1454). Read why before reporting it. |
 | G | Already reported: [#1588](https://github.com/dateutil/dateutil/issues/1588), with the open pull request [#1589](https://github.com/dateutil/dateutil/pull/1589) |
+| Days of the month without months | Already reported: [#1452](https://github.com/dateutil/dateutil/issues/1452) is open, and so are the pull requests [#1471](https://github.com/dateutil/dateutil/pull/1471) and [#1704](https://github.com/dateutil/dateutil/pull/1704). It says that Fastmail exports birthdays as such rules. |
 | Weeks around New Year | Already reported: the pull requests [#1537](https://github.com/dateutil/dateutil/pull/1537) and [#1642](https://github.com/dateutil/dateutil/pull/1642) are open. [#1716](https://github.com/dateutil/dateutil/issues/1716) was closed because of them. |
 
 The search covered the 1000 most recent issues and pull requests.
-
-[#1452](https://github.com/dateutil/dateutil/issues/1452) (open) says that `FREQ=YEARLY;BYMONTHDAY=N` without `BYMONTH`
-should use the month of DTSTART.
-We do the same as dateutil there, so its answer matters to us too.
 
 ## Draft A: tzical fails for a VTIMEZONE with a property that it does not know
 
@@ -82,6 +79,17 @@ The first one is a Wednesday, but the second day of the set is always a Tuesday.
 Section 3.3.10 of RFC 5545 says that a set of recurrence instances "starts at the
 beginning of the interval defined by the FREQ rule part", so the first set starts
 on Monday 2001-01-01, though that is before DTSTART.
+
+## Draft I: BYWEEKNO without BYDAY gives the whole week
+
+`FREQ=YEARLY;BYWEEKNO=20` from Monday 2001-01-01 gives every day from 2001-05-14 to
+2001-05-20.
+Section 3.3.10 of RFC 5545 says that if the "BYDAY, BYMONTHDAY, or BYMONTH rule part
+were missing, the appropriate minute, hour, day, or month would have been retrieved
+from the "DTSTART" property", so this should give only the Monday, 2001-05-14.
+RFC 8984 says the same in section 4.3.3.1, for JSCalendar.
+The RFC does not name BYWEEKNO there, so this is less clear than
+[#1452](https://github.com/dateutil/dateutil/issues/1452), which has the same cause.
 
 ## Not drafted
 

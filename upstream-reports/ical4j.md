@@ -26,7 +26,8 @@ Recurrence, from #58:
 | `BYWEEKNO` with other limits | [#1043](https://github.com/ical4j/ical4j/pull/1043) fixed it for `BYMONTH` after 4.5.2 |
 | `BYWEEKNO` with an `INTERVAL` | [#1043](https://github.com/ical4j/ical4j/pull/1043) may have fixed it, try it out first |
 | Time zones whose rules will change | Draft I |
-| `BYMONTHDAY` with `BYYEARDAY` | Draft J |
+| `BYMONTHDAY` with `BYYEARDAY` | Draft J, but [#1042](https://github.com/ical4j/ical4j/pull/1042) fixed the same after 4.5.2, so there is probably nothing to report |
+| `BYMONTHDAY` without `BYMONTH` | Draft L |
 | `COUNT` of zero | Draft K |
 
 New, from the example calendars: ical4j drops spaces at the end of a line, which
@@ -125,3 +126,20 @@ BYxxx part limits what the others give (RFC 5545, section 3.3.10).
 
 RFC 5545 does not say what a count of zero means, but no instances, or an error,
 would be safer than instances without end.
+
+## Draft L: BYMONTHDAY without BYMONTH recurs in every month
+
+`FREQ=YEARLY;BYMONTHDAY=1` from 2001-01-01 gives the first of every month.
+Section 3.3.10 of RFC 5545 says that if the "BYDAY, BYMONTHDAY, or BYMONTH rule part
+were missing, the appropriate minute, hour, day, or month would have been retrieved
+from the "DTSTART" property", so this should give only 1 January.
+libical and ical.js do that, and RFC 8984 says the same in section 4.3.3.1, for
+JSCalendar.
+
+ical4j did this too, until [#1021](https://github.com/ical4j/ical4j/pull/1021) changed it on purpose on 2026-12-20.
+Its reasons are that the table in section 3.3.10 says "Expand" for a yearly rule, and
+that python-dateutil gives every month.
+For python-dateutil that is an open bug report, with Fastmail's birthdays as an example:
+[dateutil#1452](https://github.com/dateutil/dateutil/issues/1452).
+"Expand" also holds within one month, as for `BYMONTHDAY=1,15`.
+So a comment on that pull request may be better than a new issue.

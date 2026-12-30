@@ -16,6 +16,7 @@ Recurrence, from #58:
 | Exclusion | State |
 | --- | --- |
 | Weeks of the year | Fixed on `main` ([#1057](https://github.com/kewisch/ical.js/pull/1057)). `WKST` other than Monday: [#1085](https://github.com/kewisch/ical.js/issues/1085) and `BYMONTH`: [#1125](https://github.com/kewisch/ical.js/pull/1125) are open. |
+| Weeks of the year without a `BYDAY` | Draft G |
 | Positions (`BYSETPOS`) | Fixed on `main` ([#1039](https://github.com/kewisch/ical.js/issues/1039)) |
 | Times in monthly and yearly rules | Fixed on `main` ([#1037](https://github.com/kewisch/ical.js/issues/1037)). For days that a month does not have, [#1075](https://github.com/kewisch/ical.js/pull/1075) is open. |
 | Endless search | Fixed on `main` ([#1038](https://github.com/kewisch/ical.js/issues/1038)) |
@@ -86,3 +87,13 @@ the first occurrence of the referenced time".
 `FREQ=DAILY;COUNT=0` gives instances without end, as if it had no COUNT.
 RFC 5545 does not say what a count of zero means, but no instances (or only
 DTSTART), or an error, would be safer.
+
+## Draft G: BYWEEKNO without BYDAY gives no instances
+
+`FREQ=YEARLY;BYWEEKNO=20` from Monday 2001-01-01 gives no instances at all, also on
+`main`.
+With `BYDAY=TU` it works there.
+Section 3.3.10 of RFC 5545 says that if the "BYDAY, BYMONTHDAY, or BYMONTH rule part
+were missing, the appropriate minute, hour, day, or month would have been retrieved
+from the "DTSTART" property", so this should give the Monday of week 20: 2001-05-14,
+2002-05-13 and so on.

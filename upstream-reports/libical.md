@@ -30,6 +30,7 @@ Recurrence, from #58:
 | `BYYEARDAY` with other limits | Fixed ([#1538](https://github.com/libical/libical/pull/1538), [#1570](https://github.com/libical/libical/pull/1570)). With `BYWEEKNO` it is a known limitation ([#1276](https://github.com/libical/libical/issues/1276)). |
 | Days counted twice for `BYSETPOS` | Fixed ([#945](https://github.com/libical/libical/issues/945)) for days that the rule names twice. The same day from both ends is not in the issue. |
 | `INTERVAL` in rules of less than a day | Not found. [#1536](https://github.com/libical/libical/pull/1536) is close. |
+| `BYWEEKNO` without `BYDAY` | Not found. 3.0.20 gives the day after the day of the week of the DTSTART, but with `WKST=SU` the right day. Try it out with version 4 first. |
 | Local times that do not occur | Fixed ([#1402](https://github.com/libical/libical/issues/1402)) |
 | Local times that occur twice | Fixed ([#1433](https://github.com/libical/libical/pull/1433)) |
 
