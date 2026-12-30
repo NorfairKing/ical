@@ -194,7 +194,25 @@ recurRecurrenceRuleLocalTimesWith interpret limit start recurrenceRule =
         else S.empty
 
     goCount :: Count -> R (Set WholeLocalTime)
-    goCount (Count c) = recurCount (c - 1) <$> localTimes
+    goCount (Count c) =
+      -- The grammar allows a COUNT of zero, but the RFC does not say what it
+      -- means, and these two sentences contradict each other for it:
+      --
+      -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+      --
+      -- @
+      -- The COUNT rule part defines the number of occurrences at which to
+      -- range-bound the recurrence.  The "DTSTART" property value always
+      -- counts as the first occurrence.
+      -- @
+      --
+      -- This is a deliberate tradeoff: we follow the second sentence, so a COUNT
+      -- of zero gives only the DTSTART, just like a COUNT of one.
+      -- That is one more occurrence than the COUNT says, but giving none would
+      -- make an event that has a date silently disappear.
+      -- Other implementations do not agree on this: some give no occurrences,
+      -- some recur without a bound, and some refuse the rule.
+      recurCount (max 1 c - 1) <$> localTimes
     recurCount _ [] = S.empty
     recurCount 0 _ = S.empty
     recurCount c (a : as) = S.insert a $ recurCount (pred c) as

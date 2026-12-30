@@ -374,6 +374,9 @@
 * A recurring component may have a `DTSTART` with a `TZID` and an end in UTC, or the
   other way around, and a `RANGE=THISANDFUTURE` override may do so too. This used to
   fail with `RecurrenceErrorExactDurationMismatch`.
+* A rule with `COUNT=0` gives only the `DTSTART`, instead of recurring without a
+  bound. RFC 5545 does not define this, so it is a tradeoff: giving no occurrences
+  would make the event silently disappear.
 * `Timestamp`, `RecurrenceError`, `ResolutionCtx` and `UnresolutionCtx` hold
   the `WholeLocalTime` and `WholeUTCTime` of ical 0.4.0.0.
 

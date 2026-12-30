@@ -34,6 +34,19 @@ spec = do
               }
       actual <- shouldConformStrict $ runRWithoutZones $ recurRecurrenceRuleDateTimeStarts id (fromGregorian 1998 01 01) dtstart rule
       actual `shouldBe` S.fromList (map (DateTimeStartDate . Date) [fromGregorian 1997 09 02 .. fromGregorian 1997 09 05])
+  describe "recurRecurrenceRuleLocalTimes" $
+    -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+    --
+    -- @
+    -- The COUNT rule part defines the number of occurrences at which to
+    -- range-bound the recurrence.  The "DTSTART" property value always
+    -- counts as the first occurrence.
+    -- @
+    it "gives only the DTSTART for a COUNT of zero" $ do
+      let dtstart = WholeLocalTime (fromGregorian 1997 09 02) (WholeTimeOfDay 09 00 00)
+      let rule = (makeRecurrenceRule FrequencyDaily) {recurrenceRuleUntilCount = Just (Right (Count 0))}
+      actual <- shouldConformStrict $ runRWithoutZones $ recurRecurrenceRuleLocalTimes (fromGregorian 1998 01 01) dtstart rule
+      actual `shouldBe` S.singleton dtstart
   describe "Examples from the spec in section 3.8.5.3" $ do
     let exampleSpec limit dtstart rule expected = do
           actual <- shouldConformStrict $ runRWithoutZones $ recurRecurrenceRuleLocalTimes limit dtstart rule
