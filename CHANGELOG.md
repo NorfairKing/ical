@@ -207,6 +207,15 @@
   keeps it, as before.
 * A `VersionIdentifier` cannot hold a backslash.
 
+* `Status` has the statuses `COMPLETED` and `IN-PROCESS` of a to-do, which RFC
+  5545 section 3.8.1.11 defines, as `StatusCompleted` and `StatusInProcess`.
+  Parsing used to refuse both.
+  `StatusInProcess` replaces `StatusInProgress`, which parsed and rendered as
+  `IN-PROGRESS`, a status that does not exist.
+  `STATUS:IN-PROGRESS`, which older versions of ical rendered, no longer parses.
+  Strict parsing refuses it, and lenient parsing leaves it out, as for any other
+  unknown status.
+
 * `requestStatusCode` is a `RequestStatusCode`, which holds the levels of
   `1*DIGIT 1*2("." 1*DIGIT)`, each a `RequestStatusLevel` of the digits as
   written, so `2.01` renders as `2.01`. Parsing a `REQUEST-STATUS` with any

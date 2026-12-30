@@ -1893,7 +1893,8 @@ data Status
   | StatusConfirmed
   | StatusCancelled
   | StatusNeedsAction
-  | StatusInProgress
+  | StatusCompleted
+  | StatusInProcess
   | StatusDraft
   | StatusFinal
   deriving (Show, Eq, Ord, Generic)
@@ -1915,7 +1916,8 @@ parseStatus = \case
   "CONFIRMED" -> pure StatusConfirmed
   "CANCELLED" -> pure StatusCancelled
   "NEEDS-ACTION" -> pure StatusNeedsAction
-  "IN-PROGRESS" -> pure StatusInProgress
+  "COMPLETED" -> pure StatusCompleted
+  "IN-PROCESS" -> pure StatusInProcess
   "DRAFT" -> pure StatusDraft
   "FINAL" -> pure StatusFinal
   _ -> Nothing
@@ -1926,7 +1928,8 @@ renderStatus = \case
   StatusConfirmed -> "CONFIRMED"
   StatusCancelled -> "CANCELLED"
   StatusNeedsAction -> "NEEDS-ACTION"
-  StatusInProgress -> "IN-PROGRESS"
+  StatusCompleted -> "COMPLETED"
+  StatusInProcess -> "IN-PROCESS"
   StatusDraft -> "DRAFT"
   StatusFinal -> "FINAL"
 

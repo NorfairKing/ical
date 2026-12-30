@@ -679,6 +679,7 @@ spec = do
     propertySpec @Status
     -- [check:tag PropertyParseErrorUnknownStatus] Make sure that this still reaches the error.
     propertyRefusesSpec @Status "STATUS:WAITING" (PropertyParseErrorUnknownStatus "WAITING")
+    propertyRefusesSpec @Status "STATUS:IN-PROGRESS" (PropertyParseErrorUnknownStatus "IN-PROGRESS")
     -- From the spec:
     -- [section 3.8.1.11](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.11)
     --
@@ -689,6 +690,8 @@ spec = do
     --     STATUS:TENTATIVE
     -- @
     propertyExampleSpec "STATUS:TENTATIVE" StatusTentative
+    propertyExampleSpec "STATUS:COMPLETED" StatusCompleted
+    propertyExampleSpec "STATUS:IN-PROCESS" StatusInProcess
 
   describe "PercentComplete" $ do
     genValidSpec @PercentComplete

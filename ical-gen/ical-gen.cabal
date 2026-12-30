@@ -333,6 +333,9 @@ extra-source-files:
     test_resources/calendar/fixable/source-without-value.fixed
     test_resources/calendar/fixable/source-without-value.fixes
     test_resources/calendar/fixable/source-without-value.ics
+    test_resources/calendar/fixable/status-in-progress.fixed
+    test_resources/calendar/fixable/status-in-progress.fixes
+    test_resources/calendar/fixable/status-in-progress.ics
     test_resources/calendar/fixable/trailing-white-space-without-crlf.fixed
     test_resources/calendar/fixable/trailing-white-space-without-crlf.fixes
     test_resources/calendar/fixable/trailing-white-space-without-crlf.ics

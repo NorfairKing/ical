@@ -6,6 +6,7 @@ module ICal.Component.TodoSpec (spec) where
 
 import Conformance
 import Conformance.TestUtils
+import Control.Monad (forM_)
 import qualified Data.Set as S
 import qualified Data.Text as T
 import ICal
@@ -138,5 +139,26 @@ spec = do
               ]
       component <- shouldConformStrict (parseComponentFromText @Todo rendered)
       renderComponentText component `shouldBe` rendered
+
+    -- [section 3.8.1.11](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.11)
+    --
+    -- @
+    -- statvalue-todo  = "NEEDS-ACTION" ;Indicates to-do needs action.
+    --                 / "COMPLETED"    ;Indicates to-do completed.
+    --                 / "IN-PROCESS"   ;Indicates to-do in process of.
+    --                 / "CANCELLED"    ;Indicates to-do was cancelled.
+    -- @
+    forM_ ["NEEDS-ACTION", "COMPLETED", "IN-PROCESS", "CANCELLED"] $ \status ->
+      it (unwords ["keeps the status", T.unpack status]) $ do
+        let rendered =
+              T.concat
+                [ "BEGIN:VTODO\r\n",
+                  "DTSTAMP:19970610T172345Z\r\n",
+                  T.concat ["STATUS:", status, "\r\n"],
+                  "UID:status@example.com\r\n",
+                  "END:VTODO\r\n"
+                ]
+        component <- shouldConformStrict (parseComponentFromText @Todo rendered)
+        renderComponentText component `shouldBe` rendered
 
   componentScenarioDir @Todo [reldir|test_resources/todo|]
