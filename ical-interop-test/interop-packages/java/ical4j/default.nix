@@ -25,12 +25,14 @@ stdenv.mkDerivation {
   buildPhase = ''
     javac -Werror -cp ${classpath} -d classes Echo.java
   '';
+  # The JVM warns on standard output when another one has locked its file with
+  # performance data, which breaks the echo protocol.
   installPhase = ''
     mkdir -p $out/bin $out/share
     cp -r classes $out/share/classes
     cat > $out/bin/ical4j-echo <<SCRIPT
     #!/bin/sh
-    exec ${jre_headless}/bin/java -cp $out/share/classes:${classpath} Echo
+    exec ${jre_headless}/bin/java -XX:-UsePerfData -cp $out/share/classes:${classpath} Echo
     SCRIPT
     chmod +x $out/bin/ical4j-echo
   '';

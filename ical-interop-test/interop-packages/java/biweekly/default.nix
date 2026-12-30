@@ -29,6 +29,8 @@ stdenv.mkDerivation {
   # biweekly holds a floating date-time as an instant in the time zone of the
   # machine, and so moves one that this time zone skips by an hour.
   # UTC skips none.
+  # The JVM warns on standard output when another one has locked its file with
+  # performance data, which breaks the echo protocol.
   # The limit on the heap makes biweekly run out of memory equally fast on
   # every machine.
   installPhase = ''
@@ -36,7 +38,7 @@ stdenv.mkDerivation {
     cp -r classes $out/share/classes
     cat > $out/bin/biweekly-echo <<SCRIPT
     #!/bin/sh
-    exec ${jre_headless}/bin/java -Duser.timezone=UTC -Xmx512m -cp $out/share/classes:${classpath} Echo
+    exec ${jre_headless}/bin/java -XX:-UsePerfData -Duser.timezone=UTC -Xmx512m -cp $out/share/classes:${classpath} Echo
     SCRIPT
     chmod +x $out/bin/biweekly-echo
   '';
