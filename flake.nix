@@ -28,6 +28,7 @@
     dekking.flake = false;
     hopinion.url = "github:NorfairKing/hopinion";
     hopinion.flake = false;
+    marginalia.url = "github:NorfairKing/marginalia";
   };
 
   outputs =
@@ -45,6 +46,7 @@
     , conformance
     , dekking
     , hopinion
+    , marginalia
     }:
     let
       system = "x86_64-linux";
@@ -165,6 +167,17 @@
               nixpkgs-fmt.enable = true;
               nixpkgs-fmt.excludes = [ ".*/default.nix" ];
               cabal2nix.enable = true;
+              marginalia = {
+                enable = true;
+                name = "marginalia";
+                description = "Show [check] annotations near changed lines";
+                package = marginalia.packages.${system}.default;
+                entry = "${marginalia.packages.${system}.default}/bin/marginalia --base development";
+                language = "system";
+                pass_filenames = false;
+                stages = [ "pre-commit" ];
+                verbose = true;
+              };
             };
           };
         };
