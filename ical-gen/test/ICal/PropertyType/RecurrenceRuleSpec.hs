@@ -12,6 +12,7 @@ import Control.Exception (displayException)
 import Control.Monad (forM_)
 import Data.Set (Set)
 import Data.Text (Text)
+import qualified Data.Text as T
 import Data.Time (DayOfWeek (..), fromGregorian, utc)
 import ICal
 import ICal.PropertyType.Gen
@@ -348,6 +349,106 @@ spec = do
             recurrenceRuleByDay = [ByDayEvery Monday],
             recurrenceRuleWeekStart = WeekStart Sunday
           }
+
+    -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+    --
+    -- @
+    -- / ( "COUNT" "=" 1*DIGIT )
+    -- / ( "INTERVAL" "=" 1*DIGIT )
+    -- [...]
+    -- seconds     = 1*2DIGIT       ;0 to 60
+    -- [...]
+    -- minutes     = 1*2DIGIT       ;0 to 59
+    -- [...]
+    -- hour        = 1*2DIGIT       ;0 to 23
+    -- [...]
+    -- weekdaynum  = [[plus / minus] ordwk] weekday
+    -- [...]
+    -- ordwk       = 1*2DIGIT       ;1 to 53
+    -- [...]
+    -- monthdaynum = [plus / minus] ordmoday
+    -- [...]
+    -- ordmoday    = 1*2DIGIT       ;1 to 31
+    -- [...]
+    -- yeardaynum  = [plus / minus] ordyrday
+    -- [...]
+    -- ordyrday    = 1*3DIGIT      ;1 to 366
+    -- [...]
+    -- weeknum     = [plus / minus] ordwk
+    -- [...]
+    -- monthnum    = 1*2DIGIT       ;1 to 12
+    -- [...]
+    -- setposday   = yeardaynum
+    -- @
+    describe "numbers" $ do
+      let yearly = makeRecurrenceRule FrequencyYearly
+      let inGrammar :: [(Text, RecurrenceRule)]
+          inGrammar =
+            [ ("COUNT=007", yearly {recurrenceRuleUntilCount = Just (Right (Count 7))}),
+              ("INTERVAL=007", yearly {recurrenceRuleInterval = Interval 7}),
+              ("BYSECOND=07", yearly {recurrenceRuleBySecond = [BySecond 7]}),
+              ("BYMINUTE=07", yearly {recurrenceRuleByMinute = [ByMinute 7]}),
+              ("BYHOUR=07", yearly {recurrenceRuleByHour = [ByHour 7]}),
+              ("BYDAY=+07MO", yearly {recurrenceRuleByDay = [ByDaySpecific 7 Monday]}),
+              ("BYMONTHDAY=+07", yearly {recurrenceRuleByMonthDay = [ByMonthDay 7]}),
+              ("BYYEARDAY=+007", yearly {recurrenceRuleByYearDay = [ByYearDay 7]}),
+              ("BYWEEKNO=+07", yearly {recurrenceRuleByWeekNo = [ByWeekNo 7]}),
+              ("BYMONTH=07", yearly {recurrenceRuleByMonth = [ByMonth MonthJuly]}),
+              ( "BYYEARDAY=1;BYSETPOS=+007",
+                yearly
+                  { recurrenceRuleByYearDay = [ByYearDay 1],
+                    recurrenceRuleBySetPos = [BySetPos 7]
+                  }
+              )
+            ]
+      forM_ inGrammar $ \(input, expected) ->
+        it (unwords ["parses", T.unpack input, "strictly"]) $
+          shouldConform (parseRecurrenceRule (T.concat ["FREQ=YEARLY;", input]))
+            `shouldReturn` expected
+      let outsideGrammar :: [(Text, Text, RecurrenceRule)]
+          outsideGrammar =
+            [ ("COUNT=", "0X7", yearly {recurrenceRuleUntilCount = Just (Right (Count 7))}),
+              ("COUNT=", "+7", yearly {recurrenceRuleUntilCount = Just (Right (Count 7))}),
+              ("INTERVAL=", " 7", yearly {recurrenceRuleInterval = Interval 7}),
+              ("INTERVAL=", "+7", yearly {recurrenceRuleInterval = Interval 7}),
+              ("BYSECOND=", "007", yearly {recurrenceRuleBySecond = [BySecond 7]}),
+              ("BYSECOND=", "+7", yearly {recurrenceRuleBySecond = [BySecond 7]}),
+              ("BYMINUTE=", "007", yearly {recurrenceRuleByMinute = [ByMinute 7]}),
+              ("BYMINUTE=", "+7", yearly {recurrenceRuleByMinute = [ByMinute 7]}),
+              ("BYHOUR=", "007", yearly {recurrenceRuleByHour = [ByHour 7]}),
+              ("BYHOUR=", "+7", yearly {recurrenceRuleByHour = [ByHour 7]}),
+              ("BYMONTHDAY=", "+007", yearly {recurrenceRuleByMonthDay = [ByMonthDay 7]}),
+              ("BYYEARDAY=", "-0007", yearly {recurrenceRuleByYearDay = [ByYearDay (-7)]}),
+              ("BYWEEKNO=", "007", yearly {recurrenceRuleByWeekNo = [ByWeekNo 7]}),
+              ("BYMONTH=", "007", yearly {recurrenceRuleByMonth = [ByMonth MonthJuly]}),
+              ("BYMONTH=", "+7", yearly {recurrenceRuleByMonth = [ByMonth MonthJuly]}),
+              ( "BYYEARDAY=1;BYSETPOS=",
+                "0007",
+                yearly
+                  { recurrenceRuleByYearDay = [ByYearDay 1],
+                    recurrenceRuleBySetPos = [BySetPos 7]
+                  }
+              )
+            ]
+      forM_ outsideGrammar $ \(name, number, expected) ->
+        it (unwords ["reads", T.unpack (T.concat [name, number]), "with a fixable error"]) $
+          runConformLenient (parseRecurrenceRule (T.concat ["FREQ=YEARLY;", name, number]))
+            `shouldBe` Right
+              ( expected,
+                Notes
+                  { notesFixableErrors = [PropertyTypeFixableErrorIntegerNotInGrammar number],
+                    notesWarnings = []
+                  }
+              )
+      it "reads a BYDAY with too many digits with a fixable error" $
+        runConformLenient (parseRecurrenceRule "FREQ=YEARLY;BYDAY=-007MO")
+          `shouldBe` Right
+            ( yearly {recurrenceRuleByDay = [ByDaySpecific (-7) Monday]},
+              Notes
+                { notesFixableErrors = [PropertyTypeFixableErrorIntegerNotInGrammar "-007"],
+                  notesWarnings = []
+                }
+            )
 
     describe "unknown rule parts" $ do
       let daily = makeRecurrenceRule FrequencyDaily

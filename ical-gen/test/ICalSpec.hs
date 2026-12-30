@@ -517,6 +517,11 @@ spec = do
                   )
               ]
             ),
+            ( [relfile|integer-not-in-grammar.ics|],
+              [ ICalParseFixableErrorCalendar (CalendarParseFixableErrorProperty (PropertyFixableErrorPropertyType (PropertyTypeFixableErrorIntegerNotInGrammar "0x10"))),
+                ICalParseFixableErrorCalendar (CalendarParseFixableErrorProperty (PropertyFixableErrorPropertyType (PropertyTypeFixableErrorIntegerNotInGrammar "+3")))
+              ]
+            ),
             -- [check:tag ICalParseFixableErrorCalendar] Make sure that this still reaches the error.
             -- [check:tag CalendarParseFixableErrorProperty] Make sure that this still reaches the error.
             -- [check:tag PropertyFixableErrorDateTimeNotUTC] Make sure that this still reaches the error.

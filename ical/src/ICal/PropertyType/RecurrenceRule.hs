@@ -40,6 +40,7 @@ module ICal.PropertyType.RecurrenceRule
 where
 
 import Conformance
+import Control.Applicative ((<|>))
 import Control.DeepSeq
 import Control.Monad (forM_, unless)
 import Data.Bifunctor (bimap)
@@ -1087,11 +1088,14 @@ instance IsRecurrenceRulePart Interval where
   recurrenceRulePartP = intervalP
   recurrenceRulePartB = intervalB
 
+-- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+--
+-- @
+-- / ( "INTERVAL" "=" 1*DIGIT )
+-- @
 intervalP :: Text -> Conform PropertyTypeParseError PropertyTypeFixableError Void Interval
 intervalP t =
-  case readSizedMaybe (T.unpack t) of
-    Nothing -> unfixableError $ PropertyTypeParseErrorUnReadableInterval t
-    Just w -> requireInRange "INTERVAL" t $ Interval w
+  parseIntegerWith NumberSignNotAllowed NumberDigitsUnlimited (PropertyTypeParseErrorUnReadableInterval t) t >>= requireInRange "INTERVAL" t . Interval
 
 intervalB :: Interval -> Text
 intervalB = T.pack . show @Word . unInterval
@@ -1210,11 +1214,14 @@ instance IsRecurrenceRulePart Count where
   recurrenceRulePartP = countP
   recurrenceRulePartB = countB
 
+-- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+--
+-- @
+-- / ( "COUNT" "=" 1*DIGIT )
+-- @
 countP :: Text -> Conform PropertyTypeParseError PropertyTypeFixableError Void Count
 countP t =
-  case readSizedMaybe (T.unpack t) of
-    Nothing -> unfixableError $ PropertyTypeParseErrorUnReadableCount t
-    Just w -> pure $ Count w
+  Count <$> parseIntegerWith NumberSignNotAllowed NumberDigitsUnlimited (PropertyTypeParseErrorUnReadableCount t) t
 
 countB :: Count -> Text
 countB = T.pack . show @Word . unCount
@@ -1244,11 +1251,14 @@ instance IsRecurrenceRulePart (Set BySecond) where
   recurrenceRulePartP = setP bySecondP
   recurrenceRulePartB = setB bySecondB
 
+-- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+--
+-- @
+-- seconds     = 1*2DIGIT       ;0 to 60
+-- @
 bySecondP :: Text -> Conform PropertyTypeParseError PropertyTypeFixableError Void BySecond
 bySecondP t =
-  case readSizedMaybe (T.unpack t) of
-    Nothing -> unfixableError $ PropertyTypeParseErrorUnReadableBySecond t
-    Just w -> requireInRange "BYSECOND" t $ BySecond w
+  parseIntegerWith NumberSignNotAllowed (NumberDigitsAtMost 2) (PropertyTypeParseErrorUnReadableBySecond t) t >>= requireInRange "BYSECOND" t . BySecond
 
 bySecondB :: BySecond -> Text
 bySecondB = T.pack . show @Word . unBySecond
@@ -1278,11 +1288,14 @@ instance IsRecurrenceRulePart (Set ByMinute) where
   recurrenceRulePartP = setP byMinuteP
   recurrenceRulePartB = setB byMinuteB
 
+-- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+--
+-- @
+-- minutes     = 1*2DIGIT       ;0 to 59
+-- @
 byMinuteP :: Text -> Conform PropertyTypeParseError PropertyTypeFixableError Void ByMinute
 byMinuteP t =
-  case readSizedMaybe (T.unpack t) of
-    Nothing -> unfixableError $ PropertyTypeParseErrorUnReadableByMinute t
-    Just w -> requireInRange "BYMINUTE" t $ ByMinute w
+  parseIntegerWith NumberSignNotAllowed (NumberDigitsAtMost 2) (PropertyTypeParseErrorUnReadableByMinute t) t >>= requireInRange "BYMINUTE" t . ByMinute
 
 byMinuteB :: ByMinute -> Text
 byMinuteB = T.pack . show @Word . unByMinute
@@ -1312,11 +1325,14 @@ instance IsRecurrenceRulePart (Set ByHour) where
   recurrenceRulePartP = setP byHourP
   recurrenceRulePartB = setB byHourB
 
+-- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+--
+-- @
+-- hour        = 1*2DIGIT       ;0 to 23
+-- @
 byHourP :: Text -> Conform PropertyTypeParseError PropertyTypeFixableError Void ByHour
 byHourP t =
-  case readSizedMaybe (T.unpack t) of
-    Nothing -> unfixableError $ PropertyTypeParseErrorUnReadableByHour t
-    Just w -> requireInRange "BYHOUR" t $ ByHour w
+  parseIntegerWith NumberSignNotAllowed (NumberDigitsAtMost 2) (PropertyTypeParseErrorUnReadableByHour t) t >>= requireInRange "BYHOUR" t . ByHour
 
 byHourB :: ByHour -> Text
 byHourB = T.pack . show @Word . unByHour
@@ -1399,19 +1415,13 @@ everyP = fmap ByDayEvery . parseDayOfWeek
 -- The digits are taken as a run rather than one at a time, so that the
 -- two-digit ordinals the grammar allows can be read at all.
 specificP :: CI Text -> Conform PropertyTypeParseError PropertyTypeFixableError Void ByDay
-specificP ci =
+specificP ci = do
   let t = CI.original ci
-      signedP negated rest =
-        let (digits, dayText) = T.span isDigit rest
-         in case readSizedMaybe (T.unpack digits) of
-              Nothing -> unfixableError $ PropertyTypeParseErrorUnReadableByDay t
-              Just i -> do
-                dow <- parseDayOfWeek (CI.mk dayText)
-                requireInRange "BYDAY" t $ ByDaySpecific (if negated then negate i else i) dow
-   in case T.uncons t of
-        Just ('-', rest) -> signedP True rest
-        Just ('+', rest) -> signedP False rest
-        _ -> signedP False t
+  let dayText = T.dropWhile isDigit (fromMaybe t (T.stripPrefix "+" t <|> T.stripPrefix "-" t))
+  let number = T.dropEnd (T.length dayText) t
+  i <- parseIntegerWith NumberSignAllowed (NumberDigitsAtMost 2) (PropertyTypeParseErrorUnReadableByDay t) number
+  dow <- parseDayOfWeek (CI.mk dayText)
+  requireInRange "BYDAY" t $ ByDaySpecific i dow
 
 parseDayOfWeek :: CI Text -> Conform PropertyTypeParseError PropertyTypeFixableError Void Time.DayOfWeek
 parseDayOfWeek = \case
@@ -1466,11 +1476,16 @@ instance IsRecurrenceRulePart (Set ByMonthDay) where
   recurrenceRulePartP = setP byMonthDayP
   recurrenceRulePartB = setB byMonthDayB
 
+-- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+--
+-- @
+-- monthdaynum = [plus / minus] ordmoday
+-- [...]
+-- ordmoday    = 1*2DIGIT       ;1 to 31
+-- @
 byMonthDayP :: Text -> Conform PropertyTypeParseError PropertyTypeFixableError Void ByMonthDay
 byMonthDayP t =
-  case readSizedMaybe (T.unpack t) of
-    Nothing -> unfixableError $ PropertyTypeParseErrorUnReadableByMonthDay t
-    Just w -> requireInRange "BYMONTHDAY" t $ ByMonthDay w
+  parseIntegerWith NumberSignAllowed (NumberDigitsAtMost 2) (PropertyTypeParseErrorUnReadableByMonthDay t) t >>= requireInRange "BYMONTHDAY" t . ByMonthDay
 
 byMonthDayB :: ByMonthDay -> Text
 byMonthDayB = T.pack . show @Int . unByMonthDay
@@ -1502,11 +1517,16 @@ instance IsRecurrenceRulePart (Set ByYearDay) where
   recurrenceRulePartP = setP byYearDayP
   recurrenceRulePartB = setB byYearDayB
 
+-- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+--
+-- @
+-- yeardaynum  = [plus / minus] ordyrday
+-- [...]
+-- ordyrday    = 1*3DIGIT      ;1 to 366
+-- @
 byYearDayP :: Text -> Conform PropertyTypeParseError PropertyTypeFixableError Void ByYearDay
 byYearDayP t =
-  case readSizedMaybe (T.unpack t) of
-    Nothing -> unfixableError $ PropertyTypeParseErrorUnReadableByYearDay t
-    Just w -> requireInRange "BYYEARDAY" t $ ByYearDay w
+  parseIntegerWith NumberSignAllowed (NumberDigitsAtMost 3) (PropertyTypeParseErrorUnReadableByYearDay t) t >>= requireInRange "BYYEARDAY" t . ByYearDay
 
 byYearDayB :: ByYearDay -> Text
 byYearDayB = T.pack . show @Int . unByYearDay
@@ -1552,11 +1572,16 @@ instance IsRecurrenceRulePart (Set ByWeekNo) where
   recurrenceRulePartP = setP byWeekNoP
   recurrenceRulePartB = setB byWeekNoB
 
+-- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+--
+-- @
+-- ordwk       = 1*2DIGIT       ;1 to 53
+-- [...]
+-- weeknum     = [plus / minus] ordwk
+-- @
 byWeekNoP :: Text -> Conform PropertyTypeParseError PropertyTypeFixableError Void ByWeekNo
 byWeekNoP t =
-  case readSizedMaybe (T.unpack t) of
-    Nothing -> unfixableError $ PropertyTypeParseErrorUnReadableByWeekNo t
-    Just w -> requireInRange "BYWEEKNO" t $ ByWeekNo w
+  parseIntegerWith NumberSignAllowed (NumberDigitsAtMost 2) (PropertyTypeParseErrorUnReadableByWeekNo t) t >>= requireInRange "BYWEEKNO" t . ByWeekNo
 
 byWeekNoB :: ByWeekNo -> Text
 byWeekNoB = T.pack . show @Int . unByWeekNo
@@ -1578,10 +1603,16 @@ instance IsRecurrenceRulePart (Set ByMonth) where
   recurrenceRulePartP = setP byMonthP
   recurrenceRulePartB = setB byMonthB
 
+-- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+--
+-- @
+-- monthnum    = 1*2DIGIT       ;1 to 12
+-- @
 byMonthP :: Text -> Conform PropertyTypeParseError PropertyTypeFixableError Void ByMonth
-byMonthP t = case readSizedMaybe (T.unpack t) >>= monthNoToMonth of
-  Nothing -> unfixableError $ PropertyTypeParseErrorUnReadableByMonth t
-  Just w -> pure $ ByMonth w
+byMonthP t = do
+  let unreadable = PropertyTypeParseErrorUnReadableByMonth t
+  number <- parseIntegerWith NumberSignNotAllowed (NumberDigitsAtMost 2) unreadable t
+  maybe (unfixableError unreadable) (pure . ByMonth) (monthNoToMonth number)
 
 byMonthB :: ByMonth -> Text
 byMonthB = T.pack . show @Int . monthToMonthNo . unByMonth
@@ -1626,11 +1657,18 @@ instance IsRecurrenceRulePart (Set BySetPos) where
   recurrenceRulePartP = setP bySetPosP
   recurrenceRulePartB = setB bySetPosB
 
+-- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+--
+-- @
+-- yeardaynum  = [plus / minus] ordyrday
+-- [...]
+-- ordyrday    = 1*3DIGIT      ;1 to 366
+-- [...]
+-- setposday   = yeardaynum
+-- @
 bySetPosP :: Text -> Conform PropertyTypeParseError PropertyTypeFixableError Void BySetPos
 bySetPosP t =
-  case readSizedMaybe (T.unpack t) of
-    Nothing -> unfixableError $ PropertyTypeParseErrorUnReadableBySetPos t
-    Just w -> requireInRange "BYSETPOS" t $ BySetPos w
+  parseIntegerWith NumberSignAllowed (NumberDigitsAtMost 3) (PropertyTypeParseErrorUnReadableBySetPos t) t >>= requireInRange "BYSETPOS" t . BySetPos
 
 bySetPosB :: BySetPos -> Text
 bySetPosB = T.pack . show @Int . unBySetPos

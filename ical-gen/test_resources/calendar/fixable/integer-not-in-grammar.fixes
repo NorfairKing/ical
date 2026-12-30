@@ -1,0 +1,2 @@
+The integer is not in the form that the grammar allows, so it was read as Haskell reads a number: "0x10"
+The integer is not in the form that the grammar allows, so it was read as Haskell reads a number: "+3"

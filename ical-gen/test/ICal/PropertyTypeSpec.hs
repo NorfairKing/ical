@@ -7,6 +7,7 @@ module ICal.PropertyTypeSpec (spec) where
 
 import Conformance
 import Control.Exception (displayException)
+import Control.Monad (forM_)
 import Data.GenValidity.Text
 import Data.Int
 import Data.Proxy
@@ -56,6 +57,26 @@ spec = do
     propertyTypeExampleSpec
       (mkSimpleContentLineValue "-6")
       (-6 :: Int32)
+    -- [section 3.3.8](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.8)
+    --
+    -- @
+    -- integer    = (["+"] / "-") 1*DIGIT
+    -- @
+    --
+    -- [check:tag PropertyTypeFixableErrorIntegerNotInGrammar] Make sure that this still reaches the error.
+    forM_ [("+-1", -1), ("0x10", 16), (" 1", 1), ("1 ", 1), ("(1)", 1)] $ \(input, expected) ->
+      it (unwords ["reads", show @Text input, "with a fixable error"]) $
+        runConformLenient (propertyTypeP @Int32 (mkSimpleContentLineValue input))
+          `shouldBe` Right
+            ( expected,
+              Notes
+                { notesFixableErrors = [PropertyTypeFixableErrorIntegerNotInGrammar input],
+                  notesWarnings = []
+                }
+            )
+    propertyTypeParseExampleSpec
+      (mkSimpleContentLineValue "007")
+      (7 :: Int32)
 
   describe "Boolean" $ do
     propertyTypeSpec @Bool

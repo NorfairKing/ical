@@ -177,6 +177,9 @@ extra-source-files:
     test_resources/calendar/fixable/image-without-value.fixed
     test_resources/calendar/fixable/image-without-value.fixes
     test_resources/calendar/fixable/image-without-value.ics
+    test_resources/calendar/fixable/integer-not-in-grammar.fixed
+    test_resources/calendar/fixable/integer-not-in-grammar.fixes
+    test_resources/calendar/fixable/integer-not-in-grammar.ics
     test_resources/calendar/fixable/invalid-until.fixed
     test_resources/calendar/fixable/invalid-until.fixes
     test_resources/calendar/fixable/invalid-until.ics

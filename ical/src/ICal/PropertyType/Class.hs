@@ -42,19 +42,22 @@ module ICal.PropertyType.Class
     unEscapeText,
     parseText,
     splitOnCommas,
-    readSizedMaybe,
+    NumberSign (..),
+    NumberDigits (..),
+    parseIntegerWith,
   )
 where
 
 import Conformance
 import Control.Exception
-import Control.Monad (forM_, when)
+import Control.Monad (forM_, unless, when)
 import Data.Bits (Bits, toIntegralSized)
 import Data.CaseInsensitive (CI)
 import qualified Data.Char as Char
 import Data.Int
 import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.List.NonEmpty as NE
+import Data.Maybe (fromMaybe)
 import Data.Proxy
 import Data.Set (Set)
 import qualified Data.Set as S
@@ -270,6 +273,14 @@ data PropertyTypeFixableError
     -- float      = (["+"] / "-") 1*DIGIT ["." 1*DIGIT]
     -- @
     PropertyTypeFixableErrorFloatNotInGrammar !Text
+  | -- | An integer outside the grammar, which was read as Haskell reads a number
+    --
+    -- [section 3.3.8](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.8)
+    --
+    -- @
+    -- integer    = (["+"] / "-") 1*DIGIT
+    -- @
+    PropertyTypeFixableErrorIntegerNotInGrammar !Text
   | -- | A UTC offset without a sign, which was read as ahead of UTC
     PropertyTypeFixableErrorUTCOffsetWithoutSign !Text
   | -- | A UTC offset of "-0000" or "-000000", which was read as no offset
@@ -313,6 +324,9 @@ instance Exception PropertyTypeFixableError where
     -- [check:ref PropertyTypeFixableErrorFloatNotInGrammar]
     PropertyTypeFixableErrorFloatNotInGrammar t ->
       unwords ["The float is not in the form that the grammar allows, so it was read as Haskell reads a number:", show @Text t]
+    -- [check:ref PropertyTypeFixableErrorIntegerNotInGrammar]
+    PropertyTypeFixableErrorIntegerNotInGrammar t ->
+      unwords ["The integer is not in the form that the grammar allows, so it was read as Haskell reads a number:", show @Text t]
     -- [check:ref PropertyTypeFixableErrorUTCOffsetWithoutSign]
     PropertyTypeFixableErrorUTCOffsetWithoutSign t ->
       unwords ["The UTC offset has no sign, so it was read as ahead of UTC:", show @Text t]
@@ -389,21 +403,42 @@ instance IsPropertyType Int32 where
   propertyTypeValueType Proxy = ValueDataTypeInteger
   propertyTypeP clv =
     let t = contentLineValueRaw clv
-        s = T.unpack t
-        go s' = case readSizedMaybe s' of
-          Nothing -> unfixableError $ PropertyTypeParseErrorUnparseableInteger t
-          Just i -> pure i
-     in case s of
-          '+' : rest -> go rest
-          _ -> go s
+     in parseIntegerWith NumberSignAllowed NumberDigitsUnlimited (PropertyTypeParseErrorUnparseableInteger t) t
   propertyTypeB = mkSimpleContentLineValue . T.pack . show @Int32
 
--- | Read an integer that has to fit in its type.
+-- | Whether a number can have a sign
+data NumberSign = NumberSignAllowed | NumberSignNotAllowed
+
+-- | How many digits a number can have
+data NumberDigits = NumberDigitsUnlimited | NumberDigitsAtMost !Int
+
+-- | Parse an integer that has to fit in its type.
 --
--- The 'Read' instances of the fixed-width types wrap a number that does not fit
--- around into a different one.
-readSizedMaybe :: (Integral a, Bits a) => String -> Maybe a
-readSizedMaybe s = readMaybe s >>= (toIntegralSized :: (Integral b, Bits b) => Integer -> Maybe b)
+-- Anything else that Haskell's 'read' reads, such as @0x10@, is a fixable error.
+parseIntegerWith ::
+  (Integral a, Bits a) =>
+  NumberSign ->
+  NumberDigits ->
+  -- | The error for a text that is not a number, or does not fit
+  PropertyTypeParseError ->
+  Text ->
+  Conform PropertyTypeParseError PropertyTypeFixableError Void a
+parseIntegerWith sign digits unreadable t = do
+  let withoutPlus = fromMaybe t (T.stripPrefix "+" t)
+  let magnitude = case sign of
+        NumberSignAllowed -> fromMaybe withoutPlus (T.stripPrefix "-" t)
+        NumberSignNotAllowed -> t
+  let fewEnoughDigits = case digits of
+        NumberDigitsUnlimited -> True
+        NumberDigitsAtMost most -> T.length magnitude <= most
+  let inGrammar = T.all Char.isDigit magnitude && fewEnoughDigits
+  -- The 'Read' instances of the fixed-width types wrap a number that does not
+  -- fit around into a different one.
+  case readMaybe @Integer (T.unpack withoutPlus) >>= toIntegralSized of
+    Nothing -> unfixableError unreadable
+    Just i -> do
+      unless inGrammar $ emitFixableError $ PropertyTypeFixableErrorIntegerNotInGrammar t
+      pure i
 
 -- | Boolean
 --

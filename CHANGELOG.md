@@ -390,6 +390,11 @@
   Any other unknown part is ignored, as the fixable error
   `PropertyTypeFixableErrorRecurrenceRulePartUnknown`, and so are
   `RSCALE=GREGORIAN` and `SKIP=OMIT`, which do not change the dates.
+* An integer outside the grammar, such as `SEQUENCE:0x10`, `COUNT=+1` or
+  `BYHOUR=007`, is now a fixable error,
+  `PropertyTypeFixableErrorIntegerNotInGrammar`, instead of being accepted.
+* `BYMONTHDAY`, `BYYEARDAY`, `BYWEEKNO` and `BYSETPOS` values parse with a
+  leading `+`, as the grammar allows.
 
 ## ical-recurrence 0.4.0.0
 
