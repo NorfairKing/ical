@@ -1,7 +1,5 @@
 golang-ical/testdata/rfc_roundtrip.ics: renders invalid
 ical.net/Ical.Net.Tests/Calendars/Serialization/DateTime1.ics: rejects
-ical4j/src/test/resources/samples/valid/Christian32Holidays.ics: changes
-ical4j/src/test/resources/samples/valid/Misc.History.ics: changes
 ical4j/src/test/resources/samples/valid/blankTzid.ics: changes
 python-icalendar/src/icalendar/tests/calendars/invalid_duration.ics: rejects
 python-icalendar/src/icalendar/tests/calendars/issue_27_multiple_periods_in_freebusy_multiple_freebusies.ics: changes

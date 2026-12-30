@@ -40,6 +40,7 @@ module ICal.PropertyType.Class
     escapeText,
     validateTextValue,
     unEscapeText,
+    parseText,
     splitOnCommas,
     readSizedMaybe,
   )
@@ -192,6 +193,9 @@ data PropertyTypeFixableError
   | -- | A parameter that the value type reads, but that the value has no use
     -- for, which is omitted
     PropertyTypeFixableErrorParameterOmitted !ParamName !(NonEmpty ParamValue)
+  | -- | A text with a backslash that does not start an escape, which is omitted
+    -- in front of a double quote or a colon, and kept otherwise
+    PropertyTypeFixableErrorUndefinedEscape !Text
   deriving (Show, Eq, Ord)
 
 instance Exception PropertyTypeFixableError where
@@ -199,6 +203,7 @@ instance Exception PropertyTypeFixableError where
     PropertyTypeFixableErrorParameter ppfe -> displayException ppfe
     PropertyTypeFixableErrorParameterOmitted name values -> unwords ["A parameter that the value has no use for was omitted:", show @ParamName name, show @(NonEmpty ParamValue) values]
     PropertyTypeFixableErrorUrlTextEncoded t -> unwords ["URL was TEXT-encoded but should not have been:", show @Text t]
+    PropertyTypeFixableErrorUndefinedEscape t -> unwords ["The text has a backslash that does not start an escape that TEXT defines:", show @Text t]
     PropertyTypeFixableErrorXMLReferenceUnencodedBrackets t -> unwords ["The square brackets in the fragment of an XML-REFERENCE were not percent-encoded, but should have been:", show @Text t]
     PropertyTypeFixableErrorRecurrenceRuleHasBothUntilAndCount u c ->
       unwords
@@ -397,7 +402,7 @@ instance IsPropertyType Bool where
 -- @
 instance IsPropertyType Text where
   propertyTypeValueType Proxy = ValueDataTypeText
-  propertyTypeP = pure . unEscapeText . contentLineValueRaw
+  propertyTypeP = parseText . contentLineValueRaw
   propertyTypeB = mkSimpleContentLineValue . escapeText
 
 -- | [section 3.1.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1.1)
@@ -569,13 +574,40 @@ escapeText = T.concatMap go
       '\\' -> "\\\\"
       c -> T.singleton c
 
+-- | Parse a single TEXT, reporting backslashes that do not start an escape
+parseText :: Text -> Conform PropertyTypeParseError PropertyTypeFixableError Void Text
+parseText t = do
+  when (hasUndefinedEscape t) $ emitFixableError $ PropertyTypeFixableErrorUndefinedEscape t
+  pure (unEscapeText t)
+
+hasUndefinedEscape :: Text -> Bool
+hasUndefinedEscape = go . T.unpack
+  where
+    go :: String -> Bool
+    go = \case
+      [] -> False
+      ['\\'] -> True
+      '\\' : c : rest -> c `notElem` ("\\;,Nn" :: String) || go rest
+      _ : rest -> go rest
+
 -- | Un-Escape 'Text'
+--
+-- A backslash in front of a double quote or a colon is omitted, because that is
+-- most likely an escape by mistake.
+-- Any other backslash that does not start an escape is kept, because it may well
+-- be part of the text, as in a Windows path, and omitting it would lose that.
 --
 -- [section 3.3.11](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.11)
 --
 -- @
 -- ; \\ encodes \, \N or \n encodes newline
 -- ; \; encodes ;, \, encodes ,
+-- @
+--
+-- @
+-- However, a COLON character
+-- in a "TEXT" property value SHALL NOT be escaped with a BACKSLASH
+-- character.
 -- @
 unEscapeText :: Text -> Text
 unEscapeText = T.pack . go . T.unpack
@@ -584,11 +616,11 @@ unEscapeText = T.pack . go . T.unpack
 
     go = \case
       [] -> []
-      '\\' : '\\' : rest -> '\\' : go rest
-      '\\' : ',' : rest -> ',' : go rest
-      '\\' : ';' : rest -> ';' : go rest
       '\\' : 'n' : rest -> '\n' : go rest
       '\\' : 'N' : rest -> '\n' : go rest
+      '\\' : c : rest
+        | c `elem` ("\\;,\":" :: String) -> c : go rest
+        | otherwise -> '\\' : c : go rest
       c : rest -> c : go rest
 
 proxyOf :: a -> Proxy a

@@ -635,7 +635,26 @@ instance NFData Version
 
 instance IsProperty Version where
   propertyName Proxy = "VERSION"
-  propertyP = viaPropertyTypeP parseVersion
+  propertyP clv = do
+    conformMapAll PropertyParseErrorPropertyType PropertyFixableErrorPropertyType id $
+      propertyTypeValueTypeP ValueDataTypeText clv
+    -- The value type is TEXT, in which a semicolon is escaped, but the grammar
+    -- has one that is not, so both forms separate two versions.
+    --
+    -- [section 3.3.11](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.11)
+    --
+    -- @
+    -- ESCAPED-CHAR = ("\\" / "\;" / "\," / "\N" / "\n")
+    -- @
+    --
+    -- [section 3.7.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.7.4)
+    --
+    -- @
+    -- vervalue   = "2.0"         ;This memo
+    --            / maxver
+    --            / (minver ";" maxver)
+    -- @
+    parseVersion (T.replace "\\;" ";" (contentLineValueRaw clv))
   propertyB = mkSimpleContentLineValue . renderVersion
 
 parseVersion :: Text -> Conform PropertyParseError PropertyFixableError Void Version
@@ -677,7 +696,7 @@ renderVersion Version {..} =
 --
 -- The grammar does not say what an identifier looks like, so this is any
 -- non-empty text that fits in a property value and leaves the semicolon to
--- separate the minimum from the maximum version.
+-- separate the minimum from the maximum version, and the backslash to escape it.
 newtype VersionIdentifier = VersionIdentifier {unVersionIdentifier :: Text}
   deriving (Show, Eq, Ord, Generic)
 
@@ -691,8 +710,8 @@ validateVersionIdentifier identifier@(VersionIdentifier t) =
     [ genericValidate identifier,
       declare "The identifier is not empty" $ not $ T.null t,
       decorateText t $ \c ->
-        declare "The character is a VALUE-CHAR other than a semicolon" $
-          c == ' ' || c == '\t' || (c >= '!' && c /= '\DEL' && c /= ';')
+        declare "The character is a VALUE-CHAR other than a semicolon or a backslash" $
+          c == ' ' || c == '\t' || (c >= '!' && c /= '\DEL' && c /= ';' && c /= '\\')
     ]
 
 instance NFData VersionIdentifier
@@ -5382,14 +5401,15 @@ instance IsProperty RequestStatus where
         requestStatusCode <- case parseRequestStatusCode code of
           Nothing -> unfixableError $ PropertyParseErrorUnReadableStatusCode t
           Just c -> pure c
-        let requestStatusDescription = unEscapeText description
+        let textP = conformMapAll PropertyParseErrorPropertyType PropertyFixableErrorPropertyType id . parseText
+        requestStatusDescription <- textP description
         requestStatusExceptionData <- case exceptionData of
           [] -> pure Nothing
-          [d] -> pure (Just (unEscapeText d))
+          [d] -> Just <$> textP d
           _ -> do
             let d = T.intercalate ";" exceptionData
             emitFixableError $ PropertyFixableErrorRequestStatusUnescapedSemicolon d
-            pure (Just (unEscapeText d))
+            Just <$> textP d
         requestStatusLanguage <- propertyParamP clv
         pure RequestStatus {..}
       _ -> unfixableError $ PropertyParseErrorUnReadableStatusCode t

@@ -185,14 +185,19 @@
 * `GEO` renders its floats without an exponent, as the `float` grammar
   requires: `0.05` instead of `5.0e-2`.
 * `GEO` and `FLOAT` values parse with a leading `+`, as the grammar allows.
-* `GEO` is a pair of `FLOAT`s instead of a `TEXT`, so `GEO;VALUE=FLOAT` parses and
-  `GEO;VALUE=TEXT` does not. Escapes in it, as in `GEO:12.3\;45.6`, are the
-  fixable error `PropertyFixableErrorGeographicPositionTextEncoded`.
   `parseFloat` and `renderFloat` parse and render them.
   Parsing a float outside the grammar, such as `1e1`, `.5` or `5.`, reads it
   as Haskell reads a number, with a missing whole part or fraction read as
   zero, as the fixable error
   `PropertyTypeFixableErrorFloatNotInGrammar`, which `parseFloat` reports.
+* `GEO` is a pair of `FLOAT`s instead of a `TEXT`, so `GEO;VALUE=FLOAT` parses and
+  `GEO;VALUE=TEXT` does not. Escapes in it, as in `GEO:12.3\;45.6`, are the
+  fixable error `PropertyFixableErrorGeographicPositionTextEncoded`.
+* A backslash in a `TEXT` that does not start one of the escapes that RFC 5545
+  section 3.3.11 defines, such as `\"`, is the fixable error
+  `PropertyTypeFixableErrorUndefinedEscape`. Lenient parsing keeps it as before,
+  except in front of a double quote or a colon, where it is now omitted.
+* A `VersionIdentifier` cannot hold a backslash.
 
 * `requestStatusCode` is a `RequestStatusCode`, which holds the levels of
   `1*DIGIT 1*2("." 1*DIGIT)`, each a `RequestStatusLevel` of the digits as

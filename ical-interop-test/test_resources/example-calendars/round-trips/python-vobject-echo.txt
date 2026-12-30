@@ -5,8 +5,6 @@ ical.net/Ical.Net.Tests/Calendars/Recurrence/MonthlyInterval1.ics: changes
 ical.net/Ical.Net.Tests/Calendars/Recurrence/YearlyInterval1.ics: changes
 ical.net/Ical.Net.Tests/Calendars/Serialization/DateTime1.ics: changes
 ical.net/Ical.Net.Tests/Calendars/Serialization/XProperty2.ics: changes
-ical4j/src/test/resources/samples/valid/Christian32Holidays.ics: changes
-ical4j/src/test/resources/samples/valid/Misc.History.ics: changes
 ical4j/src/test/resources/samples/valid/blankTzid.ics: rejects
 python-icalendar/src/icalendar/fuzzing/corpus/timezoned.ics: changes
 python-icalendar/src/icalendar/tests/calendars/invalid_duration.ics: rejects

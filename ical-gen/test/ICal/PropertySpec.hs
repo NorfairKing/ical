@@ -90,6 +90,34 @@ spec = do
     genValidSpec @VersionIdentifier
     propertySpec @Version
     propertyExampleSpec "VERSION:2.0" version20
+    -- The value type is TEXT, in which a semicolon is escaped, but the grammar of
+    -- the property has one that is not.
+    --
+    -- [section 3.3.11](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.11)
+    --
+    -- @
+    -- ESCAPED-CHAR = ("\\" / "\;" / "\," / "\N" / "\n")
+    -- @
+    --
+    -- [section 3.7.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.7.4)
+    --
+    -- @
+    -- vervalue   = "2.0"         ;This memo
+    --            / maxver
+    --            / (minver ";" maxver)
+    -- @
+    propertyParseExampleSpec
+      "VERSION:1.0\\;2.0"
+      ( Version
+          { versionMinimum = Just (VersionIdentifier "1.0"),
+            versionMaximum = VersionIdentifier "2.0"
+          }
+      )
+    propertyRefusesSpec @Version "VERSION:a\\b" (PropertyParseErrorUnReadableVersion "a\\b")
+    propertyParseExampleSpec "VERSION;VALUE=TEXT:2.0" version20
+    propertyRefusesSpec @Version
+      "VERSION;VALUE=FLOAT:2.0"
+      (PropertyParseErrorPropertyType (PropertyTypeParseErrorUnexpectedValueType ValueDataTypeFloat ValueDataTypeText))
     propertyExampleSpec
       "VERSION:1.0;2.0"
       ( Version
@@ -1768,6 +1796,19 @@ spec = do
               { notesFixableErrors = [PropertyFixableErrorRequestStatusUnescapedSemicolon "RRULE:FREQ=WEEKLY;INTERVAL=2"],
                 notesWarnings = []
               }
+
+    it "refuses undefined escapes in the description and the exception data" $
+      runConformLenient (propertyContentLineP "REQUEST-STATUS:3.1;Invalid \\\"value\\\";a\\:b")
+        `shouldBe` Right
+          ( (makeRequestStatus (RequestStatusCode (RequestStatusLevel "3") (RequestStatusLevel "1") Nothing) "Invalid \"value\"") {requestStatusExceptionData = Just "a:b"},
+            Notes
+              { notesFixableErrors =
+                  [ PropertyFixableErrorPropertyType (PropertyTypeFixableErrorUndefinedEscape "Invalid \\\"value\\\""),
+                    PropertyFixableErrorPropertyType (PropertyTypeFixableErrorUndefinedEscape "a\\:b")
+                  ],
+                notesWarnings = []
+              }
+          )
 
     describe "splitOnSemicolons" $ do
       it "can split two empty strings" $

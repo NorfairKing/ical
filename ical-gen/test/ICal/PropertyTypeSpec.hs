@@ -71,6 +71,44 @@ spec = do
     propertyTypeExampleSpec
       (mkSimpleContentLineValue "Project XYZ Final Review\\nConference Room - 3B\\nCome Prepared.")
       ("Project XYZ Final Review\nConference Room - 3B\nCome Prepared." :: Text)
+    it "drops the backslash in front of a double quote, with a fixable error" $
+      runConformLenient (propertyTypeP (mkSimpleContentLineValue "a \\\"b\\\"\\, c"))
+        `shouldBe` Right
+          ( "a \"b\", c" :: Text,
+            Notes
+              { notesFixableErrors = [PropertyTypeFixableErrorUndefinedEscape "a \\\"b\\\"\\, c"],
+                notesWarnings = []
+              }
+          )
+    it "drops the backslash in front of a colon, also after a defined escape" $
+      runConformLenient (propertyTypeP (mkSimpleContentLineValue "a\\, b\\:c"))
+        `shouldBe` Right
+          ( "a, b:c" :: Text,
+            Notes
+              { notesFixableErrors = [PropertyTypeFixableErrorUndefinedEscape "a\\, b\\:c"],
+                notesWarnings = []
+              }
+          )
+    it "keeps the backslash in front of any other character, with a fixable error" $
+      runConformLenient (propertyTypeP (mkSimpleContentLineValue "C:\\temp\\\"a\\\""))
+        `shouldBe` Right
+          ( "C:\\temp\"a\"" :: Text,
+            Notes
+              { notesFixableErrors = [PropertyTypeFixableErrorUndefinedEscape "C:\\temp\\\"a\\\""],
+                notesWarnings = []
+              }
+          )
+    it "keeps a backslash at the end, with a fixable error" $
+      runConformLenient (propertyTypeP (mkSimpleContentLineValue "a\\"))
+        `shouldBe` Right
+          ( "a\\" :: Text,
+            Notes
+              { notesFixableErrors = [PropertyTypeFixableErrorUndefinedEscape "a\\"],
+                notesWarnings = []
+              }
+          )
+    it "does not take the second half of an escaped backslash for an escape" $
+      runConformStrict (propertyTypeP (mkSimpleContentLineValue "a\\\\b")) `shouldBe` Right ("a\\b" :: Text)
 
   let fancyCharacters = genTextBy $ elements ['\n', 'r', '\t', ' ', ';', ',', '\\']
   describe "escapeText" $ do

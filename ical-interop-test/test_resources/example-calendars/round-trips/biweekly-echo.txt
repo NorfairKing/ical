@@ -1013,8 +1013,6 @@ ical4j/src/main/resources/zoneinfo/US/Samoa.ics: changes
 ical4j/src/main/resources/zoneinfo/W-SU.ics: changes
 ical4j/src/main/resources/zoneinfo/WET.ics: changes
 ical4j/src/test/resources/samples/valid/Casablanca.ics: changes
-ical4j/src/test/resources/samples/valid/Christian32Holidays.ics: changes
-ical4j/src/test/resources/samples/valid/Misc.History.ics: changes
 ical4j/src/test/resources/samples/valid/blankTzid.ics: renders invalid
 python-icalendar/src/icalendar/tests/calendars/alarm_etar_future.ics: changes
 python-icalendar/src/icalendar/tests/calendars/alarm_etar_notification.ics: changes
