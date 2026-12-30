@@ -361,6 +361,9 @@
   unless both are quoted, as `timeZoneIdentifierParamsReferToSame` tells.
 * A `RecurrenceRule` with a `BYWEEKNO` is valid only if its `BYDAY` has no
   numbers, as RFC 5545 section 3.3.10 requires.
+* Names of components are case-insensitive, as in the grammar of RFC 5545, so
+  `BEGIN:vCalendar` starts a calendar instead of being ignored.
+  `ComponentName` holds a `CI Text`.
 
 ## ical-recurrence 0.4.0.0
 

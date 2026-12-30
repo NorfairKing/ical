@@ -81,6 +81,8 @@ import Conformance
 import Control.DeepSeq
 import Control.Exception
 import Control.Monad (forM, when)
+import Data.CaseInsensitive (CI)
+import qualified Data.CaseInsensitive as CI
 import Data.DList (DList (..))
 import qualified Data.DList as DList
 import Data.List.NonEmpty (NonEmpty (..))
@@ -94,6 +96,7 @@ import qualified Data.Set as S
 import Data.Text (Text)
 import qualified Data.Time as Time
 import Data.Validity
+import Data.Validity.CaseInsensitive ()
 import Data.Validity.Text ()
 import Data.Validity.Time ()
 import Data.Void
@@ -105,7 +108,17 @@ import ICal.Property.Other
 import ICal.PropertyType
 import ICal.WholeTime
 
-newtype ComponentName = ComponentName {unComponentName :: Text}
+-- | The name of a component, which is case-insensitive.
+--
+-- The grammar has the names as string literals, like "VCALENDAR", and those
+-- match any case in ABNF.
+--
+-- [RFC 5545 section 2](https://datatracker.ietf.org/doc/html/rfc5545#section-2)
+--
+-- @
+-- The notation used in this memo is the ABNF notation of [RFC5234].
+-- @
+newtype ComponentName = ComponentName {unComponentName :: CI Text}
   deriving (Show, Eq, Ord, Generic)
 
 instance Validity ComponentName
@@ -216,7 +229,7 @@ renderGeneralComponents =
 renderGeneralComponent :: ComponentName -> Component -> DList ContentLine
 renderGeneralComponent name Component {..} =
   mconcat
-    [ DList.singleton $ propertyContentLineB (Begin (unComponentName name)),
+    [ DList.singleton $ propertyContentLineB (Begin (CI.original (unComponentName name))),
       DList.fromList $
         concatMap
           ( \(n, values) ->
@@ -224,7 +237,7 @@ renderGeneralComponent name Component {..} =
           )
           (M.toList componentProperties),
       renderGeneralComponents componentSubcomponents,
-      DList.singleton $ propertyContentLineB (End (unComponentName name))
+      DList.singleton $ propertyContentLineB (End (CI.original (unComponentName name)))
     ]
 
 parseGeneralComponents ::
@@ -278,7 +291,7 @@ parseGeneralComponentHelper = \case
         CalendarParseFixableErrorProperty
         absurd
         $ propertyContentLineP firstCL
-    go (ComponentName beginName) M.empty M.empty restCLs
+    go (ComponentName (CI.mk beginName)) M.empty M.empty restCLs
   where
     go ::
       ComponentName ->
@@ -302,7 +315,7 @@ parseGeneralComponentHelper = \case
                 absurd
                 $ propertyContentLineP
                   cl
-            if ComponentName name' == name
+            if ComponentName (CI.mk name') == name
               then
                 pure
                   ( ( name,
@@ -313,7 +326,7 @@ parseGeneralComponentHelper = \case
                     ),
                     rest
                   )
-              else unfixableError $ CalendarParseErrorGeneralComponent $ ComponentParseErrorIncorrectEnd name (ComponentName name')
+              else unfixableError $ CalendarParseErrorGeneralComponent $ ComponentParseErrorIncorrectEnd name (ComponentName (CI.mk name'))
           "BEGIN" -> do
             ((name', subComponent), leftovers) <- parseGeneralComponentHelper (cl : rest)
             go
@@ -350,9 +363,9 @@ instance Exception CalendarParseError where
     CalendarParseErrorComponentIncorrectName actual expected ->
       unwords
         [ "Tried to parse a component with name",
-          show @Text (unComponentName expected),
+          show @Text (CI.original (unComponentName expected)),
           "but found a component with name",
-          show @Text (unComponentName actual),
+          show @Text (CI.original (unComponentName actual)),
           "instead"
         ]
     CalendarParseErrorMissingRequiredProperty name ->
@@ -394,12 +407,12 @@ instance Exception ComponentParseError where
     ComponentParseErrorMissingEnd n ->
       unwords
         [ "Missing END property for component with name",
-          show @Text (unComponentName n)
+          show @Text (CI.original (unComponentName n))
         ]
     ComponentParseErrorIncorrectEnd expected actual ->
       unwords
-        [ unwords ["Missing END property for component with name", show @Text (unComponentName expected)],
-          unwords ["found an END property for component with name", show @Text (unComponentName actual), "instead."]
+        [ unwords ["Missing END property for component with name", show @Text (CI.original (unComponentName expected))],
+          unwords ["found an END property for component with name", show @Text (CI.original (unComponentName actual)), "instead."]
         ]
 
 data AlarmParseError

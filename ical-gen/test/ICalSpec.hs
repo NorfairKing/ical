@@ -476,6 +476,35 @@ spec = do
         Left _ -> pure ()
         Right calendar -> expectationFailure $ show calendar
     let readTwoCalendars = TE.decodeUtf8 <$> SB.readFile "test_resources/calendar/valid/two-calendars.ics"
+    it "parses a calendar whatever the case of the names of its components" $
+      forAllValid $ \calendar -> do
+        let lowercaseNames :: T.Text -> T.Text
+            lowercaseNames line =
+              if any (`T.isPrefixOf` line) ["BEGIN:", "END:"]
+                then T.toLower line
+                else line
+        let rendered = T.intercalate "\r\n" (map lowercaseNames (T.splitOn "\r\n" (renderVCalendar calendar)))
+        parsed <- shouldConform $ parseVCalendar rendered
+        parsed `shouldBe` calendar
+    it "parses a component of which the names at the start and the end differ in case" $ do
+      let render :: T.Text -> T.Text -> T.Text
+          render begin end =
+            T.intercalate
+              "\r\n"
+              [ T.concat ["BEGIN:", begin],
+                "PRODID:-//Example//Example//EN",
+                "VERSION:2.0",
+                "BEGIN:VEVENT",
+                "UID:0",
+                "DTSTAMP:19960704T120000Z",
+                "END:VEVENT",
+                T.concat ["END:", end],
+                ""
+              ]
+      parsed <- shouldConform $ parseICalendar (render "vCalendar" "VCALENDAR")
+      expected <- shouldConform $ parseICalendar (render "VCALENDAR" "VCALENDAR")
+      parsed `shouldBe` expected
+      length parsed `shouldBe` 1
     it "refuses content lines after the calendar when parsing strictly" $ do
       contents <- readTwoCalendars
       case runConformStrict $ parseVCalendar contents of
