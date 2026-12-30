@@ -241,7 +241,7 @@ rubyIcalendarExclusions =
     -- the value TEXT.
     exclusion
       "unknown value types"
-      (changes (inEvent ["X-A;VALUE=X-FOO:a;b"]) :| [])
+      (rendersInvalid (inEvent ["X-A;VALUE=X-FOO:a;b"]) :| [])
       (everywhere (withoutOtherPropertiesOfType isValueDataTypeOther)),
     -- ice_cube steps through the years of a rule in an observance, and fails
     -- when it lands on a day that the Gregorian cutover skipped.

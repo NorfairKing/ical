@@ -31,6 +31,7 @@ src/icalendar/fuzzing/corpus/pacific_fiji.ics: rejected: ICalParseErrorCalendar 
 src/icalendar/fuzzing/corpus/time.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "VERSION"}))
 src/icalendar/fuzzing/corpus/timezone_rdate.ics: rejected: ICalParseErrorContentLine "1:8:\n |\n1 | SUMMARY=testevent\n | ^\nunexpected '='\nexpecting '-', ':', ';', digit, or letter\n"
 src/icalendar/fuzzing/corpus/timezone_same_start_and_offset.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorGeneralComponent (ComponentParseErrorIncorrectEnd (ComponentName {unComponentName = "VCALENDAR"}) (ComponentName {unComponentName = "VCALENDARD"})))
+src/icalendar/fuzzing/corpus/timezoned.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorCalendar (CalendarParseFixableErrorUnparsablePropertyOmitted (ContentLine {contentLineName = ContentLineName {unContentLineName = "LOCATION"}, contentLi
 src/icalendar/tests/alarms/example.ics: no calendars
 src/icalendar/tests/alarms/rfc_5545_absolute_alarm_example.ics: no calendars
 src/icalendar/tests/alarms/rfc_5545_end.ics: no calendars
@@ -136,6 +137,7 @@ src/icalendar/tests/calendars/small_bad_calendar.ics: rejected: ICalParseErrorCa
 src/icalendar/tests/calendars/time.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "VERSION"}))
 src/icalendar/tests/calendars/timezone_rdate.ics: rejected: ICalParseErrorContentLine "1:8:\n |\n1 | SUMMARY=testevent\n | ^\nunexpected '='\nexpecting '-', ':', ';', digit, or letter\n"
 src/icalendar/tests/calendars/timezone_same_start_and_offset.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorGeneralComponent (ComponentParseErrorIncorrectEnd (ComponentName {unComponentName = "VCALENDAR"}) (ComponentName {unComponentName = "VCALENDARD"})))
+src/icalendar/tests/calendars/timezoned.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorCalendar (CalendarParseFixableErrorUnparsablePropertyOmitted (ContentLine {contentLineName = ContentLineName {unContentLineName = "LOCATION"}, contentLi
 src/icalendar/tests/events/event_with_escaped_character1.ics: no calendars
 src/icalendar/tests/events/event_with_escaped_character2.ics: no calendars
 src/icalendar/tests/events/event_with_escaped_character3.ics: rejected: ICalParseErrorContentLine "1:23:\n |\n1 | ORGANIZER;CN=Society\\; 2014:that\n | ^\nunexpected space\nexpecting '-', digit, or letter\n"

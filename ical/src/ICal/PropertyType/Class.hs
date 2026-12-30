@@ -220,6 +220,8 @@ data PropertyTypeFixableError
   | -- | A text with a backslash that does not start an escape, which is omitted
     -- in front of a double quote or a colon, and kept otherwise
     PropertyTypeFixableErrorUndefinedEscape !Text
+  | -- | A text with a comma or a semicolon without a backslash, which is kept
+    PropertyTypeFixableErrorUnescapedSeparator !Text
   deriving (Show, Eq, Ord)
 
 instance Exception PropertyTypeFixableError where
@@ -228,6 +230,7 @@ instance Exception PropertyTypeFixableError where
     PropertyTypeFixableErrorParameterOmitted name values -> unwords ["A parameter that the value has no use for was omitted:", show @ParamName name, show @(NonEmpty ParamValue) values]
     PropertyTypeFixableErrorUrlTextEncoded t -> unwords ["URL was TEXT-encoded but should not have been:", show @Text t]
     PropertyTypeFixableErrorUndefinedEscape t -> unwords ["The text has a backslash that does not start an escape that TEXT defines:", show @Text t]
+    PropertyTypeFixableErrorUnescapedSeparator t -> unwords ["The text has a comma or a semicolon that is not escaped, but should have been:", show @Text t]
     PropertyTypeFixableErrorXMLReferenceUnencodedBrackets t -> unwords ["The square brackets in the fragment of an XML-REFERENCE were not percent-encoded, but should have been:", show @Text t]
     PropertyTypeFixableErrorRecurrenceRuleHasBothUntilAndCount u c ->
       unwords
@@ -605,10 +608,12 @@ escapeText = T.concatMap go
       '\\' -> "\\\\"
       c -> T.singleton c
 
--- | Parse a single TEXT, reporting backslashes that do not start an escape
+-- | Parse a single TEXT, reporting backslashes that do not start an escape,
+-- and separators that are not escaped
 parseText :: Text -> Conform PropertyTypeParseError PropertyTypeFixableError Void Text
 parseText t = do
   when (hasUndefinedEscape t) $ emitFixableError $ PropertyTypeFixableErrorUndefinedEscape t
+  when (hasUnescapedSeparator t) $ emitFixableError $ PropertyTypeFixableErrorUnescapedSeparator t
   pure (unEscapeText t)
 
 hasUndefinedEscape :: Text -> Bool
@@ -620,6 +625,15 @@ hasUndefinedEscape = go . T.unpack
       ['\\'] -> True
       '\\' : c : rest -> c `notElem` ("\\;,Nn" :: String) || go rest
       _ : rest -> go rest
+
+hasUnescapedSeparator :: Text -> Bool
+hasUnescapedSeparator = go . T.unpack
+  where
+    go :: String -> Bool
+    go = \case
+      [] -> False
+      '\\' : _ : rest -> go rest
+      c : rest -> c `elem` (",;" :: String) || go rest
 
 -- | Un-Escape 'Text'
 --

@@ -1,5 +1,5 @@
-biweekly/src/test/resources/biweekly/issues/issue115-1.ics: changes
-biweekly/src/test/resources/biweekly/issues/issue115-2.ics: changes
+biweekly/src/test/resources/biweekly/issues/issue115-1.ics: renders invalid
+biweekly/src/test/resources/biweekly/issues/issue115-2.ics: renders invalid
 biweekly/src/test/resources/biweekly/issues/issue85-1980.ics: changes
 biweekly/src/test/resources/biweekly/issues/issue85.ics: changes
 golang-ical/testdata/issue52/issue52_notworking.ics: rejects
@@ -11,13 +11,13 @@ ical.js/samples/day_long_recur_yearly.ics: rejects
 ical.js/samples/duration_instead_of_dtend.ics: rejects
 ical.js/samples/minimal.ics: rejects
 ical.js/samples/only_dtstart_date.ics: rejects
-ical.net/Ical.Net.Tests/Calendars/Journal/JOURNAL1.ics: rejects
-ical.net/Ical.Net.Tests/Calendars/Journal/JOURNAL2.ics: rejects
 ical.net/Ical.Net.Tests/Calendars/Serialization/DateTime1.ics: rejects
 ical.net/Ical.Net.Tests/Calendars/Serialization/Google1.ics: rejects
+ical.net/Ical.Net.Tests/Calendars/Serialization/Language1.ics: renders invalid
+ical.net/Ical.Net.Tests/Calendars/Serialization/Language4.ics: renders invalid
 ical4j/src/test/resources/samples/valid/4.ics: changes
 ical4j/src/test/resources/samples/valid/Dryway.ics: changes
-ical4j/src/test/resources/samples/valid/Session6.ics: changes
+ical4j/src/test/resources/samples/valid/Session6.ics: renders invalid
 ical4j/src/test/resources/samples/valid/afl2004.ics: changes
 ical4j/src/test/resources/samples/valid/blankTzid.ics: rejects
 ical4j/src/test/resources/samples/valid/categories.ics: changes

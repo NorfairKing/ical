@@ -197,6 +197,9 @@
   section 3.3.11 defines, such as `\"`, is the fixable error
   `PropertyTypeFixableErrorUndefinedEscape`. Lenient parsing keeps it as before,
   except in front of a double quote or a colon, where it is now omitted.
+* A comma or a semicolon in a `TEXT` without a backslash, as in `SUMMARY:a,b`, is
+  the fixable error `PropertyTypeFixableErrorUnescapedSeparator`. Lenient parsing
+  keeps it, as before.
 * A `VersionIdentifier` cannot hold a backslash.
 
 * `requestStatusCode` is a `RequestStatusCode`, which holds the levels of

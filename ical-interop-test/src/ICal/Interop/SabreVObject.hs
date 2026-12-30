@@ -132,8 +132,8 @@ sabreVObjectExclusions =
     -- empty components of the vCard properties of those names.
     exclusion
       "properties named N and ADR"
-      ( changes (inEvent ["N:a"])
-          :| [ changes (inEvent ["ADR:a"])
+      ( rendersInvalid (inEvent ["N:a"])
+          :| [ rendersInvalid (inEvent ["ADR:a"])
              ]
       )
       (everywhere xNamedVCardStructuredNames)

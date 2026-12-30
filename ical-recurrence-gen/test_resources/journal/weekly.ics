@@ -2,6 +2,6 @@ BEGIN:VJOURNAL
 DTSTAMP:20200101T000000Z
 DTSTART;VALUE=DATE:20200101
 RRULE:FREQ=WEEKLY;COUNT=3
-SUMMARY:A recurring journal entry, which has no end at all
+SUMMARY:A recurring journal entry\, which has no end at all
 UID:weekly
 END:VJOURNAL

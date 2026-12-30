@@ -316,7 +316,7 @@ libicalExclusions =
     exclusion
       "unknown properties of type TIME and unknown types"
       ( changes (inEvent ["X-A;VALUE=TIME:010203"])
-          :| [ changes (inEvent ["X-A;VALUE=X-FOO:a;b"]),
+          :| [ rendersInvalid (inEvent ["X-A;VALUE=X-FOO:a;b"]),
                changes (inEvent ["X-A;VALUE=UID:a"]),
                changes (inEvent ["X-A;VALUE=XML-REFERENCE:https://example.com/a#b"])
              ]

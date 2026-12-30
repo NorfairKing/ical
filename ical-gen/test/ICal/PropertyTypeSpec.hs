@@ -107,6 +107,32 @@ spec = do
                 notesWarnings = []
               }
           )
+    -- [section 3.3.11](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.11)
+    --
+    -- @
+    -- TSAFE-CHAR = WSP / %x21 / %x23-2B / %x2D-39 / %x3C-5B /
+    --              %x5D-7E / NON-US-ASCII
+    -- @
+    it "keeps an unescaped comma and semicolon, with a fixable error" $
+      runConformLenient (propertyTypeP (mkSimpleContentLineValue "a, b; c"))
+        `shouldBe` Right
+          ( "a, b; c" :: Text,
+            Notes
+              { notesFixableErrors = [PropertyTypeFixableErrorUnescapedSeparator "a, b; c"],
+                notesWarnings = []
+              }
+          )
+    it "finds a separator after an escaped backslash" $
+      runConformLenient (propertyTypeP (mkSimpleContentLineValue "a\\\\;b"))
+        `shouldBe` Right
+          ( "a\\;b" :: Text,
+            Notes
+              { notesFixableErrors = [PropertyTypeFixableErrorUnescapedSeparator "a\\\\;b"],
+                notesWarnings = []
+              }
+          )
+    it "splits a list on its commas without a fixable error" $
+      runConformStrict (propertyTypeListP (mkSimpleContentLineValue "a,b\\,c")) `shouldBe` Right ["a", "b,c" :: Text]
     it "does not take the second half of an escaped backslash for an escape" $
       runConformStrict (propertyTypeP (mkSimpleContentLineValue "a\\\\b")) `shouldBe` Right ("a\\b" :: Text)
 

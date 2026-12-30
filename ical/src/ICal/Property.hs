@@ -5428,9 +5428,8 @@ instance IsProperty RequestStatus where
           [] -> pure Nothing
           [d] -> Just <$> textP d
           _ -> do
-            let d = T.intercalate ";" exceptionData
-            emitFixableError $ PropertyFixableErrorRequestStatusUnescapedSemicolon d
-            Just <$> textP d
+            emitFixableError $ PropertyFixableErrorRequestStatusUnescapedSemicolon $ T.intercalate ";" exceptionData
+            Just . T.intercalate ";" <$> mapM textP exceptionData
         requestStatusLanguage <- propertyParamP clv
         pure RequestStatus {..}
       _ -> unfixableError $ PropertyParseErrorUnReadableStatusCode t

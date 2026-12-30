@@ -370,6 +370,9 @@ extra-source-files:
     test_resources/calendar/fixable/undefined-escape.fixed
     test_resources/calendar/fixable/undefined-escape.fixes
     test_resources/calendar/fixable/undefined-escape.ics
+    test_resources/calendar/fixable/unescaped-separators.fixed
+    test_resources/calendar/fixable/unescaped-separators.fixes
+    test_resources/calendar/fixable/unescaped-separators.ics
     test_resources/calendar/fixable/until-and-count.fixed
     test_resources/calendar/fixable/until-and-count.fixes
     test_resources/calendar/fixable/until-and-count.ics
