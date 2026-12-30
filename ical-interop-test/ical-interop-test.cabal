@@ -12,6 +12,28 @@ build-type:     Simple
 extra-source-files:
     test_resources/biweekly-echo-in-new-york
     test_resources/crashing-echo
+    test_resources/example-calendars/parsing/biweekly.txt
+    test_resources/example-calendars/parsing/golang-ical.txt
+    test_resources/example-calendars/parsing/ical.js.txt
+    test_resources/example-calendars/parsing/ical.net.txt
+    test_resources/example-calendars/parsing/ical4j.txt
+    test_resources/example-calendars/parsing/libical.txt
+    test_resources/example-calendars/parsing/python-icalendar.txt
+    test_resources/example-calendars/parsing/python-vobject.txt
+    test_resources/example-calendars/parsing/ruby-icalendar.txt
+    test_resources/example-calendars/parsing/rust-icalendar.txt
+    test_resources/example-calendars/round-trips/biweekly-echo.txt
+    test_resources/example-calendars/round-trips/go-ical-echo.txt
+    test_resources/example-calendars/round-trips/golang-ical-echo.txt
+    test_resources/example-calendars/round-trips/ical4j-echo.txt
+    test_resources/example-calendars/round-trips/icaljs-echo.txt
+    test_resources/example-calendars/round-trips/icalnet-echo.txt
+    test_resources/example-calendars/round-trips/libical-echo.txt
+    test_resources/example-calendars/round-trips/python-echo.txt
+    test_resources/example-calendars/round-trips/python-vobject-echo.txt
+    test_resources/example-calendars/round-trips/ruby-icalendar-echo.txt
+    test_resources/example-calendars/round-trips/rust-icalendar-echo.txt
+    test_resources/example-calendars/round-trips/sabre-vobject-echo.txt
     test_resources/picky-echo
     test_resources/slow-echo
     test_resources/stubborn-echo
@@ -24,6 +46,7 @@ library
       ICal.Interop.Bytes
       ICal.Interop.Dropped
       ICal.Interop.Everywhere
+      ICal.Interop.ExampleCalendars
       ICal.Interop.Exclusion
       ICal.Interop.GoIcal
       ICal.Interop.GolangIcal
@@ -55,6 +78,7 @@ library
     , network-uri
     , nonempty-containers
     , path
+    , path-io
     , sydtest
     , text
     , time
@@ -67,11 +91,13 @@ test-suite ical-interop-test
   main-is: Spec.hs
   other-modules:
       BiweeklyInteropSpec
+      ExampleCalendarsSpec
       GoIcalInteropSpec
       GolangIcalInteropSpec
       ICal.Interop.AvoidSpec
       ICal.Interop.BiweeklySpec
       ICal.Interop.DroppedSpec
+      ICal.Interop.ExampleCalendarsSpec
       ICal.Interop.LibicalSpec
       ICal.Interop.NormaliseSpec
       ICal.Interop.RepairSpec

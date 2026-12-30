@@ -1,0 +1,71 @@
+src/fuzz/corpus/ItipUserAgentFuzzer/counter.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorProperty (PropertyParseErrorMismatchedPropertyName (ContentLineName {unContentLineName = "BEGIN"}) (ContentLineName {unContentLineName = "13BEGIN"})))
+src/fuzz/corpus/ItipUserAgentFuzzer/request-reply.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorProperty (PropertyParseErrorMismatchedPropertyName (ContentLineName {unContentLineName = "BEGIN"}) (ContentLineName {unContentLineName = "01BEGIN"})))
+src/fuzz/corpus/ItipUserAgentFuzzer/todo-request.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorProperty (PropertyParseErrorMismatchedPropertyName (ContentLineName {unContentLineName = "BEGIN"}) (ContentLineName {unContentLineName = "00BEGIN"})))
+src/test/resources/net/fortuna/ical4j/data/apple-iphone-os-26-structured-location.ics: rejected: ICalParseErrorContentLine "1:404:\n |\n1 | X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-APPLE-MAPKIT-HANDLE=CAES1AEI2TIaEgnLfRdbrSdIQBHpqcQr/5AsQCJVCgdBdXN0cmlhEgJBVBoNVXBwZXIgQXVzdHJpYTIETGluejoENDA0MEIGV
+src/test/resources/samples/invalid/0.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "VERSION"}))
+src/test/resources/samples/invalid/13-MoonPhase.ics: rejected: ICalParseErrorUnfolding UnfoldingErrorNoCRLFAtEnd
+src/test/resources/samples/invalid/CalendarDataFile.ics: rejected: ICalParseErrorContentLine "1:1:\n |\n1 | <empty line>\n | ^\nunexpected end of input\nexpecting '-', digit, or letter\n"
+src/test/resources/samples/invalid/OZMovies.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorCalendar (CalendarParseFixableErrorUnparsablePropertyOmitted (ContentLine {contentLineName = ContentLineName {unContentLineName = "STATUS"}, contentLine
+src/test/resources/samples/invalid/bhav23-2.ics: rejected: ICalParseErrorContentLine "1:1:\n |\n1 | <empty line>\n | ^\nunexpected end of input\nexpecting '-', digit, or letter\n"
+src/test/resources/samples/invalid/boeing.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorProperty (PropertyParseErrorPropertyType (PropertyTypeParseErrorTimeStr "%0Y%m%dT%H%M%S" "2006717T080000Z")))
+src/test/resources/samples/invalid/core.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "DTSTAMP"}))
+src/test/resources/samples/invalid/eli_courtwright.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorCalendar (CalendarParseFixableErrorMissingProductIdentifier (ProductIdentifier {unProductIdentifier = "-//CompanyThatOutputsInvalidIcal/AppThatOutputsIn
+src/test/resources/samples/invalid/eli_test.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorCalendar (CalendarParseFixableErrorMissingProductIdentifier (ProductIdentifier {unProductIdentifier = "-//CompanyThatOutputsInvalidIcal/AppThatOutputsIn
+src/test/resources/samples/invalid/groupwise.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorCalendar (CalendarParseFixableErrorUnparsablePropertyOmitted (ContentLine {contentLineName = ContentLineName {unContentLineName = "ATTENDEE"}, contentLi
+src/test/resources/samples/invalid/korganizer-lowercase.ics: rejected: ICalParseErrorContentLine "1:1:\n |\n1 | <empty line>\n | ^\nunexpected end of input\nexpecting '-', digit, or letter\n"
+src/test/resources/samples/invalid/korganizer.ics: rejected: ICalParseErrorContentLine "1:1:\n |\n1 | <empty line>\n | ^\nunexpected end of input\nexpecting '-', digit, or letter\n"
+src/test/resources/samples/invalid/lastfm.ics: rejected: ICalParseErrorContentLine "1:1:\n |\n1 | <empty line>\n | ^\nunexpected end of input\nexpecting '-', digit, or letter\n"
+src/test/resources/samples/invalid/overlaps.ics: rejected: ICalParseErrorContentLine "1:1:\n |\n1 | <empty line>\n | ^\nunexpected end of input\nexpecting '-', digit, or letter\n"
+src/test/resources/samples/invalid/phpicalendar_sample.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "DTSTAMP"}))
+src/test/resources/samples/invalid/schedule-unstable.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorCalendar (CalendarParseFixableErrorUnparsablePropertyOmitted (ContentLine {contentLineName = ContentLineName {unContentLineName = "CREATED"}, contentLin
+src/test/resources/samples/invalid/smallcluster.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "VERSION"}))
+src/test/resources/samples/invalid/talios.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorUnfolding UnfoldingFixableErrorNoCRLFAtEnd)
+src/test/resources/samples/invalid/tmeher.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorUnfolding UnfoldingFixableErrorNoCRLFAtEnd)
+src/test/resources/samples/invalid/twinkle.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "ACTION"}))
+src/test/resources/samples/invalid/twinkle_orig.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "ACTION"}))
+src/test/resources/samples/valid/1106817412.ics: rejected: ICalParseErrorTextDecoding Cannot decode byte '\xe5': Data.Text.Encoding: Invalid UTF-8 stream
+src/test/resources/samples/valid/Australian32Holidays.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorCalendar (CalendarParseFixableErrorRecurrenceIdentifierGuess (DateTimeStartDate (Date {unDate = 2002-06-10})) (RecurrenceIdentifierDateTime Nothing (Dat
+src/test/resources/samples/valid/Australian_TV_Melbourne.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorCalendar (CalendarParseFixableErrorUnparsablePropertyOmitted (ContentLine {contentLineName = ContentLineName {unContentLineName = "ATTACH"}, contentLine
+src/test/resources/samples/valid/Belgische32feestdagen.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "DTSTAMP"}))
+src/test/resources/samples/valid/EXDATE-IN-UTC.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorCalendar (CalendarParseFixableErrorUntilWithoutTimeZoneGuess (DateTimeStartDateTime (DateTimeZoned (ParamValueUnquoted "America/Chicago") (WholeLocalTim
+src/test/resources/samples/valid/Earth32Seasons.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorCalendar (CalendarParseFixableErrorEndNotLaterOmitted (ContentLineName {unContentLineName = "DTEND"}) (DateTimeStartDateTime (DateTimeZoned (ParamValueU
+src/test/resources/samples/valid/Packers.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "DTSTAMP"}))
+src/test/resources/samples/valid/THFC.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorCalendar (CalendarParseFixableErrorUnparsablePropertyOmitted (ContentLine {contentLineName = ContentLineName {unContentLineName = "ATTENDEE"}, contentLi
+src/test/resources/samples/valid/bitfire1.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "DTSTAMP"}))
+src/test/resources/samples/valid/blalor.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorUnfolding UnfoldingFixableErrorNoCRLFAtEnd)
+src/test/resources/samples/valid/calconnect.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorUnfolding UnfoldingFixableErrorNoCRLFAtEnd)
+src/test/resources/samples/valid/calconnect2.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorCalendar (CalendarParseFixableErrorUnparsablePropertyOmitted (ContentLine {contentLineName = ContentLineName {unContentLineName = "DESCRIPTION"}, conten
+src/test/resources/samples/valid/calconnect4.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorCalendar (CalendarParseFixableErrorUnparsablePropertyOmitted (ContentLine {contentLineName = ContentLineName {unContentLineName = "DESCRIPTION"}, conten
+src/test/resources/samples/valid/calconnect5.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorCalendar (CalendarParseFixableErrorUnparsablePropertyOmitted (ContentLine {contentLineName = ContentLineName {unContentLineName = "DESCRIPTION"}, conten
+src/test/resources/samples/valid/calconnect6.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorCalendar (CalendarParseFixableErrorUnparsablePropertyOmitted (ContentLine {contentLineName = ContentLineName {unContentLineName = "DESCRIPTION"}, conten
+src/test/resources/samples/valid/calconnect7.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorCalendar (CalendarParseFixableErrorUnparsablePropertyOmitted (ContentLine {contentLineName = ContentLineName {unContentLineName = "DESCRIPTION"}, conten
+src/test/resources/samples/valid/calconnect8.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorCalendar (CalendarParseFixableErrorUnparsablePropertyOmitted (ContentLine {contentLineName = ContentLineName {unContentLineName = "DESCRIPTION"}, conten
+src/test/resources/samples/valid/calconnect9.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorCalendar (CalendarParseFixableErrorUnparsablePropertyOmitted (ContentLine {contentLineName = ContentLineName {unContentLineName = "DESCRIPTION"}, conten
+src/test/resources/samples/valid/classify.ics: rejected: ICalParseErrorContentLine "1:1:\n |\n1 | <empty line>\n | ^\nunexpected end of input\nexpecting '-', digit, or letter\n"
+src/test/resources/samples/valid/custom_component.ics: rejected: ICalParseErrorCalendar CalendarParseErrorCalendarWithoutComponents
+src/test/resources/samples/valid/derryn.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorUnfolding UnfoldingFixableErrorNoCRLFAtEnd)
+src/test/resources/samples/valid/evolution2.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorTimeZone (TimeZoneParseErrorDTStartNotDateTime (DateTimeStartDate (Date {unDate = 2020-01-01}))))
+src/test/resources/samples/valid/friday13-NOT.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "DTSTAMP"}))
+src/test/resources/samples/valid/friday13.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "DTSTAMP"}))
+src/test/resources/samples/valid/google_aus_holidays.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorCalendar (CalendarParseFixableErrorUnparsablePropertyOmitted (ContentLine {contentLineName = ContentLineName {unContentLineName = "DTSTART"}, contentLin
+src/test/resources/samples/valid/incoming.ics: rejected: ICalParseErrorContentLine "1:1:\n |\n1 | <empty line>\n | ^\nunexpected end of input\nexpecting '-', digit, or letter\n"
+src/test/resources/samples/valid/japan_west.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorCalendar (CalendarParseFixableErrorUnparsablePropertyOmitted (ContentLine {contentLineName = ContentLineName {unContentLineName = "URL"}, contentLineVal
+src/test/resources/samples/valid/mansour.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "DTSTAMP"}))
+src/test/resources/samples/valid/maritz.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorAlarm AlarmParseErrorMissingAttendees)
+src/test/resources/samples/valid/miked.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "DTSTAMP"}))
+src/test/resources/samples/valid/multiple_calendars.ics: rejected: ICalParseErrorContentLine "1:1:\n |\n1 | <empty line>\n | ^\nunexpected end of input\nexpecting '-', digit, or letter\n"
+src/test/resources/samples/valid/oracle-personal-notes-test-empty.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorUnfolding UnfoldingFixableErrorNoCRLFAtEnd)
+src/test/resources/samples/valid/oracle-personal-notes-test.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorUnfolding UnfoldingFixableErrorNoCRLFAtEnd)
+src/test/resources/samples/valid/php-flp.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorUnfolding UnfoldingFixableErrorNoCRLFAtEnd)
+src/test/resources/samples/valid/rfc5545-sec3.4.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorUnfolding UnfoldingFixableErrorNoCRLFAtEnd)
+src/test/resources/samples/valid/rfc5545-sec3.6.1.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorUnfolding UnfoldingFixableErrorNoCRLFAtEnd)
+src/test/resources/samples/valid/rfc5545-sec3.6.2.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorUnfolding UnfoldingFixableErrorNoCRLFAtEnd)
+src/test/resources/samples/valid/rfc5545-sec3.6.3.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorUnfolding UnfoldingFixableErrorNoCRLFAtEnd)
+src/test/resources/samples/valid/rfc5545-sec3.6.4.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorUnfolding UnfoldingFixableErrorNoCRLFAtEnd)
+src/test/resources/samples/valid/rfc5545-sec3.6.5.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorUnfolding UnfoldingFixableErrorNoCRLFAtEnd)
+src/test/resources/samples/valid/rfc5545-sec3.6.6.ics: rejected: ICalParseErrorCalendar CalendarParseErrorCalendarWithoutComponents
+src/test/resources/samples/valid/rfc5545-sec4.3.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorUnfolding UnfoldingFixableErrorNoCRLFAtEnd)
+src/test/resources/samples/valid/rfc5545-sec4.5.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorUnfolding UnfoldingFixableErrorNoCRLFAtEnd)
+src/test/resources/samples/valid/stacksize.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorTimeZone (TimeZoneParseErrorDTStartNotDateTime (DateTimeStartDateTime (DateTimeZoned (ParamValueUnquoted "America/New_York") (WholeLocalTime {wholeLocalTimeDa
+src/test/resources/samples/valid/sunbird_sample.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorCalendar (CalendarParseFixableErrorUnparsablePropertyOmitted (ContentLine {contentLineName = ContentLineName {unContentLineName = "STATUS"}, contentLine
+src/test/resources/samples/valid/zidestoreical4jbomb.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorUnfolding UnfoldingFixableErrorNoCRLFAtEnd)

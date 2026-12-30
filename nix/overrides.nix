@@ -20,6 +20,7 @@ let
   icalnet-echo = callPackage ../ical-interop-test/interop-packages/dotnet/ical.net { };
   python-vobject-echo = callPackage ../ical-interop-test/interop-packages/python/vobject { };
   biweekly-echo = callPackage ../ical-interop-test/interop-packages/java/biweekly { };
+  example-calendars = callPackage ../ical-interop-test/interop-packages/example-calendars { };
   icalPackages =
     let
       icalPkg = name:
@@ -65,6 +66,7 @@ let
             icalnet-echo
             python-vobject-echo
             biweekly-echo
+            example-calendars
           ];
         in
         overrideCabal (icalPkg "ical-interop-test") (old: {

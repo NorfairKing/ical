@@ -1,0 +1,4 @@
+src/test/resources/biweekly/io/text/rfc5545-example6.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "DTSTAMP"}))
+src/test/resources/biweekly/issues/issue101.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorCalendar (CalendarParseFixableErrorObservanceUntilNotUTC (TimeZoneOffsetFrom {unTimeZoneOffsetFrom = UTCOffset {unUTCOffset = 7200}}) (UntilDateTimeFloa
+src/test/resources/biweekly/issues/issue126.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "DTSTAMP"}))
+src/test/resources/biweekly/issues/pr63.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorCalendar (CalendarParseFixableErrorMissingProductIdentifier (ProductIdentifier {unProductIdentifier = "-//CompanyThatOutputsInvalidIcal/AppThatOutputsIn

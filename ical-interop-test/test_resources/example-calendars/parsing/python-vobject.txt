@@ -1,0 +1,25 @@
+test_files/availablity.ics: no calendars
+test_files/badline.ics: rejected: ICalParseErrorContentLine "1:6:\n |\n1 | X-BAD/SLASH:TRUE\n | ^\nunexpected '/'\nexpecting '-', ':', ';', digit, or letter\n"
+test_files/badstream.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "DTSTAMP"}))
+test_files/freebusy.ics: no calendars
+test_files/journal.ics: no calendars
+test_files/ms_tzid.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "DTSTAMP"}))
+test_files/quoted-printable.ics: rejected: ICalParseErrorContentLine "1:9:\n |\n1 | TEL;CELL:15810139237\n | ^\nunexpected ':'\nexpecting '-', '=', digit, or letter\n"
+test_files/radicale-1238-0.ics: rejected: ICalParseErrorContentLine "1:6:\n |\n1 | item1.ADR;TYPE=WORK;TYPE=pref:;;31 Norton Street;Leichhardt;NSW;2040;Australia\n | ^\nunexpected '.'\nexpecting '-', ':', ';', digit, or letter\n"
+test_files/radicale-1238-1.ics: rejected: ICalParseErrorContentLine "1:1:\n |\n1 | =95=E6=B5=8B=E8=AF=95=E6=B5=8B;;;\n | ^\nunexpected '='\nexpecting '-', digit, or letter\n"
+test_files/radicale-1238-2.ics: rejected: ICalParseErrorContentLine "1:5:\n |\n1 | OPPO_RECENT_CALL:NULL\n | ^\nunexpected '_'\nexpecting '-', ':', ';', digit, or letter\n"
+test_files/radicale-1238-3.ics: rejected: ICalParseErrorContentLine "1:5:\n |\n1 | OPPO_RECENT_CALL:NULL\n | ^\nunexpected '_'\nexpecting '-', ':', ';', digit, or letter\n"
+test_files/recurrence-offset-naive.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "DTSTAMP"}))
+test_files/recurrence-without-tz.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "DTSTAMP"}))
+test_files/recurrence.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorCalendar (CalendarParseFixableErrorUntilTypeGuess (DateTimeStartDateTime (DateTimeUTC (WholeUTCTime {wholeUTCTimeDay = 2006-01-26, wholeUTCTimeSecondOfD
+test_files/ruby_rrule.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorUnfolding UnfoldingFixableErrorNoCRLFAtEnd)
+test_files/silly_test.ics: rejected: ICalParseErrorContentLine "1:18:\n |\n1 | morestuff;asinine:this line is not folded, but in practice probably ought to be, as it is exceptionally long, and moreover demonstratively stupid\n | ^\nunexp
+test_files/simple_3_0_test.ics: no calendars
+test_files/simple_test.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "VERSION"}))
+test_files/standard_test.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorCalendar (CalendarParseFixableErrorUnparsablePropertyOmitted (ContentLine {contentLineName = ContentLineName {unContentLineName = "RRULE"}, contentLineV
+test_files/timezones.ics: rejected: ICalParseErrorContentLine "1:1:\n |\n1 | <empty line>\n | ^\nunexpected end of input\nexpecting '-', digit, or letter\n"
+test_files/tz_us_eastern.ics: no calendars
+test_files/tzid_8bit.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "DTSTAMP"}))
+test_files/utf8_test.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorUnfolding UnfoldingFixableErrorLoneCarriageReturnRemoved)
+test_files/vcard_with_groups.ics: rejected: ICalParseErrorContentLine "1:5:\n |\n1 | home.begin:vcard\n | ^\nunexpected '.'\nexpecting '-', ':', ';', digit, or letter\n"
+test_files/vobject_0050.ics: rejected: ICalParseErrorContentLine "1:1:\n |\n1 | <empty line>\n | ^\nunexpected end of input\nexpecting '-', digit, or letter\n"

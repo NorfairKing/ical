@@ -1,7 +1,7 @@
 { mkDerivation, base, bytestring, case-insensitive, conformance
 , containers, genvalidity-sydtest, ical, ical-gen, lib, network-uri
-, nonempty-containers, path, QuickCheck, sydtest, sydtest-discover
-, text, time, transformers, typed-process, unix
+, nonempty-containers, path, path-io, QuickCheck, sydtest
+, sydtest-discover, text, time, transformers, typed-process, unix
 }:
 mkDerivation {
   pname = "ical-interop-test";
@@ -10,7 +10,8 @@ mkDerivation {
   libraryHaskellDepends = [
     base bytestring case-insensitive conformance containers
     genvalidity-sydtest ical ical-gen network-uri nonempty-containers
-    path QuickCheck sydtest text time transformers typed-process
+    path path-io QuickCheck sydtest text time transformers
+    typed-process
   ];
   testHaskellDepends = [
     base bytestring containers genvalidity-sydtest ical ical-gen path

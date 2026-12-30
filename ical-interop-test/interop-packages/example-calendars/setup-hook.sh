@@ -1,0 +1,1 @@
+export ICAL_INTEROP_EXAMPLE_CALENDARS=@calendars@

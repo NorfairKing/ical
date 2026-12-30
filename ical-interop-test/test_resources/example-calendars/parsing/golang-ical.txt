@@ -1,0 +1,12 @@
+testdata/rfc5545sec4/input1.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorUnfolding UnfoldingFixableErrorNoCRLFAtEnd)
+testdata/rfc5545sec4/input2.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorUnfolding UnfoldingFixableErrorNoCRLFAtEnd)
+testdata/rfc5545sec4/input3.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorProperty (PropertyParseErrorPropertyType (PropertyTypeParseErrorUnparseableDuration (ParseErrorBundle {bundleErrors = TrivialError 0 (Just (Tokens ('1' :| "")
+testdata/rfc5545sec4/input4.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorUnfolding UnfoldingFixableErrorNoCRLFAtEnd)
+testdata/rfc5545sec4/input5.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorUnfolding UnfoldingFixableErrorNoCRLFAtEnd)
+testdata/rfc5545sec4/input6.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "DTSTAMP"}))
+testdata/serialization/expected/input3.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorProperty (PropertyParseErrorPropertyType (PropertyTypeParseErrorUnparseableDuration (ParseErrorBundle {bundleErrors = TrivialError 0 (Just (Tokens ('1' :| "")
+testdata/serialization/expected/input6.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "DTSTAMP"}))
+testdata/serialization/input3.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorProperty (PropertyParseErrorPropertyType (PropertyTypeParseErrorUnparseableDuration (ParseErrorBundle {bundleErrors = TrivialError 0 (Just (Tokens ('1' :| "")
+testdata/serialization/input6.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "DTSTAMP"}))
+testdata/serialization/input7.ics: rejected: ICalParseErrorContentLine "1:1:\n |\n1 | <empty line>\n | ^\nunexpected end of input\nexpecting '-', digit, or letter\n"
+testdata/timeparsing.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "DTSTAMP"}))

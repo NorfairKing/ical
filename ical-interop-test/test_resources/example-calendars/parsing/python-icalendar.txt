@@ -1,0 +1,179 @@
+docs/tutorials/example.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorCalendar (CalendarParseFixableErrorDuplicateUIDReplaced (UID {unUID = "d755cef5-2311-46ed-a0e1-6733c9e15c63"}) (UID {unUID = "d755cef5-2311-46ed-a0e1-67
+src/icalendar/fuzzing/corpus/Index_Error.ics: rejected: ICalParseErrorTextDecoding Cannot decode byte '\xdf': Data.Text.Encoding: Invalid UTF-8 stream
+src/icalendar/fuzzing/corpus/Type_Error.ics: rejected: ICalParseErrorTextDecoding Cannot decode byte '\xdf': Data.Text.Encoding: Invalid UTF-8 stream
+src/icalendar/fuzzing/corpus/america_new_york.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "VERSION"}))
+src/icalendar/fuzzing/corpus/calendar_with_unicode.ics: rejected: ICalParseErrorCalendar CalendarParseErrorCalendarWithoutComponents
+src/icalendar/fuzzing/corpus/event_with_escaped_character1.ics: no calendars
+src/icalendar/fuzzing/corpus/event_with_escaped_character2.ics: no calendars
+src/icalendar/fuzzing/corpus/event_with_escaped_character3.ics: rejected: ICalParseErrorContentLine "1:23:\n |\n1 | ORGANIZER;CN=Society\\; 2014:that\n | ^\nunexpected space\nexpecting '-', digit, or letter\n"
+src/icalendar/fuzzing/corpus/event_with_escaped_character4.ics: no calendars
+src/icalendar/fuzzing/corpus/event_with_escaped_characters.ics: rejected: ICalParseErrorContentLine "1:27:\n |\n1 | ORGANIZER;CN=that\\, that\\; %th%%at%\\ that\\::\1101\1090\1086\\, \1090\1086\\; that\\ %th%%at%\\:\n | ^\nunexpected space\nexpecting '-', digit, or letter\n
+src/icalendar/fuzzing/corpus/event_with_recurrence.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorUnfolding UnfoldingFixableErrorLoneLineFeed)
+src/icalendar/fuzzing/corpus/event_with_recurrence_exdates_on_different_lines.ics: no calendars
+src/icalendar/fuzzing/corpus/event_with_rsvp.ics: no calendars
+src/icalendar/fuzzing/corpus/event_with_unicode_fields.ics: no calendars
+src/icalendar/fuzzing/corpus/event_with_unicode_organizer.ics: no calendars
+src/icalendar/fuzzing/corpus/issue_100_transformed_doctests_into_unittests.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorUnfolding UnfoldingFixableErrorLoneCarriageReturnRemoved)
+src/icalendar/fuzzing/corpus/issue_101_icalendar_chokes_on_umlauts_in_organizer.ics: no calendars
+src/icalendar/fuzzing/corpus/issue_104_mark_events_broken.ics: rejected: ICalParseErrorContentLine "1:2:\n |\n1 | X\n | ^\nunexpected end of input\nexpecting '-', ':', ';', digit, or letter\n"
+src/icalendar/fuzzing/corpus/issue_112_missing_tzinfo_on_exdate.ics: rejected: ICalParseErrorContentLine "1:1:\n |\n1 | <empty line>\n | ^\nunexpected end of input\nexpecting '-', digit, or letter\n"
+src/icalendar/fuzzing/corpus/issue_156_RDATE_with_PERIOD.ics: no calendars
+src/icalendar/fuzzing/corpus/issue_156_RDATE_with_PERIOD_list.ics: no calendars
+src/icalendar/fuzzing/corpus/issue_157_removes_trailing_semicolon.ics: no calendars
+src/icalendar/fuzzing/corpus/issue_184_broken_representation_of_period.ics: no calendars
+src/icalendar/fuzzing/corpus/issue_464_invalid_rdate.ics: no calendars
+src/icalendar/fuzzing/corpus/issue_53_description_parsed_properly.ics: no calendars
+src/icalendar/fuzzing/corpus/issue_64_event_with_ascii_summary.ics: no calendars
+src/icalendar/fuzzing/corpus/issue_64_event_with_non_ascii_summary.ics: no calendars
+src/icalendar/fuzzing/corpus/issue_70_rrule_causes_attribute_error.ics: rejected: ICalParseErrorContentLine "1:1:\n |\n1 | <empty line>\n | ^\nunexpected end of input\nexpecting '-', digit, or letter\n"
+src/icalendar/fuzzing/corpus/issue_82_expected_output.ics: no calendars
+src/icalendar/fuzzing/corpus/pacific_fiji.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "DTSTAMP"}))
+src/icalendar/fuzzing/corpus/time.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "VERSION"}))
+src/icalendar/fuzzing/corpus/timezone_rdate.ics: rejected: ICalParseErrorContentLine "1:8:\n |\n1 | SUMMARY=testevent\n | ^\nunexpected '='\nexpecting '-', ':', ';', digit, or letter\n"
+src/icalendar/fuzzing/corpus/timezone_same_start_and_offset.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorGeneralComponent (ComponentParseErrorIncorrectEnd (ComponentName {unComponentName = "VCALENDAR"}) (ComponentName {unComponentName = "VCALENDARD"})))
+src/icalendar/tests/alarms/example.ics: no calendars
+src/icalendar/tests/alarms/rfc_5545_absolute_alarm_example.ics: no calendars
+src/icalendar/tests/alarms/rfc_5545_end.ics: no calendars
+src/icalendar/tests/alarms/start_date.ics: no calendars
+src/icalendar/tests/availabilities/rfc_7953_1.ics: no calendars
+src/icalendar/tests/availabilities/rfc_7953_2.ics: no calendars
+src/icalendar/tests/calendars/alarm_thunderbird_2_future.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorCalendar (CalendarParseFixableErrorObservanceUntilNotUTC (TimeZoneOffsetFrom {unTimeZoneOffsetFrom = UTCOffset {unUTCOffset = 3600}}) (UntilDateTimeFloa
+src/icalendar/tests/calendars/alarm_thunderbird_2_notification_5_min_postponed.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorCalendar (CalendarParseFixableErrorObservanceUntilNotUTC (TimeZoneOffsetFrom {unTimeZoneOffsetFrom = UTCOffset {unUTCOffset = 3600}}) (UntilDateTimeFloa
+src/icalendar/tests/calendars/alarm_thunderbird_2_notification_5_min_postponed_and_closed.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorCalendar (CalendarParseFixableErrorObservanceUntilNotUTC (TimeZoneOffsetFrom {unTimeZoneOffsetFrom = UTCOffset {unUTCOffset = 3600}}) (UntilDateTimeFloa
+src/icalendar/tests/calendars/alarm_thunderbird_2_notification_5_min_postponed_and_popped_up.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorCalendar (CalendarParseFixableErrorObservanceUntilNotUTC (TimeZoneOffsetFrom {unTimeZoneOffsetFrom = UTCOffset {unUTCOffset = 3600}}) (UntilDateTimeFloa
+src/icalendar/tests/calendars/alarm_thunderbird_2_notification_popped_up.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorCalendar (CalendarParseFixableErrorObservanceUntilNotUTC (TimeZoneOffsetFrom {unTimeZoneOffsetFrom = UTCOffset {unUTCOffset = 3600}}) (UntilDateTimeFloa
+src/icalendar/tests/calendars/alarm_thunderbird_closed.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorCalendar (CalendarParseFixableErrorObservanceUntilNotUTC (TimeZoneOffsetFrom {unTimeZoneOffsetFrom = UTCOffset {unUTCOffset = 3600}}) (UntilDateTimeFloa
+src/icalendar/tests/calendars/alarm_thunderbird_future.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorCalendar (CalendarParseFixableErrorObservanceUntilNotUTC (TimeZoneOffsetFrom {unTimeZoneOffsetFrom = UTCOffset {unUTCOffset = 3600}}) (UntilDateTimeFloa
+src/icalendar/tests/calendars/alarm_thunderbird_snoozed_until_1457.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorCalendar (CalendarParseFixableErrorObservanceUntilNotUTC (TimeZoneOffsetFrom {unTimeZoneOffsetFrom = UTCOffset {unUTCOffset = 3600}}) (UntilDateTimeFloa
+src/icalendar/tests/calendars/america_new_york.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "VERSION"}))
+src/icalendar/tests/calendars/america_new_york_forward_reference.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "VERSION"}))
+src/icalendar/tests/calendars/big_bad_calendar.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorGeneralComponent (ComponentParseErrorMissingEnd (ComponentName {unComponentName = "VCALENDAR"})))
+src/icalendar/tests/calendars/bom_calendar.ics: rejected: ICalParseErrorContentLine "1:1:\n |\n1 | \65279BEGIN:VCALENDAR\n | ^\nunexpected '\65279'\nexpecting '-', digit, or letter\n"
+src/icalendar/tests/calendars/broken_dtstart.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "DTSTAMP"}))
+src/icalendar/tests/calendars/broken_ical.ics: rejected: ICalParseErrorContentLine "1:9:\n |\n1 | DTSTART;;VALUE=DATE-TIME:20140409T093000\n | ^\nunexpected ';'\nexpecting '-', digit, or letter\n"
+src/icalendar/tests/calendars/calendar_with_unicode.ics: rejected: ICalParseErrorCalendar CalendarParseErrorCalendarWithoutComponents
+src/icalendar/tests/calendars/created_calendar_with_unicode_fields.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "DTSTAMP"}))
+src/icalendar/tests/calendars/empty.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "VERSION"}))
+src/icalendar/tests/calendars/empty_RDATE.ics: rejected: ICalParseErrorCalendar CalendarParseErrorCalendarWithoutComponents
+src/icalendar/tests/calendars/example.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "DTSTAMP"}))
+src/icalendar/tests/calendars/fuzz_testcase_0_char_in_component_name.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorGeneralComponent (ComponentParseErrorMissingEnd (ComponentName {unComponentName = ""})))
+src/icalendar/tests/calendars/fuzz_testcase_invalid_month.ics: rejected: ICalParseErrorUnfolding UnfoldingErrorNoCRLFAtEnd
+src/icalendar/tests/calendars/fuzz_testcase_vtimezone_lone_cr.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorUnfolding UnfoldingFixableErrorLFOnlyLineEndings)
+src/icalendar/tests/calendars/issue_104_broken_calendar.ics: rejected: ICalParseErrorContentLine "1:2:\n |\n1 | X\n | ^\nunexpected end of input\nexpecting '-', ':', ';', digit, or letter\n"
+src/icalendar/tests/calendars/issue_1050_all_components.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "DTSTAMP"}))
+src/icalendar/tests/calendars/issue_1050_calendar_with_events_and_todos.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "DTSTAMP"}))
+src/icalendar/tests/calendars/issue_1050_empty_calendar.ics: rejected: ICalParseErrorCalendar CalendarParseErrorCalendarWithoutComponents
+src/icalendar/tests/calendars/issue_1050_forward_timezone_reference.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "DTSTAMP"}))
+src/icalendar/tests/calendars/issue_1050_multiple_calendars.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "DTSTAMP"}))
+src/icalendar/tests/calendars/issue_1050_simple_calendar.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "DTSTAMP"}))
+src/icalendar/tests/calendars/issue_1050_uid_in_description.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "DTSTAMP"}))
+src/icalendar/tests/calendars/issue_1081_empty_rdate.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "DTSTAMP"}))
+src/icalendar/tests/calendars/issue_1081_event_with_rrule.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "DTSTAMP"}))
+src/icalendar/tests/calendars/issue_1081_freebusy_comma_separated.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "DTSTAMP"}))
+src/icalendar/tests/calendars/issue_1081_invalid_rrule_freq.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "DTSTAMP"}))
+src/icalendar/tests/calendars/issue_1081_invalid_start_and_end.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "DTSTAMP"}))
+src/icalendar/tests/calendars/issue_1081_invalid_start_valid_end.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "DTSTAMP"}))
+src/icalendar/tests/calendars/issue_1081_list_of_properties.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "DTSTAMP"}))
+src/icalendar/tests/calendars/issue_1081_tzid_param.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "DTSTAMP"}))
+src/icalendar/tests/calendars/issue_1081_with_summary.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "DTSTAMP"}))
+src/icalendar/tests/calendars/issue_1231_recurrence.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "DTSTAMP"}))
+src/icalendar/tests/calendars/issue_1238.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "VERSION"}))
+src/icalendar/tests/calendars/issue_1426.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "DTSTAMP"}))
+src/icalendar/tests/calendars/issue_1426_value_parameters.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "DTSTAMP"}))
+src/icalendar/tests/calendars/issue_1549_binary_attachment.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "DTSTAMP"}))
+src/icalendar/tests/calendars/issue_1561_image_value.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "VERSION"}))
+src/icalendar/tests/calendars/issue_156_RDATE_with_PERIOD_TZID_khal.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "UID"}))
+src/icalendar/tests/calendars/issue_156_RDATE_with_PERIOD_TZID_khal_2.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorCalendar (CalendarParseFixableErrorUnparsablePropertyOmitted (ContentLine {contentLineName = ContentLineName {unContentLineName = "RDATE"}, contentLineV
+src/icalendar/tests/calendars/issue_1633_freebusy_with_dates.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "VERSION"}))
+src/icalendar/tests/calendars/issue_1633_rdate_with_dates.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "VERSION"}))
+src/icalendar/tests/calendars/issue_1633_rdate_with_dates_and_tzid.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "VERSION"}))
+src/icalendar/tests/calendars/issue_165_missing_event.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "UID"}))
+src/icalendar/tests/calendars/issue_168_expected_output.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "VERSION"}))
+src/icalendar/tests/calendars/issue_168_input.ics: rejected: ICalParseErrorContentLine "1:15:\n |\n1 | X-APPLE-RADIUS=49.91307046514149\n | ^\nunexpected '='\nexpecting '-', ':', ';', digit, or letter\n"
+src/icalendar/tests/calendars/issue_178_component_with_invalid_name_represented.ics: no calendars
+src/icalendar/tests/calendars/issue_178_custom_component_contains_other.ics: no calendars
+src/icalendar/tests/calendars/issue_178_custom_component_inside_other.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "VERSION"}))
+src/icalendar/tests/calendars/issue_218_bad_tzid.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorTimeZone (TimeZoneParseErrorDTStartNotDateTime (DateTimeStartDate (Date {unDate = 2017-01-01}))))
+src/icalendar/tests/calendars/issue_237_fail_to_parse_timezone_with_non_ascii_tzid.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "VERSION"}))
+src/icalendar/tests/calendars/issue_313_globally_unique_tzid.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "DTSTAMP"}))
+src/icalendar/tests/calendars/issue_321_assert_dst_offset_is_not_false.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorUnfolding UnfoldingFixableErrorNoCRLFAtEnd)
+src/icalendar/tests/calendars/issue_322_expected_calendar.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "VERSION"}))
+src/icalendar/tests/calendars/issue_348_exception_parsing_value.ics: rejected: ICalParseErrorContentLine "1:21:\n |\n1 | ORGANIZER;CN=Sixt SE\n | ^\nunexpected end of input\nexpecting ',', ':', or ';'\n"
+src/icalendar/tests/calendars/issue_350.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorProperty (PropertyParseErrorMismatchedPropertyName (ContentLineName {unContentLineName = "BEGIN"}) (ContentLineName {unContentLineName = "X-COMMENT"})))
+src/icalendar/tests/calendars/issue_351_whitespace_in_property_and_params.ics: rejected: ICalParseErrorContentLine "1:8:\n |\n1 | REFRESH - INTERVAL; VALUE = DURATION:PT48H\n | ^\nunexpected space\nexpecting '-', ':', ';', digit, or letter\n"
+src/icalendar/tests/calendars/issue_466_convert_tzid_with_slash.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "VERSION"}))
+src/icalendar/tests/calendars/issue_466_respect_unique_timezone.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "VERSION"}))
+src/icalendar/tests/calendars/issue_526_calendar_with_different_events.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorCalendar (CalendarParseFixableErrorTimeZoneIdentifierWithoutTimeZone (ParamValueQuoted "Western/Central Europe")))
+src/icalendar/tests/calendars/issue_526_calendar_with_event_subset.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorCalendar (CalendarParseFixableErrorTimeZoneIdentifierWithoutTimeZone (ParamValueQuoted "Western/Central Europe")))
+src/icalendar/tests/calendars/issue_526_calendar_with_events.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorCalendar (CalendarParseFixableErrorTimeZoneIdentifierWithoutTimeZone (ParamValueQuoted "Western/Central Europe")))
+src/icalendar/tests/calendars/issue_526_calendar_with_shuffeled_events.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorCalendar (CalendarParseFixableErrorTimeZoneIdentifierWithoutTimeZone (ParamValueQuoted "Western/Central Europe")))
+src/icalendar/tests/calendars/issue_722_missing_VTIMEZONE_custom.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "VERSION"}))
+src/icalendar/tests/calendars/issue_722_missing_timezones.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "VERSION"}))
+src/icalendar/tests/calendars/issue_722_timezone_transition_ambiguity.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "VERSION"}))
+src/icalendar/tests/calendars/issue_798_freebusy.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "VERSION"}))
+src/icalendar/tests/calendars/issue_798_related_to.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "VERSION"}))
+src/icalendar/tests/calendars/issue_82_expected_output.ics: no calendars
+src/icalendar/tests/calendars/multiple_calendar_components.ics: rejected: ICalParseErrorContentLine "1:8:\n |\n1 | VERSION\n | ^\nunexpected end of input\nexpecting '-', ':', ';', digit, or letter\n"
+src/icalendar/tests/calendars/multiple_timezones.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "DTSTAMP"}))
+src/icalendar/tests/calendars/pacific_fiji.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "DTSTAMP"}))
+src/icalendar/tests/calendars/parsing_error.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "DTSTAMP"}))
+src/icalendar/tests/calendars/parsing_error_in_UTC_offset.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "VERSION"}))
+src/icalendar/tests/calendars/period_with_timezone.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "DTSTAMP"}))
+src/icalendar/tests/calendars/pr_480_summary_with_colon.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorGeneralComponent (ComponentParseErrorMissingEnd (ComponentName {unComponentName = "VCALENDAR"})))
+src/icalendar/tests/calendars/rfc_5545_RDATE_example.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "VERSION"}))
+src/icalendar/tests/calendars/rfc_6868.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "VERSION"}))
+src/icalendar/tests/calendars/rfc_7256_multi_value_parameters.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "VERSION"}))
+src/icalendar/tests/calendars/rfc_7265_appendix_example_1_ical.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorCalendar (CalendarParseFixableErrorUnparsablePropertyOmitted (ContentLine {contentLineName = ContentLineName {unContentLineName = "DTSTART"}, contentLin
+src/icalendar/tests/calendars/rfc_7265_appendix_example_2_ical.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorUnfolding UnfoldingFixableErrorNoCRLFAtEnd)
+src/icalendar/tests/calendars/rfc_7265_example_1.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "VERSION"}))
+src/icalendar/tests/calendars/rfc_7529.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "DTSTAMP"}))
+src/icalendar/tests/calendars/rfc_7953_3.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "VERSION"}))
+src/icalendar/tests/calendars/rfc_7986_conferences.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "VERSION"}))
+src/icalendar/tests/calendars/rfc_7986_image.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "VERSION"}))
+src/icalendar/tests/calendars/rfc_7986_properties.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "VERSION"}))
+src/icalendar/tests/calendars/rfc_9253_examples.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorCalendar (CalendarParseFixableErrorUnparsablePropertyOmitted (ContentLine {contentLineName = ContentLineName {unContentLineName = "LINK"}, contentLineVa
+src/icalendar/tests/calendars/small_bad_calendar.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorGeneralComponent (ComponentParseErrorMissingEnd (ComponentName {unComponentName = "VCALENDAR"})))
+src/icalendar/tests/calendars/time.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "VERSION"}))
+src/icalendar/tests/calendars/timezone_rdate.ics: rejected: ICalParseErrorContentLine "1:8:\n |\n1 | SUMMARY=testevent\n | ^\nunexpected '='\nexpecting '-', ':', ';', digit, or letter\n"
+src/icalendar/tests/calendars/timezone_same_start_and_offset.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorGeneralComponent (ComponentParseErrorIncorrectEnd (ComponentName {unComponentName = "VCALENDAR"}) (ComponentName {unComponentName = "VCALENDARD"})))
+src/icalendar/tests/events/event_with_escaped_character1.ics: no calendars
+src/icalendar/tests/events/event_with_escaped_character2.ics: no calendars
+src/icalendar/tests/events/event_with_escaped_character3.ics: rejected: ICalParseErrorContentLine "1:23:\n |\n1 | ORGANIZER;CN=Society\\; 2014:that\n | ^\nunexpected space\nexpecting '-', digit, or letter\n"
+src/icalendar/tests/events/event_with_escaped_character4.ics: no calendars
+src/icalendar/tests/events/event_with_escaped_characters.ics: rejected: ICalParseErrorContentLine "1:27:\n |\n1 | ORGANIZER;CN=that\\, that\\; %th%%at%\\ that\\::\1101\1090\1086\\, \1090\1086\\; that\\ %th%%at%\\:\n | ^\nunexpected space\nexpecting '-', digit, or letter\n
+src/icalendar/tests/events/event_with_recurrence.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorUnfolding UnfoldingFixableErrorLoneLineFeed)
+src/icalendar/tests/events/event_with_recurrence_exdates_on_different_lines.ics: no calendars
+src/icalendar/tests/events/event_with_rsvp.ics: no calendars
+src/icalendar/tests/events/event_with_unicode_fields.ics: no calendars
+src/icalendar/tests/events/event_with_unicode_organizer.ics: no calendars
+src/icalendar/tests/events/issue_100_transformed_doctests_into_unittests.ics: no calendars
+src/icalendar/tests/events/issue_101_icalendar_chokes_on_umlauts_in_organizer.ics: no calendars
+src/icalendar/tests/events/issue_104_mark_events_broken.ics: rejected: ICalParseErrorContentLine "1:2:\n |\n1 | X\n | ^\nunexpected end of input\nexpecting '-', ':', ';', digit, or letter\n"
+src/icalendar/tests/events/issue_112_missing_tzinfo_on_exdate.ics: rejected: ICalParseErrorContentLine "1:1:\n |\n1 | <empty line>\n | ^\nunexpected end of input\nexpecting '-', digit, or letter\n"
+src/icalendar/tests/events/issue_156_RDATE_with_PERIOD.ics: no calendars
+src/icalendar/tests/events/issue_156_RDATE_with_PERIOD_list.ics: no calendars
+src/icalendar/tests/events/issue_157_removes_trailing_semicolon.ics: no calendars
+src/icalendar/tests/events/issue_184_broken_representation_of_period.ics: no calendars
+src/icalendar/tests/events/issue_355_url_escaping.ics: rejected: ICalParseErrorUnfolding UnfoldingErrorNoCRLFAtEnd
+src/icalendar/tests/events/issue_355_url_escaping_2.ics: rejected: ICalParseErrorUnfolding UnfoldingErrorNoCRLFAtEnd
+src/icalendar/tests/events/issue_355_url_escaping_empty_param.ics: rejected: ICalParseErrorUnfolding UnfoldingErrorNoCRLFAtEnd
+src/icalendar/tests/events/issue_464_invalid_rdate.ics: no calendars
+src/icalendar/tests/events/issue_53_description_parsed_properly.ics: no calendars
+src/icalendar/tests/events/issue_64_event_with_ascii_summary.ics: no calendars
+src/icalendar/tests/events/issue_64_event_with_non_ascii_summary.ics: no calendars
+src/icalendar/tests/events/issue_70_rrule_causes_attribute_error.ics: rejected: ICalParseErrorContentLine "1:1:\n |\n1 | <empty line>\n | ^\nunexpected end of input\nexpecting '-', digit, or letter\n"
+src/icalendar/tests/events/issue_82_expected_output.ics: no calendars
+src/icalendar/tests/events/rfc_7265_example_4.ics: rejected: ICalParseErrorUnfolding UnfoldingErrorNoCRLFAtEnd
+src/icalendar/tests/events/rfc_7265_request_status.ics: rejected: ICalParseErrorUnfolding UnfoldingErrorNoCRLFAtEnd
+src/icalendar/tests/events/rfc_9074_example_1.ics: rejected: ICalParseErrorUnfolding UnfoldingErrorNoCRLFAtEnd
+src/icalendar/tests/events/rfc_9074_example_2.ics: rejected: ICalParseErrorContentLine "1:1:\n |\n1 | <empty line>\n | ^\nunexpected end of input\nexpecting '-', digit, or letter\n"
+src/icalendar/tests/events/rfc_9074_example_3.ics: rejected: ICalParseErrorContentLine "1:1:\n |\n1 | <empty line>\n | ^\nunexpected end of input\nexpecting '-', digit, or letter\n"
+src/icalendar/tests/events/rfc_9074_example_4.ics: rejected: ICalParseErrorUnfolding UnfoldingErrorNoCRLFAtEnd
+src/icalendar/tests/events/rfc_9074_example_proximity.ics: no calendars
+src/icalendar/tests/freebusy/example.ics: no calendars
+src/icalendar/tests/journals/example.ics: no calendars
+src/icalendar/tests/timezones/issue_237_brazilia_standard.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorUnfolding UnfoldingFixableErrorLoneLineFeed)
+src/icalendar/tests/timezones/issue_53_tzid_parsed_properly.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorUnfolding UnfoldingFixableErrorLoneLineFeed)
+src/icalendar/tests/timezones/issue_55_parse_error_on_utc_offset_with_seconds.ics: no calendars
+src/icalendar/tests/timezones/pacific_fiji.ics: no calendars
+src/icalendar/tests/todos/example.ics: rejected: ICalParseErrorUnfolding UnfoldingErrorNoCRLFAtEnd

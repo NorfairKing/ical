@@ -1,0 +1,34 @@
+samples/blank_line_end.ics: rejected: ICalParseErrorContentLine "1:1:\n |\n1 | <empty line>\n | ^\nunexpected end of input\nexpecting '-', digit, or letter\n"
+samples/blank_line_mid.ics: rejected: ICalParseErrorContentLine "1:1:\n |\n1 | <empty line>\n | ^\nunexpected end of input\nexpecting '-', digit, or letter\n"
+samples/forced_types.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "TRIGGER"}))
+samples/google_birthday.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorCalendar (CalendarParseFixableErrorUnparsablePropertyOmitted (ContentLine {contentLineName = ContentLineName {unContentLineName = "RDATE"}, contentLineV
+samples/multiple_rrules.ics: rejected: ICalParseErrorContentLine "1:1:\n |\n1 | <empty line>\n | ^\nunexpected end of input\nexpecting '-', digit, or letter\n"
+samples/only_dtstart_time.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorUnfolding UnfoldingFixableErrorNoCRLFAtEnd)
+samples/rdate_exdate.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "VERSION"}))
+samples/recur_instances.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "TZID"}))
+samples/recur_instances_finite.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorCalendar (CalendarParseFixableErrorUntilInTimeZoneGuess (DateTimeStartDateTime (DateTimeZoned (ParamValueUnquoted "America/Los_Angeles") (WholeLocalTime
+samples/timezone_from_file.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "UID"}))
+samples/timezones/Makebelieve/RDATE_test.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorCalendar (CalendarParseFixableErrorInvalidPropertyOmitted (ContentLine {contentLineName = ContentLineName {unContentLineName = "RDATE"}, contentLineValu
+samples/timezones/Makebelieve/RDATE_utc_test.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorTimeZone (TimeZoneParseErrorDTStartNotDateTime (DateTimeStartDateTime (DateTimeUTC (WholeUTCTime {wholeUTCTimeDay = 1970-01-01, wholeUTCTimeSecondOfDay = 7200
+samples/timezones/Makebelieve/RRULE_UNTIL_test.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorTimeZone (TimeZoneParseErrorDTStartNotDateTime (DateTimeStartDateTime (DateTimeUTC (WholeUTCTime {wholeUTCTimeDay = 1970-01-01, wholeUTCTimeSecondOfDay = 7200
+samples/utc_negative_zero.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorCalendar (CalendarParseFixableErrorProperty (PropertyFixableErrorPropertyType (PropertyTypeFixableErrorUTCOffsetNegativeZero "-0000"))))
+test/parser/base64.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "VERSION"}))
+test/parser/boolean.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "VERSION"}))
+test/parser/component.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "VERSION"}))
+test/parser/dates.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "VERSION"}))
+test/parser/float.ics: rejected: ICalParseErrorContentLine "1:1:\n |\n1 | <empty line>\n | ^\nunexpected end of input\nexpecting '-', digit, or letter\n"
+test/parser/grouped.ics: rejected: ICalParseErrorContentLine "1:7:\n |\n1 | GROUP1.X-TEST;VALUE=TEXT:test!\n | ^\nunexpected '.'\nexpecting '-', ':', ';', digit, or letter\n"
+test/parser/integer.ics: rejected: ICalParseErrorContentLine "1:1:\n |\n1 | <empty line>\n | ^\nunexpected end of input\nexpecting '-', digit, or letter\n"
+test/parser/multiple_root_components.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "VERSION"}))
+test/parser/multivalue.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "VERSION"}))
+test/parser/newline_junk.ics: rejected: ICalParseErrorContentLine "1:1:\n |\n1 | <empty line>\n | ^\nunexpected end of input\nexpecting '-', digit, or letter\n"
+test/parser/period.ics: rejected: ICalParseErrorContentLine "1:1:\n |\n1 | <empty line>\n | ^\nunexpected end of input\nexpecting '-', digit, or letter\n"
+test/parser/property_params.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "VERSION"}))
+test/parser/quoted_params.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "VERSION"}))
+test/parser/recur.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "VERSION"}))
+test/parser/single_empty_vcalendar.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "VERSION"}))
+test/parser/time.ics: rejected: ICalParseErrorContentLine "1:1:\n |\n1 | <empty line>\n | ^\nunexpected end of input\nexpecting '-', digit, or letter\n"
+test/parser/tzid_with_gmt.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "VERSION"}))
+test/parser/unfold_properties.ics: rejected: ICalParseErrorContentLine "1:1:\n |\n1 | <empty line>\n | ^\nunexpected end of input\nexpecting '-', digit, or letter\n"
+test/parser/utc_offset.ics: rejected: ICalParseErrorContentLine "1:1:\n |\n1 | <empty line>\n | ^\nunexpected end of input\nexpecting '-', digit, or letter\n"
+test/parser/values.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "VERSION"}))

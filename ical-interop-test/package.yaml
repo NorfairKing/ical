@@ -22,6 +22,7 @@ library:
   - network-uri
   - nonempty-containers
   - path
+  - path-io
   - sydtest
   - text
   - time

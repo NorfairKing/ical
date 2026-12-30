@@ -53,6 +53,22 @@ Other seeds than the default find other bugs:
 cabal test ical-interop-test --test-options="--seed 3"
 ```
 
+The tests also parse the example calendars in the repositories of these
+implementations, and have each implementation round-trip the valid ones.
+The files in `ical-interop-test/test_resources/example-calendars` list what does
+not work, because many examples are invalid on purpose and the implementations
+have bugs:
+
+- `parsing` has the calendars that we fix or reject, with the first reason.
+- `round-trips` has the calendars that an implementation does not round-trip,
+  with what goes wrong.
+
+After a change, update them and review the difference:
+
+```
+cabal test ical-interop-test --test-options="--golden-reset ExampleCalendars"
+```
+
 ## Implementation checklist
 
 ### RFC 5545

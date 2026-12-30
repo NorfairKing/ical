@@ -8,6 +8,9 @@ module ICal.Interop
     interoperabilitySpec,
     exclusionExampleTest,
     withEcho,
+    echoRoundTripOf,
+    RoundTrip (..),
+    failureSymptom,
     echoCalendar,
     EchoResponse (..),
     ignoringAlreadyReaped,
@@ -232,8 +235,19 @@ failForNoOutput request = \case
   NoOutputRejected message -> expectationFailure $ unlines [unwords ["The implementation could not parse or render", request], message]
 
 echoRoundTrip :: Echo -> (SB.ByteString -> SB.ByteString) -> Calendar -> IO RoundTrip
-echoRoundTrip echo repairOutput calendar = do
-  let input = renderICalendarByteString [calendar]
+echoRoundTrip echo repairOutput calendar =
+  echoRoundTripOf echo repairOutput (renderICalendarByteString [calendar]) [calendar]
+
+echoRoundTripOf ::
+  Echo ->
+  -- | Repairs the output
+  (SB.ByteString -> SB.ByteString) ->
+  -- | The input
+  SB.ByteString ->
+  -- | What the input means
+  ICalendar ->
+  IO RoundTrip
+echoRoundTripOf echo repairOutput input calendars = do
   let inputContext = unlines ["input:", decodeLeniently input]
   let failed contexts reason =
         RoundTripFailed
@@ -250,8 +264,8 @@ echoRoundTrip echo repairOutput calendar = do
       -- which the input may already have.
       case runConform (parseICalendarByteString output) of
         Left err -> pure $ failedWithOutput $ RoundTripFailureReasonInvalid $ show @(HaltReason ICalParseError ICalParseFixableError) err
-        Right (calendars, _) -> do
-          let actual = map normalise calendars
+        Right (rendered, _) -> do
+          let actual = map normalise rendered
           -- RFC 5545 lets an implementation drop the properties that it does
           -- not know.
           --
@@ -263,7 +277,7 @@ echoRoundTrip echo repairOutput calendar = do
           --    applications are expected to be able to parse these other IANA-
           --    registered properties but can ignore them.
           -- @
-          let expected = [normalise (withoutDroppedOtherProperties actual (normalise calendar))]
+          let expected = map (normalise . withoutDroppedOtherProperties actual . normalise) calendars
           if actual /= expected
             then pure $ failedWithOutput $ RoundTripFailureReasonDifference actual expected
             else do

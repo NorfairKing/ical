@@ -1,0 +1,21 @@
+fixtures/empty.ics: no calendars
+fixtures/event_attendees_mixed_complexity.ics: no calendars
+fixtures/event_five_attendees.ics: rejected: ICalParseErrorUnfolding UnfoldingErrorNoCRLFAtEnd
+fixtures/event_minimal_attendees.ics: rejected: ICalParseErrorUnfolding UnfoldingErrorNoCRLFAtEnd
+fixtures/event_two_attendees.ics: rejected: ICalParseErrorUnfolding UnfoldingErrorNoCRLFAtEnd
+fixtures/icalendar-rb-bad-utf8/bad_wrapping.ics: rejected: ICalParseErrorTextDecoding Cannot decode byte '\xc2': Data.Text.Encoding: Invalid UTF-8 stream
+fixtures/icalendar-rb/custom_component.ics: rejected: ICalParseErrorContentLine "1:1:\n |\n1 | <empty line>\n | ^\nunexpected end of input\nexpecting '-', digit, or letter\n"
+fixtures/icalendar-rb/event.ics: rejected: ICalParseErrorContentLine "1:1:\n |\n1 | <empty line>\n | ^\nunexpected end of input\nexpecting '-', digit, or letter\n"
+fixtures/icalendar-rb/nondefault_values.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorCalendar (CalendarParseFixableErrorProperty (PropertyFixableErrorDateTimeNotUTC (DateTimeFloating (WholeLocalTime {wholeLocalTimeDay = 2006-12-15, whole
+fixtures/icalendar-rb/nonstandard.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorCalendar (CalendarParseFixableErrorPropertyNotInComponent (ContentLine {contentLineName = ContentLineName {unContentLineName = "NAME"}, contentLineValue
+fixtures/icalendar-rb/recurrence.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorCalendar (CalendarParseFixableErrorEndNotLaterOmitted (ContentLineName {unContentLineName = "DTEND"}) (DateTimeStartDate (Date {unDate = 2005-03-23})) (
+fixtures/icalendar-rb/single_event.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorCalendar (CalendarParseFixableErrorTimeZoneIdentifierWithoutTimeZone (ParamValueUnquoted "US-Mountain")))
+fixtures/icalendar-rb/single_event_bad_dtstart.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorCalendar (CalendarParseFixableErrorUnparsablePropertyOmitted (ContentLine {contentLineName = ContentLineName {unContentLineName = "DTSTART"}, contentLin
+fixtures/icalendar-rb/single_event_bad_line.ics: rejected: ICalParseErrorContentLine "1:11:\n |\n1 | X-NO-VALUE\n | ^\nunexpected end of input\nexpecting '-', ':', ';', digit, or letter\n"
+fixtures/icalendar-rb/single_event_bad_organizer.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorCalendar (CalendarParseFixableErrorUnparsablePropertyOmitted (ContentLine {contentLineName = ContentLineName {unContentLineName = "ORGANIZER"}, contentL
+fixtures/icalendar-rb/single_event_organizer_parsed.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorCalendar (CalendarParseFixableErrorTimeZoneIdentifierWithoutTimeZone (ParamValueUnquoted "US-Mountain")))
+fixtures/icalendar-rb/two_date_time_events.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorCalendar (CalendarParseFixableErrorPropertyNotInComponent (ContentLine {contentLineName = ContentLineName {unContentLineName = "UID"}, contentLineValue 
+fixtures/icalendar-rb/two_events.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "VERSION"}))
+fixtures/icalendar-rb/two_time_events.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorCalendar (CalendarParseFixableErrorPropertyNotInComponent (ContentLine {contentLineName = ContentLineName {unContentLineName = "UID"}, contentLineValue 
+fixtures/icalendar-rb/tzid_search.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorCalendar (CalendarParseFixableErrorMissingProductIdentifier (ProductIdentifier {unProductIdentifier = "-//CompanyThatOutputsInvalidIcal/AppThatOutputsIn
+tests/example_write.ics: rejected: ICalParseErrorContentLine "1:1:\n |\n1 | <empty line>\n | ^\nunexpected end of input\nexpecting '-', digit, or letter\n"
