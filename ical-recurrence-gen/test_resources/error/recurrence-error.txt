@@ -1,0 +1,18 @@
+The start and the end have different value types.
+start: DateTimeStartDate (Date {unDate = 2020-01-01})
+end:   RecurrenceEndDateTime (DateTimeUTC (WholeUTCTime {wholeUTCTimeDay = 2020-01-02, wholeUTCTimeSecondOfDay = 36000}))
+
+An override of this and future instances, the instance that it names, and an instance that it covers have different value types.
+override: DateTimeStartDateTime (DateTimeUTC (WholeUTCTime {wholeUTCTimeDay = 2020-01-02, wholeUTCTimeSecondOfDay = 36000}))
+named:    DateTimeStartDate (Date {unDate = 2020-01-01})
+covered:  DateTimeStartDateTime (DateTimeFloating (WholeLocalTime {wholeLocalTimeDay = 2020-01-01, wholeLocalTimeTimeOfDay = WholeTimeOfDay {wholeTimeOfDayHour = 10, wholeTimeOfDayMinute = 0, wholeTimeOfDaySecond = 0}}))
+
+There is no exact duration between a floating time and a time that is not floating.
+start: DateTimeUTC (WholeUTCTime {wholeUTCTimeDay = 2020-01-02, wholeUTCTimeSecondOfDay = 36000})
+end:   DateTimeFloating (WholeLocalTime {wholeLocalTimeDay = 2020-01-01, wholeLocalTimeTimeOfDay = WholeTimeOfDay {wholeTimeOfDayHour = 10, wholeTimeOfDayMinute = 0, wholeTimeOfDaySecond = 0}})
+
+No time zone found with identifier ParamValueUnquoted "Nowhere"
+Time zone TimeZoneIdentifier {unTimeZoneIdentifier = "Nowhere"} has no UTC offset for the local time WholeLocalTime {wholeLocalTimeDay = 2020-01-01, wholeLocalTimeTimeOfDay = WholeTimeOfDay {wholeTimeOfDayHour = 10, wholeTimeOfDayMinute = 0, wholeTimeOfDaySecond = 0}}
+The time zone has no UTC offset for the local time WholeLocalTime {wholeLocalTimeDay = 2020-01-01, wholeLocalTimeTimeOfDay = WholeTimeOfDay {wholeTimeOfDayHour = 10, wholeTimeOfDayMinute = 0, wholeTimeOfDaySecond = 0}}
+Time zone TimeZoneIdentifier {unTimeZoneIdentifier = "Nowhere"} has no UTC offset for the UTC time WholeUTCTime {wholeUTCTimeDay = 2020-01-02, wholeUTCTimeSecondOfDay = 36000}
+The time zone has no UTC offset for the UTC time WholeUTCTime {wholeUTCTimeDay = 2020-01-02, wholeUTCTimeSecondOfDay = 36000}

@@ -95,6 +95,8 @@ extra-source-files:
     test_resources/calendar/zurich.ics
     test_resources/calendar/zurich.occ
     test_resources/calendar/zurich.res
+    test_resources/error/recurrence-error.txt
+    test_resources/error/recurrence-fixable-error.txt
     test_resources/event/daily-bysetpos.ics
     test_resources/event/daily-bysetpos.occ
     test_resources/event/daily-time-of-day.ics

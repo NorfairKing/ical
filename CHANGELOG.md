@@ -440,6 +440,8 @@
   `DTSTART`, instead of in every month, and one with a `BYWEEKNO` but no days only
   on the day of the week of `DTSTART`, instead of on every day of that week. RFC
   5545 section 3.3.10 takes what is missing from a rule from `DTSTART`.
+* `displayException` gives a readable message for a `RecurrenceError` and a
+  `RecurrenceFixableError`, instead of the result of `show`.
 
 ## ical-recurrence 0.3.0.0
 

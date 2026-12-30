@@ -2,6 +2,7 @@
 {-# LANGUAGE DeriveGeneric #-}
 {-# LANGUAGE GeneralizedNewtypeDeriving #-}
 {-# LANGUAGE LambdaCase #-}
+{-# LANGUAGE TypeApplications #-}
 
 module ICal.Recurrence.Types
   ( CalendarRecurrence (..),
@@ -30,6 +31,7 @@ import Control.Exception
 import Control.Monad.Reader
 import Data.Map.Strict (Map)
 import Data.Set (Set)
+import qualified Data.Set as S
 import qualified Data.Time as Time
 import Data.Validity
 import Data.Void
@@ -160,7 +162,37 @@ data RecurrenceError
   | RecurrenceErrorFailedToUnresolveUTCTimeCached !UnresolutionCtx !WholeUTCTime
   deriving (Show, Eq, Ord)
 
-instance Exception RecurrenceError
+instance Exception RecurrenceError where
+  displayException = \case
+    RecurrenceErrorStartEndMismatch start end ->
+      unlines
+        [ "The start and the end have different value types.",
+          unwords ["start:", show @DateTimeStart start],
+          unwords ["end:  ", show @RecurrenceEnd end]
+        ]
+    RecurrenceErrorThisAndFutureMismatch named overrideStart start ->
+      unlines
+        [ "An override of this and future instances, the instance that it names, and an instance that it covers have different value types.",
+          unwords ["override:", show @DateTimeStart overrideStart],
+          unwords ["named:   ", show @DateTimeStart named],
+          unwords ["covered: ", show @DateTimeStart start]
+        ]
+    RecurrenceErrorExactDurationMismatch start end ->
+      unlines
+        [ "There is no exact duration between a floating time and a time that is not floating.",
+          unwords ["start:", show @DateTime start],
+          unwords ["end:  ", show @DateTime end]
+        ]
+    RecurrenceErrorTimeZoneNotFound tzid ->
+      unwords ["No time zone found with identifier", show @TimeZoneIdentifierParam tzid]
+    RecurrenceErrorFailedToResolveLocalTime zone localTime ->
+      unwords ["Time zone", show @TimeZoneIdentifier (timeZoneId zone), "has no UTC offset for the local time", show @WholeLocalTime localTime]
+    RecurrenceErrorFailedToResolveLocalTimeCached _ localTime ->
+      unwords ["The time zone has no UTC offset for the local time", show @WholeLocalTime localTime]
+    RecurrenceErrorFailedToUnresolveUTCTime zone utcTime ->
+      unwords ["Time zone", show @TimeZoneIdentifier (timeZoneId zone), "has no UTC offset for the UTC time", show @WholeUTCTime utcTime]
+    RecurrenceErrorFailedToUnresolveUTCTimeCached _ utcTime ->
+      unwords ["The time zone has no UTC offset for the UTC time", show @WholeUTCTime utcTime]
 
 data RecurrenceFixableError
   = RecurrenceFixableErrorMultipleRecurrenceRules !(Set RecurrenceRule)
@@ -173,7 +205,18 @@ data RecurrenceFixableError
     RecurrenceFixableErrorMultipleSeries !UID
   deriving (Show, Eq, Ord)
 
-instance Exception RecurrenceFixableError
+instance Exception RecurrenceFixableError where
+  displayException = \case
+    RecurrenceFixableErrorMultipleRecurrenceRules rules ->
+      unlines $ "Multiple recurrence rules, of which the instances were combined:" : map (show @RecurrenceRule) (S.toList rules)
+    RecurrenceFixableErrorByDayNumeric byDay ->
+      unwords ["The number of a week day was ignored, because its recurrence rule cannot have one:", show @ByDay byDay]
+    RecurrenceFixableErrorIdentifierUnmatched uid start ->
+      unwords ["The component with", show @UID uid, "overrides an instance that is not in its series:", show @DateTimeStart start]
+    RecurrenceFixableErrorIdentifierDuplicate uid start ->
+      unwords ["Multiple components with", show @UID uid, "override the same instance:", show @DateTimeStart start]
+    RecurrenceFixableErrorMultipleSeries uid ->
+      unwords ["Multiple components with", show @UID uid, "have no RECURRENCE-ID."]
 
 newtype R a = R {unR :: ReaderT TimeZoneCtx (Conform RecurrenceError RecurrenceFixableError Void) a}
   deriving (Functor, Applicative, Monad, MonadReader TimeZoneCtx)
