@@ -1975,16 +1975,99 @@ makeResources resources =
 -- Parsing does not fill in the default state, because that would change what
 -- the calendar said.
 data Status
-  = StatusTentative
-  | StatusConfirmed
-  | StatusCancelled
-  | StatusNeedsAction
-  | StatusCompleted
-  | StatusInProcess
-  | StatusPending
-  | StatusFailed
-  | StatusDraft
-  | StatusFinal
+  = -- | An event that is tentative
+    --
+    -- [section 3.8.1.11](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.11)
+    --
+    -- @
+    -- "TENTATIVE"    ;Indicates event is tentative.
+    -- @
+    StatusTentative
+  | -- | An event that is definite
+    --
+    -- [section 3.8.1.11](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.11)
+    --
+    -- @
+    -- "CONFIRMED"    ;Indicates event is definite.
+    -- @
+    StatusConfirmed
+  | -- | An event or a to-do that was cancelled, or a journal entry that was
+    -- removed
+    --
+    -- [section 3.8.1.11](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.11)
+    --
+    -- @
+    -- "CANCELLED"    ;Indicates event was cancelled.
+    -- @
+    --
+    -- @
+    -- "CANCELLED"    ;Indicates to-do was cancelled.
+    -- @
+    --
+    -- @
+    -- "CANCELLED"    ;Indicates journal is removed.
+    -- @
+    StatusCancelled
+  | -- | A to-do that needs action
+    --
+    -- [section 3.8.1.11](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.11)
+    --
+    -- @
+    -- "NEEDS-ACTION" ;Indicates to-do needs action.
+    -- @
+    StatusNeedsAction
+  | -- | A to-do that was completed
+    --
+    -- [section 3.8.1.11](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.11)
+    --
+    -- @
+    -- "COMPLETED"    ;Indicates to-do completed.
+    -- @
+    StatusCompleted
+  | -- | A to-do that is being worked on
+    --
+    -- [section 3.8.1.11](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.11)
+    --
+    -- @
+    -- "IN-PROCESS"   ;Indicates to-do in process of.
+    -- @
+    StatusInProcess
+  | -- | A to-do that was accepted but has not started yet
+    --
+    -- [RFC 10051 section 11.2](https://datatracker.ietf.org/doc/html/rfc10051#section-11.2)
+    --
+    -- @
+    -- PENDING:  A to-do has been created and accepted but has not yet
+    --    started and is ready to start subject to other dependencies
+    --    (e.g., a preceding task or DTSTART).  This is the default
+    --    state.
+    -- @
+    StatusPending
+  | -- | A to-do that has failed
+    --
+    -- [RFC 10051 section 11.2](https://datatracker.ietf.org/doc/html/rfc10051#section-11.2)
+    --
+    -- @
+    -- FAILED:  A to-do has failed and may need some follow-up from the
+    --    "Organizer" to reschedule or cancel.
+    -- @
+    StatusFailed
+  | -- | A journal entry that is a draft
+    --
+    -- [section 3.8.1.11](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.11)
+    --
+    -- @
+    -- "DRAFT"        ;Indicates journal is draft.
+    -- @
+    StatusDraft
+  | -- | A journal entry that is final
+    --
+    -- [section 3.8.1.11](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.11)
+    --
+    -- @
+    -- "FINAL"        ;Indicates journal is final.
+    -- @
+    StatusFinal
   deriving (Show, Eq, Ord, Generic)
 
 instance Validity Status
