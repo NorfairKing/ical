@@ -117,17 +117,6 @@ byYearDayExpand year s = NE.nonEmpty $
             GT -> toIntegralSized yd
             LT -> toIntegralSized $ days + yd + 1
 
-byMonthDayExpandEveryMonth :: Integer -> Set ByMonthDay -> Maybe (NonEmpty (Month, Word))
-byMonthDayExpandEveryMonth year s = NE.nonEmpty $
-  sort $
-    flip concatMap (S.toList s) $ \(ByMonthDay md) -> do
-      month <- [MonthJanuary .. MonthDecember]
-      let days = Time.monthLength (Time.isLeapYear year) (monthToMonthNo month)
-      case compare md 0 of
-        EQ -> [] -- Wouldn't be valid, but that's fine
-        GT -> (,) month <$> maybeToList (toIntegralSized md)
-        LT -> (,) month <$> maybeToList (toIntegralSized $ days + md + 1)
-
 -- | The days that a 'ByMonthDay' set selects in a month, or 'Nothing' if it does
 -- not restrict them.
 --

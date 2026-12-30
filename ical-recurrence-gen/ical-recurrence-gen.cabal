@@ -250,6 +250,8 @@ extra-source-files:
     test_resources/event/yearly-bymonth-byyearday.occ
     test_resources/event/yearly-bymonthday-byday-numeric.ics
     test_resources/event/yearly-bymonthday-byday-numeric.occ
+    test_resources/event/yearly-bymonthday-negative-april.ics
+    test_resources/event/yearly-bymonthday-negative-april.occ
     test_resources/event/yearly-bymonthday-negative.ics
     test_resources/event/yearly-bymonthday-negative.occ
     test_resources/event/yearly-bysetpos.ics
@@ -258,10 +260,14 @@ extra-source-files:
     test_resources/event/yearly-byweekno-53.occ
     test_resources/event/yearly-byweekno-bymonth.ics
     test_resources/event/yearly-byweekno-bymonth.occ
+    test_resources/event/yearly-byweekno-bymonthday.ics
+    test_resources/event/yearly-byweekno-bymonthday.occ
     test_resources/event/yearly-byweekno-byyearday.ics
     test_resources/event/yearly-byweekno-byyearday.occ
     test_resources/event/yearly-byweekno-negative.ics
     test_resources/event/yearly-byweekno-negative.occ
+    test_resources/event/yearly-byweekno-without-byday.ics
+    test_resources/event/yearly-byweekno-without-byday.occ
     test_resources/event/yearly-byweekno-wkst.ics
     test_resources/event/yearly-byweekno-wkst.occ
     test_resources/event/yearly-limit.ics

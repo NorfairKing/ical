@@ -436,6 +436,10 @@
 * `localTimeInterpretation` replaces `localTimeExists`, and
   `recurRecurrenceRuleDateTimeStarts` takes an interpretation of local times
   instead of a predicate.
+* A yearly rule with a `BYMONTHDAY` but no `BYMONTH` recurs only in the month of
+  `DTSTART`, instead of in every month, and one with a `BYWEEKNO` but no days only
+  on the day of the week of `DTSTART`, instead of on every day of that week. RFC
+  5545 section 3.3.10 takes what is missing from a rule from `DTSTART`.
 
 ## ical-recurrence 0.3.0.0
 

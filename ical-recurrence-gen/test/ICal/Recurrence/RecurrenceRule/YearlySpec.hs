@@ -557,14 +557,14 @@ spec = do
           yearlyDateTimeNextOccurrence limit (l (d 2019 09 30) tod) (Interval 1) [ByMonth MonthSeptember, ByMonth MonthNovember] (WeekStart Monday) [] [] [] [] [] [] [] []
             `shouldBe` Just (l (d 2019 11 30) tod)
     describe "ByWeekNo" $ do
-      specify "Every last week of the year" $
+      specify "The day of the week of the start in every last week of the year" $
         forAllValid $ \tod ->
           yearlyDateTimeNextOccurrence limit (l (d 2019 12 31) tod) (Interval 1) [] (WeekStart Monday) [ByWeekNo (-1)] [] [] [] [] [] [] []
-            `shouldBe` Just (l (d 2020 12 28) tod)
-      specify "Every sixth week in february" $
+            `shouldBe` Just (l (d 2020 12 29) tod)
+      specify "The day of the week of the start in every sixth week, in february" $
         forAllValid $ \tod ->
           yearlyDateTimeNextOccurrence limit (l (d 2025 02 09) tod) (Interval 1) [ByMonth MonthFebruary] (WeekStart Monday) [ByWeekNo 6] [] [] [] [] [] [] []
-            `shouldBe` Just (l (d 2026 02 02) tod)
+            `shouldBe` Just (l (d 2026 02 08) tod)
     describe "ByYearDay" $ do
       specify "Every first and last day of the year, at the end" $
         forAllValid $ \tod ->
@@ -587,14 +587,14 @@ spec = do
           yearlyDateTimeNextOccurrence limit (l (d 2019 03 01) tod) (Interval 1) [ByMonth MonthMarch] (WeekStart Monday) [] [ByYearDay 60] [] [] [] [] [] []
             `shouldBe` Just (l (d 2021 03 01) tod)
     describe "ByMonthDay" $ do
-      specify "Every 29th day of every month" $
+      specify "Every 29th day of the month of the start" $
         forAllValid $ \tod ->
           yearlyDateTimeNextOccurrence limit (l (d 2019 01 29) tod) (Interval 1) [] (WeekStart Monday) [] [] [ByMonthDay 29] [] [] [] [] []
-            `shouldBe` Just (l (d 2019 03 29) tod)
-      specify "Every 15th and 20th day of every month" $
+            `shouldBe` Just (l (d 2020 01 29) tod)
+      specify "Every 15th and 20th day of the month of the start" $
         forAllValid $ \tod ->
           yearlyDateTimeNextOccurrence limit (l (d 2020 01 20) tod) (Interval 1) [] (WeekStart Monday) [] [] [ByMonthDay 15, ByMonthDay 20] [] [] [] [] []
-            `shouldBe` Just (l (d 2020 02 15) tod)
+            `shouldBe` Just (l (d 2021 01 15) tod)
       specify "Every 15th and 20th day of every ByMonth February and ByMonth March" $
         forAllValid $ \tod ->
           yearlyDateTimeNextOccurrence limit (l (d 2020 03 20) tod) (Interval 1) [ByMonth MonthFebruary, ByMonth MonthMarch] (WeekStart Monday) [] [] [ByMonthDay 15, ByMonthDay 20] [] [] [] [] []
@@ -632,10 +632,10 @@ spec = do
         forAllValid $ \tod ->
           yearlyDateTimeNextOccurrence limit (l (d 2020 06 13) tod) (Interval 1) [ByMonth MonthJune] (WeekStart Monday) [] [] [] [ByDaySpecific (-1) Saturday] [] [] [] []
             `shouldBe` Just (l (d 2020 06 27) tod)
-      specify "Every monday, the first of the month" $
+      specify "Every first day of the month of the start that is a monday" $
         forAllValid $ \tod ->
           yearlyDateTimeNextOccurrence limit (l (d 2021 03 01) tod) (Interval 1) [] (WeekStart Monday) [] [] [ByMonthDay 1] [ByDayEvery Monday] [] [] [] []
-            `shouldBe` Just (l (d 2021 11 01) tod)
+            `shouldBe` Just (l (d 2027 03 01) tod)
       specify "Every tuesday, on a year day divisible by 100" $
         forAllValid $ \tod ->
           yearlyDateTimeNextOccurrence limit (l (d 2020 10 26) tod) (Interval 1) [] (WeekStart Monday) [] [ByYearDay 100, ByYearDay 200, ByYearDay 300] [] [ByDayEvery Tuesday] [] [] [] []
@@ -691,15 +691,15 @@ spec = do
       specify "Every 53rd week from the end, which a year of 52 weeks does not have" $
         yearlyDateNextOccurrence limit (d 2001 01 01) (Interval 1) [] (WeekStart Monday) [ByWeekNo (-53)] [] [] [ByDayEvery Monday] []
           `shouldBe` Just (d 2003 12 29)
-      specify "Every last week of the year" $
+      specify "The day of the week of the start in every last week of the year" $
         yearlyDateNextOccurrence limit (d 2019 12 31) (Interval 1) [] (WeekStart Monday) [ByWeekNo (-1)] [] [] [] []
-          `shouldBe` Just (d 2020 12 28)
-      specify "Every sixth week, in february" $
+          `shouldBe` Just (d 2020 12 29)
+      specify "The day of the week of the start in every sixth week, in february" $
         yearlyDateNextOccurrence limit (d 2025 02 09) (Interval 1) [ByMonth MonthFebruary] (WeekStart Monday) [ByWeekNo 6] [] [] [] []
-          `shouldBe` Just (d 2026 02 02)
-      specify "Every first week of the year" $
+          `shouldBe` Just (d 2026 02 08)
+      specify "The day of the week of the start in every first week of the year" $
         yearlyDateNextOccurrence limit (d 2019 12 31) (Interval 1) [] (WeekStart Monday) [ByWeekNo 1] [] [] [] []
-          `shouldBe` Just (d 2020 01 01)
+          `shouldBe` Just (d 2021 01 05)
     describe "ByYearDay" $ do
       specify "Every first and last day of the year, at the end" $
         yearlyDateNextOccurrence limit (d 2019 12 31) (Interval 1) [] (WeekStart Monday) [] [ByYearDay 1, ByYearDay (-1)] [] [] []
@@ -717,12 +717,12 @@ spec = do
         yearlyDateNextOccurrence limit (d 2019 03 01) (Interval 1) [ByMonth MonthMarch] (WeekStart Monday) [] [ByYearDay 60] [] [] []
           `shouldBe` Just (d 2021 03 01)
     describe "ByMonthDay" $ do
-      specify "Every 29th day of every month" $
+      specify "Every 29th day of the month of the start" $
         yearlyDateNextOccurrence limit (d 2019 01 29) (Interval 1) [] (WeekStart Monday) [] [] [ByMonthDay 29] [] []
-          `shouldBe` Just (d 2019 03 29)
-      specify "Every 15th and 20th day of every month" $
+          `shouldBe` Just (d 2020 01 29)
+      specify "Every 15th and 20th day of the month of the start" $
         yearlyDateNextOccurrence limit (d 2020 01 20) (Interval 1) [] (WeekStart Monday) [] [] [ByMonthDay 15, ByMonthDay 20] [] []
-          `shouldBe` Just (d 2020 02 15)
+          `shouldBe` Just (d 2021 01 15)
       specify "Every 15th and 20th day of every ByMonth February and ByMonth March" $
         yearlyDateNextOccurrence limit (d 2020 03 20) (Interval 1) [ByMonth MonthFebruary, ByMonth MonthMarch] (WeekStart Monday) [] [] [ByMonthDay 15, ByMonthDay 20] [] []
           `shouldBe` Just (d 2021 02 15)
@@ -754,9 +754,9 @@ spec = do
       specify "Every last saturday in june" $
         yearlyDateNextOccurrence limit (d 2020 06 13) (Interval 1) [ByMonth MonthJune] (WeekStart Monday) [] [] [] [ByDaySpecific (-1) Saturday] []
           `shouldBe` Just (d 2020 06 27)
-      specify "Every monday, the first of the month" $
+      specify "Every first day of the month of the start that is a monday" $
         yearlyDateNextOccurrence limit (d 2021 03 01) (Interval 1) [] (WeekStart Monday) [] [] [ByMonthDay 1] [ByDayEvery Monday] []
-          `shouldBe` Just (d 2021 11 01)
+          `shouldBe` Just (d 2027 03 01)
       specify "Every first monday of the year that is also the first of the month" $
         yearlyDateNextOccurrence limit (d 2001 01 01) (Interval 1) [] (WeekStart Monday) [] [] [ByMonthDay 1] [ByDaySpecific 1 Monday] []
           `shouldBe` Just (d 2007 01 01)

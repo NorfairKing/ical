@@ -124,13 +124,23 @@ yearlyDayCandidate
     case mWeekNos of
       Nothing -> case mMonth of
         Nothing -> case mYearDays of
-          Nothing -> case byMonthDayExpandEveryMonth year byMonthDays of
+          Nothing -> case byMonthDayExpandMonth year month_ byMonthDays of
             Nothing -> case byDayExpandYear year byDays of
               Nothing -> maybeToList $ fromGregorianValid year (monthToMonthNo month_) md_
               Just ds -> ds
             Just mds -> do
-              (month, md) <- NE.toList mds
-              d' <- maybeToList $ toIntegralSized md >>= fromGregorianValid year (monthToMonthNo month)
+              -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+              --
+              -- @
+              -- Similarly, if the BYMINUTE, BYHOUR, BYDAY,
+              -- BYMONTHDAY, or BYMONTH rule part were missing, the appropriate
+              -- minute, hour, day, or month would have been retrieved from the
+              -- "DTSTART" property.
+              -- @
+              --
+              -- So these are days of one month a year, not of every month.
+              md <- mds
+              d' <- maybeToList $ toIntegralSized md >>= fromGregorianValid year (monthToMonthNo month_)
               guard $ byDayLimitInYear byDays d'
               pure d'
           Just yds -> do
@@ -175,7 +185,20 @@ yearlyDayCandidate
         -- before its first week, which is in the previous year.
         guard $ 1 <= wno && wno <= weeksInYear weekStart year
         dow <- case byEveryWeekDayWeek byDays of
-          Nothing -> [Monday .. Sunday]
+          Nothing
+            -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+            --
+            -- @
+            -- Similarly, if the BYMINUTE, BYHOUR, BYDAY,
+            -- BYMONTHDAY, or BYMONTH rule part were missing, the appropriate
+            -- minute, hour, day, or month would have been retrieved from the
+            -- "DTSTART" property.
+            -- @
+            --
+            -- A day of the month or of the year already says which day of the
+            -- week it is, so then there is nothing to retrieve.
+            | S.null byMonthDays && isNothing mYearDays -> [dayOfWeek d_]
+            | otherwise -> [Monday .. Sunday]
           Just dows -> NE.toList dows
         d' <- maybeToList $ fromWeekDateWithStart weekStart year wno dow
         let (_, m', _) = toGregorian d'
