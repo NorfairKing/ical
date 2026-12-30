@@ -606,10 +606,6 @@ spec = do
             ( [relfile|due-and-duration.ics|],
               [ICalParseFixableErrorCalendar (CalendarParseFixableErrorDurationOmittedBesideEnd "DUE" (DurationTime (DurTime SignPositive 1 0 0)))]
             ),
-            -- [check:tag CalendarParseFixableErrorDurationOmittedWithoutStart] Make sure that this still reaches the error.
-            ( [relfile|duration-without-start.ics|],
-              [ICalParseFixableErrorCalendar (CalendarParseFixableErrorDurationOmittedWithoutStart (DurationTime (DurTime SignPositive 1 0 0)))]
-            ),
             -- [check:tag CalendarParseFixableErrorEventWithoutStartOmitted] Make sure that this still reaches the error.
             ( [relfile|event-without-start.ics|],
               [ ICalParseFixableErrorCalendar (CalendarParseFixableErrorEventWithoutStartOmitted (UID "0") Nothing),

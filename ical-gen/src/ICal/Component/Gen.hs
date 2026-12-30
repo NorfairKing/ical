@@ -325,7 +325,7 @@ instance GenValid Todo where
       Just dtstart -> genSetOf $ genValid >>= fixUntilCount dtstart
 
     todoDateTimeDueDuration <- case todoDateTimeStart of
-      Nothing -> oneof [pure Nothing, Just . Left <$> genValid]
+      Nothing -> genValid
       Just dtstart ->
         genValid `suchThatMap` \case
           Nothing -> Just Nothing

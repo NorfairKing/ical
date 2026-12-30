@@ -1103,6 +1103,82 @@ spec = do
               }
       occurrences <- shouldConformStrict $ runRWithoutZones $ recurEvents limit [series, override]
       map occurrenceStart (S.toList (allOccurrences occurrences)) `shouldBe` [eventDateTimeStart override]
+  describe "recurTodos" $
+    it "leaves the later instances as they are for a THISANDFUTURE override with a DURATION but no DTSTART" $ do
+      -- [RFC 10051 section 11.1](https://datatracker.ietf.org/doc/html/rfc10051#section-11.1)
+      --
+      -- @
+      -- Note: This allows a "VTODO" calendar component to only have a
+      -- "DURATION" property.
+      -- @
+      --
+      -- Such an override does not say where its own instance is, so there is
+      -- no difference to reschedule the later instances by.
+      calendar <-
+        shouldConformStrict $
+          parseVCalendar $
+            T.intercalate "\r\n" $
+              concat
+                [ ["BEGIN:VCALENDAR", "PRODID:test", "VERSION:2.0"],
+                  [ "BEGIN:VTODO",
+                    "DTSTAMP:20200101T000000Z",
+                    "UID:test",
+                    "DTSTART:20200101T090000Z",
+                    "DURATION:PT1H",
+                    "RRULE:FREQ=DAILY;COUNT=3",
+                    "SUMMARY:Series",
+                    "END:VTODO"
+                  ],
+                  [ "BEGIN:VTODO",
+                    "DTSTAMP:20200101T000000Z",
+                    "UID:test",
+                    "RECURRENCE-ID;RANGE=THISANDFUTURE:20200102T090000Z",
+                    "DURATION:PT2H",
+                    "SUMMARY:Longer",
+                    "END:VTODO"
+                  ],
+                  ["END:VCALENDAR", ""]
+                ]
+      occurrences <-
+        shouldConformStrict $
+          runCalendarR limit calendar $
+            M.map (S.map (fmap todoSummary)) <$> recurTodos limit (calendarTodos calendar)
+      occurrences
+        `shouldBe` M.singleton
+          (UID "test")
+          ( S.fromList
+              [ Occurrence
+                  { occurrenceComponent = Just "Series",
+                    occurrenceStart = Just $ DateTimeStartDateTime $ DateTimeUTC $ WholeUTCTime (fromGregorian 2020 01 01) (9 * 3600),
+                    occurrenceEnd = Just $ Right $ DurationTime $ DurTime SignPositive 1 0 0
+                  },
+                Occurrence
+                  { occurrenceComponent = Just "Longer",
+                    occurrenceStart = Nothing,
+                    occurrenceEnd = Just $ Right $ DurationTime $ DurTime SignPositive 2 0 0
+                  },
+                Occurrence
+                  { occurrenceComponent = Just "Series",
+                    occurrenceStart = Just $ DateTimeStartDateTime $ DateTimeUTC $ WholeUTCTime (fromGregorian 2020 01 03) (9 * 3600),
+                    occurrenceEnd = Just $ Right $ DurationTime $ DurTime SignPositive 1 0 0
+                  }
+              ]
+          )
+  describe "resolveOccurrence" $
+    it "gives neither a start nor an end to a to-do with only a DURATION" $ do
+      let occurrence =
+            Occurrence
+              { occurrenceComponent = (),
+                occurrenceStart = Nothing,
+                occurrenceEnd = Just $ Right $ DurationTime $ DurTime SignPositive 1 0 0
+              }
+      resolved <- shouldConformStrict $ runRWithoutZones $ resolveOccurrence occurrence
+      resolved
+        `shouldBe` Resolved
+          { resolvedComponent = (),
+            resolvedStart = Nothing,
+            resolvedEnd = Nothing
+          }
   describe "shiftDateTimeStart" $
     -- [check:tag RecurrenceErrorThisAndFutureMismatch] Make sure that this still reaches the error.
     it "refuses starts of different value types" $ do

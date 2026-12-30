@@ -53,5 +53,22 @@ goIcalExclusions =
     exclusion
       "more than one RRULE"
       (rejects (inEvent ["RRULE:FREQ=DAILY", "RRULE:FREQ=WEEKLY"]) :| [])
-      (everywhere (\event -> event {eventRecurrenceRules = S.take 1 (eventRecurrenceRules event)}))
+      (everywhere (\event -> event {eventRecurrenceRules = S.take 1 (eventRecurrenceRules event)})),
+    -- go-ical refuses to render a VTODO with a DURATION but no DTSTART.
+    --
+    -- [RFC 10051 section 11.1](https://datatracker.ietf.org/doc/html/rfc10051#section-11.1)
+    --
+    -- @
+    -- Note: This allows a "VTODO" calendar component to only have a
+    -- "DURATION" property.
+    -- @
+    exclusion
+      "a DURATION without a DTSTART in a VTODO"
+      (rejects (inTodo ["DURATION:PT1H"]) :| [])
+      ( everywhere
+          ( \todo -> case (todoDateTimeStart todo, todoDateTimeDueDuration todo) of
+              (Nothing, Just (Right _)) -> todo {todoDateTimeDueDuration = Nothing}
+              _ -> todo
+          )
+      )
   ]

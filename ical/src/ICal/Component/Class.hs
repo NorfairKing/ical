@@ -496,8 +496,6 @@ data CalendarParseFixableError
     CalendarParseFixableErrorDurationOmittedBesideEnd
       !ContentLineName
       !Duration
-  | -- | A DURATION of a VTODO without a DTSTART, which is omitted
-    CalendarParseFixableErrorDurationOmittedWithoutStart !Duration
   | -- | An event without a DTSTART in a calendar without a METHOD, which is
     -- omitted
     CalendarParseFixableErrorEventWithoutStartOmitted !UID !(Maybe RecurrenceIdentifier)
@@ -614,9 +612,6 @@ instance Exception CalendarParseFixableError where
     -- [check:ref CalendarParseFixableErrorDurationOmittedBesideEnd]
     CalendarParseFixableErrorDurationOmittedBesideEnd name duration ->
       unwords ["DURATION may not occur together with", show @ContentLineName name, "so it was omitted:", show @Duration duration]
-    -- [check:ref CalendarParseFixableErrorDurationOmittedWithoutStart]
-    CalendarParseFixableErrorDurationOmittedWithoutStart duration ->
-      unwords ["DURATION may only occur in a VTODO with a DTSTART, so it was omitted:", show @Duration duration]
     -- [check:ref CalendarParseFixableErrorEventWithoutStartOmitted]
     CalendarParseFixableErrorEventWithoutStartOmitted uid mRecurrenceIdentifier ->
       unwords

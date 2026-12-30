@@ -1155,7 +1155,8 @@ resolveEndDuration :: Maybe Timestamp -> Either RecurrenceEnd Duration -> R (May
 resolveEndDuration mts = \case
   Left end -> Just <$> resolveRecurrenceEnd end
   Right duration -> pure $ case mts of
-    Nothing -> Nothing -- Start timestamp but no end timestamp: Nothing we can do.
+    -- A length without a position in time does not say when it ends.
+    Nothing -> Nothing
     Just ts ->
       Just $
         let seconds = durationSeconds duration

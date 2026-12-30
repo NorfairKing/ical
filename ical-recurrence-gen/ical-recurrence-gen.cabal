@@ -286,6 +286,8 @@ extra-source-files:
     test_resources/journal/weekly.occ
     test_resources/todo/due.ics
     test_resources/todo/due.occ
+    test_resources/todo/duration-without-start.ics
+    test_resources/todo/duration-without-start.occ
     test_resources/todo/duration.ics
     test_resources/todo/duration.occ
 

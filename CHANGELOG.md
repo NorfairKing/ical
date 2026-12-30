@@ -63,9 +63,10 @@
   `CalendarParseErrorStreamWithoutCalendars`, and components outside of a
   calendar are the fixable error
   `CalendarParseFixableErrorComponentOutsideCalendarOmitted`.
-* A `Todo` is valid only with a `DTSTART` when it has a `DURATION`, as RFC 5545
-  section 3.6.2 requires. Parsing omits such a `DURATION` as the fixable error
-  `CalendarParseFixableErrorDurationOmittedWithoutStart`.
+* A `Todo` may have a `DURATION` without a `DTSTART`, because RFC 10051
+  section 11.1 drops the requirement of RFC 5545 section 3.6.2.
+  No type shows this, so look for code that assumes a `todoDateTimeStart` beside
+  the duration in `todoDateTimeDueDuration`.
 * A `Calendar` is valid only when no two components of the same kind have the same
   `UID`, unless they have a `RECURRENCE-ID`, because RFC 5545 section 3.8.4.7
   requires unique ones.

@@ -144,9 +144,6 @@ extra-source-files:
     test_resources/calendar/fixable/duplicate-timezones.fixed
     test_resources/calendar/fixable/duplicate-timezones.fixes
     test_resources/calendar/fixable/duplicate-timezones.ics
-    test_resources/calendar/fixable/duration-without-start.fixed
-    test_resources/calendar/fixable/duration-without-start.fixes
-    test_resources/calendar/fixable/duration-without-start.ics
     test_resources/calendar/fixable/empty-exdate-date.fixed
     test_resources/calendar/fixable/empty-exdate-date.fixes
     test_resources/calendar/fixable/empty-exdate-date.ics
@@ -486,6 +483,8 @@ extra-source-files:
     test_resources/calendar/valid/duration-time.rendered
     test_resources/calendar/valid/duration-weeks.ics
     test_resources/calendar/valid/duration-weeks.rendered
+    test_resources/calendar/valid/duration-without-start.ics
+    test_resources/calendar/valid/duration-without-start.rendered
     test_resources/calendar/valid/duration.ics
     test_resources/calendar/valid/duration.rendered
     test_resources/calendar/valid/example.ics

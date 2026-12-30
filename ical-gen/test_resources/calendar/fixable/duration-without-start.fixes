@@ -1,1 +1,0 @@
-DURATION may only occur in a VTODO with a DTSTART, so it was omitted: DurationTime (DurTime {durTimeSign = SignPositive, durTimeHour = 1, durTimeMinute = 0, durTimeSecond = 0})

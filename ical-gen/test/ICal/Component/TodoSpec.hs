@@ -9,6 +9,7 @@ import Conformance.TestUtils
 import Control.Monad (forM_)
 import qualified Data.Set as S
 import qualified Data.Text as T
+import Data.Time (fromGregorian)
 import ICal
 import ICal.Component.Gen
 import Path
@@ -59,20 +60,13 @@ spec = do
               reparsed <- shouldConformStrict $ parseComponentFromText @Todo $ renderComponentText parsed
               reparsed `shouldBe` parsed
 
-    -- [section 3.6.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.2)
+    -- [RFC 10051 section 11.1](https://datatracker.ietf.org/doc/html/rfc10051#section-11.1)
     --
     -- @
-    --                ; If 'duration' appear in a 'todoprop',
-    --                ; then 'dtstart' MUST also appear in
-    --                ; the same 'todoprop'.
+    -- Note: This allows a "VTODO" calendar component to only have a
+    -- "DURATION" property.
     -- @
-    it "has a DTSTART whenever it has a DURATION" $
-      forAllValid $ \todo ->
-        case todoDateTimeDueDuration todo of
-          Just (Right _) -> todoDateTimeStart todo `shouldSatisfy` (/= Nothing)
-          Just (Left _) -> pure ()
-          Nothing -> pure ()
-    it "refuses a DURATION without a DTSTART, when parsing strictly" $ do
+    it "keeps a DURATION without a DTSTART" $ do
       let rendered =
             T.concat
               [ "BEGIN:VTODO\r\n",
@@ -81,29 +75,14 @@ spec = do
                 "UID:duration@example.com\r\n",
                 "END:VTODO\r\n"
               ]
-      case runConformStrict (parseComponentFromText @Todo rendered) of
-        Left _ -> pure ()
-        Right todo -> expectationFailure $ show todo
-    it "omits a DURATION without a DTSTART, when parsing leniently" $ do
-      let rendered =
-            T.concat
-              [ "BEGIN:VTODO\r\n",
-                "DTSTAMP:19970610T172345Z\r\n",
-                "DURATION:PT1H\r\n",
-                "UID:duration@example.com\r\n",
-                "END:VTODO\r\n"
-              ]
-      expected <-
-        shouldConformStrict $
-          parseComponentFromText @Todo $
-            T.concat
-              [ "BEGIN:VTODO\r\n",
-                "DTSTAMP:19970610T172345Z\r\n",
-                "UID:duration@example.com\r\n",
-                "END:VTODO\r\n"
-              ]
-      todo <- shouldConformLenient (parseComponentFromText @Todo rendered)
+      let expected =
+            (makeTodo (UID "duration@example.com") (DateTimeStamp (WholeUTCTime (fromGregorian 1997 06 10) (17 * 3600 + 23 * 60 + 45))))
+              { todoDateTimeDueDuration = Just (Right (DurationTime (DurTime SignPositive 1 0 0)))
+              }
+      todo <- shouldConformStrict (parseComponentFromText @Todo rendered)
+      shouldBeValid todo
       todo `shouldBe` expected
+      renderComponentText todo `shouldBe` rendered
 
     it "keeps an IMAGE property" $ do
       let rendered =

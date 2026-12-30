@@ -27,7 +27,6 @@ import Data.Bitraversable (bitraverse)
 import Data.List.NonEmpty (NonEmpty)
 import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as M
-import Data.Maybe (isJust)
 import Data.Proxy
 import Data.Set (Set)
 import qualified Data.Set as S
@@ -140,6 +139,39 @@ import ICal.PropertyType
 --     PRIORITY:1
 --     STATUS:NEEDS-ACTION
 --     END:VTODO
+-- @
+--
+-- === [RFC 10051 section 11.1](https://datatracker.ietf.org/doc/html/rfc10051#section-11.1)
+--
+-- This replaces the requirement above that a DURATION comes with a DTSTART, and
+-- the description of a to-do without a DTSTART and DUE.
+--
+-- @
+-- Section 3.6.2 of [RFC5545] introduces a constraint on the use of the
+-- "DURATION" property in the "VTODO" calendar component, requiring that
+-- a "DURATION" property MUST be accompanied by a "DTSTART" property.
+-- This constraint is now dropped, reverting to the situation as
+-- specified previously.  Thus, Section 3.6.2 of [RFC5545] is updated as
+-- follows:
+-- @
+--
+-- @
+-- NEW TEXT:
+--
+-- ; Either 'due' or 'duration' MAY appear in
+-- ; a 'todoprop', but 'due' and 'duration'
+-- ; MUST NOT occur in the same 'todoprop'.
+--
+-- Note: This allows a "VTODO" calendar component to only have a
+-- "DURATION" property.
+-- @
+--
+-- @
+-- NEW TEXT:
+--
+-- |  A "VTODO" calendar component without the "DTSTART" and "DUE"
+-- |  properties specifies a to-do that will be associated with each
+-- |  successive calendar date, until it is completed.
 -- @
 data Todo = Todo
   { -- [section 3.6.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.1)
@@ -322,18 +354,6 @@ validateTodo t@Todo {..} =
       validateMDateTimeStartRRule todoDateTimeStart todoRecurrenceRules,
       validateMDateTimeStartEndValueType todoDateTimeStart (todoDateTimeDueDuration >>= either (Just . dateTimeDueToEither) (const Nothing)),
       validateMDateTimeStartEndLater todoDateTimeStart (todoDateTimeDueDuration >>= either (Just . dateTimeDueToEither) (const Nothing)),
-      -- [section 3.6.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.2)
-      --
-      -- @
-      --                ; If 'duration' appear in a 'todoprop',
-      --                ; then 'dtstart' MUST also appear in
-      --                ; the same 'todoprop'.
-      -- @
-      declare "There is a DTSTART when there is a DURATION" $
-        case todoDateTimeDueDuration of
-          Just (Right _) -> isJust todoDateTimeStart
-          Just (Left _) -> True
-          Nothing -> True,
       validateOtherProperties todoOtherProperties
     ]
 
@@ -424,11 +444,7 @@ vTodoP timeZones Component {..} = do
   mDuration <- optionalPropertyP componentProperties
   todoDateTimeDueDuration <- case (mDue, mDuration) of
     (Nothing, Nothing) -> pure Nothing
-    (Nothing, Just d) -> case todoDateTimeStart of
-      Just _ -> pure $ Just (Right d)
-      Nothing -> do
-        emitFixableError $ CalendarParseFixableErrorDurationOmittedWithoutStart d
-        pure Nothing
+    (Nothing, Just d) -> pure $ Just (Right d)
     (Just e, Nothing) -> pure $ Just (Left e)
     (Just e, Just d) -> do
       emitFixableError $ CalendarParseFixableErrorDurationOmittedBesideEnd "DUE" d

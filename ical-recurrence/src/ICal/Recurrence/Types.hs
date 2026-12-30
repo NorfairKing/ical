@@ -135,6 +135,9 @@ instance (Validity component) => Validity (Occurrence component)
 data Resolved component = Resolved
   { resolvedComponent :: !component,
     resolvedStart :: !(Maybe Timestamp),
+    -- | There is no end either when there is a duration but no start, as a
+    -- VTODO allows.
+    -- The duration is still in the component.
     resolvedEnd :: !(Maybe Timestamp)
   }
   deriving (Show, Eq, Ord, Generic, Functor)

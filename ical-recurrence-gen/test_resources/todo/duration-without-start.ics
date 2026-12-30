@@ -1,0 +1,6 @@
+BEGIN:VTODO
+DTSTAMP:20200101T000000Z
+DURATION:PT1H
+SUMMARY:A to-do with a length but no position in time
+UID:duration-without-start
+END:VTODO
