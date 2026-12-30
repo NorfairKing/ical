@@ -15,7 +15,6 @@ ical.net/Ical.Net.Tests/Calendars/Serialization/Language1.ics: renders invalid
 ical.net/Ical.Net.Tests/Calendars/Serialization/Language4.ics: renders invalid
 ical4j/src/test/resources/samples/valid/Session6.ics: renders invalid
 ical4j/src/test/resources/samples/valid/blankTzid.ics: rejects
-ical4j/src/test/resources/samples/valid/categories.ics: changes
 python-icalendar/src/icalendar/tests/calendars/invalid_duration.ics: rejects
 python-icalendar/src/icalendar/tests/calendars/issue_127_categories_with_commas.ics: changes
 ruby-icalendar/spec/fixtures/two_day_events.ics: rejects

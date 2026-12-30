@@ -1,1 +1,0 @@
-ical4j/src/test/resources/samples/valid/categories.ics: changes

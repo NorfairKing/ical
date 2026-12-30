@@ -1017,4 +1017,3 @@ ical4j/src/test/resources/samples/valid/blankTzid.ics: renders invalid
 python-icalendar/src/icalendar/tests/calendars/alarm_etar_future.ics: changes
 python-icalendar/src/icalendar/tests/calendars/alarm_etar_notification.ics: changes
 python-icalendar/src/icalendar/tests/calendars/alarm_etar_notification_clicked.ics: changes
-python-icalendar/src/icalendar/tests/calendars/rfc_9253_related_to.ics: changes

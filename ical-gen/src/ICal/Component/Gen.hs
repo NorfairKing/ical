@@ -78,12 +78,16 @@ instance GenValid Calendar where
     calendarImages <- genValid
     calendarOtherProperties <- genOtherProperties
     (a, b, c, d, e) <- genSplit5 s
-    calendarEvents <- resize a genValid
+    calendarEvents <- resize a $ genListOf $ genEventFor calendarMethod
     calendarTodos <- resize b genValid
     calendarJournals <- resize c genValid
     calendarFreeBusys <- resize d genValid
     calendarTimeZones <- resize e genValid
     withMatchingRecurrenceIdentifiers . withUniqueUIDs <$> (withComponent (withDistinctLanguages Calendar {..}) >>= withTimeZonesFor)
+
+-- | An event that may occur in a calendar with this METHOD, if any.
+genEventFor :: Maybe Method -> Gen Event
+genEventFor mMethod = genValid `suchThat` methodAllowsEvent mMethod
 
 -- | Make the UIDs in a calendar unique.
 withUniqueUIDs :: Calendar -> Calendar
@@ -141,7 +145,7 @@ withComponent calendar =
     then pure calendar
     else
       oneof
-        [ (\event -> calendar {calendarEvents = [event]}) <$> genValid,
+        [ (\event -> calendar {calendarEvents = [event]}) <$> genEventFor (calendarMethod calendar),
           (\todo -> calendar {calendarTodos = [todo]}) <$> genValid,
           (\journal -> calendar {calendarJournals = [journal]}) <$> genValid,
           (\freeBusy -> calendar {calendarFreeBusys = [freeBusy]}) <$> genValid,

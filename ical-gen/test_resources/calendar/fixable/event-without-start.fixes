@@ -1,0 +1,2 @@
+An event needs a DTSTART in a calendar without a METHOD, but there was none, so the event was omitted: UID {unUID = "0"} Nothing
+An event needs a DTSTART in a calendar without a METHOD, but there was none, so the event was omitted: UID {unUID = "1"} Just (RecurrenceIdentifierDateTime Nothing (DateTimeUTC (WholeUTCTime {wholeUTCTimeDay = 2020-01-02, wholeUTCTimeSecondOfDay = 36000})))

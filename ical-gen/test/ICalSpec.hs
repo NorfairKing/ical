@@ -610,6 +610,16 @@ spec = do
             ( [relfile|duration-without-start.ics|],
               [ICalParseFixableErrorCalendar (CalendarParseFixableErrorDurationOmittedWithoutStart (DurationTime (DurTime SignPositive 1 0 0)))]
             ),
+            -- [check:tag CalendarParseFixableErrorEventWithoutStartOmitted] Make sure that this still reaches the error.
+            ( [relfile|event-without-start.ics|],
+              [ ICalParseFixableErrorCalendar (CalendarParseFixableErrorEventWithoutStartOmitted (UID "0") Nothing),
+                ICalParseFixableErrorCalendar
+                  ( CalendarParseFixableErrorEventWithoutStartOmitted
+                      (UID "1")
+                      (Just (RecurrenceIdentifierDateTime Nothing (DateTimeUTC (WholeUTCTime (fromGregorian 2020 1 2) 36000))))
+                  )
+              ]
+            ),
             -- [check:tag CalendarParseFixableErrorCopyOmitted] Make sure that this still reaches the error.
             -- [check:tag CalendarParseFixableErrorDuplicateUIDReplaced] Make sure that this still reaches the error.
             ( [relfile|uid-exact-copies.ics|],
@@ -741,6 +751,75 @@ spec = do
       case runConformLenient (parseVCalendar "BEGIN:VCALENDAR\r\nPRODID:Example\r\nVERSION:2.0\r\nEND:VCALENDAR\r\n") of
         Left _ -> pure ()
         Right calendar -> expectationFailure $ show calendar
+    -- [section 3.6.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.1)
+    --
+    -- @
+    --                ; The following is REQUIRED if the component
+    --                ; appears in an iCalendar object that doesn't
+    --                ; specify the "METHOD" property; otherwise, it
+    --                ; is OPTIONAL; in any case, it MUST NOT occur
+    --                ; more than once.
+    --                ;
+    --                dtstart /
+    -- @
+    describe "an event without a DTSTART" $ do
+      let calendarOf :: [T.Text] -> T.Text
+          calendarOf contents =
+            T.concat
+              [ "BEGIN:VCALENDAR\r\n",
+                "PRODID:Example\r\n",
+                "VERSION:2.0\r\n",
+                T.concat contents,
+                "END:VCALENDAR\r\n"
+              ]
+      let withoutStart =
+            T.concat
+              [ "BEGIN:VEVENT\r\n",
+                "DTSTAMP:20200101T000000Z\r\n",
+                "UID:0\r\n",
+                "END:VEVENT\r\n"
+              ]
+      let withStart =
+            T.concat
+              [ "BEGIN:VEVENT\r\n",
+                "DTSTAMP:20200101T000000Z\r\n",
+                "UID:1\r\n",
+                "DTSTART:20200101T100000Z\r\n",
+                "RRULE:FREQ=DAILY;COUNT=3\r\n",
+                "END:VEVENT\r\n"
+              ]
+      it "is refused in a calendar without a METHOD, when parsing strictly" $
+        case runConformStrict $ parseVCalendar (calendarOf [withoutStart]) of
+          Left _ -> pure ()
+          Right calendar -> expectationFailure $ ppShow calendar
+      it "is accepted in a calendar with a METHOD, when parsing strictly" $ do
+        calendar <- shouldConformStrict $ parseVCalendar (calendarOf ["METHOD:PUBLISH\r\n", withoutStart])
+        shouldBeValid calendar
+        map eventDateTimeStart (calendarEvents calendar) `shouldBe` [Nothing]
+      it "is not valid in a calendar without a METHOD" $
+        shouldBeInvalid $
+          (makeCalendar (ProductIdentifier "Example"))
+            { calendarEvents = [makeEvent (UID "0") (DateTimeStamp (WholeUTCTime (fromGregorian 2020 1 1) 0))]
+            }
+      it "is omitted from a calendar without a METHOD, when parsing leniently" $ do
+        calendar <- shouldConformLenient $ parseVCalendar (calendarOf [withoutStart, withStart])
+        expected <- shouldConformStrict $ parseVCalendar (calendarOf [withStart])
+        calendar `shouldBe` expected
+      it "leaves a calendar without a METHOD without components if it is the only one, when parsing leniently" $
+        runConformLenient (parseVCalendar (calendarOf [withoutStart]))
+          `shouldBe` Left (ICalParseErrorCalendar CalendarParseErrorCalendarWithoutComponents)
+      it "is omitted from a calendar without a METHOD if it overrides an instance, when parsing leniently" $ do
+        let override =
+              T.concat
+                [ "BEGIN:VEVENT\r\n",
+                  "DTSTAMP:20200101T000000Z\r\n",
+                  "UID:1\r\n",
+                  "RECURRENCE-ID:20200102T100000Z\r\n",
+                  "END:VEVENT\r\n"
+                ]
+        calendar <- shouldConformLenient $ parseVCalendar (calendarOf [withStart, override])
+        expected <- shouldConformStrict $ parseVCalendar (calendarOf [withStart])
+        calendar `shouldBe` expected
     let readTwoCalendars = TE.decodeUtf8 <$> SB.readFile "test_resources/calendar/valid/two-calendars.ics"
     it "parses a calendar whatever the case of the names of its components" $
       forAllValid $ \calendar -> do
@@ -763,6 +842,7 @@ spec = do
                 "BEGIN:VEVENT",
                 "UID:0",
                 "DTSTAMP:19960704T120000Z",
+                "DTSTART:19960918T143000Z",
                 "END:VEVENT",
                 T.concat ["END:", end],
                 ""
@@ -781,7 +861,11 @@ spec = do
       calendar <- shouldConformLenient $ parseVCalendar contents
       calendar
         `shouldBe` (makeCalendar (ProductIdentifier "Example"))
-          { calendarEvents = [makeEvent (UID "1") (DateTimeStamp (WholeUTCTime (fromGregorian 2020 1 1) 0))]
+          { calendarEvents =
+              [ (makeEvent (UID "1") (DateTimeStamp (WholeUTCTime (fromGregorian 2020 1 1) 0)))
+                  { eventDateTimeStart = Just (DateTimeStartDateTime (DateTimeUTC (WholeUTCTime (fromGregorian 2020 1 1) 0)))
+                  }
+              ]
           }
     -- [check:tag CalendarParseFixableErrorTrailingContentLinesOmitted] Make sure that this still reaches the error.
     it "reports the content lines that it omits after the calendar" $
@@ -796,6 +880,7 @@ spec = do
                   "BEGIN:VEVENT\r\n",
                   "DTSTAMP:20200101T000000Z\r\n",
                   "UID:0\r\n",
+                  "DTSTART:20200101T100000Z\r\n",
                   "END:VEVENT\r\n",
                   "END:VCALENDAR\r\n",
                   "SUMMARY:after the end\r\n"
@@ -952,6 +1037,7 @@ spec = do
                 "X-WR-CALNAME:Example\r\n",
                 "BEGIN:VEVENT\r\n",
                 "DTSTAMP:19960704T120000Z\r\n",
+                "DTSTART:19960918T143000Z\r\n",
                 "FOO;X-PARAM=a,\"b\":bar\r\n",
                 "UID:0\r\n",
                 "X-EVENT:a\\,b\r\n",
@@ -992,7 +1078,7 @@ spec = do
       calendar <- shouldConformStrict $ parseVCalendar input
       renderVCalendar calendar `textShouldBe` input
     it "refuses a property that ical knows in a component that does not allow it, when parsing strictly" $
-      case runConformStrict $ parseVCalendar (calendarWithStart "TZOFFSETFROM:+0100\r\n") of
+      case runConformStrict $ parseVCalendar (calendarWithStart "DTSTART:19960918T143000\r\nTZOFFSETFROM:+0100\r\n") of
         Left _ -> pure ()
         Right calendar -> expectationFailure $ ppShow calendar
     it "omits a property that ical knows from a component that does not allow it, when parsing leniently" $ do
@@ -1012,7 +1098,7 @@ spec = do
       expected <- shouldConformStrict $ parseVCalendar (journal "")
       calendar `shouldBe` expected
     it "parses a property that it has no field for by the value type that its VALUE parameter gives" $ do
-      calendar <- shouldConformStrict $ parseVCalendar (calendarWithStart "X-A;VALUE=DATE;X-B=c:20000101\r\n")
+      calendar <- shouldConformStrict $ parseVCalendar (calendarWithStart "DTSTART:19960918T143000\r\nX-A;VALUE=DATE;X-B=c:20000101\r\n")
       map eventOtherProperties (calendarEvents calendar)
         `shouldBe` [ M.singleton
                        "X-A"
@@ -1024,16 +1110,16 @@ spec = do
                        )
                    ]
     it "omits a property that it has no field for whose value does not fit its value type, when parsing leniently" $ do
-      calendar <- shouldConformLenient $ parseVCalendar (calendarWithStart "X-A;VALUE=DATE:a\r\n")
-      expected <- shouldConformStrict $ parseVCalendar (calendarWithStart "")
+      calendar <- shouldConformLenient $ parseVCalendar (calendarWithStart "DTSTART:19960918T143000\r\nX-A;VALUE=DATE:a\r\n")
+      expected <- shouldConformStrict $ parseVCalendar (calendarWithStart "DTSTART:19960918T143000\r\n")
       calendar `shouldBe` expected
     it "omits a property that it has no field for whose value type is not a token, when parsing leniently" $ do
-      calendar <- shouldConformLenient $ parseVCalendar (calendarWithStart "X-A;VALUE=\"A B\":a\r\n")
-      expected <- shouldConformStrict $ parseVCalendar (calendarWithStart "")
+      calendar <- shouldConformLenient $ parseVCalendar (calendarWithStart "DTSTART:19960918T143000\r\nX-A;VALUE=\"A B\":a\r\n")
+      expected <- shouldConformStrict $ parseVCalendar (calendarWithStart "DTSTART:19960918T143000\r\n")
       calendar `shouldBe` expected
     it "makes a date-time floating in a property that it has no field for, when its TZID has no VTIMEZONE" $ do
-      calendar <- shouldConformLenient $ parseVCalendar (calendarWithStart "X-A;VALUE=DATE-TIME;TZID=Europe/Zurich:19960918T143000\r\n")
-      expected <- shouldConformStrict $ parseVCalendar (calendarWithStart "X-A;VALUE=DATE-TIME:19960918T143000\r\n")
+      calendar <- shouldConformLenient $ parseVCalendar (calendarWithStart "DTSTART:19960918T143000\r\nX-A;VALUE=DATE-TIME;TZID=Europe/Zurich:19960918T143000\r\n")
+      expected <- shouldConformStrict $ parseVCalendar (calendarWithStart "DTSTART:19960918T143000\r\nX-A;VALUE=DATE-TIME:19960918T143000\r\n")
       calendar `shouldBe` expected
     -- [section 3.8.3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.3.1)
     --
@@ -1070,15 +1156,15 @@ spec = do
               "END:VCALENDAR\r\n"
             ]
     it "is not valid with two VTIMEZONEs with the same TZID" $ do
-      calendar <- shouldConformStrict $ parseVCalendar (calendarWithTimeZones ["A"] "")
+      calendar <- shouldConformStrict $ parseVCalendar (calendarWithTimeZones ["A"] "DTSTART:19960918T143000\r\n")
       shouldBeInvalid calendar {calendarTimeZones = calendarTimeZones calendar ++ calendarTimeZones calendar}
     it "refuses two VTIMEZONEs with the same TZID, when parsing strictly" $
-      case runConformStrict $ parseVCalendar (calendarWithTimeZones ["A", "A"] "") of
+      case runConformStrict $ parseVCalendar (calendarWithTimeZones ["A", "A"] "DTSTART:19960918T143000\r\n") of
         Left _ -> pure ()
         Right calendar -> expectationFailure $ ppShow calendar
     it "omits a VTIMEZONE whose TZID another one has, when parsing leniently" $ do
-      calendar <- shouldConformLenient $ parseVCalendar (calendarWithTimeZones ["A", "A"] "")
-      expected <- shouldConformStrict $ parseVCalendar (calendarWithTimeZones ["A"] "")
+      calendar <- shouldConformLenient $ parseVCalendar (calendarWithTimeZones ["A", "A"] "DTSTART:19960918T143000\r\n")
+      expected <- shouldConformStrict $ parseVCalendar (calendarWithTimeZones ["A"] "DTSTART:19960918T143000\r\n")
       calendar `shouldBe` expected
     -- [section 3.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2)
     --
@@ -1087,7 +1173,7 @@ spec = do
     -- insensitive.
     -- @
     it "refuses two VTIMEZONEs whose TZIDs differ in case only, when parsing strictly" $
-      case runConformStrict $ parseVCalendar (calendarWithTimeZones ["a", "A"] "") of
+      case runConformStrict $ parseVCalendar (calendarWithTimeZones ["a", "A"] "DTSTART:19960918T143000\r\n") of
         Left _ -> pure ()
         Right calendar -> expectationFailure $ ppShow calendar
 

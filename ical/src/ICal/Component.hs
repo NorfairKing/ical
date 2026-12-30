@@ -32,7 +32,7 @@ import Data.List.NonEmpty (NonEmpty)
 import qualified Data.List.NonEmpty as NE
 import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as M
-import Data.Maybe (catMaybes, isNothing, mapMaybe, maybeToList)
+import Data.Maybe (catMaybes, isJust, isNothing, mapMaybe, maybeToList)
 import Data.Proxy
 import Data.Set (Set)
 import qualified Data.Set as S
@@ -373,6 +373,19 @@ validateCalendar calendar =
       --                  timezonec / iana-comp / x-comp)
       -- @
       declare "The calendar has at least one component" $ calendarHasComponents calendar,
+      -- [section 3.6.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.1)
+      --
+      -- @
+      --                ; The following is REQUIRED if the component
+      --                ; appears in an iCalendar object that doesn't
+      --                ; specify the "METHOD" property; otherwise, it
+      --                ; is OPTIONAL; in any case, it MUST NOT occur
+      --                ; more than once.
+      --                ;
+      --                dtstart /
+      -- @
+      declare "Every event has a DTSTART, unless the calendar has a METHOD" $
+        all (methodAllowsEvent (calendarMethod calendar)) (calendarEvents calendar),
       -- [section 3.8.4.7](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4.7)
       --
       -- @
@@ -474,7 +487,7 @@ instance IsComponent Calendar where
     calendarTimeZones <- subComponentsP componentSubcomponents >>= uniqueTimeZonesP
     let timeZones :: CalendarTimeZones
         timeZones = CalendarTimeZones $ map (\timeZone -> (timeZoneId timeZone, timeZoneUTCOffsets timeZone)) calendarTimeZones
-    calendarEvents <- subComponentsWithP (vEventP timeZones) componentSubcomponents
+    calendarEvents <- subComponentsWithP (vEventP timeZones) componentSubcomponents >>= omitEventsWithoutStart calendarMethod
     calendarTodos <- subComponentsWithP (vTodoP timeZones) componentSubcomponents
     calendarJournals <- subComponentsWithP (vJournalP timeZones) componentSubcomponents
     calendarFreeBusys <- subComponentsP componentSubcomponents
@@ -590,6 +603,20 @@ makeCalendar prodId =
       calendarFreeBusys = [],
       calendarTimeZones = []
     }
+
+-- | Whether an event may occur in a calendar with this METHOD, if any.
+methodAllowsEvent :: Maybe Method -> Event -> Bool
+methodAllowsEvent mMethod event = isJust mMethod || isJust (eventDateTimeStart event)
+
+-- | Omit, with a fixable error, each event that needs a DTSTART but has none.
+omitEventsWithoutStart :: Maybe Method -> [Event] -> CP [Event]
+omitEventsWithoutStart mMethod =
+  filterM $ \event -> do
+    let allowed = methodAllowsEvent mMethod event
+    unless allowed $
+      emitFixableError $
+        CalendarParseFixableErrorEventWithoutStartOmitted (eventUID event) (eventRecurrenceIdentifier event)
+    pure allowed
 
 -- | Omit, with a fixable error, each VTIMEZONE that a TZID parameter value
 -- for an earlier one would also refer to.

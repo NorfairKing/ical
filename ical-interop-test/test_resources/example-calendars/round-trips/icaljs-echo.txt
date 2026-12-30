@@ -1,3 +1,2 @@
-ical4j/src/test/resources/samples/valid/categories.ics: changes
 python-icalendar/src/icalendar/tests/calendars/x_location.ics: changes
 python-vobject/test_files/standard_test.ics: rejects

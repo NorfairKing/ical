@@ -20,7 +20,7 @@ import ICal.ContentLine (ParamValue (..))
 import ICal.ContentLine.Gen
 import ICal.Parameter (Language (..), TimeZoneIdentifierParam (..))
 import ICal.Property (DateTimeStamp (..), DateTimeStart (..), Description (..), Name (..), ProductIdentifier (..), TimeZoneIdentifier (..), UID (..), makeDescription, makeName, timeZoneIdentifierParamRefersTo, timeZoneIdentifierParamsReferToSame)
-import ICal.PropertyType (DateTime (..), Frequency (..), RecurrenceRule (..), UTCOffset (..), Until (..), makeRecurrenceRule, utcOffsetLocalTimeToUTC)
+import ICal.PropertyType (Date (..), DateTime (..), Frequency (..), RecurrenceRule (..), UTCOffset (..), Until (..), makeRecurrenceRule, utcOffsetLocalTimeToUTC)
 import ICal.WholeTime (WholeLocalTime (..), WholeTimeOfDay (..), WholeUTCTime (..), wholeMidnight)
 import Test.QuickCheck (checkCoverage, choose, cover, forAll)
 import Test.Syd
@@ -131,7 +131,11 @@ spec = do
       forAllValid $ \event ->
         shouldBeValid $
           (makeCalendar (ProductIdentifier "Example"))
-            { calendarEvents = [makeEvent (eventUID event) (eventDateTimeStamp event)],
+            { calendarEvents =
+                [ (makeEvent (eventUID event) (eventDateTimeStamp event))
+                    { eventDateTimeStart = Just (DateTimeStartDate (Date (fromGregorian 2020 1 1)))
+                    }
+                ],
               calendarNames =
                 [ makeName "Holidays",
                   (makeName "Days off") {nameLanguage = Just "en"},
@@ -142,14 +146,22 @@ spec = do
       forAllValid $ \event ->
         shouldBeInvalid $
           (makeCalendar (ProductIdentifier "Example"))
-            { calendarEvents = [makeEvent (eventUID event) (eventDateTimeStamp event)],
+            { calendarEvents =
+                [ (makeEvent (eventUID event) (eventDateTimeStamp event))
+                    { eventDateTimeStart = Just (DateTimeStartDate (Date (fromGregorian 2020 1 1)))
+                    }
+                ],
               calendarNames = [makeName "Holidays", makeName "Days off"]
             }
     it "is not valid with two names in languages that differ in case only" $
       forAllValid $ \event ->
         shouldBeInvalid $
           (makeCalendar (ProductIdentifier "Example"))
-            { calendarEvents = [makeEvent (eventUID event) (eventDateTimeStamp event)],
+            { calendarEvents =
+                [ (makeEvent (eventUID event) (eventDateTimeStamp event))
+                    { eventDateTimeStart = Just (DateTimeStartDate (Date (fromGregorian 2020 1 1)))
+                    }
+                ],
               calendarNames =
                 [ (makeName "Holidays") {nameLanguage = Just "en-GB"},
                   (makeName "Days off") {nameLanguage = Just "EN-gb"}
@@ -167,7 +179,11 @@ spec = do
       forAllValid $ \event ->
         shouldBeInvalid $
           (makeCalendar (ProductIdentifier "Example"))
-            { calendarEvents = [makeEvent (eventUID event) (eventDateTimeStamp event)],
+            { calendarEvents =
+                [ (makeEvent (eventUID event) (eventDateTimeStamp event))
+                    { eventDateTimeStart = Just (DateTimeStartDate (Date (fromGregorian 2020 1 1)))
+                    }
+                ],
               calendarDescriptions =
                 [ (makeDescription "Holidays") {descriptionLanguage = Just "en"},
                   (makeDescription "Days off") {descriptionLanguage = Just (Language (ParamValueQuoted "EN"))}

@@ -86,6 +86,15 @@
   `CalendarParseFixableErrorRecurrenceRuleOmittedWithoutStart`, because RFC 5545
   section 3.8.2.4 requires the `DTSTART`. Such a component was already not valid,
   but parsed anyway.
+* A `Calendar` without a `METHOD` is valid only when each of its events has a
+  `DTSTART`, as RFC 5545 section 3.6.1 requires.
+  Strict parsing refuses other ones. Lenient parsing omits each event without a
+  `DTSTART`, reporting `CalendarParseFixableErrorEventWithoutStartOmitted`.
+  This includes an event whose `DTSTART` is omitted because it does not parse.
+  It also includes an event with a `RECURRENCE-ID`, so the instance that it
+  overrides stays as its series describes it.
+  Parsing a calendar with nothing but such events fails with
+  `CalendarParseErrorCalendarWithoutComponents`.
 * `Version` follows the `vervalue` grammar: an optional minimum and a maximum
   `VersionIdentifier`. Parsing an empty `VERSION`, or one with more than two
   versions, fails with `PropertyParseErrorUnReadableVersion`.

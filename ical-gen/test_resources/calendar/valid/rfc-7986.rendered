@@ -29,6 +29,7 @@ CONFERENCE;FEATURE=PHONE,MODERATOR;LABEL=Moderator dial-in;VALUE=URI:tel:
 CONFERENCE;FEATURE=VIDEO;LABEL="Web video chat, access code=76543";LANGUA
  GE=en;VALUE=URI:https://video-chat.example.com/;group-id=1234
 DTSTAMP:20161001T120000Z
+DTSTART:20200101T000000Z
 IMAGE;DISPLAY=BADGE,THUMBNAIL;FMTTYPE=image/png;VALUE=URI:https://example
  .com/images/weather-cloudy.png
 ORGANIZER;EMAIL=organizer@example.com:mailto:opaque-token-1@example.com

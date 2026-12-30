@@ -45,6 +45,7 @@ src/test/resources/samples/valid/calconnect6.ics: fixed: HaltedBecauseOfStrictne
 src/test/resources/samples/valid/calconnect7.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorCalendar (CalendarParseFixableErrorUnparsablePropertyOmitted (ContentLine {contentLineName = ContentLineName {unContentLineName = "DESCRIPTION"}, conten
 src/test/resources/samples/valid/calconnect8.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorCalendar (CalendarParseFixableErrorUnparsablePropertyOmitted (ContentLine {contentLineName = ContentLineName {unContentLineName = "DESCRIPTION"}, conten
 src/test/resources/samples/valid/calconnect9.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorCalendar (CalendarParseFixableErrorUnparsablePropertyOmitted (ContentLine {contentLineName = ContentLineName {unContentLineName = "DESCRIPTION"}, conten
+src/test/resources/samples/valid/categories.ics: rejected: ICalParseErrorCalendar CalendarParseErrorCalendarWithoutComponents
 src/test/resources/samples/valid/classify.ics: rejected: ICalParseErrorContentLine "1:1:\n |\n1 | <empty line>\n | ^\nunexpected end of input\nexpecting '-', digit, or letter\n"
 src/test/resources/samples/valid/custom_component.ics: rejected: ICalParseErrorCalendar CalendarParseErrorCalendarWithoutComponents
 src/test/resources/samples/valid/derryn.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorUnfolding UnfoldingFixableErrorNoCRLFAtEnd)

@@ -142,7 +142,7 @@ eachWithoutIt exclusions =
 -- | A calendar with these properties, and an event because a calendar needs a
 -- component.
 inCalendar :: [Text] -> Text
-inCalendar properties = calendarWith (concat [properties, component "VEVENT" requiredProperties])
+inCalendar properties = calendarWith (concat [properties, event []])
 
 inEvent :: [Text] -> Text
 inEvent = calendarWith . event

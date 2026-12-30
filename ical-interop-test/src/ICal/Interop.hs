@@ -1,4 +1,5 @@
 {-# LANGUAGE LambdaCase #-}
+{-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE RecordWildCards #-}
 {-# LANGUAGE ScopedTypeVariables #-}
 {-# LANGUAGE TypeApplications #-}
@@ -95,13 +96,17 @@ interoperabilitySpec implementation@Implementation {..} = do
                     echoRoundTrip echo implementationRepairOutput avoided >>= shouldBeFaithful
   -- One component at a time keeps the counterexamples small enough to shrink.
   -- A calendar needs a component, and the smallest is an event with only
-  -- its required properties.
+  -- its required properties, which include a start if there is no METHOD.
   -- The components that this replaces would otherwise be shrunk for nothing.
   let genWithoutComponents :: Gen Calendar
       genWithoutComponents =
         ( \(calendar, uid, dateTimeStamp) ->
             calendar
-              { calendarEvents = [makeEvent uid dateTimeStamp],
+              { calendarEvents =
+                  [ (makeEvent uid dateTimeStamp)
+                      { eventDateTimeStart = Just (DateTimeStartDateTime (DateTimeUTC (unDateTimeStamp dateTimeStamp)))
+                      }
+                  ],
                 calendarTodos = [],
                 calendarJournals = [],
                 calendarFreeBusys = [],
@@ -111,7 +116,13 @@ interoperabilitySpec implementation@Implementation {..} = do
           <$> genValid
   roundTrips "calendar properties" genWithoutComponents id
   roundTrips "events" genValid $ \(productIdentifier, event) ->
-    (makeCalendar productIdentifier) {calendarEvents = [event]}
+    (makeCalendar productIdentifier)
+      { -- An event without a start needs a METHOD.
+        calendarMethod = case eventDateTimeStart event of
+          Nothing -> Just (Method "PUBLISH")
+          Just _ -> Nothing,
+        calendarEvents = [event]
+      }
   roundTrips "to-dos" genValid $ \(productIdentifier, todo) ->
     (makeCalendar productIdentifier) {calendarTodos = [todo]}
   roundTrips "journals" genValid $ \(productIdentifier, journal) ->

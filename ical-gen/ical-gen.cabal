@@ -162,6 +162,9 @@ extra-source-files:
     test_resources/calendar/fixable/empty-rdate.fixed
     test_resources/calendar/fixable/empty-rdate.fixes
     test_resources/calendar/fixable/empty-rdate.ics
+    test_resources/calendar/fixable/event-without-start.fixed
+    test_resources/calendar/fixable/event-without-start.fixes
+    test_resources/calendar/fixable/event-without-start.ics
     test_resources/calendar/fixable/fmttype-without-subtype.fixed
     test_resources/calendar/fixable/fmttype-without-subtype.fixes
     test_resources/calendar/fixable/fmttype-without-subtype.ics

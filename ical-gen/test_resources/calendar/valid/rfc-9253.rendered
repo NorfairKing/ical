@@ -5,6 +5,7 @@ BEGIN:VEVENT
 CONCEPT;VALUE=URI:https://example.com/event-types/arts,dance
 CONCEPT;VALUE=URI:https://example.com/event-types/arts/music
 DTSTAMP:20220801T120000Z
+DTSTART:20200101T000000Z
 LINK;LABEL=Venue;LINKREL=SOURCE;VALUE=URI:https://example.com/events
 LINK;LINKREL="https://example.com/linkrel/derivedFrom";VALUE=URI:https://
  example.com/tasks/01234567-abcd1234.ics

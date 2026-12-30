@@ -498,6 +498,9 @@ data CalendarParseFixableError
       !Duration
   | -- | A DURATION of a VTODO without a DTSTART, which is omitted
     CalendarParseFixableErrorDurationOmittedWithoutStart !Duration
+  | -- | An event without a DTSTART in a calendar without a METHOD, which is
+    -- omitted
+    CalendarParseFixableErrorEventWithoutStartOmitted !UID !(Maybe RecurrenceIdentifier)
   | -- | A component that equals an earlier one, which is omitted
     CalendarParseFixableErrorCopyOmitted !UID
   | -- | A component without a RECURRENCE-ID that has the UID of an earlier one
@@ -614,6 +617,13 @@ instance Exception CalendarParseFixableError where
     -- [check:ref CalendarParseFixableErrorDurationOmittedWithoutStart]
     CalendarParseFixableErrorDurationOmittedWithoutStart duration ->
       unwords ["DURATION may only occur in a VTODO with a DTSTART, so it was omitted:", show @Duration duration]
+    -- [check:ref CalendarParseFixableErrorEventWithoutStartOmitted]
+    CalendarParseFixableErrorEventWithoutStartOmitted uid mRecurrenceIdentifier ->
+      unwords
+        [ "An event needs a DTSTART in a calendar without a METHOD, but there was none, so the event was omitted:",
+          show @UID uid,
+          show @(Maybe RecurrenceIdentifier) mRecurrenceIdentifier
+        ]
     -- [check:ref CalendarParseFixableErrorCopyOmitted]
     CalendarParseFixableErrorCopyOmitted uid ->
       unwords ["A calendar must not have the same component twice, so the copy was omitted:", show @UID uid]
