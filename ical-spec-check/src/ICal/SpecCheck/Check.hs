@@ -363,7 +363,7 @@ data Attribution
 
 quoteAttribution :: Map RfcName Rfc -> Quote -> NonEmpty Match -> Attribution
 quoteAttribution rfcs quote matches =
-  let places = fmap (\m -> (matchSource m, matchSection rfcs m)) matches
+  let places = NE.map (\m -> (matchSource m, matchSection rfcs m)) matches
    in case quoteHint quote of
         Nothing -> AttributionUnattributed places
         Just hint ->
