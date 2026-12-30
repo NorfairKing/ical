@@ -382,6 +382,8 @@
 * A yearly rule with only a `BYDAY` generates such days of the calendar year.
   It went by the numbered weeks of the year, so it left out days around New Year,
   and `INTERVAL` and `BYSETPOS` took such days with the wrong year.
+* A `BYMONTHDAY` that selects no day of a short month, such as `-31` in February,
+  no longer counts as no restriction in a yearly rule with a `BYMONTH`.
 * `Timestamp`, `RecurrenceError`, `ResolutionCtx` and `UnresolutionCtx` hold
   the `WholeLocalTime` and `WholeUTCTime` of ical 0.4.0.0.
 

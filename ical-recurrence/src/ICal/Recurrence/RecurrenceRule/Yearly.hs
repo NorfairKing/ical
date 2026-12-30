@@ -146,7 +146,7 @@ yearlyDayCandidate
               then byMonthDayExpand year month md_ byMonthDays
               else case byMonthDayExpandMonth year month byMonthDays of
                 Nothing -> [1 .. 31]
-                Just mds -> mapMaybe toIntegralSized $ NE.toList mds
+                Just mds -> mapMaybe toIntegralSized mds
           d' <- maybeToList $ fromGregorianValid year (monthToMonthNo month) md
           guard $ byDayLimit byDays d'
           condition <- case mYearDays of

@@ -60,6 +60,41 @@ spec = do
                                l (d 2003 01 06) wholeMidnight,
                                l (d 2003 12 29) wholeMidnight
                              ]
+    specify "ByMonthDay selects nothing in a month that does not have that day" $
+      -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+      --
+      -- @
+      -- Recurrence rules may generate recurrence instances with an invalid
+      -- date (e.g., February 30) or nonexistent local time (e.g., 1:30 AM
+      -- on a day where the local time is moved forward by an hour at 1:00
+      -- AM).  Such recurrence instances MUST be ignored and MUST NOT be
+      -- counted as part of the recurrence set.
+      -- @
+      --
+      -- [Erratum 4271](https://www.rfc-editor.org/errata/eid4271)
+      --
+      -- @
+      -- It should say:
+      --
+      -- Recurrence rules may generate recurrence instances with an invalid
+      -- date (e.g., February 30). Such recurrence instances MUST be ignored
+      -- and MUST NOT be counted as part of the recurrence set.
+      --
+      -- Recurrence rules may generate recurrence instances with a nonexistent
+      -- local time ((e.g., 1:30 AM on a day where the local time is moved
+      -- forward by an hour at 1:00 AM).  Such recurrence instances are
+      -- handled as specified in Section 3.3.5.
+      -- @
+      let limit = d 2005 12 31
+          rule =
+            (makeRecurrenceRule FrequencyYearly)
+              { recurrenceRuleByMonth = [ByMonth MonthFebruary],
+                recurrenceRuleByMonthDay = [ByMonthDay (-31)],
+                recurrenceRuleByDay = [ByDayEvery Monday]
+              }
+          start = l (d 2001 02 05) wholeMidnight
+       in shouldRecur (recurRecurrenceRuleLocalTimes limit start rule)
+            `shouldReturn` [start]
     specify "BySetPos selects within the whole year, not only within the part of the year after DTSTART" $
       -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
       --

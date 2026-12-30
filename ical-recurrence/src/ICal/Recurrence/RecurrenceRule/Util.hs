@@ -128,15 +128,23 @@ byMonthDayExpandEveryMonth year s = NE.nonEmpty $
         GT -> (,) month <$> maybeToList (toIntegralSized md)
         LT -> (,) month <$> maybeToList (toIntegralSized $ days + md + 1)
 
-byMonthDayExpandMonth :: Integer -> Month -> Set ByMonthDay -> Maybe (NonEmpty Word)
-byMonthDayExpandMonth year month s = NE.nonEmpty $
-  sort $
-    flip mapMaybe (S.toList s) $ \(ByMonthDay md) ->
-      let days = Time.monthLength (Time.isLeapYear year) (monthToMonthNo month)
-       in case compare md 0 of
-            EQ -> Nothing -- Wouldn't be valid, but that's fine
-            GT -> toIntegralSized md
-            LT -> toIntegralSized $ days + md + 1
+-- | The days that a 'ByMonthDay' set selects in a month, or 'Nothing' if it does
+-- not restrict them.
+--
+-- A set can select none of the days of a short month, which is not the same as
+-- no restriction.
+byMonthDayExpandMonth :: Integer -> Month -> Set ByMonthDay -> Maybe [Word]
+byMonthDayExpandMonth year month s =
+  if S.null s
+    then Nothing
+    else Just $
+      sort $
+        flip mapMaybe (S.toList s) $ \(ByMonthDay md) ->
+          let days = Time.monthLength (Time.isLeapYear year) (monthToMonthNo month)
+           in case compare md 0 of
+                EQ -> Nothing -- Wouldn't be valid, but that's fine
+                GT -> toIntegralSized md
+                LT -> toIntegralSized $ days + md + 1
 
 -- | The week days of a 'ByDay' set, for use within a single week.
 --
