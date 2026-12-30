@@ -80,6 +80,7 @@ symptomDescription = \case
   SymptomRejects -> "rejects"
   SymptomCrashes -> "crashes"
   SymptomTimesOut -> "times out"
+  SymptomRunsAway -> "runs away"
   SymptomRendersInvalid -> "renders invalid"
   SymptomRendersUnstably -> "renders unstably"
 

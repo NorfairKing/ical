@@ -148,7 +148,7 @@ exclusionExampleTest Implementation {..} others ExclusionExample {..} =
     withoutThis <- roundTripWith others
     case withoutThis of
       RoundTripFailed failure ->
-        when (failureSymptom failure /= exclusionExampleSymptom) $
+        when (failureSymptom failure `notElem` observedAs exclusionExampleSymptom) $
           context (unwords ["without the exclusion, expected", show @Symptom exclusionExampleSymptom, "but got", show @Symptom (failureSymptom failure)]) $
             foldr context (failForReason (roundTripFailureReason failure)) (roundTripFailureContext failure)
       RoundTripFaithful ->

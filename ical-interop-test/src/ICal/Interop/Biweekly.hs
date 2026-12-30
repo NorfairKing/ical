@@ -208,7 +208,7 @@ biweeklyExclusions =
     -- zone with a few dozen of those.
     exclusion
       "observance rules more frequent than daily"
-      (crashes (inObservance ["RRULE:FREQ=SECONDLY"]) :| [])
+      (runsAway (inObservance ["RRULE:FREQ=SECONDLY"]) :| [])
       (mapObservanceRules atMostDaily),
     -- biweekly fails an assertion when the year overflows while it iterates
     -- over the onsets of an observance, which an INTERVAL of more than about
@@ -222,7 +222,7 @@ biweeklyExclusions =
     -- FREQ=WEEKLY;BYHOUR=1,23;BYSETPOS=-1.
     exclusion
       "weekly observance rules with BYSETPOS"
-      (crashes (inObservance ["RRULE:FREQ=WEEKLY;BYHOUR=1,23;BYSETPOS=-1"]) :| [])
+      (runsAway (inObservance ["RRULE:FREQ=WEEKLY;BYHOUR=1,23;BYSETPOS=-1"]) :| [])
       (mapObservanceRules withoutWeeklySetPositions),
     -- biweekly renders a date-time in some of the hours after a transition
     -- between standard and daylight time an hour earlier, even when both have

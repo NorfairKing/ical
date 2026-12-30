@@ -1,3 +1,4 @@
+{-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE OverloadedStrings #-}
 
 -- | The bugs of an implementation, and how the generated calendars avoid them.
@@ -6,10 +7,12 @@ module ICal.Interop.Exclusion
     exclusion,
     ExclusionExample (..),
     Symptom (..),
+    observedAs,
     changes,
     rejects,
     crashes,
     timesOut,
+    runsAway,
     rendersInvalid,
     rendersUnstably,
     avoidAll,
@@ -69,11 +72,26 @@ data Symptom
     SymptomCrashes
   | -- | It takes too long to respond.
     SymptomTimesOut
+  | -- | It keeps using more memory without an end.
+    -- Whether it runs out of memory or out of time first depends on how busy
+    -- the machine is.
+    SymptomRunsAway
   | -- | It renders something that we cannot parse.
     SymptomRendersInvalid
   | -- | It fails on what it rendered, or renders that in another way.
     SymptomRendersUnstably
   deriving (Show, Eq)
+
+-- | What a single run can show of a symptom.
+observedAs :: Symptom -> NonEmpty Symptom
+observedAs = \case
+  SymptomChanges -> SymptomChanges :| []
+  SymptomRejects -> SymptomRejects :| []
+  SymptomCrashes -> SymptomCrashes :| []
+  SymptomTimesOut -> SymptomTimesOut :| []
+  SymptomRunsAway -> SymptomCrashes :| [SymptomTimesOut]
+  SymptomRendersInvalid -> SymptomRendersInvalid :| []
+  SymptomRendersUnstably -> SymptomRendersUnstably :| []
 
 changes :: Text -> ExclusionExample
 changes = ExclusionExample SymptomChanges
@@ -86,6 +104,9 @@ crashes = ExclusionExample SymptomCrashes
 
 timesOut :: Text -> ExclusionExample
 timesOut = ExclusionExample SymptomTimesOut
+
+runsAway :: Text -> ExclusionExample
+runsAway = ExclusionExample SymptomRunsAway
 
 rendersInvalid :: Text -> ExclusionExample
 rendersInvalid = ExclusionExample SymptomRendersInvalid
