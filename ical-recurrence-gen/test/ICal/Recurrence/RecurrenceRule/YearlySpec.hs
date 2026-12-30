@@ -688,6 +688,9 @@ spec = do
         yearlyDateNextOccurrence limit (d 2019 09 30) (Interval 1) [ByMonth MonthSeptember, ByMonth MonthNovember] (WeekStart Monday) [] [] [] [] []
           `shouldBe` Just (d 2019 11 30)
     describe "ByWeekNo" $ do
+      specify "Every 53rd week from the end, which a year of 52 weeks does not have" $
+        yearlyDateNextOccurrence limit (d 2001 01 01) (Interval 1) [] (WeekStart Monday) [ByWeekNo (-53)] [] [] [ByDayEvery Monday] []
+          `shouldBe` Just (d 2003 12 29)
       specify "Every last week of the year" $
         yearlyDateNextOccurrence limit (d 2019 12 31) (Interval 1) [] (WeekStart Monday) [ByWeekNo (-1)] [] [] [] []
           `shouldBe` Just (d 2020 12 28)

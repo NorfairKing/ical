@@ -171,7 +171,9 @@ yearlyDayCandidate
         -- that many weeks, so it has to be ignored for such a year the way
         -- an invalid date is.  Without this, 'fromWeekDateWithStart' keeps
         -- counting weeks past the end of the year and lands in the next one.
-        guard $ wno <= weeksInYear weekStart year
+        -- Counted from the end, the week that a year does not have is the one
+        -- before its first week, which is in the previous year.
+        guard $ 1 <= wno && wno <= weeksInYear weekStart year
         dow <- case byEveryWeekDayWeek byDays of
           Nothing -> [Monday .. Sunday]
           Just dows -> NE.toList dows
