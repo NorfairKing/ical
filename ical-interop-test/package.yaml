@@ -19,6 +19,7 @@ library:
   - genvalidity-sydtest
   - ical
   - ical-gen
+  - ical-recurrence
   - network-uri
   - nonempty-containers
   - path

@@ -57,6 +57,10 @@ library
       ICal.Interop.Normalise
       ICal.Interop.Python
       ICal.Interop.PythonVobject
+      ICal.Interop.Recurrence
+      ICal.Interop.Recurrence.Avoid
+      ICal.Interop.Recurrence.Gen
+      ICal.Interop.Recurrence.PythonDateutil
       ICal.Interop.Repair
       ICal.Interop.RubyIcalendar
       ICal.Interop.RustIcalendar
@@ -75,6 +79,7 @@ library
     , genvalidity-sydtest
     , ical
     , ical-gen
+    , ical-recurrence
     , network-uri
     , nonempty-containers
     , path
@@ -107,6 +112,7 @@ test-suite ical-interop-test
       IcalJsInteropSpec
       IcalNetInteropSpec
       LibicalInteropSpec
+      PythonDateutilRecurrenceInteropSpec
       PythonInteropSpec
       PythonVobjectInteropSpec
       RubyIcalendarInteropSpec

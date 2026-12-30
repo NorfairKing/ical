@@ -13,6 +13,11 @@ module ICal.Interop
     failureSymptom,
     echoCalendar,
     EchoResponse (..),
+    Echo,
+    echoRendered,
+    NoOutput (..),
+    noOutputSymptom,
+    failForNoOutput,
     ignoringAlreadyReaped,
   )
 where
@@ -203,14 +208,17 @@ data NoOutput
 
 failureSymptom :: RoundTripFailure -> Symptom
 failureSymptom failure = case roundTripFailureReason failure of
-  RoundTripFailureReasonNoOutput noOutput -> case noOutput of
-    NoOutputTimedOut -> SymptomTimesOut
-    NoOutputCrashed _ -> SymptomCrashes
-    NoOutputRejected _ -> SymptomRejects
+  RoundTripFailureReasonNoOutput noOutput -> noOutputSymptom noOutput
   RoundTripFailureReasonInvalid _ -> SymptomRendersInvalid
   RoundTripFailureReasonDifference _ _ -> SymptomChanges
   RoundTripFailureReasonNoOutputAgain _ -> SymptomRendersUnstably
   RoundTripFailureReasonUnstable _ _ -> SymptomRendersUnstably
+
+noOutputSymptom :: NoOutput -> Symptom
+noOutputSymptom = \case
+  NoOutputTimedOut -> SymptomTimesOut
+  NoOutputCrashed _ -> SymptomCrashes
+  NoOutputRejected _ -> SymptomRejects
 
 shouldBeFaithful :: RoundTrip -> IO ()
 shouldBeFaithful = \case
@@ -295,8 +303,7 @@ echoRoundTripOf echo repairOutput input calendars = do
                     then RoundTripFaithful
                     else failedWithOutput (RoundTripFailureReasonUnstable (ordered outputAgain) (ordered output))
 
--- | The calendars that the external implementation renders back, or why there
--- are none.
+-- | What the external implementation responds with, or why there is nothing.
 echoRendered :: Echo -> SB.ByteString -> IO (Either NoOutput SB.ByteString)
 echoRendered echo input = do
   response <- echoCalendar echo input

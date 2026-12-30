@@ -69,6 +69,14 @@ After a change, update them and review the difference:
 cabal test ical-interop-test --test-options="--golden-reset ExampleCalendars"
 ```
 
+### Recurrence
+
+For the implementations that can expand recurrence rules, the tests also
+compare the recurrence sets of generated rules with those that
+`ical-recurrence` computes.
+The programs for this follow the protocol that `ICal.Interop.Recurrence`
+documents, and `ICal.Interop.Recurrence.<Implementation>` has the exclusions.
+
 ## Implementation checklist
 
 ### RFC 5545
