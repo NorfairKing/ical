@@ -1064,6 +1064,167 @@ spec = do
                            (UID "test")
                            (DateTimeStartDateTime (DateTimeUTC (WholeUTCTime (fromGregorian 2020 02 05) 0)))
                        ]
+    describe "overrides around the limit" $ do
+      let day :: Int -> Day
+          day = fromGregorian 2026 01
+      let unmatched :: DateTimeStart -> [RecurrenceFixableError]
+          unmatched named = [RecurrenceFixableErrorIdentifierUnmatched (UID "test") named]
+      let utcStart :: Int -> WholeTimeOfDay -> DateTimeStart
+          utcStart dayOfMonth timeOfDay =
+            DateTimeStartDateTime $ DateTimeUTC $ wholeLocalTimeToUTC utc $ WholeLocalTime (day dayOfMonth) timeOfDay
+      let calendarInZone :: Text -> [[Text]] -> Text
+          calendarInZone offset events =
+            T.intercalate "\r\n" $
+              concat
+                [ ["BEGIN:VCALENDAR", "PRODID:test", "VERSION:2.0"],
+                  [ "BEGIN:VTIMEZONE",
+                    "TZID:Test/Fixed",
+                    "BEGIN:STANDARD",
+                    "DTSTART:19700101T000000",
+                    T.concat ["TZOFFSETFROM:", offset],
+                    T.concat ["TZOFFSETTO:", offset],
+                    "END:STANDARD",
+                    "END:VTIMEZONE"
+                  ],
+                  concatMap (\ls -> concat [["BEGIN:VEVENT", "DTSTAMP:20200101T000000Z"], ls, ["END:VEVENT"]]) events,
+                  ["END:VCALENDAR", ""]
+                ]
+      it "does not report an override of an instance of the series, whatever the limit" $ do
+        let calendar =
+              calendarWithEvents
+                [ ["UID:test", "DTSTART:20260101T100000Z", "RRULE:FREQ=DAILY;COUNT=20"],
+                  ["UID:test", "RECURRENCE-ID:20260115T100000Z", "DTSTART:20260115T120000Z"]
+                ]
+        forM_ [day 3, day 14, day 15, day 16, fromGregorian 2026 02 03] $ \lim ->
+          context (show lim) $ fixableErrorsOf lim calendar `shouldReturn` []
+      it "keeps an override that moves an instance from after the limit to before it" $
+        summariesOf
+          (day 2)
+          ( calendarWithEvents
+              [ ["UID:test", "DTSTART:20260101T100000Z", "RRULE:FREQ=DAILY;COUNT=20", "SUMMARY:Series"],
+                ["UID:test", "RECURRENCE-ID:20260115T100000Z", "DTSTART:20260102T120000Z", "SUMMARY:Override"]
+              ]
+          )
+          `shouldReturn` M.singleton
+            (UID "test")
+            ( S.fromList
+                [ Occurrence
+                    { occurrenceComponent = Just "Series",
+                      occurrenceStart = Just $ utcStart 1 (WholeTimeOfDay 10 0 0),
+                      occurrenceEnd = Nothing
+                    },
+                  Occurrence
+                    { occurrenceComponent = Just "Series",
+                      occurrenceStart = Just $ utcStart 2 (WholeTimeOfDay 10 0 0),
+                      occurrenceEnd = Nothing
+                    },
+                  Occurrence
+                    { occurrenceComponent = Just "Override",
+                      occurrenceStart = Just $ utcStart 2 (WholeTimeOfDay 12 0 0),
+                      occurrenceEnd = Nothing
+                    }
+                ]
+            )
+      it "reports a missing instance in UTC only from its day on" $ do
+        let calendar =
+              calendarWithEvents
+                [ ["UID:test", "DTSTART:20260101T100000Z", "RRULE:FREQ=DAILY;COUNT=20"],
+                  ["UID:test", "RECURRENCE-ID:20260115T235959Z", "DTSTART:20260115T120000Z"]
+                ]
+        fixableErrorsOf (day 14) calendar `shouldReturn` []
+        fixableErrorsOf (day 15) calendar `shouldReturn` unmatched (utcStart 15 (WholeTimeOfDay 23 59 59))
+      it "reports a missing floating instance only from its day on" $ do
+        let calendar =
+              calendarWithEvents
+                [ ["UID:test", "DTSTART:20260101T100000", "RRULE:FREQ=DAILY;COUNT=20"],
+                  ["UID:test", "RECURRENCE-ID:20260115T000000", "DTSTART:20260115T120000"]
+                ]
+        fixableErrorsOf (day 14) calendar `shouldReturn` []
+        fixableErrorsOf (day 15) calendar
+          `shouldReturn` unmatched (DateTimeStartDateTime $ DateTimeFloating $ WholeLocalTime (day 15) (WholeTimeOfDay 0 0 0))
+      it "reports a missing all-day instance only from its day on" $ do
+        let calendar =
+              calendarWithEvents
+                [ ["UID:test", "DTSTART;VALUE=DATE:20260101", "RRULE:FREQ=DAILY;INTERVAL=2;COUNT=20"],
+                  ["UID:test", "RECURRENCE-ID;VALUE=DATE:20260114", "DTSTART;VALUE=DATE:20260115"]
+                ]
+        fixableErrorsOf (day 13) calendar `shouldReturn` []
+        fixableErrorsOf (day 14) calendar `shouldReturn` unmatched (DateTimeStartDate $ Date $ day 14)
+      it "takes the day in the time zone of a series ahead of UTC" $ do
+        -- 19:00 in UTC on the 14th is 05:00 on the 15th in the series.
+        let calendar named =
+              calendarInZone
+                "+1000"
+                [ ["UID:test", "DTSTART;TZID=Test/Fixed:20260101T050000", "RRULE:FREQ=DAILY;COUNT=20"],
+                  ["UID:test", T.concat ["RECURRENCE-ID:", named], "DTSTART:20260115T120000Z"]
+                ]
+        fixableErrorsOf (day 14) (calendar "20260114T190000Z") `shouldReturn` []
+        fixableErrorsOf (day 15) (calendar "20260114T190000Z") `shouldReturn` []
+        fixableErrorsOf (day 14) (calendar "20260114T193000Z") `shouldReturn` []
+        fixableErrorsOf (day 15) (calendar "20260114T193000Z") `shouldReturn` unmatched (utcStart 14 (WholeTimeOfDay 19 30 0))
+      it "takes the day in the time zone of a series behind UTC" $ do
+        -- 06:00 in UTC on the 15th is 20:00 on the 14th in the series.
+        let calendar named =
+              calendarInZone
+                "-1000"
+                [ ["UID:test", "DTSTART;TZID=Test/Fixed:20260101T200000", "RRULE:FREQ=DAILY;COUNT=20"],
+                  ["UID:test", T.concat ["RECURRENCE-ID:", named], "DTSTART:20260115T120000Z"]
+                ]
+        fixableErrorsOf (day 13) (calendar "20260115T060000Z") `shouldReturn` []
+        fixableErrorsOf (day 14) (calendar "20260115T060000Z") `shouldReturn` []
+        fixableErrorsOf (day 13) (calendar "20260115T063000Z") `shouldReturn` []
+        fixableErrorsOf (day 14) (calendar "20260115T063000Z") `shouldReturn` unmatched (utcStart 15 (WholeTimeOfDay 6 30 0))
+      it "takes the day in UTC of a series in UTC, for a RECURRENCE-ID in a time zone" $ do
+        -- 05:30 on the 15th in the time zone is 19:30 in UTC on the 14th.
+        let calendar =
+              calendarInZone
+                "+1000"
+                [ ["UID:test", "DTSTART:20260101T190000Z", "RRULE:FREQ=DAILY;COUNT=20"],
+                  ["UID:test", "RECURRENCE-ID;TZID=Test/Fixed:20260115T053000", "DTSTART:20260115T120000Z"]
+                ]
+        fixableErrorsOf (day 13) calendar `shouldReturn` []
+        fixableErrorsOf (day 14) calendar
+          `shouldReturn` unmatched (DateTimeStartDateTime $ DateTimeZoned "Test/Fixed" $ WholeLocalTime (day 15) (WholeTimeOfDay 5 30 0))
+      it "reschedules an RDATE after the limit by a THISANDFUTURE override after the limit" $ do
+        -- The limit does not bound the RDATEs, so both of them are in the
+        -- series, but the instance of the rule on the 15th is not.
+        let calendar named =
+              calendarWithEvents
+                [ ["UID:test", "DTSTART:20260101T100000Z", "RRULE:FREQ=DAILY;COUNT=20", "RDATE:20260114T150000Z,20260116T150000Z", "SUMMARY:Series"],
+                  ["UID:test", T.concat ["RECURRENCE-ID;RANGE=THISANDFUTURE:", named], "DTSTART:20260115T120000Z", "SUMMARY:Moved"]
+                ]
+        let occurrence :: Summary -> DateTimeStart -> Occurrence (Maybe Summary)
+            occurrence summary start =
+              Occurrence
+                { occurrenceComponent = Just summary,
+                  occurrenceStart = Just start,
+                  occurrenceEnd = Nothing
+                }
+        summariesOf (day 1) (calendar "20260114T150000Z")
+          `shouldReturn` M.singleton
+            (UID "test")
+            ( S.fromList
+                [ occurrence "Series" $ utcStart 1 (WholeTimeOfDay 10 0 0),
+                  occurrence "Moved" $ utcStart 15 (WholeTimeOfDay 12 0 0),
+                  occurrence "Moved" $ utcStart 17 (WholeTimeOfDay 12 0 0)
+                ]
+            )
+        summariesOf (day 1) (calendar "20260115T100000Z")
+          `shouldReturn` M.singleton
+            (UID "test")
+            ( S.fromList
+                [ occurrence "Series" $ utcStart 1 (WholeTimeOfDay 10 0 0),
+                  occurrence "Series" $ utcStart 14 (WholeTimeOfDay 15 0 0),
+                  occurrence "Moved" $ utcStart 15 (WholeTimeOfDay 12 0 0),
+                  occurrence "Moved" $ utcStart 16 (WholeTimeOfDay 17 0 0)
+                ]
+            )
+      it "reports an override without a series, whatever the limit" $ do
+        let calendar =
+              calendarWithEvents
+                [["UID:test", "RECURRENCE-ID:20260115T100000Z", "DTSTART:20260115T120000Z"]]
+        fixableErrorsOf (day 14) calendar `shouldReturn` unmatched (utcStart 15 (WholeTimeOfDay 10 0 0))
+        fixableErrorsOf (day 15) calendar `shouldReturn` unmatched (utcStart 15 (WholeTimeOfDay 10 0 0))
     -- [check:tag RecurrenceFixableErrorIdentifierDuplicate] Make sure that this still reaches the error.
     it "reports two overrides that name the same instance at the same SEQUENCE" $
       fixableErrorsOf
@@ -1179,6 +1340,29 @@ spec = do
             resolvedStart = Nothing,
             resolvedEnd = Nothing
           }
+  describe "dayInSeries" $ do
+    let floating = DateTimeFloating . WholeLocalTime (fromGregorian 2020 01 15)
+    let zoned tzid = DateTimeZoned tzid . WholeLocalTime (fromGregorian 2020 01 15)
+    let inUTC = DateTimeUTC . WholeUTCTime (fromGregorian 2020 01 15)
+    let noon = WholeTimeOfDay 12 0 0
+    let dayOf seriesStart start = shouldConformStrict $ runRWithoutZones $ dayInSeries seriesStart start
+    it "needs no definition of a time zone that both starts are in" $
+      dayOf (DateTimeStartDateTime (zoned "Missing" noon)) (DateTimeStartDateTime (zoned "Missing" noon))
+        `shouldReturn` Just (fromGregorian 2020 01 15)
+    it "finds no day for a start that no rule of the series can generate" $ do
+      let date = DateTimeStartDate (Date (fromGregorian 2020 01 15))
+      let incomparable =
+            [ (date, DateTimeStartDateTime (inUTC 0)),
+              (DateTimeStartDateTime (inUTC 0), date),
+              (DateTimeStartDateTime (floating noon), DateTimeStartDateTime (inUTC 0)),
+              (DateTimeStartDateTime (inUTC 0), DateTimeStartDateTime (floating noon)),
+              (DateTimeStartDateTime (zoned "Missing" noon), DateTimeStartDateTime (floating noon)),
+              (DateTimeStartDateTime (zoned "Missing" noon), DateTimeStartDateTime (inUTC 0)),
+              (DateTimeStartDateTime (inUTC 0), DateTimeStartDateTime (zoned "Missing" noon)),
+              (DateTimeStartDateTime (zoned "Missing" noon), DateTimeStartDateTime (zoned "Elsewhere" noon))
+            ]
+      forM_ incomparable $ \(seriesStart, start) ->
+        context (show (seriesStart, start)) $ dayOf seriesStart start `shouldReturn` Nothing
   describe "shiftDateTimeStart" $
     -- [check:tag RecurrenceErrorThisAndFutureMismatch] Make sure that this still reaches the error.
     it "refuses starts of different value types" $ do

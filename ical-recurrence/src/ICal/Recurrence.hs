@@ -181,10 +181,16 @@ recurGroup limit group = do
   -- property allows the reference to an individual instance within the
   -- recurrence set.
   -- @
+  --
+  -- An override of an instance after the limit is not reported.
+  -- The rules and the time zones are only expanded up to the limit, so not
+  -- finding such an instance does not mean that the series does not have it.
   forM_ (M.toList overriding) $ \(key, (named, _)) ->
-    unless (key `S.member` seriesKeys) $
-      emitFixableErrorR $
-        RecurrenceFixableErrorIdentifierUnmatched uid named
+    unless (key `S.member` seriesKeys) $ do
+      seriesDays <- mapM (`dayInSeries` named) (mapMaybe recurringStart series)
+      unless (any (> limit) (catMaybes seriesDays)) $
+        emitFixableErrorR $
+          RecurrenceFixableErrorIdentifierUnmatched uid named
   let notOverridden = filter (maybe True (`M.notMember` overriding) . fst) keyedOccurrences
   let thisAndFuture =
         M.mapMaybe
@@ -317,6 +323,50 @@ instanceKey start = do
   case mMoment of
     Just moment -> pure $ InstanceKeyMoment moment
     Nothing -> InstanceKeyAsWritten <$> interpretDateTimeStart start
+
+-- | The day that an instance is on when it is written like the start of its
+-- series
+--
+-- Expanding a rule compares this day with the limit: the day in UTC for a
+-- series in UTC, and the local day for one in a time zone.
+-- A RECURRENCE-ID can be written in another way than the start of the series,
+-- and then its own day can be the one before or after.
+--
+-- This is 'Nothing' if a rule cannot generate the instance for this series
+-- start, whatever the limit, because the two starts cannot be compared.
+dayInSeries ::
+  -- | The start of the series
+  DateTimeStart ->
+  -- | The start of the instance
+  DateTimeStart ->
+  R (Maybe Time.Day)
+dayInSeries seriesStart start = case (seriesStart, start) of
+  (DateTimeStartDate _, DateTimeStartDate date) -> pure $ Just $ unDate date
+  (DateTimeStartDate _, DateTimeStartDateTime _) -> pure Nothing
+  (DateTimeStartDateTime _, DateTimeStartDate _) -> pure Nothing
+  (DateTimeStartDateTime seriesDateTime, DateTimeStartDateTime dateTime) ->
+    fmap wholeLocalTimeDay <$> localTimeInSeries seriesDateTime dateTime
+
+-- | The local time of an instance when it is written like the start of its
+-- series
+localTimeInSeries :: DateTime -> DateTime -> R (Maybe WholeLocalTime)
+localTimeInSeries seriesDateTime dateTime = case (seriesDateTime, dateTime) of
+  (DateTimeFloating _, DateTimeFloating localTime) -> pure $ Just localTime
+  -- This does not need the calendar to define the time zone.
+  (DateTimeZoned seriesTzid _, DateTimeZoned tzid localTime) | seriesTzid == tzid -> pure $ Just localTime
+  _ -> do
+    mMoment <- tryResolveDateTime dateTime
+    case mMoment of
+      Just (TimestampUTCTime utcTime) -> case seriesDateTime of
+        DateTimeFloating _ -> pure Nothing
+        DateTimeUTC _ -> pure $ Just $ wholeUTCToLocalTime Time.utc utcTime
+        DateTimeZoned seriesTzid _ ->
+          asks $ \ctxMap -> do
+            (_, unresolutionCtx) <- M.lookup seriesTzid ctxMap
+            tryToUnresolveUTCTime' unresolutionCtx utcTime
+      Just (TimestampDay _) -> pure Nothing
+      Just (TimestampLocalTime _) -> pure Nothing
+      Nothing -> pure Nothing
 
 -- | The component that overrides each instance that has one, and how it names
 -- that instance

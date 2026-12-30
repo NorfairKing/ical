@@ -440,6 +440,10 @@
   in UTC or in another time zone than the `DTSTART` of the series. Before, such an
   instance stayed in the recurrence set beside its override, and the calendar was
   reported with `RecurrenceFixableErrorIdentifierUnmatched`.
+* An override whose `RECURRENCE-ID` names an instance after the limit is no longer
+  reported with `RecurrenceFixableErrorIdentifierUnmatched`, because the series is
+  not expanded that far. Before, recurring a valid calendar strictly could fail,
+  depending on the limit.
 * An `RDATE` in UTC or in another time zone that repeats an instance of the series
   no longer gives that instance twice, and a `RANGE=THISANDFUTURE` override also
   reschedules such an `RDATE` when it is later.

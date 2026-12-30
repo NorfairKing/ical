@@ -209,6 +209,9 @@ data RecurrenceFixableError
   = RecurrenceFixableErrorMultipleRecurrenceRules !(Set RecurrenceRule)
   | RecurrenceFixableErrorByDayNumeric !ByDay
   | -- | A RECURRENCE-ID that names no instance of its UID's series
+    --
+    -- If the UID has a series, this only concerns instances up to the limit.
+    -- The series is not expanded further, so it may well have a later one.
     RecurrenceFixableErrorIdentifierUnmatched !UID !DateTimeStart
   | -- | Two components of one UID overriding the same instance at the same SEQUENCE
     RecurrenceFixableErrorIdentifierDuplicate !UID !DateTimeStart
