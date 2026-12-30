@@ -5,6 +5,7 @@ module ICal.Recurrence.RecurrenceRule.Util where
 
 import Control.Monad
 import Data.Bits (toIntegralSized)
+import Data.Containers.ListUtils (nubOrd)
 import Data.List
 import Data.List.NonEmpty (NonEmpty)
 import qualified Data.List.NonEmpty as NE
@@ -250,11 +251,16 @@ expand func def bys = if S.null bys then pure def else map func (S.toList bys)
 expandM :: (b -> Maybe a) -> a -> Set b -> [a]
 expandM func def bys = if S.null bys then pure def else mapMaybe func (S.toList bys)
 
-filterSetPos :: Set BySetPos -> [a] -> [a]
+-- | The instances at the given positions in the set of instances of one interval
+--
+-- Two values of a rule part can select the same instance, such as the last day
+-- of a month and the 31st, but the set has it only once.
+filterSetPos :: (Ord a) => Set BySetPos -> [a] -> [a]
 filterSetPos poss values =
-  map snd (filter (limitBy func poss) (zip [1 ..] values))
+  map snd (filter (limitBy func poss) (zip [1 ..] distinctValues))
   where
-    len = length values
+    distinctValues = nubOrd values
+    len = length distinctValues
     func (i, _) (BySetPos pos) =
       let toNegative positive = negate $ len - positive + 1
        in i == pos || toNegative i == pos

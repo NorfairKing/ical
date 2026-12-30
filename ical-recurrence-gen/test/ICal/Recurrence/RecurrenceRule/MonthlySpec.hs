@@ -19,6 +19,26 @@ spec = do
   let l = WholeLocalTime
   let t = WholeTimeOfDay
   describe "recurRecurrenceRuleLocalTimes" $ do
+    specify "BySetPos counts a day once when two values of ByMonthDay select it" $
+      -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+      --
+      -- @
+      -- The BYSETPOS rule part specifies a COMMA-separated list of values
+      -- that corresponds to the nth occurrence within the set of
+      -- recurrence instances specified by the rule.
+      -- @
+      --
+      -- The 17th is the 14th to last day of April, so April has only two
+      -- instances, but March has three.
+      let limit = d 2001 04 30
+          rule =
+            (makeRecurrenceRule FrequencyMonthly)
+              { recurrenceRuleByMonthDay = [ByMonthDay 1, ByMonthDay 17, ByMonthDay (-14)],
+                recurrenceRuleBySetPos = [BySetPos 3]
+              }
+          start = l (d 2001 03 01) wholeMidnight
+       in shouldRecur (recurRecurrenceRuleLocalTimes limit start rule)
+            `shouldReturn` [start, l (d 2001 03 18) wholeMidnight]
     specify "it works for this complex example" $
       forAllValid $ \tod ->
         let limit = d 2024 01 01

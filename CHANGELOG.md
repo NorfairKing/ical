@@ -377,6 +377,8 @@
 * A rule with `COUNT=0` gives only the `DTSTART`, instead of recurring without a
   bound. RFC 5545 does not define this, so it is a tradeoff: giving no occurrences
   would make the event silently disappear.
+* `BYSETPOS` counts an instance once when two values of a rule part select it, such
+  as the 31st and the last day of a month.
 * `Timestamp`, `RecurrenceError`, `ResolutionCtx` and `UnresolutionCtx` hold
   the `WholeLocalTime` and `WholeUTCTime` of ical 0.4.0.0.
 
