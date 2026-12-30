@@ -18,6 +18,7 @@ import Control.Monad (forM, forM_)
 import qualified Data.ByteString as SB
 import qualified Data.ByteString.Char8 as SB8
 import Data.List (sort)
+import Data.List.NonEmpty (NonEmpty (..))
 import Data.Maybe (catMaybes)
 import Data.Text (Text)
 import qualified Data.Text as T
@@ -60,9 +61,8 @@ exampleCalendarsSpec implementations = do
                   case runConform (parseICalendarByteString contents) of
                     Left _ -> pure Nothing
                     -- An echo program renders one calendar.
-                    Right (_ : _ : _, _) -> pure Nothing
-                    Right ([], _) -> pure Nothing
-                    Right (parsed@[_], _) -> do
+                    Right (_ :| _ : _, _) -> pure Nothing
+                    Right (parsed@(_ :| []), _) -> do
                       roundTrip <- echoRoundTripOf echo implementationRepairOutput contents parsed
                       pure $ case roundTrip of
                         RoundTripFaithful -> Nothing
@@ -91,8 +91,7 @@ parseProblem contents =
       summarise :: String -> Text
       summarise = T.take 200 . T.unwords . T.words . T.pack
    in case runConform (parseICalendarByteString contents) of
-        Right ([], _) -> Just "no calendars"
-        Right (_ : _, _) -> Nothing
+        Right _ -> Nothing
         Left halt -> Just $ case runConformLenient (parseICalendarByteString contents) of
           Left err -> T.concat ["rejected: ", summarise (show @ICalParseError err)]
           Right _ -> T.concat ["fixed: ", summarise (show @(HaltReason ICalParseError ICalParseFixableError) halt)]

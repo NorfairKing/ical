@@ -1,5 +1,5 @@
-fixtures/empty.ics: no calendars
-fixtures/event_attendees_mixed_complexity.ics: no calendars
+fixtures/empty.ics: rejected: ICalParseErrorCalendar CalendarParseErrorStreamWithoutCalendars
+fixtures/event_attendees_mixed_complexity.ics: rejected: ICalParseErrorCalendar CalendarParseErrorStreamWithoutCalendars
 fixtures/event_five_attendees.ics: rejected: ICalParseErrorUnfolding UnfoldingErrorNoCRLFAtEnd
 fixtures/event_minimal_attendees.ics: rejected: ICalParseErrorUnfolding UnfoldingErrorNoCRLFAtEnd
 fixtures/event_two_attendees.ics: rejected: ICalParseErrorUnfolding UnfoldingErrorNoCRLFAtEnd

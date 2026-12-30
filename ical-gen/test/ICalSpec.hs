@@ -9,6 +9,7 @@ import Control.Exception
 import Control.Monad
 import qualified Data.ByteString as SB
 import Data.List.NonEmpty (NonEmpty (..))
+import qualified Data.List.NonEmpty as NE
 import qualified Data.Map.Strict as M
 import qualified Data.Text as T
 import qualified Data.Text.Encoding as TE
@@ -42,7 +43,8 @@ spec = do
   -- @
   let readExample = SB.readFile "test_resources/calendar/valid/spec-3.4.ics"
   let expectedICal =
-        [ (makeCalendar (ProductIdentifier "-//hacksw/handcal//NONSGML v1.0//EN"))
+        NE.singleton
+          (makeCalendar (ProductIdentifier "-//hacksw/handcal//NONSGML v1.0//EN"))
             { calendarEvents =
                 [ ( makeEvent
                       (UID "19970610T172345Z-AF23B2@example.com")
@@ -94,7 +96,6 @@ spec = do
                     }
                 ]
             }
-        ]
   it "renders this example from the spec correctly" $ do
     actual <- shouldConformStrict $ parseICalendar (renderICalendar expectedICal)
     expected <- readExample >>= shouldConformStrict . parseICalendarByteString
@@ -136,7 +137,7 @@ spec = do
     it "parses example 1" $ do
       contents <- SB.readFile "test_resources/calendar/valid/spec-4-1.ics"
       calendars <- shouldConformStrict $ parseICalendarByteString contents
-      map (\c -> (length (calendarEvents c), length (calendarTodos c), length (calendarJournals c), length (calendarFreeBusys c), length (calendarTimeZones c))) calendars `shouldBe` [(1, 0, 0, 0, 0)]
+      NE.map (\c -> (length (calendarEvents c), length (calendarTodos c), length (calendarJournals c), length (calendarFreeBusys c), length (calendarTimeZones c))) calendars `shouldBe` ((1, 0, 0, 0, 0) :| [])
 
     -- [section 4](https://datatracker.ietf.org/doc/html/rfc5545#section-4)
     --
@@ -209,7 +210,7 @@ spec = do
     it "parses example 2" $ do
       contents <- SB.readFile "test_resources/calendar/valid/spec-4-2.ics"
       calendars <- shouldConformStrict $ parseICalendarByteString contents
-      map (\c -> (length (calendarEvents c), length (calendarTodos c), length (calendarJournals c), length (calendarFreeBusys c), length (calendarTimeZones c))) calendars `shouldBe` [(1, 0, 0, 0, 1)]
+      NE.map (\c -> (length (calendarEvents c), length (calendarTodos c), length (calendarJournals c), length (calendarFreeBusys c), length (calendarTimeZones c))) calendars `shouldBe` ((1, 0, 0, 0, 1) :| [])
 
     -- [section 4](https://datatracker.ietf.org/doc/html/rfc5545#section-4)
     --
@@ -250,7 +251,7 @@ spec = do
     it "parses example 3" $ do
       contents <- SB.readFile "test_resources/calendar/valid/spec-4-3.ics"
       calendars <- shouldConformStrict $ parseICalendarByteString contents
-      map (\c -> (length (calendarEvents c), length (calendarTodos c), length (calendarJournals c), length (calendarFreeBusys c), length (calendarTimeZones c))) calendars `shouldBe` [(1, 0, 0, 0, 0)]
+      NE.map (\c -> (length (calendarEvents c), length (calendarTodos c), length (calendarJournals c), length (calendarFreeBusys c), length (calendarTimeZones c))) calendars `shouldBe` ((1, 0, 0, 0, 0) :| [])
 
     -- [section 4](https://datatracker.ietf.org/doc/html/rfc5545#section-4)
     --
@@ -302,7 +303,7 @@ spec = do
     it "parses example 4" $ do
       contents <- SB.readFile "test_resources/calendar/valid/spec-4-4.ics"
       calendars <- shouldConformStrict $ parseICalendarByteString contents
-      map (\c -> (length (calendarEvents c), length (calendarTodos c), length (calendarJournals c), length (calendarFreeBusys c), length (calendarTimeZones c))) calendars `shouldBe` [(0, 1, 0, 0, 0)]
+      NE.map (\c -> (length (calendarEvents c), length (calendarTodos c), length (calendarJournals c), length (calendarFreeBusys c), length (calendarTimeZones c))) calendars `shouldBe` ((0, 1, 0, 0, 0) :| [])
 
     -- [section 4](https://datatracker.ietf.org/doc/html/rfc5545#section-4)
     --
@@ -336,7 +337,7 @@ spec = do
     it "parses example 5" $ do
       contents <- SB.readFile "test_resources/calendar/valid/spec-4-5.ics"
       calendars <- shouldConformStrict $ parseICalendarByteString contents
-      map (\c -> (length (calendarEvents c), length (calendarTodos c), length (calendarJournals c), length (calendarFreeBusys c), length (calendarTimeZones c))) calendars `shouldBe` [(0, 0, 1, 0, 0)]
+      NE.map (\c -> (length (calendarEvents c), length (calendarTodos c), length (calendarJournals c), length (calendarFreeBusys c), length (calendarTimeZones c))) calendars `shouldBe` ((0, 0, 1, 0, 0) :| [])
 
     -- [section 4](https://datatracker.ietf.org/doc/html/rfc5545#section-4)
     --
@@ -381,7 +382,7 @@ spec = do
     it "parses example 6" $ do
       contents <- SB.readFile "test_resources/calendar/valid/spec-4-6.ics"
       calendars <- shouldConformStrict $ parseICalendarByteString contents
-      map (\c -> (length (calendarEvents c), length (calendarTodos c), length (calendarJournals c), length (calendarFreeBusys c), length (calendarTimeZones c))) calendars `shouldBe` [(0, 0, 0, 1, 0)]
+      NE.map (\c -> (length (calendarEvents c), length (calendarTodos c), length (calendarJournals c), length (calendarFreeBusys c), length (calendarTimeZones c))) calendars `shouldBe` ((0, 0, 0, 1, 0) :| [])
 
   -- Tests based on example calendars
   let calendarValidDir = [reldir|test_resources/calendar/valid|]

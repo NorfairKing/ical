@@ -25,7 +25,7 @@ spec = do
                     )
               }
       normalise (withValueType "x-foo") `shouldBe` normalise (withValueType "X-FOO")
-      renderICalendar [normalise (withValueType "x-foo")] `shouldBe` renderICalendar [normalise (withValueType "X-FOO")]
+      renderVCalendar (normalise (withValueType "x-foo")) `shouldBe` renderVCalendar (normalise (withValueType "X-FOO"))
   describe "normaliseContentOrder" $ do
     it "sorts the properties and components within each component" $
       normaliseContentOrder

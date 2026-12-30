@@ -29,6 +29,7 @@ import Data.DList (DList (..))
 import Data.Functor.Const (Const (..))
 import Data.List (find)
 import Data.List.NonEmpty (NonEmpty)
+import qualified Data.List.NonEmpty as NE
 import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as M
 import Data.Maybe (catMaybes, isNothing, mapMaybe, maybeToList)
@@ -70,18 +71,23 @@ import ICal.Property.Other (OtherProperty)
 --                  icalbody
 --                  "END" ":" "VCALENDAR" CRLF
 -- @
---
--- A stream without any calendars is accepted, although the grammar asks
--- for at least one.
 parseICalendarFromContentLines ::
   [ContentLine] ->
   Conform
     CalendarParseError
     CalendarParseFixableError
     CalendarParseWarning
-    [Calendar]
-parseICalendarFromContentLines =
-  parseGeneralComponents >=> subComponentsP
+    (NonEmpty Calendar)
+parseICalendarFromContentLines contentLines = do
+  components <- parseGeneralComponents contentLines
+  calendars <- subComponentsP components
+  case NE.nonEmpty calendars of
+    Nothing -> unfixableError CalendarParseErrorStreamWithoutCalendars
+    Just nonEmptyCalendars -> do
+      let calendarName = componentName (Proxy :: Proxy Calendar)
+      mapM_ (emitFixableError . CalendarParseFixableErrorComponentOutsideCalendarOmitted) $
+        M.keys (M.delete calendarName components)
+      pure nonEmptyCalendars
 
 parseVCalendarFromContentLines ::
   [ContentLine] ->
@@ -93,7 +99,7 @@ parseVCalendarFromContentLines ::
 parseVCalendarFromContentLines =
   parseGeneralComponent >=> uncurry namedComponentP
 
-iCalendarB :: [Calendar] -> DList ContentLine
+iCalendarB :: NonEmpty Calendar -> DList ContentLine
 iCalendarB = foldMap (uncurry renderGeneralComponent . namedComponentB)
 
 -- |

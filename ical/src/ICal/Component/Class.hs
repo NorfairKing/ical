@@ -350,6 +350,8 @@ data CalendarParseError
   | CalendarParseErrorProperty !PropertyParseError
   | -- | A VCALENDAR without a component that ical represents
     CalendarParseErrorCalendarWithoutComponents
+  | -- | A stream without a VCALENDAR
+    CalendarParseErrorStreamWithoutCalendars
   | -- | An end that cannot get the value type of its start without excluding
     -- time that it included
     CalendarParseErrorEndValueTypeUnfixable !ContentLineName !DateTimeStart !(Either Date DateTime)
@@ -375,6 +377,7 @@ instance Exception CalendarParseError where
         ]
     CalendarParseErrorGeneralComponent cpe -> displayException cpe
     CalendarParseErrorCalendarWithoutComponents -> "The calendar has no components, but needs at least one."
+    CalendarParseErrorStreamWithoutCalendars -> "The stream has no calendars, but needs at least one."
     CalendarParseErrorEndValueTypeUnfixable name start end ->
       unlines
         [ unwords
@@ -440,6 +443,8 @@ instance Exception TimeZoneParseError where
 
 data CalendarParseFixableError
   = CalendarParseFixableErrorProperty !PropertyFixableError
+  | -- | Components in a stream that are not in a calendar
+    CalendarParseFixableErrorComponentOutsideCalendarOmitted !ComponentName
   | CalendarParseFixableErrorMissingProductIdentifier !ProductIdentifier
   | -- | The UNTIL of an observance in local time, converted to UTC by its
     -- TZOFFSETFROM
@@ -525,6 +530,8 @@ data CalendarParseFixableError
 
 instance Exception CalendarParseFixableError where
   displayException = \case
+    CalendarParseFixableErrorComponentOutsideCalendarOmitted name ->
+      unwords ["Components outside of a calendar were omitted:", show @Text (CI.original (unComponentName name))]
     CalendarParseFixableErrorProperty fe -> displayException fe
     CalendarParseFixableErrorMissingProductIdentifier prodid -> unwords ["Missing PRODID, added", show @ProductIdentifier prodid]
     CalendarParseFixableErrorObservanceUntilNotUTC offsetFrom until1 until2 ->

@@ -55,6 +55,8 @@ extra-source-files:
     test_resources/calendar/error/observance-until-after-year-9999.ics
     test_resources/calendar/error/observance-until-before-year-0.error
     test_resources/calendar/error/observance-until-before-year-0.ics
+    test_resources/calendar/error/stream-without-calendars.error
+    test_resources/calendar/error/stream-without-calendars.ics
     test_resources/calendar/error/timezone-dtstart-date.error
     test_resources/calendar/error/timezone-dtstart-date.ics
     test_resources/calendar/error/timezone-dtstart-utc.error
@@ -76,6 +78,9 @@ extra-source-files:
     test_resources/calendar/fixable/completed-floating.fixed
     test_resources/calendar/fixable/completed-floating.fixes
     test_resources/calendar/fixable/completed-floating.ics
+    test_resources/calendar/fixable/component-outside-calendar.fixed
+    test_resources/calendar/fixable/component-outside-calendar.fixes
+    test_resources/calendar/fixable/component-outside-calendar.ics
     test_resources/calendar/fixable/conference-without-value.fixed
     test_resources/calendar/fixable/conference-without-value.fixes
     test_resources/calendar/fixable/conference-without-value.ics

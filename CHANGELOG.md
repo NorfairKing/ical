@@ -58,6 +58,11 @@
 * A `Calendar` is valid only with at least one component, as RFC 5545
   section 3.6 requires. Parsing a `VCALENDAR` without one fails with
   `CalendarParseErrorCalendarWithoutComponents`.
+* An `ICalendar` is a `NonEmpty Calendar`, as `icalstream = 1*icalobject` in RFC
+  5545 section 3.4 requires. Parsing a stream without one fails with
+  `CalendarParseErrorStreamWithoutCalendars`, and components outside of a
+  calendar are the fixable error
+  `CalendarParseFixableErrorComponentOutsideCalendarOmitted`.
 * A `Todo` is valid only with a `DTSTART` when it has a `DURATION`, as RFC 5545
   section 3.6.2 requires. Parsing omits such a `DURATION` as the fixable error
   `CalendarParseFixableErrorDurationOmittedWithoutStart`.

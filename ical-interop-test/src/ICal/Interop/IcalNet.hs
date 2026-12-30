@@ -458,7 +458,7 @@ icalNetReadsRequestStatus status =
 -- quotes, so this keeps some distance from the limit.
 withoutFoldedSurrogatePairs :: Calendar -> Calendar
 withoutFoldedSurrogatePairs calendar =
-  let contentLines = T.splitOn "\r\n" (T.replace "\r\n " "" (renderICalendar [calendar]))
+  let contentLines = T.splitOn "\r\n" (T.replace "\r\n " "" (renderVCalendar calendar))
       outsidePlane c = Char.ord c > 0xFFFF
       isFolded line = T.any outsidePlane line && SB.length (TE.encodeUtf8 line) > 60
    in if any isFolded contentLines

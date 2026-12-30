@@ -22,6 +22,7 @@ import Control.Concurrent.MVar
 import Control.Exception (IOException, bracket, catch, mask, onException, throwIO, try)
 import Control.Monad (forM_, when)
 import qualified Data.ByteString as SB
+import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.List.NonEmpty as NE
 import qualified Data.Text as T
 import qualified Data.Text.Encoding as TE
@@ -136,7 +137,7 @@ exclusionExampleTest ::
 exclusionExampleTest Implementation {..} others ExclusionExample {..} =
   context (unlines ["example:", T.unpack exclusionExampleCalendar]) $ do
     calendar <- case runConform (parseICalendar exclusionExampleCalendar) of
-      Right ([calendar], _) -> pure calendar
+      Right (calendar :| [], _) -> pure calendar
       Right (calendars, _) -> expectationFailure $ unwords ["Expected one calendar in the example, got", show @Int (length calendars)]
       Left err -> expectationFailure $ unlines ["Could not parse the example:", show @(HaltReason ICalParseError ICalParseFixableError) err]
     -- Implementations keep state between calendars, such as the time zones
@@ -155,7 +156,7 @@ exclusionExampleTest Implementation {..} others ExclusionExample {..} =
         expectationFailure $
           unlines
             [ "The implementation round-trips this without the exclusion:",
-              T.unpack (renderICalendar [avoidAll others calendar]),
+              T.unpack (renderVCalendar (avoidAll others calendar)),
               "If it no longer has the bug, remove the exclusion that avoids it."
             ]
     context "with the exclusion" $
@@ -180,9 +181,9 @@ data RoundTripFailureReason
   | -- | The output means something else than the input.
     RoundTripFailureReasonDifference
       -- | What the output means
-      ![Calendar]
+      !ICalendar
       -- | What the input means
-      ![Calendar]
+      !ICalendar
   | -- | The implementation gave no output for its own output.
     RoundTripFailureReasonNoOutputAgain !NoOutput
   | -- | The implementation renders its own output in another way.
@@ -236,7 +237,7 @@ failForNoOutput request = \case
 
 echoRoundTrip :: Echo -> (SB.ByteString -> SB.ByteString) -> Calendar -> IO RoundTrip
 echoRoundTrip echo repairOutput calendar =
-  echoRoundTripOf echo repairOutput (renderICalendarByteString [calendar]) [calendar]
+  echoRoundTripOf echo repairOutput (renderICalendarByteString (NE.singleton calendar)) (NE.singleton calendar)
 
 echoRoundTripOf ::
   Echo ->
@@ -265,7 +266,7 @@ echoRoundTripOf echo repairOutput input calendars = do
       case runConform (parseICalendarByteString output) of
         Left err -> pure $ failedWithOutput $ RoundTripFailureReasonInvalid $ show @(HaltReason ICalParseError ICalParseFixableError) err
         Right (rendered, _) -> do
-          let actual = map normalise rendered
+          let actual = NE.map normalise rendered
           -- RFC 5545 lets an implementation drop the properties that it does
           -- not know.
           --
@@ -277,7 +278,7 @@ echoRoundTripOf echo repairOutput input calendars = do
           --    applications are expected to be able to parse these other IANA-
           --    registered properties but can ignore them.
           -- @
-          let expected = map (normalise . withoutDroppedOtherProperties actual . normalise) calendars
+          let expected = NE.map (normalise . withoutDroppedOtherProperties actual . normalise) calendars
           if actual /= expected
             then pure $ failedWithOutput $ RoundTripFailureReasonDifference actual expected
             else do

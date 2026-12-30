@@ -174,6 +174,8 @@ import Control.Arrow (left)
 import Control.Exception
 import Data.ByteString (ByteString)
 import qualified Data.DList as DList
+import Data.List.NonEmpty (NonEmpty)
+import qualified Data.List.NonEmpty as NE
 import Data.Maybe (catMaybes)
 import Data.Text (Text)
 import qualified Data.Text.Encoding as TE
@@ -209,7 +211,8 @@ import ICal.WholeTime
 icalContentType :: ByteString
 icalContentType = "text/calendar; charset=utf-8"
 
-type ICalendar = [Calendar]
+-- | An iCalendar stream, which has at least one calendar.
+type ICalendar = NonEmpty Calendar
 
 -- | Unfixable parse error
 --
@@ -342,7 +345,7 @@ renderICalendar =
 
 -- | Render a single @VCALENDAR@
 renderVCalendar :: Calendar -> Text
-renderVCalendar = renderICalendar . (: [])
+renderVCalendar = renderICalendar . NE.singleton
 
 -- | Parse an individual component from Text directly
 --

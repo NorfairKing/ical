@@ -50,7 +50,7 @@ import ICal
 -- components that differ only in their other properties stays a difference.
 withoutDroppedOtherProperties ::
   -- | What the implementation rendered
-  [Calendar] ->
+  ICalendar ->
   -- | What it was given
   Calendar ->
   Calendar

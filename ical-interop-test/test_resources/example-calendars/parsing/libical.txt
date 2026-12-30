@@ -1,7 +1,7 @@
 src/Net-ICal-Libical/test-data/rfc2445.ics: rejected: ICalParseErrorContentLine "1:1:\n |\n1 | <empty line>\n | ^\nunexpected end of input\nexpecting '-', digit, or letter\n"
 src/Net-ICal-Libical/test-data/rfc2446.ics: rejected: ICalParseErrorContentLine "1:1:\n |\n1 | <empty line>\n | ^\nunexpected end of input\nexpecting '-', digit, or letter\n"
 src/test/2445.ics: rejected: ICalParseErrorContentLine "1:1:\n |\n1 | <empty line>\n | ^\nunexpected end of input\nexpecting '-', digit, or letter\n"
-src/test/2446.ics: no calendars
+src/test/2446.ics: rejected: ICalParseErrorCalendar CalendarParseErrorStreamWithoutCalendars
 src/test/itip.ics: rejected: ICalParseErrorContentLine "1:1:\n |\n1 | <empty line>\n | ^\nunexpected end of input\nexpecting '-', digit, or letter\n"
 src/test/outgoing.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorCalendar (CalendarParseFixableErrorUnparsablePropertyOmitted (ContentLine {contentLineName = ContentLineName {unContentLineName = "ATTENDEE"}, contentLi
 test-data/0.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "VERSION"}))
@@ -12,7 +12,7 @@ test-data/2445.ics: rejected: ICalParseErrorContentLine "1:1:\n |\n1 | <empty li
 test-data/2446.ics: rejected: ICalParseErrorContentLine "1:1:\n |\n1 | <empty line>\n | ^\nunexpected end of input\nexpecting '-', digit, or letter\n"
 test-data/3.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorProperty (PropertyParseErrorPropertyType (PropertyTypeParseErrorTimeStr "%0Y%m%dT%H%M%SZ" "19980403T120000")))
 test-data/5.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "DTSTAMP"}))
-test-data/8.ics: no calendars
+test-data/8.ics: rejected: ICalParseErrorCalendar CalendarParseErrorStreamWithoutCalendars
 test-data/calendar.ics: rejected: ICalParseErrorContentLine "1:1:\n |\n1 | <empty line>\n | ^\nunexpected end of input\nexpecting '-', digit, or letter\n"
 test-data/caltime.ics: rejected: ICalParseErrorContentLine "1:24:\n |\n1 | DTSTART;000000000000d00\n | ^\nunexpected end of input\nexpecting '-', '=', digit, or letter\n"
 test-data/classify.ics: rejected: ICalParseErrorContentLine "1:1:\n |\n1 | <empty line>\n | ^\nunexpected end of input\nexpecting '-', digit, or letter\n"

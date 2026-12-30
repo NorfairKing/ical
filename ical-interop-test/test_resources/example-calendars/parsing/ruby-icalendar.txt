@@ -13,6 +13,6 @@ spec/fixtures/single_event_bad_location.ics: fixed: HaltedBecauseOfStrictness (I
 spec/fixtures/single_event_bad_organizer.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorCalendar (CalendarParseFixableErrorUnparsablePropertyOmitted (ContentLine {contentLineName = ContentLineName {unContentLineName = "ORGANIZER"}, contentL
 spec/fixtures/single_event_organizer_parsed.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorCalendar (CalendarParseFixableErrorTimeZoneIdentifierWithoutTimeZone (ParamValueUnquoted "US-Mountain")))
 spec/fixtures/two_date_time_events.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorCalendar (CalendarParseFixableErrorPropertyNotInComponent (ContentLine {contentLineName = ContentLineName {unContentLineName = "UID"}, contentLineValue 
-spec/fixtures/two_events.ics: no calendars
+spec/fixtures/two_events.ics: rejected: ICalParseErrorCalendar CalendarParseErrorStreamWithoutCalendars
 spec/fixtures/two_time_events.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorProperty (PropertyParseErrorPropertyType (PropertyTypeParseErrorParameter (ParameterParseErrorInvalidValue (ParamValueUnquoted "DATE TIME")))))
 spec/fixtures/tzid_search.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorCalendar (CalendarParseFixableErrorMissingProductIdentifier (ProductIdentifier {unProductIdentifier = "-//CompanyThatOutputsInvalidIcal/AppThatOutputsIn
