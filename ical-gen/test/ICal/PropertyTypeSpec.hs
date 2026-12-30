@@ -218,6 +218,7 @@ spec = do
               PropertyTypeParseErrorUnparseableFloatingPoint "foo",
               PropertyTypeParseErrorRecurrenceRulePartNotFound "FREQ",
               PropertyTypeParseErrorRecurrenceRulePartOutOfRange "BYHOUR" "24",
+              PropertyTypeParseErrorRecurrenceRulePartUnsupported "RSCALE" "CHINESE",
               PropertyTypeParseErrorUnknownFrequency "FORTNIGHTLY",
               PropertyTypeParseErrorUnReadableInterval "foo",
               PropertyTypeParseErrorUnReadableCount "foo",

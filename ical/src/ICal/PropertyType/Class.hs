@@ -122,6 +122,23 @@ data PropertyTypeParseError
     -- monthnum    = 1*2DIGIT       ;1 to 12
     -- @
     PropertyTypeParseErrorRecurrenceRulePartOutOfRange !Text !Text
+  | -- | A rule part that would change the dates of a rule, but that is not supported
+    --
+    -- The rule part name and its value.
+    --
+    -- Without the part, the rule would recur on other dates.
+    -- Refusing the whole rule is one of the behaviours that RFC 7529 lists for
+    -- software without support.
+    --
+    -- [RFC 7529 section 6](https://datatracker.ietf.org/doc/html/rfc7529#section-6)
+    --
+    -- @
+    -- The calendar user agent can fall back to a non-recurring behavior
+    -- for the iCalendar component containing the unrecognized "RSCALE"
+    -- element or element value (effectively ignoring the "RRULE"
+    -- property).
+    -- @
+    PropertyTypeParseErrorRecurrenceRulePartUnsupported !Text !Text
   | PropertyTypeParseErrorUnknownFrequency !Text
   | PropertyTypeParseErrorUnReadableInterval !Text
   | PropertyTypeParseErrorUnReadableCount !Text
@@ -180,6 +197,9 @@ instance Exception PropertyTypeParseError where
     -- [check:ref PropertyTypeParseErrorRecurrenceRulePartOutOfRange]
     PropertyTypeParseErrorRecurrenceRulePartOutOfRange name t ->
       unwords ["Recurrence rule part", T.unpack name, "value out of range:", show @Text t]
+    -- [check:ref PropertyTypeParseErrorRecurrenceRulePartUnsupported]
+    PropertyTypeParseErrorRecurrenceRulePartUnsupported name t ->
+      unwords ["Recurrence rule part", T.unpack name, "is not supported, and the rule would recur on other dates without it:", show @Text t]
     -- [check:ref PropertyTypeParseErrorUnparseableFloatingPoint]
     PropertyTypeParseErrorUnparseableFloatingPoint t -> unwords ["Unparseable Floating point number", show @Text t]
     -- [check:ref PropertyTypeParseErrorUnknownFrequency]
@@ -230,6 +250,18 @@ data PropertyTypeFixableError
     -- types that would say it better are defined in a module that imports this
     -- one.
     PropertyTypeFixableErrorRecurrenceRuleHasBothUntilAndCount !Text !Text
+  | -- | A recurrence rule with a rule part that is not in the grammar, which was
+    -- ignored
+    --
+    -- The rule part name and its value.
+    --
+    -- [Appendix A.3](https://datatracker.ietf.org/doc/html/rfc5545#appendix-A.3)
+    --
+    -- @
+    -- 5.  x-name rule parts can no longer be specified in properties of
+    --     RECUR value type (e.g., "RRULE").
+    -- @
+    PropertyTypeFixableErrorRecurrenceRulePartUnknown !Text !Text
   | -- | A float outside the grammar, which was read as Haskell reads a number
     --
     -- [section 3.3.7](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.7)
@@ -275,6 +307,9 @@ instance Exception PropertyTypeFixableError where
           show @Text c,
           "but must specify at most one of them. Kept the COUNT."
         ]
+    -- [check:ref PropertyTypeFixableErrorRecurrenceRulePartUnknown]
+    PropertyTypeFixableErrorRecurrenceRulePartUnknown name t ->
+      unwords ["Recurrence rule part", show @Text name, "is unknown, so it was ignored:", show @Text t]
     -- [check:ref PropertyTypeFixableErrorFloatNotInGrammar]
     PropertyTypeFixableErrorFloatNotInGrammar t ->
       unwords ["The float is not in the form that the grammar allows, so it was read as Haskell reads a number:", show @Text t]

@@ -8,7 +8,10 @@ module ICal.PropertyType.RecurrenceRuleSpec (spec) where
 
 import Conformance
 import Conformance.TestUtils
+import Control.Exception (displayException)
+import Control.Monad (forM_)
 import Data.Set (Set)
+import Data.Text (Text)
 import Data.Time (DayOfWeek (..), fromGregorian, utc)
 import ICal
 import ICal.PropertyType.Gen
@@ -345,6 +348,48 @@ spec = do
             recurrenceRuleByDay = [ByDayEvery Monday],
             recurrenceRuleWeekStart = WeekStart Sunday
           }
+
+    describe "unknown rule parts" $ do
+      let daily = makeRecurrenceRule FrequencyDaily
+      -- [RFC 7529 section 4](https://datatracker.ietf.org/doc/html/rfc7529#section-4)
+      --
+      -- @
+      -- recur-rule-part =/   ("RSCALE" "=" rscale)
+      --                    / ("SKIP" "=" skip)
+      -- @
+      describe "that change the dates" $ do
+        -- [check:tag PropertyTypeParseErrorRecurrenceRulePartUnsupported] Make sure that this still reaches the error.
+        propertyTypeRefusesSpec @RecurrenceRule
+          (mkSimpleContentLineValue "RSCALE=CHINESE;FREQ=YEARLY")
+          (PropertyTypeParseErrorRecurrenceRulePartUnsupported "RSCALE" "CHINESE")
+        propertyTypeRefusesSpec @RecurrenceRule
+          (mkSimpleContentLineValue "RSCALE=GREGORIAN;FREQ=MONTHLY;SKIP=FORWARD")
+          (PropertyTypeParseErrorRecurrenceRulePartUnsupported "SKIP" "FORWARD")
+        propertyTypeRefusesSpec @RecurrenceRule
+          (mkSimpleContentLineValue "rscale=chinese;FREQ=YEARLY")
+          (PropertyTypeParseErrorRecurrenceRulePartUnsupported "rscale" "chinese")
+      describe "that do not change the dates" $ do
+        let ignored :: [(Text, [(Text, Text)])]
+            ignored =
+              [ ("FREQ=DAILY;X-A=b", [("X-A", "b")]),
+                ("FREQ=DAILY;X-A", [("X-A", "")]),
+                ("FREQ=DAILY;", [("", "")]),
+                -- [RFC 7529 section 4.1](https://datatracker.ietf.org/doc/html/rfc7529#section-4.1)
+                --
+                -- @
+                --    "SKIP=OMIT": this is the default option and corresponds to the
+                --    existing iCalendar behavior of simply ignoring the invalid date.
+                -- @
+                ("RSCALE=GREGORIAN;FREQ=DAILY;SKIP=OMIT", [("RSCALE", "GREGORIAN"), ("SKIP", "OMIT")]),
+                ("rscale=gregorian;FREQ=DAILY;skip=omit", [("rscale", "gregorian"), ("skip", "omit")])
+              ]
+        forM_ ignored $ \(input, unknowns) ->
+          it (unwords ["reports the unknown parts of", show @Text input]) $
+            case runConformLenient (parseRecurrenceRule input) of
+              Left err -> expectationFailure $ displayException err
+              Right (rule, Notes fixes _) -> do
+                rule `shouldBe` daily
+                fixes `shouldBe` map (uncurry PropertyTypeFixableErrorRecurrenceRulePartUnknown) unknowns
 
   describe "makeRecurrenceRule" $
     it "leaves out every optional rule part" $

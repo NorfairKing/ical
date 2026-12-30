@@ -382,6 +382,14 @@
   `ComponentName` holds a `CI Text`.
 * The parts of a recurrence rule are case-insensitive, as in the grammar of RFC
   5545, so `Count=3` limits a rule instead of being ignored.
+* A part of a recurrence rule that RFC 5545 does not have is no longer ignored
+  without a word.
+  `RSCALE` and `SKIP` from RFC 7529 change the dates of a rule, so a rule with
+  them does not parse: `PropertyTypeParseErrorRecurrenceRulePartUnsupported`.
+  Lenient parsing omits such an `RRULE`.
+  Any other unknown part is ignored, as the fixable error
+  `PropertyTypeFixableErrorRecurrenceRulePartUnknown`, and so are
+  `RSCALE=GREGORIAN` and `SKIP=OMIT`, which do not change the dates.
 
 ## ical-recurrence 0.4.0.0
 

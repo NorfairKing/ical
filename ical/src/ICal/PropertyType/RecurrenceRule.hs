@@ -41,6 +41,7 @@ where
 
 import Conformance
 import Control.DeepSeq
+import Control.Monad (forM_, unless)
 import Data.Bifunctor (bimap)
 import Data.CaseInsensitive (CI (..))
 import qualified Data.CaseInsensitive as CI
@@ -762,14 +763,16 @@ recurrenceRuleP = parseRecurrenceRule . contentLineValueRaw
 --     RECUR value type (e.g., "RRULE"). x-param can be used on RECUR
 --     value type properties instead.
 -- @
---
--- A rule part that this parser does not know, x-name ones included, is
--- ignored.
 parseRecurrenceRule ::
   Text ->
   Conform PropertyTypeParseError PropertyTypeFixableError Void RecurrenceRule
 parseRecurrenceRule t = do
   let parts = T.splitOn ";" t
+  let writtenTups = map (fmap (T.drop 1) . T.breakOn "=") parts
+  forM_ writtenTups $ \(name, value) ->
+    unless (T.toUpper name `elem` knownRecurrenceRulePartNames) $
+      unknownRecurrenceRulePart name value
+
   -- [RFC 5545 section 2](https://datatracker.ietf.org/doc/html/rfc5545#section-2)
   --
   -- @
@@ -782,7 +785,7 @@ parseRecurrenceRule t = do
   -- ABNF strings are case insensitive and the character set for these
   -- strings is US-ASCII.
   -- @
-  let tups = map (bimap T.toUpper T.toUpper . fmap (T.drop 1) . T.breakOn "=") parts
+  let tups = map (bimap T.toUpper T.toUpper) writtenTups
   let parsePart :: forall part. (IsRecurrenceRulePart part) => Conform PropertyTypeParseError PropertyTypeFixableError Void part
       parsePart =
         let name = recurrenceRulePartName (Proxy :: Proxy part)
@@ -838,6 +841,55 @@ parseRecurrenceRule t = do
   recurrenceRuleBySetPos <- parseSetPart
 
   pure RecurrenceRule {..}
+
+knownRecurrenceRulePartNames :: [Text]
+knownRecurrenceRulePartNames =
+  [ recurrenceRulePartName (Proxy :: Proxy Frequency),
+    recurrenceRulePartName (Proxy :: Proxy Interval),
+    recurrenceRulePartName (Proxy :: Proxy Until),
+    recurrenceRulePartName (Proxy :: Proxy Count),
+    recurrenceRulePartName (Proxy :: Proxy (Set BySecond)),
+    recurrenceRulePartName (Proxy :: Proxy (Set ByMinute)),
+    recurrenceRulePartName (Proxy :: Proxy (Set ByHour)),
+    recurrenceRulePartName (Proxy :: Proxy (Set ByDay)),
+    recurrenceRulePartName (Proxy :: Proxy (Set ByMonthDay)),
+    recurrenceRulePartName (Proxy :: Proxy (Set ByYearDay)),
+    recurrenceRulePartName (Proxy :: Proxy (Set ByWeekNo)),
+    recurrenceRulePartName (Proxy :: Proxy (Set ByMonth)),
+    recurrenceRulePartName (Proxy :: Proxy WeekStart),
+    recurrenceRulePartName (Proxy :: Proxy (Set BySetPos))
+  ]
+
+-- | Report a rule part that is not one of the known ones.
+--
+-- Leaving out the rule parts that RFC 7529 adds would change the dates of the
+-- rule, unless they have the values that correspond to not having them.
+--
+-- [RFC 7529 section 4](https://datatracker.ietf.org/doc/html/rfc7529#section-4)
+--
+-- @
+-- recur-rule-part =/   ("RSCALE" "=" rscale)
+--                    / ("SKIP" "=" skip)
+-- @
+--
+-- [RFC 7529 section 4.1](https://datatracker.ietf.org/doc/html/rfc7529#section-4.1)
+--
+-- @
+--    "SKIP=OMIT": this is the default option and corresponds to the
+--    existing iCalendar behavior of simply ignoring the invalid date.
+-- @
+unknownRecurrenceRulePart ::
+  Text ->
+  Text ->
+  Conform PropertyTypeParseError PropertyTypeFixableError Void ()
+unknownRecurrenceRulePart name value =
+  let changesDates = case T.toUpper name of
+        "RSCALE" -> T.toUpper value /= "GREGORIAN"
+        "SKIP" -> T.toUpper value /= "OMIT"
+        _ -> False
+   in if changesDates
+        then unfixableError $ PropertyTypeParseErrorRecurrenceRulePartUnsupported name value
+        else emitFixableError $ PropertyTypeFixableErrorRecurrenceRulePartUnknown name value
 
 -- TODO comply with this:
 -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)

@@ -34,6 +34,7 @@ linkFarm "ical-specs" [
   (referencedRfc "4288" "sha256-dSt6W1LN5v5NzvyWvPdFjmN+LqW1VY12v0wR24vB15o=")
   (referencedRfc "5234" "sha256-/IcQIPU7qmtg/Gg1xVe0M/ONU8XMQatW0DYisIT1OhI=")
   (referencedRfc "5646" "sha256-XZUV8FMWPIDnKUqE0YIX3INHGsx8qpdz2irEDe7sgig=")
+  (referencedRfc "7529" "sha256-y7CfpJQKmFM28d6Ah4CwwMo0ckyq1UMLL3P+qxZ4xYo=")
   (erratum "5545" "1911" "sha256-w8CHstV8/3N9BNU7ZOVdCKcJCczi2Lfh6aA+jNimI5M=")
   (erratum "5545" "1913" "sha256-XKNmyIXUJaQC5Z9kOYOpEaMZo5a7cRdidH+ui4vedZk=")
   (erratum "5545" "1916" "sha256-WpxvYhyq7+2KLCM9ECQ8mDEgu4Yd9FhtuWbl8WLcr3U=")

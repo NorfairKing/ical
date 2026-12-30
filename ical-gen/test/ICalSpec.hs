@@ -509,6 +509,14 @@ spec = do
                   )
               ]
             ),
+            -- [check:tag PropertyTypeFixableErrorRecurrenceRulePartUnknown] Make sure that this still reaches the error.
+            ( [relfile|unknown-rule-part.ics|],
+              [ ICalParseFixableErrorCalendar
+                  ( CalendarParseFixableErrorProperty
+                      (PropertyFixableErrorPropertyType (PropertyTypeFixableErrorRecurrenceRulePartUnknown "X-A" "b"))
+                  )
+              ]
+            ),
             -- [check:tag ICalParseFixableErrorCalendar] Make sure that this still reaches the error.
             -- [check:tag CalendarParseFixableErrorProperty] Make sure that this still reaches the error.
             -- [check:tag PropertyFixableErrorDateTimeNotUTC] Make sure that this still reaches the error.
