@@ -1100,6 +1100,45 @@ spec = do
               }
       occurrences <- shouldConformStrict $ runRWithoutZones $ recurEvents limit [series, override]
       map occurrenceStart (S.toList (allOccurrences occurrences)) `shouldBe` [eventDateTimeStart override]
+  describe "shiftDateTimeStart" $
+    it "refuses starts of different value types" $ do
+      let date = DateTimeStartDate (Date (fromGregorian 2020 01 05))
+      let dateTime day = DateTimeStartDateTime (DateTimeUTC (WholeUTCTime (fromGregorian 2020 01 day) 36000))
+      runConformLenient (runRWithoutZones (shiftDateTimeStart (dateTime 2) date (dateTime 3)))
+        `shouldBe` Left (RecurrenceErrorThisAndFutureMismatch (dateTime 2) date (dateTime 3))
+  describe "recurRecurrenceRules" $ do
+    let start = DateTimeStartDate (Date (fromGregorian 2020 01 01))
+    it "reports multiple recurrence rules" $ do
+      let ruleWithCount frequency count = (makeRecurrenceRule frequency) {recurrenceRuleUntilCount = Just (Right (Count count))}
+      let rules = S.fromList [ruleWithCount FrequencyDaily 2, ruleWithCount FrequencyWeekly 3]
+      fmap (notesFixableErrors . snd) (runConformLenient (runRWithoutZones (recurRecurrenceRules () limit start Nothing rules)))
+        `shouldBe` Right [RecurrenceFixableErrorMultipleRecurrenceRules rules]
+    it "reports a numbered week day in a weekly rule" $ do
+      let byDay = ByDaySpecific 2 Monday
+      let rule =
+            (makeRecurrenceRule FrequencyWeekly)
+              { recurrenceRuleUntilCount = Just (Right (Count 2)),
+                recurrenceRuleByDay = S.singleton byDay
+              }
+      fmap (notesFixableErrors . snd) (runConformLenient (runRWithoutZones (recurRecurrenceRules () limit start Nothing (S.singleton rule))))
+        `shouldBe` Right [RecurrenceFixableErrorByDayNumeric byDay]
+  describe "computeNewEnd" $
+    it "refuses an end of another value type than the start" $ do
+      let start = DateTimeStartDate (Date (fromGregorian 2020 01 01))
+      let end = RecurrenceEndDateTime (DateTimeUTC (WholeUTCTime (fromGregorian 2020 01 02) 36000))
+      runConformLenient (runRWithoutZones (computeNewEnd start end start))
+        `shouldBe` Left (RecurrenceErrorStartEndMismatch start end)
+  describe "dateTimeExactDuration" $
+    it "refuses a floating time beside a UTC time" $ do
+      let start = DateTimeUTC (WholeUTCTime (fromGregorian 2020 01 01) 36000)
+      let end = DateTimeFloating (WholeLocalTime (fromGregorian 2020 01 01) (WholeTimeOfDay 11 0 0))
+      runConformLenient (runRWithoutZones (dateTimeExactDuration start end))
+        `shouldBe` Left (RecurrenceErrorExactDurationMismatch start end)
+  describe "resolveLocalTimeR" $
+    it "refuses a time zone that is not in the context" $
+      runConformLenient (runRWithoutZones (resolveLocalTimeR "Nowhere" (WholeLocalTime (fromGregorian 2020 01 01) (WholeTimeOfDay 10 0 0))))
+        `shouldBe` Left (RecurrenceErrorTimeZoneNotFound "Nowhere")
+
   describe "runCalendarR" $
     it "supplies the VTIMEZONE that a quoted TZID refers to" $ do
       calendar <-

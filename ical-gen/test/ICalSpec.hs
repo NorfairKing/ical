@@ -13,6 +13,7 @@ import qualified Data.List.NonEmpty as NE
 import qualified Data.Map.Strict as M
 import qualified Data.Text as T
 import qualified Data.Text.Encoding as TE
+import Data.Text.Encoding.Error (UnicodeException (..))
 import Data.Time
 import ICal
 import ICal.Component.Gen ()
@@ -463,6 +464,200 @@ spec = do
         errorFile <- replaceExtension ".error" relCalFile
         pure $ pureGoldenStringFile (fromRelFile errorFile) err
 
+  -- The golden files of these calendars hold the messages of the errors, which
+  -- do not name their constructors.
+  -- These tests assert the errors themselves, down to the innermost one.
+  describe "parseICalendarByteString" $ do
+    let fixableCalendars :: [(Path Rel File, [ICalParseFixableError])]
+        fixableCalendars =
+          [ ([relfile|without-crlf.ics|], [ICalParseFixableErrorUnfolding UnfoldingFixableErrorNoCRLFAtEnd]),
+            ([relfile|lf-only.ics|], [ICalParseFixableErrorUnfolding UnfoldingFixableErrorLFOnlyLineEndings]),
+            ([relfile|control-character.ics|], [ICalParseFixableErrorContentLine (ContentLineFixableErrorControlCharacters "\a")]),
+            ([relfile|non-ascii-name.ics|], [ICalParseFixableErrorContentLine (ContentLineFixableErrorNonAsciiPropertyName "X-\196RGER")]),
+            ([relfile|non-ascii-parameter-name.ics|], [ICalParseFixableErrorContentLine (ContentLineFixableErrorNonAsciiParameterName "X-\196RGER")]),
+            ([relfile|duplicate-parameter.ics|], [ICalParseFixableErrorContentLine (ContentLineFixableErrorDuplicateParameter "LANGUAGE")]),
+            ( [relfile|link-relation-list.ics|],
+              [ICalParseFixableErrorContentLine (ContentLineFixableErrorParameterValueList "LINKREL" (ParamValueUnquoted "about" :| [ParamValueUnquoted "related"]))]
+            ),
+            ( [relfile|multiple-tzids.ics|],
+              [ ICalParseFixableErrorCalendar
+                  ( CalendarParseFixableErrorProperty
+                      ( PropertyFixableErrorPropertyType
+                          ( PropertyTypeFixableErrorParameter
+                              (ParameterParseFixableErrorMultipleParametersFound (ParamValueUnquoted "Example" :| [ParamValueUnquoted "Other"]))
+                          )
+                      )
+                  )
+              ]
+            ),
+            ( [relfile|until-and-count.ics|],
+              [ ICalParseFixableErrorCalendar
+                  ( CalendarParseFixableErrorProperty
+                      (PropertyFixableErrorPropertyType (PropertyTypeFixableErrorRecurrenceRuleHasBothUntilAndCount "20200201T000000Z" "3"))
+                  )
+              ]
+            ),
+            ( [relfile|dtstamp-floating.ics|],
+              [ ICalParseFixableErrorCalendar
+                  ( CalendarParseFixableErrorProperty
+                      (PropertyFixableErrorDateTimeNotUTC (DateTimeFloating (WholeLocalTime (fromGregorian 1996 7 4) (WholeTimeOfDay 12 0 0))))
+                  )
+              ]
+            ),
+            ([relfile|component-outside-calendar.ics|], [ICalParseFixableErrorCalendar (CalendarParseFixableErrorComponentOutsideCalendarOmitted (ComponentName "VEVENT"))]),
+            ( [relfile|missing-prodid.ics|],
+              [ ICalParseFixableErrorCalendar
+                  (CalendarParseFixableErrorMissingProductIdentifier (ProductIdentifier "-//CompanyThatOutputsInvalidIcal/AppThatOutputsInvalidIcal//EN"))
+              ]
+            ),
+            ( [relfile|until-date-timezone.ics|],
+              [ ICalParseFixableErrorCalendar
+                  ( CalendarParseFixableErrorObservanceUntilNotUTC
+                      (TimeZoneOffsetFrom (UTCOffset 3600))
+                      (UntilDate (Date (fromGregorian 1980 1 1)))
+                      (UntilDateTimeUTC (WholeUTCTime (fromGregorian 1979 12 31) 82800))
+                  )
+              ]
+            ),
+            ( [relfile|until-utc-date-start.ics|],
+              [ ICalParseFixableErrorCalendar
+                  ( CalendarParseFixableErrorUntilTypeGuess
+                      (DateTimeStartDate (Date (fromGregorian 2020 1 1)))
+                      (UntilDateTimeUTC (WholeUTCTime (fromGregorian 2020 1 3) 36000))
+                      (UntilDate (Date (fromGregorian 2020 1 3)))
+                  )
+              ]
+            ),
+            ( [relfile|invalid-until.ics|],
+              [ ICalParseFixableErrorCalendar
+                  ( CalendarParseFixableErrorUntilInTimeZoneGuess
+                      (DateTimeStartDateTime (DateTimeZoned "Europe/Kiev" (WholeLocalTime (fromGregorian 2022 7 5) (WholeTimeOfDay 18 0 0))))
+                      (UTCOffset 7200)
+                      (UntilDate (Date (fromGregorian 2022 7 17)))
+                      (UntilDateTimeUTC (WholeUTCTime (fromGregorian 2022 7 17) 57600))
+                  )
+              ]
+            ),
+            ( [relfile|until-utc-no-timezone-ahead.ics|],
+              [ ICalParseFixableErrorCalendar
+                  ( CalendarParseFixableErrorUntilWithoutTimeZoneGuess
+                      (DateTimeStartDateTime (DateTimeZoned "Europe/Berlin" (WholeLocalTime (fromGregorian 2020 1 1) (WholeTimeOfDay 10 0 0))))
+                      (UntilDateTimeUTC (WholeUTCTime (fromGregorian 2020 1 3) 32400))
+                      (UntilDateTimeFloating (WholeLocalTime (fromGregorian 2020 1 3) (WholeTimeOfDay 23 0 0)))
+                  ),
+                ICalParseFixableErrorCalendar (CalendarParseFixableErrorTimeZoneIdentifierWithoutTimeZone "Europe/Berlin")
+              ]
+            ),
+            ( [relfile|multiple-of-required-property.ics|],
+              [ ICalParseFixableErrorCalendar
+                  ( CalendarParseFixableErrorMoreThanOneRequiredPropertyValue
+                      "VERSION"
+                      (mkSimpleContentLineValue "2.0")
+                      (mkSimpleContentLineValue "3.0")
+                      [mkSimpleContentLineValue "4.0"]
+                  )
+              ]
+            ),
+            ([relfile|method-not-iana-token.ics|], [ICalParseFixableErrorCalendar (CalendarParseFixableErrorInvalidPropertyOmitted "METHOD:not a token")]),
+            ([relfile|journal-with-geo.ics|], [ICalParseFixableErrorCalendar (CalendarParseFixableErrorPropertyNotInComponent "GEO:1.0;2.0")]),
+            ( [relfile|due-and-duration.ics|],
+              [ICalParseFixableErrorCalendar (CalendarParseFixableErrorDurationOmittedBesideEnd "DUE" (DurationTime (DurTime SignPositive 1 0 0)))]
+            ),
+            ( [relfile|duration-without-start.ics|],
+              [ICalParseFixableErrorCalendar (CalendarParseFixableErrorDurationOmittedWithoutStart (DurationTime (DurTime SignPositive 1 0 0)))]
+            ),
+            ( [relfile|uid-exact-copies.ics|],
+              [ ICalParseFixableErrorCalendar (CalendarParseFixableErrorCopyOmitted (UID "0")),
+                ICalParseFixableErrorCalendar (CalendarParseFixableErrorCopyOmitted (UID "0")),
+                ICalParseFixableErrorCalendar (CalendarParseFixableErrorCopyOmitted (UID "0")),
+                ICalParseFixableErrorCalendar (CalendarParseFixableErrorCopyOmitted (UID "0")),
+                ICalParseFixableErrorCalendar (CalendarParseFixableErrorCopyOmitted (UID "0")),
+                ICalParseFixableErrorCalendar (CalendarParseFixableErrorDuplicateUIDReplaced (UID "0") (UID "0-2"))
+              ]
+            ),
+            ( [relfile|recurrence-id-date-timed-series.ics|],
+              [ ICalParseFixableErrorCalendar
+                  ( CalendarParseFixableErrorRecurrenceIdentifierGuess
+                      (DateTimeStartDateTime (DateTimeUTC (WholeUTCTime (fromGregorian 2020 1 1) 36000)))
+                      (RecurrenceIdentifierDate Nothing (Date (fromGregorian 2020 1 3)))
+                      (RecurrenceIdentifierDateTime Nothing (DateTimeUTC (WholeUTCTime (fromGregorian 2020 1 3) 36000)))
+                  )
+              ]
+            ),
+            ( [relfile|rrule-without-start-todo.ics|],
+              [ICalParseFixableErrorCalendar (CalendarParseFixableErrorRecurrenceRuleOmittedWithoutStart (makeRecurrenceRule FrequencyDaily))]
+            ),
+            ( [relfile|dtend-midnight-with-date-start.ics|],
+              [ ICalParseFixableErrorCalendar
+                  ( CalendarParseFixableErrorEndValueTypeFixed
+                      "DTEND"
+                      (DateTimeStartDate (Date (fromGregorian 2020 1 1)))
+                      (Right (DateTimeUTC (WholeUTCTime (fromGregorian 2020 1 2) 0)))
+                      (Left (Date (fromGregorian 2020 1 2)))
+                  )
+              ]
+            ),
+            ( [relfile|dtend-date-before-start.ics|],
+              [ ICalParseFixableErrorCalendar
+                  ( CalendarParseFixableErrorEndNotLaterOmitted
+                      "DTEND"
+                      (DateTimeStartDate (Date (fromGregorian 2020 1 2)))
+                      (Left (Date (fromGregorian 2020 1 1)))
+                  )
+              ]
+            ),
+            ([relfile|alarm-repeat-without-duration.ics|], [ICalParseFixableErrorCalendar (CalendarParseFixableErrorAlarmRepeatWithoutDurationOmitted (Repeat 4))]),
+            ( [relfile|alarm-duration-without-repeat.ics|],
+              [ICalParseFixableErrorCalendar (CalendarParseFixableErrorAlarmDurationWithoutRepeatOmitted (DurationTime (DurTime SignPositive 0 15 0)))]
+            ),
+            ([relfile|tzid-without-vtimezone-range.ics|], [ICalParseFixableErrorCalendar (CalendarParseFixableErrorTimeZoneIdentifierWithoutTimeZone "Nowhere")]),
+            ( [relfile|duplicate-timezones.ics|],
+              [ ICalParseFixableErrorCalendar (CalendarParseFixableErrorDuplicateTimeZoneOmitted "a"),
+                ICalParseFixableErrorCalendar (CalendarParseFixableErrorDuplicateTimeZoneOmitted "B")
+              ]
+            ),
+            ( [relfile|names-in-the-same-language.ics|],
+              [ ICalParseFixableErrorCalendar (CalendarParseFixableErrorDuplicateLanguageOmitted "NAME:Vacations"),
+                ICalParseFixableErrorCalendar (CalendarParseFixableErrorDuplicateLanguageOmitted "NAME;LANGUAGE=EN:Free days"),
+                ICalParseFixableErrorCalendar (CalendarParseFixableErrorDuplicateLanguageOmitted "NAME;LANGUAGE=\"en\":Leave")
+              ]
+            )
+          ]
+    forM_ fixableCalendars $ \(file, expected) ->
+      it (unwords ["makes exactly the expected fixes to", fromRelFile file]) $ do
+        contents <- SB.readFile (fromRelFile (calendarFixableDir </> file))
+        fmap (notesFixableErrors . snd) (runConformLenient (parseICalendarByteString contents))
+          `shouldBe` Right expected
+    let errorCalendars :: [(Path Rel File, ICalParseError)]
+        errorCalendars =
+          [ ([relfile|not-utf-8.ics|], ICalParseErrorTextDecoding (DecodeError "Data.Text.Encoding: Invalid UTF-8 stream" (Just 0xff))),
+            ([relfile|missing-line-break-at-the-end.ics|], ICalParseErrorUnfolding UnfoldingErrorNoCRLFAtEnd),
+            ([relfile|alarm-display-without-description.ics|], ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty "DESCRIPTION")),
+            ([relfile|alarm-email-without-attendees.ics|], ICalParseErrorCalendar (CalendarParseErrorAlarm AlarmParseErrorMissingAttendees)),
+            ([relfile|timezone-without-observances.ics|], ICalParseErrorCalendar (CalendarParseErrorTimeZone TimeZoneParseErrorNoObservances)),
+            ( [relfile|timezone-dtstart-date.ics|],
+              ICalParseErrorCalendar (CalendarParseErrorTimeZone (TimeZoneParseErrorDTStartNotDateTime (DateTimeStartDate (Date (fromGregorian 1970 1 1)))))
+            ),
+            ([relfile|missing-begin.ics|], ICalParseErrorCalendar (CalendarParseErrorProperty (PropertyParseErrorMismatchedPropertyName "BEGIN" "PRODID"))),
+            ([relfile|without-components.ics|], ICalParseErrorCalendar CalendarParseErrorCalendarWithoutComponents),
+            ([relfile|stream-without-calendars.ics|], ICalParseErrorCalendar CalendarParseErrorStreamWithoutCalendars),
+            ( [relfile|observance-until-before-year-0.ics|],
+              ICalParseErrorCalendar
+                ( CalendarParseErrorObservanceUntilUnfixable
+                    (TimeZoneOffsetFrom (UTCOffset 3600))
+                    (UntilDateTimeFloating (WholeLocalTime (fromGregorian 0 1 1) (WholeTimeOfDay 0 0 0)))
+                )
+            ),
+            ([relfile|missing-end.ics|], ICalParseErrorCalendar (CalendarParseErrorGeneralComponent (ComponentParseErrorMissingEnd (ComponentName "VCALENDAR")))),
+            ( [relfile|missing-end-event.ics|],
+              ICalParseErrorCalendar (CalendarParseErrorGeneralComponent (ComponentParseErrorIncorrectEnd (ComponentName "VEVENT") (ComponentName "VCALENDAR")))
+            )
+          ]
+    forM_ errorCalendars $ \(file, expected) ->
+      it (unwords ["refuses", fromRelFile file, "with exactly the expected error"]) $ do
+        contents <- SB.readFile (fromRelFile (calendarErrorDir </> file))
+        runConformLenient (parseICalendarByteString contents) `shouldBe` Left expected
+
   describe "parseVCalendar" $ do
     -- [section 3.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6)
     --
@@ -518,6 +713,24 @@ spec = do
         `shouldBe` (makeCalendar (ProductIdentifier "Example"))
           { calendarEvents = [makeEvent (UID "1") (DateTimeStamp (WholeUTCTime (fromGregorian 2020 1 1) 0))]
           }
+    it "reports the content lines that it omits after the calendar" $
+      fmap
+        (notesFixableErrors . snd)
+        ( runConformLenient $
+            parseVCalendar $
+              T.concat
+                [ "BEGIN:VCALENDAR\r\n",
+                  "PRODID:Example\r\n",
+                  "VERSION:2.0\r\n",
+                  "BEGIN:VEVENT\r\n",
+                  "DTSTAMP:20200101T000000Z\r\n",
+                  "UID:0\r\n",
+                  "END:VEVENT\r\n",
+                  "END:VCALENDAR\r\n",
+                  "SUMMARY:after the end\r\n"
+                ]
+        )
+        `shouldBe` Right [ICalParseFixableErrorCalendar (CalendarParseFixableErrorTrailingContentLinesOmitted (NE.singleton "SUMMARY:after the end"))]
     -- [section 3.6.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.5)
     --
     -- @

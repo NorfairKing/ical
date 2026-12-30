@@ -5,14 +5,19 @@
 
 module ICal.PropertyType.DurationSpec (spec) where
 
+import Data.List.NonEmpty (NonEmpty (..))
+import qualified Data.List.NonEmpty as NE
+import qualified Data.Set as S
 import Data.Time (NominalDiffTime)
 import ICal.ContentLine
+import ICal.PropertyType.Class
 import ICal.PropertyType.Duration
 import ICal.PropertyType.Duration.Gen ()
 import ICal.PropertyType.Gen
 import Test.QuickCheck (checkCoverage, cover)
 import Test.Syd
 import Test.Syd.Validity
+import Text.Megaparsec (ErrorItem (..), ParseError (..), ParseErrorBundle (..), PosState (..), defaultTabWidth, initialPos)
 
 spec :: Spec
 spec = do
@@ -28,6 +33,26 @@ spec = do
         forAllValid $ \duration ->
           cover 1 (abs (durationNominalDiffTime duration) > 1000 * 86400) "over a thousand days" True
     propertyTypeSpec @Duration
+    propertyTypeRefusesSpec @Duration
+      (mkSimpleContentLineValue "soon")
+      ( PropertyTypeParseErrorUnparseableDuration
+          ParseErrorBundle
+            { bundleErrors =
+                TrivialError
+                  0
+                  (Just (Tokens (NE.singleton 's')))
+                  (S.fromList (map (Tokens . NE.singleton) ['+', '-', 'P']))
+                  :| [],
+              bundlePosState =
+                PosState
+                  { pstateInput = "soon",
+                    pstateOffset = 0,
+                    pstateSourcePos = initialPos "",
+                    pstateTabWidth = defaultTabWidth,
+                    pstateLinePrefix = ""
+                  }
+            }
+      )
   describe "durationP" $ do
     propertyTypeParseExampleSpec (mkSimpleContentLineValue "+P1W") (DurationWeek (DurWeek SignPositive 1))
     -- From the spec:
