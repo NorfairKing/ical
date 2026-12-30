@@ -307,6 +307,34 @@ propertyRefusesSpec input expected = withFrozenCallStack $
           expectationFailure $
             unlines ["Should have refused this value but parsed it into:", ppShow (value :: a)]
 
+-- | Strict parsing must refuse this content line, and lenient parsing must read
+-- it as this value, with exactly these fixable errors.
+propertyFixesSpec ::
+  forall a.
+  (HasCallStack, Show a, Eq a, IsProperty a) =>
+  ContentLine ->
+  a ->
+  NonEmpty PropertyFixableError ->
+  Spec
+propertyFixesSpec input expected fixableErrors = withFrozenCallStack $ do
+  it "refuses this example when parsing strictly" $
+    context (show input) $
+      case runConformStrict (propertyContentLineP input) of
+        Left _ -> pure ()
+        Right value ->
+          expectationFailure $
+            unlines ["Should have refused this value but parsed it into:", ppShow (value :: a)]
+  it "fixes this example with exactly the right errors when parsing leniently" $
+    context (show input) $
+      runConformLenient (propertyContentLineP input)
+        `shouldBe` Right
+          ( expected,
+            Notes
+              { notesFixableErrors = NE.toList fixableErrors,
+                notesWarnings = []
+              }
+          )
+
 propertySpec ::
   forall a.
   (HasCallStack, Show a, Eq a, GenValid a, IsProperty a) =>

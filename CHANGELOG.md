@@ -95,6 +95,14 @@
   overrides stays as its series describes it.
   Parsing a calendar with nothing but such events fails with
   `CalendarParseErrorCalendarWithoutComponents`.
+* Lenient parsing reads a date in a `DTSTART`, `DTEND`, `DUE`, `RECURRENCE-ID`,
+  `EXDATE` or `RDATE` as a `DATE` when no `VALUE` parameter says that it is one, as
+  in `DTSTART:20081006`, as the fixable error
+  `PropertyFixableErrorDateWithoutValueDataType`.
+  It omits a `TZID` on such a date, because RFC 5545 section 3.2.19 does not allow
+  one, as the fixable error `PropertyTypeFixableErrorParameterOmitted`.
+  Before, it omitted the property. Strict parsing still refuses it.
+  `wrapDateTimeOrDateP` parses such a property.
 * `Version` follows the `vervalue` grammar: an optional minimum and a maximum
   `VersionIdentifier`. Parsing an empty `VERSION`, or one with more than two
   versions, fails with `PropertyParseErrorUnReadableVersion`.

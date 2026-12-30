@@ -1,0 +1,17 @@
+The value of ContentLineName {unContentLineName = "DTSTART"} is a DATE, but it has no VALUE parameter that says so, so it was read as a DATE: "20200101"
+The value of ContentLineName {unContentLineName = "DTEND"} is a DATE, but it has no VALUE parameter that says so, so it was read as a DATE: "20200103"
+The value of ContentLineName {unContentLineName = "EXDATE"} is a DATE, but it has no VALUE parameter that says so, so it was read as a DATE: "20200108"
+The value of ContentLineName {unContentLineName = "RDATE"} is a DATE, but it has no VALUE parameter that says so, so it was read as a DATE: "20200110"
+The value of ContentLineName {unContentLineName = "DTSTART"} is a DATE, but it has no VALUE parameter that says so, so it was read as a DATE: "20200116"
+The value of ContentLineName {unContentLineName = "RECURRENCE-ID"} is a DATE, but it has no VALUE parameter that says so, so it was read as a DATE: "20200115"
+The value of ContentLineName {unContentLineName = "DTEND"} is a DATE, but it has no VALUE parameter that says so, so it was read as a DATE: "20200118"
+The value of ContentLineName {unContentLineName = "DTSTART"} is a DATE, but it has no VALUE parameter that says so, so it was read as a DATE: "20200101"
+A parameter that the value has no use for was omitted: ParamName {unParamName = "TZID"} ParamValueUnquoted "US/Pacific" :| []
+The value of ContentLineName {unContentLineName = "DTEND"} is a DATE, but it has no VALUE parameter that says so, so it was read as a DATE: "20200102"
+A parameter that the value has no use for was omitted: ParamName {unParamName = "TZID"} ParamValueUnquoted "US/Pacific" :| []
+The value of ContentLineName {unContentLineName = "DTSTART"} is a DATE, but it has no VALUE parameter that says so, so it was read as a DATE: "20200101"
+The value type of ContentLineName {unContentLineName = "DTEND"} did not match the value type of DTSTART, so it was changed: DateTimeStartDate (Date {unDate = 2020-01-01}) Right (DateTimeUTC (WholeUTCTime {wholeUTCTimeDay = 2020-01-02, wholeUTCTimeSecondOfDay = 43200})) Left (Date {unDate = 2020-01-03})
+The value of ContentLineName {unContentLineName = "DTEND"} is a DATE, but it has no VALUE parameter that says so, so it was read as a DATE: "20200103"
+The value type of ContentLineName {unContentLineName = "DTEND"} did not match the value type of DTSTART, so it was changed: DateTimeStartDateTime (DateTimeUTC (WholeUTCTime {wholeUTCTimeDay = 2020-01-01, wholeUTCTimeSecondOfDay = 36000})) Left (Date {unDate = 2020-01-03}) Right (DateTimeUTC (WholeUTCTime {wholeUTCTimeDay = 2020-01-03, wholeUTCTimeSecondOfDay = 0}))
+The value of ContentLineName {unContentLineName = "DTSTART"} is a DATE, but it has no VALUE parameter that says so, so it was read as a DATE: "20200101"
+The value of ContentLineName {unContentLineName = "DUE"} is a DATE, but it has no VALUE parameter that says so, so it was read as a DATE: "20200102"

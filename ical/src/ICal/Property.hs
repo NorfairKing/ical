@@ -21,7 +21,7 @@ module ICal.Property where
 import Conformance
 import Control.DeepSeq
 import Control.Exception
-import Control.Monad (mfilter, when)
+import Control.Monad (forM_, mfilter, when)
 import Data.Bits (Bits, toIntegralSized)
 import qualified Data.CaseInsensitive as CI
 import qualified Data.Char as Char
@@ -127,6 +127,9 @@ data PropertyFixableError
   | -- | A property without the VALUE parameter that it requires, which is read
     -- as the only value type that it can have
     PropertyFixableErrorMissingValueDataType !ContentLineName !ValueDataType
+  | -- | A value that is a DATE, or a list of them, without the VALUE parameter
+    -- that says so, which is read as a DATE
+    PropertyFixableErrorDateWithoutValueDataType !ContentLineName !Text
   | -- | A hierarchical relationship with a TEXT, where only a UID is allowed,
     -- which is read as a UID
     PropertyFixableErrorHierarchicalRelationshipWithText !RelationshipType !Text
@@ -150,6 +153,9 @@ instance Exception PropertyFixableError where
     -- [check:ref PropertyFixableErrorMissingValueDataType]
     PropertyFixableErrorMissingValueDataType name valueDataType ->
       unwords ["The property", show @ContentLineName name, "must have a VALUE parameter, but does not, so its value type was assumed to be", show @ValueDataType valueDataType]
+    -- [check:ref PropertyFixableErrorDateWithoutValueDataType]
+    PropertyFixableErrorDateWithoutValueDataType name t ->
+      unwords ["The value of", show @ContentLineName name, "is a DATE, but it has no VALUE parameter that says so, so it was read as a DATE:", show @Text t]
     -- [check:ref PropertyFixableErrorHierarchicalRelationshipWithText]
     PropertyFixableErrorHierarchicalRelationshipWithText relationshipType t ->
       unwords ["A relationship of type", show @RelationshipType relationshipType, "must have a UID as its value, but has a TEXT, so it was read as a UID:", show @Text t]
@@ -257,6 +263,54 @@ wrapPropertyTypeWithoutDefaultP func clv = do
         (propertyName (Proxy :: Proxy property))
         (propertyTypeValueType (Proxy :: Proxy propertyType))
   wrapPropertyTypeP func clv
+
+-- | A property of which the value is a DATE-TIME, or a list of them, unless its
+-- VALUE parameter says that it is a DATE.
+--
+-- Parsing a DATE without that VALUE parameter reads it as a DATE, as a fixable
+-- error.
+-- Only a value that is a DATE exactly can be one, because a guess about any
+-- other value could give another day.
+--
+-- [RFC 5545 section 3.2.20](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.20)
+--
+-- @
+-- If the property's value is the default value type, then this
+-- parameter need not be specified.  However, if the property's
+-- default value type is overridden by some other allowable value
+-- type, then this parameter MUST be specified.
+-- @
+--
+-- That leaves out the TZID too:
+--
+-- [RFC 5545 section 3.2.19](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.19)
+--
+-- @
+-- The "TZID" property parameter MUST NOT be applied to DATE
+-- properties and DATE-TIME or TIME properties whose time values are
+-- specified in UTC.
+-- @
+wrapDateTimeOrDateP ::
+  forall dateTime date property.
+  (IsPropertyType dateTime, IsPropertyType date, IsProperty property) =>
+  (dateTime -> property) ->
+  (date -> property) ->
+  (ContentLineValue -> Conform PropertyParseError PropertyFixableError Void property)
+wrapDateTimeOrDateP fromDateTime fromDate clv = do
+  let params = contentLineValueParams clv
+  let valueName = parameterName (Proxy :: Proxy ValueDataType)
+  let timeZoneName = parameterName (Proxy :: Proxy TimeZoneIdentifierParam)
+  let withoutParams = clv {contentLineValueParams = M.delete valueName (M.delete timeZoneName params)}
+  case runConformStrict (propertyTypeP withoutParams) of
+    Left _ -> wrapPropertyTypeP fromDateTime clv
+    Right date -> do
+      emitFixableError $
+        PropertyFixableErrorDateWithoutValueDataType
+          (propertyName (Proxy :: Proxy property))
+          (contentLineValueRaw clv)
+      forM_ (M.lookup timeZoneName params) $
+        emitFixableError . PropertyFixableErrorPropertyType . PropertyTypeFixableErrorParameterOmitted timeZoneName
+      pure (fromDate date)
 
 -- | A date-time that the spec requires to be in UTC.
 --
@@ -2162,7 +2216,7 @@ instance IsProperty DateTimeEnd where
   propertyP clv = do
     mValue <- propertyParamP clv
     case mValue of
-      Just ValueDataTypeDateTime -> wrapPropertyTypeP DateTimeEndDateTime clv
+      Just ValueDataTypeDateTime -> wrapDateTimeOrDateP DateTimeEndDateTime DateTimeEndDate clv
       Just ValueDataTypeDate -> wrapPropertyTypeP DateTimeEndDate clv
       Just _ -> unfixableError $ PropertyParseErrorValueMismatch "DTEND" mValue (Just ValueDataTypeDateTime) [ValueDataTypeDate]
       -- [section 3.8.2.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.2)
@@ -2170,7 +2224,7 @@ instance IsProperty DateTimeEnd where
       -- @
       -- Value Type:  The default value type is DATE-TIME.
       -- @
-      Nothing -> wrapPropertyTypeP DateTimeEndDateTime clv
+      Nothing -> wrapDateTimeOrDateP DateTimeEndDateTime DateTimeEndDate clv
 
   propertyB = \case
     DateTimeEndDateTime dateTime -> propertyTypeB dateTime
@@ -2264,7 +2318,7 @@ instance IsProperty DateTimeDue where
   propertyP clv = do
     mValue <- propertyParamP clv
     case mValue of
-      Just ValueDataTypeDateTime -> wrapPropertyTypeP DateTimeDueDateTime clv
+      Just ValueDataTypeDateTime -> wrapDateTimeOrDateP DateTimeDueDateTime DateTimeDueDate clv
       Just ValueDataTypeDate -> wrapPropertyTypeP DateTimeDueDate clv
       Just _ -> unfixableError $ PropertyParseErrorValueMismatch "DUE" mValue (Just ValueDataTypeDateTime) [ValueDataTypeDate]
       -- [section 3.8.2.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.2)
@@ -2272,7 +2326,7 @@ instance IsProperty DateTimeDue where
       -- @
       -- Value Type:  The default value type is DATE-TIME.
       -- @
-      Nothing -> wrapPropertyTypeP DateTimeDueDateTime clv
+      Nothing -> wrapDateTimeOrDateP DateTimeDueDateTime DateTimeDueDate clv
 
   propertyB = \case
     DateTimeDueDateTime dateTime -> propertyTypeB dateTime
@@ -2374,7 +2428,7 @@ instance IsProperty DateTimeStart where
   propertyP clv = do
     mValue <- propertyParamP clv
     case mValue of
-      Just ValueDataTypeDateTime -> wrapPropertyTypeP DateTimeStartDateTime clv
+      Just ValueDataTypeDateTime -> wrapDateTimeOrDateP DateTimeStartDateTime DateTimeStartDate clv
       Just ValueDataTypeDate -> wrapPropertyTypeP DateTimeStartDate clv
       Just _ -> unfixableError $ PropertyParseErrorValueMismatch "DTSTART" mValue (Just ValueDataTypeDateTime) [ValueDataTypeDate]
       -- [section 3.8.2.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.2)
@@ -2382,7 +2436,7 @@ instance IsProperty DateTimeStart where
       -- @
       -- Value Type:  The default value type is DATE-TIME.
       -- @
-      Nothing -> wrapPropertyTypeP DateTimeStartDateTime clv
+      Nothing -> wrapDateTimeOrDateP DateTimeStartDateTime DateTimeStartDate clv
   propertyB = \case
     DateTimeStartDateTime dateTime -> propertyTypeB dateTime
     -- [section 3.8.2.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.2)
@@ -3600,7 +3654,7 @@ instance IsProperty RecurrenceIdentifier where
     mValue <- propertyParamP clv
     mRecurrenceRangeIdentifier <- propertyParamP clv
     case mValue of
-      Just ValueDataTypeDateTime -> wrapPropertyTypeP (RecurrenceIdentifierDateTime mRecurrenceRangeIdentifier) clv
+      Just ValueDataTypeDateTime -> wrapDateTimeOrDateP (RecurrenceIdentifierDateTime mRecurrenceRangeIdentifier) (RecurrenceIdentifierDate mRecurrenceRangeIdentifier) clv
       Just ValueDataTypeDate -> wrapPropertyTypeP (RecurrenceIdentifierDate mRecurrenceRangeIdentifier) clv
       Just _ -> unfixableError $ PropertyParseErrorValueMismatch "RECURRENCE-ID" mValue (Just ValueDataTypeDateTime) [ValueDataTypeDate]
       -- [section 3.8.2.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.2)
@@ -3608,7 +3662,7 @@ instance IsProperty RecurrenceIdentifier where
       -- @
       -- Value Type:  The default value type is DATE-TIME.
       -- @
-      Nothing -> wrapPropertyTypeP (RecurrenceIdentifierDateTime mRecurrenceRangeIdentifier) clv
+      Nothing -> wrapDateTimeOrDateP (RecurrenceIdentifierDateTime mRecurrenceRangeIdentifier) (RecurrenceIdentifierDate mRecurrenceRangeIdentifier) clv
   propertyB = \case
     -- [section 3.8.2.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.2)
     --
@@ -4440,10 +4494,10 @@ instance IsProperty ExceptionDateTimes where
     -- Value Type:  The default value type for this property is DATE-TIME.
     -- @
     case mValue of
-      Just ValueDataTypeDateTime -> wrapPropertyTypeP ExceptionDateTimes clv
+      Just ValueDataTypeDateTime -> wrapDateTimeOrDateP ExceptionDateTimes ExceptionDateTimesDates clv
       Just ValueDataTypeDate -> wrapPropertyTypeP ExceptionDateTimesDates clv
       Just _ -> unfixableError $ PropertyParseErrorValueMismatch "EXDATE" mValue (Just ValueDataTypeDateTime) [ValueDataTypeDate]
-      Nothing -> wrapPropertyTypeP ExceptionDateTimes clv
+      Nothing -> wrapDateTimeOrDateP ExceptionDateTimes ExceptionDateTimesDates clv
 
   propertyB = \case
     ExceptionDateTimes dts -> propertyTypeB dts
@@ -4583,7 +4637,7 @@ instance IsProperty RecurrenceDateTimes where
   propertyP clv = do
     mValue <- propertyParamP clv
     case mValue of
-      Just ValueDataTypeDateTime -> wrapPropertyTypeP RecurrenceDateTimes clv
+      Just ValueDataTypeDateTime -> wrapDateTimeOrDateP RecurrenceDateTimes RecurrenceDateTimesDates clv
       Just ValueDataTypePeriod -> wrapPropertyTypeP RecurrenceDateTimesPeriods clv
       Just ValueDataTypeDate -> wrapPropertyTypeP RecurrenceDateTimesDates clv
       Just _ -> unfixableError $ PropertyParseErrorValueMismatch "RDATE" mValue (Just ValueDataTypeDateTime) [ValueDataTypePeriod, ValueDataTypeDate]
@@ -4592,7 +4646,7 @@ instance IsProperty RecurrenceDateTimes where
       -- @
       -- Value Type:  The default value type for this property is DATE-TIME.
       -- @
-      Nothing -> wrapPropertyTypeP RecurrenceDateTimes clv
+      Nothing -> wrapDateTimeOrDateP RecurrenceDateTimes RecurrenceDateTimesDates clv
 
   propertyB = \case
     RecurrenceDateTimes dts -> propertyTypeB dts

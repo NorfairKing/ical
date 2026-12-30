@@ -124,7 +124,7 @@ src/icalendar/tests/calendars/pr_480_summary_with_colon.ics: rejected: ICalParse
 src/icalendar/tests/calendars/rfc_5545_RDATE_example.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "VERSION"}))
 src/icalendar/tests/calendars/rfc_6868.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "VERSION"}))
 src/icalendar/tests/calendars/rfc_7256_multi_value_parameters.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "VERSION"}))
-src/icalendar/tests/calendars/rfc_7265_appendix_example_1_ical.ics: rejected: ICalParseErrorCalendar CalendarParseErrorCalendarWithoutComponents
+src/icalendar/tests/calendars/rfc_7265_appendix_example_1_ical.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorCalendar (CalendarParseFixableErrorUnparsablePropertyOmitted (ContentLine {contentLineName = ContentLineName {unContentLineName = "DTSTART"}, contentLin
 src/icalendar/tests/calendars/rfc_7265_appendix_example_2_ical.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorUnfolding UnfoldingFixableErrorNoCRLFAtEnd)
 src/icalendar/tests/calendars/rfc_7265_example_1.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "VERSION"}))
 src/icalendar/tests/calendars/rfc_7529.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "DTSTAMP"}))

@@ -90,6 +90,9 @@ extra-source-files:
     test_resources/calendar/fixable/control-character.fixed
     test_resources/calendar/fixable/control-character.fixes
     test_resources/calendar/fixable/control-character.ics
+    test_resources/calendar/fixable/date-without-value.fixed
+    test_resources/calendar/fixable/date-without-value.fixes
+    test_resources/calendar/fixable/date-without-value.ics
     test_resources/calendar/fixable/descriptions-in-the-same-language.fixed
     test_resources/calendar/fixable/descriptions-in-the-same-language.fixes
     test_resources/calendar/fixable/descriptions-in-the-same-language.ics

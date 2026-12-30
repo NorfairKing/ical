@@ -18,7 +18,7 @@ import qualified Data.Set.NonEmpty as NES
 import qualified Data.Text as T
 import Data.Time
 import Data.Void
-import ICal.ContentLine (ContentLineValue (..), ParamName, ParamValue (..))
+import ICal.ContentLine (ContentLine, ContentLineValue (..), ParamName, ParamValue (..))
 import ICal.Parameter
 import ICal.Property
 import ICal.Property.Gen
@@ -259,6 +259,41 @@ spec = do
   describe "RecurrenceIdentifier" $ do
     genValidSpec @RecurrenceIdentifier
     propertySpec @RecurrenceIdentifier
+    -- [section 3.2.20](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.20)
+    --
+    -- @
+    -- If the property's value is the default value type, then this
+    -- parameter need not be specified.  However, if the property's
+    -- default value type is overridden by some other allowable value
+    -- type, then this parameter MUST be specified.
+    -- @
+    propertyFixesSpec
+      "RECURRENCE-ID:20081006"
+      (RecurrenceIdentifierDate Nothing (Date (fromGregorian 2008 10 06)))
+      (PropertyFixableErrorDateWithoutValueDataType "RECURRENCE-ID" "20081006" :| [])
+    propertyFixesSpec
+      "RECURRENCE-ID;VALUE=DATE-TIME:20081006"
+      (RecurrenceIdentifierDate Nothing (Date (fromGregorian 2008 10 06)))
+      (PropertyFixableErrorDateWithoutValueDataType "RECURRENCE-ID" "20081006" :| [])
+    propertyFixesSpec
+      "RECURRENCE-ID;RANGE=THISANDFUTURE:20081006"
+      (RecurrenceIdentifierDate (Just RecurrenceIdentifierRangeThisAndFuture) (Date (fromGregorian 2008 10 06)))
+      (PropertyFixableErrorDateWithoutValueDataType "RECURRENCE-ID" "20081006" :| [])
+    propertyFixesSpec
+      "RECURRENCE-ID;VALUE=DATE-TIME;RANGE=THISANDFUTURE:20081006"
+      (RecurrenceIdentifierDate (Just RecurrenceIdentifierRangeThisAndFuture) (Date (fromGregorian 2008 10 06)))
+      (PropertyFixableErrorDateWithoutValueDataType "RECURRENCE-ID" "20081006" :| [])
+    -- [section 3.2.19](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.19)
+    --
+    -- @
+    -- The "TZID" property parameter MUST NOT be applied to DATE
+    -- properties and DATE-TIME or TIME properties whose time values are
+    -- specified in UTC.
+    -- @
+    propertyFixesSpec
+      "RECURRENCE-ID;TZID=Europe/Zurich:20081006"
+      (RecurrenceIdentifierDate Nothing (Date (fromGregorian 2008 10 06)))
+      (PropertyFixableErrorDateWithoutValueDataType "RECURRENCE-ID" "20081006" :| [PropertyFixableErrorPropertyType (PropertyTypeFixableErrorParameterOmitted "TZID" (ParamValueUnquoted "Europe/Zurich" :| []))])
     propertyParseExampleSpec
       "RECURRENCE-ID;VALUE=DATE-TIME;RANGE=THISANDFUTURE:19980401T133000Z"
       (RecurrenceIdentifierDateTime (Just RecurrenceIdentifierRangeThisAndFuture) (DateTimeUTC (WholeUTCTime (fromGregorian 1998 04 01) 48600)))
@@ -377,6 +412,33 @@ spec = do
   describe "DateTimeDue" $ do
     genValidSpec @DateTimeDue
     propertySpec @DateTimeDue
+    -- [section 3.2.20](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.20)
+    --
+    -- @
+    -- If the property's value is the default value type, then this
+    -- parameter need not be specified.  However, if the property's
+    -- default value type is overridden by some other allowable value
+    -- type, then this parameter MUST be specified.
+    -- @
+    propertyFixesSpec
+      "DUE:20081006"
+      (DateTimeDueDate (Date (fromGregorian 2008 10 06)))
+      (PropertyFixableErrorDateWithoutValueDataType "DUE" "20081006" :| [])
+    propertyFixesSpec
+      "DUE;VALUE=DATE-TIME:20081006"
+      (DateTimeDueDate (Date (fromGregorian 2008 10 06)))
+      (PropertyFixableErrorDateWithoutValueDataType "DUE" "20081006" :| [])
+    -- [section 3.2.19](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.19)
+    --
+    -- @
+    -- The "TZID" property parameter MUST NOT be applied to DATE
+    -- properties and DATE-TIME or TIME properties whose time values are
+    -- specified in UTC.
+    -- @
+    propertyFixesSpec
+      "DUE;TZID=Europe/Zurich:20081006"
+      (DateTimeDueDate (Date (fromGregorian 2008 10 06)))
+      (PropertyFixableErrorDateWithoutValueDataType "DUE" "20081006" :| [PropertyFixableErrorPropertyType (PropertyTypeFixableErrorParameterOmitted "TZID" (ParamValueUnquoted "Europe/Zurich" :| []))])
     propertyRefusesSpec @DateTimeDue "DUE;VALUE=TEXT:foo" (PropertyParseErrorValueMismatch "DUE" (Just ValueDataTypeText) (Just ValueDataTypeDateTime) [ValueDataTypeDate])
 
     -- [section 3.8.2.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.3)
@@ -391,6 +453,50 @@ spec = do
   describe "DateTimeStart" $ do
     genValidSpec @DateTimeStart
     propertySpec @DateTimeStart
+    -- [check:tag PropertyFixableErrorDateWithoutValueDataType] Make sure that this still reaches the error.
+    -- [section 3.2.20](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.20)
+    --
+    -- @
+    -- If the property's value is the default value type, then this
+    -- parameter need not be specified.  However, if the property's
+    -- default value type is overridden by some other allowable value
+    -- type, then this parameter MUST be specified.
+    -- @
+    propertyFixesSpec
+      "DTSTART:20081006"
+      (DateTimeStartDate (Date (fromGregorian 2008 10 06)))
+      (PropertyFixableErrorDateWithoutValueDataType "DTSTART" "20081006" :| [])
+    propertyFixesSpec
+      "DTSTART;VALUE=DATE-TIME:20081006"
+      (DateTimeStartDate (Date (fromGregorian 2008 10 06)))
+      (PropertyFixableErrorDateWithoutValueDataType "DTSTART" "20081006" :| [])
+    -- [section 3.2.19](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.19)
+    --
+    -- @
+    -- The "TZID" property parameter MUST NOT be applied to DATE
+    -- properties and DATE-TIME or TIME properties whose time values are
+    -- specified in UTC.
+    -- @
+    propertyFixesSpec
+      "DTSTART;TZID=Europe/Zurich:20081006"
+      (DateTimeStartDate (Date (fromGregorian 2008 10 06)))
+      (PropertyFixableErrorDateWithoutValueDataType "DTSTART" "20081006" :| [PropertyFixableErrorPropertyType (PropertyTypeFixableErrorParameterOmitted "TZID" (ParamValueUnquoted "Europe/Zurich" :| []))])
+    let notDates :: [(String, ContentLine)]
+        notDates =
+          [ ("a day short of a digit", "DTSTART:2008100"),
+            ("a digit too many", "DTSTART:200810060"),
+            ("a month that does not exist", "DTSTART:20081306"),
+            ("a day that does not exist", "DTSTART:20080230"),
+            ("the UTC designator", "DTSTART:20081006Z"),
+            ("separators", "DTSTART:2008-10-06"),
+            ("whitespace", "DTSTART: 20081006"),
+            ("two dates", "DTSTART:20081006,20081007")
+          ]
+    forM_ notDates $ \(description, contentLine) ->
+      it (unwords ["does not read a value with", description, "as a date"]) $
+        case runConformLenient (propertyContentLineP contentLine) of
+          Left _ -> pure ()
+          Right (value, _) -> expectationFailure $ show (value :: DateTimeStart)
     propertyRefusesSpec @DateTimeStart "DTSTART;VALUE=TEXT:foo" (PropertyParseErrorValueMismatch "DTSTART" (Just ValueDataTypeText) (Just ValueDataTypeDateTime) [ValueDataTypeDate])
     propertyExampleSpec
       "DTSTART:19980118T073000Z"
@@ -758,6 +864,33 @@ spec = do
   describe "DateTimeEnd" $ do
     genValidSpec @DateTimeEnd
     propertySpec @DateTimeEnd
+    -- [section 3.2.20](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.20)
+    --
+    -- @
+    -- If the property's value is the default value type, then this
+    -- parameter need not be specified.  However, if the property's
+    -- default value type is overridden by some other allowable value
+    -- type, then this parameter MUST be specified.
+    -- @
+    propertyFixesSpec
+      "DTEND:20081006"
+      (DateTimeEndDate (Date (fromGregorian 2008 10 06)))
+      (PropertyFixableErrorDateWithoutValueDataType "DTEND" "20081006" :| [])
+    propertyFixesSpec
+      "DTEND;VALUE=DATE-TIME:20081006"
+      (DateTimeEndDate (Date (fromGregorian 2008 10 06)))
+      (PropertyFixableErrorDateWithoutValueDataType "DTEND" "20081006" :| [])
+    -- [section 3.2.19](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.19)
+    --
+    -- @
+    -- The "TZID" property parameter MUST NOT be applied to DATE
+    -- properties and DATE-TIME or TIME properties whose time values are
+    -- specified in UTC.
+    -- @
+    propertyFixesSpec
+      "DTEND;TZID=Europe/Zurich:20081006"
+      (DateTimeEndDate (Date (fromGregorian 2008 10 06)))
+      (PropertyFixableErrorDateWithoutValueDataType "DTEND" "20081006" :| [PropertyFixableErrorPropertyType (PropertyTypeFixableErrorParameterOmitted "TZID" (ParamValueUnquoted "Europe/Zurich" :| []))])
     propertyRefusesSpec @DateTimeEnd "DTEND;VALUE=TEXT:foo" (PropertyParseErrorValueMismatch "DTEND" (Just ValueDataTypeText) (Just ValueDataTypeDateTime) [ValueDataTypeDate])
 
     -- From the spec:
@@ -1521,6 +1654,37 @@ spec = do
   describe "ExceptionDateTimes" $ do
     genValidSpec @ExceptionDateTimes
     propertySpec @ExceptionDateTimes
+    -- [section 3.2.20](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.20)
+    --
+    -- @
+    -- If the property's value is the default value type, then this
+    -- parameter need not be specified.  However, if the property's
+    -- default value type is overridden by some other allowable value
+    -- type, then this parameter MUST be specified.
+    -- @
+    propertyFixesSpec
+      "EXDATE:20081006,20081007"
+      (ExceptionDateTimesDates (NES.fromList [Date (fromGregorian 2008 10 06), Date (fromGregorian 2008 10 07)]))
+      (PropertyFixableErrorDateWithoutValueDataType "EXDATE" "20081006,20081007" :| [])
+    propertyFixesSpec
+      "EXDATE;VALUE=DATE-TIME:20081006,20081007"
+      (ExceptionDateTimesDates (NES.fromList [Date (fromGregorian 2008 10 06), Date (fromGregorian 2008 10 07)]))
+      (PropertyFixableErrorDateWithoutValueDataType "EXDATE" "20081006,20081007" :| [])
+    -- [section 3.2.19](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.19)
+    --
+    -- @
+    -- The "TZID" property parameter MUST NOT be applied to DATE
+    -- properties and DATE-TIME or TIME properties whose time values are
+    -- specified in UTC.
+    -- @
+    propertyFixesSpec
+      "EXDATE;TZID=Europe/Zurich:20081006,20081007"
+      (ExceptionDateTimesDates (NES.fromList [Date (fromGregorian 2008 10 06), Date (fromGregorian 2008 10 07)]))
+      (PropertyFixableErrorDateWithoutValueDataType "EXDATE" "20081006,20081007" :| [PropertyFixableErrorPropertyType (PropertyTypeFixableErrorParameterOmitted "TZID" (ParamValueUnquoted "Europe/Zurich" :| []))])
+    it "refuses dates and date-times in one list" $
+      case runConformLenient (propertyContentLineP "EXDATE:20081006,20081007T100000") of
+        Left _ -> pure ()
+        Right (value, _) -> expectationFailure $ show (value :: ExceptionDateTimes)
     propertyRefusesSpec @ExceptionDateTimes "EXDATE;VALUE=TEXT:foo" (PropertyParseErrorValueMismatch "EXDATE" (Just ValueDataTypeText) (Just ValueDataTypeDateTime) [ValueDataTypeDate])
 
     -- From the spec:
@@ -1557,6 +1721,37 @@ spec = do
   describe "RecurrenceDateTimes" $ do
     genValidSpec @RecurrenceDateTimes
     propertySpec @RecurrenceDateTimes
+    -- [section 3.2.20](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.20)
+    --
+    -- @
+    -- If the property's value is the default value type, then this
+    -- parameter need not be specified.  However, if the property's
+    -- default value type is overridden by some other allowable value
+    -- type, then this parameter MUST be specified.
+    -- @
+    propertyFixesSpec
+      "RDATE:20081006,20081007"
+      (RecurrenceDateTimesDates (NES.fromList [Date (fromGregorian 2008 10 06), Date (fromGregorian 2008 10 07)]))
+      (PropertyFixableErrorDateWithoutValueDataType "RDATE" "20081006,20081007" :| [])
+    propertyFixesSpec
+      "RDATE;VALUE=DATE-TIME:20081006,20081007"
+      (RecurrenceDateTimesDates (NES.fromList [Date (fromGregorian 2008 10 06), Date (fromGregorian 2008 10 07)]))
+      (PropertyFixableErrorDateWithoutValueDataType "RDATE" "20081006,20081007" :| [])
+    -- [section 3.2.19](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.19)
+    --
+    -- @
+    -- The "TZID" property parameter MUST NOT be applied to DATE
+    -- properties and DATE-TIME or TIME properties whose time values are
+    -- specified in UTC.
+    -- @
+    propertyFixesSpec
+      "RDATE;TZID=Europe/Zurich:20081006,20081007"
+      (RecurrenceDateTimesDates (NES.fromList [Date (fromGregorian 2008 10 06), Date (fromGregorian 2008 10 07)]))
+      (PropertyFixableErrorDateWithoutValueDataType "RDATE" "20081006,20081007" :| [PropertyFixableErrorPropertyType (PropertyTypeFixableErrorParameterOmitted "TZID" (ParamValueUnquoted "Europe/Zurich" :| []))])
+    it "refuses dates and date-times in one list" $
+      case runConformLenient (propertyContentLineP "RDATE:20081006,20081007T100000") of
+        Left _ -> pure ()
+        Right (value, _) -> expectationFailure $ show (value :: RecurrenceDateTimes)
     propertyRefusesSpec @RecurrenceDateTimes "RDATE;VALUE=TEXT:foo" (PropertyParseErrorValueMismatch "RDATE" (Just ValueDataTypeText) (Just ValueDataTypeDateTime) [ValueDataTypePeriod, ValueDataTypeDate])
 
     -- From the spec:
