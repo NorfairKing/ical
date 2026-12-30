@@ -18,22 +18,24 @@ let
   ];
 in
 stdenv.mkDerivation {
-  pname = "ical4j-echo";
+  pname = "ical4j-interop";
   version = "0.0";
   src = ./.;
   nativeBuildInputs = [ jdk_headless ];
   buildPhase = ''
-    javac -Werror -cp ${classpath} -d classes Echo.java
+    javac -Werror -cp ${classpath} -d classes Echo.java Expand.java
   '';
   # The JVM warns on standard output when another one has locked its file with
   # performance data, which breaks the echo protocol.
   installPhase = ''
     mkdir -p $out/bin $out/share
     cp -r classes $out/share/classes
-    cat > $out/bin/ical4j-echo <<SCRIPT
+    for program in Echo Expand; do
+      cat > $out/bin/ical4j-''${program,,} <<SCRIPT
     #!/bin/sh
-    exec ${jre_headless}/bin/java -XX:-UsePerfData -cp $out/share/classes:${classpath} Echo
+    exec ${jre_headless}/bin/java -XX:-UsePerfData -cp $out/share/classes:${classpath} $program
     SCRIPT
-    chmod +x $out/bin/ical4j-echo
+    done
+    chmod +x $out/bin/*
   '';
 }

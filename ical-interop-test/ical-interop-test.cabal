@@ -60,6 +60,7 @@ library
       ICal.Interop.Recurrence
       ICal.Interop.Recurrence.Avoid
       ICal.Interop.Recurrence.Gen
+      ICal.Interop.Recurrence.Ical4j
       ICal.Interop.Recurrence.IcalJs
       ICal.Interop.Recurrence.Libical
       ICal.Interop.Recurrence.PythonDateutil
@@ -111,6 +112,7 @@ test-suite ical-interop-test
       ICal.Interop.RustIcalendarSpec
       ICal.InteropSpec
       Ical4jInteropSpec
+      Ical4jRecurrenceInteropSpec
       IcalJsInteropSpec
       IcalJsRecurrenceInteropSpec
       IcalNetInteropSpec
