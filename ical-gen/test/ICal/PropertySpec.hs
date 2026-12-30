@@ -798,6 +798,17 @@ spec = do
     propertyExampleSpec "STATUS:TENTATIVE" StatusTentative
     propertyExampleSpec "STATUS:COMPLETED" StatusCompleted
     propertyExampleSpec "STATUS:IN-PROCESS" StatusInProcess
+    -- [RFC 10051 section 11.2](https://datatracker.ietf.org/doc/html/rfc10051#section-11.2)
+    --
+    -- @
+    -- Example:
+    --    The following is an example of this property for a "VTODO"
+    --    calendar component:
+    --
+    --    STATUS:FAILED
+    -- @
+    propertyExampleSpec "STATUS:FAILED" StatusFailed
+    propertyExampleSpec "STATUS:PENDING" StatusPending
 
   describe "PercentComplete" $ do
     genValidSpec @PercentComplete

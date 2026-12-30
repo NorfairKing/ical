@@ -233,6 +233,9 @@
   `STATUS:IN-PROGRESS`, which older versions of ical rendered, no longer parses.
   Strict parsing refuses it, and lenient parsing leaves it out, as for any other
   unknown status.
+* `Status` has the statuses `PENDING` and `FAILED` of a to-do, which RFC 10051
+  section 11.2 adds, as `StatusPending` and `StatusFailed`.
+  Parsing used to refuse both. This breaks exhaustive matches on `Status`.
 
 * `requestStatusCode` is a `RequestStatusCode`, which holds the levels of
   `1*DIGIT 1*2("." 1*DIGIT)`, each a `RequestStatusLevel` of the digits as

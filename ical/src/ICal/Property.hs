@@ -1942,6 +1942,38 @@ makeResources resources =
 --
 --     STATUS:DRAFT
 -- @
+--
+-- === [RFC 10051 section 11.2](https://datatracker.ietf.org/doc/html/rfc10051#section-11.2)
+--
+-- This replaces the statuses of a to-do above.
+--
+-- @
+-- Format Definition:
+--    The "STATUS" property parameter list for tasks is redefined by the
+--    addition of the values "PENDING" and "FAILED":
+--
+--    statvalue-todo  = "NEEDS-ACTION" ; To-do needs action.
+--                    / "COMPLETED"    ; To-do completed.
+--                    / "IN-PROCESS"   ; To-do in process of.
+--                    / "CANCELLED"    ; To-do was cancelled.
+--                    / "PENDING"      ; A to-do has been
+--                                     ;   created and accepted, but
+--                                     ;   has not yet started.
+--                    / "FAILED"       ; To-do has failed.
+--    ; Extended status values for "VTODO" calendar component.
+--
+-- Description:
+--    PENDING:  A to-do has been created and accepted but has not yet
+--       started and is ready to start subject to other dependencies
+--       (e.g., a preceding task or DTSTART).  This is the default
+--       state.
+--
+--    FAILED:  A to-do has failed and may need some follow-up from the
+--       "Organizer" to reschedule or cancel.
+-- @
+--
+-- Parsing does not fill in the default state, because that would change what
+-- the calendar said.
 data Status
   = StatusTentative
   | StatusConfirmed
@@ -1949,6 +1981,8 @@ data Status
   | StatusNeedsAction
   | StatusCompleted
   | StatusInProcess
+  | StatusPending
+  | StatusFailed
   | StatusDraft
   | StatusFinal
   deriving (Show, Eq, Ord, Generic)
@@ -1972,6 +2006,8 @@ parseStatus = \case
   "NEEDS-ACTION" -> pure StatusNeedsAction
   "COMPLETED" -> pure StatusCompleted
   "IN-PROCESS" -> pure StatusInProcess
+  "PENDING" -> pure StatusPending
+  "FAILED" -> pure StatusFailed
   "DRAFT" -> pure StatusDraft
   "FINAL" -> pure StatusFinal
   _ -> Nothing
@@ -1984,6 +2020,8 @@ renderStatus = \case
   StatusNeedsAction -> "NEEDS-ACTION"
   StatusCompleted -> "COMPLETED"
   StatusInProcess -> "IN-PROCESS"
+  StatusPending -> "PENDING"
+  StatusFailed -> "FAILED"
   StatusDraft -> "DRAFT"
   StatusFinal -> "FINAL"
 

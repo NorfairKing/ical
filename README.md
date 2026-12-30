@@ -12,6 +12,7 @@ An implementation of:
 ## Status
 
 This library now covers all of `RFC 5545`, `RFC 7986` and `RFC 9253`.
+It also covers the parts of `RFC 10051` that change `STATUS` and `DURATION` in a `VTODO`.
 
 It's already being used in production at https://smos.online and https://social-dance.today.
 
@@ -365,3 +366,21 @@ documents, and `ICal.Interop.Recurrence.<Implementation>` has the exclusions.
 
 - [x] [8156 (Only reported, but followed, because the examples and other implementations do)](https://www.rfc-editor.org/errata/eid8156)
 - [x] [8157 (Only reported. Both the original and the corrected example are accepted)](https://www.rfc-editor.org/errata/eid8157)
+
+### [RFC 10051](https://www.rfc-editor.org/rfc/rfc10051)
+
+Only the changes to what RFC 5545 allows are implemented.
+
+- [ ] 9. New Parameter Values
+   - [ ] 9.1. Redefined VTODO Participant Status (`PARTSTAT=FAILED` is kept as a `ParticipationStatusOther`)
+- [ ] 10. New Properties
+   - [ ] 10.1. Estimated Duration (Kept as another property, without a type of its own)
+   - [ ] 10.2. Reason (Only for a `VSTATUS` or a `PARTICIPANT`, which ical does not support)
+   - [ ] 10.3. Substate (Only for a `VSTATUS`)
+   - [ ] 10.4. Task Mode (Kept as another property, without a type of its own)
+- [x] 11. Property Extensions and Clarifications
+   - [x] 11.1. Updated DURATION Property Definition for VTODO
+   - [x] 11.2. Redefined STATUS Property
+- [ ] 12. New Components
+   - [ ] 12.1. Status Component (Left out by parsing, as every unknown component)
+- [ ] 13. CalDAV Support for Task Mode (Not part of a data format library)

@@ -127,7 +127,14 @@ spec = do
     --                 / "IN-PROCESS"   ;Indicates to-do in process of.
     --                 / "CANCELLED"    ;Indicates to-do was cancelled.
     -- @
-    forM_ ["NEEDS-ACTION", "COMPLETED", "IN-PROCESS", "CANCELLED"] $ \status ->
+    --
+    -- [RFC 10051 section 11.2](https://datatracker.ietf.org/doc/html/rfc10051#section-11.2)
+    --
+    -- @
+    -- The "STATUS" property parameter list for tasks is redefined by the
+    -- addition of the values "PENDING" and "FAILED":
+    -- @
+    forM_ ["NEEDS-ACTION", "COMPLETED", "IN-PROCESS", "CANCELLED", "PENDING", "FAILED"] $ \status ->
       it (unwords ["keeps the status", T.unpack status]) $ do
         let rendered =
               T.concat
