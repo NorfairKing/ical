@@ -9,10 +9,14 @@ module ICal.Interop.Recurrence.Avoid
     withoutWeeksAroundNewYear,
     withDaysOfWeekNumbers,
     withMonthsOfMonthDays,
+    withLongMonths,
     withPositionsOnlyIn,
+    withoutCountOfLimits,
+    withoutTimesIn,
     withoutCountOfTimes,
     withoutPositionsOfTimes,
     withFirstAndLastPositions,
+    withoutIntervalOfMonths,
     withoutLimitsOnWeekNumbers,
     withoutLimitsOnYearDays,
     withoutIntervalOfLimitedTimes,
@@ -104,6 +108,13 @@ withoutIntervalOfLimitedTimes rule =
 withFirstAndLastPositions :: BySetPos -> BySetPos
 withFirstAndLastPositions (BySetPos position) = BySetPos (signum position)
 
+-- | Without an INTERVAL in a monthly rule with months.
+withoutIntervalOfMonths :: RecurrenceRule -> RecurrenceRule
+withoutIntervalOfMonths rule =
+  if recurrenceRuleFrequency rule == FrequencyMonthly && not (S.null (recurrenceRuleByMonth rule))
+    then rule {recurrenceRuleInterval = Interval 1}
+    else rule
+
 -- | Without the limits on the weeks of a rule, except on their days.
 withoutLimitsOnWeekNumbers :: RecurrenceRule -> RecurrenceRule
 withoutLimitsOnWeekNumbers rule =
@@ -129,6 +140,18 @@ withoutLimitsOnYearDays rule =
           recurrenceRuleByDay = S.empty
         }
 
+-- | Without the times of day in rules of the given frequencies.
+withoutTimesIn :: [Frequency] -> RecurrenceRule -> RecurrenceRule
+withoutTimesIn frequencies rule =
+  if recurrenceRuleFrequency rule `elem` frequencies
+    then
+      rule
+        { recurrenceRuleByHour = S.empty,
+          recurrenceRuleByMinute = S.empty,
+          recurrenceRuleBySecond = S.empty
+        }
+    else rule
+
 -- | Without a COUNT in a rule of a frequency of less than a day.
 withoutCountOfTimes :: RecurrenceRule -> RecurrenceRule
 withoutCountOfTimes rule =
@@ -146,6 +169,16 @@ withoutPositionsOfTimes rule =
     then rule
     else rule {recurrenceRuleBySetPos = S.empty}
 
+-- | Without a COUNT in a rule that has any limits.
+withoutCountOfLimits :: RecurrenceRule -> RecurrenceRule
+withoutCountOfLimits rule =
+  if hasParts rule
+    then case recurrenceRuleUntilCount rule of
+      Just (Right _) -> rule {recurrenceRuleUntilCount = Nothing}
+      Just (Left _) -> rule
+      Nothing -> rule
+    else rule
+
 hasParts :: RecurrenceRule -> Bool
 hasParts rule =
   any
@@ -159,3 +192,28 @@ hasParts rule =
       S.null (recurrenceRuleByWeekNo rule),
       S.null (recurrenceRuleByMonth rule)
     ]
+
+-- | Uses only months with 31 days in a yearly rule that takes the day of the
+-- month from the DTSTART.
+withLongMonths :: RecurrenceRule -> RecurrenceRule
+withLongMonths rule =
+  if recurrenceRuleFrequency rule == FrequencyYearly
+    && S.null (recurrenceRuleByMonthDay rule)
+    && S.null (recurrenceRuleByDay rule)
+    then rule {recurrenceRuleByMonth = S.map (ByMonth . longMonth . unByMonth) (recurrenceRuleByMonth rule)}
+    else rule
+
+longMonth :: Month -> Month
+longMonth = \case
+  MonthJanuary -> MonthJanuary
+  MonthFebruary -> MonthMarch
+  MonthMarch -> MonthMarch
+  MonthApril -> MonthMay
+  MonthMay -> MonthMay
+  MonthJune -> MonthJuly
+  MonthJuly -> MonthJuly
+  MonthAugust -> MonthAugust
+  MonthSeptember -> MonthOctober
+  MonthOctober -> MonthOctober
+  MonthNovember -> MonthDecember
+  MonthDecember -> MonthDecember
