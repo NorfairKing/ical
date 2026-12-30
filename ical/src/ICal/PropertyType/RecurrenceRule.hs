@@ -41,6 +41,7 @@ where
 
 import Conformance
 import Control.DeepSeq
+import Data.Bifunctor (bimap)
 import Data.CaseInsensitive (CI (..))
 import qualified Data.CaseInsensitive as CI
 import Data.Char (isDigit)
@@ -769,7 +770,19 @@ parseRecurrenceRule ::
   Conform PropertyTypeParseError PropertyTypeFixableError Void RecurrenceRule
 parseRecurrenceRule t = do
   let parts = T.splitOn ";" t
-  let tups = map (fmap (T.drop 1) . T.breakOn "=") parts
+  -- [RFC 5545 section 2](https://datatracker.ietf.org/doc/html/rfc5545#section-2)
+  --
+  -- @
+  -- The notation used in this memo is the ABNF notation of [RFC5234].
+  -- @
+  --
+  -- [RFC 5234 section 2.3](https://datatracker.ietf.org/doc/html/rfc5234#section-2.3)
+  --
+  -- @
+  -- ABNF strings are case insensitive and the character set for these
+  -- strings is US-ASCII.
+  -- @
+  let tups = map (bimap T.toUpper T.toUpper . fmap (T.drop 1) . T.breakOn "=") parts
   let parsePart :: forall part. (IsRecurrenceRulePart part) => Conform PropertyTypeParseError PropertyTypeFixableError Void part
       parsePart =
         let name = recurrenceRulePartName (Proxy :: Proxy part)

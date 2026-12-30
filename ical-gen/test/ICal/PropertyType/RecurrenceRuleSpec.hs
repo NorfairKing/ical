@@ -332,6 +332,20 @@ spec = do
         rule <- shouldConformLenient $ parseRecurrenceRule both
         recurrenceRuleUntilCount rule `shouldBe` Just (Right (Count 3))
 
+    -- [RFC 5234 section 2.3](https://datatracker.ietf.org/doc/html/rfc5234#section-2.3)
+    --
+    -- @
+    -- ABNF strings are case insensitive and the character set for these
+    -- strings is US-ASCII.
+    -- @
+    it "reads rule parts in any case" $
+      shouldConform (parseRecurrenceRule "freq=weekly;Until=20200101t000000z;byday=mo;WKST=su")
+        `shouldReturn` (makeRecurrenceRule FrequencyWeekly)
+          { recurrenceRuleUntilCount = Just (Left (UntilDateTimeUTC (WholeUTCTime (fromGregorian 2020 1 1) 0))),
+            recurrenceRuleByDay = [ByDayEvery Monday],
+            recurrenceRuleWeekStart = WeekStart Sunday
+          }
+
   describe "makeRecurrenceRule" $
     it "leaves out every optional rule part" $
       forAllValid $ \frequency ->

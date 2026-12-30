@@ -380,6 +380,8 @@
 * Names of components are case-insensitive, as in the grammar of RFC 5545, so
   `BEGIN:vCalendar` starts a calendar instead of being ignored.
   `ComponentName` holds a `CI Text`.
+* The parts of a recurrence rule are case-insensitive, as in the grammar of RFC
+  5545, so `Count=3` limits a rule instead of being ignored.
 
 ## ical-recurrence 0.4.0.0
 

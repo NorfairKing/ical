@@ -16,7 +16,6 @@ test_files/ruby_rrule.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErr
 test_files/silly_test.ics: rejected: ICalParseErrorContentLine "1:18:\n |\n1 | morestuff;asinine:this line is not folded, but in practice probably ought to be, as it is exceptionally long, and moreover demonstratively stupid\n | ^\nunexp
 test_files/simple_3_0_test.ics: rejected: ICalParseErrorCalendar CalendarParseErrorStreamWithoutCalendars
 test_files/simple_test.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "VERSION"}))
-test_files/standard_test.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorCalendar (CalendarParseFixableErrorUnparsablePropertyOmitted (ContentLine {contentLineName = ContentLineName {unContentLineName = "RRULE"}, contentLineV
 test_files/timezones.ics: rejected: ICalParseErrorContentLine "1:1:\n |\n1 | <empty line>\n | ^\nunexpected end of input\nexpecting '-', digit, or letter\n"
 test_files/tz_us_eastern.ics: rejected: ICalParseErrorCalendar CalendarParseErrorStreamWithoutCalendars
 test_files/tzid_8bit.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "DTSTAMP"}))
