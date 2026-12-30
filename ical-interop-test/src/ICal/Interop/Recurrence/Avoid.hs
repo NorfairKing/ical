@@ -9,6 +9,13 @@ module ICal.Interop.Recurrence.Avoid
     withoutWeeksAroundNewYear,
     withDaysOfWeekNumbers,
     withMonthsOfMonthDays,
+    withPositionsOnlyIn,
+    withoutCountOfTimes,
+    withoutPositionsOfTimes,
+    withFirstAndLastPositions,
+    withoutLimitsOnWeekNumbers,
+    withoutLimitsOnYearDays,
+    withoutIntervalOfLimitedTimes,
   )
 where
 
@@ -67,3 +74,88 @@ withMonthsOfMonthDays rule =
     && S.null (recurrenceRuleByMonth rule)
     then rule {recurrenceRuleByMonth = S.fromList (map ByMonth [minBound .. maxBound])}
     else rule
+
+-- | Without positions in rules of any other frequency than the given ones.
+withPositionsOnlyIn :: [Frequency] -> RecurrenceRule -> RecurrenceRule
+withPositionsOnlyIn frequencies rule =
+  if recurrenceRuleFrequency rule `elem` frequencies
+    then rule
+    else rule {recurrenceRuleBySetPos = S.empty}
+
+isShorterThanDaily :: Frequency -> Bool
+isShorterThanDaily = \case
+  FrequencySecondly -> True
+  FrequencyMinutely -> True
+  FrequencyHourly -> True
+  FrequencyDaily -> False
+  FrequencyWeekly -> False
+  FrequencyMonthly -> False
+  FrequencyYearly -> False
+
+-- | Without an INTERVAL in a rule of a frequency of less than a day that has any
+-- limits.
+withoutIntervalOfLimitedTimes :: RecurrenceRule -> RecurrenceRule
+withoutIntervalOfLimitedTimes rule =
+  if isShorterThanDaily (recurrenceRuleFrequency rule) && hasParts rule
+    then rule {recurrenceRuleInterval = Interval 1}
+    else rule
+
+-- | Only the first and the last position, which every set of instances has.
+withFirstAndLastPositions :: BySetPos -> BySetPos
+withFirstAndLastPositions (BySetPos position) = BySetPos (signum position)
+
+-- | Without the limits on the weeks of a rule, except on their days.
+withoutLimitsOnWeekNumbers :: RecurrenceRule -> RecurrenceRule
+withoutLimitsOnWeekNumbers rule =
+  if S.null (recurrenceRuleByWeekNo rule)
+    then rule
+    else
+      rule
+        { recurrenceRuleByMonth = S.empty,
+          recurrenceRuleByMonthDay = S.empty,
+          recurrenceRuleByYearDay = S.empty
+        }
+
+-- | Without the limits on the days of the year of a yearly rule.
+withoutLimitsOnYearDays :: RecurrenceRule -> RecurrenceRule
+withoutLimitsOnYearDays rule =
+  if S.null (recurrenceRuleByYearDay rule) || recurrenceRuleFrequency rule /= FrequencyYearly
+    then rule
+    else
+      rule
+        { recurrenceRuleByMonth = S.empty,
+          recurrenceRuleByMonthDay = S.empty,
+          recurrenceRuleByWeekNo = S.empty,
+          recurrenceRuleByDay = S.empty
+        }
+
+-- | Without a COUNT in a rule of a frequency of less than a day.
+withoutCountOfTimes :: RecurrenceRule -> RecurrenceRule
+withoutCountOfTimes rule =
+  if isShorterThanDaily (recurrenceRuleFrequency rule)
+    then case recurrenceRuleUntilCount rule of
+      Just (Right _) -> rule {recurrenceRuleUntilCount = Nothing}
+      Just (Left _) -> rule
+      Nothing -> rule
+    else rule
+
+-- | Without positions in rules with times of day.
+withoutPositionsOfTimes :: RecurrenceRule -> RecurrenceRule
+withoutPositionsOfTimes rule =
+  if S.null (recurrenceRuleByHour rule) && S.null (recurrenceRuleByMinute rule) && S.null (recurrenceRuleBySecond rule)
+    then rule
+    else rule {recurrenceRuleBySetPos = S.empty}
+
+hasParts :: RecurrenceRule -> Bool
+hasParts rule =
+  any
+    not
+    [ S.null (recurrenceRuleBySecond rule),
+      S.null (recurrenceRuleByMinute rule),
+      S.null (recurrenceRuleByHour rule),
+      S.null (recurrenceRuleByDay rule),
+      S.null (recurrenceRuleByMonthDay rule),
+      S.null (recurrenceRuleByYearDay rule),
+      S.null (recurrenceRuleByWeekNo rule),
+      S.null (recurrenceRuleByMonth rule)
+    ]
