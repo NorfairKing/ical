@@ -3,10 +3,9 @@
 module ICal.WholeTimeSpec (spec) where
 
 import qualified Data.Time as Time
-import ICal.PropertyType.Gen ()
-import ICal.PropertyType.UTCOffset
 import ICal.WholeTime
 import ICal.WholeTime.Gen ()
+import Test.QuickCheck (choose, forAll)
 import Test.Syd
 import Test.Syd.Validity
 
@@ -104,8 +103,8 @@ spec = do
         `shouldBe` WholeLocalTime (Time.fromGregorian 2021 01 01) (WholeTimeOfDay 1 0 1)
   describe "wholeLocalTimeToUTC" $
     it "roundtrips with wholeUTCToLocalTime" $
-      forAllValid $ \offset ->
+      forAll (choose (-1439, 1439)) $ \minutes ->
         forAllValid $ \localTime -> do
-          let timeZone = utcOffsetTimeZone offset
+          let timeZone = Time.minutesToTimeZone minutes
           let utcTime = wholeLocalTimeToUTC timeZone localTime
           wholeLocalTimeToUTC timeZone (wholeUTCToLocalTime timeZone utcTime) `shouldBe` utcTime

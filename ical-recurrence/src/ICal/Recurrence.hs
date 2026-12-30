@@ -1258,9 +1258,6 @@ unresolveTimestampR tzid = \case
   TimestampLocalTime lt -> pure $ Right lt
   TimestampUTCTime ut -> Right <$> unresolveUTCTimeR tzid ut
 
-resolveUTCTime :: Time.TimeZone -> WholeUTCTime -> WholeLocalTime
-resolveUTCTime = wholeUTCToLocalTime
-
 resolveLocalTimeR :: TimeZoneIdentifierParam -> WholeLocalTime -> R WholeUTCTime
 resolveLocalTimeR tzid localTime = do
   rctx <- requireResolutionCtx tzid
@@ -1287,16 +1284,14 @@ tryToResolveLocalTime zone localTime = do
   mOffset <- chooseResolutionOffset zone localTime
   pure $ do
     offset <- mOffset
-    let tz = utcOffsetTimeZone offset
-    pure $ wholeLocalTimeToUTC tz localTime
+    pure $ utcOffsetLocalTimeToUTC offset localTime
 
 tryToResolveLocalTime' :: ResolutionCtx -> WholeLocalTime -> Maybe WholeUTCTime
 tryToResolveLocalTime' offsetMap localTime =
   let mOffset = chooseResolutionOffset' offsetMap localTime
    in do
         offset <- mOffset
-        let tz = utcOffsetTimeZone offset
-        pure $ wholeLocalTimeToUTC tz localTime
+        pure $ utcOffsetLocalTimeToUTC offset localTime
 
 chooseResolutionOffset :: TimeZone -> WholeLocalTime -> Resolv (Maybe UTCOffset)
 chooseResolutionOffset zone localTime = do
@@ -1360,16 +1355,14 @@ tryToUnresolveUTCTime zone utcTime = do
   mOffset <- chooseUnresolutionOffset zone utcTime
   pure $ do
     offset <- mOffset
-    let tz = utcOffsetTimeZone offset
-    pure $ wholeUTCToLocalTime tz utcTime
+    pure $ utcOffsetUTCToLocalTime offset utcTime
 
 tryToUnresolveUTCTime' :: UnresolutionCtx -> WholeUTCTime -> Maybe WholeLocalTime
 tryToUnresolveUTCTime' offsetMap utcTime =
   let mOffset = chooseUnresolutionOffset' offsetMap utcTime
    in do
         offset <- mOffset
-        let tz = utcOffsetTimeZone offset
-        pure $ wholeUTCToLocalTime tz utcTime
+        pure $ utcOffsetUTCToLocalTime offset utcTime
 
 chooseUnresolutionOffset :: TimeZone -> WholeUTCTime -> Resolv (Maybe UTCOffset)
 chooseUnresolutionOffset zone utcTime = do
@@ -1448,9 +1441,7 @@ timeZoneRuleUTCOccurrences limit zone = do
 buildUnresolutionCtx :: ResolutionCtx -> UnresolutionCtx
 buildUnresolutionCtx m =
   let modify (lt, (from, to)) =
-        let tz = utcOffsetTimeZone from
-            ut = wholeLocalTimeToUTC tz lt
-         in (ut, (from, to))
+        (utcOffsetLocalTimeToUTC from lt, (from, to))
    in M.fromList $ map modify $ M.toList m
 
 -- | Compute when, until a given limit, the following observance changes the UTC offset

@@ -153,6 +153,21 @@ icalJsExclusions =
       "the day of a DTSTART that a month does not have"
       (changes (inEvent ["DTSTART:20010131T000000Z", "RRULE:FREQ=YEARLY;BYMONTH=1,2"]) :| [])
       (everywhere withLongMonths),
+    exclusion
+      "UTC offsets with seconds"
+      ( changes
+          ( withTimeZone
+              [ "BEGIN:STANDARD",
+                "DTSTART:18000101T000000",
+                "TZOFFSETFROM:+001730",
+                "TZOFFSETTO:+001730",
+                "END:STANDARD"
+              ]
+              ["DTSTART;TZID=Test:18500101T120000", "RRULE:FREQ=DAILY"]
+          )
+          :| []
+      )
+      (everywhere (\(UTCOffset offset) -> UTCOffset (60 * (offset `quot` 60)))),
     gapExclusion,
     repeatedTimeExclusion
   ]

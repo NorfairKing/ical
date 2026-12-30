@@ -13,6 +13,9 @@
   `validateImpreciseTimeOfDay` unnecessary, so they are gone.
 * `utcOffsetLocalTimeToUTC` and `utcOffsetUTCToLocalTime` replace
   `utcOffsetNominalDiffTime`.
+  They also replace `utcOffsetTimeZone`, which is gone, because a `TimeZone`
+  from `Data.Time` cannot hold the seconds of an offset.
+  They keep a leap second when the offset is a whole number of minutes.
 * `durationSeconds` computes the length of a `Duration` as an `Integer`.
   `durDateSeconds`, `durTimeSeconds` and `durWeekSeconds` replace the functions
   that computed a `NominalDiffTime`.
@@ -499,6 +502,11 @@
   5545 section 3.3.10 takes what is missing from a rule from `DTSTART`.
 * `displayException` gives a readable message for a `RecurrenceError` and a
   `RecurrenceFixableError`, instead of the result of `show`.
+* Converting between local times and UTC, and computing when the offset of a time
+  zone changes, no longer ignores the seconds of a UTC offset, such as
+  `TZOFFSETTO:+001730`. Time zones have such offsets only for old dates.
+* `resolveUTCTime` is gone, because it took a `TimeZone` from `Data.Time`, which
+  cannot hold the seconds of an offset. Use `utcOffsetUTCToLocalTime`.
 
 ## ical-recurrence 0.3.0.0
 

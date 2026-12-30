@@ -9,7 +9,6 @@ module ICal.PropertyType.UTCOffset
     renderUTCOffset,
 
     -- * Computation
-    utcOffsetTimeZone,
     utcOffsetLocalTimeToUTC,
     utcOffsetUTCToLocalTime,
 
@@ -155,19 +154,32 @@ renderUTCOffset =
       )
     . unUTCOffset
 
-utcOffsetTimeZone :: UTCOffset -> Time.TimeZone
-utcOffsetTimeZone (UTCOffset w) = Time.minutesToTimeZone $ fromIntegral w `quot` 60
-
 -- | The instant of a local time at an offset from UTC
 --
 -- This keeps the seconds of the offset, which a 'Time.TimeZone' cannot hold.
 utcOffsetLocalTimeToUTC :: UTCOffset -> WholeLocalTime -> WholeUTCTime
-utcOffsetLocalTimeToUTC (UTCOffset offset) =
-  addSecondsToUTCTime (negate (toInteger offset)) . wholeLocalTimeToUTC Time.utc
+utcOffsetLocalTimeToUTC offset =
+  let (timeZone, seconds) = splitUTCOffset offset
+      -- Adding even zero seconds would move a leap second to the next day.
+      subtractSeconds :: WholeUTCTime -> WholeUTCTime
+      subtractSeconds = if seconds == 0 then id else addSecondsToUTCTime (negate seconds)
+   in subtractSeconds . wholeLocalTimeToUTC timeZone
 
 -- | The local time of an instant at an offset from UTC
 --
 -- This keeps the seconds of the offset, which a 'Time.TimeZone' cannot hold.
 utcOffsetUTCToLocalTime :: UTCOffset -> WholeUTCTime -> WholeLocalTime
-utcOffsetUTCToLocalTime (UTCOffset offset) =
-  wholeUTCToLocalTime Time.utc . addSecondsToUTCTime (toInteger offset)
+utcOffsetUTCToLocalTime offset =
+  let (timeZone, seconds) = splitUTCOffset offset
+      -- Adding even zero seconds would move a leap second to the next minute.
+      addSeconds :: WholeLocalTime -> WholeLocalTime
+      addSeconds = if seconds == 0 then id else addSecondsToLocalTime seconds
+   in addSeconds . wholeUTCToLocalTime timeZone
+
+-- | The whole minutes of an offset, and the seconds that are left
+--
+-- This is not exported, because the time zone alone is not the offset.
+splitUTCOffset :: UTCOffset -> (Time.TimeZone, Integer)
+splitUTCOffset (UTCOffset offset) =
+  let (minutes, seconds) = offset `quotRem` 60
+   in (Time.minutesToTimeZone (fromIntegral minutes), toInteger seconds)

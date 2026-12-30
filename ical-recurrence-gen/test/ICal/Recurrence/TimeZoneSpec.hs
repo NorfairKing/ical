@@ -39,8 +39,8 @@ spec = do
               -- The gap itself is covered separately below.
               let inTransitionGap =
                     lt >= start
-                      && wholeLocalTimeToUTC (utcOffsetTimeZone toOffset) lt
-                        < wholeLocalTimeToUTC (utcOffsetTimeZone fromOffset) start
+                      && utcOffsetLocalTimeToUTC toOffset lt
+                        < utcOffsetLocalTimeToUTC fromOffset start
               -- Whether 'time' keeps a leap second across a round trip depends
               -- on both the time of day and the offset: at 23:59:60 with a zero
               -- offset it survives, and everywhere else it normalises into the
@@ -89,6 +89,26 @@ spec = do
           resolveLocalTime tz (WholeLocalTime (Time.fromGregorian 1996 11 15) (WholeTimeOfDay 12 0 0))
       resolved `shouldBe` WholeUTCTime (Time.fromGregorian 1996 11 15) (11 * 60 * 60)
 
+    it "keeps the seconds of the offset" $ do
+      tz <-
+        shouldConformStrict $
+          parseComponentFromText $
+            T.concat
+              [ "BEGIN:VTIMEZONE\r\n",
+                "TZID:LMT\r\n",
+                "BEGIN:STANDARD\r\n",
+                "DTSTART:18000101T000000\r\n",
+                "TZOFFSETFROM:+001730\r\n",
+                "TZOFFSETTO:+001730\r\n",
+                "END:STANDARD\r\n",
+                "END:VTIMEZONE\r\n"
+              ]
+      let localTime = WholeLocalTime (Time.fromGregorian 1850 01 01) (WholeTimeOfDay 12 00 00)
+      let utcTime = WholeUTCTime (Time.fromGregorian 1850 01 01) (11 * 3600 + 42 * 60 + 30)
+      shouldConform (resolveLocalTime tz localTime) `shouldReturn` utcTime
+      shouldConform (runR (Time.fromGregorian 1850 01 02) [("LMT", tz)] (resolveLocalTimeR "LMT" localTime))
+        `shouldReturn` utcTime
+
     -- [section 3.3.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.5)
     --
     -- @
@@ -128,7 +148,7 @@ spec = do
         shouldConform (resolveLocalTime newYork (WholeLocalTime (Time.fromGregorian 2007 03 11) (WholeTimeOfDay 02 30 00)))
           `shouldReturn` WholeUTCTime (Time.fromGregorian 2007 03 11) (7 * 3600 + 30 * 60)
 
-    it "Works for any single-standard-observance timezone just like the time library would" $
+    it "uses the offset on the right side of the onset, for any single-standard-observance timezone" $
       forAllValid $ \tzid ->
         forAllValid $ \start ->
           forAllValid $ \fromOffset ->
@@ -145,15 +165,14 @@ spec = do
                 -- interpreted using the UTC offset before the gap in local times.
                 -- @
                 let gapEnd = addSecondsToLocalTime (toInteger (unUTCOffset toOffset) - toInteger (unUTCOffset fromOffset)) start
-                let expectedTz =
-                      utcOffsetTimeZone $
-                        if lt < max start gapEnd
-                          then fromOffset
-                          else toOffset
+                let expectedOffset =
+                      if lt < max start gapEnd
+                        then fromOffset
+                        else toOffset
                 resolved <- shouldConform $ resolveLocalTime tz lt
-                resolved `shouldBe` wholeLocalTimeToUTC expectedTz lt
+                resolved `shouldBe` utcOffsetLocalTimeToUTC expectedOffset lt
 
-    it "Works for any single-daylight-observance timezone just like the time library would" $
+    it "uses the offset on the right side of the onset, for any single-daylight-observance timezone" $
       forAllValid $ \tzid ->
         forAllValid $ \start ->
           forAllValid $ \fromOffset ->
@@ -170,13 +189,12 @@ spec = do
                 -- interpreted using the UTC offset before the gap in local times.
                 -- @
                 let gapEnd = addSecondsToLocalTime (toInteger (unUTCOffset toOffset) - toInteger (unUTCOffset fromOffset)) start
-                let expectedTz =
-                      utcOffsetTimeZone $
-                        if lt < max start gapEnd
-                          then fromOffset
-                          else toOffset
+                let expectedOffset =
+                      if lt < max start gapEnd
+                        then fromOffset
+                        else toOffset
                 resolved <- shouldConform $ resolveLocalTime tz lt
-                resolved `shouldBe` wholeLocalTimeToUTC expectedTz lt
+                resolved `shouldBe` utcOffsetLocalTimeToUTC expectedOffset lt
 
   describe "chooseResolutionOffset'" $ do
     let day = Time.fromGregorian 2023 10 29
@@ -246,6 +264,9 @@ spec = do
     it "survives at the end of the day at a zero offset" $
       roundTrip (UTCOffset 0) (WholeLocalTime day (WholeTimeOfDay 23 59 60))
         `shouldReturn` WholeLocalTime day (WholeTimeOfDay 23 59 60)
+    it "survives at the end of the day in UTC at a non-zero offset" $
+      roundTrip (UTCOffset 3600) (WholeLocalTime day (WholeTimeOfDay 00 59 60))
+        `shouldReturn` WholeLocalTime day (WholeTimeOfDay 00 59 60)
     it "normalises into the following minute earlier in the day" $
       roundTrip (UTCOffset 0) (WholeLocalTime day (WholeTimeOfDay 00 00 60))
         `shouldReturn` WholeLocalTime day (WholeTimeOfDay 00 01 00)
@@ -254,7 +275,31 @@ spec = do
         `shouldReturn` WholeLocalTime (Time.addDays 1 day) wholeMidnight
 
   describe "unresolveDateTime" $ do
-    it "Works for any single-standard-observance timezone just like the time library would" $ do
+    describe "an onset at an offset with seconds" $ do
+      -- Amsterdam moved the clock from 00:00:00 to 00:00:28.
+      let tz =
+            makeTimeZone
+              (TimeZoneIdentifier "Europe/Amsterdam")
+              [ TimeZoneObservanceStandard $
+                  Standard $
+                    makeObservance
+                      (WholeLocalTime (Time.fromGregorian 1937 07 01) wholeMidnight)
+                      (TimeZoneOffsetFrom (UTCOffset (19 * 60 + 32)))
+                      (TimeZoneOffsetTo (UTCOffset (20 * 60)))
+              ]
+      let shouldUnresolveTo :: WholeUTCTime -> WholeLocalTime -> IO ()
+          shouldUnresolveTo utcTime localTime = do
+            shouldConform (unresolveUTCTime tz utcTime) `shouldReturn` localTime
+            shouldConform (runR (Time.fromGregorian 1937 07 02) [("Europe/Amsterdam", tz)] (unresolveUTCTimeR "Europe/Amsterdam" utcTime))
+              `shouldReturn` localTime
+      it "uses the offset before the onset until the second before it" $
+        WholeUTCTime (Time.fromGregorian 1937 06 30) (23 * 3600 + 40 * 60 + 27)
+          `shouldUnresolveTo` WholeLocalTime (Time.fromGregorian 1937 06 30) (WholeTimeOfDay 23 59 59)
+      it "uses the offset after the onset from the second of the onset on" $
+        WholeUTCTime (Time.fromGregorian 1937 06 30) (23 * 3600 + 40 * 60 + 28)
+          `shouldUnresolveTo` WholeLocalTime (Time.fromGregorian 1937 07 01) (WholeTimeOfDay 00 00 28)
+
+    it "uses the offset on the right side of the onset, for any single-standard-observance timezone" $ do
       forAllValid $ \tzid ->
         forAllValid $ \start ->
           forAllValid $ \fromOffset ->
@@ -263,15 +308,14 @@ spec = do
                 let from = TimeZoneOffsetFrom fromOffset
                 let to = TimeZoneOffsetTo toOffset
                 let tz = makeTimeZone tzid [TimeZoneObservanceStandard $ Standard $ makeObservance start from to]
-                let expectedTz =
-                      utcOffsetTimeZone $
-                        if ut < wholeLocalTimeToUTC (utcOffsetTimeZone fromOffset) start
-                          then fromOffset
-                          else toOffset
+                let expectedOffset =
+                      if ut < utcOffsetLocalTimeToUTC fromOffset start
+                        then fromOffset
+                        else toOffset
                 resolved <- shouldConform $ unresolveUTCTime tz ut
-                resolved `shouldBe` wholeUTCToLocalTime expectedTz ut
+                resolved `shouldBe` utcOffsetUTCToLocalTime expectedOffset ut
 
-    it "Works for any single-daylight-observance timezone just like the time library would" $ do
+    it "uses the offset on the right side of the onset, for any single-daylight-observance timezone" $ do
       forAllValid $ \tzid ->
         forAllValid $ \start ->
           forAllValid $ \fromOffset ->
@@ -280,13 +324,12 @@ spec = do
                 let from = TimeZoneOffsetFrom fromOffset
                 let to = TimeZoneOffsetTo toOffset
                 let tz = makeTimeZone tzid [TimeZoneObservanceDaylight $ Daylight $ makeObservance start from to]
-                let expectedTz =
-                      utcOffsetTimeZone $
-                        if ut < wholeLocalTimeToUTC (utcOffsetTimeZone fromOffset) start
-                          then fromOffset
-                          else toOffset
+                let expectedOffset =
+                      if ut < utcOffsetLocalTimeToUTC fromOffset start
+                        then fromOffset
+                        else toOffset
                 resolved <- shouldConform $ unresolveUTCTime tz ut
-                resolved `shouldBe` wholeUTCToLocalTime expectedTz ut
+                resolved `shouldBe` utcOffsetUTCToLocalTime expectedOffset ut
 
   -- No valid time zone is like this, but nothing stops one from being
   -- constructed.

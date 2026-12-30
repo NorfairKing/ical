@@ -59,8 +59,13 @@ firstYear = 1970
 -- second half, for either hemisphere.
 genObservances :: Gen (Set TimeZoneObservance)
 genObservances = do
-  -- Real offsets are from -12:00 to +14:00, in quarters of an hour.
-  standardOffset <- (* (15 * 60)) <$> choose (-48, 48)
+  -- Current offsets are from -12:00 to +14:00, in quarters of an hour.
+  -- Local mean time, which old dates are in, also has seconds.
+  standardOffset <-
+    frequency
+      [ (3, (* (15 * 60)) <$> choose (-48, 48)),
+        (1, choose (-(12 * 60 * 60), 12 * 60 * 60))
+      ]
   saving <- elements [30 * 60, 60 * 60, 120 * 60]
   let standard = UTCOffset standardOffset
   let daylight = UTCOffset (standardOffset + saving)

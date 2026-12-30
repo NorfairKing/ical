@@ -13,7 +13,7 @@ import ICal.PropertyType.Class
 import ICal.PropertyType.Gen
 import ICal.PropertyType.UTCOffset
 import ICal.WholeTime
-import Test.QuickCheck (checkCoverage, choose, cover, forAll)
+import Test.QuickCheck (checkCoverage, choose, cover, elements, forAll)
 import Test.Syd
 import Test.Syd.Validity
 
@@ -111,6 +111,16 @@ spec = do
         (UTCOffset 1172)
         (WholeLocalTime (fromGregorian 1937 07 01) wholeMidnight)
         `shouldBe` WholeUTCTime (fromGregorian 1937 06 30) 85228
+    it "computes the same as the time library for an offset of whole minutes" $
+      forAll (choose (-1439, 1439)) $ \minutes ->
+        forAllValid $ \localTime ->
+          utcOffsetLocalTimeToUTC (UTCOffset (60 * minutes)) localTime
+            `shouldBe` wholeLocalTimeToUTC (minutesToTimeZone (fromIntegral minutes)) localTime
+    it "keeps a leap second" $
+      utcOffsetLocalTimeToUTC
+        (UTCOffset 3600)
+        (WholeLocalTime (fromGregorian 2017 01 01) (WholeTimeOfDay 00 59 60))
+        `shouldBe` WholeUTCTime (fromGregorian 2016 12 31) 86400
     it "roundtrips with utcOffsetUTCToLocalTime" $
       forAllValid $ \offset ->
         forAllValid $ \day ->
@@ -118,13 +128,21 @@ spec = do
             let utcTime = WholeUTCTime day second
             utcOffsetLocalTimeToUTC offset (utcOffsetUTCToLocalTime offset utcTime) `shouldBe` utcTime
 
-  describe "utcOffsetUTCToLocalTime" $
+  describe "utcOffsetUTCToLocalTime" $ do
     it "adds the offset, including its seconds" $
       utcOffsetUTCToLocalTime
         (UTCOffset 1172)
         (WholeUTCTime (fromGregorian 1937 06 30) 85228)
         `shouldBe` WholeLocalTime (fromGregorian 1937 07 01) wholeMidnight
-
-  describe "utcOffsetTimeZone" $
-    it "has the same offset" $
-      utcOffsetTimeZone (UTCOffset (-5400)) `shouldBe` minutesToTimeZone (-90)
+    it "computes the same as the time library for an offset of whole minutes" $
+      forAll (choose (-1439, 1439)) $ \minutes ->
+        forAllValid $ \day ->
+          forAll (elements [0, 43200, 86399, 86400]) $ \second -> do
+            let utcTime = WholeUTCTime day second
+            utcOffsetUTCToLocalTime (UTCOffset (60 * minutes)) utcTime
+              `shouldBe` wholeUTCToLocalTime (minutesToTimeZone (fromIntegral minutes)) utcTime
+    it "keeps a leap second" $
+      utcOffsetUTCToLocalTime
+        (UTCOffset 3600)
+        (WholeUTCTime (fromGregorian 2016 12 31) 86400)
+        `shouldBe` WholeLocalTime (fromGregorian 2017 01 01) (WholeTimeOfDay 00 59 60)
