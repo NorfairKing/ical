@@ -395,6 +395,14 @@
   `PropertyTypeFixableErrorIntegerNotInGrammar`, instead of being accepted.
 * `BYMONTHDAY`, `BYYEARDAY`, `BYWEEKNO` and `BYSETPOS` values parse with a
   leading `+`, as the grammar allows.
+* A duration followed by anything else no longer parses.
+  Before, `P1W2D` was one week and `P1D1H` one day.
+* A number in a duration that does not fit no longer wraps around into another
+  one.
+* Durations parse in any case, as in the grammar of RFC 5545.
+* Whitespace around a date, time, date-time, period or duration is now a fixable
+  error, `PropertyTypeFixableErrorWhitespaceAroundValue`, and a date with a
+  sign, such as `-20200101`, no longer parses.
 
 ## ical-recurrence 0.4.0.0
 

@@ -2179,8 +2179,7 @@ instance IsParameter Gap where
   parameterName Proxy = "GAP"
   parameterP quoted = do
     pv <- unquotedParameterValueP (parameterName (Proxy :: Proxy Gap)) quoted
-    -- Unquoted parameter values are case-insensitive, but durations are not.
-    case runConformStrict (parseDuration (T.toUpper (CI.original (paramValueCI pv)))) of
+    case runConformStrict (parseDuration (CI.original (paramValueCI pv))) of
       Left _ -> unfixableError $ ParameterParseErrorInvalidValue pv
       Right duration -> pure $ Gap duration
   parameterB = ParamValueUnquoted . CI.mk . renderDuration . unGap

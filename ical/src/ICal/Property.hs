@@ -4974,7 +4974,7 @@ instance IsProperty Trigger where
 
     case mValue of
       Just ValueDataTypeDateTime ->
-        conformMapError PropertyParseErrorPropertyType $ TriggerDateTime <$> dateTimeUTCP clv
+        conformMapAll PropertyParseErrorPropertyType PropertyFixableErrorPropertyType id $ TriggerDateTime <$> dateTimeUTCP clv
       Just ValueDataTypeDuration -> parseDurationTrigger
       Just _ -> unfixableError $ PropertyParseErrorValueMismatch "TRIGGER" mValue (Just ValueDataTypeDuration) [ValueDataTypeDateTime]
       -- [section 3.8.6.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.6.3)
@@ -5046,7 +5046,7 @@ instance NFData Created
 
 instance IsProperty Created where
   propertyName Proxy = "CREATED"
-  propertyP = fmap Created . conformMapError PropertyParseErrorPropertyType . dateTimeUTCP
+  propertyP = fmap Created . conformMapAll PropertyParseErrorPropertyType PropertyFixableErrorPropertyType id . dateTimeUTCP
   propertyB = dateTimeUTCB . unCreated
 
 -- |
@@ -5194,7 +5194,7 @@ instance NFData LastModified
 
 instance IsProperty LastModified where
   propertyName Proxy = "LAST-MODIFIED"
-  propertyP = fmap LastModified . conformMapError PropertyParseErrorPropertyType . dateTimeUTCP
+  propertyP = fmap LastModified . conformMapAll PropertyParseErrorPropertyType PropertyFixableErrorPropertyType id . dateTimeUTCP
   propertyB = dateTimeUTCB . unLastModified
 
 -- | Sequence Number

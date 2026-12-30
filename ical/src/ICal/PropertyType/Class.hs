@@ -27,6 +27,7 @@ module ICal.PropertyType.Class
     parseTimesNESetText,
     parseTimesListText,
     parseTimeStr,
+    ignoreSurroundingWhitespace,
 
     -- ** Builders
     typedPropertyTypeB,
@@ -281,6 +282,8 @@ data PropertyTypeFixableError
     -- integer    = (["+"] / "-") 1*DIGIT
     -- @
     PropertyTypeFixableErrorIntegerNotInGrammar !Text
+  | -- | Whitespace around a value that cannot have any, which was ignored
+    PropertyTypeFixableErrorWhitespaceAroundValue !Text
   | -- | A UTC offset without a sign, which was read as ahead of UTC
     PropertyTypeFixableErrorUTCOffsetWithoutSign !Text
   | -- | A UTC offset of "-0000" or "-000000", which was read as no offset
@@ -327,6 +330,9 @@ instance Exception PropertyTypeFixableError where
     -- [check:ref PropertyTypeFixableErrorIntegerNotInGrammar]
     PropertyTypeFixableErrorIntegerNotInGrammar t ->
       unwords ["The integer is not in the form that the grammar allows, so it was read as Haskell reads a number:", show @Text t]
+    -- [check:ref PropertyTypeFixableErrorWhitespaceAroundValue]
+    PropertyTypeFixableErrorWhitespaceAroundValue t ->
+      unwords ["The value has whitespace around it, which was ignored:", show @Text t]
     -- [check:ref PropertyTypeFixableErrorUTCOffsetWithoutSign]
     PropertyTypeFixableErrorUTCOffsetWithoutSign t ->
       unwords ["The UTC offset has no sign, so it was read as ahead of UTC:", show @Text t]
@@ -779,12 +785,25 @@ unEscapeText = T.pack . go . T.unpack
 proxyOf :: a -> Proxy a
 proxyOf !_ = Proxy
 
-parseTimeStr :: (Time.ParseTime t) => String -> String -> Conform PropertyTypeParseError void void' t
-parseTimeStr formatStr s = case Time.parseTimeM True Time.defaultTimeLocale formatStr s of
-  Nothing -> unfixableError $ PropertyTypeParseErrorTimeStr formatStr s
-  Just t -> pure t
+-- Whether the time library accepts surrounding whitespace makes no difference,
+-- because there is none left by then.
+{-# ANN parseTimeStr ("DisableMutation: BoolLit" :: String) #-}
+parseTimeStr :: (Time.ParseTime t) => String -> String -> Conform PropertyTypeParseError PropertyTypeFixableError void t
+parseTimeStr formatStr s = do
+  value <- T.unpack <$> ignoreSurroundingWhitespace (T.pack s)
+  let unparseable = unfixableError $ PropertyTypeParseErrorTimeStr formatStr s
+  case value of
+    -- The time library also reads a year with a sign.
+    c : _ | Char.isDigit c -> maybe unparseable pure (Time.parseTimeM False Time.defaultTimeLocale formatStr value)
+    _ -> unparseable
 
-parseTimesListText :: (Time.ParseTime t) => String -> Text -> Conform PropertyTypeParseError void void' [t]
+ignoreSurroundingWhitespace :: Text -> Conform PropertyTypeParseError PropertyTypeFixableError void Text
+ignoreSurroundingWhitespace t = do
+  let stripped = T.strip t
+  when (stripped /= t) $ emitFixableError $ PropertyTypeFixableErrorWhitespaceAroundValue t
+  pure stripped
+
+parseTimesListText :: (Time.ParseTime t) => String -> Text -> Conform PropertyTypeParseError PropertyTypeFixableError void [t]
 parseTimesListText formatStr t =
   if T.null t
     then pure []
@@ -792,10 +811,10 @@ parseTimesListText formatStr t =
       let texts = T.splitOn "," t
        in mapM (parseTimeStr formatStr . T.unpack) texts
 
-parseTimesSetText :: (Ord t, Time.ParseTime t) => String -> Text -> Conform PropertyTypeParseError void void' (Set t)
+parseTimesSetText :: (Ord t, Time.ParseTime t) => String -> Text -> Conform PropertyTypeParseError PropertyTypeFixableError void (Set t)
 parseTimesSetText formatStr t = S.fromList <$> parseTimesListText formatStr t
 
-parseTimesNESetText :: (Ord t, Time.ParseTime t) => String -> Text -> Conform PropertyTypeParseError void void' (NESet t)
+parseTimesNESetText :: (Ord t, Time.ParseTime t) => String -> Text -> Conform PropertyTypeParseError PropertyTypeFixableError void (NESet t)
 parseTimesNESetText formatStr t = do
   times <- parseTimesListText formatStr t
   maybe (unfixableError PropertyTypeParseErrorEmptyList) (pure . NES.fromList) (NE.nonEmpty times)

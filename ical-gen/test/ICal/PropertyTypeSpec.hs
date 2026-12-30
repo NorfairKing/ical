@@ -206,17 +206,27 @@ spec = do
       forAllValid $ \is ->
         runConformStrict (propertyTypeSetP (propertyTypeSetB (is :: Set Int32))) `shouldBe` Right is
 
-  describe "parseTimeStr" $
-    it "accepts white space around a time" $
-      runConformStrict (parseTimeStr "%Y%m%d" " 20200102 " :: Conform PropertyTypeParseError Void Void Day)
-        `shouldBe` Right (fromGregorian 2020 1 2)
+  describe "parseTimeStr" $ do
+    -- [check:tag PropertyTypeFixableErrorWhitespaceAroundValue] Make sure that this still reaches the error.
+    it "ignores surrounding whitespace, with a fixable error" $
+      runConformLenient (parseTimeStr "%Y%m%d" " 20200102 " :: Conform PropertyTypeParseError PropertyTypeFixableError Void Day)
+        `shouldBe` Right
+          ( fromGregorian 2020 1 2,
+            Notes
+              { notesFixableErrors = [PropertyTypeFixableErrorWhitespaceAroundValue " 20200102 "],
+                notesWarnings = []
+              }
+          )
+    it "does not parse a year with a sign" $
+      runConformLenient (parseTimeStr "%Y%m%d" "-20200102" :: Conform PropertyTypeParseError PropertyTypeFixableError Void Day)
+        `shouldBe` Left (PropertyTypeParseErrorTimeStr "%Y%m%d" "-20200102")
 
   describe "parseTimesSetText" $ do
     it "parses an empty text as an empty set" $
-      runConformStrict (parseTimesSetText "%Y%m%d" "" :: Conform PropertyTypeParseError Void Void (Set Day))
+      runConformStrict (parseTimesSetText "%Y%m%d" "" :: Conform PropertyTypeParseError PropertyTypeFixableError Void (Set Day))
         `shouldBe` Right S.empty
     it "parses every time in the text" $
-      runConformStrict (parseTimesSetText "%Y%m%d" "20200103,20200102" :: Conform PropertyTypeParseError Void Void (Set Day))
+      runConformStrict (parseTimesSetText "%Y%m%d" "20200103,20200102" :: Conform PropertyTypeParseError PropertyTypeFixableError Void (Set Day))
         `shouldBe` Right (S.fromList [fromGregorian 2020 1 2, fromGregorian 2020 1 3])
 
   describe "displayException" $

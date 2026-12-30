@@ -26,6 +26,7 @@ where
 import Conformance
 import Control.DeepSeq
 import Control.Monad
+import Data.Bits (toIntegralSized)
 import Data.Data
 import Data.Maybe
 import Data.Text (Text)
@@ -299,20 +300,32 @@ renderSign = \case
   SignPositive -> []
   SignNegative -> "-"
 
-parseDuration :: Text -> Conform PropertyTypeParseError void Void Duration
-parseDuration = either (unfixableError . PropertyTypeParseErrorUnparseableDuration) pure . parse go ""
+parseDuration :: Text -> Conform PropertyTypeParseError PropertyTypeFixableError Void Duration
+parseDuration = ignoreSurroundingWhitespace >=> either (unfixableError . PropertyTypeParseErrorUnparseableDuration) pure . parse (go <* eof) ""
   where
+    -- [RFC 5545 section 2](https://datatracker.ietf.org/doc/html/rfc5545#section-2)
+    --
+    -- @
+    -- The notation used in this memo is the ABNF notation of [RFC5234].
+    -- @
+    --
+    -- [RFC 5234 section 2.3](https://datatracker.ietf.org/doc/html/rfc5234#section-2.3)
+    --
+    -- @
+    -- ABNF strings are case insensitive and the character set for these
+    -- strings is US-ASCII.
+    -- @
     go :: Parsec Void Text Duration
     go = do
       sign <-
         fromMaybe SignPositive
           <$> optional ((SignPositive <$ char '+') <|> (SignNegative <$ char '-'))
-      void $ char 'P'
+      void $ char' 'P'
       let digitP :: Char -> Parsec Void Text Word
           digitP c = do
-            d <- decimal
-            void $ char c
-            pure d
+            number <- decimal
+            void $ char' c
+            maybe (fail "The number is too large.") pure (toIntegralSized (number :: Integer))
       let durSecondP = digitP 'S'
       let durMinuteP = do
             m <- digitP 'M'
@@ -323,7 +336,7 @@ parseDuration = either (unfixableError . PropertyTypeParseErrorUnparseableDurati
             (m, s) <- fromMaybe (0, 0) <$> optional durMinuteP
             pure (h, m, s)
       let durTimeP = do
-            void $ char 'T'
+            void $ char' 'T'
             (h, m, s) <-
               try durHourP
                 <|> try ((\(m, s) -> (0, m, s)) <$> durMinuteP)

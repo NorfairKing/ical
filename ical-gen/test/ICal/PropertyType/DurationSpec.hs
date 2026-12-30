@@ -5,9 +5,13 @@
 
 module ICal.PropertyType.DurationSpec (spec) where
 
+import Conformance
+import Control.Monad (forM_)
+import Data.Either (isLeft)
 import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.List.NonEmpty as NE
 import qualified Data.Set as S
+import Data.Text (Text)
 import Data.Time (NominalDiffTime)
 import ICal.ContentLine
 import ICal.PropertyType.Class
@@ -42,7 +46,7 @@ spec = do
                 TrivialError
                   0
                   (Just (Tokens (NE.singleton 's')))
-                  (S.fromList (map (Tokens . NE.singleton) ['+', '-', 'P']))
+                  (S.fromList (map (Tokens . NE.singleton) ['+', '-', 'P', 'p']))
                   :| [],
               bundlePosState =
                 PosState
@@ -55,6 +59,41 @@ spec = do
             }
       )
   describe "durationP" $ do
+    -- [section 3.3.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.6)
+    --
+    -- @
+    -- dur-value  = (["+"] / "-") "P" (dur-date / dur-time / dur-week)
+    --
+    -- dur-date   = dur-day [dur-time]
+    -- dur-time   = "T" (dur-hour / dur-minute / dur-second)
+    -- dur-week   = 1*DIGIT "W"
+    -- @
+    forM_ ["P1D1H", "P1W2D", "PT1Hfoo", "PT1H/P1D"] $ \input ->
+      it (unwords ["does not parse", show @Text input, "as only its start"]) $
+        runConformLenient (propertyTypeP @Duration (mkSimpleContentLineValue input)) `shouldSatisfy` isLeft
+    it "does not parse a number that does not fit" $
+      runConformLenient (propertyTypeP @Duration (mkSimpleContentLineValue "P18446744073709551617D")) `shouldSatisfy` isLeft
+    it "ignores surrounding whitespace, with a fixable error" $
+      runConformLenient (propertyTypeP (mkSimpleContentLineValue " P1W "))
+        `shouldBe` Right
+          ( DurationWeek (DurWeek SignPositive 1),
+            Notes
+              { notesFixableErrors = [PropertyTypeFixableErrorWhitespaceAroundValue " P1W "],
+                notesWarnings = []
+              }
+          )
+    -- [RFC 5234 section 2.3](https://datatracker.ietf.org/doc/html/rfc5234#section-2.3)
+    --
+    -- @
+    -- ABNF strings are case insensitive and the character set for these
+    -- strings is US-ASCII.
+    -- @
+    propertyTypeParseExampleSpec
+      (mkSimpleContentLineValue "p1dt2h3m4s")
+      (DurationDate (DurDate SignPositive 1 2 3 4))
+    propertyTypeParseExampleSpec
+      (mkSimpleContentLineValue "-p1w")
+      (DurationWeek (DurWeek SignNegative 1))
     propertyTypeParseExampleSpec (mkSimpleContentLineValue "+P1W") (DurationWeek (DurWeek SignPositive 1))
     -- From the spec:
     -- [section 3.3.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.6)

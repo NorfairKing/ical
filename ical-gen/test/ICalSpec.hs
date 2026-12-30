@@ -517,6 +517,11 @@ spec = do
                   )
               ]
             ),
+            ( [relfile|whitespace-around-periods.ics|],
+              [ ICalParseFixableErrorCalendar (CalendarParseFixableErrorProperty (PropertyFixableErrorPropertyType (PropertyTypeFixableErrorWhitespaceAroundValue " 20000102T000000Z"))),
+                ICalParseFixableErrorCalendar (CalendarParseFixableErrorProperty (PropertyFixableErrorPropertyType (PropertyTypeFixableErrorWhitespaceAroundValue " 20000104T000000Z")))
+              ]
+            ),
             ( [relfile|integer-not-in-grammar.ics|],
               [ ICalParseFixableErrorCalendar (CalendarParseFixableErrorProperty (PropertyFixableErrorPropertyType (PropertyTypeFixableErrorIntegerNotInGrammar "0x10"))),
                 ICalParseFixableErrorCalendar (CalendarParseFixableErrorProperty (PropertyFixableErrorPropertyType (PropertyTypeFixableErrorIntegerNotInGrammar "+3")))

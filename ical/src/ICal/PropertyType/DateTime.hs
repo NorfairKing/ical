@@ -247,10 +247,10 @@ dateTimeP clv@ContentLineValue {..} = do
         <$> propertyTypeParameterP conformTzid
         <*> (floorLocalTime <$> parseTimeStr dateTimeZonedFormatStr s)
 
-dateTimeFloatingP :: ContentLineValue -> Conform PropertyTypeParseError void Void WholeLocalTime
+dateTimeFloatingP :: ContentLineValue -> Conform PropertyTypeParseError PropertyTypeFixableError Void WholeLocalTime
 dateTimeFloatingP = parseDateTimeFloating . contentLineValueRaw
 
-dateTimeUTCP :: ContentLineValue -> Conform PropertyTypeParseError void Void WholeUTCTime
+dateTimeUTCP :: ContentLineValue -> Conform PropertyTypeParseError PropertyTypeFixableError Void WholeUTCTime
 dateTimeUTCP = parseDateTimeUTC . contentLineValueRaw
 
 dateTimeB :: DateTime -> ContentLineValue
@@ -272,7 +272,7 @@ dateTimeZonedB tzidParam lt =
       T.pack $
         Time.formatTime Time.defaultTimeLocale dateTimeZonedFormatStr (toLocalTime lt)
 
-parseDateTimeFloating :: Text -> Conform PropertyTypeParseError void void' WholeLocalTime
+parseDateTimeFloating :: Text -> Conform PropertyTypeParseError PropertyTypeFixableError void WholeLocalTime
 parseDateTimeFloating = fmap floorLocalTime . parseTimeStr dateTimeFloatingFormatStr . T.unpack
 
 renderDateTimeFloating :: WholeLocalTime -> Text
@@ -281,7 +281,7 @@ renderDateTimeFloating = T.pack . Time.formatTime Time.defaultTimeLocale dateTim
 dateTimeFloatingFormatStr :: String
 dateTimeFloatingFormatStr = "%0Y%m%dT%H%M%S"
 
-parseDateTimeUTC :: Text -> Conform PropertyTypeParseError void void' WholeUTCTime
+parseDateTimeUTC :: Text -> Conform PropertyTypeParseError PropertyTypeFixableError void WholeUTCTime
 parseDateTimeUTC = fmap floorUTCTime . parseTimeStr dateTimeUTCFormatStr . T.unpack
 
 renderDateTimeUTC :: WholeUTCTime -> Text

@@ -207,7 +207,7 @@ timeB =
         mkSimpleContentLineValue $
           renderTimeOfDay timeZonedFormatStr tod
 
-parseTimeOfDay :: String -> String -> Conform PropertyTypeParseError void void' WholeTimeOfDay
+parseTimeOfDay :: String -> String -> Conform PropertyTypeParseError PropertyTypeFixableError void WholeTimeOfDay
 parseTimeOfDay formatStr s = floorTimeOfDay <$> parseTimeStr formatStr s
 
 renderTimeOfDay :: String -> WholeTimeOfDay -> Text
