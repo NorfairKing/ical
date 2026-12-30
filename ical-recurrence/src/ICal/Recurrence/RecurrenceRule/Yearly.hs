@@ -125,9 +125,9 @@ yearlyDayCandidate
       Nothing -> case mMonth of
         Nothing -> case mYearDays of
           Nothing -> case byMonthDayExpandEveryMonth year byMonthDays of
-            Nothing -> case byEveryWeekDayExpandYear weekStart year byDays of
+            Nothing -> case byDayExpandYear year byDays of
               Nothing -> maybeToList $ fromGregorianValid year (monthToMonthNo month_) md_
-              Just ds -> NE.toList ds
+              Just ds -> ds
             Just mds -> do
               (month, md) <- NE.toList mds
               d' <- maybeToList $ toIntegralSized md >>= fromGregorianValid year (monthToMonthNo month)

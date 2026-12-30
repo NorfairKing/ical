@@ -379,6 +379,9 @@
   would make the event silently disappear.
 * `BYSETPOS` counts an instance once when two values of a rule part select it, such
   as the 31st and the last day of a month.
+* A yearly rule with only a `BYDAY` generates such days of the calendar year.
+  It went by the numbered weeks of the year, so it left out days around New Year,
+  and `INTERVAL` and `BYSETPOS` took such days with the wrong year.
 * `Timestamp`, `RecurrenceError`, `ResolutionCtx` and `UnresolutionCtx` hold
   the `WholeLocalTime` and `WholeUTCTime` of ical 0.4.0.0.
 

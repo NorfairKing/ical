@@ -3,7 +3,6 @@
 -- This module uses list as a monad a lot, make sure you understand it before reading this module.
 module ICal.Recurrence.RecurrenceRule.Util where
 
-import Control.Monad
 import Data.Bits (toIntegralSized)
 import Data.Containers.ListUtils (nubOrd)
 import Data.List
@@ -163,20 +162,25 @@ byEveryWeekDayWeek =
       )
     . S.toList
 
-byEveryWeekDayExpandYear :: WeekStart -> Integer -> Set ByDay -> Maybe (NonEmpty Time.Day)
-byEveryWeekDayExpandYear weekStart year s = NE.nonEmpty $
-  sort $
-    flip concatMap (S.toList s) $
-      \case
-        ByDayEvery dow -> do
-          wn <- [1 .. weeksInYear weekStart year]
-          maybeToList $ fromWeekDateWithStart weekStart year wn dow
-        ByDaySpecific i dow -> do
-          wn <- [1 .. weeksInYear weekStart year]
-          d <- maybeToList $ fromWeekDateWithStart weekStart year wn dow
-          let (pn, nn) = specificYearWeekDayIndex d
-          guard $ i == pn || i == nn
-          pure d
+-- | The days of a calendar year that a 'ByDay' set selects
+--
+-- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+--
+-- @
+-- If an integer
+-- modifier is not present, it means all days of this type within the
+-- specified frequency.
+-- @
+--
+-- The weeks of a year do not matter here: its first and last days can be in a
+-- week of another year.
+--
+-- 'Nothing' if the set does not restrict them, because it can also select none.
+byDayExpandYear :: Integer -> Set ByDay -> Maybe [Time.Day]
+byDayExpandYear year s =
+  if S.null s
+    then Nothing
+    else Just $ filter (byDayLimitInYear s) (Time.periodAllDays year)
 
 byWeekNoExpand :: WeekStart -> Integer -> Set ByWeekNo -> Maybe (NonEmpty Word)
 byWeekNoExpand weekStart year s =

@@ -25,6 +25,41 @@ spec = do
   let yearlyDateNextOccurrence lim start i ba bb bc bd be bf bg =
         fmap wholeLocalTimeDay $ listToMaybe $ yearlyDateTimeRecurrence lim (WholeLocalTime start wholeMidnight) i ba bb bc bd be bf [] [] [] bg
   describe "recurRecurrenceRuleLocalTimes" $ do
+    specify "ByDay selects every such day of the calendar year, whatever the week start" $
+      -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+      --
+      -- @
+      -- If an integer
+      -- modifier is not present, it means all days of this type within the
+      -- specified frequency.
+      -- @
+      --
+      -- @
+      -- The WKST rule part specifies the day on which the workweek starts.
+      -- Valid values are MO, TU, WE, TH, FR, SA, and SU.  This is
+      -- significant when a WEEKLY "RRULE" has an interval greater than 1,
+      -- and a BYDAY rule part is specified.  This is also significant when
+      -- in a YEARLY "RRULE" when a BYWEEKNO rule part is specified.
+      -- @
+      --
+      -- The 31st of December 2001 is a Monday of 2001, but its week is the
+      -- first one of 2002.
+      forAllValid $ \weekStart ->
+        let limit = d 2003 12 31
+            rule =
+              (makeRecurrenceRule FrequencyYearly)
+                { recurrenceRuleInterval = Interval 2,
+                  recurrenceRuleByDay = [ByDayEvery Monday],
+                  recurrenceRuleBySetPos = [BySetPos 1, BySetPos (-1)],
+                  recurrenceRuleWeekStart = weekStart
+                }
+            start = l (d 2001 01 01) wholeMidnight
+         in shouldRecur (recurRecurrenceRuleLocalTimes limit start rule)
+              `shouldReturn` [ start,
+                               l (d 2001 12 31) wholeMidnight,
+                               l (d 2003 01 06) wholeMidnight,
+                               l (d 2003 12 29) wholeMidnight
+                             ]
     specify "BySetPos selects within the whole year, not only within the part of the year after DTSTART" $
       -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
       --
