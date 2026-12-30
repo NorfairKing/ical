@@ -49,6 +49,12 @@ sabreVObjectExclusions =
     -- sabre/vobject renders a float as PHP converts it to a string: with 14
     -- significant digits, and with an exponent from 1e14 on and below 1e-4,
     -- which the grammar of FLOAT does not allow.
+    --
+    -- [section 3.3.7](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.7)
+    --
+    -- @
+    -- float      = (["+"] / "-") 1*DIGIT ["." 1*DIGIT]
+    -- @
     exclusion
       "numbers with an exponent or more than 14 digits"
       ( rendersInvalid (inEvent ["X-A;VALUE=FLOAT:100000000000000.0"])

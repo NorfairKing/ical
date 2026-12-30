@@ -168,7 +168,6 @@ spec = do
           Right actual -> actual `shouldBe` contentLine
 
   describe "examples" $ do
-    -- Examples from the spec
     let examples :: [(ContentLine, Text)]
         examples =
           [ -- [section 3.1.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1.1)
@@ -257,7 +256,13 @@ spec = do
                       }
                 },
               "ATTACH;FMTTYPE=text/plain;ENCODING=BASE64;VALUE=BINARY:VGhlIHF1aWNrIGJyb3duIGZveCBqdW1wcyBvdmVyIHRoZSBsYXp5IGRvZy4"
-            ), -- https://datatracker.ietf.org/doc/html/rfc5545#section-3.1
+            ),
+            -- [section 3.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2)
+            --
+            -- @
+            -- DESCRIPTION;ALTREP="cid:part1.0001@example.org":The Fall'98 Wild
+            --   Wizards Conference - - Las Vegas\, NV\, USA
+            -- @
             ( ContentLine
                 { contentLineName = "DESCRIPTION",
                   contentLineValue =
@@ -272,7 +277,16 @@ spec = do
                       }
                 },
               "DESCRIPTION;ALTREP=\"cid:part1.0001@example.org\":The Fall'98 Wild Wizards Conference - - Las Vegas\\, NV\\, USA"
-            ), -- https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10
+            ),
+            -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+            --
+            -- @
+            -- Here is an example of evaluating multiple BYxxx rule parts.
+            --
+            --  DTSTART;TZID=America/New_York:19970105T083000
+            --  RRULE:FREQ=YEARLY;INTERVAL=2;BYMONTH=1;BYDAY=SU;BYHOUR=8,9;
+            --   BYMINUTE=30
+            -- @
             ( ContentLine
                 { contentLineName = "DTSTART",
                   contentLineValue =

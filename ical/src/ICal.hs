@@ -347,7 +347,14 @@ renderVCalendar = renderICalendar . (: [])
 -- | Parse an individual component from Text directly
 --
 -- You probably don't want to use this.
--- Individual components are not described by the spec as text.
+-- The spec defines what a whole stream looks like as text, and an individual
+-- component is not one.
+--
+-- [section 3.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.4)
+--
+-- @
+-- icalstream = 1*icalobject
+-- @
 parseComponentFromText ::
   (IsComponent component) =>
   Text ->
@@ -364,7 +371,14 @@ parseComponentFromText contents = do
 -- | Render an individual component from Text directly
 --
 -- You probably don't want to use this.
--- Individual components are not described by the spec as text.
+-- The spec defines what a whole stream looks like as text, and an individual
+-- component is not one.
+--
+-- [section 3.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.4)
+--
+-- @
+-- icalstream = 1*icalobject
+-- @
 renderComponentText :: (IsComponent component) => component -> Text
 renderComponentText =
   renderUnfoldedLines
@@ -376,7 +390,14 @@ renderComponentText =
 -- | Parse an individual property from Text directly
 --
 -- You probably don't want to use this.
--- Individual properties are not described by the spec as text.
+-- The spec defines what a whole stream looks like as text, and an individual
+-- property is not one.
+--
+-- [section 3.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.4)
+--
+-- @
+-- icalstream = 1*icalobject
+-- @
 parsePropertyFromText ::
   (IsProperty property) =>
   Text ->
@@ -398,7 +419,14 @@ parsePropertyFromText contents = do
 -- | Render an individual property from Text directly
 --
 -- You probably don't want to use this.
--- Individual properties are not described by the spec as text.
+-- The spec defines what a whole stream looks like as text, and an individual
+-- property is not one.
+--
+-- [section 3.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.4)
+--
+-- @
+-- icalstream = 1*icalobject
+-- @
 renderPropertyText :: (IsProperty property) => property -> Text
 renderPropertyText =
   renderUnfoldedLines

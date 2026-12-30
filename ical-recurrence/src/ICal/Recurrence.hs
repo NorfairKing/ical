@@ -149,6 +149,16 @@ recurGroup limit group = do
   -- the RECURRENCE-ID do not say which of them the overrides are overriding.
   -- The spec does not define this case, and dropping one would discard what
   -- the calendar said, so both series are expanded.
+  --
+  -- [section 3.8.4.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4.4)
+  --
+  -- @
+  -- The full range of calendar components specified by a recurrence set
+  -- is referenced by referring to just the "UID" property value
+  -- corresponding to the calendar component.  The "RECURRENCE-ID"
+  -- property allows the reference to an individual instance within the
+  -- recurrence set.
+  -- @
   when (length series > 1) $ emitFixableErrorR $ RecurrenceFixableErrorMultipleSeries uid
   seriesOccurrences <- S.unions <$> mapM (expandRecurring limit) series
   keyedOccurrences <-
@@ -161,6 +171,16 @@ recurGroup limit group = do
   -- nothing about this, and dropping the override would lose what the calendar
   -- said, so it contributes its own instance and the calendar is reported as
   -- needing a fix.
+  --
+  -- [section 3.8.4.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4.4)
+  --
+  -- @
+  -- The full range of calendar components specified by a recurrence set
+  -- is referenced by referring to just the "UID" property value
+  -- corresponding to the calendar component.  The "RECURRENCE-ID"
+  -- property allows the reference to an individual instance within the
+  -- recurrence set.
+  -- @
   forM_ (M.toList overriding) $ \(key, (named, _)) ->
     unless (key `S.member` seriesKeys) $
       emitFixableErrorR $

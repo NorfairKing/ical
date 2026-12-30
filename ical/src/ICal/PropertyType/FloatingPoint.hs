@@ -113,5 +113,11 @@ parseFloat t = do
     _ -> unfixableError $ PropertyTypeParseErrorUnparseableFloatingPoint t
 
 -- | Renders without an exponent, which the grammar does not allow.
+--
+-- [section 3.3.7](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.7)
+--
+-- @
+-- float      = (["+"] / "-") 1*DIGIT ["." 1*DIGIT]
+-- @
 renderFloat :: Double -> Text
 renderFloat d = T.pack (showFFloat Nothing d "")

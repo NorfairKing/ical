@@ -52,6 +52,23 @@ icalNetExclusions =
       withoutFoldedSurrogatePairs,
     -- Ical.Net holds COUNT, INTERVAL and the numbers of a duration as an int,
     -- but the grammar bounds none of them.
+    --
+    -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+    --
+    -- @
+    -- / ( "COUNT" "=" 1*DIGIT )
+    -- / ( "INTERVAL" "=" 1*DIGIT )
+    -- @
+    --
+    -- [section 3.3.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.6)
+    --
+    -- @
+    -- dur-week   = 1*DIGIT "W"
+    -- dur-hour   = 1*DIGIT "H" [dur-minute]
+    -- dur-minute = 1*DIGIT "M" [dur-second]
+    -- dur-second = 1*DIGIT "S"
+    -- dur-day    = 1*DIGIT "D"
+    -- @
     exclusion
       "large COUNTs, INTERVALs and numbers in durations"
       ( rejects (inEvent ["RRULE:FREQ=DAILY;COUNT=2147483648"])
@@ -63,12 +80,28 @@ icalNetExclusions =
           . everywhere (withDurationNumbersAtMost int32Max int32Max)
       ),
     -- Ical.Net rejects a COUNT of zero, which the grammar allows.
+    --
+    -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+    --
+    -- @
+    -- / ( "COUNT" "=" 1*DIGIT )
+    -- @
     exclusion
       "a COUNT of zero"
       (rejects (inEvent ["RRULE:FREQ=DAILY;COUNT=0"]) :| [])
       (everywhere (\(Count c) -> Count (max 1 c))),
     -- Ical.Net renders a duration of hours and seconds without minutes, such
     -- as PT1H1S, which the grammar does not allow.
+    --
+    -- [section 3.3.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.6)
+    --
+    -- @
+    -- dur-time   = "T" (dur-hour / dur-minute / dur-second)
+    -- dur-week   = 1*DIGIT "W"
+    -- dur-hour   = 1*DIGIT "H" [dur-minute]
+    -- dur-minute = 1*DIGIT "M" [dur-second]
+    -- dur-second = 1*DIGIT "S"
+    -- @
     exclusion
       "hours and seconds without minutes"
       (rendersInvalid (inEvent ["DURATION:PT1H0M1S"]) :| [])

@@ -161,6 +161,18 @@ ical4jExclusions =
       ),
     -- ical4j renders a GEO number of a magnitude below 1e-6 with an exponent,
     -- which the grammar of GEO does not allow.
+    --
+    -- [section 3.8.1.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.6)
+    --
+    -- @
+    -- geovalue   = float ";" float
+    -- @
+    --
+    -- [section 3.3.7](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.7)
+    --
+    -- @
+    -- float      = (["+"] / "-") 1*DIGIT ["." 1*DIGIT]
+    -- @
     exclusion
       "small GEO numbers"
       (rendersInvalid (inEvent ["GEO:1;0.0000001"]) :| [])
@@ -174,6 +186,12 @@ ical4jExclusions =
     -- ical4j builds the zone rules of a VTIMEZONE by stepping through the
     -- occurrences of its observances, with the year in an int, which one step
     -- of a large INTERVAL overflows, but the grammar bounds no INTERVAL.
+    --
+    -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+    --
+    -- @
+    -- / ( "INTERVAL" "=" 1*DIGIT )
+    -- @
     exclusion
       "large INTERVALs in observances"
       (rejects (inObservance ["RRULE:FREQ=YEARLY;INTERVAL=2147483647"]) :| [])
@@ -181,6 +199,16 @@ ical4jExclusions =
     -- ical4j holds the number of days of a duration as an int, and so its
     -- number of weeks times seven, and its other numbers in a long of seconds,
     -- but the grammar bounds none of them.
+    --
+    -- [section 3.3.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.6)
+    --
+    -- @
+    -- dur-week   = 1*DIGIT "W"
+    -- dur-hour   = 1*DIGIT "H" [dur-minute]
+    -- dur-minute = 1*DIGIT "M" [dur-second]
+    -- dur-second = 1*DIGIT "S"
+    -- dur-day    = 1*DIGIT "D"
+    -- @
     exclusion
       "large numbers in durations"
       ( rejects (inEvent ["DURATION:P2147483648D"])
@@ -190,6 +218,13 @@ ical4jExclusions =
       (everywhere (withDurationNumbersAtMost (int32Max `div` 7) int32Max)),
     -- ical4j holds COUNT and INTERVAL as an int, but the grammar bounds
     -- neither.
+    --
+    -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+    --
+    -- @
+    -- / ( "COUNT" "=" 1*DIGIT )
+    -- / ( "INTERVAL" "=" 1*DIGIT )
+    -- @
     exclusion
       "large COUNTs and INTERVALs"
       ( rejects (inEvent ["RRULE:FREQ=DAILY;COUNT=2147483648"])

@@ -106,6 +106,15 @@ icalendarExclusions =
     -- icalendar parses a property named N or ADR by the grammar that
     -- vCard gives it, in any component, but iCalendar defines no such
     -- property, so it is an iana-prop or x-prop whose value is TEXT by default.
+    --
+    -- [section 3.8.8.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.8.1)
+    --
+    -- @
+    -- Value Type:  The default value type is TEXT.  The value type can be
+    --    set to any value type.
+    -- [...]
+    -- iana-prop = iana-token *(";" icalparameter) ":" value CRLF
+    -- @
     exclusion
       "properties named N and ADR"
       ( rejects (inEvent ["N:a"])
@@ -152,6 +161,16 @@ icalendarExclusions =
       (everywhere withPeriodsEndingBeforeYear10000),
     -- icalendar holds a duration as a Python timedelta, which is shorter than
     -- a billion days, but the grammar bounds no duration.
+    --
+    -- [section 3.3.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.6)
+    --
+    -- @
+    -- dur-week   = 1*DIGIT "W"
+    -- dur-hour   = 1*DIGIT "H" [dur-minute]
+    -- dur-minute = 1*DIGIT "M" [dur-second]
+    -- dur-second = 1*DIGIT "S"
+    -- dur-day    = 1*DIGIT "D"
+    -- @
     exclusion
       "durations of a billion days"
       (rejects (inEvent ["DURATION:P1000000000D"]) :| [])
@@ -184,6 +203,13 @@ icalendarExclusions =
       (\c -> c {calendarTimeZones = map (everywhere xNamedOtherProperties) (calendarTimeZones c)}),
     -- icalendar bounds COUNT and INTERVAL by the INTEGER range, but the
     -- grammar bounds neither.
+    --
+    -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+    --
+    -- @
+    -- / ( "COUNT" "=" 1*DIGIT )
+    -- / ( "INTERVAL" "=" 1*DIGIT )
+    -- @
     exclusion
       "large COUNTs and INTERVALs"
       ( rejects (inEvent ["RRULE:FREQ=DAILY;COUNT=2147483648"])

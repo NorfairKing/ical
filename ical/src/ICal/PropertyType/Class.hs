@@ -103,6 +103,24 @@ data PropertyTypeParseError
   | -- | A rule part value read, but fell outside the range the spec gives it
     --
     -- The rule part name and the value as it was written.
+    --
+    -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+    --
+    -- @
+    -- seconds     = 1*2DIGIT       ;0 to 60
+    -- [...]
+    -- minutes     = 1*2DIGIT       ;0 to 59
+    -- [...]
+    -- hour        = 1*2DIGIT       ;0 to 23
+    -- [...]
+    -- ordwk       = 1*2DIGIT       ;1 to 53
+    -- [...]
+    -- ordmoday    = 1*2DIGIT       ;1 to 31
+    -- [...]
+    -- ordyrday    = 1*3DIGIT      ;1 to 366
+    -- [...]
+    -- monthnum    = 1*2DIGIT       ;1 to 12
+    -- @
     PropertyTypeParseErrorRecurrenceRulePartOutOfRange !Text !Text
   | PropertyTypeParseErrorUnknownFrequency !Text
   | PropertyTypeParseErrorUnReadableInterval !Text
@@ -185,6 +203,12 @@ data PropertyTypeFixableError
     -- one.
     PropertyTypeFixableErrorRecurrenceRuleHasBothUntilAndCount !Text !Text
   | -- | A float outside the grammar, which was read as Haskell reads a number
+    --
+    -- [section 3.3.7](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.7)
+    --
+    -- @
+    -- float      = (["+"] / "-") 1*DIGIT ["." 1*DIGIT]
+    -- @
     PropertyTypeFixableErrorFloatNotInGrammar !Text
   | -- | A UTC offset without a sign, which was read as ahead of UTC
     PropertyTypeFixableErrorUTCOffsetWithoutSign !Text
@@ -463,6 +487,13 @@ propertyTypeSetB = propertyTypeListB . S.toList
 --
 -- An empty value is a list of one empty value, which is a text but not, for
 -- example, a date-time.
+--
+-- [section 3.8.1.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.2)
+--
+-- @
+-- categories = "CATEGORIES" catparam ":" text *("," text)
+--              CRLF
+-- @
 propertyTypeNonEmptyP ::
   (IsPropertyType propertyType) =>
   ContentLineValue ->

@@ -329,6 +329,16 @@ vobjectExclusions =
     -- vobject trades 24 exact hours for a nominal day in the durations of
     -- the properties that it parses as durations, and renders hours and
     -- seconds without minutes, which the grammar does not allow.
+    --
+    -- [section 3.3.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.6)
+    --
+    -- @
+    -- dur-time   = "T" (dur-hour / dur-minute / dur-second)
+    -- dur-week   = 1*DIGIT "W"
+    -- dur-hour   = 1*DIGIT "H" [dur-minute]
+    -- dur-minute = 1*DIGIT "M" [dur-second]
+    -- dur-second = 1*DIGIT "S"
+    -- @
     exclusion
       "24 hours in a duration, and hours and seconds without minutes"
       ( changes (inEvent ["DURATION:PT24H"])
@@ -355,6 +365,16 @@ vobjectExclusions =
       ),
     -- vobject holds a duration as a Python timedelta, which is shorter than
     -- a billion days, but the grammar bounds no duration.
+    --
+    -- [section 3.3.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.6)
+    --
+    -- @
+    -- dur-week   = 1*DIGIT "W"
+    -- dur-hour   = 1*DIGIT "H" [dur-minute]
+    -- dur-minute = 1*DIGIT "M" [dur-second]
+    -- dur-second = 1*DIGIT "S"
+    -- dur-day    = 1*DIGIT "D"
+    -- @
     exclusion
       "long durations"
       (rejects (inEvent ["DURATION:P1000000000D"]) :| [])

@@ -126,12 +126,12 @@ isDelimiter c =
 -- | The text of a line comment, without the comment marker and the space
 -- after it.
 --
--- A line comment may follow the punctuation that opens a record or a list,
--- as in @{ -- \@@.
+-- A line comment may follow punctuation, such as what opens a record or starts
+-- a constructor, as in @{ -- \@@.
 commentContent :: Text -> Maybe Text
 commentContent line =
   let (before, rest) = T.breakOn "--" line
-   in if T.all (\c -> isSpace c || c `elem` ("{,([" :: String)) before
+   in if T.all (\c -> isSpace c || c `elem` ("{,([=|" :: String)) before
         then do
           afterDashes <- T.stripPrefix "--" rest
           case T.uncons afterDashes of

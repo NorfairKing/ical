@@ -92,6 +92,13 @@ icalJsExclusions =
       withOneDisplayAndFeature,
     -- ical.js holds COUNT and INTERVAL as JavaScript numbers, which lose
     -- precision past 2^53, but the grammar bounds neither.
+    --
+    -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+    --
+    -- @
+    -- / ( "COUNT" "=" 1*DIGIT )
+    -- / ( "INTERVAL" "=" 1*DIGIT )
+    -- @
     exclusion
       "COUNTs and INTERVALs beyond 2^53"
       ( changes (inEvent ["RRULE:FREQ=DAILY;COUNT=9007199254740993"])

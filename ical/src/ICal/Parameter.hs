@@ -734,6 +734,21 @@ defaultFreeBusyTimeType = FreeBusyTimeTypeBusy
 newtype Language
   = -- The spec gives this a language tag from RFC 5646, which is kept as it was
   -- written, without parsing it.
+  --
+  -- [section 3.2.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.10)
+  --
+  -- @
+  -- language = Language-Tag
+  --            ; As defined in [RFC5646].
+  -- @
+  --
+  -- [RFC 5646 section 2.1](https://datatracker.ietf.org/doc/html/rfc5646#section-2.1)
+  --
+  -- @
+  -- Language-Tag  = langtag             ; normal language tags
+  --               / privateuse          ; private use tag
+  --               / grandfathered       ; grandfathered tags
+  -- @
   Language {unLanguage :: ParamValue}
   deriving stock (Show, Eq, Ord, Generic)
   deriving newtype (IsString)

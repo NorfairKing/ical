@@ -26,6 +26,8 @@ data ReferenceTarget
   | -- | A section, of any RFC if the reference does not name one
     ReferenceTargetSection !(Maybe RfcName) !SectionId
   | ReferenceTargetErratum !ErratumId
+  | -- | A spec without its number, by the word that the comment uses for it
+    ReferenceTargetUnnumbered !Text
   deriving (Show, Eq)
 
 -- | The references in the numbered lines of a comment.
@@ -81,7 +83,19 @@ wordReferences = \case
                     Nothing -> at (map (ReferenceTargetSection Nothing) (NE.toList sections)) ++ wordReferences afterSections
             Nothing -> case errataPrefix ws of
               Just (errata, rest) -> at (map ReferenceTargetErratum (NE.toList errata)) ++ wordReferences rest
-              Nothing -> wordReferences others
+              Nothing -> case unnumberedPrefix ws of
+                Just (word, rest) -> at [ReferenceTargetUnnumbered word] ++ wordReferences rest
+                Nothing -> wordReferences others
+
+-- | Phrases like @the RFC@ and @the grammar@, but not @the RFC 5545@.
+unnumberedPrefix :: [(Int, Text)] -> Maybe (Text, [(Int, Text)])
+unnumberedPrefix = \case
+  ((_, article) : ws@((_, w) : rest))
+    | T.toLower article == "the",
+      w `elem` ["RFC", "spec", "specification", "grammar"],
+      Nothing <- rfcPrefix ws ->
+        Just (w, rest)
+  _ -> Nothing
 
 rfcPrefix :: [(Int, Text)] -> Maybe (RfcName, [(Int, Text)])
 rfcPrefix = \case
@@ -140,6 +154,8 @@ hintShows target hint = case (target, hint) of
   (ReferenceTargetSection _ _, HintErratum _) -> False
   (ReferenceTargetErratum eid, HintErratum e) -> e == eid
   (ReferenceTargetErratum _, HintSection _ _) -> False
+  (ReferenceTargetUnnumbered _, HintSection _ _) -> True
+  (ReferenceTargetUnnumbered _, HintErratum _) -> True
 
 data ReferenceProblem
   = -- | No quote in the comment is from what the reference refers to
@@ -155,6 +171,7 @@ referenceProblem rfcKnown hints reference =
         ReferenceTargetRfc rfc -> Just rfc
         ReferenceTargetSection r _ -> r
         ReferenceTargetErratum _ -> Nothing
+        ReferenceTargetUnnumbered _ -> Nothing
    in case mRfc of
         Just rfc | not (rfcKnown rfc) -> Just ReferenceProblemUnknownRfc
         _ -> if any (hintShows target) hints then Nothing else Just ReferenceProblemNotQuoted

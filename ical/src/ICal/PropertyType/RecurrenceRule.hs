@@ -889,6 +889,24 @@ class IsRecurrenceRulePart part where
 -- -- a forbidden value would widen the recurrence set instead of narrowing it.
 -- BYMONTH already refused an out-of-range value, so this is also what the rest
 -- of the module did.
+--
+-- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+--
+-- @
+-- seconds     = 1*2DIGIT       ;0 to 60
+-- [...]
+-- minutes     = 1*2DIGIT       ;0 to 59
+-- [...]
+-- hour        = 1*2DIGIT       ;0 to 23
+-- [...]
+-- ordwk       = 1*2DIGIT       ;1 to 53
+-- [...]
+-- ordmoday    = 1*2DIGIT       ;1 to 31
+-- [...]
+-- ordyrday    = 1*3DIGIT      ;1 to 366
+-- [...]
+-- monthnum    = 1*2DIGIT       ;1 to 12
+-- @
 requireInRange ::
   (Validity part) =>
   -- | Rule part name, for the error

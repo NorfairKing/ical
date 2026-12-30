@@ -241,6 +241,27 @@ wrapPropertyTypeWithoutDefaultP func clv = do
 -- | A date-time that the spec requires to be in UTC.
 --
 -- Parsing one that is not reads it as if it were in UTC, as a fixable error.
+--
+-- [section 3.8.2.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.1)
+--
+-- @
+-- The value MUST be specified as a date with UTC time.
+-- @
+--
+-- [section 3.8.7.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.7.2)
+--
+-- @
+-- The value MUST be specified in the UTC time format.
+-- @
+--
+-- [Erratum 3038](https://www.rfc-editor.org/errata/eid3038)
+--
+-- @
+-- The time value MUST be in the DATE WITH UTC TIME form defined for the
+-- DATE-TIME value type.
+-- [...]
+-- Description:  This property is also useful to protocols such as
+-- @
 utcDateTimeP :: ContentLineValue -> Conform PropertyParseError PropertyFixableError Void WholeUTCTime
 utcDateTimeP clv = do
   dateTime <- conformMapAll PropertyParseErrorPropertyType PropertyFixableErrorPropertyType id $ propertyTypeP clv

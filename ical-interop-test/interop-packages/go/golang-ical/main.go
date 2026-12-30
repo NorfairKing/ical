@@ -16,7 +16,27 @@ func echo(request string) (response string) {
 			response = fmt.Sprintf("Epanic: %v", r)
 		}
 	}()
-	// The library follows RFC 5545 and RFC 6868 only when asked to.
+	// The library follows these only when asked to.
+	//
+	// RFC 5545 section 3.1:
+	//
+	//	Content lines are delimited by a line break, which is a CRLF sequence
+	//	(CR character followed by LF character).
+	//
+	// RFC 6868 section 3:
+	//
+	//	When parsing iCalendar or vCard parameter values, the following
+	//	apply:
+	//
+	//	o  the character sequence ^n (U+005E, U+006E) is decoded into an
+	//	   appropriate formatted line break according to the type of system
+	//	   being used
+	//
+	//	o  the character sequence ^^ (U+005E, U+005E) is decoded into the ^
+	//	   character (U+005E)
+	//
+	//	o  the character sequence ^' (U+005E, U+0027) is decoded into the "
+	//	   character (U+0022)
 	calendar, err := ics.ParseCalendarWithOptions(strings.NewReader(request), ics.WithRFC6868Parameters(true))
 	if err != nil {
 		return "E" + err.Error()

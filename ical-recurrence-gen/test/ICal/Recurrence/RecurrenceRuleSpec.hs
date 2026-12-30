@@ -1342,6 +1342,14 @@ spec = do
     --
     -- ICal.RecurrenceSpec covers it through 'recurEvents', where the calendar
     -- supplies the time zone.
+    --
+    -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+    --
+    -- @
+    -- If the "DTSTART" property is specified as a date with UTC time or a
+    -- date with local time and time zone reference, then the UNTIL rule
+    -- part MUST be specified as a date with UTC time.
+    -- @
     xit "Every 3 hours from 9:00 AM to 5:00 PM on a specific day" $ do
       -- [section 3.8.5.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.3)
       --

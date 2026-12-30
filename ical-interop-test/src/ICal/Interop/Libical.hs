@@ -92,6 +92,12 @@ libicalExclusions =
     -- libical strips the whitespace around values, also around each value in a
     -- list, and rejects empty values, but the grammar allows an empty text.
     -- The link between a TZID and its VTIMEZONE has to survive the change.
+    --
+    -- [section 3.3.11](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.11)
+    --
+    -- @
+    -- text       = *(TSAFE-CHAR / ":" / DQUOTE / ESCAPED-CHAR)
+    -- @
     exclusion
       "whitespace around values and empty values"
       ( changes (inEvent ["SUMMARY:  a  "])
@@ -118,6 +124,13 @@ libicalExclusions =
       ),
     -- libical bounds COUNT by the range of an int, and INTERVAL by the range
     -- of a short, but the grammar bounds neither.
+    --
+    -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+    --
+    -- @
+    -- / ( "COUNT" "=" 1*DIGIT )
+    -- / ( "INTERVAL" "=" 1*DIGIT )
+    -- @
     exclusion
       "large COUNTs and INTERVALs"
       ( rejects (inEvent ["RRULE:FREQ=DAILY;COUNT=2147483648"])
@@ -126,6 +139,12 @@ libicalExclusions =
       )
       (withIntervalsAndCountsAtMost int16Max int32Max),
     -- libical rejects COUNT=0, but the grammar allows it.
+    --
+    -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+    --
+    -- @
+    -- / ( "COUNT" "=" 1*DIGIT )
+    -- @
     exclusion
       "a COUNT of zero"
       (rejects (inEvent ["RRULE:FREQ=DAILY;COUNT=0"]) :| [])
@@ -160,6 +179,28 @@ libicalExclusions =
       ),
     -- libical bounds how many values a BYxxx part can have, by fewer than
     -- the grammar allows.
+    --
+    -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+    --
+    -- @
+    -- byseclist   = ( seconds *("," seconds) )
+    -- [...]
+    -- byminlist   = ( minutes *("," minutes) )
+    -- [...]
+    -- byhrlist    = ( hour *("," hour) )
+    -- [...]
+    -- bywdaylist  = ( weekdaynum *("," weekdaynum) )
+    -- [...]
+    -- bymodaylist = ( monthdaynum *("," monthdaynum) )
+    -- [...]
+    -- byyrdaylist = ( yeardaynum *("," yeardaynum) )
+    -- [...]
+    -- bywknolist  = ( weeknum *("," weeknum) )
+    -- [...]
+    -- bymolist    = ( monthnum *("," monthnum) )
+    -- [...]
+    -- bysplist    = ( setposday *("," setposday) )
+    -- @
     exclusion
       "more BYxxx values than fit"
       (changes (inEvent ["RRULE:FREQ=MONTHLY;BYMONTHDAY=1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,-1"]) :| [])
@@ -180,12 +221,34 @@ libicalExclusions =
       (everywhere (\(GeographicPosition lat lon) -> GeographicPosition (roundToMicro lat) (roundToMicro lon))),
     -- libical renders a GEO into 80 bytes, and cuts off what does not fit, but
     -- the grammar bounds neither number.
+    --
+    -- [section 3.8.1.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.6)
+    --
+    -- @
+    -- geovalue   = float ";" float
+    -- @
+    --
+    -- [section 3.3.7](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.7)
+    --
+    -- @
+    -- float      = (["+"] / "-") 1*DIGIT ["." 1*DIGIT]
+    -- @
     exclusion
       "long GEO numbers"
       (changes (inEvent ["GEO:-33.126162;10000000000000000000000000000000000000000000000000000000000000000000000.0"]) :| [])
       (everywhere (withGeographicPositionsBetween 0 1e59)),
     -- libical reads at most ten digits of each number of a duration, into an
     -- int, but the grammar bounds neither.
+    --
+    -- [section 3.3.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.6)
+    --
+    -- @
+    -- dur-week   = 1*DIGIT "W"
+    -- dur-hour   = 1*DIGIT "H" [dur-minute]
+    -- dur-minute = 1*DIGIT "M" [dur-second]
+    -- dur-second = 1*DIGIT "S"
+    -- dur-day    = 1*DIGIT "D"
+    -- @
     exclusion
       "large numbers in durations"
       (changes (inEvent ["DURATION:P4294967295D"]) :| [])
@@ -205,6 +268,16 @@ libicalExclusions =
       ),
     -- libical renders a duration of hours and seconds without minutes, such
     -- as PT1H1S, which the grammar does not allow.
+    --
+    -- [section 3.3.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.6)
+    --
+    -- @
+    -- dur-time   = "T" (dur-hour / dur-minute / dur-second)
+    -- dur-week   = 1*DIGIT "W"
+    -- dur-hour   = 1*DIGIT "H" [dur-minute]
+    -- dur-minute = 1*DIGIT "M" [dur-second]
+    -- dur-second = 1*DIGIT "S"
+    -- @
     exclusion
       "hours and seconds without minutes"
       (rendersInvalid (inEvent ["DURATION:PT1H0M1S"]) :| [])
@@ -253,6 +326,12 @@ libicalExclusions =
     -- six decimals, but the grammar bounds neither its precision nor its
     -- magnitude.
     -- It also cuts off a rendered FLOAT after 39 characters.
+    --
+    -- [section 3.3.7](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.7)
+    --
+    -- @
+    -- float      = (["+"] / "-") 1*DIGIT ["." 1*DIGIT]
+    -- @
     exclusion
       "FLOATs that are not single-precision"
       ( changes (inEvent ["X-A;VALUE=FLOAT:16777217"])

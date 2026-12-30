@@ -146,6 +146,16 @@ withEndAfterStart = \case
 
 -- | Adds a minute to a duration of hours and seconds without minutes, which
 -- some implementations render as @PT1H1S@, which the grammar does not allow.
+--
+-- [section 3.3.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.6)
+--
+-- @
+-- dur-time   = "T" (dur-hour / dur-minute / dur-second)
+-- dur-week   = 1*DIGIT "W"
+-- dur-hour   = 1*DIGIT "H" [dur-minute]
+-- dur-minute = 1*DIGIT "M" [dur-second]
+-- dur-second = 1*DIGIT "S"
+-- @
 withoutHoursAndSecondsOnly :: Duration -> Duration
 withoutHoursAndSecondsOnly = \case
   DurationDate d ->
@@ -400,6 +410,12 @@ mapOtherPropertyUnknownValue f = \case
 -- | Replaces a FLOAT outside of a range of magnitudes by zero, for
 -- implementations that render those with an exponent, which the grammar of
 -- FLOAT does not allow.
+--
+-- [section 3.3.7](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.7)
+--
+-- @
+-- float      = (["+"] / "-") 1*DIGIT ["." 1*DIGIT]
+-- @
 withFloatsBetween ::
   -- | The smallest magnitude that is rendered without an exponent
   Double ->

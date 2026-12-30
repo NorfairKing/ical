@@ -347,6 +347,7 @@ renderReferenceTarget = \case
   ReferenceTargetRfc rfc -> unRfcName rfc
   ReferenceTargetSection mRfc section -> T.unwords (maybe [] (\rfc -> [unRfcName rfc]) mRfc ++ ["section", unSectionId section])
   ReferenceTargetErratum eid -> renderErratumId eid
+  ReferenceTargetUnnumbered word -> T.unwords ["the", word]
 
 renderPlaces :: NonEmpty (SourceId, Maybe SectionId) -> [Chunk]
 renderPlaces places =

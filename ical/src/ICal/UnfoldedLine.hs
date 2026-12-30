@@ -122,6 +122,13 @@ parseUnfoldedLines t
   | otherwise = do
       -- Normalize LF-only line endings to CRLF.
       -- Many producers use LF instead of CRLF as required by the spec.
+      --
+      -- [section 3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1)
+      --
+      -- @
+      -- Content lines are delimited by a line break, which is a CRLF sequence
+      -- (CR character followed by LF character).
+      -- @
       t' <-
         if "\r\n" `T.isInfixOf` t
           then normaliseLineBreaks t

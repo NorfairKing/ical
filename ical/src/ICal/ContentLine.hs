@@ -300,6 +300,29 @@ parseContentLineFromUnfoldedLine (UnfoldedLine t) = parse contentLineP "" t
 
 -- | What lenient parsing accepts in a content line, although the grammar
 -- forbids it
+--
+-- [section 3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1)
+--
+-- @
+-- contentline   = name *(";" param ) ":" value CRLF
+-- [...]
+-- iana-token    = 1*(ALPHA / DIGIT / "-")
+-- [...]
+-- param         = param-name "=" param-value *("," param-value)
+-- [...]
+-- CONTROL       = %x00-08 / %x0A-1F / %x7F
+-- ; All the controls except HTAB
+-- @
+--
+-- [section 3.8.2.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.3)
+--
+-- @
+-- ; The following are OPTIONAL,
+-- ; but MUST NOT occur more than once.
+-- ;
+-- (";" "VALUE" "=" ("DATE-TIME" / "DATE")) /
+-- (";" tzidparam) /
+-- @
 data ContentLineFixableError
   = -- | Control characters, which are removed before parsing
     ContentLineFixableErrorControlCharacters !Text
@@ -342,6 +365,29 @@ instance Exception ContentLineFixableError where
 -- A name with letters outside of ASCII can name no property or parameter
 -- that this library knows, so omitting it loses nothing that this library
 -- would have understood.
+--
+-- [section 3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1)
+--
+-- @
+-- contentline   = name *(";" param ) ":" value CRLF
+-- [...]
+-- iana-token    = 1*(ALPHA / DIGIT / "-")
+-- [...]
+-- param         = param-name "=" param-value *("," param-value)
+-- [...]
+-- CONTROL       = %x00-08 / %x0A-1F / %x7F
+-- ; All the controls except HTAB
+-- @
+--
+-- [section 3.8.2.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.3)
+--
+-- @
+-- ; The following are OPTIONAL,
+-- ; but MUST NOT occur more than once.
+-- ;
+-- (";" "VALUE" "=" ("DATE-TIME" / "DATE")) /
+-- (";" tzidparam) /
+-- @
 conformContentLineFromUnfoldedLine ::
   UnfoldedLine ->
   Conform String ContentLineFixableError Void (Maybe ContentLine)

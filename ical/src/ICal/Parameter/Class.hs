@@ -112,6 +112,16 @@ instance Exception ParameterParseFixableError where
 
 -- | Parses a parameter whose value the grammar restricts more than
 -- @param-value@ does, by requiring the parsed parameter to be valid.
+--
+-- [section 3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1)
+--
+-- @
+-- ; Each property defines the specific ABNF for the parameters
+-- ; allowed on the property.  Refer to specific properties for
+-- ; precise parameter ABNF.
+-- [...]
+-- param-value   = paramtext / quoted-string
+-- @
 validParameterP ::
   (Validity param) =>
   (ParamValue -> param) ->

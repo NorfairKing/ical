@@ -185,6 +185,16 @@ otherPropertyP clv = do
 
 -- | Keep the values of a parameter as they are written if they are valid, and
 -- otherwise fix them by the grammar of the parameter, if ical knows it.
+--
+-- [section 3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1)
+--
+-- @
+-- ; Each property defines the specific ABNF for the parameters
+-- ; allowed on the property.  Refer to specific properties for
+-- ; precise parameter ABNF.
+-- [...]
+-- param-value   = paramtext / quoted-string
+-- @
 knownParameterFixP ::
   ParamName ->
   NonEmpty ParamValue ->

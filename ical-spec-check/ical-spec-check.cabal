@@ -28,8 +28,14 @@ extra-source-files:
     test_resources/scenarios/reference-to-an-rfc-without-text/Example.report
     test_resources/scenarios/reference-to-another-rfc-quoted/Example.hs
     test_resources/scenarios/reference-to-another-rfc-quoted/Example.report
+    test_resources/scenarios/references-after-punctuation/Example.hs
+    test_resources/scenarios/references-after-punctuation/Example.report
     test_resources/scenarios/references-without-quotes/Example.hs
     test_resources/scenarios/references-without-quotes/Example.report
+    test_resources/scenarios/unnumbered-reference-quoted/Example.hs
+    test_resources/scenarios/unnumbered-reference-quoted/Example.report
+    test_resources/scenarios/unnumbered-references-without-quotes/Example.hs
+    test_resources/scenarios/unnumbered-references-without-quotes/Example.report
     test_resources/specs/errata/rfc9991/101.html
     test_resources/specs/errata/rfc9991/102.html
     test_resources/specs/referenced/rfc9992.txt
