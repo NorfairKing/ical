@@ -11,6 +11,7 @@ library:
   - bytestring
   - containers
   - fast-myers-diff
+  - ghc-lib-parser
   - opt-env-conf
   - path
   - path-io

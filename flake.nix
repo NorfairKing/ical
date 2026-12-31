@@ -107,6 +107,7 @@
                 fileset = pkgs.lib.fileset.unions [
                   (pkgs.lib.fileset.fileFilter (file: file.hasExt "hs") ./.)
                   ./ical-spec-check/unquoted-sections.txt
+                  ./ical-spec-check/exempt-constructors.txt
                 ];
               };
             in
@@ -115,6 +116,7 @@
               ${haskellPackages.ical-spec-check}/bin/ical-spec-check \
                 --spec-dir ${self.packages.${system}.specs} \
                 --unquoted-sections ical-spec-check/unquoted-sections.txt \
+                --exempt-constructors ical-spec-check/exempt-constructors.txt \
                 ical ical-gen ical-recurrence ical-recurrence-gen ical-interop-test
               touch $out
             '';

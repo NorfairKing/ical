@@ -1,0 +1,6 @@
+# Constructors that need not refer to the spec although their type does, one per
+# line:
+#
+#   <type> <constructor>: <reason>
+#
+# The checker refuses an exception that is not needed.

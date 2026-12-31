@@ -8,16 +8,9 @@
 
 -- | Check that the spec quotes in the comments of the code are verbatim, that
 -- they come with the errata that change them, that comments quote what they
--- refer to, and that together they quote the whole spec.
-module ICal.SpecCheck
-  ( main,
-    Settings (..),
-    Report,
-    produceReport,
-    reportPasses,
-    renderReport,
-  )
-where
+-- refer to, that constructors refer to the spec when their type does, and that
+-- together the comments quote the whole spec.
+module ICal.SpecCheck (main) where
 
 import Control.Monad (filterM, forM, unless)
 import qualified Data.ByteString as SB
@@ -26,12 +19,13 @@ import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.List.NonEmpty as NE
 import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as M
-import Data.Maybe (fromMaybe, mapMaybe)
+import Data.Maybe (fromMaybe, isNothing, mapMaybe)
 import Data.Text (Text)
 import qualified Data.Text as T
 import qualified Data.Text.Encoding as TE
 import qualified Data.Vector as V
 import ICal.SpecCheck.Check
+import ICal.SpecCheck.Constructor
 import ICal.SpecCheck.Link
 import ICal.SpecCheck.Quote
 import ICal.SpecCheck.Reference
@@ -49,6 +43,7 @@ import Text.Colour.Term (putChunksLocale)
 data Settings = Settings
   { settingSpecDir :: !(Path Abs Dir),
     settingsUnquotedSections :: !(Path Abs File),
+    settingsExemptConstructors :: !(Path Abs File),
     settingSourceDirs :: !(NonEmpty (Path Abs Dir))
   }
 
@@ -66,6 +61,13 @@ settingsP = do
       [ help "File that lists the spec sections that need not be quoted",
         option,
         long "unquoted-sections",
+        metavar "FILE"
+      ]
+  settingsExemptConstructors <-
+    filePathSetting
+      [ help "File that lists the constructors that need not refer to the spec, although their type does",
+        option,
+        long "exempt-constructors",
         metavar "FILE"
       ]
   settingSourceDirs <-
@@ -97,6 +99,9 @@ data Report = Report
     reportMissingErrata :: ![(SomeBase File, MissingErratum)],
     reportUnquotedErrata :: ![ErratumId],
     reportReferenceProblems :: ![(SomeBase File, Reference, ReferenceProblem)],
+    reportExemptConstructorErrors :: ![String],
+    reportUnparsedFiles :: ![SomeBase File],
+    reportUnreferencedConstructors :: ![(SomeBase File, UnreferencedConstructor)],
     reportUncovered :: ![Uncovered],
     reportQuoteCount :: !Int
   }
@@ -113,6 +118,9 @@ reportPasses Report {..} =
       null reportMissingErrata,
       null reportUnquotedErrata,
       null reportReferenceProblems,
+      null reportExemptConstructorErrors,
+      null reportUnparsedFiles,
+      null reportUnreferencedConstructors,
       null reportUncovered
     ]
 
@@ -124,6 +132,9 @@ data FileResult = FileResult
     fileResultMisattributed :: ![(SomeBase File, Quote, Attribution)],
     fileResultMissingErrata :: ![(SomeBase File, MissingErratum)],
     fileResultReferenceProblems :: ![(SomeBase File, Reference, ReferenceProblem)],
+    -- | 'Nothing' if the file does not parse
+    fileResultUnreferencedConstructors :: !(Maybe [UnreferencedConstructor]),
+    fileResultPath :: !(SomeBase File),
     fileResultMatches :: ![Match],
     fileResultQuoteCount :: !Int
   }
@@ -134,8 +145,12 @@ produceReport Settings {..} = do
   let (erratumParseErrors, errata) = partitionEithers errataResults
   unquotedContents <- readTextFile settingsUnquotedSections
   let (unquotedParseErrors, unquoted) = case parseUnquotedSections unquotedContents of
-        Left err -> ([renderUnquotedSectionsError err], [])
+        Left err -> ([renderExceptionsError err], [])
         Right us -> ([], us)
+  exemptContents <- readTextFile settingsExemptConstructors
+  let (exemptParseErrors, exempt) = case parseExemptConstructors exemptContents of
+        Left err -> ([renderExceptionsError err], [])
+        Right es -> ([], es)
   let isForUnquotedSection e =
         any
           (\u -> unquotedSectionRfc u == erratumRfc e && sectionWithin (unquotedSectionId u) (erratumSection e))
@@ -195,11 +210,16 @@ produceReport Settings {..} = do
           fileResultMisattributed = misattributed,
           fileResultMissingErrata = map ((,) shownPath) missing,
           fileResultReferenceProblems = referenceProblems,
+          fileResultUnreferencedConstructors = concatMap unreferencedConstructors <$> documentedTypes contents,
+          fileResultPath = shownPath,
           fileResultMatches = concatMap snd checked,
           fileResultQuoteCount = length checked
         }
 
   let matches = concatMap fileResultMatches fileResults
+  let unreferenced = [(fileResultPath result, u) | result <- fileResults, u <- fromMaybe [] (fileResultUnreferencedConstructors result)]
+  let exempts e u = exemptConstructorType e == unreferencedConstructorType u && exemptConstructorName e == unreferencedConstructorName u
+  let needlesslyExempt = filter (\e -> not (any (exempts e . snd) unreferenced)) exempt
   let coverage = M.unionsWith (<>) (map matchCoverage matches)
   let implementedRfcs = filter ((== RfcScopeImplemented) . rfcScope) (M.elems rfcs)
   let uncovered = concatMap (\rfc -> uncoveredText unquoted (M.findWithDefault mempty (rfcName rfc) coverage) rfc) implementedRfcs
@@ -215,9 +235,22 @@ produceReport Settings {..} = do
         reportMissingErrata = concatMap fileResultMissingErrata fileResults,
         reportUnquotedErrata = unquotedErrata errataById matches,
         reportReferenceProblems = concatMap fileResultReferenceProblems fileResults,
+        reportExemptConstructorErrors = exemptParseErrors ++ map (renderNeedlessExemption settingsExemptConstructors) needlesslyExempt,
+        reportUnparsedFiles = [fileResultPath result | result <- fileResults, isNothing (fileResultUnreferencedConstructors result)],
+        reportUnreferencedConstructors = filter (\(_, u) -> not (any (`exempts` u) exempt)) unreferenced,
         reportUncovered = uncovered,
         reportQuoteCount = sum (map fileResultQuoteCount fileResults)
       }
+
+renderNeedlessExemption :: Path Abs File -> ExemptConstructor -> String
+renderNeedlessExemption file ExemptConstructor {..} =
+  unwords
+    [ T.unpack exemptConstructorName,
+      "of",
+      T.unpack exemptConstructorType,
+      "needs no exception, so it should not be in",
+      fromRelFile (filename file)
+    ]
 
 loadSpecs :: Path Abs Dir -> IO (Map RfcName Rfc, [Either SpecError Erratum])
 loadSpecs specDir = do
@@ -276,6 +309,9 @@ renderReport report@Report {..} =
       concatMap (uncurry renderMissingErratum) reportMissingErrata,
       concatMap (\eid -> line [fore red "No quote shows all of ", chunk (renderErratumId eid)]) reportUnquotedErrata,
       concatMap (uncurry3 renderReferenceProblem) reportReferenceProblems,
+      concatMap (\e -> line [fore red "Exempt constructors error: ", chunk (T.pack e)]) reportExemptConstructorErrors,
+      concatMap (\file -> line [location file 1, fore red "file does not parse, so its constructors cannot be checked"]) reportUnparsedFiles,
+      concatMap (uncurry renderUnreferencedConstructor) reportUnreferencedConstructors,
       concatMap (renderUncovered report) reportUncovered,
       line [],
       renderSummary report
@@ -296,7 +332,9 @@ renderSummary Report {..} =
           line [fore blue "Misattributed:     ", countChunk (length [() | (_, _, AttributionMisattributed _ _) <- reportMisattributed])],
           line [fore blue "Missing errata:    ", countChunk (length reportMissingErrata + length reportUnquotedErrata)],
           line [fore blue "Reference problems:", " ", countChunk (length reportReferenceProblems)],
-          line [fore blue "Spec errors:       ", countChunk (length reportSpecErrors + length reportUnquotedSectionErrors)],
+          line [fore blue "Constructors without reference: ", countChunk (length reportUnreferencedConstructors)],
+          line [fore blue "Spec errors:       ", countChunk (length reportSpecErrors + length reportUnquotedSectionErrors + length reportExemptConstructorErrors)],
+          line [fore blue "Unparsed files:    ", countChunk (length reportUnparsedFiles)],
           line [fore blue "Unquoted sections: ", countChunk (length reportUncovered)],
           line [fore blue "Unquoted lines:    ", countChunk (sum (map snd uncoveredBySection))],
           line [fore blue "Spec words:        ", chunk (tshow totalWords)]
@@ -341,6 +379,17 @@ renderReferenceProblem file reference problem =
         location file (referenceLine reference) : case problem of
           ReferenceProblemNotQuoted -> [fore red "comment refers to ", target, fore red " but does not quote it"]
           ReferenceProblemUnknownRfc -> [fore red "comment refers to ", target, fore red ", which is not among the spec texts"]
+
+renderUnreferencedConstructor :: SomeBase File -> UnreferencedConstructor -> [Chunk]
+renderUnreferencedConstructor file UnreferencedConstructor {..} =
+  line
+    [ location file unreferencedConstructorLine,
+      fore red "haddock of constructor ",
+      fore yellow (chunk unreferencedConstructorName),
+      fore red " does not link to the spec, but that of its type ",
+      fore yellow (chunk unreferencedConstructorType),
+      fore red " does"
+    ]
 
 renderReferenceTarget :: ReferenceTarget -> Text
 renderReferenceTarget = \case

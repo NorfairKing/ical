@@ -1,5 +1,4 @@
 {-# LANGUAGE LambdaCase #-}
-{-# LANGUAGE MultiWayIf #-}
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE RecordWildCards #-}
 {-# LANGUAGE TypeApplications #-}
@@ -224,60 +223,80 @@ data UnquotedSection = UnquotedSection
   }
   deriving (Show, Eq)
 
--- | A line of the unquoted sections file that is not of its form.
-data UnquotedSectionsError = UnquotedSectionsError
-  { unquotedSectionsErrorLineNumber :: !Int,
-    unquotedSectionsErrorLine :: !Text,
-    unquotedSectionsErrorProblem :: !UnquotedSectionsProblem
+-- | A constructor that need not refer to the spec, although its type does
+data ExemptConstructor = ExemptConstructor
+  { exemptConstructorType :: !Text,
+    exemptConstructorName :: !Text,
+    exemptConstructorReason :: !Text
+  }
+  deriving (Show, Eq)
+
+-- | A line of a file with exceptions that is not of its form.
+data ExceptionsError = ExceptionsError
+  { exceptionsErrorLineNumber :: !Int,
+    exceptionsErrorLine :: !Text,
+    exceptionsErrorProblem :: !ExceptionsProblem
   }
   deriving (Show)
 
-data UnquotedSectionsProblem
-  = UnquotedSectionsProblemNoSection
-  | UnquotedSectionsProblemNoReason
+data ExceptionsProblem
+  = ExceptionsProblemNotTwoWords
+  | ExceptionsProblemNoReason
   deriving (Show)
 
-renderUnquotedSectionsError :: UnquotedSectionsError -> String
-renderUnquotedSectionsError UnquotedSectionsError {..} =
+renderExceptionsError :: ExceptionsError -> String
+renderExceptionsError ExceptionsError {..} =
   unwords
     [ "Line",
-      show @Int unquotedSectionsErrorLineNumber,
-      case unquotedSectionsErrorProblem of
-        UnquotedSectionsProblemNoSection -> "names no section:"
-        UnquotedSectionsProblemNoReason -> "gives no reason after a colon:",
-      show @Text unquotedSectionsErrorLine
+      show @Int exceptionsErrorLineNumber,
+      case exceptionsErrorProblem of
+        ExceptionsProblemNotTwoWords -> "does not have two words before a colon:"
+        ExceptionsProblemNoReason -> "gives no reason after a colon:",
+      show @Text exceptionsErrorLine
     ]
 
 -- | Lines of the form @<rfc> <section>: <reason>@.
+parseUnquotedSections :: Text -> Either ExceptionsError [UnquotedSection]
+parseUnquotedSections =
+  parseExceptions $ \rfc section reason ->
+    UnquotedSection
+      { unquotedSectionRfc = RfcName rfc,
+        unquotedSectionId = SectionId section,
+        unquotedSectionReason = reason
+      }
+
+-- | Lines of the form @<type> <constructor>: <reason>@.
+parseExemptConstructors :: Text -> Either ExceptionsError [ExemptConstructor]
+parseExemptConstructors =
+  parseExceptions $ \typeName constructor reason ->
+    ExemptConstructor
+      { exemptConstructorType = typeName,
+        exemptConstructorName = constructor,
+        exemptConstructorReason = reason
+      }
+
+-- | Lines with two words, a colon and a reason.
 -- Empty lines and lines that start with @#@ are ignored.
-parseUnquotedSections :: Text -> Either UnquotedSectionsError [UnquotedSection]
-parseUnquotedSections contents =
-  let parseLine :: (Int, Text) -> Either UnquotedSectionsError (Maybe UnquotedSection)
-      parseLine (lineNumber, line) =
+parseExceptions :: (Text -> Text -> Text -> a) -> Text -> Either ExceptionsError [a]
+parseExceptions toException contents =
+  let parseLine (lineNumber, line) =
         let content = T.strip line
-            (rfcAndSection, afterColon) = T.breakOn ":" content
-            (rfc, section) = T.breakOn " " rfcAndSection
+            (subject, afterColon) = T.breakOn ":" content
             reason = T.strip (T.drop 1 afterColon)
             lineError problem =
               Left
-                UnquotedSectionsError
-                  { unquotedSectionsErrorLineNumber = lineNumber,
-                    unquotedSectionsErrorLine = line,
-                    unquotedSectionsErrorProblem = problem
+                ExceptionsError
+                  { exceptionsErrorLineNumber = lineNumber,
+                    exceptionsErrorLine = line,
+                    exceptionsErrorProblem = problem
                   }
-         in if
-              | T.null content || "#" `T.isPrefixOf` content -> Right Nothing
-              | T.null (T.strip section) -> lineError UnquotedSectionsProblemNoSection
-              | T.null reason -> lineError UnquotedSectionsProblemNoReason
-              | otherwise ->
-                  Right
-                    ( Just
-                        UnquotedSection
-                          { unquotedSectionRfc = RfcName rfc,
-                            unquotedSectionId = SectionId (T.strip section),
-                            unquotedSectionReason = reason
-                          }
-                    )
+         in if T.null content || "#" `T.isPrefixOf` content
+              then Right Nothing
+              else case T.words subject of
+                [first, second]
+                  | T.null reason -> lineError ExceptionsProblemNoReason
+                  | otherwise -> Right (Just (toException first second reason))
+                _ -> lineError ExceptionsProblemNotTwoWords
    in catMaybes <$> traverse parseLine (zip [1 ..] (T.lines contents))
 
 -- | Lines of an RFC section that contain a word that no quote covers.
