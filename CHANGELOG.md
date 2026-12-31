@@ -453,6 +453,11 @@
   that clamps it to the nearest bound. `PRIORITY:300` used to read as 44.
 
 * Content lines are folded by octets instead of characters.
+* `parseICalendarByteString` reads a line that is folded in the middle of a UTF-8
+  character, as RFC 5545 section 3.1 asks, as the new fixable error
+  `UnfoldingFixableErrorFoldedInsideCharacter`. It used to be an unfixable
+  `ICalParseErrorTextDecoding`. `ICal.UnfoldedLine` exports `decodeFoldedText`,
+  which does this.
 
 * `VALARM` subcomponents of a `VTODO` and `IMAGE` properties of a `VTODO` or
   `VJOURNAL` are kept.

@@ -8,6 +8,7 @@ module ICal.UnfoldedLine
   ( UnfoldedLine (..),
     UnfoldingError (..),
     UnfoldingFixableError (..),
+    decodeFoldedText,
     parseUnfoldedLines,
     renderUnfoldedLines,
     splitAtOctets,
@@ -17,17 +18,25 @@ where
 import Conformance
 import Control.Exception
 import Control.Monad (when)
+import Data.Bits ((.&.))
+import Data.ByteString (ByteString)
+import qualified Data.ByteString as SB
+import qualified Data.ByteString.Char8 as SB8
 import Data.Char (ord)
 import Data.List (unsnoc)
+import Data.Maybe (fromMaybe)
 import Data.String
 import Data.Text (Text)
 import qualified Data.Text as T
+import qualified Data.Text.Encoding as TE
+import Data.Text.Encoding.Error (UnicodeException)
 import qualified Data.Text.Lazy as LT
 import qualified Data.Text.Lazy.Builder as LTB
 import qualified Data.Text.Lazy.Builder as Text
 import Data.Validity
 import Data.Validity.Text ()
 import Data.Void
+import Data.Word (Word8)
 import GHC.Generics (Generic)
 
 -- | An unfolded line of text, the required newlines are already stripped.
@@ -101,6 +110,7 @@ data UnfoldingFixableError
   | UnfoldingFixableErrorLFOnlyLineEndings
   | UnfoldingFixableErrorLoneLineFeed
   | UnfoldingFixableErrorLoneCarriageReturnRemoved
+  | UnfoldingFixableErrorFoldedInsideCharacter
   deriving (Show, Eq)
 
 instance Exception UnfoldingFixableError where
@@ -113,6 +123,8 @@ instance Exception UnfoldingFixableError where
     UnfoldingFixableErrorLoneLineFeed -> "Document uses LF line endings beside CRLF ones, so they were read as line breaks too."
     -- [check:ref UnfoldingFixableErrorLoneCarriageReturnRemoved]
     UnfoldingFixableErrorLoneCarriageReturnRemoved -> "Document contains a CR that is not part of a CRLF line break, so it was removed."
+    -- [check:ref UnfoldingFixableErrorFoldedInsideCharacter]
+    UnfoldingFixableErrorFoldedInsideCharacter -> "Document contains a line that is folded in the middle of a UTF-8 multi-octet sequence instead of between two characters, so the sequence was restored."
 
 data UnfoldingWarning = UnfoldingWarningLineTooLong
   deriving (Show, Eq)
@@ -120,6 +132,60 @@ data UnfoldingWarning = UnfoldingWarningLineTooLong
 instance Exception UnfoldingWarning where
   displayException = \case
     UnfoldingWarningLineTooLong -> "Line was too long, so not folded according to spec: \"Lines of text SHOULD NOT be longer than 75 octets, excluding the line break.\""
+
+-- | Decode the UTF-8 of lines that are still folded.
+--
+-- A line may only be folded between two characters, but some implementations
+-- count octets instead:
+--
+-- [section 3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1)
+--
+-- @
+--     Note: It is possible for very simple implementations to generate
+--     improperly folded lines in the middle of a UTF-8 multi-octet
+--     sequence.  For this reason, implementations need to unfold lines
+--     in such a way to properly restore the original sequence.
+-- @
+--
+-- The octets on either side of such a fold are not UTF-8 by themselves, so this
+-- has to happen before decoding.
+-- All other folds are left in place.
+decodeFoldedText :: ByteString -> Conform UnicodeException UnfoldingFixableError Void Text
+decodeFoldedText contents = case TE.decodeUtf8' contents of
+  Right t -> pure t
+  Left _ -> do
+    t <- conformFromEither $ TE.decodeUtf8' $ removeFoldsInsideCharacters contents
+    emitFixableError UnfoldingFixableErrorFoldedInsideCharacter
+    pure t
+
+-- | Remove every fold that is followed by a UTF-8 continuation octet.
+--
+-- In UTF-8, a continuation octet never follows white space, so such a fold can
+-- only be in the middle of a character.
+--
+-- A line feed without a carriage return counts as a line break here too, because
+-- that mistake is only repaired after decoding.
+removeFoldsInsideCharacters :: ByteString -> ByteString
+removeFoldsInsideCharacters =
+  let isContinuationOctet :: Word8 -> Bool
+      isContinuationOctet w = w .&. 0xc0 == 0x80
+      afterFoldInsideCharacter :: ByteString -> Maybe ByteString
+      afterFoldInsideCharacter line = do
+        (whiteSpace, rest) <- SB8.uncons line
+        (octet, _) <- SB.uncons rest
+        if (whiteSpace == ' ' || whiteSpace == '\t') && isContinuationOctet octet
+          then Just rest
+          else Nothing
+      withoutCarriageReturn :: ByteString -> ByteString
+      withoutCarriageReturn line = fromMaybe line $ SB.stripSuffix "\r" line
+      go :: [ByteString] -> [ByteString]
+      go = \case
+        [] -> []
+        [line] -> [line]
+        line : next : others -> case afterFoldInsideCharacter next of
+          Just rest -> withoutCarriageReturn line : go (rest : others)
+          Nothing -> line : "\n" : go (next : others)
+   in SB.concat . go . SB8.split '\n'
 
 parseUnfoldedLines :: Text -> Conform UnfoldingError UnfoldingFixableError Void [UnfoldedLine]
 parseUnfoldedLines t

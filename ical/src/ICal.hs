@@ -170,7 +170,6 @@ module ICal
 where
 
 import Conformance
-import Control.Arrow (left)
 import Control.Exception
 import Data.ByteString (ByteString)
 import qualified Data.DList as DList
@@ -293,7 +292,7 @@ parseICalendarByteString ::
     ICalParseWarning
     ICalendar
 parseICalendarByteString contents = do
-  textContents <- conformFromEither $ left ICalParseErrorTextDecoding $ TE.decodeUtf8' contents
+  textContents <- conformMapAll ICalParseErrorTextDecoding ICalParseFixableErrorUnfolding absurd $ decodeFoldedText contents
   parseICalendar textContents
 
 -- | Parse a @VCALENDAR@ stream
@@ -303,6 +302,9 @@ parseICalendarByteString contents = do
 -- @
 -- icalstream = 1*icalobject
 -- @
+--
+-- Prefer 'parseICalendarByteString' if you have the octets: decoding them
+-- yourself fails on a line that is folded in the middle of a character.
 parseICalendar ::
   Text ->
   Conform

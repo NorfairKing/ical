@@ -399,7 +399,7 @@ spec = do
       let relCalFile = calendarFixableDir </> rf
       when (fileExtension relCalFile == Just ".ics") $
         it "can parse and unfold every line" $ do
-          contents <- TE.decodeUtf8 <$> SB.readFile (fromRelFile relCalFile)
+          contents <- SB.readFile (fromRelFile relCalFile) >>= shouldConformLenient . decodeFoldedText
           unfoldedLines <- shouldConformLenient $ parseUnfoldedLines contents
           contentLines <- shouldConformLenient $ mapM conformContentLineFromUnfoldedLine unfoldedLines
           shouldBeValid (catMaybes contentLines)

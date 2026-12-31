@@ -1,0 +1,1 @@
+Document contains a line that is folded in the middle of a UTF-8 multi-octet sequence instead of between two characters, so the sequence was restored.

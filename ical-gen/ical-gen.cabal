@@ -187,6 +187,9 @@ extra-source-files:
     test_resources/calendar/fixable/fmttype-without-subtype.fixed
     test_resources/calendar/fixable/fmttype-without-subtype.fixes
     test_resources/calendar/fixable/fmttype-without-subtype.ics
+    test_resources/calendar/fixable/folded-inside-a-character.fixed
+    test_resources/calendar/fixable/folded-inside-a-character.fixes
+    test_resources/calendar/fixable/folded-inside-a-character.ics
     test_resources/calendar/fixable/free-busy-attendee-parameters.fixed
     test_resources/calendar/fixable/free-busy-attendee-parameters.fixes
     test_resources/calendar/fixable/free-busy-attendee-parameters.ics

@@ -3,7 +3,7 @@ fixtures/event_attendees_mixed_complexity.ics: rejected: ICalParseErrorCalendar 
 fixtures/event_five_attendees.ics: rejected: ICalParseErrorUnfolding UnfoldingErrorNoCRLFAtEnd
 fixtures/event_minimal_attendees.ics: rejected: ICalParseErrorUnfolding UnfoldingErrorNoCRLFAtEnd
 fixtures/event_two_attendees.ics: rejected: ICalParseErrorUnfolding UnfoldingErrorNoCRLFAtEnd
-fixtures/icalendar-rb-bad-utf8/bad_wrapping.ics: rejected: ICalParseErrorTextDecoding Cannot decode byte '\xc2': Data.Text.Encoding: Invalid UTF-8 stream
+fixtures/icalendar-rb-bad-utf8/bad_wrapping.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorUnfolding UnfoldingFixableErrorFoldedInsideCharacter)
 fixtures/icalendar-rb/custom_component.ics: rejected: ICalParseErrorContentLine "1:1:\n |\n1 | <empty line>\n | ^\nunexpected end of input\nexpecting '-', digit, or letter\n"
 fixtures/icalendar-rb/event.ics: rejected: ICalParseErrorContentLine "1:1:\n |\n1 | <empty line>\n | ^\nunexpected end of input\nexpecting '-', digit, or letter\n"
 fixtures/icalendar-rb/nondefault_values.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorCalendar (CalendarParseFixableErrorProperty (PropertyFixableErrorDateTimeNotUTC (DateTimeFloating (WholeLocalTime {wholeLocalTimeDay = 2006-12-15, whole

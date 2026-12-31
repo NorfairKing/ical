@@ -1,4 +1,4 @@
-spec/fixtures/bad_wrapping.ics: rejected: ICalParseErrorTextDecoding Cannot decode byte '\xc2': Data.Text.Encoding: Invalid UTF-8 stream
+spec/fixtures/bad_wrapping.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorUnfolding UnfoldingFixableErrorFoldedInsideCharacter)
 spec/fixtures/custom_component.ics: rejected: ICalParseErrorContentLine "1:1:\n |\n1 | <empty line>\n | ^\nunexpected end of input\nexpecting '-', digit, or letter\n"
 spec/fixtures/event.ics: rejected: ICalParseErrorContentLine "1:1:\n |\n1 | <empty line>\n | ^\nunexpected end of input\nexpecting '-', digit, or letter\n"
 spec/fixtures/invalid_nesting.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorCalendar (CalendarParseFixableErrorPropertyNotInComponent (ContentLine {contentLineName = ContentLineName {unContentLineName = "NAME"}, contentLineValue

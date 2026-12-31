@@ -741,6 +741,7 @@ spec = do
             ([relfile|without-crlf.ics|], [ICalParseFixableErrorUnfolding UnfoldingFixableErrorNoCRLFAtEnd]),
             -- [check:tag UnfoldingFixableErrorLFOnlyLineEndings] Make sure that this still reaches the error.
             ([relfile|lf-only.ics|], [ICalParseFixableErrorUnfolding UnfoldingFixableErrorLFOnlyLineEndings]),
+            ([relfile|folded-inside-a-character.ics|], [ICalParseFixableErrorUnfolding UnfoldingFixableErrorFoldedInsideCharacter]),
             -- [check:tag ICalParseFixableErrorContentLine] Make sure that this still reaches the error.
             -- [check:tag ContentLineFixableErrorControlCharacters] Make sure that this still reaches the error.
             ([relfile|control-character.ics|], [ICalParseFixableErrorContentLine (ContentLineFixableErrorControlCharacters "\a")]),

@@ -11,11 +11,12 @@ import qualified Data.ByteString as SB
 import Data.GenValidity.Text (genTextBy)
 import qualified Data.Text as T
 import qualified Data.Text.Encoding as TE
+import Data.Text.Encoding.Error (UnicodeException (..))
 import Data.Void (Void)
 import ICal.UnfoldedLine
 import ICal.UnfoldedLine.Gen ()
 import Path
-import Test.QuickCheck (elements, forAll)
+import Test.QuickCheck (choose, elements, forAll)
 import Test.Syd
 import Test.Syd.Validity
 
@@ -27,6 +28,50 @@ spec = do
       shouldBeInvalid (UnfoldedLine "a\nb")
     it "is invalid with a carriage return in it" $
       shouldBeInvalid (UnfoldedLine "a\rb")
+  describe "decodeFoldedText" $ do
+    -- Test based on this comment in the spec:
+    --
+    -- [section 3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1)
+    --
+    -- @
+    -- Note: It is possible for very simple implementations to generate
+    -- improperly folded lines in the middle of a UTF-8 multi-octet
+    -- sequence.  For this reason, implementations need to unfold lines
+    -- in such a way to properly restore the original sequence.
+    -- @
+    it "restores any line that is folded after any number of octets" $
+      forAllValid $ \unfoldedLine ->
+        forAll (choose (1, 75)) $ \octets ->
+          forAll (elements ["\r\n ", "\r\n\t"]) $ \fold -> do
+            let chunksOf bs = case SB.splitAt octets bs of
+                  (chunk, rest)
+                    | SB.null rest -> [chunk]
+                    | otherwise -> chunk : chunksOf rest
+            let folded = SB.concat [SB.intercalate fold (chunksOf (TE.encodeUtf8 (unUnfoldedLine unfoldedLine))), "\r\n"]
+            text <- shouldConformLenient (decodeFoldedText folded)
+            shouldConformStrict (parseUnfoldedLines text) `shouldReturn` [unfoldedLine]
+    -- [check:tag UnfoldingFixableErrorFoldedInsideCharacter] Make sure that this still reaches the error.
+    it "refuses a fold inside a character when parsing strictly" $
+      runConformStrict (decodeFoldedText "caf\xc3\r\n \xa9\r\n")
+        `shouldBe` Left (Right (Notes [UnfoldingFixableErrorFoldedInsideCharacter] []))
+    it "restores a character that is folded after each of its octets, and leaves other folds in place" $
+      runConformLenient (decodeFoldedText "a\r\n b\xe2\r\n \x82\r\n\t\xac\r\n c\r\n")
+        `shouldBe` Right ("a\r\n b\8364\r\n c\r\n", Notes [UnfoldingFixableErrorFoldedInsideCharacter] [])
+    it "restores a character that is folded with only a line feed" $
+      runConformLenient (decodeFoldedText "caf\xc3\n \xa9\n")
+        `shouldBe` Right ("caf\233\n", Notes [UnfoldingFixableErrorFoldedInsideCharacter] [])
+    it "accepts a fold between two characters of multiple octets" $
+      runConformStrict (decodeFoldedText "\xc3\xa9\r\n \xc3\xa9\r\n")
+        `shouldBe` Right "\233\r\n \233\r\n"
+    it "does not join a character across a line break that is not a fold" $
+      runConformLenient (decodeFoldedText "caf\xc3\r\n\xa9\r\n")
+        `shouldBe` Left (DecodeError "Data.Text.Encoding: Invalid UTF-8 stream" (Just 0xc3))
+    it "does not drop an octet other than white space after a line break" $
+      runConformLenient (decodeFoldedText "caf\xc3\r\nX\xa9\r\n")
+        `shouldBe` Left (DecodeError "Data.Text.Encoding: Invalid UTF-8 stream" (Just 0xc3))
+    it "keeps a last line without a line break when restoring a character" $
+      runConformLenient (decodeFoldedText "caf\xc3\r\n \xa9\r\nEND")
+        `shouldBe` Right ("caf\233\r\nEND", Notes [UnfoldingFixableErrorFoldedInsideCharacter] [])
   describe "parseUnfoldedLines" $ do
     it "produces only valid lines when parsing leniently" $
       forAll (genTextBy (elements "A \r\n")) $ \t ->
@@ -116,18 +161,6 @@ spec = do
             ]
         )
 
-  -- Test based on this coment in the spec:
-  --
-  -- [section 3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1)
-  --
-  -- @
-  -- Note: It is possible for very simple implementations to generate
-  -- improperly folded lines in the middle of a UTF-8 multi-octet
-  -- sequence.  For this reason, implementations need to unfold lines
-  -- in such a way to properly restore the original sequence.
-  -- @
-  pending "that multi-octet UTF-8 sequences are preserved correctly"
-
   -- Tests based on example calendars
   let calendarValidDir = [reldir|test_resources/calendar/valid|]
   scenarioDirRecur calendarValidDir $ \rf -> do
@@ -143,7 +176,7 @@ spec = do
     let relCalFile = calendarFixableDir </> rf
     when (fileExtension relCalFile == Just ".ics") $
       it "can parse and unfold every line" $ do
-        contents <- TE.decodeUtf8 <$> SB.readFile (fromRelFile relCalFile)
+        contents <- SB.readFile (fromRelFile relCalFile) >>= shouldConformLenient . decodeFoldedText
         unfoldedLines <- shouldConformLenient (parseUnfoldedLines contents)
         shouldBeValid unfoldedLines
 
