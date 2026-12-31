@@ -6693,7 +6693,17 @@ instance IsProperty Trigger where
           pure $ TriggerDuration relationship duration
 
     case mValue of
-      Just ValueDataTypeDateTime ->
+      -- [section 3.8.6.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.6.3)
+      --
+      -- @
+      -- The "RELATED" property parameter is not valid if the value type of
+      -- the property is set to DATE-TIME (i.e., for an absolute date and
+      -- time alarm trigger).
+      -- @
+      Just ValueDataTypeDateTime -> do
+        let relatedName = parameterName (Proxy :: Proxy AlarmTriggerRelationship)
+        forM_ (M.lookup relatedName (contentLineValueParams clv)) $
+          emitFixableError . PropertyFixableErrorPropertyType . PropertyTypeFixableErrorParameterOmitted relatedName
         conformMapAll PropertyParseErrorPropertyType PropertyFixableErrorPropertyType id $ TriggerDateTime <$> dateTimeUTCP clv
       Just ValueDataTypeDuration -> parseDurationTrigger
       Just _ -> unfixableError $ PropertyParseErrorValueMismatch "TRIGGER" mValue (Just ValueDataTypeDuration) [ValueDataTypeDateTime]

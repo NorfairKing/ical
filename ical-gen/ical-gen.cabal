@@ -67,6 +67,9 @@ extra-source-files:
     test_resources/calendar/error/timezone-without-observances.ics
     test_resources/calendar/error/without-components.error
     test_resources/calendar/error/without-components.ics
+    test_resources/calendar/fixable/alarm-absolute-trigger-with-related.fixed
+    test_resources/calendar/fixable/alarm-absolute-trigger-with-related.fixes
+    test_resources/calendar/fixable/alarm-absolute-trigger-with-related.ics
     test_resources/calendar/fixable/alarm-attendee-parameters.fixed
     test_resources/calendar/fixable/alarm-attendee-parameters.fixes
     test_resources/calendar/fixable/alarm-attendee-parameters.ics

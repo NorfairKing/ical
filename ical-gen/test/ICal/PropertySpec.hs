@@ -2047,6 +2047,22 @@ spec = do
       "TRIGGER;VALUE=DATE-TIME:19980101T050000Z"
       (TriggerDateTime (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 1998 01 01) (WholeTimeOfDay 05 00 00))))
 
+    -- [section 3.8.6.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.6.3)
+    --
+    -- @
+    -- The "RELATED" property parameter is not valid if the value type of
+    -- the property is set to DATE-TIME (i.e., for an absolute date and
+    -- time alarm trigger).
+    -- @
+    propertyFixesSpec
+      "TRIGGER;VALUE=DATE-TIME;RELATED=END:19980101T050000Z"
+      (TriggerDateTime (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 1998 01 01) (WholeTimeOfDay 05 00 00))))
+      (PropertyFixableErrorPropertyType (PropertyTypeFixableErrorParameterOmitted "RELATED" (ParamValueUnquoted "END" :| [])) :| [])
+    propertyFixesSpec
+      "TRIGGER;VALUE=DATE-TIME;RELATED=MIDDLE:19980101T050000Z"
+      (TriggerDateTime (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 1998 01 01) (WholeTimeOfDay 05 00 00))))
+      (PropertyFixableErrorPropertyType (PropertyTypeFixableErrorParameterOmitted "RELATED" (ParamValueUnquoted "MIDDLE" :| [])) :| [])
+
   describe "SequenceNumber" $ do
     genValidSpec @SequenceNumber
     propertySpec @SequenceNumber

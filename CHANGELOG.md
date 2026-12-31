@@ -123,6 +123,10 @@
   one, as the fixable error `PropertyTypeFixableErrorParameterOmitted`.
   Before, it omitted the property. Strict parsing still refuses it.
   `wrapDateTimeOrDateP` parses such a property.
+* A `RELATED` parameter on a `TRIGGER` with a date-time is a fixable error,
+  because RFC 5545 section 3.8.6.3 allows it only on a duration.
+  Strict parsing refuses it, and lenient parsing omits it, reporting
+  `PropertyTypeFixableErrorParameterOmitted`. Before, parsing ignored it.
 * `Version` follows the `vervalue` grammar: an optional minimum and a maximum
   `VersionIdentifier`. Parsing an empty `VERSION`, or one with more than two
   versions, fails with `PropertyParseErrorUnReadableVersion`.
