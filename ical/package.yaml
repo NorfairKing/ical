@@ -20,7 +20,6 @@ library:
   - network-uri
   - text
   - time
-  - time-compat
   - validity
   - validity-bytestring
   - validity-case-insensitive

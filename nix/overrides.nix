@@ -39,9 +39,7 @@ let
                 "--ghc-options=-Wpartial-fields"
                 "--ghc-options=-Widentities"
                 "--ghc-options=-Wredundant-constraints"
-                "--ghc-options=-Wcpp-undef"
                 "--ghc-options=-Werror"
-                "--ghc-options=-Wno-deprecations"
               ];
             })
         );

@@ -1,4 +1,3 @@
-{-# LANGUAGE CPP #-}
 {-# LANGUAGE DeriveGeneric #-}
 {-# LANGUAGE DerivingVia #-}
 {-# LANGUAGE FlexibleInstances #-}
@@ -21,6 +20,7 @@ where
 
 import Conformance
 import Control.DeepSeq
+import Data.Base64.Types
 import Data.Bifunctor (bimap)
 import Data.ByteString (ByteString)
 import Data.ByteString.Base64
@@ -35,9 +35,6 @@ import GHC.Generics (Generic)
 import ICal.ContentLine
 import ICal.Parameter
 import ICal.PropertyType.Class
-#if MIN_VERSION_base64(1,0,0)
-import Data.Base64.Types
-#endif
 
 -- | Binary
 --
@@ -165,7 +162,6 @@ renderBase64Error = \case
   -- [check:ref Base64ErrorUndecodable]
   Base64ErrorUndecodable reason -> reason
 
-#if MIN_VERSION_base64(1,0,0)
 -- [section 3.3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.1)
 --
 -- @
@@ -191,10 +187,3 @@ parseBinary t = bimap Base64ErrorUndecodable Binary (decodeBase64Untyped (TE.enc
 -- @
 renderBinary :: Binary -> Text
 renderBinary = extractBase64 . encodeBase64 . unBinary
-#else
-parseBinary :: Text -> Either Base64Error Binary
-parseBinary t = bimap Base64ErrorUndecodable Binary (decodeBase64 (TE.encodeUtf8 t))
-
-renderBinary :: Binary -> Text
-renderBinary = encodeBase64 . unBinary
-#endif

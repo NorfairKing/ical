@@ -1009,8 +1009,8 @@ removeExceptionDatetimesSet exceptionSet occurrences =
 --
 -- This runs on top of that comparison rather than replacing it, so an
 -- occurrence or an exception whose time zone the calendar does not define is
--- still excluded on the strength of how it is written.  Nothing that used to be
--- excluded stops being excluded, and nothing fails for want of a time zone.
+-- still excluded on the strength of how it is written, and nothing fails for want
+-- of a time zone.
 removeExceptionInstants ::
   (Ord component) =>
   Set ExceptionDateTimes ->

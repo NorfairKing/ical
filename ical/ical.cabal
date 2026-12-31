@@ -63,7 +63,6 @@ library
     , nonempty-containers
     , text
     , time
-    , time-compat
     , validity
     , validity-bytestring
     , validity-case-insensitive

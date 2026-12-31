@@ -35,6 +35,8 @@
   fragment.
   Strict parsing refuses such a `SENT-BY`, and lenient parsing omits only the
   parameter, reporting `ParameterParseFixableErrorNotMailtoURIOmitted`.
+* Versions of `base64` before 1.0 are not supported any more.
+  The dependency on `time-compat` is gone.
 
 * The UNTIL of a recurrence rule follows RFC 5545 section 3.3.10 more closely.
   With a floating DTSTART, a UTC UNTIL is no longer valid, and lenient parsing
