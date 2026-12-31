@@ -81,7 +81,9 @@ instance NFData OtherProperty
 -- | The value of a property that a component has no field for, of the value
 -- type that its VALUE parameter gives.
 --
--- The value types that 'otherPropertyValuesP' parses hold a list of values.
+-- DATE, DATE-TIME, DURATION, FLOAT, INTEGER, PERIOD and TIME hold a list of
+-- values, because those are the value types whose definition describes one, for
+-- properties that permit it, except for TEXT.
 --
 -- A TEXT is a single value here, although some properties have a list of them.
 -- Many programs forget to escape a comma, so splitting a TEXT at its commas
@@ -208,14 +210,14 @@ otherPropertyP clv = do
     ValueDataTypeBoolean -> OtherPropertyValueBoolean <$> propertyTypeP clv
     ValueDataTypeCalendarAddress -> OtherPropertyValueCalendarAddress <$> propertyTypeP clv
     ValueDataTypeDate -> OtherPropertyValueDate <$> otherPropertyValuesP clv
-    ValueDataTypeDateTime -> OtherPropertyValueDateTime <$> otherPropertyValuesP clv
+    ValueDataTypeDateTime -> OtherPropertyValueDateTime <$> (withParsedTimeZoneP clv >>= otherPropertyValuesP)
     ValueDataTypeDuration -> OtherPropertyValueDuration <$> otherPropertyValuesP clv
     ValueDataTypeFloat -> OtherPropertyValueFloat <$> otherPropertyValuesP clv
     ValueDataTypeInteger -> OtherPropertyValueInteger <$> otherPropertyValuesP clv
     ValueDataTypePeriod -> OtherPropertyValuePeriod <$> otherPropertyValuesP clv
     ValueDataTypeRecur -> OtherPropertyValueRecur <$> propertyTypeP clv
     ValueDataTypeText -> OtherPropertyValueText <$> propertyTypeP clv
-    ValueDataTypeTime -> OtherPropertyValueTime <$> otherPropertyValuesP clv
+    ValueDataTypeTime -> OtherPropertyValueTime <$> (withParsedTimeZoneP clv >>= otherPropertyValuesP)
     ValueDataTypeURI -> OtherPropertyValueURI <$> propertyTypeP clv
     ValueDataTypeUTCOffset -> OtherPropertyValueUTCOffset <$> propertyTypeP clv
     ValueDataTypeUID -> OtherPropertyValueUID <$> propertyTypeP clv
@@ -231,6 +233,21 @@ otherPropertyP clv = do
     conformMapAll PropertyTypeParseErrorParameter PropertyTypeFixableErrorParameter id $
       M.traverseMaybeWithKey knownParameterFixP (M.withoutKeys (contentLineValueParams clv) taken)
   pure OtherProperty {..}
+
+-- | Fix the TZID that the values of a property share before parsing them, so
+-- that a problem with it is not reported for each value.
+--
+-- [section 3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1)
+--
+-- @
+-- param         = param-name "=" param-value *("," param-value)
+-- @
+withParsedTimeZoneP ::
+  ContentLineValue ->
+  Conform PropertyTypeParseError PropertyTypeFixableError Void ContentLineValue
+withParsedTimeZoneP clv = do
+  mTimeZone <- propertyTypeParameterP (optionalParam (contentLineValueParams clv))
+  pure $ insertMParam (mTimeZone :: Maybe TimeZoneIdentifierParam) clv
 
 -- | A list of values, for the value types that describe one, as DATE does:
 --

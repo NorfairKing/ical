@@ -8,6 +8,10 @@ ParamName {unParamName = "VALUE"}
 value:
 "DATE"
 
+Multiple parameter values found where one was expected.
+values:
+ParamValueUnquoted "C" :| [ParamValueUnquoted "D"]
+
 Property omitted because it did not parse: ContentLine {contentLineName = ContentLineName {unContentLineName = "X-UTC-WITH-TZID"}, contentLineValue = ContentLineValue {contentLineValueParams = fromList [(ParamName {unParamName = "TZID"},ParamValueUnquoted "A" :| []),(ParamName {unParamName = "VALUE"},ParamValueUnquoted "TIME" :| [])], contentLineValueRaw = "100000,110000Z"}} Could not parse time value: "110000Z"
 using format string: "%H%M%S"
 

@@ -39,7 +39,7 @@ icalJsExclusions =
                changes (inEvent ["X-A;VALUE=TIME:100000,110000"])
              ]
       )
-      (everywhere (withOneValuePerOtherProperty (`elem` [ValueDataTypeDate, ValueDataTypeDateTime, ValueDataTypeFloat, ValueDataTypeInteger, ValueDataTypePeriod, ValueDataTypeTime]))),
+      (everywhere (\value -> withOneValuePerOtherProperty (const (not (icalJsKeepsList value))) value)),
     -- ical.js keeps only the last LINKREL of a property, but the grammar allows more
     -- than one.
     --
@@ -151,3 +151,30 @@ withFinalCRLF output =
   if "\r\n" `SB.isSuffixOf` output
     then output
     else SB.concat [output, "\r\n"]
+
+-- | Whether ical.js keeps a list of these values in a property that it does not
+-- know, which it does for periods only if none of them has an end.
+icalJsKeepsList :: OtherPropertyValue -> Bool
+icalJsKeepsList = \case
+  OtherPropertyValuePeriod periods ->
+    let hasEnd :: Period -> Bool
+        hasEnd = \case
+          PeriodStartEnd _ _ -> True
+          PeriodStartDuration _ _ -> False
+     in not (any hasEnd periods)
+  OtherPropertyValueDuration _ -> True
+  OtherPropertyValueDate _ -> False
+  OtherPropertyValueDateTime _ -> False
+  OtherPropertyValueFloat _ -> False
+  OtherPropertyValueInteger _ -> False
+  OtherPropertyValueTime _ -> False
+  OtherPropertyValueBinary _ -> True
+  OtherPropertyValueBoolean _ -> True
+  OtherPropertyValueCalendarAddress _ -> True
+  OtherPropertyValueRecur _ -> True
+  OtherPropertyValueText _ -> True
+  OtherPropertyValueURI _ -> True
+  OtherPropertyValueUTCOffset _ -> True
+  OtherPropertyValueUID _ -> True
+  OtherPropertyValueXMLReference _ -> True
+  OtherPropertyValueOther _ _ -> True
