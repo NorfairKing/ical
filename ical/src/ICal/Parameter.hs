@@ -230,13 +230,55 @@ instance IsParameter CommonName where
 --     ATTENDEE;CUTYPE=GROUP:mailto:ietf-calsch@example.org
 -- @
 data CalendarUserType
-  = CalendarUserTypeIndividual
-  | CalendarUserTypeGroup
-  | CalendarUserTypeResource
-  | CalendarUserTypeRoom
-  | CalendarUserTypeUnknown
+  = -- | One person
+    --
+    -- [section 3.2.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.3)
+    --
+    -- @
+    -- ("INDIVIDUAL"   ; An individual
+    -- @
+    CalendarUserTypeIndividual
+  | -- | A group of people
+    --
+    -- [section 3.2.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.3)
+    --
+    -- @
+    -- "GROUP"        ; A group of individuals
+    -- @
+    CalendarUserTypeGroup
+  | -- | Something physical
+    --
+    -- [section 3.2.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.3)
+    --
+    -- @
+    -- "RESOURCE"     ; A physical resource
+    -- @
+    CalendarUserTypeResource
+  | -- | A room
+    --
+    -- [section 3.2.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.3)
+    --
+    -- @
+    -- "ROOM"         ; A room resource
+    -- @
+    CalendarUserTypeRoom
+  | -- | A calendar user of unknown type
+    --
+    -- [section 3.2.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.3)
+    --
+    -- @
+    -- "UNKNOWN"      ; Otherwise not known
+    -- @
+    CalendarUserTypeUnknown
   | -- | An x-name or iana-token that ical does not know, which applications
     -- treat as UNKNOWN.
+    --
+    -- [section 3.2.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.3)
+    --
+    -- @
+    -- Applications MUST treat x-name and iana-token values they don't
+    -- recognize the same way as they would the UNKNOWN value.
+    -- @
     CalendarUserTypeOther !ParamValue
   deriving stock (Show, Eq, Ord, Generic)
 
@@ -478,7 +520,25 @@ instance IsParameter DirectoryEntryReference where
 --     using the "BASE64" encoding defined in [RFC4648].
 --                                             ^^^^^^^
 -- @
-data Encoding = Encoding8Bit | EncodingBase64
+data Encoding
+  = -- | Text as it is
+    --
+    -- [section 3.2.7](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.7)
+    --
+    -- @
+    -- "8BIT"
+    -- ; "8bit" text encoding is defined in [RFC2045]
+    -- @
+    Encoding8Bit
+  | -- | Binary data in base64
+    --
+    -- [section 3.2.7](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.7)
+    --
+    -- @
+    -- "BASE64"
+    -- ; "BASE64" binary encoding format is defined in [RFC4648]
+    -- @
+    EncodingBase64
   deriving stock (Show, Eq, Ord, Generic)
 
 instance Validity Encoding
@@ -638,12 +698,55 @@ isRegNameChar c =
 --     FREEBUSY;FBTYPE=BUSY:19980415T133000Z/19980415T170000Z
 -- @
 data FreeBusyTimeType
-  = FreeBusyTimeTypeFree
-  | FreeBusyTimeTypeBusy
-  | FreeBusyTimeTypeBusyUnavailable
-  | FreeBusyTimeTypeBusyTentative
+  = -- | Nothing is scheduled
+    --
+    -- [section 3.2.9](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.9)
+    --
+    -- @
+    -- The value FREE indicates that the time interval is free for
+    -- scheduling.
+    -- @
+    FreeBusyTimeTypeFree
+  | -- | Something is scheduled
+    --
+    -- [section 3.2.9](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.9)
+    --
+    -- @
+    -- The value BUSY indicates that the time interval is
+    -- busy because one or more events have been scheduled for that
+    -- interval.
+    -- @
+    FreeBusyTimeTypeBusy
+  | -- | Nothing can be scheduled
+    --
+    -- [section 3.2.9](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.9)
+    --
+    -- @
+    -- The value BUSY-UNAVAILABLE indicates that the time
+    -- interval is busy and that the interval can not be scheduled.
+    -- @
+    FreeBusyTimeTypeBusyUnavailable
+  | -- | Something is tentatively scheduled
+    --
+    -- [section 3.2.9](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.9)
+    --
+    -- @
+    -- The
+    -- value BUSY-TENTATIVE indicates that the time interval is busy
+    -- because one or more events have been tentatively scheduled for
+    -- that interval.
+    -- @
+    FreeBusyTimeTypeBusyTentative
   | -- | An x-name or iana-token that ical does not know, which applications
     -- treat as BUSY.
+    --
+    -- [section 3.2.9](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.9)
+    --
+    -- @
+    -- Applications MUST treat x-name
+    -- and iana-token values they don't recognize the same way as they
+    -- would the BUSY value.
+    -- @
     FreeBusyTimeTypeOther !ParamValue
   deriving stock (Show, Eq, Ord, Generic)
 
@@ -898,14 +1001,93 @@ instance IsParameter Membership where
 --     ATTENDEE;PARTSTAT=DECLINED:mailto:jsmith@example.com
 -- @
 data ParticipationStatus
-  = ParticipationStatusNeedsAction
-  | ParticipationStatusAccepted
-  | ParticipationStatusDeclined
-  | ParticipationStatusTentative
-  | ParticipationStatusDelegated
-  | ParticipationStatusCompleted
-  | ParticipationStatusInProcess
-  | ParticipationStatusOther !ParamValue
+  = -- | The calendar user still has to respond
+    --
+    -- [section 3.2.12](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.12)
+    --
+    -- @
+    -- ("NEEDS-ACTION"    ; Event needs action
+    -- [...]
+    -- ("NEEDS-ACTION"    ; To-do needs action
+    -- [...]
+    -- ("NEEDS-ACTION"    ; Journal needs action
+    -- @
+    ParticipationStatusNeedsAction
+  | -- | The calendar user has accepted
+    --
+    -- [section 3.2.12](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.12)
+    --
+    -- @
+    -- "ACCEPTED"         ; Event accepted
+    -- [...]
+    -- "ACCEPTED"         ; To-do accepted
+    -- [...]
+    -- "ACCEPTED"         ; Journal accepted
+    -- @
+    ParticipationStatusAccepted
+  | -- | The calendar user has declined
+    --
+    -- [section 3.2.12](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.12)
+    --
+    -- @
+    -- "DECLINED"         ; Event declined
+    -- [...]
+    -- "DECLINED"         ; To-do declined
+    -- [...]
+    -- "DECLINED"         ; Journal declined
+    -- @
+    ParticipationStatusDeclined
+  | -- | The calendar user has tentatively accepted an event or a to-do
+    --
+    -- [section 3.2.12](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.12)
+    --
+    -- @
+    -- "TENTATIVE"        ; Event tentatively
+    --                    ; accepted
+    -- [...]
+    -- "TENTATIVE"        ; To-do tentatively
+    --                    ; accepted
+    -- @
+    ParticipationStatusTentative
+  | -- | The calendar user has delegated an event or a to-do to someone else
+    --
+    -- [section 3.2.12](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.12)
+    --
+    -- @
+    -- "DELEGATED"        ; Event delegated
+    -- [...]
+    -- "DELEGATED"        ; To-do delegated
+    -- @
+    ParticipationStatusDelegated
+  | -- | The calendar user has completed a to-do
+    --
+    -- [section 3.2.12](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.12)
+    --
+    -- @
+    -- "COMPLETED"        ; To-do completed
+    --                    ; COMPLETED property has
+    --                    ; DATE-TIME completed
+    -- @
+    ParticipationStatusCompleted
+  | -- | The calendar user is working on a to-do
+    --
+    -- [section 3.2.12](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.12)
+    --
+    -- @
+    -- "IN-PROCESS"       ; To-do in process of
+    --                    ; being completed
+    -- @
+    ParticipationStatusInProcess
+  | -- | An x-name or iana-token that ical does not know, which applications treat
+    -- as NEEDS-ACTION.
+    --
+    -- [section 3.2.12](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.12)
+    --
+    -- @
+    -- Applications MUST treat x-name and iana-token values they don't
+    -- recognize the same way as they would the NEEDS-ACTION value.
+    -- @
+    ParticipationStatusOther !ParamValue
   deriving stock (Show, Eq, Ord, Generic)
 
 instance Validity ParticipationStatus where
@@ -1056,8 +1238,25 @@ instance IsParameter RecurrenceIdentifierRange where
 --
 -- @
 data AlarmTriggerRelationship
-  = AlarmTriggerRelationshipStart
-  | AlarmTriggerRelationshipEnd
+  = -- | An alarm that triggers relative to the start of its component
+    --
+    -- [section 3.2.14](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.14)
+    --
+    -- @
+    -- The parameter value START
+    -- will set the alarm to trigger off the start of the calendar
+    -- component;
+    -- @
+    AlarmTriggerRelationshipStart
+  | -- | An alarm that triggers relative to the end of its component
+    --
+    -- [section 3.2.14](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.14)
+    --
+    -- @
+    -- the parameter value END will set the alarm to trigger
+    -- off the end of the calendar component.
+    -- @
+    AlarmTriggerRelationshipEnd
   deriving stock (Show, Eq, Ord, Generic)
 
 instance Validity AlarmTriggerRelationship
@@ -1240,9 +1439,35 @@ defaultAlarmTriggerRelationship = AlarmTriggerRelationshipStart
 -- NEXT are an ordering relationship.
 -- @
 data RelationshipType
-  = RelationshipTypeParent
-  | RelationshipTypeChild
-  | RelationshipTypeSibling
+  = -- | The other component is a parent
+    --
+    -- [section 3.2.15](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.15)
+    --
+    -- @
+    -- The parameter value can be PARENT, to
+    -- indicate that the referenced calendar component is a superior of
+    -- calendar component;
+    -- @
+    RelationshipTypeParent
+  | -- | The other component is a child
+    --
+    -- [section 3.2.15](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.15)
+    --
+    -- @
+    -- CHILD to indicate that the referenced calendar
+    -- component is a subordinate of the calendar component;
+    -- @
+    RelationshipTypeChild
+  | -- | The other component is a sibling
+    --
+    -- [section 3.2.15](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.15)
+    --
+    -- @
+    -- SIBLING
+    -- to indicate that the referenced calendar component is a peer of
+    -- the calendar component.
+    -- @
+    RelationshipTypeSibling
   | -- | From RFC 9253
     --
     -- [RFC 9253 section 4](https://datatracker.ietf.org/doc/html/rfc9253#section-4)
@@ -1330,6 +1555,13 @@ data RelationshipType
     RelationshipTypeConcept
   | -- | An x-name or iana-token that ical does not know, which applications
     -- treat as PARENT.
+    --
+    -- [section 3.2.15](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.15)
+    --
+    -- @
+    -- Applications MUST treat x-name and iana-token values they don't
+    -- recognize the same way as they would the PARENT value.
+    -- @
     RelationshipTypeOther !ParamValue
   deriving stock (Show, Eq, Ord, Generic)
 
@@ -1486,11 +1718,53 @@ defaultRelationshipType = RelationshipTypeParent
 --     ATTENDEE;ROLE=CHAIR:mailto:mrbig@example.com
 -- @
 data ParticipationRole
-  = ParticipationRoleChair
-  | ParticipationRoleRequiredParticipant
-  | ParticipationRoleOptionalParticipant
-  | ParticipationRoleNonParticipant
-  | ParticipationRoleOther !ParamValue
+  = -- | The chair
+    --
+    -- [section 3.2.16](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.16)
+    --
+    -- @
+    -- ("CHAIR"             ; Indicates chair of the
+    --                      ; calendar entity
+    -- @
+    ParticipationRoleChair
+  | -- | Someone who has to take part
+    --
+    -- [section 3.2.16](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.16)
+    --
+    -- @
+    -- "REQ-PARTICIPANT"   ; Indicates a participant whose
+    --                     ; participation is required
+    -- @
+    ParticipationRoleRequiredParticipant
+  | -- | Someone who may take part
+    --
+    -- [section 3.2.16](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.16)
+    --
+    -- @
+    -- "OPT-PARTICIPANT"   ; Indicates a participant whose
+    --                     ; participation is optional
+    -- @
+    ParticipationRoleOptionalParticipant
+  | -- | Someone who is only kept informed
+    --
+    -- [section 3.2.16](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.16)
+    --
+    -- @
+    -- "NON-PARTICIPANT"   ; Indicates a participant who
+    --                     ; is copied for information
+    --                     ; purposes only
+    -- @
+    ParticipationRoleNonParticipant
+  | -- | An x-name or iana-token that ical does not know, which applications treat
+    -- as REQ-PARTICIPANT.
+    --
+    -- [section 3.2.16](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.16)
+    --
+    -- @
+    -- Applications MUST treat x-name and iana-token values they don't
+    -- recognize the same way as they would the REQ-PARTICIPANT value.
+    -- @
+    ParticipationRoleOther !ParamValue
   deriving stock (Show, Eq, Ord, Generic)
 
 instance Validity ParticipationRole where
@@ -1571,8 +1845,23 @@ defaultParticipationRole = ParticipationRoleRequiredParticipant
 --     ATTENDEE;RSVP=TRUE:mailto:jsmith@example.com
 -- @
 data RSVPExpectation
-  = RSVPExpectationTrue
-  | RSVPExpectationFalse
+  = -- | A reply is expected
+    --
+    -- [section 3.2.17](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.17)
+    --
+    -- @
+    -- rsvpparam = "RSVP" "=" ("TRUE" / "FALSE")
+    -- @
+    RSVPExpectationTrue
+  | -- | No reply is expected
+    --
+    -- [section 3.2.17](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.17)
+    --
+    -- @
+    -- rsvpparam = "RSVP" "=" ("TRUE" / "FALSE")
+    -- ; Default is FALSE
+    -- @
+    RSVPExpectationFalse
   deriving stock (Show, Eq, Ord, Generic)
 
 instance Validity RSVPExpectation
@@ -1790,11 +2079,52 @@ instance IsParameter TimeZoneIdentifierParam where
 --  mple.com/images/weather-cloudy.png
 -- @
 data Display
-  = DisplayBadge
-  | DisplayGraphic
-  | DisplayFullSize
-  | DisplayThumbnail
-  | DisplayOther !ParamValue
+  = -- | Show the image next to the title
+    --
+    -- [RFC 7986 section 6.1](https://datatracker.ietf.org/doc/html/rfc7986#section-6.1)
+    --
+    -- @
+    -- ("BADGE" /     ; image inline with the title of the
+    --                ; event
+    -- @
+    DisplayBadge
+  | -- | Show the image instead of the event
+    --
+    -- [RFC 7986 section 6.1](https://datatracker.ietf.org/doc/html/rfc7986#section-6.1)
+    --
+    -- @
+    -- "GRAPHIC" /   ; a full image replacement for the event
+    --               ; itself
+    -- @
+    DisplayGraphic
+  | -- | Show the image to enhance the event
+    --
+    -- [RFC 7986 section 6.1](https://datatracker.ietf.org/doc/html/rfc7986#section-6.1)
+    --
+    -- @
+    -- "FULLSIZE" /  ; an image that is used to enhance the
+    --               ; event
+    -- @
+    DisplayFullSize
+  | -- | Show the image where there is little space
+    --
+    -- [RFC 7986 section 6.1](https://datatracker.ietf.org/doc/html/rfc7986#section-6.1)
+    --
+    -- @
+    -- "THUMBNAIL" / ; a smaller variant of "FULLSIZE" to be
+    --               ; used when space for the image is
+    --               ; constrained
+    -- @
+    DisplayThumbnail
+  | -- | An x-name or iana-token that ical does not know
+    --
+    -- [RFC 7986 section 6.1](https://datatracker.ietf.org/doc/html/rfc7986#section-6.1)
+    --
+    -- @
+    -- Servers and clients MUST handle x-name and iana-token values they
+    -- don't recognize by not displaying any image at all.
+    -- @
+    DisplayOther !ParamValue
   deriving stock (Show, Eq, Ord, Generic)
 
 instance Validity Display where
@@ -1934,14 +2264,71 @@ instance IsParameter Email where
 --  ple.com/;group-id=1234
 -- @
 data Feature
-  = FeatureAudio
-  | FeatureChat
-  | FeatureFeed
-  | FeatureModerator
-  | FeaturePhone
-  | FeatureScreen
-  | FeatureVideo
-  | FeatureOther !ParamValue
+  = -- | The conference has sound
+    --
+    -- [RFC 7986 section 6.3](https://datatracker.ietf.org/doc/html/rfc7986#section-6.3)
+    --
+    -- @
+    -- ("AUDIO" /     ; Audio capability
+    -- @
+    FeatureAudio
+  | -- | The conference has a chat
+    --
+    -- [RFC 7986 section 6.3](https://datatracker.ietf.org/doc/html/rfc7986#section-6.3)
+    --
+    -- @
+    -- "CHAT" /      ; Chat or instant messaging
+    -- @
+    FeatureChat
+  | -- | The conference has a feed
+    --
+    -- [RFC 7986 section 6.3](https://datatracker.ietf.org/doc/html/rfc7986#section-6.3)
+    --
+    -- @
+    -- "FEED" /      ; Blog or Atom feed
+    -- @
+    FeatureFeed
+  | -- | The way in for whoever leads the conference
+    --
+    -- [RFC 7986 section 6.3](https://datatracker.ietf.org/doc/html/rfc7986#section-6.3)
+    --
+    -- @
+    -- "MODERATOR" / ; Moderator dial-in code
+    -- @
+    FeatureModerator
+  | -- | The conference can be joined by phone
+    --
+    -- [RFC 7986 section 6.3](https://datatracker.ietf.org/doc/html/rfc7986#section-6.3)
+    --
+    -- @
+    -- "PHONE" /     ; Phone conference
+    -- @
+    FeaturePhone
+  | -- | The conference has screen sharing
+    --
+    -- [RFC 7986 section 6.3](https://datatracker.ietf.org/doc/html/rfc7986#section-6.3)
+    --
+    -- @
+    -- "SCREEN" /    ; Screen sharing
+    -- @
+    FeatureScreen
+  | -- | The conference has video
+    --
+    -- [RFC 7986 section 6.3](https://datatracker.ietf.org/doc/html/rfc7986#section-6.3)
+    --
+    -- @
+    -- "VIDEO" /     ; Video capability
+    -- @
+    FeatureVideo
+  | -- | An x-name or iana-token that ical does not know
+    --
+    -- [RFC 7986 section 6.3](https://datatracker.ietf.org/doc/html/rfc7986#section-6.3)
+    --
+    -- @
+    -- x-name /      ; Experimental type
+    -- iana-token)   ; Other IANA-registered type
+    -- @
+    FeatureOther !ParamValue
   deriving stock (Show, Eq, Ord, Generic)
 
 instance Validity Feature where
@@ -2082,8 +2469,22 @@ instance IsParameter Label where
 -- @
 data LinkRelation
   = -- | An extension relation type
+    --
+    -- [RFC 9253 section 3](https://datatracker.ietf.org/doc/html/rfc9253#section-3)
+    --
+    -- @
+    -- Extension relation types, defined in Section 2.1.2 of [RFC8288], are
+    -- specified as unique URIs that are not registered in the registry.
+    -- @
     LinkRelationURI !URI
   | -- | A registered relation type
+    --
+    -- [RFC 9253 section 3](https://datatracker.ietf.org/doc/html/rfc9253#section-3)
+    --
+    -- @
+    -- Registered relation types are added to the "Link
+    -- Relations" registry, as specified in Section 2.1.1 of [RFC8288].
+    -- @
     LinkRelationToken !ParamValue
   deriving stock (Show, Eq, Ord, Generic)
 

@@ -87,8 +87,28 @@ import ICal.WholeTime
 -- TODO Hold a DATE-TIME in any form, as this example needs.
 -- Only periods in UTC parse now.
 data Period
-  = PeriodStartEnd !WholeUTCTime !WholeUTCTime
-  | PeriodStartDuration !WholeUTCTime !Duration
+  = -- | A period from its start to its end
+    --
+    -- [section 3.3.9](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.9)
+    --
+    -- @
+    -- period-explicit = date-time "/" date-time
+    -- ; [ISO.8601.2004] complete representation basic format for a
+    -- ; period of time consisting of a start and end.  The start MUST
+    -- ; be before the end.
+    -- @
+    PeriodStartEnd !WholeUTCTime !WholeUTCTime
+  | -- | A period from its start, with its length
+    --
+    -- [section 3.3.9](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.9)
+    --
+    -- @
+    -- period-start = date-time "/" dur-value
+    -- ; [ISO.8601.2004] complete representation basic format for a
+    -- ; period of time consisting of a start and positive duration
+    -- ; of time.
+    -- @
+    PeriodStartDuration !WholeUTCTime !Duration
   deriving (Show, Eq, Ord, Generic)
 
 instance Validity Period where

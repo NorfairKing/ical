@@ -905,8 +905,25 @@ version20 =
 --      reports/r-960812.ps
 -- @
 data Attachment
-  = AttachmentURI !(Maybe FormatType) !URI
-  | AttachmentBinary !(Maybe FormatType) !Binary
+  = -- | An attachment that is somewhere else
+    --
+    -- [section 3.8.1.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.1)
+    --
+    -- @
+    -- This property can be specified as a
+    -- URI pointing to a resource or as inline binary encoded content.
+    -- @
+    AttachmentURI !(Maybe FormatType) !URI
+  | -- | An attachment that is in the calendar itself
+    --
+    -- [section 3.8.1.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.1)
+    --
+    -- @
+    -- The
+    -- value type can also be set to BINARY to indicate inline binary
+    -- encoded content information.
+    -- @
+    AttachmentBinary !(Maybe FormatType) !Binary
   deriving (Show, Eq, Ord, Generic)
 
 instance Validity Attachment
@@ -1106,10 +1123,44 @@ makeCategories categories =
 --     CLASS:PUBLIC
 -- @
 data Classification
-  = ClassificationPublic
-  | ClassificationPrivate
-  | ClassificationConfidential
-  | ClassificationOther !Text
+  = -- | The default classification
+    --
+    -- [section 3.8.1.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.3)
+    --
+    -- @
+    -- If not specified
+    -- in a component that allows this property, the default value is
+    -- PUBLIC.
+    -- @
+    ClassificationPublic
+  | -- | The classification that unknown ones are treated as
+    --
+    -- [section 3.8.1.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.3)
+    --
+    -- @
+    -- Applications MUST treat x-name and iana-token values they
+    -- don't recognize the same way as they would the PRIVATE value.
+    -- @
+    ClassificationPrivate
+  | -- | A classification that the RFC names but does not explain
+    --
+    -- [section 3.8.1.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.3)
+    --
+    -- @
+    -- classvalue = "PUBLIC" / "PRIVATE" / "CONFIDENTIAL" / iana-token
+    --            / x-name
+    -- @
+    ClassificationConfidential
+  | -- | An x-name or iana-token that ical does not know, which applications treat
+    -- as PRIVATE.
+    --
+    -- [section 3.8.1.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.3)
+    --
+    -- @
+    -- Applications MUST treat x-name and iana-token values they
+    -- don't recognize the same way as they would the PRIVATE value.
+    -- @
+    ClassificationOther !Text
   deriving (Show, Eq, Ord, Generic)
 
 instance Validity Classification where
@@ -2324,8 +2375,23 @@ instance IsProperty DateTimeCompleted where
 --     DTEND;VALUE=DATE:19980704
 -- @
 data DateTimeEnd
-  = DateTimeEndDate !Date
-  | DateTimeEndDateTime !DateTime
+  = -- | A date
+    --
+    -- [section 3.8.2.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.2)
+    --
+    -- @
+    -- The value type can
+    -- be set to a DATE value type.
+    -- @
+    DateTimeEndDate !Date
+  | -- | A date with a time
+    --
+    -- [section 3.8.2.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.2)
+    --
+    -- @
+    -- The default value type is DATE-TIME.
+    -- @
+    DateTimeEndDateTime !DateTime
   deriving (Show, Eq, Ord, Generic)
 
 instance Validity DateTimeEnd
@@ -2426,8 +2492,23 @@ traverseDateTimeEndTimeZone visit = \case
 --     DUE:19980430T000000Z
 -- @
 data DateTimeDue
-  = DateTimeDueDate !Date
-  | DateTimeDueDateTime !DateTime
+  = -- | A date
+    --
+    -- [section 3.8.2.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.3)
+    --
+    -- @
+    -- The value type can
+    -- be set to a DATE value type.
+    -- @
+    DateTimeDueDate !Date
+  | -- | A date with a time
+    --
+    -- [section 3.8.2.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.3)
+    --
+    -- @
+    -- The default value type is DATE-TIME.
+    -- @
+    DateTimeDueDateTime !DateTime
   deriving (Show, Eq, Ord, Generic)
 
 instance Validity DateTimeDue
@@ -2536,8 +2617,23 @@ traverseDateTimeDueTimeZone visit = \case
 --     DTSTART:19980118T073000Z
 -- @
 data DateTimeStart
-  = DateTimeStartDate !Date
-  | DateTimeStartDateTime !DateTime
+  = -- | A date
+    --
+    -- [section 3.8.2.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.4)
+    --
+    -- @
+    -- The value type can be set to a DATE value type.
+    -- @
+    DateTimeStartDate !Date
+  | -- | A date with a time
+    --
+    -- [section 3.8.2.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.4)
+    --
+    -- @
+    -- The default value type is DATE-TIME.  The time value
+    -- MUST be one of the forms defined for the DATE-TIME value type.
+    -- @
+    DateTimeStartDateTime !DateTime
   deriving (Show, Eq, Ord, Generic)
 
 instance Validity DateTimeStart
@@ -2769,8 +2865,24 @@ makeFreeBusyIntervals freeBusyIntervals =
 --     TRANSP:OPAQUE
 -- @
 data Transparency
-  = TransparencyTransparent
-  | TransparencyOpaque
+  = -- | The event does not take up time
+    --
+    -- [section 3.8.2.7](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.7)
+    --
+    -- @
+    -- "TRANSPARENT"
+    -- ;Transparent on busy time searches.
+    -- @
+    TransparencyTransparent
+  | -- | The event takes up time
+    --
+    -- [section 3.8.2.7](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.7)
+    --
+    -- @
+    -- "OPAQUE"
+    -- ;Blocks or opaque on busy time searches.
+    -- @
+    TransparencyOpaque
   deriving (Show, Eq, Ord, Generic)
 
 instance Validity Transparency
@@ -3761,8 +3873,24 @@ makeOrganizer calAddress =
 --     RECURRENCE-ID;RANGE=THISANDFUTURE:19960120T120000Z
 -- @
 data RecurrenceIdentifier
-  = RecurrenceIdentifierDate !(Maybe RecurrenceIdentifierRange) !Date
-  | RecurrenceIdentifierDateTime !(Maybe RecurrenceIdentifierRange) !DateTime
+  = -- | The date of the instance
+    --
+    -- [section 3.8.4.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4.4)
+    --
+    -- @
+    -- If the value of the "DTSTART" property is a DATE type value, then
+    -- the value MUST be the calendar date for the recurrence instance.
+    -- @
+    RecurrenceIdentifierDate !(Maybe RecurrenceIdentifierRange) !Date
+  | -- | The date and time of the instance
+    --
+    -- [section 3.8.4.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4.4)
+    --
+    -- @
+    -- The DATE-TIME value is set to the time when the original
+    -- recurrence instance would occur;
+    -- @
+    RecurrenceIdentifierDateTime !(Maybe RecurrenceIdentifierRange) !DateTime
   deriving (Show, Eq, Ord, Generic)
 
 instance Validity RecurrenceIdentifier
@@ -4205,9 +4333,32 @@ makeRelatedTo uid =
 -- [RFC5545] by allowing URI or UID values and a GAP parameter.
 -- @
 data Relative
-  = RelativeUID !UID
-  | RelativeURI !URI
-  | RelativeText !Text
+  = -- | The UID of another component
+    --
+    -- [RFC 9253 section 9.1](https://datatracker.ietf.org/doc/html/rfc9253#section-9.1)
+    --
+    -- @
+    -- By default or when VALUE=UID is specified, the property
+    -- value consists of the persistent, globally unique identifier of
+    -- another calendar component.
+    -- @
+    RelativeUID !UID
+  | -- | The URI of something else
+    --
+    -- [RFC 9253 section 9.1](https://datatracker.ietf.org/doc/html/rfc9253#section-9.1)
+    --
+    -- @
+    -- uri /  ; for VALUE=URI
+    -- @
+    RelativeURI !URI
+  | -- | Any other text
+    --
+    -- [RFC 9253 section 9.1](https://datatracker.ietf.org/doc/html/rfc9253#section-9.1)
+    --
+    -- @
+    -- text ) ; for VALUE=TEXT or default
+    -- @
+    RelativeText !Text
   deriving (Show, Eq, Ord, Generic)
 
 instance Validity Relative where
@@ -4597,8 +4748,23 @@ instance IsProperty UID where
 --    property value SHOULD match the pattern of the recurrence rule, if
 -- @
 data ExceptionDateTimes
-  = ExceptionDateTimes !DateTimes
-  | ExceptionDateTimesDates !(NESet Date)
+  = -- | Dates with a time
+    --
+    -- [section 3.8.5.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.1)
+    --
+    -- @
+    -- The default value type for this property is DATE-TIME.
+    -- @
+    ExceptionDateTimes !DateTimes
+  | -- | Dates
+    --
+    -- [section 3.8.5.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.1)
+    --
+    -- @
+    -- exdtval    = date-time / date
+    -- ;Value MUST match value type
+    -- @
+    ExceptionDateTimesDates !(NESet Date)
   deriving (Show, Eq, Ord, Generic)
 
 instance Validity ExceptionDateTimes
@@ -4744,9 +4910,30 @@ traverseExceptionDateTimesTimeZone visit = \case
 --       19970526,19970704,19970901,19971014,19971128,19971129,19971225
 -- @
 data RecurrenceDateTimes
-  = RecurrenceDateTimes !DateTimes
-  | RecurrenceDateTimesDates !(NESet Date)
-  | RecurrenceDateTimesPeriods !(NESet Period)
+  = -- | Dates with a time
+    --
+    -- [section 3.8.5.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.2)
+    --
+    -- @
+    -- The default value type for this property is DATE-TIME.
+    -- @
+    RecurrenceDateTimes !DateTimes
+  | -- | Dates
+    --
+    -- [section 3.8.5.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.2)
+    --
+    -- @
+    -- The value type can be set to DATE or PERIOD.
+    -- @
+    RecurrenceDateTimesDates !(NESet Date)
+  | -- | Periods, which also say how long the instance is
+    --
+    -- [section 3.8.5.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.2)
+    --
+    -- @
+    -- The value type can be set to DATE or PERIOD.
+    -- @
+    RecurrenceDateTimesPeriods !(NESet Period)
   deriving (Show, Eq, Ord, Generic)
 
 instance Validity RecurrenceDateTimes
@@ -4928,10 +5115,44 @@ instance IsProperty RecurrenceRule where
 -- PROCEDURE parses as 'ActionOther', like any action this library does
 -- not know.
 data Action
-  = ActionAudio
-  | ActionDisplay
-  | ActionEmail
-  | ActionOther !Text
+  = -- | Play a sound
+    --
+    -- [section 3.6.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.6)
+    --
+    -- @
+    -- An "ACTION" property value of
+    -- AUDIO specifies an alarm that causes a sound to be played to alert
+    -- the user;
+    -- @
+    ActionAudio
+  | -- | Show a text
+    --
+    -- [section 3.6.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.6)
+    --
+    -- @
+    -- DISPLAY specifies an alarm that causes a text message to
+    -- be displayed to the user;
+    -- @
+    ActionDisplay
+  | -- | Send an email
+    --
+    -- [section 3.6.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.6)
+    --
+    -- @
+    -- EMAIL specifies an alarm that causes
+    -- an electronic email message to be delivered to one or more email
+    -- addresses.
+    -- @
+    ActionEmail
+  | -- | An x-name or iana-token that ical does not know
+    --
+    -- [section 3.8.6.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.6.1)
+    --
+    -- @
+    -- Applications MUST ignore alarms with x-name
+    -- and iana-token values they don't recognize.
+    -- @
+    ActionOther !Text
   deriving (Show, Eq, Ord, Generic)
 
 instance Validity Action where
@@ -5133,8 +5354,26 @@ instance IsProperty Repeat where
 --     TRIGGER;VALUE=DATE-TIME:19980101T050000Z
 -- @
 data Trigger
-  = TriggerDuration !AlarmTriggerRelationship !Duration
-  | TriggerDateTime !WholeUTCTime
+  = -- | A time relative to the start or the end of the component
+    --
+    -- [section 3.8.6.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.6.3)
+    --
+    -- @
+    -- The
+    -- default value type is DURATION, specifying a relative time for the
+    -- trigger of the alarm.
+    -- @
+    TriggerDuration !AlarmTriggerRelationship !Duration
+  | -- | An instant
+    --
+    -- [section 3.8.6.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.6.3)
+    --
+    -- @
+    -- The value type can
+    -- be set to a DATE-TIME value type, in which case the value MUST
+    -- specify a UTC-formatted DATE-TIME value.
+    -- @
+    TriggerDateTime !WholeUTCTime
   deriving (Show, Eq, Ord, Generic)
 
 instance Validity Trigger
@@ -6719,9 +6958,34 @@ makeLink linkRelation linkTarget =
 -- would require the UID reference to be replaced with a URI.
 -- @
 data LinkTarget
-  = LinkTargetURI !URI
-  | LinkTargetUID !UID
-  | LinkTargetXMLReference !XMLReference
+  = -- | Something with a URI
+    --
+    -- [RFC 9253 section 2](https://datatracker.ietf.org/doc/html/rfc9253#section-2)
+    --
+    -- @
+    -- URI:  This is a URI referring to the target.
+    -- @
+    LinkTargetURI !URI
+  | -- | Another component in the same collection
+    --
+    -- [RFC 9253 section 2](https://datatracker.ietf.org/doc/html/rfc9253#section-2)
+    --
+    -- @
+    -- UID:  This allows for linking within a single collection of calendar
+    --    components, and the value MUST refer to another component within
+    --    the same collection.
+    -- @
+    LinkTargetUID !UID
+  | -- | A part of an XML document
+    --
+    -- [RFC 9253 section 2](https://datatracker.ietf.org/doc/html/rfc9253#section-2)
+    --
+    -- @
+    -- XML-REFERENCE:  In an XML environment, it may be necessary to refer
+    --    to a fragment of an external XML artifact.  This value is a URI
+    --    with an XPointer anchor value.
+    -- @
+    LinkTargetXMLReference !XMLReference
   deriving (Show, Eq, Ord, Generic)
 
 instance Validity LinkTarget

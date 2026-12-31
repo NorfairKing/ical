@@ -1023,13 +1023,69 @@ setB renderer set = T.intercalate "," (map renderer (S.toList set))
 -- interval of a year or more.
 -- @
 data Frequency
-  = FrequencySecondly
-  | FrequencyMinutely
-  | FrequencyHourly
-  | FrequencyDaily
-  | FrequencyWeekly
-  | FrequencyMonthly
-  | FrequencyYearly
+  = -- | Every so many seconds
+    --
+    -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+    --
+    -- @
+    -- SECONDLY, to specify repeating events based on an interval
+    -- of a second or more;
+    -- @
+    FrequencySecondly
+  | -- | Every so many minutes
+    --
+    -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+    --
+    -- @
+    -- MINUTELY, to specify repeating events based
+    -- on an interval of a minute or more;
+    -- @
+    FrequencyMinutely
+  | -- | Every so many hours
+    --
+    -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+    --
+    -- @
+    -- HOURLY, to specify repeating
+    -- events based on an interval of an hour or more;
+    -- @
+    FrequencyHourly
+  | -- | Every so many days
+    --
+    -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+    --
+    -- @
+    -- DAILY, to specify
+    -- repeating events based on an interval of a day or more;
+    -- @
+    FrequencyDaily
+  | -- | Every so many weeks
+    --
+    -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+    --
+    -- @
+    -- WEEKLY, to
+    -- specify repeating events based on an interval of a week or more;
+    -- @
+    FrequencyWeekly
+  | -- | Every so many months
+    --
+    -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+    --
+    -- @
+    -- MONTHLY, to specify repeating events based on an interval of a
+    -- month or more;
+    -- @
+    FrequencyMonthly
+  | -- | Every so many years
+    --
+    -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+    --
+    -- @
+    -- YEARLY, to specify repeating events based on an
+    -- interval of a year or more.
+    -- @
+    FrequencyYearly
   deriving stock (Show, Eq, Ord, Generic, Enum, Bounded)
 
 instance Validity Frequency
@@ -1167,9 +1223,35 @@ intervalB = T.pack . show @Word . unInterval
 -- time format.
 -- @
 data Until
-  = UntilDate !Date
-  | UntilDateTimeFloating !WholeLocalTime
-  | UntilDateTimeUTC !WholeUTCTime
+  = -- | The last date, for a series of dates
+    --
+    -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+    --
+    -- @
+    -- enddate     = date / date-time
+    -- @
+    UntilDate !Date
+  | -- | The last local time, for a series in local time without a time zone
+    --
+    -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+    --
+    -- @
+    -- if the
+    -- "DTSTART" property is specified as a date with local time, then
+    -- the UNTIL rule part MUST also be specified as a date with local
+    -- time.
+    -- @
+    UntilDateTimeFloating !WholeLocalTime
+  | -- | The last instant, for a series in UTC or in a time zone
+    --
+    -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+    --
+    -- @
+    -- If the "DTSTART" property is specified as a date with UTC
+    -- time or a date with local time and time zone reference, then the
+    -- UNTIL rule part MUST be specified as a date with UTC time.
+    -- @
+    UntilDateTimeUTC !WholeUTCTime
   deriving (Show, Eq, Ord, Generic)
 
 instance Validity Until

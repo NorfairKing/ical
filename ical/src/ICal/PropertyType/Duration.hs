@@ -101,9 +101,30 @@ import Text.Megaparsec.Char.Lexer
 --     P7W
 -- @
 data Duration
-  = DurationDate !DurDate
-  | DurationTime !DurTime
-  | DurationWeek !DurWeek
+  = -- | A number of days, with an optional time
+    --
+    -- [section 3.3.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.6)
+    --
+    -- @
+    -- dur-date   = dur-day [dur-time]
+    -- @
+    DurationDate !DurDate
+  | -- | Hours, minutes and seconds
+    --
+    -- [section 3.3.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.6)
+    --
+    -- @
+    -- dur-time   = "T" (dur-hour / dur-minute / dur-second)
+    -- @
+    DurationTime !DurTime
+  | -- | A number of weeks
+    --
+    -- [section 3.3.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.6)
+    --
+    -- @
+    -- dur-week   = 1*DIGIT "W"
+    -- @
+    DurationWeek !DurWeek
   deriving (Show, Eq, Ord, Generic)
 
 instance Validity Duration

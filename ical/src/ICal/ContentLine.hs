@@ -245,8 +245,24 @@ instance IsString ParamName where
 -- o  the " character (U+0022) is encoded into ^' (U+005E, U+0027)
 -- @
 data ParamValue
-  = ParamValueUnquoted !(CI Text)
-  | ParamValueQuoted !Text
+  = -- | A value without quotes
+    --
+    -- [section 3.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2)
+    --
+    -- @
+    -- Property parameter values that are not in quoted-strings are case-
+    -- insensitive.
+    -- @
+    ParamValueUnquoted !(CI Text)
+  | -- | A value in quotes
+    --
+    -- [section 3.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2)
+    --
+    -- @
+    -- Property parameter values that contain the COLON, SEMICOLON, or COMMA
+    -- character separators MUST be specified as quoted-string text values.
+    -- @
+    ParamValueQuoted !Text
   deriving stock (Show, Read, Eq, Ord, Generic)
 
 instance Validity ParamValue where
@@ -325,18 +341,68 @@ parseContentLineFromUnfoldedLine (UnfoldedLine t) = parse contentLineP "" t
 -- @
 data ContentLineFixableError
   = -- | Control characters, which are removed before parsing
+    --
+    -- [section 3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1)
+    --
+    -- @
+    -- VALUE-CHAR    = WSP / %x21-7E / NON-US-ASCII
+    -- ; Any textual character
+    -- [...]
+    -- CONTROL       = %x00-08 / %x0A-1F / %x7F
+    -- ; All the controls except HTAB
+    -- @
     ContentLineFixableErrorControlCharacters !Text
   | -- | A property name with letters outside of ASCII, whose content line is
     -- omitted
+    --
+    -- [section 3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1)
+    --
+    -- @
+    -- name          = iana-token / x-name
+    --
+    -- iana-token    = 1*(ALPHA / DIGIT / "-")
+    -- @
     ContentLineFixableErrorNonAsciiPropertyName !Text
   | -- | A parameter name with letters outside of ASCII, whose parameter is
     -- omitted
+    --
+    -- [section 3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1)
+    --
+    -- @
+    -- iana-token    = 1*(ALPHA / DIGIT / "-")
+    -- [...]
+    -- param-name    = iana-token / x-name
+    -- @
     ContentLineFixableErrorNonAsciiParameterName !Text
   | -- | A parameter that occurs more than once, of which only the last
     -- occurrence is kept
+    --
+    -- [section 3.8.2.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.3)
+    --
+    -- @
+    -- ; The following are OPTIONAL,
+    -- ; but MUST NOT occur more than once.
+    -- ;
+    -- (";" "VALUE" "=" ("DATE-TIME" / "DATE")) /
+    -- (";" tzidparam) /
+    -- @
     ContentLineFixableErrorDuplicateParameter !ParamName
   | -- | A list of values for a parameter that is repeated instead, whose values
     -- are all kept
+    --
+    -- [RFC 9253 section 6.1](https://datatracker.ietf.org/doc/html/rfc9253#section-6.1)
+    --
+    -- @
+    -- linkrelparam = "LINKREL" "="
+    --                 (DQUOTE uri DQUOTE
+    --                / iana-token)   ; Other IANA registered type
+    -- @
+    --
+    -- [RFC 9253 section 8.2](https://datatracker.ietf.org/doc/html/rfc9253#section-8.2)
+    --
+    -- @
+    -- 1*(";" linkrelparam)
+    -- @
     ContentLineFixableErrorParameterValueList !ParamName !(NonEmpty ParamValue)
   deriving (Show, Eq)
 

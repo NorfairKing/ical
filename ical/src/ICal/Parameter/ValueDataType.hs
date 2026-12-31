@@ -82,20 +82,133 @@ import ICal.Parameter.Class
 -- 'valueDataTypeFromParamValue', an entry in 'knownValueDataTypes' and a
 -- case in the generator of 'ValueDataType'.
 data ValueDataType
-  = ValueDataTypeBinary
-  | ValueDataTypeBoolean
-  | ValueDataTypeCalendarAddress
-  | ValueDataTypeDate
-  | ValueDataTypeDateTime
-  | ValueDataTypeDuration
-  | ValueDataTypeFloat
-  | ValueDataTypeInteger
-  | ValueDataTypePeriod
-  | ValueDataTypeRecur
-  | ValueDataTypeText
-  | ValueDataTypeTime
-  | ValueDataTypeURI
-  | ValueDataTypeUTCOffset
+  = -- | Binary data
+    --
+    -- [section 3.3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.1)
+    --
+    -- @
+    -- This value type is used to identify properties that contain
+    -- a character encoding of inline binary data.
+    -- @
+    ValueDataTypeBinary
+  | -- | A boolean
+    --
+    -- [section 3.3.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.2)
+    --
+    -- @
+    -- This value type is used to identify properties that contain
+    -- either a "TRUE" or "FALSE" Boolean value.
+    -- @
+    ValueDataTypeBoolean
+  | -- | The address of a calendar user
+    --
+    -- [section 3.3.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.3)
+    --
+    -- @
+    -- This value type is used to identify properties that contain
+    -- a calendar user address.
+    -- @
+    ValueDataTypeCalendarAddress
+  | -- | A date
+    --
+    -- [section 3.3.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.4)
+    --
+    -- @
+    -- This value type is used to identify values that contain a
+    -- calendar date.
+    -- @
+    ValueDataTypeDate
+  | -- | A date with a time
+    --
+    -- [section 3.3.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.5)
+    --
+    -- @
+    -- This value type is used to identify values that specify a
+    -- precise calendar date and time of day.
+    -- @
+    ValueDataTypeDateTime
+  | -- | A duration
+    --
+    -- [section 3.3.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.6)
+    --
+    -- @
+    -- This value type is used to identify properties that contain
+    -- a duration of time.
+    -- @
+    ValueDataTypeDuration
+  | -- | A real number
+    --
+    -- [section 3.3.7](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.7)
+    --
+    -- @
+    -- This value type is used to identify properties that contain
+    -- a real-number value.
+    -- @
+    ValueDataTypeFloat
+  | -- | An integer
+    --
+    -- [section 3.3.8](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.8)
+    --
+    -- @
+    -- This value type is used to identify properties that contain
+    -- a signed integer value.
+    -- @
+    ValueDataTypeInteger
+  | -- | A period of time
+    --
+    -- [section 3.3.9](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.9)
+    --
+    -- @
+    -- This value type is used to identify values that contain a
+    -- precise period of time.
+    -- @
+    ValueDataTypePeriod
+  | -- | A recurrence rule
+    --
+    -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+    --
+    -- @
+    -- This value type is used to identify properties that contain
+    -- a recurrence rule specification.
+    -- @
+    ValueDataTypeRecur
+  | -- | Text
+    --
+    -- [section 3.3.11](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.11)
+    --
+    -- @
+    -- This value type is used to identify values that contain
+    -- human-readable text.
+    -- @
+    ValueDataTypeText
+  | -- | A time of day
+    --
+    -- [section 3.3.12](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.12)
+    --
+    -- @
+    -- This value type is used to identify values that contain a
+    -- time of day.
+    -- @
+    ValueDataTypeTime
+  | -- | A URI
+    --
+    -- [section 3.3.13](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.13)
+    --
+    -- @
+    -- This value type is used to identify values that contain a
+    -- uniform resource identifier (URI) type of reference to the
+    -- property value.
+    -- @
+    ValueDataTypeURI
+  | -- | An offset from UTC
+    --
+    -- [section 3.3.14](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.14)
+    --
+    -- @
+    -- This value type is used to identify properties that contain
+    -- an offset from UTC to local time.
+    -- @
+    ValueDataTypeUTCOffset
   | -- | From RFC 9253
     --
     -- [RFC 9253 section 7](https://datatracker.ietf.org/doc/html/rfc9253#section-7)
