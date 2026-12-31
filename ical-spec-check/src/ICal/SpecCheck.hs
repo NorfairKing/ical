@@ -8,7 +8,8 @@
 
 -- | Check that the spec quotes in the comments of the code are verbatim, that
 -- they come with the errata that change them, that comments quote what they
--- refer to, that constructors refer to the spec when their type does, and that
+-- refer to, that constructors refer to the spec when their type does, that
+-- parsers and renderers quote their grammar and the other way around, and that
 -- together the comments quote the whole spec.
 module ICal.SpecCheck (main) where
 
@@ -24,8 +25,11 @@ import Data.Text (Text)
 import qualified Data.Text as T
 import qualified Data.Text.Encoding as TE
 import qualified Data.Vector as V
+import GHC.Types.SrcLoc (unLoc)
 import ICal.SpecCheck.Check
 import ICal.SpecCheck.Constructor
+import ICal.SpecCheck.Grammar
+import ICal.SpecCheck.Haskell
 import ICal.SpecCheck.Link
 import ICal.SpecCheck.Quote
 import ICal.SpecCheck.Reference
@@ -44,6 +48,9 @@ data Settings = Settings
   { settingSpecDir :: !(Path Abs Dir),
     settingsUnquotedSections :: !(Path Abs File),
     settingsExemptConstructors :: !(Path Abs File),
+    settingsExemptFunctions :: !(Path Abs File),
+    settingsExemptRules :: !(Path Abs File),
+    settingsGrammarDir :: !(Path Abs Dir),
     settingSourceDirs :: !(NonEmpty (Path Abs Dir))
   }
 
@@ -69,6 +76,27 @@ settingsP = do
         option,
         long "exempt-constructors",
         metavar "FILE"
+      ]
+  settingsExemptFunctions <-
+    filePathSetting
+      [ help "File that lists the parsers and renderers that need not quote the grammar",
+        option,
+        long "exempt-functions",
+        metavar "FILE"
+      ]
+  settingsExemptRules <-
+    filePathSetting
+      [ help "File that lists the grammar rules that need not have a parser and a renderer",
+        option,
+        long "exempt-rules",
+        metavar "FILE"
+      ]
+  settingsGrammarDir <-
+    directoryPathSetting
+      [ help "The source directory with the parsers and the renderers of the grammar",
+        option,
+        long "grammar-dir",
+        metavar "DIR"
       ]
   settingSourceDirs <-
     someNonEmpty $
@@ -102,6 +130,9 @@ data Report = Report
     reportExemptConstructorErrors :: ![String],
     reportUnparsedFiles :: ![SomeBase File],
     reportUnreferencedConstructors :: ![(SomeBase File, UnreferencedConstructor)],
+    reportExemptGrammarErrors :: ![String],
+    reportFunctionsWithoutGrammar :: ![(SomeBase File, GrammarFunction)],
+    reportUnimplementedRules :: ![(Rule, NonEmpty Direction)],
     reportUncovered :: ![Uncovered],
     reportQuoteCount :: !Int
   }
@@ -121,6 +152,9 @@ reportPasses Report {..} =
       null reportExemptConstructorErrors,
       null reportUnparsedFiles,
       null reportUnreferencedConstructors,
+      null reportExemptGrammarErrors,
+      null reportFunctionsWithoutGrammar,
+      null reportUnimplementedRules,
       null reportUncovered
     ]
 
@@ -134,6 +168,8 @@ data FileResult = FileResult
     fileResultReferenceProblems :: ![(SomeBase File, Reference, ReferenceProblem)],
     -- | 'Nothing' if the file does not parse
     fileResultUnreferencedConstructors :: !(Maybe [UnreferencedConstructor]),
+    -- | The parsers and renderers, with the grammar rules that they quote
+    fileResultGrammarFunctions :: ![(GrammarFunction, [Rule])],
     fileResultPath :: !(SomeBase File),
     fileResultMatches :: ![Match],
     fileResultQuoteCount :: !Int
@@ -155,6 +191,14 @@ produceReport Settings {..} = do
         any
           (\u -> unquotedSectionRfc u == erratumRfc e && sectionWithin (unquotedSectionId u) (erratumSection e))
           unquoted
+  exemptFunctionContents <- readTextFile settingsExemptFunctions
+  let (exemptFunctionParseErrors, exemptFunctions) = case parseExemptFunctions exemptFunctionContents of
+        Left err -> ([renderExceptionsError err], [])
+        Right es -> ([], es)
+  exemptRuleContents <- readTextFile settingsExemptRules
+  let (exemptRuleParseErrors, exemptRules) = case parseExemptRules exemptRuleContents of
+        Left err -> ([renderExceptionsError err], [])
+        Right es -> ([], es)
   -- An erratum for a section that needs no quote is never missing, so it need
   -- not be understood.
   let relevantErrata = filter (\e -> not (isForUnquotedSection e || erratumSection e == SectionId "ToC")) errata
@@ -167,6 +211,8 @@ produceReport Settings {..} = do
            in if known
                 then Nothing
                 else Just (unwords ["Unknown section in", fromAbsFile settingsUnquotedSections, ":", show @Text (unRfcName (unquotedSectionRfc u)), show @Text (unSectionId (unquotedSectionId u))])
+  let implementedRfcs = filter ((== RfcScopeImplemented) . rfcScope) (M.elems rfcs)
+  let rules = concatMap (grammarRules unquoted) implementedRfcs
   sourceFiles <- concat <$> mapM haskellFiles (NE.toList settingSourceDirs)
   cwd <- getCurrentDir
   fileResults <- forM sourceFiles $ \file -> do
@@ -202,6 +248,16 @@ produceReport Settings {..} = do
             reference <- commentReferences comment,
             Just problem <- [referenceProblem (`M.member` rfcs) (mapMaybe quoteHint (commentQuotes comment)) reference]
           ]
+    let mDeclarations = moduleDeclarations contents
+    let functions =
+          if settingsGrammarDir `isProperPrefixOf` file
+            then maybe [] (grammarFunctions contents) mDeclarations
+            else []
+    let quotedRules function =
+          [ rule
+          | rule <- rules,
+            any (\(q, ms) -> functionContains function (quoteLine q) && any (matchDefines rule) ms) checked
+          ]
     pure
       FileResult
         { fileResultQuoteErrors = map ((,) shownPath) (concatMap commentQuoteErrors comments),
@@ -210,7 +266,8 @@ produceReport Settings {..} = do
           fileResultMisattributed = misattributed,
           fileResultMissingErrata = map ((,) shownPath) missing,
           fileResultReferenceProblems = referenceProblems,
-          fileResultUnreferencedConstructors = concatMap unreferencedConstructors <$> documentedTypes contents,
+          fileResultUnreferencedConstructors = concatMap unreferencedConstructors . declaredTypes . map unLoc <$> mDeclarations,
+          fileResultGrammarFunctions = map (\function -> (function, quotedRules function)) functions,
           fileResultPath = shownPath,
           fileResultMatches = concatMap snd checked,
           fileResultQuoteCount = length checked
@@ -220,8 +277,18 @@ produceReport Settings {..} = do
   let unreferenced = [(fileResultPath result, u) | result <- fileResults, u <- fromMaybe [] (fileResultUnreferencedConstructors result)]
   let exempts e u = exemptConstructorType e == unreferencedConstructorType u && exemptConstructorName e == unreferencedConstructorName u
   let needlesslyExempt = filter (\e -> not (any (exempts e . snd) unreferenced)) exempt
+  let functionsWithRules = [(fileResultPath result, f, rs) | result <- fileResults, (f, rs) <- fileResultGrammarFunctions result]
+  let functionsWithoutGrammar = [(path, f) | (path, f, []) <- functionsWithRules, grammarFunctionDefinition f == DefinitionOwn]
+  let exemptsFunction e f = exemptFunctionScope e == grammarFunctionScope f && exemptFunctionName e == grammarFunctionName f
+  let needlesslyExemptFunctions = filter (\e -> not (any (exemptsFunction e . snd) functionsWithoutGrammar)) exemptFunctions
+  let missingDirections rule =
+        filter
+          (\direction -> not (any (\(_, f, rs) -> grammarFunctionDirection f == direction && rule `elem` rs) functionsWithRules))
+          [DirectionParse, DirectionRender]
+  let unimplemented = [(rule, directions) | rule <- rules, Just directions <- [NE.nonEmpty (missingDirections rule)]]
+  let exemptsRule e r = exemptRuleRfc e == ruleRfc r && exemptRuleName e == ruleName r
+  let needlesslyExemptRules = filter (\e -> not (any (exemptsRule e . fst) unimplemented)) exemptRules
   let coverage = M.unionsWith (<>) (map matchCoverage matches)
-  let implementedRfcs = filter ((== RfcScopeImplemented) . rfcScope) (M.elems rfcs)
   let uncovered = concatMap (\rfc -> uncoveredText unquoted (M.findWithDefault mempty (rfcName rfc) coverage) rfc) implementedRfcs
   pure
     Report
@@ -235,19 +302,26 @@ produceReport Settings {..} = do
         reportMissingErrata = concatMap fileResultMissingErrata fileResults,
         reportUnquotedErrata = unquotedErrata errataById matches,
         reportReferenceProblems = concatMap fileResultReferenceProblems fileResults,
-        reportExemptConstructorErrors = exemptParseErrors ++ map (renderNeedlessExemption settingsExemptConstructors) needlesslyExempt,
+        reportExemptConstructorErrors = exemptParseErrors ++ map (\e -> renderNeedless settingsExemptConstructors [exemptConstructorType e, exemptConstructorName e]) needlesslyExempt,
         reportUnparsedFiles = [fileResultPath result | result <- fileResults, isNothing (fileResultUnreferencedConstructors result)],
         reportUnreferencedConstructors = filter (\(_, u) -> not (any (`exempts` u) exempt)) unreferenced,
+        reportExemptGrammarErrors =
+          concat
+            [ exemptFunctionParseErrors,
+              exemptRuleParseErrors,
+              map (\e -> renderNeedless settingsExemptFunctions [exemptFunctionScope e, exemptFunctionName e]) needlesslyExemptFunctions,
+              map (\e -> renderNeedless settingsExemptRules [unRfcName (exemptRuleRfc e), exemptRuleName e]) needlesslyExemptRules
+            ],
+        reportFunctionsWithoutGrammar = filter (\(_, f) -> not (any (`exemptsFunction` f) exemptFunctions)) functionsWithoutGrammar,
+        reportUnimplementedRules = filter (\(r, _) -> not (any (`exemptsRule` r) exemptRules)) unimplemented,
         reportUncovered = uncovered,
         reportQuoteCount = sum (map fileResultQuoteCount fileResults)
       }
 
-renderNeedlessExemption :: Path Abs File -> ExemptConstructor -> String
-renderNeedlessExemption file ExemptConstructor {..} =
+renderNeedless :: Path Abs File -> [Text] -> String
+renderNeedless file subject =
   unwords
-    [ T.unpack exemptConstructorName,
-      "of",
-      T.unpack exemptConstructorType,
+    [ T.unpack (T.unwords subject),
       "needs no exception, so it should not be in",
       fromRelFile (filename file)
     ]
@@ -310,8 +384,11 @@ renderReport report@Report {..} =
       concatMap (\eid -> line [fore red "No quote shows all of ", chunk (renderErratumId eid)]) reportUnquotedErrata,
       concatMap (uncurry3 renderReferenceProblem) reportReferenceProblems,
       concatMap (\e -> line [fore red "Exempt constructors error: ", chunk (T.pack e)]) reportExemptConstructorErrors,
-      concatMap (\file -> line [location file 1, fore red "file does not parse, so its constructors cannot be checked"]) reportUnparsedFiles,
+      concatMap (\file -> line [location file 1, fore red "file does not parse, so its declarations cannot be checked"]) reportUnparsedFiles,
       concatMap (uncurry renderUnreferencedConstructor) reportUnreferencedConstructors,
+      concatMap (\e -> line [fore red "Exempt grammar error: ", chunk (T.pack e)]) reportExemptGrammarErrors,
+      concatMap (uncurry renderFunctionWithoutGrammar) reportFunctionsWithoutGrammar,
+      concatMap (uncurry renderUnimplementedRule) reportUnimplementedRules,
       concatMap (renderUncovered report) reportUncovered,
       line [],
       renderSummary report
@@ -333,7 +410,9 @@ renderSummary Report {..} =
           line [fore blue "Missing errata:    ", countChunk (length reportMissingErrata + length reportUnquotedErrata)],
           line [fore blue "Reference problems:", " ", countChunk (length reportReferenceProblems)],
           line [fore blue "Constructors without reference: ", countChunk (length reportUnreferencedConstructors)],
-          line [fore blue "Spec errors:       ", countChunk (length reportSpecErrors + length reportUnquotedSectionErrors + length reportExemptConstructorErrors)],
+          line [fore blue "Functions without grammar: ", countChunk (length reportFunctionsWithoutGrammar)],
+          line [fore blue "Unimplemented rules: ", countChunk (length reportUnimplementedRules)],
+          line [fore blue "Spec errors:       ", countChunk (length reportSpecErrors + length reportUnquotedSectionErrors + length reportExemptConstructorErrors + length reportExemptGrammarErrors)],
           line [fore blue "Unparsed files:    ", countChunk (length reportUnparsedFiles)],
           line [fore blue "Unquoted sections: ", countChunk (length reportUncovered)],
           line [fore blue "Unquoted lines:    ", countChunk (sum (map snd uncoveredBySection))],
@@ -379,6 +458,30 @@ renderReferenceProblem file reference problem =
         location file (referenceLine reference) : case problem of
           ReferenceProblemNotQuoted -> [fore red "comment refers to ", target, fore red " but does not quote it"]
           ReferenceProblemUnknownRfc -> [fore red "comment refers to ", target, fore red ", which is not among the spec texts"]
+
+renderFunctionWithoutGrammar :: SomeBase File -> GrammarFunction -> [Chunk]
+renderFunctionWithoutGrammar file GrammarFunction {..} =
+  line
+    [ location file grammarFunctionLine,
+      chunk $ case grammarFunctionDirection of
+        DirectionParse -> "parser "
+        DirectionRender -> "renderer ",
+      fore yellow (chunk grammarFunctionName),
+      chunk " of ",
+      fore yellow (chunk grammarFunctionScope),
+      fore red " quotes no grammar rule"
+    ]
+
+renderUnimplementedRule :: Rule -> NonEmpty Direction -> [Chunk]
+renderUnimplementedRule Rule {..} directions =
+  let needed = \case
+        DirectionParse -> "parser"
+        DirectionRender -> "renderer"
+   in line
+        [ chunk (T.concat [unRfcName ruleRfc, ".txt:", tshow ruleLine, ": "]),
+          fore red (chunk (T.unwords ["no", T.intercalate " and no " (map needed (NE.toList directions)), "quotes the rule "])),
+          fore yellow (chunk ruleName)
+        ]
 
 renderUnreferencedConstructor :: SomeBase File -> UnreferencedConstructor -> [Chunk]
 renderUnreferencedConstructor file UnreferencedConstructor {..} =

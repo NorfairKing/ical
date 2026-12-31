@@ -231,6 +231,22 @@ data ExemptConstructor = ExemptConstructor
   }
   deriving (Show, Eq)
 
+-- | A parser or a renderer that need not quote the grammar
+data ExemptFunction = ExemptFunction
+  { exemptFunctionScope :: !Text,
+    exemptFunctionName :: !Text,
+    exemptFunctionReason :: !Text
+  }
+  deriving (Show, Eq)
+
+-- | A grammar rule that need not have both a parser and a renderer
+data ExemptRule = ExemptRule
+  { exemptRuleRfc :: !RfcName,
+    exemptRuleName :: !Text,
+    exemptRuleReason :: !Text
+  }
+  deriving (Show, Eq)
+
 -- | A line of a file with exceptions that is not of its form.
 data ExceptionsError = ExceptionsError
   { exceptionsErrorLineNumber :: !Int,
@@ -273,6 +289,26 @@ parseExemptConstructors =
       { exemptConstructorType = typeName,
         exemptConstructorName = constructor,
         exemptConstructorReason = reason
+      }
+
+-- | Lines of the form @<module or instance> <function>: <reason>@.
+parseExemptFunctions :: Text -> Either ExceptionsError [ExemptFunction]
+parseExemptFunctions =
+  parseExceptions $ \scope function reason ->
+    ExemptFunction
+      { exemptFunctionScope = scope,
+        exemptFunctionName = function,
+        exemptFunctionReason = reason
+      }
+
+-- | Lines of the form @<rfc> <rule>: <reason>@.
+parseExemptRules :: Text -> Either ExceptionsError [ExemptRule]
+parseExemptRules =
+  parseExceptions $ \rfc rule reason ->
+    ExemptRule
+      { exemptRuleRfc = RfcName rfc,
+        exemptRuleName = rule,
+        exemptRuleReason = reason
       }
 
 -- | Lines with two words, a colon and a reason.

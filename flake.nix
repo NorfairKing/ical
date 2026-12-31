@@ -108,6 +108,8 @@
                   (pkgs.lib.fileset.fileFilter (file: file.hasExt "hs") ./.)
                   ./ical-spec-check/unquoted-sections.txt
                   ./ical-spec-check/exempt-constructors.txt
+                  ./ical-spec-check/exempt-functions.txt
+                  ./ical-spec-check/exempt-rules.txt
                 ];
               };
             in
@@ -117,6 +119,9 @@
                 --spec-dir ${self.packages.${system}.specs} \
                 --unquoted-sections ical-spec-check/unquoted-sections.txt \
                 --exempt-constructors ical-spec-check/exempt-constructors.txt \
+                --exempt-functions ical-spec-check/exempt-functions.txt \
+                --exempt-rules ical-spec-check/exempt-rules.txt \
+                --grammar-dir ical/src \
                 ical ical-gen ical-recurrence ical-recurrence-gen ical-interop-test
               touch $out
             '';

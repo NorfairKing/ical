@@ -1,0 +1,6 @@
+# Grammar rules that need not have both a parser and a renderer that quote
+# them, one per line:
+#
+#   <rfc> <rule>: <reason>
+
+rfc5545 decimal: This is a formula to compute decimal degrees, not a grammar rule.

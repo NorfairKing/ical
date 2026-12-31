@@ -1,0 +1,61 @@
+# Parsers and renderers that need not quote a grammar rule, one per line:
+#
+#   <module or instance> <function>: <reason>
+#
+# These have no grammar of their own.
+# A function that is only another name for a parser or a renderer needs no
+# exception.
+
+ICal.UnfoldedLine parseUnfoldedLines: The RFC describes folding in words, not in the grammar.
+ICal.UnfoldedLine renderUnfoldedLines: The RFC describes folding in words, not in the grammar.
+ICal.UnfoldedLine unfoldedLinesB: The RFC describes folding in words, not in the grammar.
+ICal.UnfoldedLine unfoldedLineB: The RFC describes folding in words, not in the grammar.
+
+ICal.Parameter.Class validUnquotedParameterP: Works for every parameter, whose instance quotes the grammar.
+
+ICal.PropertyType.Class propertyTypeListP: Works for every value type, whose instance quotes the grammar.
+ICal.PropertyType.Class propertyTypeListB: Works for every value type, whose instance quotes the grammar.
+ICal.PropertyType.Class propertyTypeSetP: Works for every value type, whose instance quotes the grammar.
+ICal.PropertyType.Class propertyTypeSetB: Works for every value type, whose instance quotes the grammar.
+ICal.PropertyType.Class propertyTypeNonEmptyB: Works for every value type, whose instance quotes the grammar.
+ICal.PropertyType.Class propertyTypeNESetP: Works for every value type, whose instance quotes the grammar.
+ICal.PropertyType.Class propertyTypeNESetB: Works for every value type, whose instance quotes the grammar.
+ICal.PropertyType.Class propertyTypeParameterP: Only wraps the errors of a parameter's parser.
+ICal.PropertyType.Class parseTimeStr: Works for every format string, whose user quotes the grammar.
+ICal.PropertyType.Class parseTimesListText: Works for every format string, whose user quotes the grammar.
+ICal.PropertyType.Class parseTimesSetText: Works for every format string, whose user quotes the grammar.
+ICal.PropertyType.Class parseTimesNESetText: Works for every format string, whose user quotes the grammar.
+ICal.PropertyType.Binary renderBase64Error: Renders an error message.
+ICal.PropertyType.RecurrenceRule setP: Works for every list in a recurrence rule, whose instance quotes the grammar.
+ICal.PropertyType.RecurrenceRule setB: Works for every list in a recurrence rule, whose instance quotes the grammar.
+
+ICal.Property viaPropertyTypeP: Works for every property, whose instance quotes the grammar.
+ICal.Property narrowIntegerPropertyP: Works for every integer property, whose instance quotes the grammar.
+ICal.Property wrapPropertyTypeP: Works for every property, whose instance quotes the grammar.
+ICal.Property wrapPropertyTypeWithoutDefaultP: Works for every property, whose instance quotes the grammar.
+ICal.Property wrapDateTimeOrDateP: Works for every property with a date or a time, whose instance quotes the grammar.
+ICal.Property viaPropertyTypeNonEmptyP: Works for every property, whose instance quotes the grammar.
+ICal.Property propertyParamP: Works for every parameter, whose instance quotes the grammar.
+ICal.Property propertyParamWithDefaultP: Works for every parameter, whose instance quotes the grammar.
+ICal.Property requiredPropertyParamsP: Works for every parameter, whose instance quotes the grammar.
+ICal.Property propertyParamListP: Works for every parameter, whose instance quotes the grammar.
+
+ICal.Component.Class namedComponentMapB: Works for every component, whose instance quotes the grammar.
+ICal.Component.Class requiredPropertyP: Works for every property, whose component quotes how often it occurs.
+ICal.Component.Class requiredPropertyB: Works for every property, whose component quotes how often it occurs.
+ICal.Component.Class optionalPropertyP: Works for every property, whose component quotes how often it occurs.
+ICal.Component.Class optionalPropertyB: Works for every property, whose component quotes how often it occurs.
+ICal.Component.Class optionalPropertyWithDefaultP: Works for every property, whose component quotes how often it occurs.
+ICal.Component.Class optionalPropertyWithDefaultB: Works for every property, whose component quotes how often it occurs.
+ICal.Component.Class parsedPropertyP: Works for every property, whose instance quotes the grammar.
+ICal.Component.Class listOfPropertiesP: Works for every property, whose component quotes how often it occurs.
+ICal.Component.Class listOfPropertiesB: Works for every property, whose component quotes how often it occurs.
+ICal.Component.Class setOfPropertiesP: Works for every property, whose component quotes how often it occurs.
+ICal.Component.Class setOfPropertiesB: Works for every property, whose component quotes how often it occurs.
+ICal.Component.Class subComponentsP: Works for every component, whose instance quotes the grammar.
+ICal.Component.Class subComponentsWithP: Works for every component, whose instance quotes the grammar.
+ICal.Component.Class subComponentsB: Works for every component, whose instance quotes the grammar.
+
+ICal.Component uniqueTimeZonesP: Checks parsed time zones, not text.
+ICal.Component uniqueLanguagesP: Checks parsed properties, not text.
+ICal.Component uniqueOnP: Checks parsed values, not text.
