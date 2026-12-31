@@ -335,6 +335,17 @@ freebusyPropertyNames =
     ]
 
 -- [check:ref FreeBusyPropertyNames]
+--
+-- [section 3.6.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.4)
+--
+-- @
+-- freebusyc  = "BEGIN" ":" "VFREEBUSY" CRLF
+--              fbprop
+--              "END" ":" "VFREEBUSY" CRLF
+--
+-- fbprop     = *(
+-- [...]
+-- @
 vFreeBusyP :: Component -> CP FreeBusy
 vFreeBusyP Component {..} = do
   freebusyDateTimeStamp <- requiredPropertyP componentProperties
@@ -375,6 +386,16 @@ omitFreeBusyEndNotLater report freeBusy = case freebusyDateTimeEnd freeBusy of
       <$> omitEndNotLater report "DTEND" dateTimeEndToEither (freebusyDateTimeStart freeBusy) end
   Nothing -> pure freeBusy
 
+-- [section 3.6.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.4)
+--
+-- @
+-- freebusyc  = "BEGIN" ":" "VFREEBUSY" CRLF
+--              fbprop
+--              "END" ":" "VFREEBUSY" CRLF
+--
+-- fbprop     = *(
+-- [...]
+-- @
 vFreeBusyB :: FreeBusy -> Component
 vFreeBusyB FreeBusy {..} =
   Component

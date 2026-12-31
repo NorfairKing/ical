@@ -361,6 +361,14 @@ instance NFData Todo
 
 instance IsComponent Todo where
   componentName Proxy = ComponentName "VTODO"
+
+  -- [section 3.6.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.2)
+  --
+  -- @
+  -- todoc      = "BEGIN" ":" "VTODO" CRLF
+  --              todoprop *alarmc
+  --              "END" ":" "VTODO" CRLF
+  -- @
   componentP = vTodoP CalendarTimeZonesUnknown
   componentB = vTodoB
 
@@ -415,6 +423,24 @@ todoPropertyNames =
 --
 -- Beside a DTSTART with a TZID that the calendar has no VTIMEZONE for, an UNTIL
 -- becomes floating, so the result is valid only once the DTSTART is too.
+--
+-- [section 3.6.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.2)
+--
+-- @
+-- todoc      = "BEGIN" ":" "VTODO" CRLF
+--              todoprop *alarmc
+--              "END" ":" "VTODO" CRLF
+--
+-- todoprop   = *(
+-- [...]
+-- @
+--
+-- [RFC 7986 section 4](https://datatracker.ietf.org/doc/html/rfc7986#section-4)
+--
+-- @
+-- todoprop =/ *(
+-- [...]
+-- @
 vTodoP :: CalendarTimeZones -> Component -> CP Todo
 vTodoP timeZones Component {..} = do
   todoDateTimeStamp <- requiredPropertyP componentProperties
@@ -480,6 +506,23 @@ omitTodoDueNotLater report todo = case todoDateTimeDueDuration todo of
   Just (Right _) -> pure todo
   Nothing -> pure todo
 
+-- [section 3.6.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.2)
+--
+-- @
+-- todoc      = "BEGIN" ":" "VTODO" CRLF
+--              todoprop *alarmc
+--              "END" ":" "VTODO" CRLF
+--
+-- todoprop   = *(
+-- [...]
+-- @
+--
+-- [RFC 7986 section 4](https://datatracker.ietf.org/doc/html/rfc7986#section-4)
+--
+-- @
+-- todoprop =/ *(
+-- [...]
+-- @
 vTodoB :: Todo -> Component
 vTodoB Todo {..} =
   Component

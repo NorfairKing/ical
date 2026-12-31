@@ -132,6 +132,22 @@ instance NFData Period
 
 instance IsPropertyType Period where
   propertyTypeValueType Proxy = ValueDataTypePeriod
+
+  -- [section 3.3.9](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.9)
+  --
+  -- @
+  -- period     = period-explicit / period-start
+  --
+  -- period-explicit = date-time "/" date-time
+  -- ; [ISO.8601.2004] complete representation basic format for a
+  -- ; period of time consisting of a start and end.  The start MUST
+  -- ; be before the end.
+  --
+  -- period-start = date-time "/" dur-value
+  -- ; [ISO.8601.2004] complete representation basic format for a
+  -- ; period of time consisting of a start and positive duration
+  -- ; of time.
+  -- @
   propertyTypeP clv = do
     let t = contentLineValueRaw clv
     case T.splitOn "/" t of
@@ -147,6 +163,22 @@ instance IsPropertyType Period where
           then pure period
           else unfixableError $ PropertyTypeParseErrorUnparseablePeriod t
       _ -> unfixableError $ PropertyTypeParseErrorUnparseablePeriod t
+
+  -- [section 3.3.9](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.9)
+  --
+  -- @
+  -- period     = period-explicit / period-start
+  --
+  -- period-explicit = date-time "/" date-time
+  -- ; [ISO.8601.2004] complete representation basic format for a
+  -- ; period of time consisting of a start and end.  The start MUST
+  -- ; be before the end.
+  --
+  -- period-start = date-time "/" dur-value
+  -- ; [ISO.8601.2004] complete representation basic format for a
+  -- ; period of time consisting of a start and positive duration
+  -- ; of time.
+  -- @
   propertyTypeB =
     mkSimpleContentLineValue
       . T.intercalate "/"

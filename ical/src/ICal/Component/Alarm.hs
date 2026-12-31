@@ -470,6 +470,21 @@ alarmPropertyNames =
     ]
 
 -- [check:ref AlarmPropertyNames]
+--
+-- [section 3.6.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.6)
+--
+-- @
+-- alarmc     = "BEGIN" ":" "VALARM" CRLF
+--              (audioprop / dispprop / emailprop)
+--              "END" ":" "VALARM" CRLF
+--
+-- audioprop  = *(
+-- [...]
+-- dispprop   = *(
+-- [...]
+-- emailprop  = *(
+-- [...]
+-- @
 vAlarmP :: Component -> CP Alarm
 vAlarmP Component {..} = do
   alarmAction <- requiredPropertyP componentProperties
@@ -515,6 +530,20 @@ vAlarmP Component {..} = do
   alarmOtherProperties <- otherPropertiesP alarmPropertyNames componentProperties
   pure Alarm {..}
 
+-- [section 3.6.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.6)
+--
+-- @
+-- alarmc     = "BEGIN" ":" "VALARM" CRLF
+--              (audioprop / dispprop / emailprop)
+--              "END" ":" "VALARM" CRLF
+--
+-- audioprop  = *(
+-- [...]
+-- dispprop   = *(
+-- [...]
+-- emailprop  = *(
+-- [...]
+-- @
 vAlarmB :: Alarm -> Component
 vAlarmB Alarm {..} =
   Component

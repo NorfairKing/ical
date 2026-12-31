@@ -150,9 +150,21 @@ instance NFData AlternateTextRepresentation
 
 instance IsParameter AlternateTextRepresentation where
   parameterName Proxy = "ALTREP"
+
+  -- [section 3.2.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.1)
+  --
+  -- @
+  -- altrepparam = "ALTREP" "=" DQUOTE uri DQUOTE
+  -- @
   parameterP = quotedParamP $ \t -> case parseURI t of
     Nothing -> unfixableError $ ParameterParseErrorInvalidURI t
     Just uri -> pure $ AlternateTextRepresentation uri
+
+  -- [section 3.2.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.1)
+  --
+  -- @
+  -- altrepparam = "ALTREP" "=" DQUOTE uri DQUOTE
+  -- @
   parameterB = quotedParamB $ renderURI . unAlternateTextRepresentation
 
 -- | Common name
@@ -191,7 +203,19 @@ instance NFData CommonName
 
 instance IsParameter CommonName where
   parameterName Proxy = "CN"
+
+  -- [section 3.2.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.2)
+  --
+  -- @
+  -- cnparam    = "CN" "=" param-value
+  -- @
   parameterP = pure . CommonName
+
+  -- [section 3.2.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.2)
+  --
+  -- @
+  -- cnparam    = "CN" "=" param-value
+  -- @
   parameterB = unCommonName
 
 -- | Calendar User Type
@@ -306,6 +330,21 @@ instance NFData CalendarUserType
 
 instance IsParameter CalendarUserType where
   parameterName Proxy = "CUTYPE"
+
+  -- [section 3.2.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.3)
+  --
+  -- @
+  -- cutypeparam        = "CUTYPE" "="
+  --                    ("INDIVIDUAL"   ; An individual
+  --                   / "GROUP"        ; A group of individuals
+  --                   / "RESOURCE"     ; A physical resource
+  --                   / "ROOM"         ; A room resource
+  --                   / "UNKNOWN"      ; Otherwise not known
+  --                   / x-name         ; Experimental type
+  --                   / iana-token)    ; Other IANA-registered
+  --                                    ; type
+  -- ; Default is INDIVIDUAL
+  -- @
   parameterP =
     validUnquotedParameterP
       ( \pv -> case paramValueCI pv of
@@ -316,6 +355,21 @@ instance IsParameter CalendarUserType where
           "UNKNOWN" -> CalendarUserTypeUnknown
           _ -> CalendarUserTypeOther pv
       )
+
+  -- [section 3.2.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.3)
+  --
+  -- @
+  -- cutypeparam        = "CUTYPE" "="
+  --                    ("INDIVIDUAL"   ; An individual
+  --                   / "GROUP"        ; A group of individuals
+  --                   / "RESOURCE"     ; A physical resource
+  --                   / "ROOM"         ; A room resource
+  --                   / "UNKNOWN"      ; Otherwise not known
+  --                   / x-name         ; Experimental type
+  --                   / iana-token)    ; Other IANA-registered
+  --                                    ; type
+  -- ; Default is INDIVIDUAL
+  -- @
   parameterB = \case
     CalendarUserTypeIndividual -> "INDIVIDUAL"
     CalendarUserTypeGroup -> "GROUP"
@@ -369,9 +423,23 @@ instance NFData Delegator
 
 instance IsParameter Delegator where
   parameterName Proxy = "DELEGATED-FROM"
+
+  -- [section 3.2.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.4)
+  --
+  -- @
+  -- delfromparam       = "DELEGATED-FROM" "=" DQUOTE cal-address
+  --                       DQUOTE *("," DQUOTE cal-address DQUOTE)
+  -- @
   parameterP = quotedParamP $ \t -> case parseCalAddress t of
     Nothing -> unfixableError $ ParameterParseErrorInvalidCalAddress t
     Just ca -> pure $ Delegator ca
+
+  -- [section 3.2.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.4)
+  --
+  -- @
+  -- delfromparam       = "DELEGATED-FROM" "=" DQUOTE cal-address
+  --                       DQUOTE *("," DQUOTE cal-address DQUOTE)
+  -- @
   parameterB = quotedParamB $ renderCalAddress . unDelegator
 
 -- | Delegatee
@@ -411,9 +479,23 @@ instance NFData Delegatee
 
 instance IsParameter Delegatee where
   parameterName Proxy = "DELEGATED-TO"
+
+  -- [section 3.2.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.5)
+  --
+  -- @
+  -- deltoparam = "DELEGATED-TO" "=" DQUOTE cal-address DQUOTE
+  --              *("," DQUOTE cal-address DQUOTE)
+  -- @
   parameterP = quotedParamP $ \t -> case parseCalAddress t of
     Nothing -> unfixableError $ ParameterParseErrorInvalidCalAddress t
     Just ca -> pure $ Delegatee ca
+
+  -- [section 3.2.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.5)
+  --
+  -- @
+  -- deltoparam = "DELEGATED-TO" "=" DQUOTE cal-address DQUOTE
+  --              *("," DQUOTE cal-address DQUOTE)
+  -- @
   parameterB = quotedParamB $ renderCalAddress . unDelegatee
 
 -- | Directory Entry Reference
@@ -457,9 +539,21 @@ instance NFData DirectoryEntryReference
 
 instance IsParameter DirectoryEntryReference where
   parameterName Proxy = "DIR"
+
+  -- [section 3.2.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.6)
+  --
+  -- @
+  -- dirparam   = "DIR" "=" DQUOTE uri DQUOTE
+  -- @
   parameterP = quotedParamP $ \t -> case parseURI t of
     Nothing -> unfixableError $ ParameterParseErrorInvalidURI t
     Just ca -> pure $ DirectoryEntryReference ca
+
+  -- [section 3.2.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.6)
+  --
+  -- @
+  -- dirparam   = "DIR" "=" DQUOTE uri DQUOTE
+  -- @
   parameterB = quotedParamB $ renderURI . unDirectoryEntryReference
 
 -- | Inline Encoding
@@ -547,11 +641,33 @@ instance NFData Encoding
 
 instance IsParameter Encoding where
   parameterName Proxy = "ENCODING"
+
+  -- [section 3.2.7](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.7)
+  --
+  -- @
+  -- encodingparam      = "ENCODING" "="
+  --                    ( "8BIT"
+  --    ; "8bit" text encoding is defined in [RFC2045]
+  --                    / "BASE64"
+  --    ; "BASE64" binary encoding format is defined in [RFC4648]
+  --                    )
+  -- @
   parameterP quoted =
     unquotedParameterValueP (parameterName (Proxy :: Proxy Encoding)) quoted >>= \case
       "8BIT" -> pure Encoding8Bit
       "BASE64" -> pure EncodingBase64
       pv -> unfixableError $ ParameterParseErrorUnknownEncoding pv
+
+  -- [section 3.2.7](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.7)
+  --
+  -- @
+  -- encodingparam      = "ENCODING" "="
+  --                    ( "8BIT"
+  --    ; "8bit" text encoding is defined in [RFC2045]
+  --                    / "BASE64"
+  --    ; "BASE64" binary encoding format is defined in [RFC4648]
+  --                    )
+  -- @
   parameterB = \case
     Encoding8Bit -> "8BIT"
     EncodingBase64 -> "BASE64"
@@ -602,6 +718,14 @@ instance IsParameter FormatType where
   parameterName Proxy = "FMTTYPE"
 
   -- fmttypeparam = "FMTTYPE" "=" type-name "/" subtype-name
+  --
+  -- [section 3.2.8](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.8)
+  --
+  -- @
+  -- fmttypeparam = "FMTTYPE" "=" type-name "/" subtype-name
+  --                ; Where "type-name" and "subtype-name" are
+  --                ; defined in Section 4.2 of [RFC4288].
+  -- @
   parameterP quoted = do
     pv <- unquotedParameterValueP (parameterName (Proxy :: Proxy FormatType)) quoted
     case T.splitOn "/" (CI.original (paramValueCI pv)) of
@@ -615,6 +739,14 @@ instance IsParameter FormatType where
           then pure formatType
           else unfixableError $ ParameterParseErrorInvalidValue pv
       _ -> unfixableError $ ParameterParseErrorInvalidValue pv
+
+  -- [section 3.2.8](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.8)
+  --
+  -- @
+  -- fmttypeparam = "FMTTYPE" "=" type-name "/" subtype-name
+  --                ; Where "type-name" and "subtype-name" are
+  --                ; defined in Section 4.2 of [RFC4288].
+  -- @
   parameterB (FormatType typeName subtypeName) =
     ciToParamValue $
       CI.mk $
@@ -773,6 +905,17 @@ instance NFData FreeBusyTimeType
 
 instance IsParameter FreeBusyTimeType where
   parameterName Proxy = "FBTYPE"
+
+  -- [section 3.2.9](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.9)
+  --
+  -- @
+  -- fbtypeparam        = "FBTYPE" "=" ("FREE" / "BUSY"
+  --                    / "BUSY-UNAVAILABLE" / "BUSY-TENTATIVE"
+  --                    / x-name
+  --          ; Some experimental iCalendar free/busy type.
+  --                    / iana-token)
+  --          ; Some other IANA-registered iCalendar free/busy type.
+  -- @
   parameterP =
     validUnquotedParameterP
       ( \pv -> case paramValueCI pv of
@@ -782,6 +925,17 @@ instance IsParameter FreeBusyTimeType where
           "BUSY-TENTATIVE" -> FreeBusyTimeTypeBusyTentative
           _ -> FreeBusyTimeTypeOther pv
       )
+
+  -- [section 3.2.9](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.9)
+  --
+  -- @
+  -- fbtypeparam        = "FBTYPE" "=" ("FREE" / "BUSY"
+  --                    / "BUSY-UNAVAILABLE" / "BUSY-TENTATIVE"
+  --                    / x-name
+  --          ; Some experimental iCalendar free/busy type.
+  --                    / iana-token)
+  --          ; Some other IANA-registered iCalendar free/busy type.
+  -- @
   parameterB = \case
     FreeBusyTimeTypeFree -> "FREE"
     FreeBusyTimeTypeBusy -> "BUSY"
@@ -862,7 +1016,25 @@ instance NFData Language
 
 instance IsParameter Language where
   parameterName Proxy = "LANGUAGE"
+
+  -- [section 3.2.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.10)
+  --
+  -- @
+  -- languageparam = "LANGUAGE" "=" language
+  --
+  -- language = Language-Tag
+  --            ; As defined in [RFC5646].
+  -- @
   parameterP = pure . Language
+
+  -- [section 3.2.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.10)
+  --
+  -- @
+  -- languageparam = "LANGUAGE" "=" language
+  --
+  -- language = Language-Tag
+  --            ; As defined in [RFC5646].
+  -- @
   parameterB = unLanguage
 
 -- | Which language this is, whatever the case or the quotes of its tag.
@@ -922,9 +1094,23 @@ instance NFData Membership
 
 instance IsParameter Membership where
   parameterName Proxy = "MEMBER"
+
+  -- [section 3.2.11](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.11)
+  --
+  -- @
+  -- memberparam        = "MEMBER" "=" DQUOTE cal-address DQUOTE
+  --                      *("," DQUOTE cal-address DQUOTE)
+  -- @
   parameterP = quotedParamP $ \t -> case parseCalAddress t of
     Nothing -> unfixableError $ ParameterParseErrorInvalidCalAddress t
     Just ca -> pure $ Membership ca
+
+  -- [section 3.2.11](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.11)
+  --
+  -- @
+  -- memberparam        = "MEMBER" "=" DQUOTE cal-address DQUOTE
+  --                      *("," DQUOTE cal-address DQUOTE)
+  -- @
   parameterB = quotedParamB $ renderCalAddress . unMembership
 
 -- | Participation status
@@ -1116,6 +1302,54 @@ instance NFData ParticipationStatus
 
 instance IsParameter ParticipationStatus where
   parameterName Proxy = "PARTSTAT"
+
+  -- [section 3.2.12](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.12)
+  --
+  -- @
+  -- partstatparam    = "PARTSTAT" "="
+  --                   (partstat-event
+  --                  / partstat-todo
+  --                  / partstat-jour)
+  --
+  -- partstat-event   = ("NEEDS-ACTION"    ; Event needs action
+  --                  / "ACCEPTED"         ; Event accepted
+  --                  / "DECLINED"         ; Event declined
+  --                  / "TENTATIVE"        ; Event tentatively
+  --                                       ; accepted
+  --                  / "DELEGATED"        ; Event delegated
+  --                  / x-name             ; Experimental status
+  --                  / iana-token)        ; Other IANA-registered
+  --                                       ; status
+  -- ; These are the participation statuses for a "VEVENT".
+  -- ; Default is NEEDS-ACTION.
+  --
+  -- partstat-todo    = ("NEEDS-ACTION"    ; To-do needs action
+  --                  / "ACCEPTED"         ; To-do accepted
+  --                  / "DECLINED"         ; To-do declined
+  --                  / "TENTATIVE"        ; To-do tentatively
+  --                                       ; accepted
+  --
+  --                  / "DELEGATED"        ; To-do delegated
+  --                  / "COMPLETED"        ; To-do completed
+  --                                       ; COMPLETED property has
+  --                                       ; DATE-TIME completed
+  --                  / "IN-PROCESS"       ; To-do in process of
+  --                                       ; being completed
+  --                  / x-name             ; Experimental status
+  --                  / iana-token)        ; Other IANA-registered
+  --                                       ; status
+  -- ; These are the participation statuses for a "VTODO".
+  -- ; Default is NEEDS-ACTION.
+  --
+  -- partstat-jour    = ("NEEDS-ACTION"    ; Journal needs action
+  --                  / "ACCEPTED"         ; Journal accepted
+  --                  / "DECLINED"         ; Journal declined
+  --                  / x-name             ; Experimental status
+  --                  / iana-token)        ; Other IANA-registered
+  --                                       ; status
+  -- ; These are the participation statuses for a "VJOURNAL".
+  -- ; Default is NEEDS-ACTION.
+  -- @
   parameterP =
     validUnquotedParameterP
       ( \pv -> case paramValueCI pv of
@@ -1128,6 +1362,54 @@ instance IsParameter ParticipationStatus where
           "IN-PROCESS" -> ParticipationStatusInProcess
           _ -> ParticipationStatusOther pv
       )
+
+  -- [section 3.2.12](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.12)
+  --
+  -- @
+  -- partstatparam    = "PARTSTAT" "="
+  --                   (partstat-event
+  --                  / partstat-todo
+  --                  / partstat-jour)
+  --
+  -- partstat-event   = ("NEEDS-ACTION"    ; Event needs action
+  --                  / "ACCEPTED"         ; Event accepted
+  --                  / "DECLINED"         ; Event declined
+  --                  / "TENTATIVE"        ; Event tentatively
+  --                                       ; accepted
+  --                  / "DELEGATED"        ; Event delegated
+  --                  / x-name             ; Experimental status
+  --                  / iana-token)        ; Other IANA-registered
+  --                                       ; status
+  -- ; These are the participation statuses for a "VEVENT".
+  -- ; Default is NEEDS-ACTION.
+  --
+  -- partstat-todo    = ("NEEDS-ACTION"    ; To-do needs action
+  --                  / "ACCEPTED"         ; To-do accepted
+  --                  / "DECLINED"         ; To-do declined
+  --                  / "TENTATIVE"        ; To-do tentatively
+  --                                       ; accepted
+  --
+  --                  / "DELEGATED"        ; To-do delegated
+  --                  / "COMPLETED"        ; To-do completed
+  --                                       ; COMPLETED property has
+  --                                       ; DATE-TIME completed
+  --                  / "IN-PROCESS"       ; To-do in process of
+  --                                       ; being completed
+  --                  / x-name             ; Experimental status
+  --                  / iana-token)        ; Other IANA-registered
+  --                                       ; status
+  -- ; These are the participation statuses for a "VTODO".
+  -- ; Default is NEEDS-ACTION.
+  --
+  -- partstat-jour    = ("NEEDS-ACTION"    ; Journal needs action
+  --                  / "ACCEPTED"         ; Journal accepted
+  --                  / "DECLINED"         ; Journal declined
+  --                  / x-name             ; Experimental status
+  --                  / iana-token)        ; Other IANA-registered
+  --                                       ; status
+  -- ; These are the participation statuses for a "VJOURNAL".
+  -- ; Default is NEEDS-ACTION.
+  -- @
   parameterB = \case
     ParticipationStatusNeedsAction -> "NEEDS-ACTION"
     ParticipationStatusAccepted -> "ACCEPTED"
@@ -1199,10 +1481,26 @@ instance NFData RecurrenceIdentifierRange
 
 instance IsParameter RecurrenceIdentifierRange where
   parameterName Proxy = "RANGE"
+
+  -- [section 3.2.13](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.13)
+  --
+  -- @
+  -- rangeparam = "RANGE" "=" "THISANDFUTURE"
+  -- ; To specify the instance specified by the recurrence identifier
+  -- ; and all subsequent recurrence instances.
+  -- @
   parameterP quoted =
     unquotedParameterValueP (parameterName (Proxy :: Proxy RecurrenceIdentifierRange)) quoted >>= \case
       "THISANDFUTURE" -> pure RecurrenceIdentifierRangeThisAndFuture
       pv -> unfixableError $ ParameterParseErrorUnknownRecurrenceIdentifierRange pv
+
+  -- [section 3.2.13](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.13)
+  --
+  -- @
+  -- rangeparam = "RANGE" "=" "THISANDFUTURE"
+  -- ; To specify the instance specified by the recurrence identifier
+  -- ; and all subsequent recurrence instances.
+  -- @
   parameterB = \case
     RecurrenceIdentifierRangeThisAndFuture -> "THISANDFUTURE"
 
@@ -1265,11 +1563,27 @@ instance NFData AlarmTriggerRelationship
 
 instance IsParameter AlarmTriggerRelationship where
   parameterName Proxy = "RELATED"
+
+  -- [section 3.2.14](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.14)
+  --
+  -- @
+  -- trigrelparam       = "RELATED" "="
+  --                     ("START"       ; Trigger off of start
+  --                    / "END")        ; Trigger off of end
+  -- @
   parameterP quoted =
     unquotedParameterValueP (parameterName (Proxy :: Proxy AlarmTriggerRelationship)) quoted >>= \case
       "START" -> pure AlarmTriggerRelationshipStart
       "END" -> pure AlarmTriggerRelationshipEnd
       pv -> unfixableError $ ParameterParseErrorUnknownAlarmTriggerRelationship pv
+
+  -- [section 3.2.14](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.14)
+  --
+  -- @
+  -- trigrelparam       = "RELATED" "="
+  --                     ("START"       ; Trigger off of start
+  --                    / "END")        ; Trigger off of end
+  -- @
   parameterB = \case
     AlarmTriggerRelationshipStart -> "START"
     AlarmTriggerRelationshipEnd -> "END"
@@ -1596,6 +1910,19 @@ instance NFData RelationshipType
 
 instance IsParameter RelationshipType where
   parameterName Proxy = "RELTYPE"
+
+  -- [section 3.2.15](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.15)
+  --
+  -- @
+  -- reltypeparam       = "RELTYPE" "="
+  --                     ("PARENT"    ; Parent relationship - Default
+  --                    / "CHILD"     ; Child relationship
+  --                    / "SIBLING"   ; Sibling relationship
+  --                    / iana-token  ; Some other IANA-registered
+  --                                  ; iCalendar relationship type
+  --                    / x-name)     ; A non-standard, experimental
+  --                                  ; relationship type
+  -- @
   parameterP =
     validUnquotedParameterP
       ( \pv -> case paramValueCI pv of
@@ -1613,6 +1940,19 @@ instance IsParameter RelationshipType where
           "CONCEPT" -> RelationshipTypeConcept
           _ -> RelationshipTypeOther pv
       )
+
+  -- [section 3.2.15](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.15)
+  --
+  -- @
+  -- reltypeparam       = "RELTYPE" "="
+  --                     ("PARENT"    ; Parent relationship - Default
+  --                    / "CHILD"     ; Child relationship
+  --                    / "SIBLING"   ; Sibling relationship
+  --                    / iana-token  ; Some other IANA-registered
+  --                                  ; iCalendar relationship type
+  --                    / x-name)     ; A non-standard, experimental
+  --                                  ; relationship type
+  -- @
   parameterB = \case
     RelationshipTypeParent -> "PARENT"
     RelationshipTypeChild -> "CHILD"
@@ -1790,6 +2130,24 @@ instance NFData ParticipationRole
 
 instance IsParameter ParticipationRole where
   parameterName Proxy = "ROLE"
+
+  -- [section 3.2.16](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.16)
+  --
+  -- @
+  -- roleparam  = "ROLE" "="
+  --             ("CHAIR"             ; Indicates chair of the
+  --                                  ; calendar entity
+  --            / "REQ-PARTICIPANT"   ; Indicates a participant whose
+  --                                  ; participation is required
+  --            / "OPT-PARTICIPANT"   ; Indicates a participant whose
+  --                                  ; participation is optional
+  --            / "NON-PARTICIPANT"   ; Indicates a participant who
+  --                                  ; is copied for information
+  --                                  ; purposes only
+  --            / x-name              ; Experimental role
+  --            / iana-token)         ; Other IANA role
+  -- ; Default is REQ-PARTICIPANT
+  -- @
   parameterP =
     validUnquotedParameterP
       ( \pv -> case paramValueCI pv of
@@ -1799,6 +2157,24 @@ instance IsParameter ParticipationRole where
           "NON-PARTICIPANT" -> ParticipationRoleNonParticipant
           _ -> ParticipationRoleOther pv
       )
+
+  -- [section 3.2.16](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.16)
+  --
+  -- @
+  -- roleparam  = "ROLE" "="
+  --             ("CHAIR"             ; Indicates chair of the
+  --                                  ; calendar entity
+  --            / "REQ-PARTICIPANT"   ; Indicates a participant whose
+  --                                  ; participation is required
+  --            / "OPT-PARTICIPANT"   ; Indicates a participant whose
+  --                                  ; participation is optional
+  --            / "NON-PARTICIPANT"   ; Indicates a participant who
+  --                                  ; is copied for information
+  --                                  ; purposes only
+  --            / x-name              ; Experimental role
+  --            / iana-token)         ; Other IANA role
+  -- ; Default is REQ-PARTICIPANT
+  -- @
   parameterB = \case
     ParticipationRoleChair -> "CHAIR"
     ParticipationRoleRequiredParticipant -> "REQ-PARTICIPANT"
@@ -1870,11 +2246,25 @@ instance NFData RSVPExpectation
 
 instance IsParameter RSVPExpectation where
   parameterName Proxy = "RSVP"
+
+  -- [section 3.2.17](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.17)
+  --
+  -- @
+  -- rsvpparam = "RSVP" "=" ("TRUE" / "FALSE")
+  -- ; Default is FALSE
+  -- @
   parameterP quoted =
     unquotedParameterValueP (parameterName (Proxy :: Proxy RSVPExpectation)) quoted >>= \case
       "TRUE" -> pure RSVPExpectationTrue
       "FALSE" -> pure RSVPExpectationFalse
       pv -> unfixableError $ ParameterParseErrorUnknownRSVPExpectation pv
+
+  -- [section 3.2.17](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.17)
+  --
+  -- @
+  -- rsvpparam = "RSVP" "=" ("TRUE" / "FALSE")
+  -- ; Default is FALSE
+  -- @
   parameterB = \case
     RSVPExpectationTrue -> "TRUE"
     RSVPExpectationFalse -> "FALSE"
@@ -1925,9 +2315,21 @@ instance NFData SentBy
 
 instance IsParameter SentBy where
   parameterName Proxy = "SENT-BY"
+
+  -- [section 3.2.18](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.18)
+  --
+  -- @
+  -- sentbyparam        = "SENT-BY" "=" DQUOTE cal-address DQUOTE
+  -- @
   parameterP = quotedParamP $ \t -> case parseCalAddress t of
     Nothing -> unfixableError $ ParameterParseErrorInvalidCalAddress t
     Just ca -> pure $ SentBy ca
+
+  -- [section 3.2.18](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.18)
+  --
+  -- @
+  -- sentbyparam        = "SENT-BY" "=" DQUOTE cal-address DQUOTE
+  -- @
   parameterB = quotedParamB $ renderCalAddress . unSentBy
 
 -- | Time Zone Identifier
@@ -2030,7 +2432,65 @@ instance NFData TimeZoneIdentifierParam
 
 instance IsParameter TimeZoneIdentifierParam where
   parameterName Proxy = "TZID"
+
+  -- [section 3.2.19](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.19)
+  --
+  -- @
+  -- tzidparam  = "TZID" "=" [tzidprefix] paramtext
+  --
+  -- tzidprefix = "/"
+  -- @
+  --
+  -- [Erratum 5505](https://www.rfc-editor.org/errata/eid5505)
+  --
+  -- @
+  -- Section 3.2.19 says:
+  --
+  --        tzidparam  = "TZID" "=" [tzidprefix] paramtext
+  --
+  -- It should say:
+  --
+  --        tzidparam  = "TZID" "=" [tzidprefix] param-value
+  --
+  -- Notes:
+  --
+  -- TZID appears to be the only parameter defined 5545 whose value can not be a
+  -- quoted string. This is problematic in that time zone IDs such as "GMT-03:00"
+  -- are beginning to appear (note the embedded colon). RFC 6868 has no mechanism
+  -- to quote a colon character, as it relies on such characters appearing within
+  -- a quoted string. I see no technical reason why a TZID parameter can not be
+  -- quoted, and existing implementations already accept quoted TZIDs.
+  -- @
   parameterP = pure . TimeZoneIdentifierParam
+
+  -- [section 3.2.19](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.19)
+  --
+  -- @
+  -- tzidparam  = "TZID" "=" [tzidprefix] paramtext
+  --
+  -- tzidprefix = "/"
+  -- @
+  --
+  -- [Erratum 5505](https://www.rfc-editor.org/errata/eid5505)
+  --
+  -- @
+  -- Section 3.2.19 says:
+  --
+  --        tzidparam  = "TZID" "=" [tzidprefix] paramtext
+  --
+  -- It should say:
+  --
+  --        tzidparam  = "TZID" "=" [tzidprefix] param-value
+  --
+  -- Notes:
+  --
+  -- TZID appears to be the only parameter defined 5545 whose value can not be a
+  -- quoted string. This is problematic in that time zone IDs such as "GMT-03:00"
+  -- are beginning to appear (note the embedded colon). RFC 6868 has no mechanism
+  -- to quote a colon character, as it relies on such characters appearing within
+  -- a quoted string. I see no technical reason why a TZID parameter can not be
+  -- quoted, and existing implementations already accept quoted TZIDs.
+  -- @
   parameterB = unTimeZoneIdentifierParam
 
 -- | Display
@@ -2150,6 +2610,26 @@ instance NFData Display
 
 instance IsParameter Display where
   parameterName Proxy = "DISPLAY"
+
+  -- [RFC 7986 section 6.1](https://datatracker.ietf.org/doc/html/rfc7986#section-6.1)
+  --
+  -- @
+  -- displayparam = "DISPLAY" "=" displayval *("," displayval)
+  --
+  -- displayval =  ("BADGE" /     ; image inline with the title of the
+  --                              ; event
+  --                "GRAPHIC" /   ; a full image replacement for the event
+  --                              ; itself
+  --                "FULLSIZE" /  ; an image that is used to enhance the
+  --                              ; event
+  --                "THUMBNAIL" / ; a smaller variant of "FULLSIZE" to be
+  --                              ; used when space for the image is
+  --                              ; constrained
+  --                x-name /      ; Experimental type
+  --                iana-token)   ; Other IANA-registered type
+  --                              ;
+  --                              ; Default is BADGE
+  -- @
   parameterP =
     validUnquotedParameterP $ \pv -> case paramValueCI pv of
       "BADGE" -> DisplayBadge
@@ -2157,6 +2637,26 @@ instance IsParameter Display where
       "FULLSIZE" -> DisplayFullSize
       "THUMBNAIL" -> DisplayThumbnail
       _ -> DisplayOther pv
+
+  -- [RFC 7986 section 6.1](https://datatracker.ietf.org/doc/html/rfc7986#section-6.1)
+  --
+  -- @
+  -- displayparam = "DISPLAY" "=" displayval *("," displayval)
+  --
+  -- displayval =  ("BADGE" /     ; image inline with the title of the
+  --                              ; event
+  --                "GRAPHIC" /   ; a full image replacement for the event
+  --                              ; itself
+  --                "FULLSIZE" /  ; an image that is used to enhance the
+  --                              ; event
+  --                "THUMBNAIL" / ; a smaller variant of "FULLSIZE" to be
+  --                              ; used when space for the image is
+  --                              ; constrained
+  --                x-name /      ; Experimental type
+  --                iana-token)   ; Other IANA-registered type
+  --                              ;
+  --                              ; Default is BADGE
+  -- @
   parameterB = \case
     DisplayBadge -> "BADGE"
     DisplayGraphic -> "GRAPHIC"
@@ -2221,7 +2721,19 @@ instance NFData Email
 
 instance IsParameter Email where
   parameterName Proxy = "EMAIL"
+
+  -- [RFC 7986 section 6.2](https://datatracker.ietf.org/doc/html/rfc7986#section-6.2)
+  --
+  -- @
+  -- emailparam = "EMAIL" "=" param-value
+  -- @
   parameterP = pure . Email
+
+  -- [RFC 7986 section 6.2](https://datatracker.ietf.org/doc/html/rfc7986#section-6.2)
+  --
+  -- @
+  -- emailparam = "EMAIL" "=" param-value
+  -- @
   parameterB = unEmail
 
 -- | Feature
@@ -2357,6 +2869,22 @@ instance NFData Feature
 
 instance IsParameter Feature where
   parameterName Proxy = "FEATURE"
+
+  -- [RFC 7986 section 6.3](https://datatracker.ietf.org/doc/html/rfc7986#section-6.3)
+  --
+  -- @
+  -- featureparam = "FEATURE" "=" featuretext *("," featuretext)
+  --
+  -- featuretext  =  ("AUDIO" /     ; Audio capability
+  --                  "CHAT" /      ; Chat or instant messaging
+  --                  "FEED" /      ; Blog or Atom feed
+  --                  "MODERATOR" / ; Moderator dial-in code
+  --                  "PHONE" /     ; Phone conference
+  --                  "SCREEN" /    ; Screen sharing
+  --                  "VIDEO" /     ; Video capability
+  --                  x-name /      ; Experimental type
+  --                  iana-token)   ; Other IANA-registered type
+  -- @
   parameterP =
     validUnquotedParameterP $ \pv -> case paramValueCI pv of
       "AUDIO" -> FeatureAudio
@@ -2367,6 +2895,22 @@ instance IsParameter Feature where
       "SCREEN" -> FeatureScreen
       "VIDEO" -> FeatureVideo
       _ -> FeatureOther pv
+
+  -- [RFC 7986 section 6.3](https://datatracker.ietf.org/doc/html/rfc7986#section-6.3)
+  --
+  -- @
+  -- featureparam = "FEATURE" "=" featuretext *("," featuretext)
+  --
+  -- featuretext  =  ("AUDIO" /     ; Audio capability
+  --                  "CHAT" /      ; Chat or instant messaging
+  --                  "FEED" /      ; Blog or Atom feed
+  --                  "MODERATOR" / ; Moderator dial-in code
+  --                  "PHONE" /     ; Phone conference
+  --                  "SCREEN" /    ; Screen sharing
+  --                  "VIDEO" /     ; Video capability
+  --                  x-name /      ; Experimental type
+  --                  iana-token)   ; Other IANA-registered type
+  -- @
   parameterB = \case
     FeatureAudio -> "AUDIO"
     FeatureChat -> "CHAT"
@@ -2419,7 +2963,19 @@ instance NFData Label
 
 instance IsParameter Label where
   parameterName Proxy = "LABEL"
+
+  -- [RFC 7986 section 6.4](https://datatracker.ietf.org/doc/html/rfc7986#section-6.4)
+  --
+  -- @
+  -- labelparam = "LABEL" "=" param-value
+  -- @
   parameterP = pure . Label
+
+  -- [RFC 7986 section 6.4](https://datatracker.ietf.org/doc/html/rfc7986#section-6.4)
+  --
+  -- @
+  -- labelparam = "LABEL" "=" param-value
+  -- @
   parameterB = unLabel
 
 -- | Link Relation
@@ -2508,9 +3064,25 @@ instance IsParameter LinkRelation where
 
   -- A token cannot contain the colon that every URI has, so a quoted value is
   -- never ambiguous.
+  --
+  -- [RFC 9253 section 6.1](https://datatracker.ietf.org/doc/html/rfc9253#section-6.1)
+  --
+  -- @
+  -- linkrelparam = "LINKREL" "="
+  --                 (DQUOTE uri DQUOTE
+  --                / iana-token)   ; Other IANA registered type
+  -- @
   parameterP pv = case pv of
     ParamValueQuoted t -> maybe (validUnquotedParameterP LinkRelationToken pv) (pure . LinkRelationURI) (parseURI t)
     ParamValueUnquoted _ -> validUnquotedParameterP LinkRelationToken pv
+
+  -- [RFC 9253 section 6.1](https://datatracker.ietf.org/doc/html/rfc9253#section-6.1)
+  --
+  -- @
+  -- linkrelparam = "LINKREL" "="
+  --                 (DQUOTE uri DQUOTE
+  --                / iana-token)   ; Other IANA registered type
+  -- @
   parameterB = \case
     LinkRelationURI uri -> quotedParamB renderURI uri
     LinkRelationToken pv -> pv
@@ -2578,9 +3150,21 @@ instance NFData Gap
 
 instance IsParameter Gap where
   parameterName Proxy = "GAP"
+
+  -- [RFC 9253 section 6.2](https://datatracker.ietf.org/doc/html/rfc9253#section-6.2)
+  --
+  -- @
+  -- gapparam      = "GAP" "=" dur-value
+  -- @
   parameterP quoted = do
     pv <- unquotedParameterValueP (parameterName (Proxy :: Proxy Gap)) quoted
     case runConformStrict (parseDuration (CI.original (paramValueCI pv))) of
       Left _ -> unfixableError $ ParameterParseErrorInvalidValue pv
       Right duration -> pure $ Gap duration
+
+  -- [RFC 9253 section 6.2](https://datatracker.ietf.org/doc/html/rfc9253#section-6.2)
+  --
+  -- @
+  -- gapparam      = "GAP" "=" dur-value
+  -- @
   parameterB = ParamValueUnquoted . CI.mk . renderDuration . unGap

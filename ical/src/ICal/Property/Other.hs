@@ -147,6 +147,31 @@ validateOtherPropertyValue value =
 
 instance NFData OtherPropertyValue
 
+-- [section 3.8.8.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.8.1)
+--
+-- @
+-- iana-prop = iana-token *(";" icalparameter) ":" value CRLF
+-- @
+--
+-- [section 3.8.8.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.8.2)
+--
+-- @
+-- x-prop = x-name *(";" icalparameter) ":" value CRLF
+-- @
+--
+-- [section 3.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2)
+--
+-- @
+-- icalparameter = altrepparam       ; Alternate text representation
+-- [...]
+-- other-param   = (iana-param / x-param)
+--
+-- iana-param  = iana-token "=" param-value *("," param-value)
+-- ; Some other IANA-registered iCalendar parameter.
+--
+-- x-param     = x-name "=" param-value *("," param-value)
+-- ; A non-standard, experimental parameter.
+-- @
 otherPropertyP ::
   ContentLineValue ->
   Conform PropertyTypeParseError PropertyTypeFixableError Void OtherProperty
@@ -246,6 +271,19 @@ knownParameterParsers =
       singleParameterP (Proxy :: Proxy Gap)
     ]
 
+-- [section 3.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2)
+--
+-- @
+-- icalparameter = altrepparam       ; Alternate text representation
+-- [...]
+-- other-param   = (iana-param / x-param)
+--
+-- iana-param  = iana-token "=" param-value *("," param-value)
+-- ; Some other IANA-registered iCalendar parameter.
+--
+-- x-param     = x-name "=" param-value *("," param-value)
+-- ; A non-standard, experimental parameter.
+-- @
 singleParameterP ::
   forall param.
   (IsParameter param) =>
@@ -259,6 +297,19 @@ singleParameterP proxy =
       pure (parameterB (parameter :: param) :| [])
   )
 
+-- [section 3.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2)
+--
+-- @
+-- icalparameter = altrepparam       ; Alternate text representation
+-- [...]
+-- other-param   = (iana-param / x-param)
+--
+-- iana-param  = iana-token "=" param-value *("," param-value)
+-- ; Some other IANA-registered iCalendar parameter.
+--
+-- x-param     = x-name "=" param-value *("," param-value)
+-- ; A non-standard, experimental parameter.
+-- @
 listParameterP ::
   forall param.
   (IsParameter param) =>
@@ -269,6 +320,31 @@ listParameterP proxy =
     traverse (\value -> parameterB <$> (parameterP value :: Conform ParameterParseError ParameterParseFixableError Void param))
   )
 
+-- [section 3.8.8.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.8.1)
+--
+-- @
+-- iana-prop = iana-token *(";" icalparameter) ":" value CRLF
+-- @
+--
+-- [section 3.8.8.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.8.2)
+--
+-- @
+-- x-prop = x-name *(";" icalparameter) ":" value CRLF
+-- @
+--
+-- [section 3.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2)
+--
+-- @
+-- icalparameter = altrepparam       ; Alternate text representation
+-- [...]
+-- other-param   = (iana-param / x-param)
+--
+-- iana-param  = iana-token "=" param-value *("," param-value)
+-- ; Some other IANA-registered iCalendar parameter.
+--
+-- x-param     = x-name "=" param-value *("," param-value)
+-- ; A non-standard, experimental parameter.
+-- @
 otherPropertyB :: OtherProperty -> ContentLineValue
 otherPropertyB OtherProperty {..} =
   let value = otherPropertyValueB otherPropertyValue
@@ -276,6 +352,18 @@ otherPropertyB OtherProperty {..} =
 
 -- | TEXT is the default value type, so its value goes without a VALUE
 -- parameter.
+--
+-- [section 3.8.8.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.8.1)
+--
+-- @
+-- iana-prop = iana-token *(";" icalparameter) ":" value CRLF
+-- @
+--
+-- [section 3.8.8.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.8.2)
+--
+-- @
+-- x-prop = x-name *(";" icalparameter) ":" value CRLF
+-- @
 otherPropertyValueB :: OtherPropertyValue -> ContentLineValue
 otherPropertyValueB = \case
   OtherPropertyValueBinary v -> typedPropertyTypeB v

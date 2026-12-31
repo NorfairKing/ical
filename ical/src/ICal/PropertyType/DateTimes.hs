@@ -47,6 +47,21 @@ instance IsPropertyType DateTimes where
   propertyTypeP = dateTimesP
   propertyTypeB = dateTimesB
 
+-- [section 3.8.5.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.1)
+--
+-- @
+-- exdate     = "EXDATE" exdtparam ":" exdtval *("," exdtval) CRLF
+-- [...]
+-- exdtval    = date-time / date
+-- ;Value MUST match value type
+-- @
+--
+-- [section 3.3.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.5)
+--
+-- @
+-- date-time  = date "T" time ;As specified in the DATE and TIME
+--                            ;value definitions
+-- @
 dateTimesP :: ContentLineValue -> Conform PropertyTypeParseError PropertyTypeFixableError Void DateTimes
 dateTimesP ContentLineValue {..} =
   case lookupParam contentLineValueParams of
@@ -58,6 +73,21 @@ dateTimesP ContentLineValue {..} =
         <$> propertyTypeParameterP conformTzid
         <*> (NES.map floorLocalTime <$> parseTimesNESetText dateTimeZonedFormatStr contentLineValueRaw)
 
+-- [section 3.8.5.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.1)
+--
+-- @
+-- exdate     = "EXDATE" exdtparam ":" exdtval *("," exdtval) CRLF
+-- [...]
+-- exdtval    = date-time / date
+-- ;Value MUST match value type
+-- @
+--
+-- [section 3.3.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.5)
+--
+-- @
+-- date-time  = date "T" time ;As specified in the DATE and TIME
+--                            ;value definitions
+-- @
 dateTimesB :: DateTimes -> ContentLineValue
 dateTimesB = propertyTypeNESetB . toSet
 

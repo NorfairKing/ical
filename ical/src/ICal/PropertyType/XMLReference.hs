@@ -60,6 +60,12 @@ instance NFData XMLReference
 
 instance IsPropertyType XMLReference where
   propertyTypeValueType Proxy = ValueDataTypeXMLReference
+
+  -- [section 3.3.13](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.13)
+  --
+  -- @
+  -- uri = <As defined in Section 3 of [RFC3986]>
+  -- @
   propertyTypeP clv = do
     let t = contentLineValueRaw clv
     uri <- case (parseURI t, parseURI (encodeFragmentBrackets t)) of
@@ -70,6 +76,12 @@ instance IsPropertyType XMLReference where
     if hasAnchor uri
       then pure $ XMLReference uri
       else unfixableError $ PropertyTypeParseErrorXMLReferenceWithoutAnchor t
+
+  -- [section 3.3.13](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.13)
+  --
+  -- @
+  -- uri = <As defined in Section 3 of [RFC3986]>
+  -- @
   propertyTypeB = propertyTypeB . unXMLReference
 
 hasAnchor :: URI -> Bool

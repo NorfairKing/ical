@@ -407,9 +407,21 @@ instance IsPropertyType Int32 where
   -- for "integer" is -2147483648 to 2147483647.
   -- @
   propertyTypeValueType Proxy = ValueDataTypeInteger
+
+  -- [section 3.3.8](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.8)
+  --
+  -- @
+  -- integer    = (["+"] / "-") 1*DIGIT
+  -- @
   propertyTypeP clv =
     let t = contentLineValueRaw clv
      in parseIntegerWith NumberSignAllowed NumberDigitsUnlimited (PropertyTypeParseErrorUnparseableInteger t) t
+
+  -- [section 3.3.8](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.8)
+  --
+  -- @
+  -- integer    = (["+"] / "-") 1*DIGIT
+  -- @
   propertyTypeB = mkSimpleContentLineValue . T.pack . show @Int32
 
 -- | Whether a number can have a sign
@@ -421,6 +433,12 @@ data NumberDigits = NumberDigitsUnlimited | NumberDigitsAtMost !Int
 -- | Parse an integer that has to fit in its type.
 --
 -- Anything else that Haskell's 'read' reads, such as @0x10@, is a fixable error.
+--
+-- [section 3.3.8](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.8)
+--
+-- @
+-- integer    = (["+"] / "-") 1*DIGIT
+-- @
 parseIntegerWith ::
   (Integral a, Bits a) =>
   NumberSign ->
@@ -472,12 +490,24 @@ parseIntegerWith sign digits unreadable t = do
 -- @
 instance IsPropertyType Bool where
   propertyTypeValueType Proxy = ValueDataTypeBoolean
+
+  -- [section 3.3.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.2)
+  --
+  -- @
+  -- boolean    = "TRUE" / "FALSE"
+  -- @
   propertyTypeP clv =
     let t = contentLineValueRaw clv
      in case t of
           "TRUE" -> pure True
           "FALSE" -> pure False
           _ -> unfixableError $ PropertyTypeParseErrorUnparseableBoolean t
+
+  -- [section 3.3.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.2)
+  --
+  -- @
+  -- boolean    = "TRUE" / "FALSE"
+  -- @
   propertyTypeB =
     mkSimpleContentLineValue . \case
       True -> "TRUE"
@@ -543,7 +573,39 @@ instance IsPropertyType Bool where
 -- @
 instance IsPropertyType Text where
   propertyTypeValueType Proxy = ValueDataTypeText
+
+  -- [section 3.3.11](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.11)
+  --
+  -- @
+  -- text       = *(TSAFE-CHAR / ":" / DQUOTE / ESCAPED-CHAR)
+  --    ; Folded according to description above
+  --
+  -- ESCAPED-CHAR = ("\\" / "\;" / "\," / "\N" / "\n")
+  --    ; \\ encodes \, \N or \n encodes newline
+  --    ; \; encodes ;, \, encodes ,
+  --
+  -- TSAFE-CHAR = WSP / %x21 / %x23-2B / %x2D-39 / %x3C-5B /
+  --              %x5D-7E / NON-US-ASCII
+  --    ; Any character except CONTROLs not needed by the current
+  --    ; character set, DQUOTE, ";", ":", "\", ","
+  -- @
   propertyTypeP = parseText . contentLineValueRaw
+
+  -- [section 3.3.11](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.11)
+  --
+  -- @
+  -- text       = *(TSAFE-CHAR / ":" / DQUOTE / ESCAPED-CHAR)
+  --    ; Folded according to description above
+  --
+  -- ESCAPED-CHAR = ("\\" / "\;" / "\," / "\N" / "\n")
+  --    ; \\ encodes \, \N or \n encodes newline
+  --    ; \; encodes ;, \, encodes ,
+  --
+  -- TSAFE-CHAR = WSP / %x21 / %x23-2B / %x2D-39 / %x3C-5B /
+  --              %x5D-7E / NON-US-ASCII
+  --    ; Any character except CONTROLs not needed by the current
+  --    ; character set, DQUOTE, ";", ":", "\", ","
+  -- @
   propertyTypeB = mkSimpleContentLineValue . escapeText
 
 -- | [section 3.1.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1.1)
@@ -648,6 +710,11 @@ propertyTypeNESetB ::
   ContentLineValue
 propertyTypeNESetB = propertyTypeNonEmptyB . NES.toList
 
+-- [section 3.2.20](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.20)
+--
+-- @
+-- valuetypeparam = "VALUE" "=" valuetype
+-- @
 typedPropertyTypeP ::
   forall propertyType.
   (IsPropertyType propertyType) =>
@@ -658,6 +725,12 @@ typedPropertyTypeP clv = do
   propertyTypeP clv
 
 -- | Refuse a value that says that it has another value type than this one
+--
+-- [section 3.2.20](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.20)
+--
+-- @
+-- valuetypeparam = "VALUE" "=" valuetype
+-- @
 propertyTypeValueTypeP ::
   ValueDataType ->
   ContentLineValue ->
@@ -676,6 +749,11 @@ propertyTypeParameterP ::
   Conform PropertyTypeParseError PropertyTypeFixableError Void param
 propertyTypeParameterP = conformMapAll PropertyTypeParseErrorParameter PropertyTypeFixableErrorParameter id
 
+-- [section 3.2.20](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.20)
+--
+-- @
+-- valuetypeparam = "VALUE" "=" valuetype
+-- @
 typedPropertyTypeB ::
   forall propertyType.
   (IsPropertyType propertyType) =>
@@ -724,6 +802,22 @@ escapeText = T.concatMap go
 
 -- | Parse a single TEXT, reporting backslashes that do not start an escape,
 -- and separators that are not escaped
+--
+-- [section 3.3.11](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.11)
+--
+-- @
+-- text       = *(TSAFE-CHAR / ":" / DQUOTE / ESCAPED-CHAR)
+--    ; Folded according to description above
+--
+-- ESCAPED-CHAR = ("\\" / "\;" / "\," / "\N" / "\n")
+--    ; \\ encodes \, \N or \n encodes newline
+--    ; \; encodes ;, \, encodes ,
+--
+-- TSAFE-CHAR = WSP / %x21 / %x23-2B / %x2D-39 / %x3C-5B /
+--              %x5D-7E / NON-US-ASCII
+--    ; Any character except CONTROLs not needed by the current
+--    ; character set, DQUOTE, ";", ":", "\", ","
+-- @
 parseText :: Text -> Conform PropertyTypeParseError PropertyTypeFixableError Void Text
 parseText t = do
   when (hasUndefinedEscape t) $ emitFixableError $ PropertyTypeFixableErrorUndefinedEscape t

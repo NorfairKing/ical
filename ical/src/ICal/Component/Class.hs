@@ -218,6 +218,20 @@ instance Validity Component
 
 instance NFData Component
 
+-- [section 3.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6)
+--
+-- @
+-- component  = 1*(eventc / todoc / journalc / freebusyc /
+--              timezonec / iana-comp / x-comp)
+--
+-- iana-comp  = "BEGIN" ":" iana-token CRLF
+--              1*contentline
+--              "END" ":" iana-token CRLF
+--
+-- x-comp     = "BEGIN" ":" x-name CRLF
+--              1*contentline
+--              "END" ":" x-name CRLF
+-- @
 renderGeneralComponents :: Map ComponentName (NonEmpty Component) -> DList ContentLine
 renderGeneralComponents =
   foldMap
@@ -226,6 +240,20 @@ renderGeneralComponents =
     )
     . M.toList
 
+-- [section 3.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6)
+--
+-- @
+-- component  = 1*(eventc / todoc / journalc / freebusyc /
+--              timezonec / iana-comp / x-comp)
+--
+-- iana-comp  = "BEGIN" ":" iana-token CRLF
+--              1*contentline
+--              "END" ":" iana-token CRLF
+--
+-- x-comp     = "BEGIN" ":" x-name CRLF
+--              1*contentline
+--              "END" ":" x-name CRLF
+-- @
 renderGeneralComponent :: ComponentName -> Component -> DList ContentLine
 renderGeneralComponent name Component {..} =
   mconcat
@@ -240,6 +268,20 @@ renderGeneralComponent name Component {..} =
       DList.singleton $ propertyContentLineB (End (CI.original (unComponentName name)))
     ]
 
+-- [section 3.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6)
+--
+-- @
+-- component  = 1*(eventc / todoc / journalc / freebusyc /
+--              timezonec / iana-comp / x-comp)
+--
+-- iana-comp  = "BEGIN" ":" iana-token CRLF
+--              1*contentline
+--              "END" ":" iana-token CRLF
+--
+-- x-comp     = "BEGIN" ":" x-name CRLF
+--              1*contentline
+--              "END" ":" x-name CRLF
+-- @
 parseGeneralComponents ::
   [ContentLine] ->
   Conform
@@ -263,6 +305,20 @@ parseGeneralComponents = go
         restComponents <- go leftovers
         pure (M.insertWith (<>) name (component :| []) restComponents)
 
+-- [section 3.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6)
+--
+-- @
+-- component  = 1*(eventc / todoc / journalc / freebusyc /
+--              timezonec / iana-comp / x-comp)
+--
+-- iana-comp  = "BEGIN" ":" iana-token CRLF
+--              1*contentline
+--              "END" ":" iana-token CRLF
+--
+-- x-comp     = "BEGIN" ":" x-name CRLF
+--              1*contentline
+--              "END" ":" x-name CRLF
+-- @
 parseGeneralComponent ::
   [ContentLine] ->
   Conform
@@ -275,6 +331,20 @@ parseGeneralComponent cls = do
   mapM_ (emitFixableError . CalendarParseFixableErrorTrailingContentLinesOmitted) (NE.nonEmpty rest)
   pure component
 
+-- [section 3.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6)
+--
+-- @
+-- component  = 1*(eventc / todoc / journalc / freebusyc /
+--              timezonec / iana-comp / x-comp)
+--
+-- iana-comp  = "BEGIN" ":" iana-token CRLF
+--              1*contentline
+--              "END" ":" iana-token CRLF
+--
+-- x-comp     = "BEGIN" ":" x-name CRLF
+--              1*contentline
+--              "END" ":" x-name CRLF
+-- @
 parseGeneralComponentHelper ::
   [ContentLine] ->
   Conform
@@ -678,6 +748,20 @@ instance Exception CalendarParseWarning where
     CalendarParseWarningMoreThanOneOptionalPropertyValue name v1 v2 vRest ->
       unlines $ unwords ["Multiple values of optional property:", show @ContentLineName name] : map (show @ContentLineValue) (v1 : v2 : vRest)
 
+-- [section 3.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6)
+--
+-- @
+-- component  = 1*(eventc / todoc / journalc / freebusyc /
+--              timezonec / iana-comp / x-comp)
+--
+-- iana-comp  = "BEGIN" ":" iana-token CRLF
+--              1*contentline
+--              "END" ":" iana-token CRLF
+--
+-- x-comp     = "BEGIN" ":" x-name CRLF
+--              1*contentline
+--              "END" ":" x-name CRLF
+-- @
 parseComponentFromContentLines ::
   (IsComponent component) =>
   [ContentLine] ->
@@ -717,6 +801,20 @@ class IsComponent component where
   -- | Builder for this component
   componentB :: component -> Component
 
+-- [section 3.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6)
+--
+-- @
+-- component  = 1*(eventc / todoc / journalc / freebusyc /
+--              timezonec / iana-comp / x-comp)
+--
+-- iana-comp  = "BEGIN" ":" iana-token CRLF
+--              1*contentline
+--              "END" ":" iana-token CRLF
+--
+-- x-comp     = "BEGIN" ":" x-name CRLF
+--              1*contentline
+--              "END" ":" x-name CRLF
+-- @
 namedComponentP ::
   forall component.
   (IsComponent component) =>
@@ -729,6 +827,20 @@ namedComponentP actualName component =
         then componentP component
         else unfixableError $ CalendarParseErrorComponentIncorrectName actualName expectedName
 
+-- [section 3.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6)
+--
+-- @
+-- component  = 1*(eventc / todoc / journalc / freebusyc /
+--              timezonec / iana-comp / x-comp)
+--
+-- iana-comp  = "BEGIN" ":" iana-token CRLF
+--              1*contentline
+--              "END" ":" iana-token CRLF
+--
+-- x-comp     = "BEGIN" ":" x-name CRLF
+--              1*contentline
+--              "END" ":" x-name CRLF
+-- @
 namedComponentB ::
   forall component.
   (IsComponent component) =>
@@ -1304,6 +1416,18 @@ dateTimeDueFromEither = either DateTimeDueDate DateTimeDueDateTime
 -- Conformance:  This property can be specified in any calendar
 --    component.
 -- @
+--
+-- [section 3.8.8.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.8.1)
+--
+-- @
+-- iana-prop = iana-token *(";" icalparameter) ":" value CRLF
+-- @
+--
+-- [section 3.8.8.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.8.2)
+--
+-- @
+-- x-prop = x-name *(";" icalparameter) ":" value CRLF
+-- @
 otherPropertiesP ::
   -- | The names of the properties that the component has fields for
   Set ContentLineName ->
@@ -1333,6 +1457,17 @@ otherPropertiesP fields properties =
           (\name values -> catMaybes <$> mapM (otherP name) (NE.toList values))
           (M.withoutKeys properties fields)
 
+-- [section 3.8.8.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.8.1)
+--
+-- @
+-- iana-prop = iana-token *(";" icalparameter) ":" value CRLF
+-- @
+--
+-- [section 3.8.8.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.8.2)
+--
+-- @
+-- x-prop = x-name *(";" icalparameter) ":" value CRLF
+-- @
 otherPropertiesB ::
   Map ContentLineName (NonEmpty OtherProperty) ->
   Map ContentLineName (NonEmpty ContentLineValue)

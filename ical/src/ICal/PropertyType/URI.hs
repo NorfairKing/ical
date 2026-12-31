@@ -99,6 +99,12 @@ instance IsString URI where
 
 instance IsPropertyType URI where
   propertyTypeValueType Proxy = ValueDataTypeURI
+
+  -- [section 3.3.13](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.13)
+  --
+  -- @
+  -- uri = <As defined in Section 3 of [RFC3986]>
+  -- @
   propertyTypeP clv = do
     -- RFC5545 specifically says in
     -- [Section 3.3.13](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.13):
@@ -132,10 +138,26 @@ instance IsPropertyType URI where
           Just uri -> do
             emitFixableError $ PropertyTypeFixableErrorUrlTextEncoded t
             pure uri
+
+  -- [section 3.3.13](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.13)
+  --
+  -- @
+  -- uri = <As defined in Section 3 of [RFC3986]>
+  -- @
   propertyTypeB = mkSimpleContentLineValue . renderURI
 
+-- [section 3.3.13](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.13)
+--
+-- @
+-- uri = <As defined in Section 3 of [RFC3986]>
+-- @
 parseURI :: Text -> Maybe URI
 parseURI = fmap URI . Network.parseURI . T.unpack
 
+-- [section 3.3.13](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.13)
+--
+-- @
+-- uri = <As defined in Section 3 of [RFC3986]>
+-- @
 renderURI :: URI -> Text
 renderURI = T.pack . dangerousURIToString . unURI

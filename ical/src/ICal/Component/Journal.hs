@@ -279,6 +279,14 @@ instance NFData Journal
 
 instance IsComponent Journal where
   componentName Proxy = ComponentName "VJOURNAL"
+
+  -- [section 3.6.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.3)
+  --
+  -- @
+  -- journalc   = "BEGIN" ":" "VJOURNAL" CRLF
+  --              jourprop
+  --              "END" ":" "VJOURNAL" CRLF
+  -- @
   componentP = vJournalP CalendarTimeZonesUnknown
   componentB = vJournalB
 
@@ -324,6 +332,24 @@ journalPropertyNames =
 --
 -- Beside a DTSTART with a TZID that the calendar has no VTIMEZONE for, an UNTIL
 -- becomes floating, so the result is valid only once the DTSTART is too.
+--
+-- [section 3.6.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.3)
+--
+-- @
+-- journalc   = "BEGIN" ":" "VJOURNAL" CRLF
+--              jourprop
+--              "END" ":" "VJOURNAL" CRLF
+--
+-- jourprop   = *(
+-- [...]
+-- @
+--
+-- [RFC 7986 section 4](https://datatracker.ietf.org/doc/html/rfc7986#section-4)
+--
+-- @
+-- jourprop =/ *(
+-- [...]
+-- @
 vJournalP :: CalendarTimeZones -> Component -> CP Journal
 vJournalP timeZones Component {..} = do
   journalDateTimeStamp <- requiredPropertyP componentProperties
@@ -362,6 +388,23 @@ vJournalP timeZones Component {..} = do
   journalOtherProperties <- otherPropertiesP journalPropertyNames componentProperties
   pure Journal {..}
 
+-- [section 3.6.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.3)
+--
+-- @
+-- journalc   = "BEGIN" ":" "VJOURNAL" CRLF
+--              jourprop
+--              "END" ":" "VJOURNAL" CRLF
+--
+-- jourprop   = *(
+-- [...]
+-- @
+--
+-- [RFC 7986 section 4](https://datatracker.ietf.org/doc/html/rfc7986#section-4)
+--
+-- @
+-- jourprop =/ *(
+-- [...]
+-- @
 vJournalB :: Journal -> Component
 vJournalB Journal {..} =
   Component

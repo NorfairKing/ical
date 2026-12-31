@@ -155,6 +155,12 @@ validUnquotedParameterP func pv =
 
 -- | Unquote the value of a parameter whose grammar has no quotes, as a
 -- fixable error.
+--
+-- [section 3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1)
+--
+-- @
+-- paramtext     = *SAFE-CHAR
+-- @
 unquotedParameterValueP ::
   ParamName ->
   ParamValue ->
@@ -264,6 +270,12 @@ insertParamWithDefault defaultParam param clv =
 -- All names of properties, property parameters, enumerated property
 -- values and property parameter values are case-insensitive.
 -- @
+--
+-- [section 3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1)
+--
+-- @
+-- param-value   = paramtext / quoted-string
+-- @
 anySingleParamP ::
   (CI Text -> Conform ParameterParseError ParameterParseFixableError void a) ->
   ParamValue ->
@@ -272,6 +284,11 @@ anySingleParamP func = \case
   ParamValueUnquoted c -> func c
   ParamValueQuoted t -> func (CI.mk t)
 
+-- [section 3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1)
+--
+-- @
+-- quoted-string = DQUOTE *QSAFE-CHAR DQUOTE
+-- @
 quotedParamP ::
   (Text -> Conform ParameterParseError ParameterParseFixableError void a) ->
   ParamValue ->
@@ -283,6 +300,11 @@ quotedParamP func = \case
   -- unquoted value that could be read as one instead.
   ParamValueUnquoted ci -> unfixableError $ ParameterParseErrorUnquotedParameterFound ci
 
+-- [section 3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1)
+--
+-- @
+-- quoted-string = DQUOTE *QSAFE-CHAR DQUOTE
+-- @
 quotedParamB :: (a -> Text) -> a -> ParamValue
 quotedParamB func = ParamValueQuoted . func
 

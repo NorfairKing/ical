@@ -426,6 +426,14 @@ instance NFData Event
 
 instance IsComponent Event where
   componentName Proxy = ComponentName "VEVENT"
+
+  -- [section 3.6.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.1)
+  --
+  -- @
+  -- eventc     = "BEGIN" ":" "VEVENT" CRLF
+  --              eventprop *alarmc
+  --              "END" ":" "VEVENT" CRLF
+  -- @
   componentP = vEventP CalendarTimeZonesUnknown
   componentB = vEventB
 
@@ -479,6 +487,24 @@ eventPropertyNames =
 --
 -- Beside a DTSTART with a TZID that the calendar has no VTIMEZONE for, an UNTIL
 -- becomes floating, so the result is valid only once the DTSTART is too.
+--
+-- [section 3.6.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.1)
+--
+-- @
+-- eventc     = "BEGIN" ":" "VEVENT" CRLF
+--              eventprop *alarmc
+--              "END" ":" "VEVENT" CRLF
+--
+-- eventprop  = *(
+-- [...]
+-- @
+--
+-- [RFC 7986 section 4](https://datatracker.ietf.org/doc/html/rfc7986#section-4)
+--
+-- @
+-- eventprop =/ *(
+-- [...]
+-- @
 vEventP :: CalendarTimeZones -> Component -> CP Event
 vEventP timeZones Component {..} = do
   eventDateTimeStamp <- requiredPropertyP componentProperties
@@ -540,6 +566,23 @@ omitEventEndNotLater report event = case eventDateTimeEndDuration event of
   Just (Right _) -> pure event
   Nothing -> pure event
 
+-- [section 3.6.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.1)
+--
+-- @
+-- eventc     = "BEGIN" ":" "VEVENT" CRLF
+--              eventprop *alarmc
+--              "END" ":" "VEVENT" CRLF
+--
+-- eventprop  = *(
+-- [...]
+-- @
+--
+-- [RFC 7986 section 4](https://datatracker.ietf.org/doc/html/rfc7986#section-4)
+--
+-- @
+-- eventprop =/ *(
+-- [...]
+-- @
 vEventB :: Event -> Component
 vEventB Event {..} =
   Component

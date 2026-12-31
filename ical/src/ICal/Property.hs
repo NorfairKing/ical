@@ -197,6 +197,20 @@ class IsProperty property where
   -- | Builder for the property
   propertyB :: property -> ContentLineValue
 
+-- [section 3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1)
+--
+-- @
+-- contentline   = name *(";" param ) ":" value CRLF
+-- ; This ABNF is just a general definition for an initial parsing
+-- ; of the content line into its property name, parameter list,
+-- ; and value string
+--
+-- ; When parsing a content line, folded lines MUST first
+-- ; be unfolded according to the unfolding procedure
+-- ; described above.  When generating a content line, lines
+-- ; longer than 75 octets SHOULD be folded according to
+-- ; the folding procedure described above.
+-- @
 propertyContentLineP ::
   forall property.
   (IsProperty property) =>
@@ -208,6 +222,20 @@ propertyContentLineP ContentLine {..} =
         then propertyP contentLineValue
         else unfixableError $ PropertyParseErrorMismatchedPropertyName name contentLineName
 
+-- [section 3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1)
+--
+-- @
+-- contentline   = name *(";" param ) ":" value CRLF
+-- ; This ABNF is just a general definition for an initial parsing
+-- ; of the content line into its property name, parameter list,
+-- ; and value string
+--
+-- ; When parsing a content line, folded lines MUST first
+-- ; be unfolded according to the unfolding procedure
+-- ; described above.  When generating a content line, lines
+-- ; longer than 75 octets SHOULD be folded according to
+-- ; the folding procedure described above.
+-- @
 propertyContentLineB :: forall property. (IsProperty property) => property -> ContentLine
 propertyContentLineB = ContentLine (propertyName (Proxy :: Proxy property)) . propertyB
 
@@ -336,6 +364,13 @@ wrapDateTimeOrDateP fromDateTime fromDate clv = do
 -- [...]
 -- Description:  This property is also useful to protocols such as
 -- @
+--
+-- [section 3.3.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.5)
+--
+-- @
+-- date-time  = date "T" time ;As specified in the DATE and TIME
+--                            ;value definitions
+-- @
 utcDateTimeP :: ContentLineValue -> Conform PropertyParseError PropertyFixableError Void WholeUTCTime
 utcDateTimeP clv = do
   dateTime <- conformMapAll PropertyParseErrorPropertyType PropertyFixableErrorPropertyType id $ propertyTypeP clv
@@ -421,7 +456,23 @@ instance NFData Begin
 
 instance IsProperty Begin where
   propertyName Proxy = "BEGIN"
+
+  -- [section 3.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.4)
+  --
+  -- @
+  -- icalobject = "BEGIN" ":" "VCALENDAR" CRLF
+  --              icalbody
+  --              "END" ":" "VCALENDAR" CRLF
+  -- @
   propertyP = wrapPropertyTypeP Begin
+
+  -- [section 3.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.4)
+  --
+  -- @
+  -- icalobject = "BEGIN" ":" "VCALENDAR" CRLF
+  --              icalbody
+  --              "END" ":" "VCALENDAR" CRLF
+  -- @
   propertyB = propertyTypeB . unBegin
 
 -- | END of a calendar property
@@ -434,7 +485,23 @@ instance NFData End
 
 instance IsProperty End where
   propertyName Proxy = "END"
+
+  -- [section 3.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.4)
+  --
+  -- @
+  -- icalobject = "BEGIN" ":" "VCALENDAR" CRLF
+  --              icalbody
+  --              "END" ":" "VCALENDAR" CRLF
+  -- @
   propertyP = wrapPropertyTypeP End
+
+  -- [section 3.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.4)
+  --
+  -- @
+  -- icalobject = "BEGIN" ":" "VCALENDAR" CRLF
+  --              icalbody
+  --              "END" ":" "VCALENDAR" CRLF
+  -- @
   propertyB = propertyTypeB . unEnd
 
 -- | Calendar Scale
@@ -484,10 +551,30 @@ instance NFData CalendarScale
 
 instance IsProperty CalendarScale where
   propertyName Proxy = "CALSCALE"
+
+  -- [section 3.7.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.7.1)
+  --
+  -- @
+  -- calscale   = "CALSCALE" calparam ":" calvalue CRLF
+  --
+  -- calparam   = *(";" other-param)
+  --
+  -- calvalue   = "GREGORIAN"
+  -- @
   propertyP = viaPropertyTypeP $ \t ->
     case t :: Text of
       "GREGORIAN" -> pure CalendarScaleGregorian
       _ -> unfixableError $ PropertyParseErrorUnknownCalendarScale t
+
+  -- [section 3.7.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.7.1)
+  --
+  -- @
+  -- calscale   = "CALSCALE" calparam ":" calvalue CRLF
+  --
+  -- calparam   = *(";" other-param)
+  --
+  -- calvalue   = "GREGORIAN"
+  -- @
   propertyB =
     propertyTypeB . \case
       CalendarScaleGregorian -> "GREGORIAN" :: Text
@@ -570,7 +657,27 @@ instance NFData Method
 
 instance IsProperty Method where
   propertyName Proxy = "METHOD"
+
+  -- [section 3.7.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.7.2)
+  --
+  -- @
+  -- method     = "METHOD" metparam ":" metvalue CRLF
+  --
+  -- metparam   = *(";" other-param)
+  --
+  -- metvalue   = iana-token
+  -- @
   propertyP = wrapPropertyTypeP Method
+
+  -- [section 3.7.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.7.2)
+  --
+  -- @
+  -- method     = "METHOD" metparam ":" metvalue CRLF
+  --
+  -- metparam   = *(";" other-param)
+  --
+  -- metvalue   = iana-token
+  -- @
   propertyB = propertyTypeB . unMethod
 
 -- | X-WR-TIMEZONE
@@ -601,7 +708,19 @@ instance NFData CalendarTimeZoneIdentifier
 
 instance IsProperty CalendarTimeZoneIdentifier where
   propertyName Proxy = "X-WR-TIMEZONE"
+
+  -- [section 3.8.8.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.8.2)
+  --
+  -- @
+  -- x-prop = x-name *(";" icalparameter) ":" value CRLF
+  -- @
   propertyP = wrapPropertyTypeP CalendarTimeZoneIdentifier
+
+  -- [section 3.8.8.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.8.2)
+  --
+  -- @
+  -- x-prop = x-name *(";" icalparameter) ":" value CRLF
+  -- @
   propertyB = propertyTypeB . unCalendarTimeZoneIdentifier
 
 -- | Product Identifier
@@ -672,7 +791,31 @@ instance NFData ProductIdentifier
 
 instance IsProperty ProductIdentifier where
   propertyName Proxy = "PRODID"
+
+  -- [section 3.7.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.7.3)
+  --
+  -- @
+  -- prodid     = "PRODID" pidparam ":" pidvalue CRLF
+  --
+  -- pidparam   = *(";" other-param)
+  --
+  -- pidvalue   = text
+  -- ;Any text that describes the product and version
+  -- ;and that is generally assured of being unique.
+  -- @
   propertyP = wrapPropertyTypeP ProductIdentifier
+
+  -- [section 3.7.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.7.3)
+  --
+  -- @
+  -- prodid     = "PRODID" pidparam ":" pidvalue CRLF
+  --
+  -- pidparam   = *(";" other-param)
+  --
+  -- pidvalue   = text
+  -- ;Any text that describes the product and version
+  -- ;and that is generally assured of being unique.
+  -- @
   propertyB = propertyTypeB . unProductIdentifier
 
 -- |
@@ -730,6 +873,24 @@ instance NFData Version
 
 instance IsProperty Version where
   propertyName Proxy = "VERSION"
+
+  -- [section 3.7.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.7.4)
+  --
+  -- @
+  -- version    = "VERSION" verparam ":" vervalue CRLF
+  --
+  -- verparam   = *(";" other-param)
+  --
+  -- vervalue   = "2.0"         ;This memo
+  --            / maxver
+  --            / (minver ";" maxver)
+  --
+  -- minver     = <A IANA-registered iCalendar version identifier>
+  -- ;Minimum iCalendar version needed to parse the iCalendar object.
+  --
+  -- maxver     = <A IANA-registered iCalendar version identifier>
+  -- ;Maximum iCalendar version needed to parse the iCalendar object.
+  -- @
   propertyP clv = do
     conformMapAll PropertyParseErrorPropertyType PropertyFixableErrorPropertyType id $
       propertyTypeValueTypeP ValueDataTypeText clv
@@ -750,8 +911,39 @@ instance IsProperty Version where
     --            / (minver ";" maxver)
     -- @
     parseVersion (T.replace "\\;" ";" (contentLineValueRaw clv))
+
+  -- [section 3.7.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.7.4)
+  --
+  -- @
+  -- version    = "VERSION" verparam ":" vervalue CRLF
+  --
+  -- verparam   = *(";" other-param)
+  --
+  -- vervalue   = "2.0"         ;This memo
+  --            / maxver
+  --            / (minver ";" maxver)
+  --
+  -- minver     = <A IANA-registered iCalendar version identifier>
+  -- ;Minimum iCalendar version needed to parse the iCalendar object.
+  --
+  -- maxver     = <A IANA-registered iCalendar version identifier>
+  -- ;Maximum iCalendar version needed to parse the iCalendar object.
+  -- @
   propertyB = mkSimpleContentLineValue . renderVersion
 
+-- [section 3.7.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.7.4)
+--
+-- @
+-- vervalue   = "2.0"         ;This memo
+--            / maxver
+--            / (minver ";" maxver)
+--
+-- minver     = <A IANA-registered iCalendar version identifier>
+-- ;Minimum iCalendar version needed to parse the iCalendar object.
+--
+-- maxver     = <A IANA-registered iCalendar version identifier>
+-- ;Maximum iCalendar version needed to parse the iCalendar object.
+-- @
 parseVersion :: Text -> Conform PropertyParseError PropertyFixableError Void Version
 parseVersion t = do
   let identifierP :: Text -> Conform PropertyParseError PropertyFixableError Void VersionIdentifier
@@ -765,6 +957,19 @@ parseVersion t = do
     [minimumVersion, maximumVersion] -> Version . Just <$> identifierP minimumVersion <*> identifierP maximumVersion
     _ -> unfixableError $ PropertyParseErrorUnReadableVersion t
 
+-- [section 3.7.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.7.4)
+--
+-- @
+-- vervalue   = "2.0"         ;This memo
+--            / maxver
+--            / (minver ";" maxver)
+--
+-- minver     = <A IANA-registered iCalendar version identifier>
+-- ;Minimum iCalendar version needed to parse the iCalendar object.
+--
+-- maxver     = <A IANA-registered iCalendar version identifier>
+-- ;Maximum iCalendar version needed to parse the iCalendar object.
+-- @
 renderVersion :: Version -> Text
 renderVersion Version {..} =
   T.intercalate ";" $
@@ -932,6 +1137,21 @@ instance NFData Attachment
 
 instance IsProperty Attachment where
   propertyName Proxy = "ATTACH"
+
+  -- [section 3.8.1.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.1)
+  --
+  -- @
+  -- attach     = "ATTACH" attachparam ( ":" uri ) /
+  --              (
+  --                ";" "ENCODING" "=" "BASE64"
+  --                ";" "VALUE" "=" "BINARY"
+  --                ":" binary
+  --              )
+  --              CRLF
+  --
+  -- attachparam = *(
+  -- [...]
+  -- @
   propertyP clv = do
     mValue <- propertyParamP clv
     mFormatType <- propertyParamP clv
@@ -945,6 +1165,21 @@ instance IsProperty Attachment where
       -- Value Type:  The default value type for this property is URI.
       -- @
       Nothing -> wrapPropertyTypeP (AttachmentURI mFormatType) clv
+
+  -- [section 3.8.1.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.1)
+  --
+  -- @
+  -- attach     = "ATTACH" attachparam ( ":" uri ) /
+  --              (
+  --                ";" "ENCODING" "=" "BASE64"
+  --                ";" "VALUE" "=" "BINARY"
+  --                ":" binary
+  --              )
+  --              CRLF
+  --
+  -- attachparam = *(
+  -- [...]
+  -- @
   propertyB = \case
     -- [section 3.8.1.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.1)
     --
@@ -1056,9 +1291,29 @@ instance NFData Categories
 
 instance IsProperty Categories where
   propertyName Proxy = "CATEGORIES"
+
+  -- [section 3.8.1.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.2)
+  --
+  -- @
+  -- categories = "CATEGORIES" catparam ":" text *("," text)
+  --              CRLF
+  --
+  -- catparam   = *(
+  -- [...]
+  -- @
   propertyP clv = flip viaPropertyTypeNonEmptyP clv $ \categories -> do
     categoriesLanguage <- propertyParamP clv
     pure Categories {..}
+
+  -- [section 3.8.1.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.2)
+  --
+  -- @
+  -- categories = "CATEGORIES" catparam ":" text *("," text)
+  --              CRLF
+  --
+  -- catparam   = *(
+  -- [...]
+  -- @
   propertyB Categories {..} =
     insertMParam categoriesLanguage $
       propertyTypeNonEmptyB categories
@@ -1182,9 +1437,40 @@ instance NFData Classification
 
 instance IsProperty Classification where
   propertyName Proxy = "CLASS"
+
+  -- [section 3.8.1.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.3)
+  --
+  -- @
+  -- class      = "CLASS" classparam ":" classvalue CRLF
+  --
+  -- classparam = *(";" other-param)
+  --
+  -- classvalue = "PUBLIC" / "PRIVATE" / "CONFIDENTIAL" / iana-token
+  --            / x-name
+  -- ;Default is PUBLIC
+  -- @
   propertyP = wrapPropertyTypeP parseClassification
+
+  -- [section 3.8.1.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.3)
+  --
+  -- @
+  -- class      = "CLASS" classparam ":" classvalue CRLF
+  --
+  -- classparam = *(";" other-param)
+  --
+  -- classvalue = "PUBLIC" / "PRIVATE" / "CONFIDENTIAL" / iana-token
+  --            / x-name
+  -- ;Default is PUBLIC
+  -- @
   propertyB = propertyTypeB . renderClassification
 
+-- [section 3.8.1.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.3)
+--
+-- @
+-- classvalue = "PUBLIC" / "PRIVATE" / "CONFIDENTIAL" / iana-token
+--            / x-name
+-- ;Default is PUBLIC
+-- @
 parseClassification :: Text -> Classification
 parseClassification = \case
   "PUBLIC" -> ClassificationPublic
@@ -1192,6 +1478,13 @@ parseClassification = \case
   "CONFIDENTIAL" -> ClassificationConfidential
   t -> ClassificationOther t
 
+-- [section 3.8.1.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.3)
+--
+-- @
+-- classvalue = "PUBLIC" / "PRIVATE" / "CONFIDENTIAL" / iana-token
+--            / x-name
+-- ;Default is PUBLIC
+-- @
 renderClassification :: Classification -> Text
 renderClassification = \case
   ClassificationPublic -> "PUBLIC"
@@ -1282,10 +1575,28 @@ instance IsString Comment where
 
 instance IsProperty Comment where
   propertyName Proxy = "COMMENT"
+
+  -- [section 3.8.1.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.4)
+  --
+  -- @
+  -- comment    = "COMMENT" commparam ":" text CRLF
+  --
+  -- commparam  = *(
+  -- [...]
+  -- @
   propertyP clv = do
     commentAlternateTextRepresentation <- propertyParamP clv
     commentLanguage <- propertyParamP clv
     wrapPropertyTypeP (\commentContents -> Comment {..}) clv
+
+  -- [section 3.8.1.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.4)
+  --
+  -- @
+  -- comment    = "COMMENT" commparam ":" text CRLF
+  --
+  -- commparam  = *(
+  -- [...]
+  -- @
   propertyB Comment {..} =
     insertMParam commentAlternateTextRepresentation $
       insertMParam commentLanguage $
@@ -1402,10 +1713,28 @@ instance IsString Description where
 
 instance IsProperty Description where
   propertyName Proxy = "DESCRIPTION"
+
+  -- [section 3.8.1.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.5)
+  --
+  -- @
+  -- description = "DESCRIPTION" descparam ":" text CRLF
+  --
+  -- descparam   = *(
+  -- [...]
+  -- @
   propertyP clv = do
     descriptionAlternateTextRepresentation <- propertyParamP clv
     descriptionLanguage <- propertyParamP clv
     wrapPropertyTypeP (\descriptionContents -> Description {..}) clv
+
+  -- [section 3.8.1.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.5)
+  --
+  -- @
+  -- description = "DESCRIPTION" descparam ":" text CRLF
+  --
+  -- descparam   = *(
+  -- [...]
+  -- @
   propertyB Description {..} =
     insertMParam descriptionAlternateTextRepresentation $
       insertMParam descriptionLanguage $
@@ -1525,10 +1854,32 @@ instance NFData GeographicPosition
 
 instance IsProperty GeographicPosition where
   propertyName Proxy = "GEO"
+
+  -- [section 3.8.1.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.6)
+  --
+  -- @
+  -- geo        = "GEO" geoparam ":" geovalue CRLF
+  --
+  -- geoparam   = *(";" other-param)
+  --
+  -- geovalue   = float ";" float
+  -- ;Latitude and Longitude components
+  -- @
   propertyP clv = do
     conformMapAll PropertyParseErrorPropertyType PropertyFixableErrorPropertyType id $
       propertyTypeValueTypeP ValueDataTypeFloat clv
     parseGeographicPosition (contentLineValueRaw clv)
+
+  -- [section 3.8.1.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.6)
+  --
+  -- @
+  -- geo        = "GEO" geoparam ":" geovalue CRLF
+  --
+  -- geoparam   = *(";" other-param)
+  --
+  -- geovalue   = float ";" float
+  -- ;Latitude and Longitude components
+  -- @
   propertyB = mkSimpleContentLineValue . renderGeographicPosition
 
 -- | [section 3.1.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1.1)
@@ -1537,6 +1888,13 @@ instance IsProperty GeographicPosition where
 -- Some property values are defined in terms of multiple parts.  These
 -- structured property values MUST have their value parts separated by a
 -- SEMICOLON character.
+-- @
+--
+-- [section 3.8.1.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.6)
+--
+-- @
+-- geovalue   = float ";" float
+-- ;Latitude and Longitude components
 -- @
 parseGeographicPosition :: Text -> Conform PropertyParseError PropertyFixableError Void GeographicPosition
 parseGeographicPosition t = do
@@ -1550,6 +1908,12 @@ parseGeographicPosition t = do
       pure GeographicPosition {..}
     _ -> unfixableError $ PropertyParseErrorUnReadableGeographicPosition t
 
+-- [section 3.8.1.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.6)
+--
+-- @
+-- geovalue   = float ";" float
+-- ;Latitude and Longitude components
+-- @
 renderGeographicPosition :: GeographicPosition -> Text
 renderGeographicPosition GeographicPosition {..} =
   T.intercalate ";" [renderFloat geographicPositionLat, renderFloat geographicPositionLon]
@@ -1633,10 +1997,28 @@ instance IsString Location where
 
 instance IsProperty Location where
   propertyName Proxy = "LOCATION"
+
+  -- [section 3.8.1.7](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.7)
+  --
+  -- @
+  -- location   = "LOCATION"  locparam ":" text CRLF
+  --
+  -- locparam   = *(
+  -- [...]
+  -- @
   propertyP clv = do
     locationAlternateTextRepresentation <- propertyParamP clv
     locationLanguage <- propertyParamP clv
     wrapPropertyTypeP (\locationContents -> Location {..}) clv
+
+  -- [section 3.8.1.7](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.7)
+  --
+  -- @
+  -- location   = "LOCATION"  locparam ":" text CRLF
+  --
+  -- locparam   = *(
+  -- [...]
+  -- @
   propertyB Location {..} =
     insertMParam locationAlternateTextRepresentation $
       insertMParam locationLanguage $
@@ -1713,7 +2095,23 @@ instance NFData PercentComplete
 
 instance IsProperty PercentComplete where
   propertyName Proxy = "PERCENT-COMPLETE"
+
+  -- [section 3.8.1.8](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.8)
+  --
+  -- @
+  -- percent = "PERCENT-COMPLETE" pctparam ":" integer CRLF
+  --
+  -- pctparam   = *(";" other-param)
+  -- @
   propertyP = narrowIntegerPropertyP (propertyName (Proxy :: Proxy PercentComplete)) PercentComplete
+
+  -- [section 3.8.1.8](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.8)
+  --
+  -- @
+  -- percent = "PERCENT-COMPLETE" pctparam ":" integer CRLF
+  --
+  -- pctparam   = *(";" other-param)
+  -- @
   propertyB = propertyTypeB . (fromIntegral :: Word8 -> Int32) . unPercentComplete
 
 -- | Priority
@@ -1806,11 +2204,35 @@ instance NFData Priority
 
 instance IsProperty Priority where
   propertyName Proxy = "PRIORITY"
+
+  -- [section 3.8.1.9](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.9)
+  --
+  -- @
+  -- priority   = "PRIORITY" prioparam ":" priovalue CRLF
+  -- ;Default is zero (i.e., undefined).
+  --
+  -- prioparam  = *(";" other-param)
+  --
+  -- priovalue   = integer       ;Must be in the range [0..9]
+  --    ; All other values are reserved for future use.
+  -- @
   propertyP = viaPropertyTypeP $ \i -> do
     let clamped = min 9 (int32ToWord8Clamped i)
     let priority = Priority clamped
     when (toInteger clamped /= toInteger i) $ emitFixableError $ PropertyFixableErrorPriorityClamped i priority
     pure priority
+
+  -- [section 3.8.1.9](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.9)
+  --
+  -- @
+  -- priority   = "PRIORITY" prioparam ":" priovalue CRLF
+  -- ;Default is zero (i.e., undefined).
+  --
+  -- prioparam  = *(";" other-param)
+  --
+  -- priovalue   = integer       ;Must be in the range [0..9]
+  --    ; All other values are reserved for future use.
+  -- @
   propertyB = propertyTypeB . (fromIntegral :: Word8 -> Int32) . unPriority
 
 -- [section 3.8.1.9](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.9)
@@ -1908,9 +2330,27 @@ instance NFData Resources
 
 instance IsProperty Resources where
   propertyName Proxy = "RESOURCES"
+
+  -- [section 3.8.1.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.10)
+  --
+  -- @
+  -- resources  = "RESOURCES" resrcparam ":" text *("," text) CRLF
+  --
+  -- resrcparam = *(
+  -- [...]
+  -- @
   propertyP clv = flip viaPropertyTypeNonEmptyP clv $ \resources -> do
     resourcesLanguage <- propertyParamP clv
     pure Resources {..}
+
+  -- [section 3.8.1.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.10)
+  --
+  -- @
+  -- resources  = "RESOURCES" resrcparam ":" text *("," text) CRLF
+  --
+  -- resrcparam = *(
+  -- [...]
+  -- @
   propertyB Resources {..} =
     insertMParam resourcesLanguage $
       propertyTypeNonEmptyB resources
@@ -2127,11 +2567,90 @@ instance NFData Status
 
 instance IsProperty Status where
   propertyName Proxy = "STATUS"
+
+  -- [section 3.8.1.11](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.11)
+  --
+  -- @
+  -- status          = "STATUS" statparam ":" statvalue CRLF
+  --
+  -- statparam       = *(";" other-param)
+  --
+  -- statvalue       = (statvalue-event
+  --                 /  statvalue-todo
+  --                 /  statvalue-jour)
+  --
+  -- statvalue-event = "TENTATIVE"    ;Indicates event is tentative.
+  --                 / "CONFIRMED"    ;Indicates event is definite.
+  --                 / "CANCELLED"    ;Indicates event was cancelled.
+  -- ;Status values for a "VEVENT"
+  --
+  -- statvalue-todo  = "NEEDS-ACTION" ;Indicates to-do needs action.
+  --                 / "COMPLETED"    ;Indicates to-do completed.
+  --                 / "IN-PROCESS"   ;Indicates to-do in process of.
+  --                 / "CANCELLED"    ;Indicates to-do was cancelled.
+  -- ;Status values for "VTODO".
+  --
+  -- statvalue-jour  = "DRAFT"        ;Indicates journal is draft.
+  --                 / "FINAL"        ;Indicates journal is final.
+  --                 / "CANCELLED"    ;Indicates journal is removed.
+  -- ;Status values for "VJOURNAL".
+  -- @
   propertyP = viaPropertyTypeP $ \t -> case parseStatus t of
     Nothing -> unfixableError $ PropertyParseErrorUnknownStatus t
     Just s -> pure s
+
+  -- [section 3.8.1.11](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.11)
+  --
+  -- @
+  -- status          = "STATUS" statparam ":" statvalue CRLF
+  --
+  -- statparam       = *(";" other-param)
+  --
+  -- statvalue       = (statvalue-event
+  --                 /  statvalue-todo
+  --                 /  statvalue-jour)
+  --
+  -- statvalue-event = "TENTATIVE"    ;Indicates event is tentative.
+  --                 / "CONFIRMED"    ;Indicates event is definite.
+  --                 / "CANCELLED"    ;Indicates event was cancelled.
+  -- ;Status values for a "VEVENT"
+  --
+  -- statvalue-todo  = "NEEDS-ACTION" ;Indicates to-do needs action.
+  --                 / "COMPLETED"    ;Indicates to-do completed.
+  --                 / "IN-PROCESS"   ;Indicates to-do in process of.
+  --                 / "CANCELLED"    ;Indicates to-do was cancelled.
+  -- ;Status values for "VTODO".
+  --
+  -- statvalue-jour  = "DRAFT"        ;Indicates journal is draft.
+  --                 / "FINAL"        ;Indicates journal is final.
+  --                 / "CANCELLED"    ;Indicates journal is removed.
+  -- ;Status values for "VJOURNAL".
+  -- @
   propertyB = propertyTypeB . renderStatus
 
+-- [section 3.8.1.11](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.11)
+--
+-- @
+-- statvalue       = (statvalue-event
+--                 /  statvalue-todo
+--                 /  statvalue-jour)
+--
+-- statvalue-event = "TENTATIVE"    ;Indicates event is tentative.
+--                 / "CONFIRMED"    ;Indicates event is definite.
+--                 / "CANCELLED"    ;Indicates event was cancelled.
+-- ;Status values for a "VEVENT"
+--
+-- statvalue-todo  = "NEEDS-ACTION" ;Indicates to-do needs action.
+--                 / "COMPLETED"    ;Indicates to-do completed.
+--                 / "IN-PROCESS"   ;Indicates to-do in process of.
+--                 / "CANCELLED"    ;Indicates to-do was cancelled.
+-- ;Status values for "VTODO".
+--
+-- statvalue-jour  = "DRAFT"        ;Indicates journal is draft.
+--                 / "FINAL"        ;Indicates journal is final.
+--                 / "CANCELLED"    ;Indicates journal is removed.
+-- ;Status values for "VJOURNAL".
+-- @
 parseStatus :: Text -> Maybe Status
 parseStatus = \case
   "TENTATIVE" -> pure StatusTentative
@@ -2146,6 +2665,29 @@ parseStatus = \case
   "FINAL" -> pure StatusFinal
   _ -> Nothing
 
+-- [section 3.8.1.11](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.11)
+--
+-- @
+-- statvalue       = (statvalue-event
+--                 /  statvalue-todo
+--                 /  statvalue-jour)
+--
+-- statvalue-event = "TENTATIVE"    ;Indicates event is tentative.
+--                 / "CONFIRMED"    ;Indicates event is definite.
+--                 / "CANCELLED"    ;Indicates event was cancelled.
+-- ;Status values for a "VEVENT"
+--
+-- statvalue-todo  = "NEEDS-ACTION" ;Indicates to-do needs action.
+--                 / "COMPLETED"    ;Indicates to-do completed.
+--                 / "IN-PROCESS"   ;Indicates to-do in process of.
+--                 / "CANCELLED"    ;Indicates to-do was cancelled.
+-- ;Status values for "VTODO".
+--
+-- statvalue-jour  = "DRAFT"        ;Indicates journal is draft.
+--                 / "FINAL"        ;Indicates journal is final.
+--                 / "CANCELLED"    ;Indicates journal is removed.
+-- ;Status values for "VJOURNAL".
+-- @
 renderStatus :: Status -> Text
 renderStatus = \case
   StatusTentative -> "TENTATIVE"
@@ -2245,10 +2787,28 @@ instance IsString Summary where
 
 instance IsProperty Summary where
   propertyName Proxy = "SUMMARY"
+
+  -- [section 3.8.1.12](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.12)
+  --
+  -- @
+  -- summary    = "SUMMARY" summparam ":" text CRLF
+  --
+  -- summparam  = *(
+  -- [...]
+  -- @
   propertyP clv = do
     summaryAlternateTextRepresentation <- propertyParamP clv
     summaryLanguage <- propertyParamP clv
     wrapPropertyTypeP (\summaryContents -> Summary {..}) clv
+
+  -- [section 3.8.1.12](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.12)
+  --
+  -- @
+  -- summary    = "SUMMARY" summparam ":" text CRLF
+  --
+  -- summparam  = *(
+  -- [...]
+  -- @
   propertyB Summary {..} =
     insertMParam summaryAlternateTextRepresentation $
       insertMParam summaryLanguage $
@@ -2310,7 +2870,23 @@ instance NFData DateTimeCompleted
 
 instance IsProperty DateTimeCompleted where
   propertyName Proxy = "COMPLETED"
+
+  -- [section 3.8.2.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.1)
+  --
+  -- @
+  -- completed  = "COMPLETED" compparam ":" date-time CRLF
+  --
+  -- compparam  = *(";" other-param)
+  -- @
   propertyP = fmap DateTimeCompleted . utcDateTimeP
+
+  -- [section 3.8.2.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.1)
+  --
+  -- @
+  -- completed  = "COMPLETED" compparam ":" date-time CRLF
+  --
+  -- compparam  = *(";" other-param)
+  -- @
   propertyB = dateTimeUTCB . unDateTimeCompleted
 
 -- | Date Time End
@@ -2400,6 +2976,17 @@ instance NFData DateTimeEnd
 
 instance IsProperty DateTimeEnd where
   propertyName Proxy = "DTEND"
+
+  -- [section 3.8.2.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.2)
+  --
+  -- @
+  -- dtend      = "DTEND" dtendparam ":" dtendval CRLF
+  --
+  -- dtendparam = *(
+  -- [...]
+  -- dtendval   = date-time / date
+  -- ;Value MUST match value type
+  -- @
   propertyP clv = do
     mValue <- propertyParamP clv
     case mValue of
@@ -2413,6 +3000,16 @@ instance IsProperty DateTimeEnd where
       -- @
       Nothing -> wrapDateTimeOrDateP DateTimeEndDateTime DateTimeEndDate clv
 
+  -- [section 3.8.2.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.2)
+  --
+  -- @
+  -- dtend      = "DTEND" dtendparam ":" dtendval CRLF
+  --
+  -- dtendparam = *(
+  -- [...]
+  -- dtendval   = date-time / date
+  -- ;Value MUST match value type
+  -- @
   propertyB = \case
     DateTimeEndDateTime dateTime -> propertyTypeB dateTime
     -- [section 3.8.2.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.2)
@@ -2517,6 +3114,17 @@ instance NFData DateTimeDue
 
 instance IsProperty DateTimeDue where
   propertyName Proxy = "DUE"
+
+  -- [section 3.8.2.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.3)
+  --
+  -- @
+  -- due        = "DUE" dueparam ":" dueval CRLF
+  --
+  -- dueparam   = *(
+  -- [...]
+  -- dueval     = date-time / date
+  -- ;Value MUST match value type
+  -- @
   propertyP clv = do
     mValue <- propertyParamP clv
     case mValue of
@@ -2530,6 +3138,16 @@ instance IsProperty DateTimeDue where
       -- @
       Nothing -> wrapDateTimeOrDateP DateTimeDueDateTime DateTimeDueDate clv
 
+  -- [section 3.8.2.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.3)
+  --
+  -- @
+  -- due        = "DUE" dueparam ":" dueval CRLF
+  --
+  -- dueparam   = *(
+  -- [...]
+  -- dueval     = date-time / date
+  -- ;Value MUST match value type
+  -- @
   propertyB = \case
     DateTimeDueDateTime dateTime -> propertyTypeB dateTime
     -- [section 3.8.2.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.2)
@@ -2642,6 +3260,17 @@ instance NFData DateTimeStart
 
 instance IsProperty DateTimeStart where
   propertyName Proxy = "DTSTART"
+
+  -- [section 3.8.2.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.4)
+  --
+  -- @
+  -- dtstart    = "DTSTART" dtstparam ":" dtstval CRLF
+  --
+  -- dtstparam  = *(
+  -- [...]
+  -- dtstval    = date-time / date
+  -- ;Value MUST match value type
+  -- @
   propertyP clv = do
     mValue <- propertyParamP clv
     case mValue of
@@ -2654,6 +3283,17 @@ instance IsProperty DateTimeStart where
       -- Value Type:  The default value type is DATE-TIME.
       -- @
       Nothing -> wrapDateTimeOrDateP DateTimeStartDateTime DateTimeStartDate clv
+
+  -- [section 3.8.2.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.4)
+  --
+  -- @
+  -- dtstart    = "DTSTART" dtstparam ":" dtstval CRLF
+  --
+  -- dtstparam  = *(
+  -- [...]
+  -- dtstval    = date-time / date
+  -- ;Value MUST match value type
+  -- @
   propertyB = \case
     DateTimeStartDateTime dateTime -> propertyTypeB dateTime
     -- [section 3.8.2.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.2)
@@ -2722,7 +3362,25 @@ traverseDateTimeStartTimeZone visit = \case
 -- @
 instance IsProperty Duration where
   propertyName Proxy = "DURATION"
+
+  -- [section 3.8.2.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.5)
+  --
+  -- @
+  -- duration   = "DURATION" durparam ":" dur-value CRLF
+  --              ;consisting of a positive duration of time.
+  --
+  -- durparam   = *(";" other-param)
+  -- @
   propertyP = wrapPropertyTypeP id
+
+  -- [section 3.8.2.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.5)
+  --
+  -- @
+  -- duration   = "DURATION" durparam ":" dur-value CRLF
+  --              ;consisting of a positive duration of time.
+  --
+  -- durparam   = *(";" other-param)
+  -- @
   propertyB = propertyTypeB
 
 -- | Free/Busy Time
@@ -2800,9 +3458,31 @@ instance NFData FreeBusyIntervals
 
 instance IsProperty FreeBusyIntervals where
   propertyName Proxy = "FREEBUSY"
+
+  -- [section 3.8.2.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.6)
+  --
+  -- @
+  -- freebusy   = "FREEBUSY" fbparam ":" fbvalue CRLF
+  --
+  -- fbparam    = *(
+  -- [...]
+  -- fbvalue    = period *("," period)
+  -- ;Time value MUST be in the UTC time format.
+  -- @
   propertyP clv = flip viaPropertyTypeNonEmptyP clv $ \freeBusyIntervals -> do
     freeBusyIntervalsType <- propertyParamWithDefaultP defaultFreeBusyTimeType clv
     pure FreeBusyIntervals {..}
+
+  -- [section 3.8.2.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.6)
+  --
+  -- @
+  -- freebusy   = "FREEBUSY" fbparam ":" fbvalue CRLF
+  --
+  -- fbparam    = *(
+  -- [...]
+  -- fbvalue    = period *("," period)
+  -- ;Time value MUST be in the UTC time format.
+  -- @
   propertyB FreeBusyIntervals {..} =
     insertParam freeBusyIntervalsType $
       propertyTypeNonEmptyB freeBusyIntervals
@@ -2891,17 +3571,63 @@ instance NFData Transparency
 
 instance IsProperty Transparency where
   propertyName Proxy = "TRANSP"
+
+  -- [section 3.8.2.7](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.7)
+  --
+  -- @
+  -- transp     = "TRANSP" transparam ":" transvalue CRLF
+  --
+  -- transparam = *(";" other-param)
+  --
+  -- transvalue = "OPAQUE"
+  --             ;Blocks or opaque on busy time searches.
+  --             / "TRANSPARENT"
+  --             ;Transparent on busy time searches.
+  -- ;Default value is OPAQUE
+  -- @
   propertyP = viaPropertyTypeP $ \t -> case parseTransparency t of
     Nothing -> unfixableError $ PropertyParseErrorUnknownTransparency t
     Just s -> pure s
+
+  -- [section 3.8.2.7](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.7)
+  --
+  -- @
+  -- transp     = "TRANSP" transparam ":" transvalue CRLF
+  --
+  -- transparam = *(";" other-param)
+  --
+  -- transvalue = "OPAQUE"
+  --             ;Blocks or opaque on busy time searches.
+  --             / "TRANSPARENT"
+  --             ;Transparent on busy time searches.
+  -- ;Default value is OPAQUE
+  -- @
   propertyB = propertyTypeB . renderTransparency
 
+-- [section 3.8.2.7](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.7)
+--
+-- @
+-- transvalue = "OPAQUE"
+--             ;Blocks or opaque on busy time searches.
+--             / "TRANSPARENT"
+--             ;Transparent on busy time searches.
+-- ;Default value is OPAQUE
+-- @
 parseTransparency :: Text -> Maybe Transparency
 parseTransparency = \case
   "TRANSPARENT" -> pure TransparencyTransparent
   "OPAQUE" -> pure TransparencyOpaque
   _ -> Nothing
 
+-- [section 3.8.2.7](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.7)
+--
+-- @
+-- transvalue = "OPAQUE"
+--             ;Blocks or opaque on busy time searches.
+--             / "TRANSPARENT"
+--             ;Transparent on busy time searches.
+-- ;Default value is OPAQUE
+-- @
 renderTransparency :: Transparency -> Text
 renderTransparency = \case
   TransparencyTransparent -> "TRANSPARENT"
@@ -2998,7 +3724,29 @@ instance NFData TimeZoneIdentifier
 
 instance IsProperty TimeZoneIdentifier where
   propertyName Proxy = "TZID"
+
+  -- [section 3.8.3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.3.1)
+  --
+  -- @
+  -- tzid       = "TZID" tzidpropparam ":" [tzidprefix] text CRLF
+  --
+  -- tzidpropparam      = *(";" other-param)
+  --
+  -- ;tzidprefix        = "/"
+  -- ; Defined previously. Just listed here for reader convenience.
+  -- @
   propertyP = wrapPropertyTypeP TimeZoneIdentifier
+
+  -- [section 3.8.3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.3.1)
+  --
+  -- @
+  -- tzid       = "TZID" tzidpropparam ":" [tzidprefix] text CRLF
+  --
+  -- tzidpropparam      = *(";" other-param)
+  --
+  -- ;tzidprefix        = "/"
+  -- ; Defined previously. Just listed here for reader convenience.
+  -- @
   propertyB = propertyTypeB . unTimeZoneIdentifier
 
 tzidParam :: TimeZoneIdentifier -> TimeZoneIdentifierParam
@@ -3108,9 +3856,27 @@ instance IsString TimeZoneName where
 
 instance IsProperty TimeZoneName where
   propertyName Proxy = "TZNAME"
+
+  -- [section 3.8.3.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.3.2)
+  --
+  -- @
+  -- tzname     = "TZNAME" tznparam ":" text CRLF
+  --
+  -- tznparam   = *(
+  -- [...]
+  -- @
   propertyP clv = do
     timeZoneNameLanguage <- propertyParamP clv
     wrapPropertyTypeP (\timeZoneNameContents -> TimeZoneName {..}) clv
+
+  -- [section 3.8.3.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.3.2)
+  --
+  -- @
+  -- tzname     = "TZNAME" tznparam ":" text CRLF
+  --
+  -- tznparam   = *(
+  -- [...]
+  -- @
   propertyB TimeZoneName {..} =
     insertMParam timeZoneNameLanguage $
       propertyTypeB timeZoneNameContents
@@ -3174,7 +3940,25 @@ instance NFData TimeZoneOffsetFrom
 
 instance IsProperty TimeZoneOffsetFrom where
   propertyName Proxy = "TZOFFSETFROM"
+
+  -- [section 3.8.3.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.3.3)
+  --
+  -- @
+  -- tzoffsetfrom       = "TZOFFSETFROM" frmparam ":" utc-offset
+  --                      CRLF
+  --
+  -- frmparam   = *(";" other-param)
+  -- @
   propertyP = wrapPropertyTypeP TimeZoneOffsetFrom
+
+  -- [section 3.8.3.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.3.3)
+  --
+  -- @
+  -- tzoffsetfrom       = "TZOFFSETFROM" frmparam ":" utc-offset
+  --                      CRLF
+  --
+  -- frmparam   = *(";" other-param)
+  -- @
   propertyB = propertyTypeB . unTimeZoneOffsetFrom
 
 -- | Timezone Offset To
@@ -3226,7 +4010,23 @@ instance NFData TimeZoneOffsetTo
 
 instance IsProperty TimeZoneOffsetTo where
   propertyName Proxy = "TZOFFSETTO"
+
+  -- [section 3.8.3.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.3.4)
+  --
+  -- @
+  -- tzoffsetto = "TZOFFSETTO" toparam ":" utc-offset CRLF
+  --
+  -- toparam    = *(";" other-param)
+  -- @
   propertyP = wrapPropertyTypeP TimeZoneOffsetTo
+
+  -- [section 3.8.3.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.3.4)
+  --
+  -- @
+  -- tzoffsetto = "TZOFFSETTO" toparam ":" utc-offset CRLF
+  --
+  -- toparam    = *(";" other-param)
+  -- @
   propertyB = propertyTypeB . unTimeZoneOffsetTo
 
 -- | Time Zone URL
@@ -3286,7 +4086,23 @@ instance NFData TimeZoneURL
 
 instance IsProperty TimeZoneURL where
   propertyName Proxy = "TZURL"
+
+  -- [section 3.8.3.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.3.5)
+  --
+  -- @
+  -- tzurl      = "TZURL" tzurlparam ":" uri CRLF
+  --
+  -- tzurlparam = *(";" other-param)
+  -- @
   propertyP = wrapPropertyTypeP TimeZoneURL
+
+  -- [section 3.8.3.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.3.5)
+  --
+  -- @
+  -- tzurl      = "TZURL" tzurlparam ":" uri CRLF
+  --
+  -- tzurlparam = *(";" other-param)
+  -- @
   propertyB = propertyTypeB . unTimeZoneURL
 
 -- [section 3.8.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4)
@@ -3463,6 +4279,15 @@ instance NFData Attendee
 
 instance IsProperty Attendee where
   propertyName Proxy = "ATTENDEE"
+
+  -- [section 3.8.4.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4.1)
+  --
+  -- @
+  -- attendee   = "ATTENDEE" attparam ":" cal-address CRLF
+  --
+  -- attparam   = *(
+  -- [...]
+  -- @
   propertyP clv = flip viaPropertyTypeP clv $ \attendeeCalAddress -> do
     attendeeCommonName <- propertyParamP clv
     attendeeCalendarUserType <- fromMaybe defaultCalendarUserType <$> propertyParamP clv
@@ -3477,6 +4302,15 @@ instance IsProperty Attendee where
     attendeeSentBy <- propertyParamP clv
     attendeeEmail <- propertyParamP clv
     pure Attendee {..}
+
+  -- [section 3.8.4.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4.1)
+  --
+  -- @
+  -- attendee   = "ATTENDEE" attparam ":" cal-address CRLF
+  --
+  -- attparam   = *(
+  -- [...]
+  -- @
   propertyB Attendee {..} =
     insertMParam attendeeCommonName
       . insertParamWithDefault defaultCalendarUserType attendeeCalendarUserType
@@ -3619,10 +4453,28 @@ instance NFData Contact
 
 instance IsProperty Contact where
   propertyName Proxy = "CONTACT"
+
+  -- [section 3.8.4.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4.2)
+  --
+  -- @
+  -- contact    = "CONTACT" contparam ":" text CRLF
+  --
+  -- contparam  = *(
+  -- [...]
+  -- @
   propertyP clv = flip viaPropertyTypeP clv $ \contactInfo -> do
     contactAlternateTextRepresentation <- propertyParamP clv
     contactLanguage <- propertyParamP clv
     pure Contact {..}
+
+  -- [section 3.8.4.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4.2)
+  --
+  -- @
+  -- contact    = "CONTACT" contparam ":" text CRLF
+  --
+  -- contparam  = *(
+  -- [...]
+  -- @
   propertyB Contact {..} =
     insertMParam contactAlternateTextRepresentation
       . insertMParam contactLanguage
@@ -3739,6 +4591,16 @@ instance NFData Organizer
 
 instance IsProperty Organizer where
   propertyName Proxy = "ORGANIZER"
+
+  -- [section 3.8.4.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4.3)
+  --
+  -- @
+  -- organizer  = "ORGANIZER" orgparam ":"
+  --              cal-address CRLF
+  --
+  -- orgparam   = *(
+  -- [...]
+  -- @
   propertyP clv = flip viaPropertyTypeP clv $ \organizerCalAddress -> do
     organizerCommonName <- propertyParamP clv
     organizerDirectoryEntryReference <- propertyParamP clv
@@ -3746,6 +4608,16 @@ instance IsProperty Organizer where
     organizerSentBy <- propertyParamP clv
     organizerEmail <- propertyParamP clv
     pure Organizer {..}
+
+  -- [section 3.8.4.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4.3)
+  --
+  -- @
+  -- organizer  = "ORGANIZER" orgparam ":"
+  --              cal-address CRLF
+  --
+  -- orgparam   = *(
+  -- [...]
+  -- @
   propertyB Organizer {..} =
     insertMParam organizerCommonName
       . insertMParam organizerDirectoryEntryReference
@@ -3899,6 +4771,17 @@ instance NFData RecurrenceIdentifier
 
 instance IsProperty RecurrenceIdentifier where
   propertyName Proxy = "RECURRENCE-ID"
+
+  -- [section 3.8.4.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4.4)
+  --
+  -- @
+  -- recurid    = "RECURRENCE-ID" ridparam ":" ridval CRLF
+  --
+  -- ridparam   = *(
+  -- [...]
+  -- ridval     = date-time / date
+  -- ;Value MUST match value type
+  -- @
   propertyP clv = do
     mValue <- propertyParamP clv
     mRecurrenceRangeIdentifier <- propertyParamP clv
@@ -3912,6 +4795,17 @@ instance IsProperty RecurrenceIdentifier where
       -- Value Type:  The default value type is DATE-TIME.
       -- @
       Nothing -> wrapDateTimeOrDateP (RecurrenceIdentifierDateTime mRecurrenceRangeIdentifier) (RecurrenceIdentifierDate mRecurrenceRangeIdentifier) clv
+
+  -- [section 3.8.4.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4.4)
+  --
+  -- @
+  -- recurid    = "RECURRENCE-ID" ridparam ":" ridval CRLF
+  --
+  -- ridparam   = *(
+  -- [...]
+  -- ridval     = date-time / date
+  -- ;Value MUST match value type
+  -- @
   propertyB = \case
     -- [section 3.8.2.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.2)
     --
@@ -4235,6 +5129,34 @@ instance NFData RelatedTo
 
 instance IsProperty RelatedTo where
   propertyName Proxy = "RELATED-TO"
+
+  -- [section 3.8.4.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4.5)
+  --
+  -- @
+  -- related    = "RELATED-TO" relparam ":" text CRLF
+  --
+  -- relparam   = *(
+  -- [...]
+  -- @
+  --
+  -- [RFC 9253 section 9.1](https://datatracker.ietf.org/doc/html/rfc9253#section-9.1)
+  --
+  -- @
+  -- related    = "RELATED-TO" relparam ":"
+  --                          ( text / ; for VALUE=UID
+  --                            uri /  ; for VALUE=URI
+  --                            text ) ; for VALUE=TEXT or default
+  --              CRLF
+  --
+  -- relparam   = ; the elements herein may appear in any order,
+  --              ; and the order is not significant.
+  --              [";" "VALUE" "=" ("UID" /
+  --                                "URI" /
+  --                                "TEXT")]
+  --              [";" reltypeparam]
+  --              [";" gapparam]
+  --              *(";" other-param)
+  -- @
   propertyP clv = do
     mValue <- propertyParamP clv
     relatedToRelationshipType <- propertyParamWithDefaultP defaultRelationshipType clv
@@ -4279,6 +5201,34 @@ instance IsProperty RelatedTo where
         then RelativeUID <$> hierarchicalRelativeP relatedToRelationshipType relative
         else pure relative
     pure RelatedTo {..}
+
+  -- [section 3.8.4.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4.5)
+  --
+  -- @
+  -- related    = "RELATED-TO" relparam ":" text CRLF
+  --
+  -- relparam   = *(
+  -- [...]
+  -- @
+  --
+  -- [RFC 9253 section 9.1](https://datatracker.ietf.org/doc/html/rfc9253#section-9.1)
+  --
+  -- @
+  -- related    = "RELATED-TO" relparam ":"
+  --                          ( text / ; for VALUE=UID
+  --                            uri /  ; for VALUE=URI
+  --                            text ) ; for VALUE=TEXT or default
+  --              CRLF
+  --
+  -- relparam   = ; the elements herein may appear in any order,
+  --              ; and the order is not significant.
+  --              [";" "VALUE" "=" ("UID" /
+  --                                "URI" /
+  --                                "TEXT")]
+  --              [";" reltypeparam]
+  --              [";" gapparam]
+  --              *(";" other-param)
+  -- @
   propertyB RelatedTo {..} =
     insertParamWithDefault defaultRelationshipType relatedToRelationshipType $
       insertMParam relatedToGap $
@@ -4299,6 +5249,16 @@ instance IsProperty RelatedTo where
 --
 -- A TEXT is written the same way as a UID, so it is read as one.
 -- A URI does not say which UID it stands for, so it is refused.
+--
+-- [RFC 9253 section 9.1](https://datatracker.ietf.org/doc/html/rfc9253#section-9.1)
+--
+-- @
+-- related    = "RELATED-TO" relparam ":"
+--                          ( text / ; for VALUE=UID
+--                            uri /  ; for VALUE=URI
+--                            text ) ; for VALUE=TEXT or default
+--              CRLF
+-- @
 hierarchicalRelativeP :: RelationshipType -> Relative -> Conform PropertyParseError PropertyFixableError Void UID
 hierarchicalRelativeP relationshipType = \case
   RelativeUID uid -> pure uid
@@ -4438,7 +5398,23 @@ instance NFData URL
 
 instance IsProperty URL where
   propertyName Proxy = "URL"
+
+  -- [section 3.8.4.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4.6)
+  --
+  -- @
+  -- url        = "URL" urlparam ":" uri CRLF
+  --
+  -- urlparam   = *(";" other-param)
+  -- @
   propertyP = wrapPropertyTypeP URL
+
+  -- [section 3.8.4.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4.6)
+  --
+  -- @
+  -- url        = "URL" urlparam ":" uri CRLF
+  --
+  -- urlparam   = *(";" other-param)
+  -- @
   propertyB = propertyTypeB . unURL
 
 -- | Unique Identifier
@@ -4576,12 +5552,42 @@ instance NFData UID
 -- @
 instance IsPropertyType UID where
   propertyTypeValueType Proxy = ValueDataTypeUID
+
+  -- [section 3.3.11](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.11)
+  --
+  -- @
+  -- text       = *(TSAFE-CHAR / ":" / DQUOTE / ESCAPED-CHAR)
+  --    ; Folded according to description above
+  -- @
   propertyTypeP = fmap UID . propertyTypeP
+
+  -- [section 3.3.11](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.11)
+  --
+  -- @
+  -- text       = *(TSAFE-CHAR / ":" / DQUOTE / ESCAPED-CHAR)
+  --    ; Folded according to description above
+  -- @
   propertyTypeB = propertyTypeB . unUID
 
 instance IsProperty UID where
   propertyName Proxy = "UID"
+
+  -- [section 3.8.4.7](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4.7)
+  --
+  -- @
+  -- uid        = "UID" uidparam ":" text CRLF
+  --
+  -- uidparam   = *(";" other-param)
+  -- @
   propertyP = wrapPropertyTypeP UID
+
+  -- [section 3.8.4.7](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4.7)
+  --
+  -- @
+  -- uid        = "UID" uidparam ":" text CRLF
+  --
+  -- uidparam   = *(";" other-param)
+  -- @
   propertyB = propertyTypeB . unUID
 
 -- | Exception Date-Times
@@ -4773,6 +5779,17 @@ instance NFData ExceptionDateTimes
 
 instance IsProperty ExceptionDateTimes where
   propertyName Proxy = "EXDATE"
+
+  -- [section 3.8.5.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.1)
+  --
+  -- @
+  -- exdate     = "EXDATE" exdtparam ":" exdtval *("," exdtval) CRLF
+  --
+  -- exdtparam  = *(
+  -- [...]
+  -- exdtval    = date-time / date
+  -- ;Value MUST match value type
+  -- @
   propertyP clv = do
     mValue <- propertyParamP clv
     -- [section 3.8.5.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.1)
@@ -4786,6 +5803,16 @@ instance IsProperty ExceptionDateTimes where
       Just _ -> unfixableError $ PropertyParseErrorValueMismatch "EXDATE" mValue (Just ValueDataTypeDateTime) [ValueDataTypeDate]
       Nothing -> wrapDateTimeOrDateP ExceptionDateTimes ExceptionDateTimesDates clv
 
+  -- [section 3.8.5.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.1)
+  --
+  -- @
+  -- exdate     = "EXDATE" exdtparam ":" exdtval *("," exdtval) CRLF
+  --
+  -- exdtparam  = *(
+  -- [...]
+  -- exdtval    = date-time / date
+  -- ;Value MUST match value type
+  -- @
   propertyB = \case
     ExceptionDateTimes dts -> propertyTypeB dts
     -- [section 3.8.5.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.1)
@@ -4942,6 +5969,17 @@ instance NFData RecurrenceDateTimes
 
 instance IsProperty RecurrenceDateTimes where
   propertyName Proxy = "RDATE"
+
+  -- [section 3.8.5.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.2)
+  --
+  -- @
+  -- rdate      = "RDATE" rdtparam ":" rdtval *("," rdtval) CRLF
+  --
+  -- rdtparam   = *(
+  -- [...]
+  -- rdtval     = date-time / date / period
+  -- ;Value MUST match value type
+  -- @
   propertyP clv = do
     mValue <- propertyParamP clv
     case mValue of
@@ -4956,6 +5994,16 @@ instance IsProperty RecurrenceDateTimes where
       -- @
       Nothing -> wrapDateTimeOrDateP RecurrenceDateTimes RecurrenceDateTimesDates clv
 
+  -- [section 3.8.5.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.2)
+  --
+  -- @
+  -- rdate      = "RDATE" rdtparam ":" rdtval *("," rdtval) CRLF
+  --
+  -- rdtparam   = *(
+  -- [...]
+  -- rdtval     = date-time / date / period
+  -- ;Value MUST match value type
+  -- @
   propertyB = \case
     RecurrenceDateTimes dts -> propertyTypeB dts
     -- [section 3.8.5.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.1)
@@ -5053,7 +6101,23 @@ traverseRecurrenceDateTimesTimeZone visit = \case
 -- @
 instance IsProperty RecurrenceRule where
   propertyName Proxy = "RRULE"
+
+  -- [section 3.8.5.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.3)
+  --
+  -- @
+  -- rrule      = "RRULE" rrulparam ":" recur CRLF
+  --
+  -- rrulparam  = *(";" other-param)
+  -- @
   propertyP = wrapPropertyTypeP id
+
+  -- [section 3.8.5.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.3)
+  --
+  -- @
+  -- rrule      = "RRULE" rrulparam ":" recur CRLF
+  --
+  -- rrulparam  = *(";" other-param)
+  -- @
   propertyB = recurrenceRuleB
 
 -- [section 3.8.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.6)
@@ -5174,9 +6238,37 @@ instance NFData Action
 
 instance IsProperty Action where
   propertyName Proxy = "ACTION"
+
+  -- [section 3.8.6.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.6.1)
+  --
+  -- @
+  -- action      = "ACTION" actionparam ":" actionvalue CRLF
+  --
+  -- actionparam = *(";" other-param)
+  --
+  -- actionvalue = "AUDIO" / "DISPLAY" / "EMAIL"
+  --             / iana-token / x-name
+  -- @
   propertyP = wrapPropertyTypeP parseAction
+
+  -- [section 3.8.6.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.6.1)
+  --
+  -- @
+  -- action      = "ACTION" actionparam ":" actionvalue CRLF
+  --
+  -- actionparam = *(";" other-param)
+  --
+  -- actionvalue = "AUDIO" / "DISPLAY" / "EMAIL"
+  --             / iana-token / x-name
+  -- @
   propertyB = propertyTypeB . renderAction
 
+-- [section 3.8.6.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.6.1)
+--
+-- @
+-- actionvalue = "AUDIO" / "DISPLAY" / "EMAIL"
+--             / iana-token / x-name
+-- @
 parseAction :: Text -> Action
 parseAction = \case
   "AUDIO" -> ActionAudio
@@ -5184,6 +6276,12 @@ parseAction = \case
   "EMAIL" -> ActionEmail
   t -> ActionOther t
 
+-- [section 3.8.6.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.6.1)
+--
+-- @
+-- actionvalue = "AUDIO" / "DISPLAY" / "EMAIL"
+--             / iana-token / x-name
+-- @
 renderAction :: Action -> Text
 renderAction = \case
   ActionAudio -> "AUDIO"
@@ -5238,7 +6336,25 @@ instance NFData Repeat
 
 instance IsProperty Repeat where
   propertyName Proxy = "REPEAT"
+
+  -- [section 3.8.6.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.6.2)
+  --
+  -- @
+  -- repeat  = "REPEAT" repparam ":" integer CRLF
+  -- ;Default is "0", zero.
+  --
+  -- repparam   = *(";" other-param)
+  -- @
   propertyP = wrapPropertyTypeP Repeat
+
+  -- [section 3.8.6.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.6.2)
+  --
+  -- @
+  -- repeat  = "REPEAT" repparam ":" integer CRLF
+  -- ;Default is "0", zero.
+  --
+  -- repparam   = *(";" other-param)
+  -- @
   propertyB = propertyTypeB . unRepeat
 
 -- | Trigger
@@ -5382,6 +6498,17 @@ instance NFData Trigger
 
 instance IsProperty Trigger where
   propertyName Proxy = "TRIGGER"
+
+  -- [section 3.8.6.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.6.3)
+  --
+  -- @
+  -- trigger    = "TRIGGER" (trigrel / trigabs) CRLF
+  --
+  -- trigrel    = *(
+  -- [...]
+  -- trigabs    = *(
+  -- [...]
+  -- @
   propertyP clv = do
     mValue <- propertyParamP clv
     let parseDurationTrigger = do
@@ -5400,6 +6527,17 @@ instance IsProperty Trigger where
       -- Value Type:  The default value type is DURATION.
       -- @
       Nothing -> parseDurationTrigger
+
+  -- [section 3.8.6.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.6.3)
+  --
+  -- @
+  -- trigger    = "TRIGGER" (trigrel / trigabs) CRLF
+  --
+  -- trigrel    = *(
+  -- [...]
+  -- trigabs    = *(
+  -- [...]
+  -- @
   propertyB = \case
     TriggerDuration relationship duration ->
       insertParamWithDefault defaultAlarmTriggerRelationship relationship $
@@ -5463,7 +6601,23 @@ instance NFData Created
 
 instance IsProperty Created where
   propertyName Proxy = "CREATED"
+
+  -- [section 3.8.7.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.7.1)
+  --
+  -- @
+  -- created    = "CREATED" creaparam ":" date-time CRLF
+  --
+  -- creaparam  = *(";" other-param)
+  -- @
   propertyP = fmap Created . conformMapAll PropertyParseErrorPropertyType PropertyFixableErrorPropertyType id . dateTimeUTCP
+
+  -- [section 3.8.7.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.7.1)
+  --
+  -- @
+  -- created    = "CREATED" creaparam ":" date-time CRLF
+  --
+  -- creaparam  = *(";" other-param)
+  -- @
   propertyB = dateTimeUTCB . unCreated
 
 -- |
@@ -5548,7 +6702,23 @@ instance NFData DateTimeStamp
 
 instance IsProperty DateTimeStamp where
   propertyName Proxy = "DTSTAMP"
+
+  -- [section 3.8.7.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.7.2)
+  --
+  -- @
+  -- dtstamp    = "DTSTAMP" stmparam ":" date-time CRLF
+  --
+  -- stmparam   = *(";" other-param)
+  -- @
   propertyP = fmap DateTimeStamp . utcDateTimeP
+
+  -- [section 3.8.7.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.7.2)
+  --
+  -- @
+  -- dtstamp    = "DTSTAMP" stmparam ":" date-time CRLF
+  --
+  -- stmparam   = *(";" other-param)
+  -- @
   propertyB = dateTimeUTCB . unDateTimeStamp
 
 -- | Last Modified
@@ -5611,7 +6781,23 @@ instance NFData LastModified
 
 instance IsProperty LastModified where
   propertyName Proxy = "LAST-MODIFIED"
+
+  -- [section 3.8.7.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.7.3)
+  --
+  -- @
+  -- last-mod   = "LAST-MODIFIED" lstparam ":" date-time CRLF
+  --
+  -- lstparam   = *(";" other-param)
+  -- @
   propertyP = fmap LastModified . conformMapAll PropertyParseErrorPropertyType PropertyFixableErrorPropertyType id . dateTimeUTCP
+
+  -- [section 3.8.7.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.7.3)
+  --
+  -- @
+  -- last-mod   = "LAST-MODIFIED" lstparam ":" date-time CRLF
+  --
+  -- lstparam   = *(";" other-param)
+  -- @
   propertyB = dateTimeUTCB . unLastModified
 
 -- | Sequence Number
@@ -5688,7 +6874,25 @@ instance NFData SequenceNumber
 
 instance IsProperty SequenceNumber where
   propertyName Proxy = "SEQUENCE"
+
+  -- [section 3.8.7.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.7.4)
+  --
+  -- @
+  -- seq = "SEQUENCE" seqparam ":" integer CRLF
+  -- ; Default is "0"
+  --
+  -- seqparam   = *(";" other-param)
+  -- @
   propertyP = wrapPropertyTypeP SequenceNumber
+
+  -- [section 3.8.7.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.7.4)
+  --
+  -- @
+  -- seq = "SEQUENCE" seqparam ":" integer CRLF
+  -- ; Default is "0"
+  --
+  -- seqparam   = *(";" other-param)
+  -- @
   propertyB = propertyTypeB . unSequenceNumber
 
 -- [section 3.8.7.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.7.4)
@@ -5852,6 +7056,34 @@ instance NFData RequestStatus
 
 instance IsProperty RequestStatus where
   propertyName Proxy = "REQUEST-STATUS"
+
+  -- [section 3.8.8.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.8.3)
+  --
+  -- @
+  -- rstatus    = "REQUEST-STATUS" rstatparam ":"
+  --              statcode ";" statdesc [";" extdata]
+  --
+  -- rstatparam = *(
+  -- [...]
+  -- statcode   = 1*DIGIT 1*2("." 1*DIGIT)
+  -- ;Hierarchical, numeric return status code
+  --
+  -- statdesc   = text
+  -- ;Textual status description
+  --
+  -- extdata    = text
+  -- ;Textual exception data.  For example, the offending property
+  -- ;name and value or complete property line.
+  -- @
+  --
+  -- [Erratum 7945](https://www.rfc-editor.org/errata/eid7945)
+  --
+  -- @
+  -- It should say:
+  --
+  -- rstatus    = "REQUEST-STATUS" rstatparam ":"
+  --              statcode ";" statdesc [";" extdata] CRLF
+  -- @
   propertyP clv = do
     let t = contentLineValueRaw clv
     case splitOnSemicolons t of
@@ -5870,6 +7102,34 @@ instance IsProperty RequestStatus where
         requestStatusLanguage <- propertyParamP clv
         pure RequestStatus {..}
       _ -> unfixableError $ PropertyParseErrorUnReadableStatusCode t
+
+  -- [section 3.8.8.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.8.3)
+  --
+  -- @
+  -- rstatus    = "REQUEST-STATUS" rstatparam ":"
+  --              statcode ";" statdesc [";" extdata]
+  --
+  -- rstatparam = *(
+  -- [...]
+  -- statcode   = 1*DIGIT 1*2("." 1*DIGIT)
+  -- ;Hierarchical, numeric return status code
+  --
+  -- statdesc   = text
+  -- ;Textual status description
+  --
+  -- extdata    = text
+  -- ;Textual exception data.  For example, the offending property
+  -- ;name and value or complete property line.
+  -- @
+  --
+  -- [Erratum 7945](https://www.rfc-editor.org/errata/eid7945)
+  --
+  -- @
+  -- It should say:
+  --
+  -- rstatus    = "REQUEST-STATUS" rstatparam ":"
+  --              statcode ";" statdesc [";" extdata] CRLF
+  -- @
   propertyB RequestStatus {..} =
     insertMParam requestStatusLanguage $
       mkSimpleContentLineValue $
@@ -5907,6 +7167,12 @@ validateRequestStatusLevel level@(RequestStatusLevel digits) =
 
 instance NFData RequestStatusLevel
 
+-- [section 3.8.8.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.8.3)
+--
+-- @
+-- statcode   = 1*DIGIT 1*2("." 1*DIGIT)
+-- ;Hierarchical, numeric return status code
+-- @
 parseRequestStatusCode :: Text -> Maybe RequestStatusCode
 parseRequestStatusCode code = do
   let parseLevel :: Text -> Maybe RequestStatusLevel
@@ -5931,6 +7197,12 @@ parseRequestStatusCode code = do
           }
     _ -> Nothing
 
+-- [section 3.8.8.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.8.3)
+--
+-- @
+-- statcode   = 1*DIGIT 1*2("." 1*DIGIT)
+-- ;Hierarchical, numeric return status code
+-- @
 renderRequestStatusCode :: RequestStatusCode -> Text
 renderRequestStatusCode RequestStatusCode {..} =
   T.intercalate "." (map unRequestStatusLevel (requestStatusCodeClass : requestStatusCodeSubclass : maybeToList requestStatusCodeDetail))
@@ -6059,6 +7331,27 @@ instance NFData Image
 
 instance IsProperty Image where
   propertyName Proxy = "IMAGE"
+
+  -- [RFC 7986 section 5.10](https://datatracker.ietf.org/doc/html/rfc7986#section-5.10)
+  --
+  -- @
+  -- image      = "IMAGE" imageparam
+  --              (
+  --                (
+  --                  ";" "VALUE" "=" "URI"
+  --                  ":" uri
+  --                ) /
+  --                (
+  --                  ";" "ENCODING" "=" "BASE64"
+  --                  ";" "VALUE" "=" "BINARY"
+  --                  ":" binary
+  --                )
+  --              )
+  --              CRLF
+  --
+  -- imageparam = *(
+  -- [...]
+  -- @
   propertyP clv = do
     mValue <- propertyParamP clv
     imageFormatType <- propertyParamP clv
@@ -6099,6 +7392,26 @@ instance IsProperty Image where
       Just ValueDataTypeBinary -> wrapPropertyTypeP (\b -> let imageContents = Right b in Image {..}) clv
       _ -> unfixableError $ PropertyParseErrorValueMismatch "IMAGE" mValue Nothing [ValueDataTypeURI, ValueDataTypeBinary]
 
+  -- [RFC 7986 section 5.10](https://datatracker.ietf.org/doc/html/rfc7986#section-5.10)
+  --
+  -- @
+  -- image      = "IMAGE" imageparam
+  --              (
+  --                (
+  --                  ";" "VALUE" "=" "URI"
+  --                  ":" uri
+  --                ) /
+  --                (
+  --                  ";" "ENCODING" "=" "BASE64"
+  --                  ";" "VALUE" "=" "BINARY"
+  --                  ":" binary
+  --                )
+  --              )
+  --              CRLF
+  --
+  -- imageparam = *(
+  -- [...]
+  -- @
   propertyB Image {..} =
     insertMParam imageFormatType $
       insertMParam imageAlternateTextRepresentation $
@@ -6196,10 +7509,28 @@ instance NFData Name
 
 instance IsProperty Name where
   propertyName Proxy = "NAME"
+
+  -- [RFC 7986 section 5.1](https://datatracker.ietf.org/doc/html/rfc7986#section-5.1)
+  --
+  -- @
+  -- name       = "NAME" nameparam ":" text CRLF
+  --
+  -- nameparam  = *(
+  -- [...]
+  -- @
   propertyP clv = do
     nameAlternateTextRepresentation <- propertyParamP clv
     nameLanguage <- propertyParamP clv
     wrapPropertyTypeP (\nameContents -> Name {..}) clv
+
+  -- [RFC 7986 section 5.1](https://datatracker.ietf.org/doc/html/rfc7986#section-5.1)
+  --
+  -- @
+  -- name       = "NAME" nameparam ":" text CRLF
+  --
+  -- nameparam  = *(
+  -- [...]
+  -- @
   propertyB Name {..} =
     insertMParam nameAlternateTextRepresentation $
       insertMParam nameLanguage $
@@ -6281,7 +7612,29 @@ instance NFData RefreshInterval
 
 instance IsProperty RefreshInterval where
   propertyName Proxy = "REFRESH-INTERVAL"
+
+  -- [RFC 7986 section 5.7](https://datatracker.ietf.org/doc/html/rfc7986#section-5.7)
+  --
+  -- @
+  -- refresh      = "REFRESH-INTERVAL" refreshparam
+  --                  ":" dur-value CRLF
+  --                  ;consisting of a positive duration of time.
+  --
+  -- refreshparam = *(
+  -- [...]
+  -- @
   propertyP = wrapPropertyTypeWithoutDefaultP RefreshInterval
+
+  -- [RFC 7986 section 5.7](https://datatracker.ietf.org/doc/html/rfc7986#section-5.7)
+  --
+  -- @
+  -- refresh      = "REFRESH-INTERVAL" refreshparam
+  --                  ":" dur-value CRLF
+  --                  ;consisting of a positive duration of time.
+  --
+  -- refreshparam = *(
+  -- [...]
+  -- @
   propertyB = typedPropertyTypeB . unRefreshInterval
 
 -- | Source
@@ -6329,7 +7682,23 @@ instance NFData Source
 
 instance IsProperty Source where
   propertyName Proxy = "SOURCE"
+
+  -- [RFC 7986 section 5.8](https://datatracker.ietf.org/doc/html/rfc7986#section-5.8)
+  --
+  -- @
+  -- source       = "SOURCE" sourceparam ":" uri CRLF
+  --
+  -- sourceparam = *(";" other-param)
+  -- @
   propertyP = wrapPropertyTypeWithoutDefaultP Source
+
+  -- [RFC 7986 section 5.8](https://datatracker.ietf.org/doc/html/rfc7986#section-5.8)
+  --
+  -- @
+  -- source       = "SOURCE" sourceparam ":" uri CRLF
+  --
+  -- sourceparam = *(";" other-param)
+  -- @
   propertyB = typedPropertyTypeB . unSource
 
 -- | Color
@@ -6389,11 +7758,35 @@ instance NFData Color
 
 instance IsProperty Color where
   propertyName Proxy = "COLOR"
+
+  -- [RFC 7986 section 5.9](https://datatracker.ietf.org/doc/html/rfc7986#section-5.9)
+  --
+  -- @
+  -- color          = "COLOR" colorparam ":" text CRLF
+  --                   ; Value is CSS3 color name
+  --
+  -- colorparam     = *(";" other-param)
+  -- @
   propertyP = viaPropertyTypeP $ \t -> case parseColor t of
     Nothing -> unfixableError $ PropertyParseErrorUnknownColor t
     Just c -> pure c
+
+  -- [RFC 7986 section 5.9](https://datatracker.ietf.org/doc/html/rfc7986#section-5.9)
+  --
+  -- @
+  -- color          = "COLOR" colorparam ":" text CRLF
+  --                   ; Value is CSS3 color name
+  --
+  -- colorparam     = *(";" other-param)
+  -- @
   propertyB = propertyTypeB . unColor
 
+-- [RFC 7986 section 5.9](https://datatracker.ietf.org/doc/html/rfc7986#section-5.9)
+--
+-- @
+-- color          = "COLOR" colorparam ":" text CRLF
+--                   ; Value is CSS3 color name
+-- @
 parseColor :: Text -> Maybe Color
 parseColor t =
   let lowerCase = T.toLower t
@@ -6662,11 +8055,29 @@ instance NFData Conference
 
 instance IsProperty Conference where
   propertyName Proxy = "CONFERENCE"
+
+  -- [RFC 7986 section 5.11](https://datatracker.ietf.org/doc/html/rfc7986#section-5.11)
+  --
+  -- @
+  -- conference = "CONFERENCE" confparam  ":" uri CRLF
+  --
+  -- confparam  = *(
+  -- [...]
+  -- @
   propertyP clv = do
     conferenceFeatures <- propertyParamListP clv
     conferenceLabel <- propertyParamP clv
     conferenceLanguage <- propertyParamP clv
     wrapPropertyTypeWithoutDefaultP (\conferenceURI -> Conference {..}) clv
+
+  -- [RFC 7986 section 5.11](https://datatracker.ietf.org/doc/html/rfc7986#section-5.11)
+  --
+  -- @
+  -- conference = "CONFERENCE" confparam  ":" uri CRLF
+  --
+  -- confparam  = *(
+  -- [...]
+  -- @
   propertyB Conference {..} =
     insertParamList conferenceFeatures $
       insertMParam conferenceLabel $
@@ -6740,6 +8151,15 @@ instance NFData Concept
 
 instance IsProperty Concept where
   propertyName Proxy = "CONCEPT"
+
+  -- [RFC 9253 section 8.1](https://datatracker.ietf.org/doc/html/rfc9253#section-8.1)
+  --
+  -- @
+  -- concept        =  "CONCEPT" conceptparam ":"
+  --                       uri CRLF
+  --
+  -- conceptparam = *(";" other-param)
+  -- @
   propertyP = wrapPropertyTypeP Concept
 
   -- [RFC 7986 section 3](https://datatracker.ietf.org/doc/html/rfc7986#section-3)
@@ -6748,6 +8168,15 @@ instance IsProperty Concept where
   -- To avoid this problem, this specification recommends that all
   -- properties not defined in [RFC5545] always include a "VALUE"
   -- parameter if the type is other than "TEXT".
+  -- @
+  --
+  -- [RFC 9253 section 8.1](https://datatracker.ietf.org/doc/html/rfc9253#section-8.1)
+  --
+  -- @
+  -- concept        =  "CONCEPT" conceptparam ":"
+  --                       uri CRLF
+  --
+  -- conceptparam = *(";" other-param)
   -- @
   propertyB = typedPropertyTypeB . unConcept
 
@@ -6898,6 +8327,44 @@ instance NFData Link
 
 instance IsProperty Link where
   propertyName Proxy = "LINK"
+
+  -- [RFC 9253 section 8.2](https://datatracker.ietf.org/doc/html/rfc9253#section-8.2)
+  --
+  -- @
+  -- link           = "LINK" linkparam ":"
+  --                    ( uri /  ; for VALUE=XML-REFERENCE
+  --                      uri /  ; for VALUE=URI
+  --                      text ) ; for VALUE=UID
+  --                  CRLF
+  --
+  -- linkparam      = (";" "VALUE" "=" ("XML-REFERENCE" /
+  --                              "URI" /
+  --                              "UID"))
+  --                  1*(";" linkrelparam)
+  --                  1*(";" fmttypeparam)
+  --                  1*(";" labelparam)
+  --                  1*(";" languageparam)
+  --                  *(";" other-param)
+  --                  ; the elements herein may appear in any order,
+  --                  ; and the order is not significant.
+  -- @
+  --
+  -- [Erratum 8156](https://www.rfc-editor.org/errata/eid8156)
+  --
+  -- @
+  -- It should say:
+  --
+  --    linkparam      = (";" "VALUE" "=" ("XML-REFERENCE" /
+  --                                 "URI" /
+  --                                 "UID"))
+  --                     1*(";" linkrelparam)
+  --                     [";" fmttypeparam]
+  --                     [";" labelparam]
+  --                     [";" languageparam]
+  --                     *(";" other-param)
+  --                     ; the elements herein may appear in any order,
+  --                     ; and the order is not significant.
+  -- @
   propertyP clv = do
     mValue <- propertyParamP clv
     linkRelations <- requiredPropertyParamsP (propertyName (Proxy :: Proxy Link)) clv
@@ -6910,6 +8377,44 @@ instance IsProperty Link where
       Just ValueDataTypeXMLReference -> wrapPropertyTypeP LinkTargetXMLReference clv
       _ -> unfixableError $ PropertyParseErrorValueMismatch "LINK" mValue Nothing [ValueDataTypeURI, ValueDataTypeUID, ValueDataTypeXMLReference]
     pure Link {..}
+
+  -- [RFC 9253 section 8.2](https://datatracker.ietf.org/doc/html/rfc9253#section-8.2)
+  --
+  -- @
+  -- link           = "LINK" linkparam ":"
+  --                    ( uri /  ; for VALUE=XML-REFERENCE
+  --                      uri /  ; for VALUE=URI
+  --                      text ) ; for VALUE=UID
+  --                  CRLF
+  --
+  -- linkparam      = (";" "VALUE" "=" ("XML-REFERENCE" /
+  --                              "URI" /
+  --                              "UID"))
+  --                  1*(";" linkrelparam)
+  --                  1*(";" fmttypeparam)
+  --                  1*(";" labelparam)
+  --                  1*(";" languageparam)
+  --                  *(";" other-param)
+  --                  ; the elements herein may appear in any order,
+  --                  ; and the order is not significant.
+  -- @
+  --
+  -- [Erratum 8156](https://www.rfc-editor.org/errata/eid8156)
+  --
+  -- @
+  -- It should say:
+  --
+  --    linkparam      = (";" "VALUE" "=" ("XML-REFERENCE" /
+  --                                 "URI" /
+  --                                 "UID"))
+  --                     1*(";" linkrelparam)
+  --                     [";" fmttypeparam]
+  --                     [";" labelparam]
+  --                     [";" languageparam]
+  --                     *(";" other-param)
+  --                     ; the elements herein may appear in any order,
+  --                     ; and the order is not significant.
+  -- @
   propertyB Link {..} =
     insertParamNE linkRelations $
       insertMParam linkFormatType $
@@ -7047,5 +8552,21 @@ instance NFData ReferenceIdentifier
 
 instance IsProperty ReferenceIdentifier where
   propertyName Proxy = "REFID"
+
+  -- [RFC 9253 section 8.3](https://datatracker.ietf.org/doc/html/rfc9253#section-8.3)
+  --
+  -- @
+  -- refid      = "REFID" refidparam ":" text CRLF
+  --
+  -- refidparam      = *(";" other-param)
+  -- @
   propertyP = wrapPropertyTypeP ReferenceIdentifier
+
+  -- [RFC 9253 section 8.3](https://datatracker.ietf.org/doc/html/rfc9253#section-8.3)
+  --
+  -- @
+  -- refid      = "REFID" refidparam ":" text CRLF
+  --
+  -- refidparam      = *(";" other-param)
+  -- @
   propertyB = propertyTypeB . unReferenceIdentifier

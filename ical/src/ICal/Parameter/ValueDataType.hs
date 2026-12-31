@@ -279,7 +279,57 @@ instance IsParameter ValueDataType where
   -- @
   -- valuetypeparam = "VALUE" "=" valuetype
   -- @
+  --
+  -- [section 3.2.20](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.20)
+  --
+  -- @
+  -- valuetypeparam = "VALUE" "=" valuetype
+  --
+  -- valuetype  = ("BINARY"
+  --            / "BOOLEAN"
+  --            / "CAL-ADDRESS"
+  --            / "DATE"
+  --            / "DATE-TIME"
+  --            / "DURATION"
+  --            / "FLOAT"
+  --            / "INTEGER"
+  --            / "PERIOD"
+  --            / "RECUR"
+  --            / "TEXT"
+  --            / "TIME"
+  --            / "URI"
+  --            / "UTC-OFFSET"
+  --            / x-name
+  --            ; Some experimental iCalendar value type.
+  --            / iana-token)
+  --            ; Some other IANA-registered iCalendar value type.
+  -- @
   parameterP = validUnquotedParameterP valueDataTypeFromParamValue
+
+  -- [section 3.2.20](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.20)
+  --
+  -- @
+  -- valuetypeparam = "VALUE" "=" valuetype
+  --
+  -- valuetype  = ("BINARY"
+  --            / "BOOLEAN"
+  --            / "CAL-ADDRESS"
+  --            / "DATE"
+  --            / "DATE-TIME"
+  --            / "DURATION"
+  --            / "FLOAT"
+  --            / "INTEGER"
+  --            / "PERIOD"
+  --            / "RECUR"
+  --            / "TEXT"
+  --            / "TIME"
+  --            / "URI"
+  --            / "UTC-OFFSET"
+  --            / x-name
+  --            ; Some experimental iCalendar value type.
+  --            / iana-token)
+  --            ; Some other IANA-registered iCalendar value type.
+  -- @
   parameterB = \case
     ValueDataTypeBinary -> "BINARY"
     ValueDataTypeBoolean -> "BOOLEAN"

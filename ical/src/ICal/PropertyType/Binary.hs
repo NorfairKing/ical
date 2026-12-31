@@ -114,6 +114,17 @@ instance IsPropertyType Binary where
 -- Binary content information placed external to the iCalendar object
 -- MUST be referenced by a uniform resource identifier (URI).
 -- @
+--
+-- [section 3.3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.1)
+--
+-- @
+-- binary     = *(4b-char) [b-end]
+-- ; A "BASE64" encoded character string, as defined by [RFC4648].
+--
+-- b-end      = (2b-char "==") / (3b-char "=")
+--
+-- b-char = ALPHA / DIGIT / "+" / "/"
+-- @
 binaryP ::
   ContentLineValue ->
   Conform PropertyTypeParseError PropertyTypeFixableError Void Binary
@@ -130,6 +141,16 @@ binaryP ContentLineValue {..} = do
       Left err -> unfixableError $ PropertyTypeParseErrorUnparseableBinary contentLineValueRaw (renderBase64Error err)
       Right b -> pure b
 
+-- [section 3.3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.1)
+--
+-- @
+-- binary     = *(4b-char) [b-end]
+-- ; A "BASE64" encoded character string, as defined by [RFC4648].
+--
+-- b-end      = (2b-char "==") / (3b-char "=")
+--
+-- b-char = ALPHA / DIGIT / "+" / "/"
+-- @
 binaryB :: Binary -> ContentLineValue
 binaryB = insertParam EncodingBase64 . mkSimpleContentLineValue . renderBinary
 
@@ -145,9 +166,29 @@ renderBase64Error = \case
   Base64ErrorUndecodable reason -> reason
 
 #if MIN_VERSION_base64(1,0,0)
+-- [section 3.3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.1)
+--
+-- @
+-- binary     = *(4b-char) [b-end]
+-- ; A "BASE64" encoded character string, as defined by [RFC4648].
+--
+-- b-end      = (2b-char "==") / (3b-char "=")
+--
+-- b-char = ALPHA / DIGIT / "+" / "/"
+-- @
 parseBinary :: Text -> Either Base64Error Binary
 parseBinary t = bimap Base64ErrorUndecodable Binary (decodeBase64Untyped (TE.encodeUtf8 t))
 
+-- [section 3.3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.1)
+--
+-- @
+-- binary     = *(4b-char) [b-end]
+-- ; A "BASE64" encoded character string, as defined by [RFC4648].
+--
+-- b-end      = (2b-char "==") / (3b-char "=")
+--
+-- b-char = ALPHA / DIGIT / "+" / "/"
+-- @
 renderBinary :: Binary -> Text
 renderBinary = extractBase64 . encodeBase64 . unBinary
 #else

@@ -185,6 +185,20 @@ instance IsPropertyType Time where
   propertyTypeP = timeP
   propertyTypeB = timeB
 
+-- [section 3.3.12](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.12)
+--
+-- @
+-- time         = time-hour time-minute time-second [time-utc]
+--
+-- time-hour    = 2DIGIT        ;00-23
+--
+-- time-minute  = 2DIGIT        ;00-59
+--
+-- time-second  = 2DIGIT        ;00-60
+-- ;The "60" value is used to account for positive "leap" seconds.
+--
+-- time-utc     = "Z"
+-- @
 timeP :: ContentLineValue -> Conform PropertyTypeParseError PropertyTypeFixableError Void Time
 timeP ContentLineValue {..} = do
   let s = T.unpack contentLineValueRaw
@@ -197,6 +211,20 @@ timeP ContentLineValue {..} = do
         <$> propertyTypeParameterP conformTzid
         <*> parseTimeOfDay timeZonedFormatStr s
 
+-- [section 3.3.12](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.12)
+--
+-- @
+-- time         = time-hour time-minute time-second [time-utc]
+--
+-- time-hour    = 2DIGIT        ;00-23
+--
+-- time-minute  = 2DIGIT        ;00-59
+--
+-- time-second  = 2DIGIT        ;00-60
+-- ;The "60" value is used to account for positive "leap" seconds.
+--
+-- time-utc     = "Z"
+-- @
 timeB :: Time -> ContentLineValue
 timeB =
   \case
@@ -207,9 +235,37 @@ timeB =
         mkSimpleContentLineValue $
           renderTimeOfDay timeZonedFormatStr tod
 
+-- [section 3.3.12](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.12)
+--
+-- @
+-- time         = time-hour time-minute time-second [time-utc]
+--
+-- time-hour    = 2DIGIT        ;00-23
+--
+-- time-minute  = 2DIGIT        ;00-59
+--
+-- time-second  = 2DIGIT        ;00-60
+-- ;The "60" value is used to account for positive "leap" seconds.
+--
+-- time-utc     = "Z"
+-- @
 parseTimeOfDay :: String -> String -> Conform PropertyTypeParseError PropertyTypeFixableError void WholeTimeOfDay
 parseTimeOfDay formatStr s = floorTimeOfDay <$> parseTimeStr formatStr s
 
+-- [section 3.3.12](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.12)
+--
+-- @
+-- time         = time-hour time-minute time-second [time-utc]
+--
+-- time-hour    = 2DIGIT        ;00-23
+--
+-- time-minute  = 2DIGIT        ;00-59
+--
+-- time-second  = 2DIGIT        ;00-60
+-- ;The "60" value is used to account for positive "leap" seconds.
+--
+-- time-utc     = "Z"
+-- @
 renderTimeOfDay :: String -> WholeTimeOfDay -> Text
 renderTimeOfDay formatStr = T.pack . Time.formatTime Time.defaultTimeLocale formatStr . toTimeOfDay
 

@@ -89,6 +89,13 @@ parseICalendarFromContentLines contentLines = do
         M.keys (M.delete calendarName components)
       pure nonEmptyCalendars
 
+-- [section 3.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.4)
+--
+-- @
+-- icalobject = "BEGIN" ":" "VCALENDAR" CRLF
+--              icalbody
+--              "END" ":" "VCALENDAR" CRLF
+-- @
 parseVCalendarFromContentLines ::
   [ContentLine] ->
   Conform
@@ -99,6 +106,11 @@ parseVCalendarFromContentLines ::
 parseVCalendarFromContentLines =
   parseGeneralComponent >=> uncurry namedComponentP
 
+-- [section 3.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.4)
+--
+-- @
+-- icalstream = 1*icalobject
+-- @
 iCalendarB :: NonEmpty Calendar -> DList ContentLine
 iCalendarB = foldMap (uncurry renderGeneralComponent . namedComponentB)
 
@@ -436,6 +448,32 @@ instance NFData Calendar
 
 instance IsComponent Calendar where
   componentName Proxy = ComponentName "VCALENDAR"
+
+  -- [section 3.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.4)
+  --
+  -- @
+  -- icalobject = "BEGIN" ":" "VCALENDAR" CRLF
+  --              icalbody
+  --              "END" ":" "VCALENDAR" CRLF
+  -- @
+  --
+  -- [section 3.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6)
+  --
+  -- @
+  -- icalbody   = calprops component
+  --
+  -- calprops   = *(
+  -- [...]
+  -- component  = 1*(eventc / todoc / journalc / freebusyc /
+  --              timezonec / iana-comp / x-comp)
+  -- @
+  --
+  -- [RFC 7986 section 4](https://datatracker.ietf.org/doc/html/rfc7986#section-4)
+  --
+  -- @
+  -- calprops =/ *(
+  -- [...]
+  -- @
   componentP Component {..} = do
     -- TODO implement a warning for this SHOULD:
     -- [section 3.7](https://datatracker.ietf.org/doc/html/rfc5545#section-3.7)
@@ -510,6 +548,31 @@ instance IsComponent Calendar where
     withLaterEnds <- omitCalendarEndsNotLater emitFixableError withFloatingTimes
     traverseCalendarRecurrenceIdentifiers fixRecurrenceIdentifier withLaterEnds
 
+  -- [section 3.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.4)
+  --
+  -- @
+  -- icalobject = "BEGIN" ":" "VCALENDAR" CRLF
+  --              icalbody
+  --              "END" ":" "VCALENDAR" CRLF
+  -- @
+  --
+  -- [section 3.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6)
+  --
+  -- @
+  -- icalbody   = calprops component
+  --
+  -- calprops   = *(
+  -- [...]
+  -- component  = 1*(eventc / todoc / journalc / freebusyc /
+  --              timezonec / iana-comp / x-comp)
+  -- @
+  --
+  -- [RFC 7986 section 4](https://datatracker.ietf.org/doc/html/rfc7986#section-4)
+  --
+  -- @
+  -- calprops =/ *(
+  -- [...]
+  -- @
   componentB Calendar {..} =
     Component
       { componentProperties =
@@ -912,5 +975,10 @@ traverseCalendarTimeZones visit calendar =
 -- Gregorian is the only calendar scale, so this never renders anything and
 -- every mutation of it is an equivalent one.
 {-# ANN calendarScaleB ("DisableMutations" :: String) #-}
+-- [section 3.7.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.7.1)
+--
+-- @
+-- calscale   = "CALSCALE" calparam ":" calvalue CRLF
+-- @
 calendarScaleB :: CalendarScale -> Map ContentLineName (NonEmpty ContentLineValue)
 calendarScaleB = optionalPropertyWithDefaultB defaultCalendarScale

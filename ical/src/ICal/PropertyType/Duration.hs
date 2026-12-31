@@ -133,7 +133,19 @@ instance NFData Duration
 
 instance IsPropertyType Duration where
   propertyTypeValueType Proxy = ValueDataTypeDuration
+
+  -- [section 3.3.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.6)
+  --
+  -- @
+  -- dur-value  = (["+"] / "-") "P" (dur-date / dur-time / dur-week)
+  -- @
   propertyTypeP = parseDuration . contentLineValueRaw
+
+  -- [section 3.3.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.6)
+  --
+  -- @
+  -- dur-value  = (["+"] / "-") "P" (dur-date / dur-time / dur-week)
+  -- @
   propertyTypeB = mkSimpleContentLineValue . renderDuration
 
 durationOneDay :: Duration
@@ -316,11 +328,35 @@ renderDuration =
     digitB :: Char -> Word -> String
     digitB c w = show @Word w ++ [c]
 
+-- [section 3.3.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.6)
+--
+-- @
+-- dur-value  = (["+"] / "-") "P" (dur-date / dur-time / dur-week)
+-- @
 renderSign :: Sign -> [Char]
 renderSign = \case
   SignPositive -> []
   SignNegative -> "-"
 
+-- [section 3.3.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.6)
+--
+-- @
+-- dur-value  = (["+"] / "-") "P" (dur-date / dur-time / dur-week)
+--
+-- dur-date   = dur-day [dur-time]
+--
+-- dur-time   = "T" (dur-hour / dur-minute / dur-second)
+--
+-- dur-week   = 1*DIGIT "W"
+--
+-- dur-hour   = 1*DIGIT "H" [dur-minute]
+--
+-- dur-minute = 1*DIGIT "M" [dur-second]
+--
+-- dur-second = 1*DIGIT "S"
+--
+-- dur-day    = 1*DIGIT "D"
+-- @
 parseDuration :: Text -> Conform PropertyTypeParseError PropertyTypeFixableError Void Duration
 parseDuration = ignoreSurroundingWhitespace >=> either (unfixableError . PropertyTypeParseErrorUnparseableDuration) pure . parse (go <* eof) ""
   where

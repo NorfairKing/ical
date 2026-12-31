@@ -749,6 +749,39 @@ instance IsPropertyType RecurrenceRule where
   propertyTypeP = recurrenceRuleP
   propertyTypeB = recurrenceRuleB
 
+-- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+--
+-- @
+-- recur           = recur-rule-part *( ";" recur-rule-part )
+--                 ;
+--                 ; The rule parts are not ordered in any
+--                 ; particular sequence.
+--                 ;
+--                 ; The FREQ rule part is REQUIRED,
+--                 ; but MUST NOT occur more than once.
+--                 ;
+--                 ; The UNTIL or COUNT rule parts are OPTIONAL,
+--                 ; but they MUST NOT occur in the same 'recur'.
+--                 ;
+--
+--                 ; The other rule parts are OPTIONAL,
+--                 ; but MUST NOT occur more than once.
+--
+-- recur-rule-part = ( "FREQ" "=" freq )
+--                 / ( "UNTIL" "=" enddate )
+--                 / ( "COUNT" "=" 1*DIGIT )
+--                 / ( "INTERVAL" "=" 1*DIGIT )
+--                 / ( "BYSECOND" "=" byseclist )
+--                 / ( "BYMINUTE" "=" byminlist )
+--                 / ( "BYHOUR" "=" byhrlist )
+--                 / ( "BYDAY" "=" bywdaylist )
+--                 / ( "BYMONTHDAY" "=" bymodaylist )
+--                 / ( "BYYEARDAY" "=" byyrdaylist )
+--                 / ( "BYWEEKNO" "=" bywknolist )
+--                 / ( "BYMONTH" "=" bymolist )
+--                 / ( "BYSETPOS" "=" bysplist )
+--                 / ( "WKST" "=" weekday )
+-- @
 recurrenceRuleP ::
   ContentLineValue ->
   Conform PropertyTypeParseError PropertyTypeFixableError Void RecurrenceRule
@@ -763,6 +796,40 @@ recurrenceRuleP = parseRecurrenceRule . contentLineValueRaw
 -- 5.  x-name rule parts can no longer be specified in properties of
 --     RECUR value type (e.g., "RRULE"). x-param can be used on RECUR
 --     value type properties instead.
+-- @
+--
+-- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+--
+-- @
+-- recur           = recur-rule-part *( ";" recur-rule-part )
+--                 ;
+--                 ; The rule parts are not ordered in any
+--                 ; particular sequence.
+--                 ;
+--                 ; The FREQ rule part is REQUIRED,
+--                 ; but MUST NOT occur more than once.
+--                 ;
+--                 ; The UNTIL or COUNT rule parts are OPTIONAL,
+--                 ; but they MUST NOT occur in the same 'recur'.
+--                 ;
+--
+--                 ; The other rule parts are OPTIONAL,
+--                 ; but MUST NOT occur more than once.
+--
+-- recur-rule-part = ( "FREQ" "=" freq )
+--                 / ( "UNTIL" "=" enddate )
+--                 / ( "COUNT" "=" 1*DIGIT )
+--                 / ( "INTERVAL" "=" 1*DIGIT )
+--                 / ( "BYSECOND" "=" byseclist )
+--                 / ( "BYMINUTE" "=" byminlist )
+--                 / ( "BYHOUR" "=" byhrlist )
+--                 / ( "BYDAY" "=" bywdaylist )
+--                 / ( "BYMONTHDAY" "=" bymodaylist )
+--                 / ( "BYYEARDAY" "=" byyrdaylist )
+--                 / ( "BYWEEKNO" "=" bywknolist )
+--                 / ( "BYMONTH" "=" bymolist )
+--                 / ( "BYSETPOS" "=" bysplist )
+--                 / ( "WKST" "=" weekday )
 -- @
 parseRecurrenceRule ::
   Text ->
@@ -902,9 +969,76 @@ unknownRecurrenceRulePart name value =
 -- iCalendar the FREQ rule part MUST be the first rule part specified
 -- in a RECUR value.
 -- @
+--
+-- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+--
+-- @
+-- recur           = recur-rule-part *( ";" recur-rule-part )
+--                 ;
+--                 ; The rule parts are not ordered in any
+--                 ; particular sequence.
+--                 ;
+--                 ; The FREQ rule part is REQUIRED,
+--                 ; but MUST NOT occur more than once.
+--                 ;
+--                 ; The UNTIL or COUNT rule parts are OPTIONAL,
+--                 ; but they MUST NOT occur in the same 'recur'.
+--                 ;
+--
+--                 ; The other rule parts are OPTIONAL,
+--                 ; but MUST NOT occur more than once.
+--
+-- recur-rule-part = ( "FREQ" "=" freq )
+--                 / ( "UNTIL" "=" enddate )
+--                 / ( "COUNT" "=" 1*DIGIT )
+--                 / ( "INTERVAL" "=" 1*DIGIT )
+--                 / ( "BYSECOND" "=" byseclist )
+--                 / ( "BYMINUTE" "=" byminlist )
+--                 / ( "BYHOUR" "=" byhrlist )
+--                 / ( "BYDAY" "=" bywdaylist )
+--                 / ( "BYMONTHDAY" "=" bymodaylist )
+--                 / ( "BYYEARDAY" "=" byyrdaylist )
+--                 / ( "BYWEEKNO" "=" bywknolist )
+--                 / ( "BYMONTH" "=" bymolist )
+--                 / ( "BYSETPOS" "=" bysplist )
+--                 / ( "WKST" "=" weekday )
+-- @
 recurrenceRuleB :: RecurrenceRule -> ContentLineValue
 recurrenceRuleB = mkSimpleContentLineValue . renderRecurrenceRule
 
+-- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+--
+-- @
+-- recur           = recur-rule-part *( ";" recur-rule-part )
+--                 ;
+--                 ; The rule parts are not ordered in any
+--                 ; particular sequence.
+--                 ;
+--                 ; The FREQ rule part is REQUIRED,
+--                 ; but MUST NOT occur more than once.
+--                 ;
+--                 ; The UNTIL or COUNT rule parts are OPTIONAL,
+--                 ; but they MUST NOT occur in the same 'recur'.
+--                 ;
+--
+--                 ; The other rule parts are OPTIONAL,
+--                 ; but MUST NOT occur more than once.
+--
+-- recur-rule-part = ( "FREQ" "=" freq )
+--                 / ( "UNTIL" "=" enddate )
+--                 / ( "COUNT" "=" 1*DIGIT )
+--                 / ( "INTERVAL" "=" 1*DIGIT )
+--                 / ( "BYSECOND" "=" byseclist )
+--                 / ( "BYMINUTE" "=" byminlist )
+--                 / ( "BYHOUR" "=" byhrlist )
+--                 / ( "BYDAY" "=" bywdaylist )
+--                 / ( "BYMONTHDAY" "=" bymodaylist )
+--                 / ( "BYYEARDAY" "=" byyrdaylist )
+--                 / ( "BYWEEKNO" "=" bywknolist )
+--                 / ( "BYMONTH" "=" bymolist )
+--                 / ( "BYSETPOS" "=" bysplist )
+--                 / ( "WKST" "=" weekday )
+-- @
 renderRecurrenceRule :: RecurrenceRule -> Text
 renderRecurrenceRule RecurrenceRule {..} =
   let tup :: forall part. (IsRecurrenceRulePart part) => part -> (Text, Text)
@@ -1097,6 +1231,12 @@ instance IsRecurrenceRulePart Frequency where
   recurrenceRulePartP = frequencyP
   recurrenceRulePartB = frequencyB
 
+-- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+--
+-- @
+-- freq        = "SECONDLY" / "MINUTELY" / "HOURLY" / "DAILY"
+--             / "WEEKLY" / "MONTHLY" / "YEARLY"
+-- @
 frequencyP :: Text -> Conform PropertyTypeParseError PropertyTypeFixableError Void Frequency
 frequencyP = \case
   "SECONDLY" -> pure FrequencySecondly
@@ -1108,6 +1248,12 @@ frequencyP = \case
   "YEARLY" -> pure FrequencyYearly
   t -> unfixableError $ PropertyTypeParseErrorUnknownFrequency t
 
+-- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+--
+-- @
+-- freq        = "SECONDLY" / "MINUTELY" / "HOURLY" / "DAILY"
+--             / "WEEKLY" / "MONTHLY" / "YEARLY"
+-- @
 frequencyB :: Frequency -> Text
 frequencyB = \case
   FrequencySecondly -> "SECONDLY"
@@ -1149,10 +1295,47 @@ instance IsRecurrenceRulePart Interval where
 -- @
 -- / ( "INTERVAL" "=" 1*DIGIT )
 -- @
+--
+-- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+--
+-- @
+-- recur-rule-part = ( "FREQ" "=" freq )
+--                 / ( "UNTIL" "=" enddate )
+--                 / ( "COUNT" "=" 1*DIGIT )
+--                 / ( "INTERVAL" "=" 1*DIGIT )
+--                 / ( "BYSECOND" "=" byseclist )
+--                 / ( "BYMINUTE" "=" byminlist )
+--                 / ( "BYHOUR" "=" byhrlist )
+--                 / ( "BYDAY" "=" bywdaylist )
+--                 / ( "BYMONTHDAY" "=" bymodaylist )
+--                 / ( "BYYEARDAY" "=" byyrdaylist )
+--                 / ( "BYWEEKNO" "=" bywknolist )
+--                 / ( "BYMONTH" "=" bymolist )
+--                 / ( "BYSETPOS" "=" bysplist )
+--                 / ( "WKST" "=" weekday )
+-- @
 intervalP :: Text -> Conform PropertyTypeParseError PropertyTypeFixableError Void Interval
 intervalP t =
   parseIntegerWith NumberSignNotAllowed NumberDigitsUnlimited (PropertyTypeParseErrorUnReadableInterval t) t >>= requireInRange "INTERVAL" t . Interval
 
+-- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+--
+-- @
+-- recur-rule-part = ( "FREQ" "=" freq )
+--                 / ( "UNTIL" "=" enddate )
+--                 / ( "COUNT" "=" 1*DIGIT )
+--                 / ( "INTERVAL" "=" 1*DIGIT )
+--                 / ( "BYSECOND" "=" byseclist )
+--                 / ( "BYMINUTE" "=" byminlist )
+--                 / ( "BYHOUR" "=" byhrlist )
+--                 / ( "BYDAY" "=" bywdaylist )
+--                 / ( "BYMONTHDAY" "=" bymodaylist )
+--                 / ( "BYYEARDAY" "=" byyrdaylist )
+--                 / ( "BYWEEKNO" "=" bywknolist )
+--                 / ( "BYMONTH" "=" bymolist )
+--                 / ( "BYSETPOS" "=" bysplist )
+--                 / ( "WKST" "=" weekday )
+-- @
 intervalB :: Interval -> Text
 intervalB = T.pack . show @Word . unInterval
 
@@ -1263,12 +1446,22 @@ instance IsRecurrenceRulePart Until where
   recurrenceRulePartP = untilP
   recurrenceRulePartB = untilB
 
+-- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+--
+-- @
+-- enddate     = date / date-time
+-- @
 untilP :: Text -> Conform PropertyTypeParseError PropertyTypeFixableError Void Until
 untilP t =
   (UntilDate <$> parseDate t)
     `altConform` (UntilDateTimeUTC <$> parseDateTimeUTC t)
     `altConform` (UntilDateTimeFloating <$> parseDateTimeFloating t)
 
+-- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+--
+-- @
+-- enddate     = date / date-time
+-- @
 untilB :: Until -> Text
 untilB = \case
   UntilDate d -> renderDate d
@@ -1301,10 +1494,47 @@ instance IsRecurrenceRulePart Count where
 -- @
 -- / ( "COUNT" "=" 1*DIGIT )
 -- @
+--
+-- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+--
+-- @
+-- recur-rule-part = ( "FREQ" "=" freq )
+--                 / ( "UNTIL" "=" enddate )
+--                 / ( "COUNT" "=" 1*DIGIT )
+--                 / ( "INTERVAL" "=" 1*DIGIT )
+--                 / ( "BYSECOND" "=" byseclist )
+--                 / ( "BYMINUTE" "=" byminlist )
+--                 / ( "BYHOUR" "=" byhrlist )
+--                 / ( "BYDAY" "=" bywdaylist )
+--                 / ( "BYMONTHDAY" "=" bymodaylist )
+--                 / ( "BYYEARDAY" "=" byyrdaylist )
+--                 / ( "BYWEEKNO" "=" bywknolist )
+--                 / ( "BYMONTH" "=" bymolist )
+--                 / ( "BYSETPOS" "=" bysplist )
+--                 / ( "WKST" "=" weekday )
+-- @
 countP :: Text -> Conform PropertyTypeParseError PropertyTypeFixableError Void Count
 countP t =
   Count <$> parseIntegerWith NumberSignNotAllowed NumberDigitsUnlimited (PropertyTypeParseErrorUnReadableCount t) t
 
+-- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+--
+-- @
+-- recur-rule-part = ( "FREQ" "=" freq )
+--                 / ( "UNTIL" "=" enddate )
+--                 / ( "COUNT" "=" 1*DIGIT )
+--                 / ( "INTERVAL" "=" 1*DIGIT )
+--                 / ( "BYSECOND" "=" byseclist )
+--                 / ( "BYMINUTE" "=" byminlist )
+--                 / ( "BYHOUR" "=" byhrlist )
+--                 / ( "BYDAY" "=" bywdaylist )
+--                 / ( "BYMONTHDAY" "=" bymodaylist )
+--                 / ( "BYYEARDAY" "=" byyrdaylist )
+--                 / ( "BYWEEKNO" "=" bywknolist )
+--                 / ( "BYMONTH" "=" bymolist )
+--                 / ( "BYSETPOS" "=" bysplist )
+--                 / ( "WKST" "=" weekday )
+-- @
 countB :: Count -> Text
 countB = T.pack . show @Word . unCount
 
@@ -1330,7 +1560,19 @@ instance NFData BySecond
 
 instance IsRecurrenceRulePart (Set BySecond) where
   recurrenceRulePartName Proxy = "BYSECOND"
+
+  -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+  --
+  -- @
+  -- byseclist   = ( seconds *("," seconds) )
+  -- @
   recurrenceRulePartP = setP bySecondP
+
+  -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+  --
+  -- @
+  -- byseclist   = ( seconds *("," seconds) )
+  -- @
   recurrenceRulePartB = setB bySecondB
 
 -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
@@ -1342,6 +1584,11 @@ bySecondP :: Text -> Conform PropertyTypeParseError PropertyTypeFixableError Voi
 bySecondP t =
   parseIntegerWith NumberSignNotAllowed (NumberDigitsAtMost 2) (PropertyTypeParseErrorUnReadableBySecond t) t >>= requireInRange "BYSECOND" t . BySecond
 
+-- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+--
+-- @
+-- seconds     = 1*2DIGIT       ;0 to 60
+-- @
 bySecondB :: BySecond -> Text
 bySecondB = T.pack . show @Word . unBySecond
 
@@ -1367,7 +1614,19 @@ instance NFData ByMinute
 
 instance IsRecurrenceRulePart (Set ByMinute) where
   recurrenceRulePartName Proxy = "BYMINUTE"
+
+  -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+  --
+  -- @
+  -- byminlist   = ( minutes *("," minutes) )
+  -- @
   recurrenceRulePartP = setP byMinuteP
+
+  -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+  --
+  -- @
+  -- byminlist   = ( minutes *("," minutes) )
+  -- @
   recurrenceRulePartB = setB byMinuteB
 
 -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
@@ -1379,6 +1638,11 @@ byMinuteP :: Text -> Conform PropertyTypeParseError PropertyTypeFixableError Voi
 byMinuteP t =
   parseIntegerWith NumberSignNotAllowed (NumberDigitsAtMost 2) (PropertyTypeParseErrorUnReadableByMinute t) t >>= requireInRange "BYMINUTE" t . ByMinute
 
+-- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+--
+-- @
+-- minutes     = 1*2DIGIT       ;0 to 59
+-- @
 byMinuteB :: ByMinute -> Text
 byMinuteB = T.pack . show @Word . unByMinute
 
@@ -1404,7 +1668,19 @@ instance NFData ByHour
 
 instance IsRecurrenceRulePart (Set ByHour) where
   recurrenceRulePartName Proxy = "BYHOUR"
+
+  -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+  --
+  -- @
+  -- byhrlist    = ( hour *("," hour) )
+  -- @
   recurrenceRulePartP = setP byHourP
+
+  -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+  --
+  -- @
+  -- byhrlist    = ( hour *("," hour) )
+  -- @
   recurrenceRulePartB = setB byHourB
 
 -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
@@ -1416,6 +1692,11 @@ byHourP :: Text -> Conform PropertyTypeParseError PropertyTypeFixableError Void 
 byHourP t =
   parseIntegerWith NumberSignNotAllowed (NumberDigitsAtMost 2) (PropertyTypeParseErrorUnReadableByHour t) t >>= requireInRange "BYHOUR" t . ByHour
 
+-- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+--
+-- @
+-- hour        = 1*2DIGIT       ;0 to 23
+-- @
 byHourB :: ByHour -> Text
 byHourB = T.pack . show @Word . unByHour
 
@@ -1471,14 +1752,44 @@ instance NFData ByDay
 
 instance IsRecurrenceRulePart (Set ByDay) where
   recurrenceRulePartName Proxy = "BYDAY"
+
+  -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+  --
+  -- @
+  -- bywdaylist  = ( weekdaynum *("," weekdaynum) )
+  -- @
   recurrenceRulePartP = setP byDayP
+
+  -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+  --
+  -- @
+  -- bywdaylist  = ( weekdaynum *("," weekdaynum) )
+  -- @
   recurrenceRulePartB = setB byDayB
 
+-- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+--
+-- @
+-- weekdaynum  = [[plus / minus] ordwk] weekday
+--
+-- plus        = "+"
+--
+-- minus       = "-"
+--
+-- ordwk       = 1*2DIGIT       ;1 to 53
+-- @
 byDayP :: Text -> Conform PropertyTypeParseError PropertyTypeFixableError Void ByDay
 byDayP t =
   let ci = CI.mk t
    in everyP ci `altConform` specificP ci
 
+-- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+--
+-- @
+-- weekday     = "SU" / "MO" / "TU" / "WE" / "TH" / "FR" / "SA"
+-- ;Corresponding to SUNDAY, MONDAY, TUESDAY, WEDNESDAY, THURSDAY,
+-- ;FRIDAY, and SATURDAY days of the week.
+-- @
 everyP :: CI Text -> Conform PropertyTypeParseError PropertyTypeFixableError Void ByDay
 everyP = fmap ByDayEvery . parseDayOfWeek
 
@@ -1505,6 +1816,13 @@ specificP ci = do
   dow <- parseDayOfWeek (CI.mk dayText)
   requireInRange "BYDAY" t $ ByDaySpecific i dow
 
+-- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+--
+-- @
+-- weekday     = "SU" / "MO" / "TU" / "WE" / "TH" / "FR" / "SA"
+-- ;Corresponding to SUNDAY, MONDAY, TUESDAY, WEDNESDAY, THURSDAY,
+-- ;FRIDAY, and SATURDAY days of the week.
+-- @
 parseDayOfWeek :: CI Text -> Conform PropertyTypeParseError PropertyTypeFixableError Void Time.DayOfWeek
 parseDayOfWeek = \case
   "MO" -> pure Time.Monday
@@ -1516,6 +1834,13 @@ parseDayOfWeek = \case
   "SU" -> pure Time.Sunday
   t -> unfixableError $ PropertyTypeParseErrorUnReadableDayOfWeek t
 
+-- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+--
+-- @
+-- weekday     = "SU" / "MO" / "TU" / "WE" / "TH" / "FR" / "SA"
+-- ;Corresponding to SUNDAY, MONDAY, TUESDAY, WEDNESDAY, THURSDAY,
+-- ;FRIDAY, and SATURDAY days of the week.
+-- @
 renderDayOfWeek :: Time.DayOfWeek -> CI Text
 renderDayOfWeek = \case
   Time.Monday -> "MO"
@@ -1526,6 +1851,17 @@ renderDayOfWeek = \case
   Time.Saturday -> "SA"
   Time.Sunday -> "SU"
 
+-- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+--
+-- @
+-- weekdaynum  = [[plus / minus] ordwk] weekday
+--
+-- plus        = "+"
+--
+-- minus       = "-"
+--
+-- ordwk       = 1*2DIGIT       ;1 to 53
+-- @
 byDayB :: ByDay -> Text
 byDayB =
   CI.original . \case
@@ -1555,7 +1891,19 @@ instance NFData ByMonthDay
 
 instance IsRecurrenceRulePart (Set ByMonthDay) where
   recurrenceRulePartName Proxy = "BYMONTHDAY"
+
+  -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+  --
+  -- @
+  -- bymodaylist = ( monthdaynum *("," monthdaynum) )
+  -- @
   recurrenceRulePartP = setP byMonthDayP
+
+  -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+  --
+  -- @
+  -- bymodaylist = ( monthdaynum *("," monthdaynum) )
+  -- @
   recurrenceRulePartB = setB byMonthDayB
 
 -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
@@ -1569,6 +1917,13 @@ byMonthDayP :: Text -> Conform PropertyTypeParseError PropertyTypeFixableError V
 byMonthDayP t =
   parseIntegerWith NumberSignAllowed (NumberDigitsAtMost 2) (PropertyTypeParseErrorUnReadableByMonthDay t) t >>= requireInRange "BYMONTHDAY" t . ByMonthDay
 
+-- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+--
+-- @
+-- monthdaynum = [plus / minus] ordmoday
+--
+-- ordmoday    = 1*2DIGIT       ;1 to 31
+-- @
 byMonthDayB :: ByMonthDay -> Text
 byMonthDayB = T.pack . show @Int . unByMonthDay
 
@@ -1596,7 +1951,19 @@ instance NFData ByYearDay
 
 instance IsRecurrenceRulePart (Set ByYearDay) where
   recurrenceRulePartName Proxy = "BYYEARDAY"
+
+  -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+  --
+  -- @
+  -- byyrdaylist = ( yeardaynum *("," yeardaynum) )
+  -- @
   recurrenceRulePartP = setP byYearDayP
+
+  -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+  --
+  -- @
+  -- byyrdaylist = ( yeardaynum *("," yeardaynum) )
+  -- @
   recurrenceRulePartB = setB byYearDayB
 
 -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
@@ -1610,6 +1977,13 @@ byYearDayP :: Text -> Conform PropertyTypeParseError PropertyTypeFixableError Vo
 byYearDayP t =
   parseIntegerWith NumberSignAllowed (NumberDigitsAtMost 3) (PropertyTypeParseErrorUnReadableByYearDay t) t >>= requireInRange "BYYEARDAY" t . ByYearDay
 
+-- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+--
+-- @
+-- yeardaynum  = [plus / minus] ordyrday
+--
+-- ordyrday    = 1*3DIGIT      ;1 to 366
+-- @
 byYearDayB :: ByYearDay -> Text
 byYearDayB = T.pack . show @Int . unByYearDay
 
@@ -1651,7 +2025,19 @@ instance NFData ByWeekNo
 
 instance IsRecurrenceRulePart (Set ByWeekNo) where
   recurrenceRulePartName Proxy = "BYWEEKNO"
+
+  -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+  --
+  -- @
+  -- bywknolist  = ( weeknum *("," weeknum) )
+  -- @
   recurrenceRulePartP = setP byWeekNoP
+
+  -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+  --
+  -- @
+  -- bywknolist  = ( weeknum *("," weeknum) )
+  -- @
   recurrenceRulePartB = setB byWeekNoB
 
 -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
@@ -1665,6 +2051,11 @@ byWeekNoP :: Text -> Conform PropertyTypeParseError PropertyTypeFixableError Voi
 byWeekNoP t =
   parseIntegerWith NumberSignAllowed (NumberDigitsAtMost 2) (PropertyTypeParseErrorUnReadableByWeekNo t) t >>= requireInRange "BYWEEKNO" t . ByWeekNo
 
+-- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+--
+-- @
+-- weeknum     = [plus / minus] ordwk
+-- @
 byWeekNoB :: ByWeekNo -> Text
 byWeekNoB = T.pack . show @Int . unByWeekNo
 
@@ -1682,7 +2073,19 @@ instance NFData ByMonth
 
 instance IsRecurrenceRulePart (Set ByMonth) where
   recurrenceRulePartName Proxy = "BYMONTH"
+
+  -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+  --
+  -- @
+  -- bymolist    = ( monthnum *("," monthnum) )
+  -- @
   recurrenceRulePartP = setP byMonthP
+
+  -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+  --
+  -- @
+  -- bymolist    = ( monthnum *("," monthnum) )
+  -- @
   recurrenceRulePartB = setB byMonthB
 
 -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
@@ -1696,6 +2099,11 @@ byMonthP t = do
   number <- parseIntegerWith NumberSignNotAllowed (NumberDigitsAtMost 2) unreadable t
   maybe (unfixableError unreadable) (pure . ByMonth) (monthNoToMonth number)
 
+-- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+--
+-- @
+-- monthnum    = 1*2DIGIT       ;1 to 12
+-- @
 byMonthB :: ByMonth -> Text
 byMonthB = T.pack . show @Int . monthToMonthNo . unByMonth
 
@@ -1736,7 +2144,19 @@ instance NFData BySetPos
 
 instance IsRecurrenceRulePart (Set BySetPos) where
   recurrenceRulePartName Proxy = "BYSETPOS"
+
+  -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+  --
+  -- @
+  -- bysplist    = ( setposday *("," setposday) )
+  -- @
   recurrenceRulePartP = setP bySetPosP
+
+  -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+  --
+  -- @
+  -- bysplist    = ( setposday *("," setposday) )
+  -- @
   recurrenceRulePartB = setB bySetPosB
 
 -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
@@ -1752,6 +2172,13 @@ bySetPosP :: Text -> Conform PropertyTypeParseError PropertyTypeFixableError Voi
 bySetPosP t =
   parseIntegerWith NumberSignAllowed (NumberDigitsAtMost 3) (PropertyTypeParseErrorUnReadableBySetPos t) t >>= requireInRange "BYSETPOS" t . BySetPos
 
+-- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+--
+-- @
+-- yeardaynum  = [plus / minus] ordyrday
+-- [...]
+-- setposday   = yeardaynum
+-- @
 bySetPosB :: BySetPos -> Text
 bySetPosB = T.pack . show @Int . unBySetPos
 
@@ -1778,9 +2205,23 @@ instance IsRecurrenceRulePart WeekStart where
   recurrenceRulePartP = weekStartP
   recurrenceRulePartB = weekStartB
 
+-- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+--
+-- @
+-- weekday     = "SU" / "MO" / "TU" / "WE" / "TH" / "FR" / "SA"
+-- ;Corresponding to SUNDAY, MONDAY, TUESDAY, WEDNESDAY, THURSDAY,
+-- ;FRIDAY, and SATURDAY days of the week.
+-- @
 weekStartP :: Text -> Conform PropertyTypeParseError PropertyTypeFixableError Void WeekStart
 weekStartP = fmap WeekStart <$> parseDayOfWeek . CI.mk
 
+-- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+--
+-- @
+-- weekday     = "SU" / "MO" / "TU" / "WE" / "TH" / "FR" / "SA"
+-- ;Corresponding to SUNDAY, MONDAY, TUESDAY, WEDNESDAY, THURSDAY,
+-- ;FRIDAY, and SATURDAY days of the week.
+-- @
 weekStartB :: WeekStart -> Text
 weekStartB = CI.original . renderDayOfWeek . unWeekStart
 

@@ -96,11 +96,31 @@ instance NFData UTCOffset
 
 instance IsPropertyType UTCOffset where
   propertyTypeValueType Proxy = ValueDataTypeUTCOffset
+
+  -- [section 3.3.14](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.14)
+  --
+  -- @
+  -- utc-offset = time-numzone
+  -- @
   propertyTypeP ContentLineValue {..} = parseUTCOffset contentLineValueRaw
+
+  -- [section 3.3.14](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.14)
+  --
+  -- @
+  -- utc-offset = time-numzone
+  -- @
   propertyTypeB = mkSimpleContentLineValue . renderUTCOffset
 
 -- | @utc-offset = time-numzone@, where a missing sign and a negative zero are
 -- fixable errors.
+--
+-- [section 3.3.14](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.14)
+--
+-- @
+-- utc-offset = time-numzone
+--
+-- time-numzone = ("+" / "-") time-hour time-minute [time-second]
+-- @
 parseUTCOffset :: Text -> Conform PropertyTypeParseError PropertyTypeFixableError Void UTCOffset
 parseUTCOffset t = do
   let readBounded :: Int32 -> String -> Maybe Int32
@@ -135,6 +155,13 @@ parseUTCOffset t = do
       emitFixableError $ PropertyTypeFixableErrorUTCOffsetWithoutSign t
       pure offset
 
+-- [section 3.3.14](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.14)
+--
+-- @
+-- utc-offset = time-numzone
+--
+-- time-numzone = ("+" / "-") time-hour time-minute [time-second]
+-- @
 renderUTCOffset :: UTCOffset -> Text
 renderUTCOffset =
   T.pack

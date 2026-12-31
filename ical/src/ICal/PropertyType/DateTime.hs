@@ -235,6 +235,12 @@ dateTimeDate =
     -- This is where the warning is relevant
     DateTimeZoned _ lt -> wholeLocalTimeDay lt
 
+-- [section 3.3.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.5)
+--
+-- @
+-- date-time  = date "T" time ;As specified in the DATE and TIME
+--                            ;value definitions
+-- @
 dateTimeP :: ContentLineValue -> Conform PropertyTypeParseError PropertyTypeFixableError Void DateTime
 dateTimeP clv@ContentLineValue {..} = do
   let s = T.unpack contentLineValueRaw
@@ -247,24 +253,60 @@ dateTimeP clv@ContentLineValue {..} = do
         <$> propertyTypeParameterP conformTzid
         <*> (floorLocalTime <$> parseTimeStr dateTimeZonedFormatStr s)
 
+-- [section 3.3.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.5)
+--
+-- @
+-- date-time  = date "T" time ;As specified in the DATE and TIME
+--                            ;value definitions
+-- @
 dateTimeFloatingP :: ContentLineValue -> Conform PropertyTypeParseError PropertyTypeFixableError Void WholeLocalTime
 dateTimeFloatingP = parseDateTimeFloating . contentLineValueRaw
 
+-- [section 3.3.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.5)
+--
+-- @
+-- date-time  = date "T" time ;As specified in the DATE and TIME
+--                            ;value definitions
+-- @
 dateTimeUTCP :: ContentLineValue -> Conform PropertyTypeParseError PropertyTypeFixableError Void WholeUTCTime
 dateTimeUTCP = parseDateTimeUTC . contentLineValueRaw
 
+-- [section 3.3.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.5)
+--
+-- @
+-- date-time  = date "T" time ;As specified in the DATE and TIME
+--                            ;value definitions
+-- @
 dateTimeB :: DateTime -> ContentLineValue
 dateTimeB = \case
   DateTimeFloating lt -> dateTimeFloatingB lt
   DateTimeUTC lt -> dateTimeUTCB lt
   DateTimeZoned tzidParam lt -> dateTimeZonedB tzidParam lt
 
+-- [section 3.3.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.5)
+--
+-- @
+-- date-time  = date "T" time ;As specified in the DATE and TIME
+--                            ;value definitions
+-- @
 dateTimeFloatingB :: WholeLocalTime -> ContentLineValue
 dateTimeFloatingB = mkSimpleContentLineValue . renderDateTimeFloating
 
+-- [section 3.3.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.5)
+--
+-- @
+-- date-time  = date "T" time ;As specified in the DATE and TIME
+--                            ;value definitions
+-- @
 dateTimeUTCB :: WholeUTCTime -> ContentLineValue
 dateTimeUTCB = mkSimpleContentLineValue . renderDateTimeUTC
 
+-- [section 3.3.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.5)
+--
+-- @
+-- date-time  = date "T" time ;As specified in the DATE and TIME
+--                            ;value definitions
+-- @
 dateTimeZonedB :: TimeZoneIdentifierParam -> WholeLocalTime -> ContentLineValue
 dateTimeZonedB tzidParam lt =
   insertParam tzidParam $
@@ -272,18 +314,42 @@ dateTimeZonedB tzidParam lt =
       T.pack $
         Time.formatTime Time.defaultTimeLocale dateTimeZonedFormatStr (toLocalTime lt)
 
+-- [section 3.3.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.5)
+--
+-- @
+-- date-time  = date "T" time ;As specified in the DATE and TIME
+--                            ;value definitions
+-- @
 parseDateTimeFloating :: Text -> Conform PropertyTypeParseError PropertyTypeFixableError void WholeLocalTime
 parseDateTimeFloating = fmap floorLocalTime . parseTimeStr dateTimeFloatingFormatStr . T.unpack
 
+-- [section 3.3.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.5)
+--
+-- @
+-- date-time  = date "T" time ;As specified in the DATE and TIME
+--                            ;value definitions
+-- @
 renderDateTimeFloating :: WholeLocalTime -> Text
 renderDateTimeFloating = T.pack . Time.formatTime Time.defaultTimeLocale dateTimeFloatingFormatStr . toLocalTime
 
 dateTimeFloatingFormatStr :: String
 dateTimeFloatingFormatStr = "%0Y%m%dT%H%M%S"
 
+-- [section 3.3.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.5)
+--
+-- @
+-- date-time  = date "T" time ;As specified in the DATE and TIME
+--                            ;value definitions
+-- @
 parseDateTimeUTC :: Text -> Conform PropertyTypeParseError PropertyTypeFixableError void WholeUTCTime
 parseDateTimeUTC = fmap floorUTCTime . parseTimeStr dateTimeUTCFormatStr . T.unpack
 
+-- [section 3.3.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.5)
+--
+-- @
+-- date-time  = date "T" time ;As specified in the DATE and TIME
+--                            ;value definitions
+-- @
 renderDateTimeUTC :: WholeUTCTime -> Text
 renderDateTimeUTC = T.pack . Time.formatTime Time.defaultTimeLocale dateTimeUTCFormatStr . toUTCTime
 

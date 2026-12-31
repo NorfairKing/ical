@@ -76,13 +76,31 @@ instance NFData FloatingPoint
 
 instance IsPropertyType FloatingPoint where
   propertyTypeValueType Proxy = ValueDataTypeFloat
+
+  -- [section 3.3.7](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.7)
+  --
+  -- @
+  -- float      = (["+"] / "-") 1*DIGIT ["." 1*DIGIT]
+  -- @
   propertyTypeP ContentLineValue {..} = FloatingPoint <$> parseFloat contentLineValueRaw
+
+  -- [section 3.3.7](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.7)
+  --
+  -- @
+  -- float      = (["+"] / "-") 1*DIGIT ["." 1*DIGIT]
+  -- @
   propertyTypeB = mkSimpleContentLineValue . renderFloat . unFloatingPoint
 
 -- | @float = (["+"] / "-") 1*DIGIT ["." 1*DIGIT]@
 --
 -- Anything else that Haskell's 'read' reads as a finite number, such as @1e5@,
 -- is a fixable error.
+--
+-- [section 3.3.7](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.7)
+--
+-- @
+-- float      = (["+"] / "-") 1*DIGIT ["." 1*DIGIT]
+-- @
 parseFloat :: Text -> Conform PropertyTypeParseError PropertyTypeFixableError Void Double
 parseFloat t = do
   let unsigned = fromMaybe t (T.stripPrefix "+" t <|> T.stripPrefix "-" t)

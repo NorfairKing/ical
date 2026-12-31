@@ -279,6 +279,12 @@ instance Exception ICalParseWarning where
 -- The "charset" Content-Type parameter MUST be used in MIME transports
 -- to specify the charset being used.
 -- @
+--
+-- [section 3.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.4)
+--
+-- @
+-- icalstream = 1*icalobject
+-- @
 parseICalendarByteString ::
   ByteString ->
   Conform
@@ -291,6 +297,12 @@ parseICalendarByteString contents = do
   parseICalendar textContents
 
 -- | Parse a @VCALENDAR@ stream
+--
+-- [section 3.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.4)
+--
+-- @
+-- icalstream = 1*icalobject
+-- @
 parseICalendar ::
   Text ->
   Conform
@@ -304,6 +316,14 @@ parseICalendar contents = do
   conformMapAll ICalParseErrorCalendar ICalParseFixableErrorCalendar ICalParseWarningCalendar $ parseICalendarFromContentLines contentLines
 
 -- | Parse a single @VCALENDAR@
+--
+-- [section 3.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.4)
+--
+-- @
+-- icalobject = "BEGIN" ":" "VCALENDAR" CRLF
+--              icalbody
+--              "END" ":" "VCALENDAR" CRLF
+-- @
 parseVCalendar ::
   Text ->
   Conform
@@ -339,10 +359,22 @@ parseVCalendar contents = do
 -- Applications MUST generate iCalendar streams in the UTF-8 charset and
 -- MUST accept an iCalendar stream in the UTF-8 or US-ASCII charset.
 -- @
+--
+-- [section 3.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.4)
+--
+-- @
+-- icalstream = 1*icalobject
+-- @
 renderICalendarByteString :: ICalendar -> ByteString
 renderICalendarByteString = TE.encodeUtf8 . renderICalendar
 
 -- | Render a @VCALENDAR@ stream
+--
+-- [section 3.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.4)
+--
+-- @
+-- icalstream = 1*icalobject
+-- @
 renderICalendar :: ICalendar -> Text
 renderICalendar =
   renderUnfoldedLines
@@ -351,6 +383,14 @@ renderICalendar =
     . iCalendarB
 
 -- | Render a single @VCALENDAR@
+--
+-- [section 3.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.4)
+--
+-- @
+-- icalobject = "BEGIN" ":" "VCALENDAR" CRLF
+--              icalbody
+--              "END" ":" "VCALENDAR" CRLF
+-- @
 renderVCalendar :: Calendar -> Text
 renderVCalendar = renderICalendar . NE.singleton
 

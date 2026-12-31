@@ -311,6 +311,21 @@ ciToParamValue c =
 --   ; longer than 75 octets SHOULD be folded according to
 --   ; the folding procedure described above.
 -- @
+--
+-- [section 3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1)
+--
+-- @
+-- contentline   = name *(";" param ) ":" value CRLF
+-- ; This ABNF is just a general definition for an initial parsing
+-- ; of the content line into its property name, parameter list,
+-- ; and value string
+--
+-- ; When parsing a content line, folded lines MUST first
+-- ; be unfolded according to the unfolding procedure
+-- ; described above.  When generating a content line, lines
+-- ; longer than 75 octets SHOULD be folded according to
+-- ; the folding procedure described above.
+-- @
 parseContentLineFromUnfoldedLine :: UnfoldedLine -> Either (ParseErrorBundle Text Void) ContentLine
 parseContentLineFromUnfoldedLine (UnfoldedLine t) = parse contentLineP "" t
 
@@ -497,6 +512,20 @@ conformContentLineFromUnfoldedLine (UnfoldedLine t) = do
       emitFixableError $ ContentLineFixableErrorNonAsciiPropertyName (CI.original (unContentLineName name))
       pure Nothing
 
+-- [section 3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1)
+--
+-- @
+-- contentline   = name *(";" param ) ":" value CRLF
+-- ; This ABNF is just a general definition for an initial parsing
+-- ; of the content line into its property name, parameter list,
+-- ; and value string
+--
+-- ; When parsing a content line, folded lines MUST first
+-- ; be unfolded according to the unfolding procedure
+-- ; described above.  When generating a content line, lines
+-- ; longer than 75 octets SHOULD be folded according to
+-- ; the folding procedure described above.
+-- @
 renderContentLineToUnfoldedLine :: ContentLine -> UnfoldedLine
 renderContentLineToUnfoldedLine =
   UnfoldedLine . LT.toStrict . LTB.toLazyText . contentLineB
@@ -540,6 +569,20 @@ contentLineP = do
 contentLineNameP :: P ContentLineName
 contentLineNameP = ContentLineName <$> tokenTextP
 
+-- [section 3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1)
+--
+-- @
+-- contentline   = name *(";" param ) ":" value CRLF
+-- ; This ABNF is just a general definition for an initial parsing
+-- ; of the content line into its property name, parameter list,
+-- ; and value string
+--
+-- ; When parsing a content line, folded lines MUST first
+-- ; be unfolded according to the unfolding procedure
+-- ; described above.  When generating a content line, lines
+-- ; longer than 75 octets SHOULD be folded according to
+-- ; the folding procedure described above.
+-- @
 contentLineValueP :: P ContentLineValue
 contentLineValueP = do
   (params, contentLineValueRaw) <- contentLineValuePartsP
@@ -577,6 +620,21 @@ isRepeatableParameter :: ParamName -> Bool
 isRepeatableParameter = (== "LINKREL")
 
 -- | The parts of a content line, with its parameters in the order they are in
+--
+-- [section 3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1)
+--
+-- @
+-- contentline   = name *(";" param ) ":" value CRLF
+-- ; This ABNF is just a general definition for an initial parsing
+-- ; of the content line into its property name, parameter list,
+-- ; and value string
+--
+-- ; When parsing a content line, folded lines MUST first
+-- ; be unfolded according to the unfolding procedure
+-- ; described above.  When generating a content line, lines
+-- ; longer than 75 octets SHOULD be folded according to
+-- ; the folding procedure described above.
+-- @
 contentLinePartsP :: P (ContentLineName, [(ParamName, NonEmpty ParamValue)], Text)
 contentLinePartsP = do
   name <- contentLineNameP
@@ -589,6 +647,21 @@ contentLinePartsP = do
 -- Some properties allow a list of parameters.  Each property parameter
 -- in a list of property parameters MUST be separated by a SEMICOLON
 -- character.
+-- @
+--
+-- [section 3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1)
+--
+-- @
+-- contentline   = name *(";" param ) ":" value CRLF
+-- ; This ABNF is just a general definition for an initial parsing
+-- ; of the content line into its property name, parameter list,
+-- ; and value string
+--
+-- ; When parsing a content line, folded lines MUST first
+-- ; be unfolded according to the unfolding procedure
+-- ; described above.  When generating a content line, lines
+-- ; longer than 75 octets SHOULD be folded according to
+-- ; the folding procedure described above.
 -- @
 contentLineValuePartsP :: P ([(ParamName, NonEmpty ParamValue)], Text)
 contentLineValuePartsP = do
@@ -615,6 +688,20 @@ contentLineValuePartsP = do
 contentLineValueRawP :: P Text
 contentLineValueRawP = takeRest
 
+-- [section 3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1)
+--
+-- @
+-- name          = iana-token / x-name
+--
+-- iana-token    = 1*(ALPHA / DIGIT / "-")
+-- ; iCalendar identifier registered with IANA
+--
+-- x-name        = "X-" [vendorid "-"] 1*(ALPHA / DIGIT / "-")
+-- ; Reserved for experimental use.
+--
+-- vendorid      = 3*(ALPHA / DIGIT)
+-- ; Vendor identification
+-- @
 tokenTextP :: P (CI Text)
 tokenTextP = CI.mk . T.pack <$> some (letterChar <|> digitChar <|> char '-')
 
@@ -746,6 +833,20 @@ validateSafeChar c =
   declare "The character is a safe character" $
     c == '\t' || (c >= ' ' && c `notElem` ['"', ',', ':', ';', '\DEL'])
 
+-- [section 3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1)
+--
+-- @
+-- contentline   = name *(";" param ) ":" value CRLF
+-- ; This ABNF is just a general definition for an initial parsing
+-- ; of the content line into its property name, parameter list,
+-- ; and value string
+--
+-- ; When parsing a content line, folded lines MUST first
+-- ; be unfolded according to the unfolding procedure
+-- ; described above.  When generating a content line, lines
+-- ; longer than 75 octets SHOULD be folded according to
+-- ; the folding procedure described above.
+-- @
 contentLineB :: ContentLine -> Text.Builder
 contentLineB ContentLine {..} =
   mconcat
@@ -753,6 +854,31 @@ contentLineB ContentLine {..} =
       contentLineValueB contentLineValue
     ]
 
+-- [section 3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1)
+--
+-- @
+-- contentline   = name *(";" param ) ":" value CRLF
+-- ; This ABNF is just a general definition for an initial parsing
+-- ; of the content line into its property name, parameter list,
+-- ; and value string
+--
+-- ; When parsing a content line, folded lines MUST first
+-- ; be unfolded according to the unfolding procedure
+-- ; described above.  When generating a content line, lines
+-- ; longer than 75 octets SHOULD be folded according to
+-- ; the folding procedure described above.
+-- [...]
+-- value         = *VALUE-CHAR
+-- [...]
+-- VALUE-CHAR    = WSP / %x21-7E / NON-US-ASCII
+-- ; Any textual character
+--
+-- NON-US-ASCII  = UTF8-2 / UTF8-3 / UTF8-4
+-- ; UTF8-2, UTF8-3, and UTF8-4 are defined in [RFC3629]
+--
+-- CONTROL       = %x00-08 / %x0A-1F / %x7F
+-- ; All the controls except HTAB
+-- @
 contentLineValueB :: ContentLineValue -> Text.Builder
 contentLineValueB ContentLineValue {..} =
   mconcat
@@ -761,12 +887,54 @@ contentLineValueB ContentLineValue {..} =
       LTB.fromText contentLineValueRaw
     ]
 
+-- [section 3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1)
+--
+-- @
+-- name          = iana-token / x-name
+--
+-- iana-token    = 1*(ALPHA / DIGIT / "-")
+-- ; iCalendar identifier registered with IANA
+--
+-- x-name        = "X-" [vendorid "-"] 1*(ALPHA / DIGIT / "-")
+-- ; Reserved for experimental use.
+--
+-- vendorid      = 3*(ALPHA / DIGIT)
+-- ; Vendor identification
+-- @
 renderContentLineName :: ContentLineName -> Text
 renderContentLineName = LT.toStrict . LTB.toLazyText . contentLineNameB
 
+-- [section 3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1)
+--
+-- @
+-- name          = iana-token / x-name
+--
+-- iana-token    = 1*(ALPHA / DIGIT / "-")
+-- ; iCalendar identifier registered with IANA
+--
+-- x-name        = "X-" [vendorid "-"] 1*(ALPHA / DIGIT / "-")
+-- ; Reserved for experimental use.
+--
+-- vendorid      = 3*(ALPHA / DIGIT)
+-- ; Vendor identification
+-- @
 contentLineNameB :: ContentLineName -> Text.Builder
 contentLineNameB = LTB.fromText . CI.original . unContentLineName
 
+-- [section 3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1)
+--
+-- @
+-- contentline   = name *(";" param ) ":" value CRLF
+-- ; This ABNF is just a general definition for an initial parsing
+-- ; of the content line into its property name, parameter list,
+-- ; and value string
+--
+-- ; When parsing a content line, folded lines MUST first
+-- ; be unfolded according to the unfolding procedure
+-- ; described above.  When generating a content line, lines
+-- ; longer than 75 octets SHOULD be folded according to
+-- ; the folding procedure described above.
+-- @
 contentLineParamsB :: Map ParamName (NonEmpty ParamValue) -> Text.Builder
 contentLineParamsB = foldMap go . M.toList
   where
@@ -776,6 +944,14 @@ contentLineParamsB = foldMap go . M.toList
         then foldMap (paramB key . pure) values
         else paramB key values
 
+-- [section 3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1)
+--
+-- @
+-- param         = param-name "=" param-value *("," param-value)
+-- ; Each property defines the specific ABNF for the parameters
+-- ; allowed on the property.  Refer to specific properties for
+-- ; precise parameter ABNF.
+-- @
 paramB :: ParamName -> NonEmpty ParamValue -> Text.Builder
 paramB key values =
   mconcat
@@ -785,12 +961,41 @@ paramB key values =
       paramValuesB values
     ]
 
+-- [section 3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1)
+--
+-- @
+-- param         = param-name "=" param-value *("," param-value)
+-- ; Each property defines the specific ABNF for the parameters
+-- ; allowed on the property.  Refer to specific properties for
+-- ; precise parameter ABNF.
+-- @
 paramValuesB :: NonEmpty ParamValue -> Text.Builder
 paramValuesB = mconcat . intersperse (LTB.singleton ',') . map paramValueB . NE.toList
 
+-- [section 3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1)
+--
+-- @
+-- param-name    = iana-token / x-name
+-- @
 paramNameB :: ParamName -> Text.Builder
 paramNameB = LTB.fromText . CI.original . unParamName
 
+-- [section 3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1)
+--
+-- @
+-- param-value   = paramtext / quoted-string
+--
+-- paramtext     = *SAFE-CHAR
+-- [...]
+-- quoted-string = DQUOTE *QSAFE-CHAR DQUOTE
+--
+-- QSAFE-CHAR    = WSP / %x21 / %x23-7E / NON-US-ASCII
+-- ; Any character except CONTROL and DQUOTE
+--
+-- SAFE-CHAR     = WSP / %x21 / %x23-2B / %x2D-39 / %x3C-7E
+--               / NON-US-ASCII
+-- ; Any character except CONTROL, DQUOTE, ";", ":", ","
+-- @
 paramValueB :: ParamValue -> Text.Builder
 paramValueB = \case
   -- From [RFC 6868 Section 3](https://datatracker.ietf.org/doc/html/rfc6868#section-3)

@@ -73,13 +73,35 @@ instance IsString CalAddress where
 
 instance IsPropertyType CalAddress where
   propertyTypeValueType Proxy = ValueDataTypeCalendarAddress
+
+  -- [section 3.3.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.3)
+  --
+  -- @
+  -- cal-address        = uri
+  -- @
   propertyTypeP clv = do
     URI uri <- propertyTypeP clv
     pure $ CalAddress uri
+
+  -- [section 3.3.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.3)
+  --
+  -- @
+  -- cal-address        = uri
+  -- @
   propertyTypeB = mkSimpleContentLineValue . renderCalAddress
 
+-- [section 3.3.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.3)
+--
+-- @
+-- cal-address        = uri
+-- @
 parseCalAddress :: Text -> Maybe CalAddress
 parseCalAddress = fmap (CalAddress . unURI) . parseURI
 
+-- [section 3.3.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.3)
+--
+-- @
+-- cal-address        = uri
+-- @
 renderCalAddress :: CalAddress -> Text
 renderCalAddress = renderURI . URI . unCalAddress

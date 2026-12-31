@@ -623,6 +623,37 @@ timeZonePropertyNames =
     ]
 
 -- [check:ref TimeZonePropertyNames]
+--
+-- [section 3.6.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.5)
+--
+-- @
+-- timezonec  = "BEGIN" ":" "VTIMEZONE" CRLF
+--              *(
+--              ;
+--              ; 'tzid' is REQUIRED, but MUST NOT occur more
+--              ; than once.
+--              ;
+--              tzid /
+--              ;
+--
+--              ; 'last-mod' and 'tzurl' are OPTIONAL,
+--              ; but MUST NOT occur more than once.
+--              ;
+--              last-mod / tzurl /
+--              ;
+--              ; One of 'standardc' or 'daylightc' MUST occur
+--              ; and each MAY occur more than once.
+--              ;
+--              standardc / daylightc /
+--              ;
+--              ; The following are OPTIONAL,
+--              ; and MAY occur more than once.
+--              ;
+--              x-prop / iana-prop
+--              ;
+--              )
+--              "END" ":" "VTIMEZONE" CRLF
+-- @
 vTimeZoneP :: Component -> CP TimeZone
 vTimeZoneP Component {..} = do
   timeZoneId <- requiredPropertyP componentProperties
@@ -644,6 +675,36 @@ vTimeZoneP Component {..} = do
   timeZoneOtherProperties <- otherPropertiesP timeZonePropertyNames componentProperties
   pure TimeZone {..}
 
+-- [section 3.6.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.5)
+--
+-- @
+-- timezonec  = "BEGIN" ":" "VTIMEZONE" CRLF
+--              *(
+--              ;
+--              ; 'tzid' is REQUIRED, but MUST NOT occur more
+--              ; than once.
+--              ;
+--              tzid /
+--              ;
+--
+--              ; 'last-mod' and 'tzurl' are OPTIONAL,
+--              ; but MUST NOT occur more than once.
+--              ;
+--              last-mod / tzurl /
+--              ;
+--              ; One of 'standardc' or 'daylightc' MUST occur
+--              ; and each MAY occur more than once.
+--              ;
+--              standardc / daylightc /
+--              ;
+--              ; The following are OPTIONAL,
+--              ; and MAY occur more than once.
+--              ;
+--              x-prop / iana-prop
+--              ;
+--              )
+--              "END" ":" "VTIMEZONE" CRLF
+-- @
 vTimeZoneB :: TimeZone -> Component
 vTimeZoneB TimeZone {..} =
   Component
@@ -686,7 +747,23 @@ instance NFData Standard
 
 instance IsComponent Standard where
   componentName Proxy = ComponentName "STANDARD"
+
+  -- [section 3.6.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.5)
+  --
+  -- @
+  -- standardc  = "BEGIN" ":" "STANDARD" CRLF
+  --              tzprop
+  --              "END" ":" "STANDARD" CRLF
+  -- @
   componentP = fmap Standard . observanceP
+
+  -- [section 3.6.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.5)
+  --
+  -- @
+  -- standardc  = "BEGIN" ":" "STANDARD" CRLF
+  --              tzprop
+  --              "END" ":" "STANDARD" CRLF
+  -- @
   componentB = observanceB . unStandard
 
 newtype Daylight = Daylight {unDaylight :: Observance}
@@ -698,7 +775,23 @@ instance NFData Daylight
 
 instance IsComponent Daylight where
   componentName Proxy = ComponentName "DAYLIGHT"
+
+  -- [section 3.6.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.5)
+  --
+  -- @
+  -- daylightc  = "BEGIN" ":" "DAYLIGHT" CRLF
+  --              tzprop
+  --              "END" ":" "DAYLIGHT" CRLF
+  -- @
   componentP = fmap Daylight . observanceP
+
+  -- [section 3.6.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.5)
+  --
+  -- @
+  -- daylightc  = "BEGIN" ":" "DAYLIGHT" CRLF
+  --              tzprop
+  --              "END" ":" "DAYLIGHT" CRLF
+  -- @
   componentB = observanceB . unDaylight
 
 data Observance = Observance
@@ -878,6 +971,13 @@ observancePropertyNames =
     ]
 
 -- [check:ref ObservancePropertyNames]
+--
+-- [section 3.6.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.5)
+--
+-- @
+-- tzprop     = *(
+-- [...]
+-- @
 observanceP :: Component -> CP Observance
 observanceP Component {..} = do
   -- [section 3.6.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.5)
@@ -936,6 +1036,12 @@ isObservanceRecurrenceDateTimes = \case
   RecurrenceDateTimesDates _ -> False
   RecurrenceDateTimesPeriods _ -> False
 
+-- [section 3.6.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.5)
+--
+-- @
+-- tzprop     = *(
+-- [...]
+-- @
 observanceB :: Observance -> Component
 observanceB Observance {..} =
   Component
