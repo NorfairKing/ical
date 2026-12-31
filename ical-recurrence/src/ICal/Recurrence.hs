@@ -183,8 +183,8 @@ recurGroup limit group = do
   -- @
   --
   -- An override of an instance after the limit is not reported.
-  -- The rules and the time zones are only expanded up to the limit, so not
-  -- finding such an instance does not mean that the series does not have it.
+  -- The rules are only expanded up to the limit, so not finding such an
+  -- instance does not mean that the series does not have it.
   forM_ (M.toList overriding) $ \(key, (named, _)) ->
     unless (key `S.member` seriesKeys) $ do
       seriesDays <- mapM (`dayInSeries` named) (mapMaybe recurringStart series)
@@ -362,8 +362,8 @@ localTimeInSeries seriesDateTime dateTime = case (seriesDateTime, dateTime) of
         DateTimeUTC _ -> pure $ Just $ wholeUTCToLocalTime Time.utc utcTime
         DateTimeZoned seriesTzid _ ->
           asks $ \ctxMap -> do
-            (_, unresolutionCtx) <- M.lookup seriesTzid ctxMap
-            tryToUnresolveUTCTime' unresolutionCtx utcTime
+            transitions <- M.lookup seriesTzid ctxMap
+            tryToUnresolveUTCTime' (unresolutionCtxFor utcTime transitions) utcTime
       Just (TimestampDay _) -> pure Nothing
       Just (TimestampLocalTime _) -> pure Nothing
       Nothing -> pure Nothing
@@ -724,7 +724,7 @@ recurRecurrenceRule component limit start mEndOrDuration recurrenceRule = do
 -- which.
 localTimeInterpretation :: DateTimeStart -> R (WholeLocalTime -> WholeLocalTime)
 localTimeInterpretation start = do
-  mTimeZoneCtx <- case start of
+  mTransitions <- case start of
     DateTimeStartDateTime (DateTimeZoned tzid _) -> asks (M.lookup tzid)
     DateTimeStartDateTime (DateTimeFloating _) -> pure Nothing
     DateTimeStartDateTime (DateTimeUTC _) -> pure Nothing
@@ -734,9 +734,9 @@ localTimeInterpretation start = do
         withoutLeapSecond = interpretLeapSecond localTime
         mInterpreted :: Maybe WholeLocalTime
         mInterpreted = do
-          (resolutionCtx, unresolutionCtx) <- mTimeZoneCtx
-          utcTime <- tryToResolveLocalTime' resolutionCtx withoutLeapSecond
-          tryToUnresolveUTCTime' unresolutionCtx utcTime
+          transitions <- mTransitions
+          utcTime <- tryToResolveLocalTime' (resolutionCtxFor withoutLeapSecond transitions) withoutLeapSecond
+          tryToUnresolveUTCTime' (unresolutionCtxFor utcTime transitions) utcTime
      in fromMaybe withoutLeapSecond mInterpreted
 
 -- | Interpret second 60 as second 59
@@ -786,10 +786,10 @@ boundByUntil start recurrenceRule starts = case (start, recurrenceRuleUntilCount
     ctxMap <- ask
     pure $ case M.lookup tzid ctxMap of
       Nothing -> starts
-      Just (resolutionCtx, _) ->
+      Just transitions ->
         let toUTC :: DateTimeStart -> Maybe WholeUTCTime
             toUTC = \case
-              DateTimeStartDateTime (DateTimeZoned _ localTime) -> tryToResolveLocalTime' resolutionCtx localTime
+              DateTimeStartDateTime (DateTimeZoned _ localTime) -> tryToResolveLocalTime' (resolutionCtxFor localTime transitions) localTime
               DateTimeStartDateTime (DateTimeFloating _) -> Nothing
               DateTimeStartDateTime (DateTimeUTC _) -> Nothing
               DateTimeStartDate _ -> Nothing
@@ -828,13 +828,18 @@ boundByUntil start recurrenceRule starts = case (start, recurrenceRuleUntilCount
 -- Computing the recurrence set of a zoned event never needed the time zone
 -- before, so requiring it here would turn calendars that refer to a time zone
 -- they do not define from recurring into an unfixable error.
+--
+-- An 'Until' can be thousands of years away, to mean that a rule never ends.
+-- This does not expand the time zone that far, so such an 'Until' gets the last
+-- offset that is already known.
+-- The slack makes up for the difference with its own offset.
 localiseUntil :: DateTimeStart -> RecurrenceRule -> R RecurrenceRule
 localiseUntil start recurrenceRule = case (start, recurrenceRuleUntilCount recurrenceRule) of
   (DateTimeStartDateTime (DateTimeZoned tzid _), Just (Left (UntilDateTimeUTC utcTime))) -> do
     ctxMap <- ask
     let mLocalTime = do
-          (_, unresolutionCtx) <- M.lookup tzid ctxMap
-          tryToUnresolveUTCTime' unresolutionCtx utcTime
+          transitions <- M.lookup tzid ctxMap
+          tryToUnresolveUTCTime' (timeZoneTransitionsUnresolutionCtx transitions) utcTime
     pure $ case mLocalTime of
       Nothing -> recurrenceRule
       Just localTime ->
@@ -1044,8 +1049,8 @@ tryResolveDateTime = \case
   DateTimeZoned tzid localTime -> do
     ctxMap <- ask
     pure $ do
-      (resolutionCtx, _) <- M.lookup tzid ctxMap
-      TimestampUTCTime <$> tryToResolveLocalTime' resolutionCtx localTime
+      transitions <- M.lookup tzid ctxMap
+      TimestampUTCTime <$> tryToResolveLocalTime' (resolutionCtxFor localTime transitions) localTime
 
 -- | Remove the occurrences that an exception date names as it is written
 --
@@ -1260,7 +1265,7 @@ unresolveTimestampR tzid = \case
 
 resolveLocalTimeR :: TimeZoneIdentifierParam -> WholeLocalTime -> R WholeUTCTime
 resolveLocalTimeR tzid localTime = do
-  rctx <- requireResolutionCtx tzid
+  rctx <- resolutionCtxFor localTime <$> requireTimeZoneTransitions tzid
   R $ lift $ resolveLocalTime' rctx localTime
 
 resolveLocalTime :: TimeZone -> WholeLocalTime -> Resolv WholeUTCTime
@@ -1331,7 +1336,7 @@ chooseResolutionOffset' offsetMap localTime =
 
 unresolveUTCTimeR :: TimeZoneIdentifierParam -> WholeUTCTime -> R WholeLocalTime
 unresolveUTCTimeR tzid utcTime = do
-  uctx <- requireUnresolutionCtx tzid
+  uctx <- unresolutionCtxFor utcTime <$> requireTimeZoneTransitions tzid
   R $ lift $ unresolveUTCTime' uctx utcTime
 
 unresolveUTCTime :: TimeZone -> WholeUTCTime -> Resolv WholeLocalTime
@@ -1366,7 +1371,7 @@ tryToUnresolveUTCTime' offsetMap utcTime =
 
 chooseUnresolutionOffset :: TimeZone -> WholeUTCTime -> Resolv (Maybe UTCOffset)
 chooseUnresolutionOffset zone utcTime = do
-  offsetMap <- timeZoneRuleUTCOccurrences (wholeUTCTimeDay utcTime) zone
+  offsetMap <- timeZoneRuleUTCOccurrences (lastLocalDay utcTime) zone
   pure $ chooseUnresolutionOffset' offsetMap utcTime
 
 chooseUnresolutionOffset' :: UnresolutionCtx -> WholeUTCTime -> Maybe UTCOffset
@@ -1382,27 +1387,78 @@ chooseUnresolutionOffset' offsetMap utcTime =
 runRWithoutZones :: R a -> Resolv a
 runRWithoutZones (R func) = runReaderT func M.empty
 
+-- | Run an 'R' action with the given time zones
+--
+-- The limit is only how far the time zones are expanded at first.
+-- A date-time after it expands its time zone further.
+--
+-- The latest date-time in a calendar therefore decides how much work this is,
+-- whatever the limit.
+-- Bound the time and the memory yourself if you do not trust the calendar: a
+-- time zone with a transition every day and a date-time thousands of years away
+-- can take many seconds and hundreds of megabytes.
 runR :: Time.Day -> Map TimeZoneIdentifierParam TimeZone -> R a -> Resolv a
 runR limit m (R func) = do
-  m' <- forM m $ \zone -> do
-    resolutionCtx <- timeZoneRuleOccurrences limit zone
-    pure (resolutionCtx, buildUnresolutionCtx resolutionCtx)
+  m' <- forM m $ timeZoneTransitions limit
   runReaderT func m'
 
-requireResolutionCtx :: TimeZoneIdentifierParam -> R ResolutionCtx
-requireResolutionCtx = fmap fst . requireTimeZoneCtx
-
-requireUnresolutionCtx :: TimeZoneIdentifierParam -> R UnresolutionCtx
-requireUnresolutionCtx = fmap snd . requireTimeZoneCtx
-
-requireTimeZoneCtx ::
-  TimeZoneIdentifierParam ->
-  R (ResolutionCtx, UnresolutionCtx)
-requireTimeZoneCtx tzid = do
+requireTimeZoneTransitions :: TimeZoneIdentifierParam -> R TimeZoneTransitions
+requireTimeZoneTransitions tzid = do
   ctxMap <- ask
   case M.lookup tzid ctxMap of
     Nothing -> unfixableErrorR $ RecurrenceErrorTimeZoneNotFound tzid
-    Just tup -> pure tup
+    Just transitions -> pure transitions
+
+-- | The transitions that decide the UTC offset of a local time
+resolutionCtxFor :: WholeLocalTime -> TimeZoneTransitions -> ResolutionCtx
+resolutionCtxFor localTime =
+  timeZoneTransitionsResolutionCtx . transitionsUntil (wholeLocalTimeDay localTime)
+
+-- | The transitions that decide the UTC offset of a UTC time
+unresolutionCtxFor :: WholeUTCTime -> TimeZoneTransitions -> UnresolutionCtx
+unresolutionCtxFor utcTime =
+  timeZoneTransitionsUnresolutionCtx . transitionsUntil (lastLocalDay utcTime)
+
+-- | The last day that it can be anywhere at a UTC time
+--
+-- A UTC offset is less than a day, so this is never more than one day ahead.
+lastLocalDay :: WholeUTCTime -> Time.Day
+lastLocalDay = Time.addDays 1 . wholeUTCTimeDay
+
+-- | Expand a time zone until its transitions include those of a given day
+transitionsUntil :: Time.Day -> TimeZoneTransitions -> TimeZoneTransitions
+transitionsUntil day transitions
+  | day <= timeZoneTransitionsLimit transitions = transitions
+  | otherwise = transitionsUntil day (timeZoneTransitionsLater transitions)
+
+-- | The transitions of a time zone, expanded up to a limit at first
+--
+-- Expanding a time zone further starts over from its first transition, so every
+-- step to a later limit is twice as long as the one before it.
+-- That way, even a date-time that is thousands of years away takes only a few
+-- expansions.
+--
+-- What is wrong with a time zone does not depend on how far it is expanded, so
+-- the first expansion reports everything there is to report, and the later ones
+-- would only repeat it.
+-- For the same reason, a later one cannot fail when the first one did not.
+-- If it did, it would have no transitions, so that resolving with it fails too.
+timeZoneTransitions :: Time.Day -> TimeZone -> Resolv TimeZoneTransitions
+timeZoneTransitions firstLimit zone = do
+  let go :: Integer -> Time.Day -> ResolutionCtx -> TimeZoneTransitions
+      go daysUntilLater limit resolutionCtx =
+        TimeZoneTransitions
+          { timeZoneTransitionsLimit = limit,
+            timeZoneTransitionsResolutionCtx = resolutionCtx,
+            timeZoneTransitionsUnresolutionCtx = buildUnresolutionCtx resolutionCtx,
+            timeZoneTransitionsLater =
+              let laterLimit = Time.addDays daysUntilLater limit
+               in go (2 * daysUntilLater) laterLimit $
+                    foldMap fst $
+                      runConformLenient $
+                        timeZoneRuleOccurrences laterLimit zone
+          }
+  go 366 firstLimit <$> timeZoneRuleOccurrences firstLimit zone
 
 -- | Compute a map of the timezone utc offset transitions.
 --

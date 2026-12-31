@@ -18,6 +18,7 @@ import ICal.Property
 import ICal.PropertyType
 import ICal.Recurrence
 import ICal.WholeTime
+import Test.QuickCheck (choose, forAll)
 import Test.Syd
 import Test.Syd.Validity
 
@@ -330,6 +331,121 @@ spec = do
                         else toOffset
                 resolved <- shouldConform $ unresolveUTCTime tz ut
                 resolved `shouldBe` utcOffsetUTCToLocalTime expectedOffset ut
+
+  describe "transitions after the limit" $ do
+    let param = "Europe/Zurich" :: TimeZoneIdentifierParam
+    let yearlyOnLastSundayOf :: Month -> RecurrenceRule
+        yearlyOnLastSundayOf month =
+          (makeRecurrenceRule FrequencyYearly)
+            { recurrenceRuleByMonth = [ByMonth month],
+              recurrenceRuleByDay = [ByDaySpecific (-1) Time.Sunday]
+            }
+    let zurich =
+          makeTimeZone
+            (TimeZoneIdentifier "Europe/Zurich")
+            [ TimeZoneObservanceDaylight $
+                Daylight $
+                  ( makeObservance
+                      (WholeLocalTime (Time.fromGregorian 2025 03 30) (WholeTimeOfDay 02 00 00))
+                      (TimeZoneOffsetFrom (UTCOffset 3600))
+                      (TimeZoneOffsetTo (UTCOffset 7200))
+                  )
+                    { observanceRecurrenceRules = [yearlyOnLastSundayOf MonthMarch]
+                    },
+              TimeZoneObservanceStandard $
+                Standard $
+                  ( makeObservance
+                      (WholeLocalTime (Time.fromGregorian 2025 10 26) (WholeTimeOfDay 03 00 00))
+                      (TimeZoneOffsetFrom (UTCOffset 7200))
+                      (TimeZoneOffsetTo (UTCOffset 3600))
+                  )
+                    { observanceRecurrenceRules = [yearlyOnLastSundayOf MonthOctober]
+                    }
+            ]
+    let genDay = Time.fromGregorian <$> choose (2024, 2100) <*> choose (1, 12) <*> choose (1, 31)
+    it "resolves a local time to the same moment, whatever the limit" $
+      forAll genDay $ \limit ->
+        forAll genDay $ \day ->
+          forAllValid $ \timeOfDay -> do
+            let localTime = WholeLocalTime day timeOfDay
+            expected <- shouldConformStrict $ runR (Time.fromGregorian 2101 01 01) [(param, zurich)] $ resolveLocalTimeR param localTime
+            shouldConformStrict (runR limit [(param, zurich)] (resolveLocalTimeR param localTime)) `shouldReturn` expected
+            shouldConformStrict (resolveLocalTime zurich localTime) `shouldReturn` expected
+    it "unresolves a UTC time to the same local time, whatever the limit" $
+      forAll genDay $ \limit ->
+        forAll genDay $ \day ->
+          forAll (choose (0, 86399)) $ \seconds -> do
+            let utcTime = WholeUTCTime day seconds
+            expected <- shouldConformStrict $ runR (Time.fromGregorian 2101 01 02) [(param, zurich)] $ unresolveUTCTimeR param utcTime
+            shouldConformStrict (runR limit [(param, zurich)] (unresolveUTCTimeR param utcTime)) `shouldReturn` expected
+            shouldConformStrict (unresolveUTCTime zurich utcTime) `shouldReturn` expected
+    it "unresolves a UTC time after a transition on the next local day" $ do
+      -- The clock goes from 00:30 to 01:30 on the 1st of April, which is at
+      -- 14:30 in UTC on the 31st of March.
+      let tz =
+            makeTimeZone
+              (TimeZoneIdentifier "Test/East")
+              [ TimeZoneObservanceDaylight $
+                  Daylight $
+                    ( makeObservance
+                        (WholeLocalTime (Time.fromGregorian 2020 04 01) (WholeTimeOfDay 00 30 00))
+                        (TimeZoneOffsetFrom (UTCOffset (10 * 3600)))
+                        (TimeZoneOffsetTo (UTCOffset (11 * 3600)))
+                    )
+                      { observanceRecurrenceRules = [makeRecurrenceRule FrequencyYearly]
+                      },
+                TimeZoneObservanceStandard $
+                  Standard $
+                    ( makeObservance
+                        (WholeLocalTime (Time.fromGregorian 2020 10 01) (WholeTimeOfDay 03 00 00))
+                        (TimeZoneOffsetFrom (UTCOffset (11 * 3600)))
+                        (TimeZoneOffsetTo (UTCOffset (10 * 3600)))
+                    )
+                      { observanceRecurrenceRules = [makeRecurrenceRule FrequencyYearly]
+                      }
+              ]
+      let day = Time.fromGregorian 2026 03 31
+      let utcTime = WholeUTCTime day (14 * 3600 + 30 * 60)
+      let localTime = WholeLocalTime (Time.fromGregorian 2026 04 01) (WholeTimeOfDay 01 30 00)
+      shouldConformStrict (unresolveUTCTime tz utcTime) `shouldReturn` localTime
+      shouldConformStrict (runR day [("Test/East", tz)] (unresolveUTCTimeR "Test/East" utcTime)) `shouldReturn` localTime
+    it "takes steps that double in length to expand a time zone further" $ do
+      let limit = Time.fromGregorian 2026 01 01
+      transitions <- shouldConformStrict $ timeZoneTransitions limit zurich
+      map timeZoneTransitionsLimit (take 4 (iterate timeZoneTransitionsLater transitions))
+        `shouldBe` map (`Time.addDays` limit) [0, 366, 3 * 366, 7 * 366]
+    it "expands a time zone no further than a day needs" $ do
+      let limit = Time.fromGregorian 2026 01 01
+      transitions <- shouldConformStrict $ timeZoneTransitions limit zurich
+      let limitFor day = timeZoneTransitionsLimit $ transitionsUntil (Time.addDays day limit) transitions
+      map limitFor [-1, 0, 1, 366, 367]
+        `shouldBe` map (`Time.addDays` limit) [0, 0, 366, 366, 3 * 366]
+    it "reports what it fixes in a time zone once, whatever it resolves" $ do
+      let byDay = ByDaySpecific 1 Time.Sunday
+      let tz =
+            makeTimeZone
+              (TimeZoneIdentifier "Test/Numbered")
+              [ TimeZoneObservanceStandard $
+                  Standard $
+                    ( makeObservance
+                        (WholeLocalTime (Time.fromGregorian 2025 01 05) wholeMidnight)
+                        (TimeZoneOffsetFrom (UTCOffset 0))
+                        (TimeZoneOffsetTo (UTCOffset 0))
+                    )
+                      { observanceRecurrenceRules =
+                          [(makeRecurrenceRule FrequencyWeekly) {recurrenceRuleByDay = [byDay]}]
+                      }
+              ]
+      let localTimes = [WholeLocalTime (Time.fromGregorian year 07 01) wholeMidnight | year <- [2025 .. 2030]]
+      let run :: [WholeLocalTime] -> Either RecurrenceError ([WholeUTCTime], [RecurrenceFixableError])
+          run times =
+            fmap (fmap notesFixableErrors) $
+              runConformLenient $
+                runR (Time.fromGregorian 2026 01 01) [("Test/Numbered", tz)] $
+                  mapM (resolveLocalTimeR "Test/Numbered") times
+      run [] `shouldBe` Right ([], [RecurrenceFixableErrorByDayNumeric byDay])
+      run localTimes
+        `shouldBe` Right (map (wholeLocalTimeToUTC Time.utc) localTimes, [RecurrenceFixableErrorByDayNumeric byDay])
 
   -- No valid time zone is like this, but nothing stops one from being
   -- constructed.

@@ -1225,6 +1225,168 @@ spec = do
                 [["UID:test", "RECURRENCE-ID:20260115T100000Z", "DTSTART:20260115T120000Z"]]
         fixableErrorsOf (day 14) calendar `shouldReturn` unmatched (utcStart 15 (WholeTimeOfDay 10 0 0))
         fixableErrorsOf (day 15) calendar `shouldReturn` unmatched (utcStart 15 (WholeTimeOfDay 10 0 0))
+    describe "time zone transitions after the limit" $ do
+      let zurich :: [Text]
+          zurich =
+            [ "BEGIN:VTIMEZONE",
+              "TZID:Europe/Zurich",
+              "BEGIN:DAYLIGHT",
+              "DTSTART:20250330T020000",
+              "RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU",
+              "TZOFFSETFROM:+0100",
+              "TZOFFSETTO:+0200",
+              "END:DAYLIGHT",
+              "BEGIN:STANDARD",
+              "DTSTART:20251026T030000",
+              "RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU",
+              "TZOFFSETFROM:+0200",
+              "TZOFFSETTO:+0100",
+              "END:STANDARD",
+              "END:VTIMEZONE"
+            ]
+      let bogota :: [Text]
+          bogota =
+            [ "BEGIN:VTIMEZONE",
+              "TZID:America/Bogota",
+              "BEGIN:STANDARD",
+              "DTSTART:19700101T000000",
+              "TZOFFSETFROM:-0500",
+              "TZOFFSETTO:-0500",
+              "END:STANDARD",
+              "END:VTIMEZONE"
+            ]
+      let calendarWith :: [[Text]] -> Text
+          calendarWith events =
+            T.intercalate "\r\n" $
+              concat
+                [ ["BEGIN:VCALENDAR", "PRODID:test", "VERSION:2.0"],
+                  zurich,
+                  bogota,
+                  concatMap (\ls -> concat [["BEGIN:VEVENT", "UID:a", "DTSTAMP:20260101T000000Z"], ls, ["END:VEVENT"]]) events,
+                  ["END:VCALENDAR", ""]
+                ]
+      -- Running this strictly also asserts that there are no errors.
+      let occurrencesOf :: Day -> Text -> IO (Set (Occurrence ()))
+          occurrencesOf lim contents = do
+            calendar <- shouldConformStrict $ parseVCalendar contents
+            shouldConformStrict $
+              runCalendarR lim calendar $
+                S.map void . allOccurrences <$> recurEvents lim (calendarEvents calendar)
+      let inUTC :: Day -> WholeTimeOfDay -> DateTime
+          inUTC day timeOfDay = DateTimeUTC $ wholeLocalTimeToUTC utc $ WholeLocalTime day timeOfDay
+      let inZone :: TimeZoneIdentifierParam -> Day -> WholeTimeOfDay -> DateTime
+          inZone tzid day timeOfDay = DateTimeZoned tzid $ WholeLocalTime day timeOfDay
+      let occurrence :: DateTime -> Maybe DateTime -> Occurrence ()
+          occurrence start mEnd =
+            Occurrence
+              { occurrenceComponent = (),
+                occurrenceStart = Just $ DateTimeStartDateTime start,
+                occurrenceEnd = Left . RecurrenceEndDateTime <$> mEnd
+              }
+      it "replaces an instance on the day of the limit that an override names in a time zone with a transition on the next day" $
+        forM_ [28, 29] $ \lastDay ->
+          context (show lastDay) $
+            occurrencesOf
+              (fromGregorian 2026 03 lastDay)
+              ( calendarWith
+                  [ ["DTSTART;TZID=America/Bogota:20260320T213000", "RRULE:FREQ=DAILY;COUNT=20"],
+                    ["RECURRENCE-ID;TZID=Europe/Zurich:20260329T043000", "DTSTART;TZID=America/Bogota:20260328T223000"]
+                  ]
+              )
+              `shouldReturn` S.fromList
+                [ occurrence (inZone "America/Bogota" (fromGregorian 2026 03 dayOfMonth) (WholeTimeOfDay hour 30 0)) Nothing
+                | dayOfMonth <- [20 .. lastDay],
+                  let hour = if dayOfMonth == 28 then 22 else 21
+                ]
+      let limits = [fromGregorian 2026 02 01, fromGregorian 2026 12 01]
+      it "replaces an RDATE after the limit that an override names in another time zone" $
+        forM_ limits $ \lim ->
+          context (show lim) $
+            occurrencesOf
+              lim
+              ( calendarWith
+                  [ ["DTSTART:20260101T100000Z", "RDATE:20260701T100000Z"],
+                    ["RECURRENCE-ID;TZID=Europe/Zurich:20260701T120000", "DTSTART:20260701T150000Z"]
+                  ]
+              )
+              `shouldReturn` S.fromList
+                [ occurrence (inUTC (fromGregorian 2026 01 01) (WholeTimeOfDay 10 0 0)) Nothing,
+                  occurrence (inUTC (fromGregorian 2026 07 01) (WholeTimeOfDay 15 0 0)) Nothing
+                ]
+      it "excludes an RDATE after the limit that an EXDATE names in another time zone" $
+        forM_ limits $ \lim ->
+          context (show lim) $
+            occurrencesOf
+              lim
+              (calendarWith [["DTSTART:20260101T100000Z", "RDATE:20260701T100000Z", "EXDATE;TZID=Europe/Zurich:20260701T120000"]])
+              `shouldReturn` S.singleton (occurrence (inUTC (fromGregorian 2026 01 01) (WholeTimeOfDay 10 0 0)) Nothing)
+      it "ends an instance that spans a transition after the limit after its exact duration" $
+        -- The clock goes from 02:00 to 03:00 on the 29th.
+        forM_ [28, 29] $ \limitDay ->
+          context (show limitDay) $
+            occurrencesOf
+              (fromGregorian 2026 03 limitDay)
+              ( calendarWith
+                  [ [ "DTSTART;TZID=Europe/Zurich:20260327T230000",
+                      "DTEND;TZID=Europe/Zurich:20260328T050000",
+                      "RRULE:FREQ=DAILY;COUNT=2"
+                    ]
+                  ]
+              )
+              `shouldReturn` S.fromList
+                [ occurrence
+                    (inZone "Europe/Zurich" (fromGregorian 2026 03 27) (WholeTimeOfDay 23 0 0))
+                    (Just (inZone "Europe/Zurich" (fromGregorian 2026 03 28) (WholeTimeOfDay 5 0 0))),
+                  occurrence
+                    (inZone "Europe/Zurich" (fromGregorian 2026 03 28) (WholeTimeOfDay 23 0 0))
+                    (Just (inZone "Europe/Zurich" (fromGregorian 2026 03 29) (WholeTimeOfDay 6 0 0)))
+                ]
+      it "reschedules an RDATE after the limit by a THISANDFUTURE override in another time zone" $
+        -- The override moves the instance at 10:00 in UTC two hours later.
+        forM_ limits $ \lim ->
+          context (show lim) $
+            occurrencesOf
+              lim
+              ( calendarWith
+                  [ ["DTSTART:20260101T100000Z", "RDATE:20260701T100000Z,20260801T100000Z"],
+                    ["RECURRENCE-ID;RANGE=THISANDFUTURE;TZID=Europe/Zurich:20260701T120000", "DTSTART;TZID=Europe/Zurich:20260701T140000"]
+                  ]
+              )
+              `shouldReturn` S.fromList
+                [ occurrence (inUTC (fromGregorian 2026 01 01) (WholeTimeOfDay 10 0 0)) Nothing,
+                  occurrence (inZone "Europe/Zurich" (fromGregorian 2026 07 01) (WholeTimeOfDay 14 0 0)) Nothing,
+                  occurrence (inUTC (fromGregorian 2026 08 01) (WholeTimeOfDay 12 0 0)) Nothing
+                ]
+      it "generates every instance up to the limit for an UNTIL long after it" $
+        -- 23:30 on the 29th is after the transition on that day.
+        occurrencesOf
+          (fromGregorian 2026 03 29)
+          (calendarWith [["DTSTART;TZID=Europe/Zurich:20260327T233000", "RRULE:FREQ=DAILY;UNTIL=99991231T235959Z"]])
+          `shouldReturn` S.fromList
+            [ occurrence (inZone "Europe/Zurich" (fromGregorian 2026 03 dayOfMonth) (WholeTimeOfDay 23 30 0)) Nothing
+            | dayOfMonth <- [27 .. 29]
+            ]
+      it "excludes an RDATE thousands of years after the limit that an EXDATE names in another time zone" $
+        occurrencesOf
+          (fromGregorian 2026 02 01)
+          (calendarWith [["DTSTART:20260101T100000Z", "RDATE:99980701T100000Z", "EXDATE;TZID=Europe/Zurich:99980701T120000"]])
+          `shouldReturn` S.singleton (occurrence (inUTC (fromGregorian 2026 01 01) (WholeTimeOfDay 10 0 0)) Nothing)
+      it "resolves an occurrence after the limit" $ do
+        calendar <- shouldConformStrict $ parseVCalendar $ calendarWith [["DTSTART;TZID=Europe/Zurich:20260101T100000"]]
+        forM_ limits $ \lim ->
+          context (show lim) $
+            shouldConformStrict
+              ( runCalendarR lim calendar $
+                  resolveOccurrence $
+                    occurrence
+                      (inZone "Europe/Zurich" (fromGregorian 2026 07 01) (WholeTimeOfDay 12 0 0))
+                      (Just (inZone "Europe/Zurich" (fromGregorian 2026 11 01) (WholeTimeOfDay 12 0 0)))
+              )
+              `shouldReturn` Resolved
+                { resolvedComponent = (),
+                  resolvedStart = Just $ TimestampUTCTime $ WholeUTCTime (fromGregorian 2026 07 01) (10 * 3600),
+                  resolvedEnd = Just $ TimestampUTCTime $ WholeUTCTime (fromGregorian 2026 11 01) (11 * 3600)
+                }
     -- [check:tag RecurrenceFixableErrorIdentifierDuplicate] Make sure that this still reaches the error.
     it "reports two overrides that name the same instance at the same SEQUENCE" $
       fixableErrorsOf

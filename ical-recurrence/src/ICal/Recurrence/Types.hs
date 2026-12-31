@@ -16,6 +16,7 @@ module ICal.Recurrence.Types
     Resolved (..),
     Timestamp (..),
     R (..),
+    TimeZoneTransitions (..),
     ResolutionCtx,
     UnresolutionCtx,
     RecurrenceError (..),
@@ -258,7 +259,29 @@ instance Exception RecurrenceFixableError where
 newtype R a = R {unR :: ReaderT TimeZoneCtx (Conform RecurrenceError RecurrenceFixableError Void) a}
   deriving (Functor, Applicative, Monad, MonadReader TimeZoneCtx)
 
-type TimeZoneCtx = Map TimeZoneIdentifierParam (ResolutionCtx, UnresolutionCtx)
+type TimeZoneCtx = Map TimeZoneIdentifierParam TimeZoneTransitions
+
+-- | The transitions of a time zone up to a given day, and how to get later ones
+--
+-- A time zone can have transitions forever, so there is always a later one of
+-- these.
+-- It is a field so that expanding the time zone further happens at most once,
+-- however many date-times need it.
+data TimeZoneTransitions = TimeZoneTransitions
+  { -- | The last local day of which the transitions are included
+    timeZoneTransitionsLimit :: !Time.Day,
+    -- [allow:HsStrictFields] Expanding a time zone takes time, and nothing may
+    -- need it this far.
+    timeZoneTransitionsResolutionCtx :: ResolutionCtx,
+    -- [allow:HsStrictFields] Expanding a time zone takes time, and nothing may
+    -- need it this far.
+    timeZoneTransitionsUnresolutionCtx :: UnresolutionCtx,
+    -- | The same time zone with a later limit
+    --
+    -- [allow:HsStrictFields] There is always a later one, so forcing them all
+    -- would never end.
+    timeZoneTransitionsLater :: TimeZoneTransitions
+  }
 
 type ResolutionCtx = Map WholeLocalTime (UTCOffset, UTCOffset)
 

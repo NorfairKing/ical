@@ -464,6 +464,19 @@
   reported with `RecurrenceFixableErrorIdentifierUnmatched`, because the series is
   not expanded that far. Before, recurring a valid calendar strictly could fail,
   depending on the limit.
+* A date-time after the limit resolves with the UTC offset that its time zone has
+  then, because time zones are expanded as far as a date-time needs, instead of
+  only up to the limit. Before, it got the last offset from before the limit. An
+  override whose `RECURRENCE-ID` is in another time zone could then miss its
+  instance, an `EXDATE` could miss an `RDATE`, and an end after a transition could
+  be wrong.
+* `unresolveUTCTime` uses the right UTC offset when it changes on the next day in
+  local time.
+* Breaking: the context of `R` holds a `TimeZoneTransitions` for each time zone,
+  instead of a pair of a `ResolutionCtx` and an `UnresolutionCtx`.
+  `requireTimeZoneTransitions` replaces `requireTimeZoneCtx`,
+  `requireResolutionCtx` and `requireUnresolutionCtx`. Use `resolutionCtxFor` and
+  `unresolutionCtxFor` to get the transitions for a date-time.
 * An `RDATE` in UTC or in another time zone that repeats an instance of the series
   no longer gives that instance twice, and a `RANGE=THISANDFUTURE` override also
   reschedules such an `RDATE` when it is later.
