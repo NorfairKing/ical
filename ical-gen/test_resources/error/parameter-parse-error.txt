@@ -17,6 +17,12 @@ ParamValueUnquoted "MIDDLE"
 Invalid cal-address in a parameter
 "no address"
 
+A parameter value must be a mailto URI, but is not.
+parameter:
+ParamName {unParamName = "SENT-BY"}
+value:
+"http://example.com/a"
+
 Invalid uri in a parameter
 "no uri"
 

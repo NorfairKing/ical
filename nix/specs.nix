@@ -29,6 +29,7 @@ linkFarm "ical-specs" [
   (rfc "6868" "sha256-8QOoiaUbSmKbhqLDNp8W5MhYOCiZ7fyArrhQJCFAjnw=")
   (rfc "7986" "sha256-yWgg0W4BYOqc3EjUqPvVwZVe2Fv2OXAyI6SUbw8nzAg=")
   (rfc "9253" "sha256-wLwklBepo9hmCu1E6fhWeuw/M5V6RX0z1kgxso40p0U=")
+  (referencedRfc "2368" "sha256-uo/8QTiuDhslvxJQaKV9mYhjvn134kay5XV+M0KCQ88=")
   (referencedRfc "2396" "sha256-Z4ZsCqplspNytMfKgP/fpsruglCIWT9Liylr/zwFzcc=")
   (referencedRfc "3986" "sha256-MQLa5LaM6+QDN3MDEvy2Eil7iShUcmfos9HuYAKy1oM=")
   (referencedRfc "4288" "sha256-dSt6W1LN5v5NzvyWvPdFjmN+LqW1VY12v0wR24vB15o=")

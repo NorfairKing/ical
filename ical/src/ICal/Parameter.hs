@@ -19,6 +19,7 @@ where
 
 import Conformance
 import Control.DeepSeq
+import Control.Monad (mfilter)
 import Data.CaseInsensitive (CI)
 import qualified Data.CaseInsensitive as CI
 import qualified Data.Char as Char
@@ -2309,7 +2310,23 @@ defaultRSVPExpectation = RSVPExpectationFalse
 newtype SentBy = SentBy {unSentBy :: CalAddress}
   deriving stock (Show, Eq, Ord, Generic)
 
-instance Validity SentBy
+instance Validity SentBy where
+  validate = validateSentBy
+
+{-# ANN validateSentBy ("DisableMutations" :: String) #-}
+validateSentBy :: SentBy -> Validation
+validateSentBy sentBy =
+  mconcat
+    [ genericValidate sentBy,
+      -- [section 3.2.18](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.18)
+      --
+      -- @
+      -- The parameter value MUST be a mailto URI as defined in
+      -- [RFC2368].
+      -- @
+      declare "The calendar address is a mailto URI" $
+        isMailtoCalAddress (unSentBy sentBy)
+    ]
 
 instance NFData SentBy
 
@@ -2321,8 +2338,8 @@ instance IsParameter SentBy where
   -- @
   -- sentbyparam        = "SENT-BY" "=" DQUOTE cal-address DQUOTE
   -- @
-  parameterP = quotedParamP $ \t -> case parseCalAddress t of
-    Nothing -> unfixableError $ ParameterParseErrorInvalidCalAddress t
+  parameterP = quotedParamP $ \t -> case mfilter isMailtoCalAddress (parseCalAddress t) of
+    Nothing -> unfixableError $ ParameterParseErrorNotMailtoURI (parameterName (Proxy :: Proxy SentBy)) t
     Just ca -> pure $ SentBy ca
 
   -- [section 3.2.18](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.18)

@@ -28,6 +28,13 @@
 * `ICal.UnfoldedLine` exports `splitAtOctets` and `ICal.PropertyType.Class`
   exports `propertyTypeParameterP`.
 * `anySingleParamB` is gone, use `ciToParamValue`.
+* A `SentBy` that is not a mailto URI is no longer valid, as RFC 5545 section
+  3.2.18 requires. This is a breaking change.
+  `isMailtoCalAddress` checks the grammar of RFC 2368, except that it does not
+  check that the part before the headers is a list of mailboxes, and it accepts a
+  fragment.
+  Strict parsing refuses such a `SENT-BY`, and lenient parsing omits only the
+  parameter, reporting `ParameterParseFixableErrorNotMailtoURIOmitted`.
 
 * The UNTIL of a recurrence rule follows RFC 5545 section 3.3.10 more closely.
   With a floating DTSTART, a UTC UNTIL is no longer valid, and lenient parsing

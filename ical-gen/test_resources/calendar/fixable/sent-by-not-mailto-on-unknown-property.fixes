@@ -1,0 +1,6 @@
+A parameter was omitted because its value must be a mailto URI, but is not.
+parameter:
+ParamName {unParamName = "SENT-BY"}
+value:
+"http://example.com/a"
+

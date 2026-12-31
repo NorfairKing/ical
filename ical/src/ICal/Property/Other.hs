@@ -205,11 +205,12 @@ otherPropertyP clv = do
   let taken = S.insert (parameterName (Proxy :: Proxy ValueDataType)) readParameters
   otherPropertyParameters <-
     conformMapAll PropertyTypeParseErrorParameter PropertyTypeFixableErrorParameter id $
-      M.traverseWithKey knownParameterFixP (M.withoutKeys (contentLineValueParams clv) taken)
+      M.traverseMaybeWithKey knownParameterFixP (M.withoutKeys (contentLineValueParams clv) taken)
   pure OtherProperty {..}
 
 -- | Keep the values of a parameter as they are written if they are valid, and
 -- otherwise fix them by the grammar of the parameter, if ical knows it.
+-- That can omit the parameter.
 --
 -- [section 3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1)
 --
@@ -223,16 +224,17 @@ otherPropertyP clv = do
 knownParameterFixP ::
   ParamName ->
   NonEmpty ParamValue ->
-  Conform ParameterParseError ParameterParseFixableError Void (NonEmpty ParamValue)
+  Conform ParameterParseError ParameterParseFixableError Void (Maybe (NonEmpty ParamValue))
 knownParameterFixP name values =
   case M.lookup name knownParameterParsers of
-    Nothing -> pure values
+    Nothing -> pure (Just values)
     Just parser -> case runConformStrict (parser values) of
-      Right _ -> pure values
+      Right _ -> pure (Just values)
       Left _ -> parser values
 
 -- | The parsers of the parameters that 'ICal.Parameter' has a type for, each of
--- which gives back the values that it parsed, rendered again.
+-- which gives back the values that it parsed, rendered again, or nothing when
+-- it omits the parameter.
 -- A parameter means the same on any property.
 --
 -- [check:tag KnownParameters] Keep this in sync with the parameters in
@@ -241,7 +243,7 @@ knownParameterFixP name values =
 knownParameterParsers ::
   Map
     ParamName
-    (NonEmpty ParamValue -> Conform ParameterParseError ParameterParseFixableError Void (NonEmpty ParamValue))
+    (NonEmpty ParamValue -> Conform ParameterParseError ParameterParseFixableError Void (Maybe (NonEmpty ParamValue)))
 knownParameterParsers =
   M.fromList
     [ singleParameterP (Proxy :: Proxy AlternateTextRepresentation),
@@ -288,13 +290,13 @@ singleParameterP ::
   forall param.
   (IsParameter param) =>
   Proxy param ->
-  (ParamName, NonEmpty ParamValue -> Conform ParameterParseError ParameterParseFixableError Void (NonEmpty ParamValue))
+  (ParamName, NonEmpty ParamValue -> Conform ParameterParseError ParameterParseFixableError Void (Maybe (NonEmpty ParamValue)))
 singleParameterP proxy =
   ( parameterName proxy,
     \values@(value :| rest) -> do
       unless (null rest) $ emitFixableError $ ParameterParseFixableErrorMultipleParametersFound values
-      parameter <- parameterP value
-      pure (parameterB (parameter :: param) :| [])
+      mParameter <- omittableParameterP value
+      pure $ (\parameter -> parameterB (parameter :: param) :| []) <$> mParameter
   )
 
 -- [section 3.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2)
@@ -314,10 +316,10 @@ listParameterP ::
   forall param.
   (IsParameter param) =>
   Proxy param ->
-  (ParamName, NonEmpty ParamValue -> Conform ParameterParseError ParameterParseFixableError Void (NonEmpty ParamValue))
+  (ParamName, NonEmpty ParamValue -> Conform ParameterParseError ParameterParseFixableError Void (Maybe (NonEmpty ParamValue)))
 listParameterP proxy =
   ( parameterName proxy,
-    traverse (\value -> parameterB <$> (parameterP value :: Conform ParameterParseError ParameterParseFixableError Void param))
+    fmap Just . traverse (\value -> parameterB <$> (parameterP value :: Conform ParameterParseError ParameterParseFixableError Void param))
   )
 
 -- [section 3.8.8.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.8.1)

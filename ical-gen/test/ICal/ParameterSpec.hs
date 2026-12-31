@@ -811,7 +811,9 @@ spec = do
   describe "SentBy" $ do
     genValidSpec @SentBy
     parameterSpec @SentBy
-    parameterRefusesSpec @SentBy (ParamValueQuoted "no address") (ParameterParseErrorInvalidCalAddress "no address")
+    parameterRefusesSpec @SentBy (ParamValueQuoted "no address") (ParameterParseErrorNotMailtoURI "SENT-BY" "no address")
+    parameterRefusesSpec @SentBy (ParamValueQuoted "a@example.com") (ParameterParseErrorNotMailtoURI "SENT-BY" "a@example.com")
+    parameterRefusesSpec @SentBy (ParamValueQuoted "") (ParameterParseErrorNotMailtoURI "SENT-BY" "")
     parameterRefusesSpec @SentBy (ParamValueUnquoted "jane") (ParameterParseErrorUnquotedParameterFound "jane")
 
     -- [section 3.2.18](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.18)
@@ -821,6 +823,41 @@ spec = do
     --      jsmith@example.com
     -- @
     parameterExampleSpec (ParamValueQuoted "mailto:sray@example.com") (SentBy "mailto:sray@example.com")
+    parameterExampleSpec (ParamValueQuoted "MAILTO:sray@example.com") (SentBy "MAILTO:sray@example.com")
+
+    -- [check:tag ParameterParseErrorNotMailtoURI] Make sure that this still reaches the error.
+    parameterRefusesSpec @SentBy (ParamValueQuoted "http://example.com/a") (ParameterParseErrorNotMailtoURI "SENT-BY" "http://example.com/a")
+    parameterRefusesSpec @SentBy (ParamValueQuoted "tel:+1-412-555-0123") (ParameterParseErrorNotMailtoURI "SENT-BY" "tel:+1-412-555-0123")
+
+    -- [RFC 2368 section 2](https://datatracker.ietf.org/doc/html/rfc2368#section-2)
+    --
+    -- @
+    -- mailtoURL  =  "mailto:" [ to ] [ headers ]
+    -- to         =  #mailbox
+    -- headers    =  "?" header *( "&" header )
+    -- header     =  hname "=" hvalue
+    -- hname      =  *urlc
+    -- hvalue     =  *urlc
+    -- @
+    parameterRefusesSpec @SentBy (ParamValueQuoted "mailto://example.com/a") (ParameterParseErrorNotMailtoURI "SENT-BY" "mailto://example.com/a")
+    parameterRefusesSpec @SentBy (ParamValueQuoted "mailto:a@example.com?cc=b@example.com?body=c") (ParameterParseErrorNotMailtoURI "SENT-BY" "mailto:a@example.com?cc=b@example.com?body=c")
+    parameterRefusesSpec @SentBy (ParamValueQuoted "mailto:a@example.com?cc=b?c") (ParameterParseErrorNotMailtoURI "SENT-BY" "mailto:a@example.com?cc=b?c")
+    parameterRefusesSpec @SentBy (ParamValueQuoted "mailto:a@example.com?") (ParameterParseErrorNotMailtoURI "SENT-BY" "mailto:a@example.com?")
+    parameterRefusesSpec @SentBy (ParamValueQuoted "mailto:a@example.com?cc") (ParameterParseErrorNotMailtoURI "SENT-BY" "mailto:a@example.com?cc")
+    parameterRefusesSpec @SentBy (ParamValueQuoted "mailto:a@example.com?cc=b=c") (ParameterParseErrorNotMailtoURI "SENT-BY" "mailto:a@example.com?cc=b=c")
+    parameterRefusesSpec @SentBy (ParamValueQuoted "mailto:a@example.com?cc=b&") (ParameterParseErrorNotMailtoURI "SENT-BY" "mailto:a@example.com?cc=b&")
+    parameterExampleSpec (ParamValueQuoted "mailto:") (SentBy "mailto:")
+    parameterExampleSpec (ParamValueQuoted "mailto:?to=a@example.com") (SentBy "mailto:?to=a@example.com")
+    parameterExampleSpec (ParamValueQuoted "mailto:a@example.com?cc=b@example.com&body=hello") (SentBy "mailto:a@example.com?cc=b@example.com&body=hello")
+
+    it "is not valid with a calendar address that is not a mailto URI" $
+      shouldBeInvalid (SentBy "http://example.com/a")
+
+    it "is not valid with an authority" $
+      shouldBeInvalid (SentBy "mailto://example.com/a")
+
+    it "is not valid with a second question mark" $
+      shouldBeInvalid (SentBy "mailto:a@example.com?cc=b@example.com?body=c")
 
   describe "TimeZoneIdentifierParam" $ do
     genValidSpec @TimeZoneIdentifierParam
@@ -1043,6 +1080,7 @@ spec = do
               ParameterParseErrorUnknownRSVPExpectation "MAYBE",
               ParameterParseErrorUnknownAlarmTriggerRelationship "MIDDLE",
               ParameterParseErrorInvalidCalAddress "no address",
+              ParameterParseErrorNotMailtoURI "SENT-BY" "http://example.com/a",
               ParameterParseErrorInvalidURI "no uri",
               ParameterParseErrorInvalidValue "no value"
             ]

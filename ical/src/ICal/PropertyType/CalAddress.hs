@@ -1,6 +1,7 @@
 {-# LANGUAGE DeriveGeneric #-}
 {-# LANGUAGE DerivingVia #-}
 {-# LANGUAGE FlexibleInstances #-}
+{-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE ScopedTypeVariables #-}
 {-# LANGUAGE TypeFamilies #-}
 {-# OPTIONS_GHC -fno-warn-orphans #-}
@@ -9,13 +10,17 @@ module ICal.PropertyType.CalAddress
   ( CalAddress (..),
     parseCalAddress,
     renderCalAddress,
+    isMailtoCalAddress,
   )
 where
 
 import Control.DeepSeq
+import qualified Data.CaseInsensitive as CI
+import Data.Maybe (isNothing)
 import Data.Proxy
 import Data.String
 import Data.Text (Text)
+import qualified Data.Text as T
 import Data.Validity
 import GHC.Generics (Generic)
 import ICal.ContentLine
@@ -105,3 +110,37 @@ parseCalAddress = fmap (CalAddress . unURI) . parseURI
 -- @
 renderCalAddress :: CalAddress -> Text
 renderCalAddress = renderURI . URI . unCalAddress
+
+-- | Whether a calendar address is a mailto URI.
+--
+-- [RFC 2368 section 2](https://datatracker.ietf.org/doc/html/rfc2368#section-2)
+--
+-- @
+-- mailtoURL  =  "mailto:" [ to ] [ headers ]
+-- to         =  #mailbox
+-- headers    =  "?" header *( "&" header )
+-- header     =  hname "=" hvalue
+-- hname      =  *urlc
+-- hvalue     =  *urlc
+-- [...]
+-- Within mailto URLs, the characters "?", "=", "&" are reserved.
+-- @
+--
+-- This does not check that the @to@ part is a list of mailboxes.
+--
+-- [RFC 3986 section 3.1](https://datatracker.ietf.org/doc/html/rfc3986#section-3.1)
+--
+-- @
+-- Although schemes are case-
+-- insensitive, the canonical form is lowercase and documents that
+-- specify schemes must do so with lowercase letters.
+-- @
+isMailtoCalAddress :: CalAddress -> Bool
+isMailtoCalAddress (CalAddress uri) =
+  let isHeader :: Text -> Bool
+      isHeader header = T.count "=" header == 1 && T.all (/= '?') header
+   in CI.mk (Network.uriScheme uri) == "mailto:"
+        && isNothing (Network.uriAuthority uri)
+        && case Network.uriQuery uri of
+          "" -> True
+          _ : headers -> all isHeader (T.splitOn "&" (T.pack headers))

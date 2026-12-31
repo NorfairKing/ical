@@ -16,8 +16,8 @@ mkDerivation {
     containers dlist genvalidity genvalidity-bytestring
     genvalidity-case-insensitive genvalidity-containers
     genvalidity-network-uri genvalidity-sydtest genvalidity-text
-    genvalidity-time ical nonempty-containers path QuickCheck sydtest
-    text time
+    genvalidity-time ical network-uri nonempty-containers path
+    QuickCheck sydtest text time
   ];
   testHaskellDepends = [
     base bytestring conformance conformance-gen containers dlist

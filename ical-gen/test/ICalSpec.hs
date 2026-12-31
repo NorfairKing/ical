@@ -501,6 +501,29 @@ spec = do
                   )
               ]
             ),
+            -- [check:tag ParameterParseFixableErrorNotMailtoURIOmitted] Make sure that this still reaches the error.
+            ( [relfile|sent-by-not-mailto.ics|],
+              [ ICalParseFixableErrorCalendar
+                  ( CalendarParseFixableErrorProperty
+                      ( PropertyFixableErrorPropertyType
+                          ( PropertyTypeFixableErrorParameter
+                              (ParameterParseFixableErrorNotMailtoURIOmitted "SENT-BY" "http://example.com/a")
+                          )
+                      )
+                  )
+              ]
+            ),
+            ( [relfile|sent-by-not-mailto-on-unknown-property.ics|],
+              [ ICalParseFixableErrorCalendar
+                  ( CalendarParseFixableErrorProperty
+                      ( PropertyFixableErrorPropertyType
+                          ( PropertyTypeFixableErrorParameter
+                              (ParameterParseFixableErrorNotMailtoURIOmitted "SENT-BY" "http://example.com/a")
+                          )
+                      )
+                  )
+              ]
+            ),
             -- [check:tag PropertyTypeFixableErrorRecurrenceRuleHasBothUntilAndCount] Make sure that this still reaches the error.
             ( [relfile|until-and-count.ics|],
               [ ICalParseFixableErrorCalendar

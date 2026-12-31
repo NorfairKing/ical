@@ -28,6 +28,7 @@ library:
   - genvalidity-text
   - genvalidity-time
   - ical
+  - network-uri
   - path
   - sydtest
   - text

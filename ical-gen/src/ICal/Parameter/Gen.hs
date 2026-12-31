@@ -9,18 +9,23 @@ module ICal.Parameter.Gen where
 import Conformance
 import Conformance.TestUtils
 import qualified Data.CaseInsensitive as CI
+import Data.Char (toUpper)
 import Data.GenValidity
 import Data.GenValidity.CaseInsensitive ()
 import Data.GenValidity.Text ()
 import Data.GenValidity.Time ()
+import Data.GenValidity.URI (genQuery)
+import Data.List (intercalate)
 import qualified Data.Text as T
 import GHC.Stack
 import ICal.ContentLine
 import ICal.ContentLine.Gen (genNameChar, genNonEmptyTextBy)
 import ICal.Parameter
+import ICal.PropertyType.CalAddress
 import ICal.PropertyType.CalAddress.Gen ()
 import ICal.PropertyType.Duration.Gen ()
 import ICal.PropertyType.URI.Gen ()
+import Network.URI (URI (uriAuthority, uriQuery, uriScheme))
 import Test.QuickCheck
 import Test.Syd
 import Test.Syd.Validity
@@ -141,8 +146,20 @@ instance GenValid RSVPExpectation where
   shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
 
 instance GenValid SentBy where
-  genValid = genValidStructurallyWithoutExtraChecking
-  shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
+  genValid = (`suchThat` isValid) $ do
+    CalAddress uri <- genValid
+    scheme <- mapM (\c -> elements [c, toUpper c]) "mailto:"
+    let genHeaderPart = filter (`notElem` ("?&=" :: String)) <$> genQuery
+    let genHeader = (\name value -> concat [name, "=", value]) <$> genHeaderPart <*> genHeaderPart
+    headers <- oneof [pure [], genListOf genHeader]
+    pure $
+      SentBy $
+        CalAddress
+          uri
+            { uriScheme = scheme,
+              uriAuthority = Nothing,
+              uriQuery = if null headers then "" else '?' : intercalate "&" headers
+            }
 
 instance GenValid TimeZoneIdentifierParam where
   genValid = genValidStructurallyWithoutExtraChecking

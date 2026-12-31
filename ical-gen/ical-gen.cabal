@@ -351,6 +351,15 @@ extra-source-files:
     test_resources/calendar/fixable/seattle.fixed
     test_resources/calendar/fixable/seattle.fixes
     test_resources/calendar/fixable/seattle.ics
+    test_resources/calendar/fixable/sent-by-not-a-uri.fixed
+    test_resources/calendar/fixable/sent-by-not-a-uri.fixes
+    test_resources/calendar/fixable/sent-by-not-a-uri.ics
+    test_resources/calendar/fixable/sent-by-not-mailto-on-unknown-property.fixed
+    test_resources/calendar/fixable/sent-by-not-mailto-on-unknown-property.fixes
+    test_resources/calendar/fixable/sent-by-not-mailto-on-unknown-property.ics
+    test_resources/calendar/fixable/sent-by-not-mailto.fixed
+    test_resources/calendar/fixable/sent-by-not-mailto.fixes
+    test_resources/calendar/fixable/sent-by-not-mailto.ics
     test_resources/calendar/fixable/source-without-value.fixed
     test_resources/calendar/fixable/source-without-value.fixes
     test_resources/calendar/fixable/source-without-value.ics
@@ -688,6 +697,7 @@ library
     , genvalidity-text
     , genvalidity-time
     , ical
+    , network-uri
     , nonempty-containers
     , path
     , sydtest

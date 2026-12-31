@@ -43,6 +43,7 @@ data ParameterParseError
   | ParameterParseErrorUnknownRSVPExpectation !ParamValue
   | ParameterParseErrorUnknownAlarmTriggerRelationship !ParamValue
   | ParameterParseErrorInvalidCalAddress !Text
+  | ParameterParseErrorNotMailtoURI !ParamName !Text
   | ParameterParseErrorInvalidURI !Text
   | ParameterParseErrorInvalidValue !ParamValue
   deriving (Show, Eq, Ord)
@@ -86,6 +87,15 @@ instance Exception ParameterParseError where
         [ "Invalid cal-address in a parameter",
           show @Text t
         ]
+    -- [check:ref ParameterParseErrorNotMailtoURI]
+    ParameterParseErrorNotMailtoURI name t ->
+      unlines
+        [ "A parameter value must be a mailto URI, but is not.",
+          "parameter:",
+          show @ParamName name,
+          "value:",
+          show @Text t
+        ]
     -- [check:ref ParameterParseErrorInvalidValue]
     ParameterParseErrorInvalidValue pv ->
       unwords ["Invalid parameter value:", show @ParamValue pv]
@@ -99,6 +109,7 @@ instance Exception ParameterParseError where
 data ParameterParseFixableError
   = ParameterParseFixableErrorMultipleParametersFound !(NonEmpty ParamValue)
   | ParameterParseFixableErrorQuotedValue !ParamName !Text
+  | ParameterParseFixableErrorNotMailtoURIOmitted !ParamName !Text
   deriving (Show, Eq, Ord)
 
 instance Exception ParameterParseFixableError where
@@ -114,6 +125,15 @@ instance Exception ParameterParseFixableError where
     ParameterParseFixableErrorQuotedValue name value ->
       unlines
         [ "A parameter value is quoted where the grammar has no quotes.",
+          "parameter:",
+          show @ParamName name,
+          "value:",
+          show @Text value
+        ]
+    -- [check:ref ParameterParseFixableErrorNotMailtoURIOmitted]
+    ParameterParseFixableErrorNotMailtoURIOmitted name value ->
+      unlines
+        [ "A parameter was omitted because its value must be a mailto URI, but is not.",
           "parameter:",
           show @ParamName name,
           "value:",
@@ -215,9 +235,34 @@ optionalParam ::
   Conform ParameterParseError ParameterParseFixableError Void (Maybe param)
 optionalParam m = do
   let name = parameterName (Proxy :: Proxy param)
-  forM (M.lookup name m) $ \ne@(paramValue :| rest) -> do
+  fmap join $ forM (M.lookup name m) $ \ne@(paramValue :| rest) -> do
     when (not (null rest)) $ emitFixableError $ ParameterParseFixableErrorMultipleParametersFound ne
-    parameterP paramValue
+    omittableParameterP paramValue
+
+-- | Parse the value of an optional parameter, or omit the parameter as a
+-- fixable error if its value must be a mailto URI, but is another URI or no URI
+-- at all.
+--
+-- An unfixable error would omit the whole property instead.
+--
+-- [section 3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1)
+--
+-- @
+-- param-value   = paramtext / quoted-string
+-- @
+omittableParameterP ::
+  forall param.
+  (IsParameter param) =>
+  ParamValue ->
+  Conform ParameterParseError ParameterParseFixableError Void (Maybe param)
+omittableParameterP value =
+  let parsed :: Conform ParameterParseError ParameterParseFixableError Void param
+      parsed = parameterP value
+   in case runConformLenient parsed of
+        Left (ParameterParseErrorNotMailtoURI name t) -> do
+          emitFixableError $ ParameterParseFixableErrorNotMailtoURIOmitted name t
+          pure Nothing
+        _ -> Just <$> parsed
 
 listParam ::
   forall param.
