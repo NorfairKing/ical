@@ -28,11 +28,13 @@ import Conformance
 import Control.DeepSeq
 import Control.Monad (forM_, unless)
 import Data.Either (isRight)
+import Data.Functor.Identity (Identity (..))
 import Data.Int (Int32)
 import Data.List.NonEmpty (NonEmpty (..))
+import qualified Data.List.NonEmpty as NE
 import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as M
-import Data.Maybe (fromMaybe)
+import Data.Maybe (fromMaybe, mapMaybe)
 import Data.Proxy
 import Data.Set (Set)
 import qualified Data.Set as S
@@ -78,19 +80,25 @@ instance NFData OtherProperty
 
 -- | The value of a property that a component has no field for, of the value
 -- type that its VALUE parameter gives.
+--
+-- The value types that 'otherPropertyValuesP' parses hold a list of values.
+--
+-- A TEXT is a single value here, although some properties have a list of them.
+-- Many programs forget to escape a comma, so splitting a TEXT at its commas
+-- would often take one text for several.
 data OtherPropertyValue
   = OtherPropertyValueBinary !Binary
   | OtherPropertyValueBoolean !Bool
   | OtherPropertyValueCalendarAddress !CalAddress
-  | OtherPropertyValueDate !Date
-  | OtherPropertyValueDateTime !DateTime
-  | OtherPropertyValueDuration !Duration
-  | OtherPropertyValueFloat !FloatingPoint
-  | OtherPropertyValueInteger !Int32
-  | OtherPropertyValuePeriod !Period
+  | OtherPropertyValueDate !(NonEmpty Date)
+  | OtherPropertyValueDateTime !(NonEmpty DateTime)
+  | OtherPropertyValueDuration !(NonEmpty Duration)
+  | OtherPropertyValueFloat !(NonEmpty FloatingPoint)
+  | OtherPropertyValueInteger !(NonEmpty Int32)
+  | OtherPropertyValuePeriod !(NonEmpty Period)
   | OtherPropertyValueRecur !RecurrenceRule
   | OtherPropertyValueText !Text
-  | OtherPropertyValueTime !Time
+  | OtherPropertyValueTime !(NonEmpty Time)
   | OtherPropertyValueURI !URI
   | OtherPropertyValueUTCOffset !UTCOffset
   | OtherPropertyValueUID !UID
@@ -131,19 +139,35 @@ validateOtherPropertyValue value =
         OtherPropertyValueBoolean _ -> valid
         OtherPropertyValueCalendarAddress _ -> valid
         OtherPropertyValueDate _ -> valid
-        OtherPropertyValueDateTime _ -> valid
+        OtherPropertyValueDateTime dateTimes -> validateSharedParameters dateTimes
         OtherPropertyValueDuration _ -> valid
         OtherPropertyValueFloat _ -> valid
         OtherPropertyValueInteger _ -> valid
         OtherPropertyValuePeriod _ -> valid
         OtherPropertyValueRecur _ -> valid
         OtherPropertyValueText t -> validateTextValue t
-        OtherPropertyValueTime _ -> valid
+        OtherPropertyValueTime times -> validateSharedParameters times
         OtherPropertyValueURI _ -> valid
         OtherPropertyValueUTCOffset _ -> valid
         OtherPropertyValueUID _ -> valid
         OtherPropertyValueXMLReference _ -> valid
     ]
+
+-- | The parameters of a property apply to each of its values.
+--
+-- [section 3.2.19](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.19)
+--
+-- @
+-- The "TZID" property parameter MUST NOT be applied to DATE
+-- properties and DATE-TIME or TIME properties whose time values are
+-- specified in UTC.
+-- @
+{-# ANN validateSharedParameters ("DisableMutations" :: String) #-}
+validateSharedParameters :: (IsPropertyType propertyType) => NonEmpty propertyType -> Validation
+validateSharedParameters (value :| values) =
+  let parametersOf = contentLineValueParams . propertyTypeB
+   in declare "The values have the same parameters" $
+        all ((== parametersOf value) . parametersOf) values
 
 instance NFData OtherPropertyValue
 
@@ -183,15 +207,15 @@ otherPropertyP clv = do
     ValueDataTypeBinary -> OtherPropertyValueBinary <$> propertyTypeP clv
     ValueDataTypeBoolean -> OtherPropertyValueBoolean <$> propertyTypeP clv
     ValueDataTypeCalendarAddress -> OtherPropertyValueCalendarAddress <$> propertyTypeP clv
-    ValueDataTypeDate -> OtherPropertyValueDate <$> propertyTypeP clv
-    ValueDataTypeDateTime -> OtherPropertyValueDateTime <$> propertyTypeP clv
-    ValueDataTypeDuration -> OtherPropertyValueDuration <$> propertyTypeP clv
-    ValueDataTypeFloat -> OtherPropertyValueFloat <$> propertyTypeP clv
-    ValueDataTypeInteger -> OtherPropertyValueInteger <$> propertyTypeP clv
-    ValueDataTypePeriod -> OtherPropertyValuePeriod <$> propertyTypeP clv
+    ValueDataTypeDate -> OtherPropertyValueDate <$> otherPropertyValuesP clv
+    ValueDataTypeDateTime -> OtherPropertyValueDateTime <$> otherPropertyValuesP clv
+    ValueDataTypeDuration -> OtherPropertyValueDuration <$> otherPropertyValuesP clv
+    ValueDataTypeFloat -> OtherPropertyValueFloat <$> otherPropertyValuesP clv
+    ValueDataTypeInteger -> OtherPropertyValueInteger <$> otherPropertyValuesP clv
+    ValueDataTypePeriod -> OtherPropertyValuePeriod <$> otherPropertyValuesP clv
     ValueDataTypeRecur -> OtherPropertyValueRecur <$> propertyTypeP clv
     ValueDataTypeText -> OtherPropertyValueText <$> propertyTypeP clv
-    ValueDataTypeTime -> OtherPropertyValueTime <$> propertyTypeP clv
+    ValueDataTypeTime -> OtherPropertyValueTime <$> otherPropertyValuesP clv
     ValueDataTypeURI -> OtherPropertyValueURI <$> propertyTypeP clv
     ValueDataTypeUTCOffset -> OtherPropertyValueUTCOffset <$> propertyTypeP clv
     ValueDataTypeUID -> OtherPropertyValueUID <$> propertyTypeP clv
@@ -207,6 +231,46 @@ otherPropertyP clv = do
     conformMapAll PropertyTypeParseErrorParameter PropertyTypeFixableErrorParameter id $
       M.traverseMaybeWithKey knownParameterFixP (M.withoutKeys (contentLineValueParams clv) taken)
   pure OtherProperty {..}
+
+-- | A list of values, for the value types that describe one, as DATE does:
+--
+-- [section 3.3.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.4)
+--
+-- @
+-- Description:  If the property permits, multiple "date" values are
+--    specified as a COMMA-separated list of values.
+-- @
+--
+-- Whether an unknown property permits that is unknown, so a list is accepted.
+--
+-- The caller has already read the VALUE parameter, so this leaves it out, to
+-- not report what is wrong with it again for each value.
+--
+-- [section 3.1.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1.1)
+--
+-- @
+-- Some properties and parameters allow a list of values.  Values in a
+-- list of values MUST be separated by a COMMA character.
+-- @
+--
+-- [section 3.8.8.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.8.1)
+--
+-- @
+-- iana-prop = iana-token *(";" icalparameter) ":" value CRLF
+-- @
+--
+-- [section 3.8.8.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.8.2)
+--
+-- @
+-- x-prop = x-name *(";" icalparameter) ":" value CRLF
+-- @
+otherPropertyValuesP ::
+  (IsPropertyType propertyType) =>
+  ContentLineValue ->
+  Conform PropertyTypeParseError PropertyTypeFixableError Void (NonEmpty propertyType)
+otherPropertyValuesP clv =
+  propertyTypeNonEmptyP
+    clv {contentLineValueParams = M.delete (parameterName (Proxy :: Proxy ValueDataType)) (contentLineValueParams clv)}
 
 -- | Keep the values of a parameter as they are written if they are valid, and
 -- otherwise fix them by the grammar of the parameter, if ical knows it.
@@ -371,15 +435,15 @@ otherPropertyValueB = \case
   OtherPropertyValueBinary v -> typedPropertyTypeB v
   OtherPropertyValueBoolean v -> typedPropertyTypeB v
   OtherPropertyValueCalendarAddress v -> typedPropertyTypeB v
-  OtherPropertyValueDate v -> typedPropertyTypeB v
-  OtherPropertyValueDateTime v -> typedPropertyTypeB v
-  OtherPropertyValueDuration v -> typedPropertyTypeB v
-  OtherPropertyValueFloat v -> typedPropertyTypeB v
-  OtherPropertyValueInteger v -> typedPropertyTypeB v
-  OtherPropertyValuePeriod v -> typedPropertyTypeB v
+  OtherPropertyValueDate vs -> otherPropertyValuesB vs
+  OtherPropertyValueDateTime vs -> otherPropertyValuesB vs
+  OtherPropertyValueDuration vs -> otherPropertyValuesB vs
+  OtherPropertyValueFloat vs -> otherPropertyValuesB vs
+  OtherPropertyValueInteger vs -> otherPropertyValuesB vs
+  OtherPropertyValuePeriod vs -> otherPropertyValuesB vs
   OtherPropertyValueRecur v -> typedPropertyTypeB v
   OtherPropertyValueText v -> propertyTypeB v
-  OtherPropertyValueTime v -> typedPropertyTypeB v
+  OtherPropertyValueTime vs -> otherPropertyValuesB vs
   OtherPropertyValueURI v -> typedPropertyTypeB v
   OtherPropertyValueUTCOffset v -> typedPropertyTypeB v
   OtherPropertyValueUID v -> typedPropertyTypeB v
@@ -390,6 +454,35 @@ otherPropertyValueB = \case
         contentLineValueRaw = raw
       }
 
+-- | The inverse of 'otherPropertyValuesP'.
+--
+-- [section 3.1.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1.1)
+--
+-- @
+-- Some properties and parameters allow a list of values.  Values in a
+-- list of values MUST be separated by a COMMA character.
+-- @
+--
+-- [section 3.8.8.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.8.1)
+--
+-- @
+-- iana-prop = iana-token *(";" icalparameter) ":" value CRLF
+-- @
+--
+-- [section 3.8.8.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.8.2)
+--
+-- @
+-- x-prop = x-name *(";" icalparameter) ":" value CRLF
+-- @
+otherPropertyValuesB ::
+  forall propertyType.
+  (IsPropertyType propertyType) =>
+  NonEmpty propertyType ->
+  ContentLineValue
+otherPropertyValuesB =
+  insertParam (propertyTypeValueType (Proxy :: Proxy propertyType))
+    . propertyTypeNonEmptyB
+
 -- | Visit the time zone of a date-time or time value, which becomes floating
 -- when the visit gives no time zone.
 traverseOtherPropertyTimeZone ::
@@ -399,8 +492,22 @@ traverseOtherPropertyTimeZone ::
   f OtherProperty
 traverseOtherPropertyTimeZone visit otherProperty =
   (\value -> otherProperty {otherPropertyValue = value}) <$> case otherPropertyValue otherProperty of
-    OtherPropertyValueDateTime dateTime -> OtherPropertyValueDateTime <$> traverseDateTimeTimeZone visit dateTime
-    OtherPropertyValueTime time -> OtherPropertyValueTime <$> traverseTimeTimeZone visit time
+    OtherPropertyValueDateTime dateTimes ->
+      let timeZoneOf :: DateTime -> Maybe TimeZoneIdentifierParam
+          timeZoneOf = \case
+            DateTimeZoned timeZone _ -> Just timeZone
+            DateTimeFloating _ -> Nothing
+            DateTimeUTC _ -> Nothing
+       in OtherPropertyValueDateTime
+            <$> traverseSharedTimeZone visit timeZoneOf (\new -> runIdentity . traverseDateTimeTimeZone (const (Identity new))) dateTimes
+    OtherPropertyValueTime times ->
+      let timeZoneOf :: Time -> Maybe TimeZoneIdentifierParam
+          timeZoneOf = \case
+            TimeZoned timeZone _ -> Just timeZone
+            TimeFloating _ -> Nothing
+            TimeUTC _ -> Nothing
+       in OtherPropertyValueTime
+            <$> traverseSharedTimeZone visit timeZoneOf (\new -> runIdentity . traverseTimeTimeZone (const (Identity new))) times
     value@(OtherPropertyValueBinary _) -> pure value
     value@(OtherPropertyValueBoolean _) -> pure value
     value@(OtherPropertyValueCalendarAddress _) -> pure value
@@ -416,6 +523,20 @@ traverseOtherPropertyTimeZone visit otherProperty =
     value@(OtherPropertyValueUID _) -> pure value
     value@(OtherPropertyValueXMLReference _) -> pure value
     value@(OtherPropertyValueOther _ _) -> pure value
+
+-- | Visit the time zone that the values of one property share, only once, so
+-- that a problem with it is not reported for each value.
+traverseSharedTimeZone ::
+  (Applicative f) =>
+  (TimeZoneIdentifierParam -> f (Maybe TimeZoneIdentifierParam)) ->
+  (value -> Maybe TimeZoneIdentifierParam) ->
+  (Maybe TimeZoneIdentifierParam -> value -> value) ->
+  NonEmpty value ->
+  f (NonEmpty value)
+traverseSharedTimeZone visit timeZoneOf withTimeZone values =
+  case mapMaybe timeZoneOf (NE.toList values) of
+    [] -> pure values
+    timeZone : _ -> (\new -> NE.map (withTimeZone new) values) <$> visit timeZone
 
 -- | The parameters that parsing a value of this value type reads, even where
 -- the value renders none of them, such as the TZID of a floating date-time.

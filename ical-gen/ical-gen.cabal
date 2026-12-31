@@ -277,6 +277,9 @@ extra-source-files:
     test_resources/calendar/fixable/other-property-invalid.fixed
     test_resources/calendar/fixable/other-property-invalid.fixes
     test_resources/calendar/fixable/other-property-invalid.ics
+    test_resources/calendar/fixable/other-property-lists.fixed
+    test_resources/calendar/fixable/other-property-lists.fixes
+    test_resources/calendar/fixable/other-property-lists.ics
     test_resources/calendar/fixable/parameter-on-begin-of-calendar.fixed
     test_resources/calendar/fixable/parameter-on-begin-of-calendar.fixes
     test_resources/calendar/fixable/parameter-on-begin-of-calendar.ics
@@ -563,6 +566,10 @@ extra-source-files:
     test_resources/calendar/valid/museum.rendered
     test_resources/calendar/valid/one-recurrence-invalid.ics
     test_resources/calendar/valid/one-recurrence-invalid.rendered
+    test_resources/calendar/valid/other-property-lists-in-time-zone.ics
+    test_resources/calendar/valid/other-property-lists-in-time-zone.rendered
+    test_resources/calendar/valid/other-property-lists.ics
+    test_resources/calendar/valid/other-property-lists.rendered
     test_resources/calendar/valid/rdate-period.ics
     test_resources/calendar/valid/rdate-period.rendered
     test_resources/calendar/valid/rdate.ics

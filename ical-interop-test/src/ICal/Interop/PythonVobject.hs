@@ -70,7 +70,8 @@ vobjectExclusions =
     exclusion
       "unknown properties that are not TEXT"
       ( changes (inEvent ["X-A;VALUE=URI:https://example.com/a,b"])
-          :| [ rendersInvalid (inEvent ["IMAGE;VALUE=URI:https://example.com/a;b"]),
+          :| [ changes (inEvent ["X-A;VALUE=DATE:20200101,20200102"]),
+               rendersInvalid (inEvent ["IMAGE;VALUE=URI:https://example.com/a;b"]),
                changes (inEvent ["CONFERENCE;VALUE=URI:https://example.com/a,b"]),
                changes (inEvent ["CONCEPT;VALUE=URI:https://example.com/a,b"]),
                changes (inEvent ["LINK;LINKREL=about;VALUE=URI:https://example.com/a,b"]),

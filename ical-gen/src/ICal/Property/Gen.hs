@@ -22,8 +22,10 @@ import ICal.Parameter
 import ICal.Parameter.Gen ()
 import ICal.Property
 import ICal.Property.Other
+import ICal.PropertyType.DateTime (DateTime (..))
 import ICal.PropertyType.Gen
 import ICal.PropertyType.RecurrenceRule.Gen ()
+import ICal.PropertyType.Time (Time (..))
 import ICal.Shrink.Gen
 import ICal.UnfoldedLine
 import Test.QuickCheck
@@ -381,14 +383,14 @@ instance GenValid OtherPropertyValue where
         OtherPropertyValueBoolean <$> genValid,
         OtherPropertyValueCalendarAddress <$> genValid,
         OtherPropertyValueDate <$> genValid,
-        OtherPropertyValueDateTime <$> genValid,
+        OtherPropertyValueDateTime <$> genSharingTimeZone DateTimeZoned (oneof [DateTimeFloating <$> genValid, DateTimeUTC <$> genValid]),
         OtherPropertyValueDuration <$> genValid,
         OtherPropertyValueFloat <$> genValid,
         OtherPropertyValueInteger <$> genValid,
         OtherPropertyValuePeriod <$> genValid,
         OtherPropertyValueRecur <$> genValid,
         (OtherPropertyValueText <$> genValid) `suchThat` isValid,
-        OtherPropertyValueTime <$> genValid,
+        OtherPropertyValueTime <$> genSharingTimeZone TimeZoned (oneof [TimeFloating <$> genValid, TimeUTC <$> genValid]),
         OtherPropertyValueURI <$> genValid,
         OtherPropertyValueUTCOffset <$> genValid,
         OtherPropertyValueUID <$> genValid,
@@ -399,6 +401,19 @@ instance GenValid OtherPropertyValue where
         )
           `suchThat` isValid
       ]
+
+-- | Values that can be in one property, because either all of them have the
+-- same time zone, or none of them has one.
+genSharingTimeZone ::
+  (GenValid local) =>
+  (TimeZoneIdentifierParam -> local -> value) ->
+  Gen value ->
+  Gen (NonEmpty value)
+genSharingTimeZone zoned genWithoutTimeZone =
+  oneof
+    [ NE.map . zoned <$> genValid <*> genValid,
+      genNonEmptyOf genWithoutTimeZone
+    ]
 
 instance GenValid OtherProperty where
   shrinkValid = shrinkValidFieldByField
