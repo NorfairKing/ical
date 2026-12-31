@@ -11,6 +11,7 @@ import qualified Data.ByteString as SB
 import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.List.NonEmpty as NE
 import qualified Data.Map.Strict as M
+import qualified Data.Set as S
 import qualified Data.Text as T
 import qualified Data.Text.Encoding as TE
 import Data.Text.Encoding.Error (UnicodeException (..))
@@ -138,7 +139,21 @@ spec = do
     it "parses example 1" $ do
       contents <- SB.readFile "test_resources/calendar/valid/spec-4-1.ics"
       calendars <- shouldConformStrict $ parseICalendarByteString contents
-      NE.map (\c -> (length (calendarEvents c), length (calendarTodos c), length (calendarJournals c), length (calendarFreeBusys c), length (calendarTimeZones c))) calendars `shouldBe` ((1, 0, 0, 0, 0) :| [])
+      calendars
+        `shouldBe` NE.singleton
+          (makeCalendar (ProductIdentifier "-//xyz Corp//NONSGML PDA Calendar Version 1.0//EN"))
+            { calendarEvents =
+                [ (makeEvent (UID "uid1@example.com") (DateTimeStamp (WholeUTCTime (fromGregorian 1996 07 04) (12 * 3600))))
+                    { eventOrganizer = Just (makeOrganizer "mailto:jsmith@example.com"),
+                      eventDateTimeStart = Just (DateTimeStartDateTime (DateTimeUTC (WholeUTCTime (fromGregorian 1996 09 18) (14 * 3600 + 30 * 60)))),
+                      eventDateTimeEndDuration = Just (Left (DateTimeEndDateTime (DateTimeUTC (WholeUTCTime (fromGregorian 1996 09 20) (22 * 3600))))),
+                      eventStatus = Just StatusConfirmed,
+                      eventCategories = S.singleton (makeCategories ("CONFERENCE" :| [])),
+                      eventSummary = Just "Networld+Interop Conference",
+                      eventDescription = Just "Networld+Interop Conference and Exhibit\nAtlanta World Congress Center\nAtlanta, Georgia"
+                    }
+                ]
+            }
 
     -- [section 4](https://datatracker.ietf.org/doc/html/rfc5545#section-4)
     --
@@ -211,7 +226,61 @@ spec = do
     it "parses example 2" $ do
       contents <- SB.readFile "test_resources/calendar/valid/spec-4-2.ics"
       calendars <- shouldConformStrict $ parseICalendarByteString contents
-      NE.map (\c -> (length (calendarEvents c), length (calendarTodos c), length (calendarJournals c), length (calendarFreeBusys c), length (calendarTimeZones c))) calendars `shouldBe` ((1, 0, 0, 0, 1) :| [])
+      calendars
+        `shouldBe` NE.singleton
+          (makeCalendar (ProductIdentifier "-//RDU Software//NONSGML HandCal//EN"))
+            { calendarTimeZones =
+                [ makeTimeZone
+                    (TimeZoneIdentifier "America/New_York")
+                    ( S.fromList
+                        [ TimeZoneObservanceStandard $
+                            Standard $
+                              (makeObservance (WholeLocalTime (fromGregorian 1967 10 29) (WholeTimeOfDay 02 00 00)) (TimeZoneOffsetFrom (UTCOffset (-14400))) (TimeZoneOffsetTo (UTCOffset (-18000))))
+                                { observanceRecurrenceRules =
+                                    S.singleton
+                                      (makeRecurrenceRule FrequencyYearly)
+                                        { recurrenceRuleUntilCount = Just (Left (UntilDateTimeUTC (WholeUTCTime (fromGregorian 2006 10 29) (6 * 3600)))),
+                                          recurrenceRuleByMonth = S.singleton (ByMonth MonthOctober),
+                                          recurrenceRuleByDay = S.singleton (ByDaySpecific (-1) Sunday)
+                                        },
+                                  observanceTimeZoneName = S.singleton "EST"
+                                },
+                          TimeZoneObservanceDaylight $
+                            Daylight $
+                              (makeObservance (WholeLocalTime (fromGregorian 1987 04 05) (WholeTimeOfDay 02 00 00)) (TimeZoneOffsetFrom (UTCOffset (-18000))) (TimeZoneOffsetTo (UTCOffset (-14400))))
+                                { observanceRecurrenceRules =
+                                    S.singleton
+                                      (makeRecurrenceRule FrequencyYearly)
+                                        { recurrenceRuleUntilCount = Just (Left (UntilDateTimeUTC (WholeUTCTime (fromGregorian 2006 04 02) (7 * 3600)))),
+                                          recurrenceRuleByMonth = S.singleton (ByMonth MonthApril),
+                                          recurrenceRuleByDay = S.singleton (ByDaySpecific 1 Sunday)
+                                        },
+                                  observanceTimeZoneName = S.singleton "EDT"
+                                }
+                        ]
+                    )
+                ],
+              calendarEvents =
+                [ (makeEvent (UID "guid-1.example.com") (DateTimeStamp (WholeUTCTime (fromGregorian 1998 03 09) (23 * 3600 + 10 * 60))))
+                    { eventOrganizer = Just (makeOrganizer "mailto:mrbig@example.com"),
+                      eventAttendees =
+                        S.singleton
+                          (makeAttendee "mailto:employee-A@example.com")
+                            { attendeeRSVPExpectation = RSVPExpectationTrue,
+                              attendeeParticipationRole = ParticipationRoleRequiredParticipant,
+                              attendeeCalendarUserType = CalendarUserTypeGroup
+                            },
+                      eventDescription = Just "Project XYZ Review Meeting",
+                      eventCategories = S.singleton (makeCategories ("MEETING" :| [])),
+                      eventClassification = ClassificationPublic,
+                      eventCreated = Just (Created (WholeUTCTime (fromGregorian 1998 03 09) (13 * 3600))),
+                      eventSummary = Just "XYZ Project Review",
+                      eventDateTimeStart = Just (DateTimeStartDateTime (DateTimeZoned "America/New_York" (WholeLocalTime (fromGregorian 1998 03 12) (WholeTimeOfDay 08 30 00)))),
+                      eventDateTimeEndDuration = Just (Left (DateTimeEndDateTime (DateTimeZoned "America/New_York" (WholeLocalTime (fromGregorian 1998 03 12) (WholeTimeOfDay 09 30 00))))),
+                      eventLocation = Just "1CP Conference Room 4350"
+                    }
+                ]
+            }
 
     -- [section 4](https://datatracker.ietf.org/doc/html/rfc5545#section-4)
     --
@@ -252,7 +321,26 @@ spec = do
     it "parses example 3" $ do
       contents <- SB.readFile "test_resources/calendar/valid/spec-4-3.ics"
       calendars <- shouldConformStrict $ parseICalendarByteString contents
-      NE.map (\c -> (length (calendarEvents c), length (calendarTodos c), length (calendarJournals c), length (calendarFreeBusys c), length (calendarTimeZones c))) calendars `shouldBe` ((1, 0, 0, 0, 0) :| [])
+      calendars
+        `shouldBe` NE.singleton
+          (makeCalendar (ProductIdentifier "-//ABC Corporation//NONSGML My Product//EN"))
+            { calendarMethod = Just (Method "xyz"),
+              calendarEvents =
+                [ (makeEvent (UID "uid3@example.com") (DateTimeStamp (WholeUTCTime (fromGregorian 1997 03 24) (12 * 3600))))
+                    { eventSequenceNumber = SequenceNumber 0,
+                      eventOrganizer = Just (makeOrganizer "mailto:jdoe@example.com"),
+                      eventAttendees = S.singleton (makeAttendee "mailto:jsmith@example.com") {attendeeRSVPExpectation = RSVPExpectationTrue},
+                      eventDateTimeStart = Just (DateTimeStartDateTime (DateTimeUTC (WholeUTCTime (fromGregorian 1997 03 24) (12 * 3600 + 30 * 60)))),
+                      eventDateTimeEndDuration = Just (Left (DateTimeEndDateTime (DateTimeUTC (WholeUTCTime (fromGregorian 1997 03 24) (21 * 3600))))),
+                      eventCategories = S.singleton (makeCategories ("MEETING" :| ["PROJECT"])),
+                      eventClassification = ClassificationPublic,
+                      eventSummary = Just "Calendaring Interoperability Planning Meeting",
+                      eventDescription = Just "Discuss how we can test c&s interoperability\nusing iCalendar and other IETF standards.",
+                      eventLocation = Just "LDB Lobby",
+                      eventAttachments = S.singleton (AttachmentURI (Just (FormatType (RegName "application") (RegName "postscript"))) "ftp://example.com/pub/conf/bkgrnd.ps")
+                    }
+                ]
+            }
 
     -- [section 4](https://datatracker.ietf.org/doc/html/rfc5545#section-4)
     --
@@ -304,7 +392,37 @@ spec = do
     it "parses example 4" $ do
       contents <- SB.readFile "test_resources/calendar/valid/spec-4-4.ics"
       calendars <- shouldConformStrict $ parseICalendarByteString contents
-      NE.map (\c -> (length (calendarEvents c), length (calendarTodos c), length (calendarJournals c), length (calendarFreeBusys c), length (calendarTimeZones c))) calendars `shouldBe` ((0, 1, 0, 0, 0) :| [])
+      calendars
+        `shouldBe` NE.singleton
+          (makeCalendar (ProductIdentifier "-//ABC Corporation//NONSGML My Product//EN"))
+            { calendarTodos =
+                [ (makeTodo (UID "uid4@example.com") (DateTimeStamp (WholeUTCTime (fromGregorian 1998 01 30) (13 * 3600 + 45 * 60))))
+                    { todoSequenceNumber = SequenceNumber 2,
+                      todoOrganizer = Just (makeOrganizer "mailto:unclesam@example.com"),
+                      todoAttendees = S.singleton (makeAttendee "mailto:jqpublic@example.com") {attendeeParticipationStatus = ParticipationStatusAccepted},
+                      todoDateTimeDueDuration = Just (Left (DateTimeDueDateTime (DateTimeFloating (WholeLocalTime (fromGregorian 1998 04 15) (WholeTimeOfDay 00 00 00))))),
+                      todoStatus = Just StatusNeedsAction,
+                      todoSummary = Just "Submit Income Taxes",
+                      todoAlarms =
+                        [ (makeAudioAlarm (TriggerDateTime (WholeUTCTime (fromGregorian 1998 04 03) (12 * 3600))))
+                            { alarmAttachments = S.singleton (AttachmentURI (Just (FormatType (RegName "audio") (RegName "basic"))) "http://example.com/pub/audio-files/ssbanner.aud"),
+                              alarmRepeatDuration =
+                                Just
+                                  ( Repeat 4,
+                                    DurationTime
+                                      ( DurTime
+                                          { durTimeSign = SignPositive,
+                                            durTimeHour = 1,
+                                            durTimeMinute = 0,
+                                            durTimeSecond = 0
+                                          }
+                                      )
+                                  )
+                            }
+                        ]
+                    }
+                ]
+            }
 
     -- [section 4](https://datatracker.ietf.org/doc/html/rfc5545#section-4)
     --
@@ -323,7 +441,7 @@ spec = do
     --     CATEGORIES:Project Report,XYZ,Weekly Meeting
     --     DESCRIPTION:Project xyz Review Meeting Minutes\n
     --      Agenda\n1. Review of project version 1.0 requirements.\n2.
-    --             Definition
+    --       Definition
     --      of project processes.\n3. Review of project schedule.\n
     --      Participants: John Smith\, Jane Doe\, Jim Dandy\n-It was
     --       decided that the requirements need to be signed off by
@@ -338,7 +456,19 @@ spec = do
     it "parses example 5" $ do
       contents <- SB.readFile "test_resources/calendar/valid/spec-4-5.ics"
       calendars <- shouldConformStrict $ parseICalendarByteString contents
-      NE.map (\c -> (length (calendarEvents c), length (calendarTodos c), length (calendarJournals c), length (calendarFreeBusys c), length (calendarTimeZones c))) calendars `shouldBe` ((0, 0, 1, 0, 0) :| [])
+      calendars
+        `shouldBe` NE.singleton
+          (makeCalendar (ProductIdentifier "-//ABC Corporation//NONSGML My Product//EN"))
+            { calendarJournals =
+                [ (makeJournal (UID "uid5@example.com") (DateTimeStamp (WholeUTCTime (fromGregorian 1997 03 24) (12 * 3600))))
+                    { journalOrganizer = Just (makeOrganizer "mailto:jsmith@example.com"),
+                      journalStatus = Just StatusDraft,
+                      journalClassification = ClassificationPublic,
+                      journalCategories = S.singleton (makeCategories ("Project Report" :| ["XYZ", "Weekly Meeting"])),
+                      journalDescriptions = S.singleton "Project xyz Review Meeting Minutes\nAgenda\n1. Review of project version 1.0 requirements.\n2. Definitionof project processes.\n3. Review of project schedule.\nParticipants: John Smith, Jane Doe, Jim Dandy\n-It was decided that the requirements need to be signed off by product marketing.\n-Project processes were accepted.\n-Project schedule needs to account for scheduled holidays and employee vacation time. Check with HR for specific dates.\n-New schedule will be distributed by Friday.\n-Next weeks meeting is cancelled. No meeting until 3/23."
+                    }
+                ]
+            }
 
     -- [section 4](https://datatracker.ietf.org/doc/html/rfc5545#section-4)
     --
@@ -383,7 +513,143 @@ spec = do
     it "parses example 6" $ do
       contents <- SB.readFile "test_resources/calendar/valid/spec-4-6.ics"
       calendars <- shouldConformStrict $ parseICalendarByteString contents
-      NE.map (\c -> (length (calendarEvents c), length (calendarTodos c), length (calendarJournals c), length (calendarFreeBusys c), length (calendarTimeZones c))) calendars `shouldBe` ((0, 0, 0, 1, 0) :| [])
+      calendars
+        `shouldBe` NE.singleton
+          (makeCalendar (ProductIdentifier "-//RDU Software//NONSGML HandCal//EN"))
+            { calendarFreeBusys =
+                [ (makeFreeBusy (UID "19970901T115957Z-76A912@example.com") (DateTimeStamp (WholeUTCTime (fromGregorian 1997 09 01) (12 * 3600))))
+                    { freebusyComments = S.singleton " Note that the above two lines have been added based on erratum 4149",
+                      freebusyOrganizer = Just (makeOrganizer "mailto:jsmith@example.com"),
+                      freebusyDateTimeStart = Just (DateTimeStartDateTime (DateTimeUTC (WholeUTCTime (fromGregorian 1998 03 13) (14 * 3600 + 17 * 60 + 11)))),
+                      freebusyDateTimeEnd = Just (DateTimeEndDateTime (DateTimeUTC (WholeUTCTime (fromGregorian 1998 04 10) (14 * 3600 + 17 * 60 + 11)))),
+                      freebusyFreeBusyIntervals =
+                        S.fromList
+                          [ makeFreeBusyIntervals (PeriodStartEnd (WholeUTCTime (fromGregorian 1998 03 14) (23 * 3600 + 30 * 60)) (WholeUTCTime (fromGregorian 1998 03 15) (30 * 60)) :| []),
+                            makeFreeBusyIntervals (PeriodStartEnd (WholeUTCTime (fromGregorian 1998 03 16) (15 * 3600 + 30 * 60)) (WholeUTCTime (fromGregorian 1998 03 16) (16 * 3600 + 30 * 60)) :| []),
+                            makeFreeBusyIntervals (PeriodStartEnd (WholeUTCTime (fromGregorian 1998 03 18) (3 * 3600)) (WholeUTCTime (fromGregorian 1998 03 18) (4 * 3600)) :| [])
+                          ],
+                      freebusyURL = Just (URL "http://www.example.com/calendar/busytime/jsmith.ifb")
+                    }
+                ]
+            }
+
+  -- [section 3.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6)
+  --
+  -- @
+  -- For example, the calendar
+  -- component can specify an event, a to-do, a journal entry, time zone
+  -- information, free/busy time information, or an alarm.
+  -- @
+  it "keeps a calendar component of every kind" $ do
+    let rendered =
+          T.concat
+            [ "BEGIN:VCALENDAR\r\n",
+              "PRODID:-//Example//EN\r\n",
+              "VERSION:2.0\r\n",
+              "BEGIN:VTIMEZONE\r\n",
+              "TZID:Europe/Zurich\r\n",
+              "BEGIN:STANDARD\r\n",
+              "DTSTART:19961027T030000\r\n",
+              "TZOFFSETFROM:+0200\r\n",
+              "TZOFFSETTO:+0100\r\n",
+              "END:STANDARD\r\n",
+              "END:VTIMEZONE\r\n",
+              "BEGIN:VEVENT\r\n",
+              "DTSTAMP:19970610T172345Z\r\n",
+              "DTSTART:19970611T090000Z\r\n",
+              "UID:event@example.com\r\n",
+              "BEGIN:VALARM\r\n",
+              "ACTION:AUDIO\r\n",
+              "TRIGGER;VALUE=DATE-TIME:19970611T080000Z\r\n",
+              "END:VALARM\r\n",
+              "END:VEVENT\r\n",
+              "BEGIN:VTODO\r\n",
+              "DTSTAMP:19970610T172345Z\r\n",
+              "UID:todo@example.com\r\n",
+              "END:VTODO\r\n",
+              "BEGIN:VJOURNAL\r\n",
+              "DTSTAMP:19970610T172345Z\r\n",
+              "UID:journal@example.com\r\n",
+              "END:VJOURNAL\r\n",
+              "BEGIN:VFREEBUSY\r\n",
+              "DTSTAMP:19970610T172345Z\r\n",
+              "UID:free-busy@example.com\r\n",
+              "END:VFREEBUSY\r\n",
+              "END:VCALENDAR\r\n"
+            ]
+    let stamp = DateTimeStamp (WholeUTCTime (fromGregorian 1997 06 10) (17 * 3600 + 23 * 60 + 45))
+    let expected =
+          NE.singleton
+            (makeCalendar (ProductIdentifier "-//Example//EN"))
+              { calendarTimeZones =
+                  [ makeTimeZone
+                      (TimeZoneIdentifier "Europe/Zurich")
+                      ( S.singleton
+                          ( TimeZoneObservanceStandard
+                              ( Standard
+                                  ( makeObservance
+                                      (WholeLocalTime (fromGregorian 1996 10 27) (WholeTimeOfDay 03 00 00))
+                                      (TimeZoneOffsetFrom (UTCOffset 7200))
+                                      (TimeZoneOffsetTo (UTCOffset 3600))
+                                  )
+                              )
+                          )
+                      )
+                  ],
+                calendarEvents =
+                  [ (makeEvent (UID "event@example.com") stamp)
+                      { eventDateTimeStart = Just (DateTimeStartDateTime (DateTimeUTC (WholeUTCTime (fromGregorian 1997 06 11) (9 * 3600)))),
+                        eventAlarms = [makeAudioAlarm (TriggerDateTime (WholeUTCTime (fromGregorian 1997 06 11) (8 * 3600)))]
+                      }
+                  ],
+                calendarTodos = [makeTodo (UID "todo@example.com") stamp],
+                calendarJournals = [makeJournal (UID "journal@example.com") stamp],
+                calendarFreeBusys = [makeFreeBusy (UID "free-busy@example.com") stamp]
+              }
+    calendars <- shouldConformStrict $ parseICalendar rendered
+    calendars `shouldBe` expected
+    reparsed <- shouldConformStrict $ parseICalendar (renderICalendar calendars)
+    reparsed `shouldBe` expected
+
+  -- [RFC 7986 section 5.10](https://datatracker.ietf.org/doc/html/rfc7986#section-5.10)
+  --
+  -- @
+  -- Multiple properties MAY be used to
+  -- specify alternative sets of images with, for example, varying
+  -- media subtypes, resolutions, or sizes.
+  -- @
+  it "keeps alternative images of varying media subtypes" $ do
+    let rendered =
+          T.concat
+            [ "BEGIN:VCALENDAR\r\n",
+              "IMAGE;VALUE=URI;FMTTYPE=image/png:https://example.com/party.png\r\n",
+              "IMAGE;VALUE=URI;FMTTYPE=image/svg+xml:https://example.com/party.svg\r\n",
+              "PRODID:-//Example//EN\r\n",
+              "VERSION:2.0\r\n",
+              "BEGIN:VEVENT\r\n",
+              "DTSTAMP:19970610T172345Z\r\n",
+              "DTSTART:19970611T090000Z\r\n",
+              "UID:event@example.com\r\n",
+              "END:VEVENT\r\n",
+              "END:VCALENDAR\r\n"
+            ]
+    let expected =
+          NE.singleton
+            (makeCalendar (ProductIdentifier "-//Example//EN"))
+              { calendarImages =
+                  [ (makeURIImage "https://example.com/party.png") {imageFormatType = Just (FormatType (RegName "image") (RegName "png"))},
+                    (makeURIImage "https://example.com/party.svg") {imageFormatType = Just (FormatType (RegName "image") (RegName "svg+xml"))}
+                  ],
+                calendarEvents =
+                  [ (makeEvent (UID "event@example.com") (DateTimeStamp (WholeUTCTime (fromGregorian 1997 06 10) (17 * 3600 + 23 * 60 + 45))))
+                      { eventDateTimeStart = Just (DateTimeStartDateTime (DateTimeUTC (WholeUTCTime (fromGregorian 1997 06 11) (9 * 3600))))
+                      }
+                  ]
+              }
+    calendars <- shouldConformStrict $ parseICalendar rendered
+    calendars `shouldBe` expected
+    reparsed <- shouldConformStrict $ parseICalendar (renderICalendar calendars)
+    reparsed `shouldBe` expected
 
   -- Tests based on example calendars
   let calendarValidDir = [reldir|test_resources/calendar/valid|]

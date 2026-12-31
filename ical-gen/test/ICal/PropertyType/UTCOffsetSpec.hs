@@ -31,6 +31,17 @@ spec = do
     -- [check:tag PropertyTypeParseErrorUnparseableUTCOffset] Make sure that this still reaches the error.
     propertyTypeRefusesSpec @UTCOffset (mkSimpleContentLineValue "one") (PropertyTypeParseErrorUnparseableUTCOffset "one")
 
+    -- [section 3.3.14](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.14)
+    --
+    -- @
+    -- Example:  The following UTC offsets are given for standard time for
+    --    New York (five hours behind UTC) and Geneva (one hour ahead of
+    --    UTC):
+    --
+    --     -0500
+    --
+    --     +0100
+    -- @
     propertyTypeExampleSpec
       (mkSimpleContentLineValue "-0500")
       (UTCOffset (-18000))

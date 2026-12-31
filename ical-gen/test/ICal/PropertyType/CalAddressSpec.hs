@@ -20,16 +20,15 @@ spec = do
     genValidSpec @CalAddress
     propertyTypeSpec @CalAddress
 
-    -- From the spec:
-    -- https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.3
+    uri <- liftIO $ maybe (expectationFailure "could not parse CalAddress") pure $ Network.parseURI "mailto:jane_doe@example.com"
+
+    -- [section 3.3.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.3)
+    --
     -- @
     -- Example:
     --
     --  mailto:jane_doe@example.com
     -- @
-
-    uri <- liftIO $ maybe (expectationFailure "could not parse CalAddress") pure $ Network.parseURI "mailto:jane_doe@example.com"
-
     propertyTypeExampleSpec
       (mkSimpleContentLineValue "mailto:jane_doe@example.com")
       (CalAddress uri)

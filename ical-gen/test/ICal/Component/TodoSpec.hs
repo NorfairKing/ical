@@ -7,8 +7,11 @@ module ICal.Component.TodoSpec (spec) where
 import Conformance
 import Conformance.TestUtils
 import Control.Monad (forM_)
+import qualified Data.ByteString as SB
+import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.Set as S
 import qualified Data.Text as T
+import qualified Data.Text.Encoding as TE
 import Data.Time (fromGregorian)
 import ICal
 import ICal.Component.Gen
@@ -162,5 +165,126 @@ spec = do
                 ]
         component <- shouldConformStrict (parseComponentFromText @Todo rendered)
         renderComponentText component `shouldBe` rendered
+
+  describe "examples of section 3.6.2" $ do
+    -- [section 3.6.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.2)
+    --
+    -- @
+    -- Examples:  The following is an example of a "VTODO" calendar
+    --    component that needs to be completed before May 1st, 2007.  On
+    --    midnight May 1st, 2007 this to-do would be considered overdue.
+    --
+    --     BEGIN:VTODO
+    --     UID:20070313T123432Z-456553@example.com
+    --     DTSTAMP:20070313T123432Z
+    --     DUE;VALUE=DATE:20070501
+    --     SUMMARY:Submit Quebec Income Tax Return for 2006
+    --     CLASS:CONFIDENTIAL
+    --     CATEGORIES:FAMILY,FINANCE
+    --     STATUS:NEEDS-ACTION
+    --     END:VTODO
+    -- @
+    it "parses a to-do that needs to be completed before a date" $ do
+      contents <- SB.readFile "test_resources/todo/spec-3.6.2-1"
+      component <- shouldConformStrict $ parseComponentFromText $ TE.decodeUtf8 contents
+      component
+        `shouldBe` (makeTodo (UID "20070313T123432Z-456553@example.com") (DateTimeStamp (WholeUTCTime (fromGregorian 2007 03 13) (12 * 3600 + 34 * 60 + 32))))
+          { todoDateTimeDueDuration = Just (Left (DateTimeDueDate (Date (fromGregorian 2007 05 01)))),
+            todoSummary = Just "Submit Quebec Income Tax Return for 2006",
+            todoClassification = ClassificationConfidential,
+            todoCategories = S.singleton (makeCategories ("FAMILY" :| ["FINANCE"])),
+            todoStatus = Just StatusNeedsAction
+          }
+
+    -- [section 3.6.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.2)
+    --
+    -- @
+    -- The following is an example of a "VTODO" calendar component that
+    -- was due before 1:00 P.M. UTC on July 9th, 2007 and was completed
+    -- on July 7th, 2007 at 10:00 A.M. UTC.
+    --
+    --  BEGIN:VTODO
+    --  UID:20070514T103211Z-123404@example.com
+    --  DTSTAMP:20070514T103211Z
+    --  DTSTART:20070514T110000Z
+    --  DUE:20070709T130000Z
+    --  COMPLETED:20070707T100000Z
+    --  SUMMARY:Submit Revised Internet-Draft
+    --  PRIORITY:1
+    --  STATUS:NEEDS-ACTION
+    --  END:VTODO
+    -- @
+    it "parses a to-do that was completed" $ do
+      contents <- SB.readFile "test_resources/todo/spec-3.6.2-2"
+      component <- shouldConformStrict $ parseComponentFromText $ TE.decodeUtf8 contents
+      component
+        `shouldBe` (makeTodo (UID "20070514T103211Z-123404@example.com") (DateTimeStamp (WholeUTCTime (fromGregorian 2007 05 14) (10 * 3600 + 32 * 60 + 11))))
+          { todoDateTimeStart = Just (DateTimeStartDateTime (DateTimeUTC (WholeUTCTime (fromGregorian 2007 05 14) (11 * 3600)))),
+            todoDateTimeDueDuration = Just (Left (DateTimeDueDateTime (DateTimeUTC (WholeUTCTime (fromGregorian 2007 07 09) (13 * 3600))))),
+            todoCompleted = Just (DateTimeCompleted (WholeUTCTime (fromGregorian 2007 07 07) (10 * 3600))),
+            todoSummary = Just "Submit Revised Internet-Draft",
+            todoPriority = Priority 1,
+            todoStatus = Just StatusNeedsAction
+          }
+
+    -- [section 3.6.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.2)
+    --
+    -- @
+    -- For example, it can be
+    -- used to represent an item of work assigned to an individual; such
+    -- as "turn in travel expense today".
+    -- @
+    it "keeps an item of work assigned to an individual" $ do
+      let rendered =
+            T.concat
+              [ "BEGIN:VTODO\r\n",
+                "ATTENDEE:mailto:jsmith@example.com\r\n",
+                "DTSTAMP:19970610T172345Z\r\n",
+                "DUE;VALUE=DATE:19970610\r\n",
+                "SUMMARY:turn in travel expense today\r\n",
+                "UID:expense@example.com\r\n",
+                "END:VTODO\r\n"
+              ]
+      let expected =
+            (makeTodo (UID "expense@example.com") (DateTimeStamp (WholeUTCTime (fromGregorian 1997 06 10) (17 * 3600 + 23 * 60 + 45))))
+              { todoAttendees = S.singleton (makeAttendee "mailto:jsmith@example.com"),
+                todoDateTimeDueDuration = Just (Left (DateTimeDueDate (Date (fromGregorian 1997 06 10)))),
+                todoSummary = Just "turn in travel expense today"
+              }
+      todo <- shouldConformStrict (parseComponentFromText @Todo rendered)
+      todo `shouldBe` expected
+      renderComponentText todo `shouldBe` rendered
+
+    -- [section 3.8.1.8](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.8)
+    --
+    -- @
+    -- For example, if a to-do is
+    -- assigned to both individuals "A" and "B".  A reply from "A" with a
+    -- percent complete of "70" indicates that "A" has completed 70% of
+    -- the to-do assigned to them.  A reply from "B" with a percent
+    -- complete of "50" indicates "B" has completed 50% of the to-do
+    -- assigned to them.
+    -- @
+    forM_ [("mailto:a@example.com", "70", 70), ("mailto:b@example.com", "50", 50)] $ \(address, rendered, percentage) ->
+      it (unwords ["reads the percentage in the reply from", show address]) $ do
+        todo <-
+          shouldConformStrict $
+            parseComponentFromText @Todo $
+              T.concat
+                [ "BEGIN:VTODO\r\n",
+                  T.concat ["ATTENDEE:", renderCalAddress address, "\r\n"],
+                  "DTSTAMP:19970610T172345Z\r\n",
+                  T.concat ["PERCENT-COMPLETE:", rendered, "\r\n"],
+                  "UID:assigned@example.com\r\n",
+                  "END:VTODO\r\n"
+                ]
+        let expected =
+              (makeTodo (UID "assigned@example.com") (DateTimeStamp (WholeUTCTime (fromGregorian 1997 06 10) (17 * 3600 + 23 * 60 + 45))))
+                { todoAttendees = S.singleton (makeAttendee address),
+                  todoPercentComplete = Just (PercentComplete percentage)
+                }
+        todo `shouldBe` expected
+        reparsed <- shouldConformStrict (parseComponentFromText @Todo (renderComponentText todo))
+        reparsed `shouldBe` expected
 
   componentScenarioDir @Todo [reldir|test_resources/todo|]

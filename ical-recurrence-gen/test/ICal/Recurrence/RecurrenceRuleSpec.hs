@@ -47,14 +47,271 @@ spec = do
       let rule = (makeRecurrenceRule FrequencyDaily) {recurrenceRuleUntilCount = Just (Right (Count 0))}
       actual <- shouldConformStrict $ runRWithoutZones $ recurRecurrenceRuleLocalTimes (fromGregorian 1998 01 01) dtstart rule
       actual `shouldBe` S.singleton dtstart
+  describe "Examples from the spec in section 3.3.10" $ do
+    let occurrencesOf limit dtstart printedRule = do
+          rule <- shouldConformStrict (propertyContentLineP printedRule)
+          shouldConformStrict (propertyContentLineP (propertyContentLineB rule)) `shouldReturn` rule
+          shouldConformStrict $ runRWithoutZones $ recurRecurrenceRuleLocalTimes limit dtstart rule
+    -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+    --
+    -- @
+    -- For example,
+    -- within a DAILY rule, a value of "8" means every eight days.
+    -- @
+    it "recurs every eight days" $
+      occurrencesOf (fromGregorian 1997 10 01) (WholeLocalTime (fromGregorian 1997 09 02) (WholeTimeOfDay 09 30 00)) "RRULE:FREQ=DAILY;INTERVAL=8"
+        `shouldReturn` [ WholeLocalTime (fromGregorian 1997 09 02) (WholeTimeOfDay 09 30 00),
+                         WholeLocalTime (fromGregorian 1997 09 10) (WholeTimeOfDay 09 30 00),
+                         WholeLocalTime (fromGregorian 1997 09 18) (WholeTimeOfDay 09 30 00),
+                         WholeLocalTime (fromGregorian 1997 09 26) (WholeTimeOfDay 09 30 00)
+                       ]
+
+    -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+    --
+    -- @
+    -- For example, within a MONTHLY rule, +1MO (or simply 1MO)
+    -- represents the first Monday within the month, whereas -1MO
+    -- represents the last Monday of the month.
+    -- @
+    it "recurs on the first Monday within the month" $
+      occurrencesOf (fromGregorian 1997 04 30) (WholeLocalTime (fromGregorian 1997 01 06) (WholeTimeOfDay 09 30 00)) "RRULE:FREQ=MONTHLY;BYDAY=+1MO"
+        `shouldReturn` [ WholeLocalTime (fromGregorian 1997 01 06) (WholeTimeOfDay 09 30 00),
+                         WholeLocalTime (fromGregorian 1997 02 03) (WholeTimeOfDay 09 30 00),
+                         WholeLocalTime (fromGregorian 1997 03 03) (WholeTimeOfDay 09 30 00),
+                         WholeLocalTime (fromGregorian 1997 04 07) (WholeTimeOfDay 09 30 00)
+                       ]
+
+    it "recurs on the first Monday within the month, without a sign" $
+      occurrencesOf (fromGregorian 1997 04 30) (WholeLocalTime (fromGregorian 1997 01 06) (WholeTimeOfDay 09 30 00)) "RRULE:FREQ=MONTHLY;BYDAY=1MO"
+        `shouldReturn` [ WholeLocalTime (fromGregorian 1997 01 06) (WholeTimeOfDay 09 30 00),
+                         WholeLocalTime (fromGregorian 1997 02 03) (WholeTimeOfDay 09 30 00),
+                         WholeLocalTime (fromGregorian 1997 03 03) (WholeTimeOfDay 09 30 00),
+                         WholeLocalTime (fromGregorian 1997 04 07) (WholeTimeOfDay 09 30 00)
+                       ]
+
+    it "recurs on the last Monday of the month" $
+      occurrencesOf (fromGregorian 1997 04 30) (WholeLocalTime (fromGregorian 1997 01 27) (WholeTimeOfDay 09 30 00)) "RRULE:FREQ=MONTHLY;BYDAY=-1MO"
+        `shouldReturn` [ WholeLocalTime (fromGregorian 1997 01 27) (WholeTimeOfDay 09 30 00),
+                         WholeLocalTime (fromGregorian 1997 02 24) (WholeTimeOfDay 09 30 00),
+                         WholeLocalTime (fromGregorian 1997 03 31) (WholeTimeOfDay 09 30 00),
+                         WholeLocalTime (fromGregorian 1997 04 28) (WholeTimeOfDay 09 30 00)
+                       ]
+
+    -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+    --
+    -- @
+    -- For example, within a MONTHLY rule, MO
+    -- represents all Mondays within the month.
+    -- @
+    it "recurs on all Mondays within the month" $
+      occurrencesOf (fromGregorian 1997 10 10) (WholeLocalTime (fromGregorian 1997 09 01) (WholeTimeOfDay 09 30 00)) "RRULE:FREQ=MONTHLY;BYDAY=MO"
+        `shouldReturn` [ WholeLocalTime (fromGregorian 1997 09 01) (WholeTimeOfDay 09 30 00),
+                         WholeLocalTime (fromGregorian 1997 09 08) (WholeTimeOfDay 09 30 00),
+                         WholeLocalTime (fromGregorian 1997 09 15) (WholeTimeOfDay 09 30 00),
+                         WholeLocalTime (fromGregorian 1997 09 22) (WholeTimeOfDay 09 30 00),
+                         WholeLocalTime (fromGregorian 1997 09 29) (WholeTimeOfDay 09 30 00),
+                         WholeLocalTime (fromGregorian 1997 10 06) (WholeTimeOfDay 09 30 00)
+                       ]
+
+    -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+    --
+    -- @
+    -- For
+    -- example, -10 represents the tenth to the last day of the month.
+    -- @
+    it "recurs on the tenth to the last day of the month" $
+      occurrencesOf (fromGregorian 1997 04 30) (WholeLocalTime (fromGregorian 1997 01 22) (WholeTimeOfDay 09 30 00)) "RRULE:FREQ=MONTHLY;BYMONTHDAY=-10"
+        `shouldReturn` [ WholeLocalTime (fromGregorian 1997 01 22) (WholeTimeOfDay 09 30 00),
+                         WholeLocalTime (fromGregorian 1997 02 19) (WholeTimeOfDay 09 30 00),
+                         WholeLocalTime (fromGregorian 1997 03 22) (WholeTimeOfDay 09 30 00),
+                         WholeLocalTime (fromGregorian 1997 04 21) (WholeTimeOfDay 09 30 00)
+                       ]
+
+    -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+    --
+    -- @
+    -- For
+    -- example, -1 represents the last day of the year (December 31st)
+    -- and -306 represents the 306th to the last day of the year (March
+    -- 1st).
+    -- @
+    it "recurs on the last day of the year" $
+      occurrencesOf (fromGregorian 2000 12 31) (WholeLocalTime (fromGregorian 1997 12 31) (WholeTimeOfDay 09 30 00)) "RRULE:FREQ=YEARLY;BYYEARDAY=-1"
+        `shouldReturn` [ WholeLocalTime (fromGregorian 1997 12 31) (WholeTimeOfDay 09 30 00),
+                         WholeLocalTime (fromGregorian 1998 12 31) (WholeTimeOfDay 09 30 00),
+                         WholeLocalTime (fromGregorian 1999 12 31) (WholeTimeOfDay 09 30 00),
+                         WholeLocalTime (fromGregorian 2000 12 31) (WholeTimeOfDay 09 30 00)
+                       ]
+
+    it "recurs on the 306th to the last day of the year" $
+      occurrencesOf (fromGregorian 2000 12 31) (WholeLocalTime (fromGregorian 1997 03 01) (WholeTimeOfDay 09 30 00)) "RRULE:FREQ=YEARLY;BYYEARDAY=-306"
+        `shouldReturn` [ WholeLocalTime (fromGregorian 1997 03 01) (WholeTimeOfDay 09 30 00),
+                         WholeLocalTime (fromGregorian 1998 03 01) (WholeTimeOfDay 09 30 00),
+                         WholeLocalTime (fromGregorian 1999 03 01) (WholeTimeOfDay 09 30 00),
+                         WholeLocalTime (fromGregorian 2000 03 01) (WholeTimeOfDay 09 30 00)
+                       ]
+
+    -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+    --
+    -- @
+    -- For example, 3
+    -- represents the third week of the year.
+    --
+    --    Note: Assuming a Monday week start, week 53 can only occur when
+    --    Thursday is January 1 or if it is a leap year and Wednesday is
+    --    January 1.
+    -- @
+    it "recurs in the third week of the year" $
+      occurrencesOf (fromGregorian 1998 12 31) (WholeLocalTime (fromGregorian 1997 01 13) (WholeTimeOfDay 09 30 00)) "RRULE:FREQ=YEARLY;BYWEEKNO=3;BYDAY=MO,TU,WE,TH,FR,SA,SU"
+        `shouldReturn` [ WholeLocalTime (fromGregorian 1997 01 13) (WholeTimeOfDay 09 30 00),
+                         WholeLocalTime (fromGregorian 1997 01 14) (WholeTimeOfDay 09 30 00),
+                         WholeLocalTime (fromGregorian 1997 01 15) (WholeTimeOfDay 09 30 00),
+                         WholeLocalTime (fromGregorian 1997 01 16) (WholeTimeOfDay 09 30 00),
+                         WholeLocalTime (fromGregorian 1997 01 17) (WholeTimeOfDay 09 30 00),
+                         WholeLocalTime (fromGregorian 1997 01 18) (WholeTimeOfDay 09 30 00),
+                         WholeLocalTime (fromGregorian 1997 01 19) (WholeTimeOfDay 09 30 00),
+                         WholeLocalTime (fromGregorian 1998 01 12) (WholeTimeOfDay 09 30 00),
+                         WholeLocalTime (fromGregorian 1998 01 13) (WholeTimeOfDay 09 30 00),
+                         WholeLocalTime (fromGregorian 1998 01 14) (WholeTimeOfDay 09 30 00),
+                         WholeLocalTime (fromGregorian 1998 01 15) (WholeTimeOfDay 09 30 00),
+                         WholeLocalTime (fromGregorian 1998 01 16) (WholeTimeOfDay 09 30 00),
+                         WholeLocalTime (fromGregorian 1998 01 17) (WholeTimeOfDay 09 30 00),
+                         WholeLocalTime (fromGregorian 1998 01 18) (WholeTimeOfDay 09 30 00)
+                       ]
+
+    -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+    --
+    -- @
+    -- For example "the last work day of the month"
+    -- could be represented as:
+    --
+    --  FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-1
+    -- @
+    it "recurs on the last work day of the month" $
+      occurrencesOf (fromGregorian 1997 06 30) (WholeLocalTime (fromGregorian 1997 01 31) (WholeTimeOfDay 09 30 00)) "RRULE:FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-1"
+        `shouldReturn` [ WholeLocalTime (fromGregorian 1997 01 31) (WholeTimeOfDay 09 30 00),
+                         WholeLocalTime (fromGregorian 1997 02 28) (WholeTimeOfDay 09 30 00),
+                         WholeLocalTime (fromGregorian 1997 03 31) (WholeTimeOfDay 09 30 00),
+                         WholeLocalTime (fromGregorian 1997 04 30) (WholeTimeOfDay 09 30 00),
+                         WholeLocalTime (fromGregorian 1997 05 30) (WholeTimeOfDay 09 30 00),
+                         WholeLocalTime (fromGregorian 1997 06 30) (WholeTimeOfDay 09 30 00)
+                       ]
+
+    -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+    --
+    -- @
+    -- For example,
+    -- "FREQ=YEARLY;BYMONTH=1" doesn't specify a specific day within the
+    -- month or a time.
+    -- @
+    it "takes the day and the time from the DTSTART" $
+      occurrencesOf (fromGregorian 1999 12 31) (WholeLocalTime (fromGregorian 1997 01 15) (WholeTimeOfDay 09 30 00)) "RRULE:FREQ=YEARLY;BYMONTH=1"
+        `shouldReturn` [ WholeLocalTime (fromGregorian 1997 01 15) (WholeTimeOfDay 09 30 00),
+                         WholeLocalTime (fromGregorian 1998 01 15) (WholeTimeOfDay 09 30 00),
+                         WholeLocalTime (fromGregorian 1999 01 15) (WholeTimeOfDay 09 30 00)
+                       ]
+
+    -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+    --
+    -- @
+    -- For example, "FREQ=DAILY;BYMONTH=1"
+    -- reduces the number of recurrence instances from all days (if
+    -- BYMONTH rule part is not present) to all days in January.
+    -- @
+    it "reduces all days to all days in January" $
+      occurrencesOf (fromGregorian 1998 12 31) (WholeLocalTime (fromGregorian 1998 01 01) (WholeTimeOfDay 09 30 00)) "RRULE:FREQ=DAILY;BYMONTH=1"
+        `shouldReturn` S.fromList (map (\day -> WholeLocalTime day (WholeTimeOfDay 09 30 00)) [fromGregorian 1998 01 01 .. fromGregorian 1998 01 31])
+
+    -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+    --
+    -- @
+    -- For example, "FREQ=YEARLY;BYMONTH=1,2" increases the number of
+    -- days within the yearly recurrence set from 1 (if BYMONTH rule part
+    -- is not present) to 2.
+    -- @
+    it "increases the number of days in a year from 1 to 2" $
+      occurrencesOf (fromGregorian 1998 12 31) (WholeLocalTime (fromGregorian 1997 01 15) (WholeTimeOfDay 09 30 00)) "RRULE:FREQ=YEARLY;BYMONTH=1,2"
+        `shouldReturn` [ WholeLocalTime (fromGregorian 1997 01 15) (WholeTimeOfDay 09 30 00),
+                         WholeLocalTime (fromGregorian 1997 02 15) (WholeTimeOfDay 09 30 00),
+                         WholeLocalTime (fromGregorian 1998 01 15) (WholeTimeOfDay 09 30 00),
+                         WholeLocalTime (fromGregorian 1998 02 15) (WholeTimeOfDay 09 30 00)
+                       ]
+
+    it "has 1 day in a year without a BYMONTH" $
+      occurrencesOf (fromGregorian 1998 12 31) (WholeLocalTime (fromGregorian 1997 01 15) (WholeTimeOfDay 09 30 00)) "RRULE:FREQ=YEARLY"
+        `shouldReturn` [ WholeLocalTime (fromGregorian 1997 01 15) (WholeTimeOfDay 09 30 00),
+                         WholeLocalTime (fromGregorian 1998 01 15) (WholeTimeOfDay 09 30 00)
+                       ]
+
+    -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+    --
+    -- @
+    -- Here is an example of evaluating multiple BYxxx rule parts.
+    --
+    --  DTSTART;TZID=America/New_York:19970105T083000
+    --  RRULE:FREQ=YEARLY;INTERVAL=2;BYMONTH=1;BYDAY=SU;BYHOUR=8,9;
+    --   BYMINUTE=30
+    -- @
+    it "applies BYMONTH, BYDAY, BYHOUR and BYMINUTE in order" $
+      occurrencesOf (fromGregorian 2000 12 31) (WholeLocalTime (fromGregorian 1997 01 05) (WholeTimeOfDay 08 30 00)) "RRULE:FREQ=YEARLY;INTERVAL=2;BYMONTH=1;BYDAY=SU;BYHOUR=8,9;BYMINUTE=30"
+        `shouldReturn` [ WholeLocalTime (fromGregorian 1997 01 05) (WholeTimeOfDay 08 30 00),
+                         WholeLocalTime (fromGregorian 1997 01 05) (WholeTimeOfDay 09 30 00),
+                         WholeLocalTime (fromGregorian 1997 01 12) (WholeTimeOfDay 08 30 00),
+                         WholeLocalTime (fromGregorian 1997 01 12) (WholeTimeOfDay 09 30 00),
+                         WholeLocalTime (fromGregorian 1997 01 19) (WholeTimeOfDay 08 30 00),
+                         WholeLocalTime (fromGregorian 1997 01 19) (WholeTimeOfDay 09 30 00),
+                         WholeLocalTime (fromGregorian 1997 01 26) (WholeTimeOfDay 08 30 00),
+                         WholeLocalTime (fromGregorian 1997 01 26) (WholeTimeOfDay 09 30 00),
+                         WholeLocalTime (fromGregorian 1999 01 03) (WholeTimeOfDay 08 30 00),
+                         WholeLocalTime (fromGregorian 1999 01 03) (WholeTimeOfDay 09 30 00),
+                         WholeLocalTime (fromGregorian 1999 01 10) (WholeTimeOfDay 08 30 00),
+                         WholeLocalTime (fromGregorian 1999 01 10) (WholeTimeOfDay 09 30 00),
+                         WholeLocalTime (fromGregorian 1999 01 17) (WholeTimeOfDay 08 30 00),
+                         WholeLocalTime (fromGregorian 1999 01 17) (WholeTimeOfDay 09 30 00),
+                         WholeLocalTime (fromGregorian 1999 01 24) (WholeTimeOfDay 08 30 00),
+                         WholeLocalTime (fromGregorian 1999 01 24) (WholeTimeOfDay 09 30 00),
+                         WholeLocalTime (fromGregorian 1999 01 31) (WholeTimeOfDay 08 30 00),
+                         WholeLocalTime (fromGregorian 1999 01 31) (WholeTimeOfDay 09 30 00)
+                       ]
+
+    -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+    --
+    -- @
+    -- Example:  The following is a rule that specifies 10 occurrences that
+    --    occur every other day:
+    --
+    --     FREQ=DAILY;COUNT=10;INTERVAL=2
+    --
+    --    There are other examples specified in Section 3.8.5.3.
+    -- @
+    it "has 10 occurrences every other day" $
+      occurrencesOf (fromGregorian 1997 12 31) (WholeLocalTime (fromGregorian 1997 09 02) (WholeTimeOfDay 09 30 00)) "RRULE:FREQ=DAILY;COUNT=10;INTERVAL=2"
+        `shouldReturn` [ WholeLocalTime (fromGregorian 1997 09 02) (WholeTimeOfDay 09 30 00),
+                         WholeLocalTime (fromGregorian 1997 09 04) (WholeTimeOfDay 09 30 00),
+                         WholeLocalTime (fromGregorian 1997 09 06) (WholeTimeOfDay 09 30 00),
+                         WholeLocalTime (fromGregorian 1997 09 08) (WholeTimeOfDay 09 30 00),
+                         WholeLocalTime (fromGregorian 1997 09 10) (WholeTimeOfDay 09 30 00),
+                         WholeLocalTime (fromGregorian 1997 09 12) (WholeTimeOfDay 09 30 00),
+                         WholeLocalTime (fromGregorian 1997 09 14) (WholeTimeOfDay 09 30 00),
+                         WholeLocalTime (fromGregorian 1997 09 16) (WholeTimeOfDay 09 30 00),
+                         WholeLocalTime (fromGregorian 1997 09 18) (WholeTimeOfDay 09 30 00),
+                         WholeLocalTime (fromGregorian 1997 09 20) (WholeTimeOfDay 09 30 00)
+                       ]
+
   describe "Examples from the spec in section 3.8.5.3" $ do
-    let exampleSpec limit dtstart rule expected = do
+    let exampleSpec printedStart printedRule limit dtstart rule expected = do
+          shouldConformStrict (propertyContentLineP printedStart)
+            `shouldReturn` DateTimeStartDateTime (DateTimeZoned "America/New_York" dtstart)
+          shouldConformStrict (propertyContentLineP printedRule)
+            `shouldReturn` rule
           actual <- shouldConformStrict $ runRWithoutZones $ recurRecurrenceRuleLocalTimes limit dtstart rule
           actual `shouldBe` expected
     it "Daily for 10 occurrences" $ do
       -- [section 3.8.5.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.3)
       --
       -- @
+      -- Example:  All examples assume the Eastern United States time zone.
+      --
       -- Daily for 10 occurrences:
       --
       -- DTSTART;TZID=America/New_York:19970902T090000
@@ -66,7 +323,7 @@ spec = do
       let rule = (makeRecurrenceRule FrequencyDaily) {recurrenceRuleUntilCount = Just $ Right $ Count 10}
       -- Limit: the set is finite so the limit will just be some point beyond the end
       let limit = fromGregorian 1998 01 01
-      exampleSpec limit dtstart rule $
+      exampleSpec "DTSTART;TZID=America/New_York:19970902T090000" "RRULE:FREQ=DAILY;COUNT=10" limit dtstart rule $
         S.map (\d -> WholeLocalTime (fromGregorian 1997 09 d) (WholeTimeOfDay 09 00 00)) [2 .. 11]
 
     it "Daily until December 24, 1997" $ do
@@ -87,7 +344,7 @@ spec = do
       let limit = fromGregorian 2000 01 01
       let from = fromGregorian 1997 09 02
       let to = fromGregorian 1997 12 23
-      exampleSpec limit dtstart rule $
+      exampleSpec "DTSTART;TZID=America/New_York:19970902T090000" "RRULE:FREQ=DAILY;UNTIL=19971224T000000Z" limit dtstart rule $
         S.fromList (map (\d -> WholeLocalTime d (WholeTimeOfDay 09 00 00)) [from .. to])
 
     it "Daily until December 24, 1997, erratum 6212" $ do
@@ -138,7 +395,7 @@ spec = do
       let limit = fromGregorian 2000 01 01
       let from = fromGregorian 1997 09 02
       let to = fromGregorian 1997 12 24
-      exampleSpec limit dtstart rule $
+      exampleSpec "DTSTART;TZID=America/New_York:19970902T090000" "RRULE:FREQ=DAILY;UNTIL=19971224T140000Z" limit dtstart rule $
         S.fromList (map (\d -> WholeLocalTime d (WholeTimeOfDay 09 00 00)) [from .. to])
 
     it "Every other day - forever" $ do
@@ -167,7 +424,7 @@ spec = do
                 [] -> []
                 [x] -> [x]
                 (x : _ : zs) -> x : go zs
-      exampleSpec limit dtstart rule $
+      exampleSpec "DTSTART;TZID=America/New_York:19970902T090000" "RRULE:FREQ=DAILY;INTERVAL=2" limit dtstart rule $
         S.fromList (map (\d -> WholeLocalTime d (WholeTimeOfDay 09 00 00)) (everySecond [from .. to]))
     it "Every 10 days, 5 occurrences" $ do
       -- [section 3.8.5.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.3)
@@ -190,6 +447,8 @@ spec = do
       -- Limit: the set is finite so the limit will just be some point beyond the end
       let limit = fromGregorian 2000 01 01
       exampleSpec
+        "DTSTART;TZID=America/New_York:19970902T090000"
+        "RRULE:FREQ=DAILY;INTERVAL=10;COUNT=5"
         limit
         dtstart
         rule
@@ -233,13 +492,20 @@ spec = do
               }
       -- Limit: the set is finite so the limit will just be some point beyond the end
       let limit = fromGregorian 2000 02 01
-      exampleSpec limit dtstart rule $
-        S.fromList
-          ( do
-              y <- [1998 .. 2000]
-              md <- [1 .. 31]
-              pure $ WholeLocalTime (fromGregorian y 01 md) (WholeTimeOfDay 09 00 00)
-          )
+      let expected =
+            S.fromList
+              ( do
+                  y <- [1998 .. 2000]
+                  md <- [1 .. 31]
+                  pure $ WholeLocalTime (fromGregorian y 01 md) (WholeTimeOfDay 09 00 00)
+              )
+      exampleSpec "DTSTART;TZID=America/New_York:19980101T090000" "RRULE:FREQ=YEARLY;UNTIL=20000131T140000Z;BYMONTH=1;BYDAY=SU,MO,TU,WE,TH,FR,SA" limit dtstart rule expected
+      let dailyRule =
+            (makeRecurrenceRule FrequencyDaily)
+              { recurrenceRuleUntilCount = Just $ Left $ UntilDateTimeUTC $ wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 2000 01 31) (WholeTimeOfDay 14 00 00)),
+                recurrenceRuleByMonth = [ByMonth MonthJanuary]
+              }
+      exampleSpec "DTSTART;TZID=America/New_York:19980101T090000" "RRULE:FREQ=DAILY;UNTIL=20000131T140000Z;BYMONTH=1" limit dtstart dailyRule expected
     it "Weekly for 10 occurrences" $ do
       -- [section 3.8.5.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.3)
       --
@@ -257,6 +523,8 @@ spec = do
       -- Limit: the set is finite so the limit will just be some point beyond the end
       let limit = fromGregorian 2000 01 01
       exampleSpec
+        "DTSTART;TZID=America/New_York:19970902T090000"
+        "RRULE:FREQ=WEEKLY;COUNT=10"
         limit
         dtstart
         rule
@@ -291,6 +559,8 @@ spec = do
       -- Limit: the set is finite so the limit will just be some point beyond the end
       let limit = fromGregorian 2000 01 01
       exampleSpec
+        "DTSTART;TZID=America/New_York:19970902T090000"
+        "RRULE:FREQ=WEEKLY;UNTIL=19971224T000000Z"
         limit
         dtstart
         rule
@@ -338,6 +608,8 @@ spec = do
               }
       let limit = fromGregorian 1998 02 17
       exampleSpec
+        "DTSTART;TZID=America/New_York:19970902T090000"
+        "RRULE:FREQ=WEEKLY;INTERVAL=2;WKST=SU"
         limit
         dtstart
         rule
@@ -386,6 +658,12 @@ spec = do
               }
       -- Limit: the set is finite so the limit will just be some point beyond the end
       let limit = fromGregorian 2000 01 01
+      shouldConformStrict (propertyContentLineP "DTSTART;TZID=America/New_York:19970902T090000")
+        `shouldReturn` DateTimeStartDateTime (DateTimeZoned "America/New_York" dtstart)
+      shouldConformStrict (propertyContentLineP "RRULE:FREQ=WEEKLY;UNTIL=19971007T000000Z;WKST=SU;BYDAY=TU,TH")
+        `shouldReturn` rule1
+      shouldConformStrict (propertyContentLineP "RRULE:FREQ=WEEKLY;COUNT=10;WKST=SU;BYDAY=TU,TH")
+        `shouldReturn` rule2
       res1 <- shouldConformStrict $ runRWithoutZones $ recurRecurrenceRuleLocalTimes limit dtstart rule1
       res2 <- shouldConformStrict $ runRWithoutZones $ recurRecurrenceRuleLocalTimes limit dtstart rule2
       res1
@@ -433,6 +711,8 @@ spec = do
       -- Limit: the set is finite so the limit will just be some point beyond the end
       let limit = fromGregorian 2000 01 01
       exampleSpec
+        "DTSTART;TZID=America/New_York:19970901T090000"
+        "RRULE:FREQ=WEEKLY;INTERVAL=2;UNTIL=19971224T000000Z;WKST=SU;BYDAY=MO,WE,FR"
         limit
         dtstart
         rule
@@ -485,6 +765,8 @@ spec = do
       -- Limit: the set is finite so the limit will just be some point beyond the end
       let limit = fromGregorian 2000 01 01
       exampleSpec
+        "DTSTART;TZID=America/New_York:19970902T090000"
+        "RRULE:FREQ=WEEKLY;INTERVAL=2;COUNT=8;WKST=SU;BYDAY=TU,TH"
         limit
         dtstart
         rule
@@ -520,6 +802,8 @@ spec = do
       -- Limit: the set is finite so the limit will just be some point beyond the end
       let limit = fromGregorian 2000 01 01
       exampleSpec
+        "DTSTART;TZID=America/New_York:19970905T090000"
+        "RRULE:FREQ=MONTHLY;COUNT=10;BYDAY=1FR"
         limit
         dtstart
         rule
@@ -555,6 +839,8 @@ spec = do
       -- Limit: the set is finite so the limit will just be some point beyond the end
       let limit = fromGregorian 2000 01 01
       exampleSpec
+        "DTSTART;TZID=America/New_York:19970905T090000"
+        "RRULE:FREQ=MONTHLY;UNTIL=19971224T000000Z;BYDAY=1FR"
         limit
         dtstart
         rule
@@ -587,6 +873,8 @@ spec = do
       -- Limit: the set is finite so the limit will just be some point beyond the end
       let limit = fromGregorian 2000 01 01
       exampleSpec
+        "DTSTART;TZID=America/New_York:19970907T090000"
+        "RRULE:FREQ=MONTHLY;INTERVAL=2;COUNT=10;BYDAY=1SU,-1SU"
         limit
         dtstart
         rule
@@ -623,6 +911,8 @@ spec = do
       -- Limit: the set is finite so the limit will just be some point beyond the end
       let limit = fromGregorian 2000 01 01
       exampleSpec
+        "DTSTART;TZID=America/New_York:19970922T090000"
+        "RRULE:FREQ=MONTHLY;COUNT=6;BYDAY=-2MO"
         limit
         dtstart
         rule
@@ -651,6 +941,8 @@ spec = do
       let rule = (makeRecurrenceRule FrequencyMonthly) {recurrenceRuleByMonthDay = [ByMonthDay (-3)]}
       let limit = fromGregorian 1998 02 27
       exampleSpec
+        "DTSTART;TZID=America/New_York:19970928T090000"
+        "RRULE:FREQ=MONTHLY;BYMONTHDAY=-3"
         limit
         dtstart
         rule
@@ -683,6 +975,8 @@ spec = do
       -- Limit: the set is finite so the limit will just be some point beyond the end
       let limit = fromGregorian 2000 01 01
       exampleSpec
+        "DTSTART;TZID=America/New_York:19970902T090000"
+        "RRULE:FREQ=MONTHLY;COUNT=10;BYMONTHDAY=2,15"
         limit
         dtstart
         rule
@@ -718,6 +1012,8 @@ spec = do
               }
       let limit = fromGregorian 1998 02 02
       exampleSpec
+        "DTSTART;TZID=America/New_York:19970930T090000"
+        "RRULE:FREQ=MONTHLY;COUNT=10;BYMONTHDAY=1,-1"
         limit
         dtstart
         rule
@@ -762,6 +1058,8 @@ spec = do
       -- Limit: the set is finite so the limit will just be some point beyond the end
       let limit = fromGregorian 2000 01 01
       exampleSpec
+        "DTSTART;TZID=America/New_York:19970910T090000"
+        "RRULE:FREQ=MONTHLY;INTERVAL=18;COUNT=10;BYMONTHDAY=10,11,12,13,14,15"
         limit
         dtstart
         rule
@@ -798,6 +1096,8 @@ spec = do
               }
       let limit = fromGregorian 1998 04 01
       exampleSpec
+        "DTSTART;TZID=America/New_York:19970902T090000"
+        "RRULE:FREQ=MONTHLY;INTERVAL=2;BYDAY=TU"
         limit
         dtstart
         rule
@@ -847,6 +1147,8 @@ spec = do
       -- Limit: the set is finite so the limit will just be some point beyond the end
       let limit = fromGregorian 2020 00 00
       exampleSpec
+        "DTSTART;TZID=America/New_York:19970610T090000"
+        "RRULE:FREQ=YEARLY;COUNT=10;BYMONTH=6,7"
         limit
         dtstart
         rule
@@ -885,6 +1187,8 @@ spec = do
       -- Limit: the set is finite so the limit will just be some point beyond the end
       let limit = fromGregorian 2020 00 00
       exampleSpec
+        "DTSTART;TZID=America/New_York:19970310T090000"
+        "RRULE:FREQ=YEARLY;INTERVAL=2;COUNT=10;BYMONTH=1,2,3"
         limit
         dtstart
         rule
@@ -930,6 +1234,8 @@ spec = do
       -- Limit: the set is finite so the limit will just be some point beyond the end
       let limit = fromGregorian 2020 00 00
       exampleSpec
+        "DTSTART;TZID=America/New_York:19970101T090000"
+        "RRULE:FREQ=YEARLY;INTERVAL=3;COUNT=10;BYYEARDAY=1,100,200"
         limit
         dtstart
         rule
@@ -965,6 +1271,8 @@ spec = do
               }
       let limit = fromGregorian 1999 05 18
       exampleSpec
+        "DTSTART;TZID=America/New_York:19970519T090000"
+        "RRULE:FREQ=YEARLY;BYDAY=20MO"
         limit
         dtstart
         rule
@@ -994,6 +1302,8 @@ spec = do
               }
       let limit = fromGregorian 1999 05 18
       exampleSpec
+        "DTSTART;TZID=America/New_York:19970512T090000"
+        "RRULE:FREQ=YEARLY;BYWEEKNO=20;BYDAY=MO"
         limit
         dtstart
         rule
@@ -1023,6 +1333,8 @@ spec = do
               }
       let limit = fromGregorian 1999 03 26
       exampleSpec
+        "DTSTART;TZID=America/New_York:19970313T090000"
+        "RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=TH"
         limit
         dtstart
         rule
@@ -1064,6 +1376,8 @@ spec = do
       -- Limit: the set is finite so the limit will just be some point beyond the end
       let limit = fromGregorian 2000 00 00
       exampleSpec
+        "DTSTART;TZID=America/New_York:19970605T090000"
+        "RRULE:FREQ=YEARLY;BYDAY=TH;BYMONTH=6,7,8"
         limit
         dtstart
         rule
@@ -1108,21 +1422,11 @@ spec = do
           WholeLocalTime (fromGregorian 1999 08 26) (WholeTimeOfDay 09 00 00)
         ]
 
-    it "Every Friday the 13th, forever" $ do
-      -- [section 3.8.5.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.3)
-      --
-      -- @
-      -- Every Friday the 13th, forever:
-      --
-      -- DTSTART;TZID=America/New_York:19970902T090000
-      -- EXDATE;TZID=America/New_York:19970902T090000
-      -- RRULE:FREQ=MONTHLY;BYDAY=FR;BYMONTHDAY=13
-      --
-      -- ==> (1998 9:00 AM EST) February 13;March 13;November 13
-      --     (1999 9:00 AM EDT) August 13
-      --     (2000 9:00 AM EDT) October 13
-      --     ...
-      -- @
+    it "Every Friday the 13th, forever, without its EXDATE" $ do
+      -- This example also has an EXDATE that excludes the DTSTART.
+      -- This module only tests recurrence rules, so the DTSTART is still an
+      -- instance here.
+      -- ICal.RecurrenceSpec tests the example as a whole.
       let dtstart = WholeLocalTime (fromGregorian 1997 09 02) (WholeTimeOfDay 09 00 00)
       let rule =
             (makeRecurrenceRule FrequencyMonthly)
@@ -1131,6 +1435,8 @@ spec = do
               }
       let limit = fromGregorian 2000 10 14
       exampleSpec
+        "DTSTART;TZID=America/New_York:19970902T090000"
+        "RRULE:FREQ=MONTHLY;BYDAY=FR;BYMONTHDAY=13"
         limit
         dtstart
         rule
@@ -1167,6 +1473,8 @@ spec = do
               }
       let limit = fromGregorian 2000 10 14
       exampleSpec
+        "DTSTART;TZID=America/New_York:19980213T090000"
+        "RRULE:FREQ=MONTHLY;BYDAY=FR;BYMONTHDAY=13"
         limit
         dtstart
         rule
@@ -1209,6 +1517,8 @@ spec = do
               }
       let limit = fromGregorian 1998 06 14
       exampleSpec
+        "DTSTART;TZID=America/New_York:19970913T090000"
+        "RRULE:FREQ=MONTHLY;BYDAY=SA;BYMONTHDAY=7,8,9,10,11,12,13"
         limit
         dtstart
         rule
@@ -1256,6 +1566,8 @@ spec = do
               }
       let limit = fromGregorian 2004 11 03
       exampleSpec
+        "DTSTART;TZID=America/New_York:19961105T090000"
+        "RRULE:FREQ=YEARLY;INTERVAL=4;BYMONTH=11;BYDAY=TU;BYMONTHDAY=2,3,4,5,6,7,8"
         limit
         dtstart
         rule
@@ -1289,6 +1601,8 @@ spec = do
       -- Limit: the set is finite so the limit will just be some point beyond the end
       let limit = fromGregorian 2000 00 00
       exampleSpec
+        "DTSTART;TZID=America/New_York:19970904T090000"
+        "RRULE:FREQ=MONTHLY;COUNT=3;BYDAY=TU,WE,TH;BYSETPOS=3"
         limit
         dtstart
         rule
@@ -1324,6 +1638,8 @@ spec = do
               }
       let limit = fromGregorian 1998 04 01
       exampleSpec
+        "DTSTART;TZID=America/New_York:19970929T090000"
+        "RRULE:FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-2"
         limit
         dtstart
         rule
@@ -1381,6 +1697,8 @@ spec = do
       -- Limit: the set is finite so the limit will just be some point beyond the end
       let limit = fromGregorian 2000 00 00
       exampleSpec
+        "DTSTART;TZID=America/New_York:19970902T090000"
+        "RRULE:FREQ=HOURLY;INTERVAL=3;UNTIL=19970902T210000Z"
         limit
         dtstart
         rule
@@ -1408,6 +1726,8 @@ spec = do
       -- Limit: the set is finite so the limit will just be some point beyond the end
       let limit = fromGregorian 2000 00 00
       exampleSpec
+        "DTSTART;TZID=America/New_York:19970902T090000"
+        "RRULE:FREQ=MINUTELY;INTERVAL=15;COUNT=6"
         limit
         dtstart
         rule
@@ -1438,6 +1758,8 @@ spec = do
       -- Limit: the set is finite so the limit will just be some point beyond the end
       let limit = fromGregorian 2000 00 00
       exampleSpec
+        "DTSTART;TZID=America/New_York:19970902T090000"
+        "RRULE:FREQ=MINUTELY;INTERVAL=90;COUNT=4"
         limit
         dtstart
         rule
@@ -1497,6 +1819,12 @@ spec = do
                   ]
               }
       let limit = fromGregorian 1997 09 03
+      shouldConformStrict (propertyContentLineP "DTSTART;TZID=America/New_York:19970902T090000")
+        `shouldReturn` DateTimeStartDateTime (DateTimeZoned "America/New_York" dtstart)
+      shouldConformStrict (propertyContentLineP "RRULE:FREQ=DAILY;BYHOUR=9,10,11,12,13,14,15,16;BYMINUTE=0,20,40")
+        `shouldReturn` rule1
+      shouldConformStrict (propertyContentLineP "RRULE:FREQ=MINUTELY;INTERVAL=20;BYHOUR=9,10,11,12,13,14,15,16")
+        `shouldReturn` rule2
       res1 <- shouldConformStrict $ runRWithoutZones $ recurRecurrenceRuleLocalTimes limit dtstart rule1
       res2 <- shouldConformStrict $ runRWithoutZones $ recurRecurrenceRuleLocalTimes limit dtstart rule2
       res1
@@ -1530,6 +1858,8 @@ spec = do
       -- Limit: the set is finite so the limit will just be some point beyond the end
       let limit = fromGregorian 2000 00 00
       exampleSpec
+        "DTSTART;TZID=America/New_York:19970805T090000"
+        "RRULE:FREQ=WEEKLY;INTERVAL=2;COUNT=4;BYDAY=TU,SU;WKST=MO"
         limit
         dtstart
         rule
@@ -1560,6 +1890,8 @@ spec = do
       -- Limit: the set is finite so the limit will just be some point beyond the end
       let limit = fromGregorian 2000 00 00
       exampleSpec
+        "DTSTART;TZID=America/New_York:19970805T090000"
+        "RRULE:FREQ=WEEKLY;INTERVAL=2;COUNT=4;BYDAY=TU,SU;WKST=SU"
         limit
         dtstart
         rule
@@ -1614,6 +1946,8 @@ spec = do
       -- Limit: the set is finite so the limit will just be some point beyond the end
       let limit = fromGregorian 2020 00 00
       exampleSpec
+        "DTSTART;TZID=America/New_York:20070115T090000"
+        "RRULE:FREQ=MONTHLY;BYMONTHDAY=15,30;COUNT=5"
         limit
         dtstart
         rule

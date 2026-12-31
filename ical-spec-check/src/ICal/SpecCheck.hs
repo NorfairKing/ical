@@ -9,8 +9,9 @@
 -- | Check that the spec quotes in the comments of the code are verbatim, that
 -- they come with the errata that change them, that comments quote what they
 -- refer to, that constructors refer to the spec when their type does, that
--- parsers and renderers quote their grammar and the other way around, and that
--- together the comments quote the whole spec.
+-- parsers and renderers quote their grammar and the other way around, that
+-- tests quote every example, and that together the comments quote the whole
+-- spec.
 module ICal.SpecCheck (main) where
 
 import Control.Monad (filterM, forM, unless)
@@ -28,12 +29,14 @@ import qualified Data.Vector as V
 import GHC.Types.SrcLoc (unLoc)
 import ICal.SpecCheck.Check
 import ICal.SpecCheck.Constructor
+import ICal.SpecCheck.Example
 import ICal.SpecCheck.Grammar
 import ICal.SpecCheck.Haskell
 import ICal.SpecCheck.Link
 import ICal.SpecCheck.Quote
 import ICal.SpecCheck.Reference
 import ICal.SpecCheck.Spec
+import ICal.SpecCheck.Test
 import Myers.Diff (PolyDiff (..))
 import OptEnvConf
 import Path
@@ -50,6 +53,7 @@ data Settings = Settings
     settingsExemptConstructors :: !(Path Abs File),
     settingsExemptFunctions :: !(Path Abs File),
     settingsExemptRules :: !(Path Abs File),
+    settingsUntestedExamples :: !(Path Abs File),
     settingsGrammarDir :: !(Path Abs Dir),
     settingSourceDirs :: !(NonEmpty (Path Abs Dir))
   }
@@ -89,6 +93,13 @@ settingsP = do
       [ help "File that lists the grammar rules that need not have a parser and a renderer",
         option,
         long "exempt-rules",
+        metavar "FILE"
+      ]
+  settingsUntestedExamples <-
+    filePathSetting
+      [ help "File that lists the examples in the spec that need not be quoted at a test",
+        option,
+        long "untested-examples",
         metavar "FILE"
       ]
   settingsGrammarDir <-
@@ -133,6 +144,9 @@ data Report = Report
     reportExemptGrammarErrors :: ![String],
     reportFunctionsWithoutGrammar :: ![(SomeBase File, GrammarFunction)],
     reportUnimplementedRules :: ![(Rule, NonEmpty Direction)],
+    reportUntestedExampleErrors :: ![String],
+    reportUntestedExamples :: ![UntestedExample],
+    reportExampleCount :: !Int,
     reportUncovered :: ![Uncovered],
     reportQuoteCount :: !Int
   }
@@ -155,6 +169,8 @@ reportPasses Report {..} =
       null reportExemptGrammarErrors,
       null reportFunctionsWithoutGrammar,
       null reportUnimplementedRules,
+      null reportUntestedExampleErrors,
+      null reportUntestedExamples,
       null reportUncovered
     ]
 
@@ -172,6 +188,8 @@ data FileResult = FileResult
     fileResultGrammarFunctions :: ![(GrammarFunction, [Rule])],
     fileResultPath :: !(SomeBase File),
     fileResultMatches :: ![Match],
+    -- | The matches of the quotes in the comments of tests
+    fileResultTestMatches :: ![(TestState, Match)],
     fileResultQuoteCount :: !Int
   }
 
@@ -197,6 +215,10 @@ produceReport Settings {..} = do
         Right es -> ([], es)
   exemptRuleContents <- readTextFile settingsExemptRules
   let (exemptRuleParseErrors, exemptRules) = case parseExemptRules exemptRuleContents of
+        Left err -> ([renderExceptionsError err], [])
+        Right es -> ([], es)
+  exemptExampleContents <- readTextFile settingsUntestedExamples
+  let (exemptExampleParseErrors, exemptExamples) = case parseExemptExamples exemptExampleContents of
         Left err -> ([renderExceptionsError err], [])
         Right es -> ([], es)
   -- An erratum for a section that needs no quote is never missing, so it need
@@ -258,6 +280,11 @@ produceReport Settings {..} = do
           | rule <- rules,
             any (\(q, ms) -> functionContains function (quoteLine q) && any (matchDefines rule) ms) checked
           ]
+    let commentState = commentTestState contents (maybe [] testExpressions mDeclarations)
+    let testMatches =
+          if isTestModule file
+            then [(state, match) | (q, ms) <- checked, Just state <- [commentState (quoteLine q)], match <- ms]
+            else []
     pure
       FileResult
         { fileResultQuoteErrors = map ((,) shownPath) (concatMap commentQuoteErrors comments),
@@ -270,6 +297,7 @@ produceReport Settings {..} = do
           fileResultGrammarFunctions = map (\function -> (function, quotedRules function)) functions,
           fileResultPath = shownPath,
           fileResultMatches = concatMap snd checked,
+          fileResultTestMatches = testMatches,
           fileResultQuoteCount = length checked
         }
 
@@ -288,6 +316,23 @@ produceReport Settings {..} = do
   let unimplemented = [(rule, directions) | rule <- rules, Just directions <- [NE.nonEmpty (missingDirections rule)]]
   let exemptsRule e r = exemptRuleRfc e == ruleRfc r && exemptRuleName e == ruleName r
   let needlesslyExemptRules = filter (\e -> not (any (exemptsRule e . fst) unimplemented)) exemptRules
+  let testCoverage state =
+        M.unionsWith (<>) [matchCoverage match | result <- fileResults, (s, match) <- fileResultTestMatches result, s == state]
+  let enabledCoverage = testCoverage TestStateEnabled
+  let disabledCoverage = testCoverage TestStateDisabled
+  let untested =
+        concatMap
+          ( \rfc ->
+              untestedExamples
+                rfc
+                (M.findWithDefault mempty (rfcName rfc) enabledCoverage)
+                (M.findWithDefault mempty (rfcName rfc) disabledCoverage)
+                (rfcExamples unquoted rfc)
+          )
+          implementedRfcs
+  let exampleCount = sum (map (length . rfcExamples unquoted) implementedRfcs)
+  let exemptsExample e u = exemptExampleRfc e == exampleRfc (untestedExample u) && exemptExampleLine e == tshow (exampleLine (untestedExample u))
+  let needlesslyExemptExamples = filter (\e -> not (any (exemptsExample e) untested)) exemptExamples
   let coverage = M.unionsWith (<>) (map matchCoverage matches)
   let uncovered = concatMap (\rfc -> uncoveredText unquoted (M.findWithDefault mempty (rfcName rfc) coverage) rfc) implementedRfcs
   let isNeeded u =
@@ -319,6 +364,9 @@ produceReport Settings {..} = do
             ],
         reportFunctionsWithoutGrammar = filter (\(_, f) -> not (any (`exemptsFunction` f) exemptFunctions)) functionsWithoutGrammar,
         reportUnimplementedRules = filter (\(r, _) -> not (any (`exemptsRule` r) exemptRules)) unimplemented,
+        reportUntestedExampleErrors = exemptExampleParseErrors ++ map (\e -> renderNeedless settingsUntestedExamples [unRfcName (exemptExampleRfc e), exemptExampleLine e]) needlesslyExemptExamples,
+        reportUntestedExamples = filter (\u -> not (any (`exemptsExample` u) exemptExamples)) untested,
+        reportExampleCount = exampleCount,
         reportUncovered = uncovered,
         reportQuoteCount = sum (map fileResultQuoteCount fileResults)
       }
@@ -359,6 +407,10 @@ loadSpecs specDir = do
 readTextFile :: Path Abs File -> IO Text
 readTextFile file = TE.decodeUtf8Lenient <$> SB.readFile (fromAbsFile file)
 
+-- | Whether test discovery finds the tests of a module.
+isTestModule :: Path Abs File -> Bool
+isTestModule = T.isSuffixOf "Spec.hs" . T.pack . fromAbsFile
+
 -- | Haskell files in a directory, except in hidden and build directories.
 haskellFiles :: Path Abs Dir -> IO [Path Abs File]
 haskellFiles dir = do
@@ -394,6 +446,8 @@ renderReport report@Report {..} =
       concatMap (\e -> line [fore red "Exempt grammar error: ", chunk (T.pack e)]) reportExemptGrammarErrors,
       concatMap (uncurry renderFunctionWithoutGrammar) reportFunctionsWithoutGrammar,
       concatMap (uncurry renderUnimplementedRule) reportUnimplementedRules,
+      concatMap (\e -> line [fore red "Untested examples error: ", chunk (T.pack e)]) reportUntestedExampleErrors,
+      concatMap (renderUntestedExample report) reportUntestedExamples,
       concatMap (renderUncovered report) reportUncovered,
       line [],
       renderSummary report
@@ -417,7 +471,9 @@ renderSummary Report {..} =
           line [fore blue "Constructors without reference: ", countChunk (length reportUnreferencedConstructors)],
           line [fore blue "Functions without grammar: ", countChunk (length reportFunctionsWithoutGrammar)],
           line [fore blue "Unimplemented rules: ", countChunk (length reportUnimplementedRules)],
-          line [fore blue "Spec errors:       ", countChunk (length reportSpecErrors + length reportUnquotedSectionErrors + length reportExemptConstructorErrors + length reportExemptGrammarErrors)],
+          line [fore blue "Examples:          ", chunk (tshow reportExampleCount)],
+          line [fore blue "Untested examples: ", countChunk (length reportUntestedExamples)],
+          line [fore blue "Spec errors:       ", countChunk (length reportSpecErrors + length reportUnquotedSectionErrors + length reportExemptConstructorErrors + length reportExemptGrammarErrors + length reportUntestedExampleErrors)],
           line [fore blue "Unparsed files:    ", countChunk (length reportUnparsedFiles)],
           line [fore blue "Unquoted sections: ", countChunk (length reportUncovered)],
           line [fore blue "Unquoted lines:    ", countChunk (sum (map snd uncoveredBySection))],
@@ -575,24 +631,42 @@ wrap width =
                 else go (used + len) (t : current) ts
    in go 0 []
 
-renderUncovered :: Report -> Uncovered -> [Chunk]
-renderUncovered Report {..} Uncovered {..} =
-  let rfcLineTexts = maybe V.empty rfcLines (M.lookup uncoveredRfc reportRfcs)
+renderUntestedExample :: Report -> UntestedExample -> [Chunk]
+renderUntestedExample report UntestedExample {..} =
+  let Example {..} = untestedExample
    in concat
         [ line
-            [ fore red "Not quoted: ",
-              chunk (unRfcName uncoveredRfc),
-              " section ",
-              fore yellow (chunk (unSectionId uncoveredSection)),
-              " (",
-              chunk (tshow (NE.length uncoveredLines)),
-              " lines)"
+            [ rfcLocation exampleRfc exampleLine,
+              fore red $ case untestedExampleReason of
+                UntestedReasonNotQuoted -> "no test quotes all of the example in section "
+                UntestedReasonOnlyDisabled -> "only a disabled test quotes all of the example in section ",
+              fore yellow (chunk (unSectionId exampleSection)),
+              fore red ", these lines are missing:"
             ],
-          concatMap
-            (\l -> line [rfcLocation uncoveredRfc l, chunk (fromMaybe "" (rfcLineTexts V.!? (l - 1)))])
-            (NE.toList uncoveredLines),
+          renderRfcLines report exampleRfc untestedExampleLines,
           line []
         ]
+
+renderUncovered :: Report -> Uncovered -> [Chunk]
+renderUncovered report Uncovered {..} =
+  concat
+    [ line
+        [ fore red "Not quoted: ",
+          chunk (unRfcName uncoveredRfc),
+          " section ",
+          fore yellow (chunk (unSectionId uncoveredSection)),
+          " (",
+          chunk (tshow (NE.length uncoveredLines)),
+          " lines)"
+        ],
+      renderRfcLines report uncoveredRfc uncoveredLines,
+      line []
+    ]
+
+renderRfcLines :: Report -> RfcName -> NonEmpty Int -> [Chunk]
+renderRfcLines Report {..} rfc =
+  let rfcLineTexts = maybe V.empty rfcLines (M.lookup rfc reportRfcs)
+   in concatMap (\l -> line [rfcLocation rfc l, chunk (fromMaybe "" (rfcLineTexts V.!? (l - 1)))]) . NE.toList
 
 -- | Where the compared text of a mismatch is, in terms of RFC sections and lines.
 sourceLocation :: Report -> Mismatch -> [Chunk]

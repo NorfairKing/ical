@@ -247,6 +247,15 @@ data ExemptRule = ExemptRule
   }
   deriving (Show, Eq)
 
+-- | An example in the spec that need not be quoted at a test
+data ExemptExample = ExemptExample
+  { exemptExampleRfc :: !RfcName,
+    -- | The line number in the RFC file where the example starts
+    exemptExampleLine :: !Text,
+    exemptExampleReason :: !Text
+  }
+  deriving (Show, Eq)
+
 -- | A line of a file with exceptions that is not of its form.
 data ExceptionsError = ExceptionsError
   { exceptionsErrorLineNumber :: !Int,
@@ -309,6 +318,16 @@ parseExemptRules =
       { exemptRuleRfc = RfcName rfc,
         exemptRuleName = rule,
         exemptRuleReason = reason
+      }
+
+-- | Lines of the form @<rfc> <line>: <reason>@.
+parseExemptExamples :: Text -> Either ExceptionsError [ExemptExample]
+parseExemptExamples =
+  parseExceptions $ \rfc l reason ->
+    ExemptExample
+      { exemptExampleRfc = RfcName rfc,
+        exemptExampleLine = l,
+        exemptExampleReason = reason
       }
 
 -- | Lines with two words, a colon and a reason.

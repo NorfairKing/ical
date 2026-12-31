@@ -15,12 +15,14 @@ library
       ICal.SpecCheck
       ICal.SpecCheck.Check
       ICal.SpecCheck.Constructor
+      ICal.SpecCheck.Example
       ICal.SpecCheck.Grammar
       ICal.SpecCheck.Haskell
       ICal.SpecCheck.Link
       ICal.SpecCheck.Quote
       ICal.SpecCheck.Reference
       ICal.SpecCheck.Spec
+      ICal.SpecCheck.Test
   other-modules:
       Paths_ical_spec_check
   hs-source-dirs:

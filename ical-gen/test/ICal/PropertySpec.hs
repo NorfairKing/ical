@@ -18,13 +18,14 @@ import qualified Data.Set.NonEmpty as NES
 import qualified Data.Text as T
 import Data.Time
 import Data.Void
-import ICal.ContentLine (ContentLine, ContentLineValue (..), ParamName, ParamValue (..))
+import ICal.ContentLine (ContentLine, ContentLineValue (..), ParamName, ParamValue (..), parseContentLineFromUnfoldedLine)
 import ICal.Parameter
 import ICal.Property
 import ICal.Property.Gen
 import ICal.Property.Other
 import ICal.PropertyType
 import ICal.PropertyType.Duration.Gen ()
+import ICal.UnfoldedLine (UnfoldedLine (..))
 import ICal.WholeTime
 import Test.QuickCheck (checkCoverage, choose, cover, forAll, oneof)
 import Test.Syd
@@ -111,11 +112,29 @@ spec = do
     propertySpec @ProductIdentifier
     propertyExampleSpec "PRODID:Example" (ProductIdentifier "Example")
     propertyExampleSpec "PRODID:-//Example/ExampleCalendarClient//EN" (ProductIdentifier "-//Example/ExampleCalendarClient//EN")
+    -- [section 3.7.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.7.3)
+    --
+    -- @
+    -- Example:  The following is an example of this property.  It does not
+    --    imply that English is the default language.
+    --
+    --     PRODID:-//ABC Corporation//NONSGML My Product//EN
+    -- @
+    propertyExampleSpec
+      "PRODID:-//ABC Corporation//NONSGML My Product//EN"
+      (ProductIdentifier "-//ABC Corporation//NONSGML My Product//EN")
 
   describe "Version" $ do
     genValidSpec @Version
     genValidSpec @VersionIdentifier
     propertySpec @Version
+    -- [section 3.7.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.7.4)
+    --
+    -- @
+    -- Example:  The following is an example of this property:
+    --
+    --     VERSION:2.0
+    -- @
     propertyExampleSpec "VERSION:2.0" version20
     -- The value type is TEXT, in which a semicolon is escaped, but the grammar of
     -- the property has one that is not.
@@ -401,8 +420,26 @@ spec = do
   describe "TimeZoneIdentifier" $ do
     genValidSpec @TimeZoneIdentifier
     propertySpec @TimeZoneIdentifier
+    -- [section 3.8.3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.3.1)
+    --
+    -- @
+    -- Example:  The following are examples of non-globally unique time zone
+    --    identifiers:
+    --
+    --     TZID:America/New_York
+    --
+    --     TZID:America/Los_Angeles
+    -- @
     propertyExampleSpec "TZID:America/New_York" (TimeZoneIdentifier "America/New_York")
     propertyExampleSpec "TZID:America/Los_Angeles" (TimeZoneIdentifier "America/Los_Angeles")
+    -- [section 3.8.3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.3.1)
+    --
+    -- @
+    -- The following is an example of a fictitious globally unique time
+    -- zone identifier:
+    --
+    --  TZID:/example.org/America/New_York
+    -- @
     propertyExampleSpec "TZID:/example.org/America/New_York" (TimeZoneIdentifier "/example.org/America/New_York")
 
   describe "DateTimeCompleted" $ do
@@ -438,6 +475,13 @@ spec = do
     propertyParseExampleSpec
       "DTSTAMP;VALUE=DATE-TIME:19971210T080000Z"
       (DateTimeStamp (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 1997 12 10) (WholeTimeOfDay 08 00 00))))
+    -- [section 3.8.7.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.7.2)
+    --
+    -- @
+    -- Example:
+    --
+    --     DTSTAMP:19971210T080000Z
+    -- @
     propertyExampleSpec
       "DTSTAMP:19971210T080000Z"
       (DateTimeStamp (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 1997 12 10) (WholeTimeOfDay 08 00 00))))
@@ -537,6 +581,63 @@ spec = do
           Left _ -> pure ()
           Right (value, _) -> expectationFailure $ show (value :: DateTimeStart)
     propertyRefusesSpec @DateTimeStart "DTSTART;VALUE=TEXT:foo" (PropertyParseErrorValueMismatch "DTSTART" (Just ValueDataTypeText) (Just ValueDataTypeDateTime) [ValueDataTypeDate])
+    -- [section 3.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.5)
+    --
+    -- @
+    -- The following is an example of a property:
+    --
+    --     DTSTART:19960415T133000Z
+    -- @
+    propertyExampleSpec
+      "DTSTART:19960415T133000Z"
+      (DateTimeStartDateTime (DateTimeUTC (WholeUTCTime (fromGregorian 1996 04 15) (13 * 3600 + 30 * 60))))
+
+    -- [section 3.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.5)
+    --
+    -- @
+    -- For example, the property name "DUE" is the same
+    -- as "due" and "Due", DTSTART;TZID=America/New_York:19980714T120000 is
+    -- the same as DtStart;TzID=America/New_York:19980714T120000.
+    -- @
+    describe "property and parameter names that differ only in case" $ do
+      let due = DateTimeDueDateTime (DateTimeUTC (WholeUTCTime (fromGregorian 1998 04 30) 0))
+      propertyExampleSpec "DUE:19980430T000000Z" due
+      propertyParseExampleSpec "due:19980430T000000Z" due
+      propertyParseExampleSpec "Due:19980430T000000Z" due
+      let start = DateTimeStartDateTime (DateTimeZoned "America/New_York" (WholeLocalTime (fromGregorian 1998 07 14) (WholeTimeOfDay 12 00 00)))
+      propertyExampleSpec "DTSTART;TZID=America/New_York:19980714T120000" start
+      propertyParseExampleSpec "DtStart;TzID=America/New_York:19980714T120000" start
+
+    -- [section 3.3.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.5)
+    --
+    -- @
+    -- Example:  The following represents July 14, 1997, at 1:30 PM in New
+    --    York City in each of the three time formats, using the "DTSTART"
+    --    property.
+    --
+    --     DTSTART:19970714T133000                   ; Local time
+    --     DTSTART:19970714T173000Z                  ; UTC time
+    --     DTSTART;TZID=America/New_York:19970714T133000
+    --                                               ; Local time and time
+    --                                               ; zone reference
+    -- @
+    propertyExampleSpec
+      "DTSTART:19970714T133000"
+      (DateTimeStartDateTime (DateTimeFloating (WholeLocalTime (fromGregorian 1997 07 14) (WholeTimeOfDay 13 30 00))))
+    propertyExampleSpec
+      "DTSTART:19970714T173000Z"
+      (DateTimeStartDateTime (DateTimeUTC (WholeUTCTime (fromGregorian 1997 07 14) (17 * 3600 + 30 * 60))))
+    propertyExampleSpec
+      "DTSTART;TZID=America/New_York:19970714T133000"
+      (DateTimeStartDateTime (DateTimeZoned "America/New_York" (WholeLocalTime (fromGregorian 1997 07 14) (WholeTimeOfDay 13 30 00))))
+
+    -- [section 3.8.2.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.4)
+    --
+    -- @
+    -- Example:  The following is an example of this property:
+    --
+    --     DTSTART:19980118T073000Z
+    -- @
     propertyExampleSpec
       "DTSTART:19980118T073000Z"
       (DateTimeStartDateTime (DateTimeUTC (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 1998 01 18) (WholeTimeOfDay 07 30 00)))))
@@ -580,9 +681,24 @@ spec = do
   describe "Classification" $ do
     genValidSpec @Classification
     propertySpec @Classification
+    -- [section 3.8.1.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.3)
+    --
+    -- @
+    -- Example:  The following is an example of this property:
+    --
+    --     CLASS:PUBLIC
+    -- @
     propertyExampleSpec
       "CLASS:PUBLIC"
       ClassificationPublic
+    -- [section 8.2.6](https://datatracker.ietf.org/doc/html/rfc5545#section-8.2.6)
+    --
+    -- @
+    -- CLASS:TOP-SECRET
+    -- @
+    propertyExampleSpec
+      "CLASS:TOP-SECRET"
+      (ClassificationOther "TOP-SECRET")
 
   describe "Organizer" $ do
     genValidSpec @Organizer
@@ -651,6 +767,13 @@ spec = do
       (Created (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 2020 01 01) (WholeTimeOfDay 00 00 00))))
       (PropertyFixableErrorPropertyType (PropertyTypeFixableErrorParameter (ParameterParseFixableErrorQuotedValue "VALUE" "DATE-TIME")) :| [])
     propertyRefusesSpec @Created "CREATED;VALUE=DATE:20200101" (PropertyParseErrorPropertyType (PropertyTypeParseErrorUnexpectedValueType ValueDataTypeDate ValueDataTypeDateTime))
+    -- [section 3.8.7.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.7.1)
+    --
+    -- @
+    -- Example:  The following is an example of this property:
+    --
+    --     CREATED:19960329T133000Z
+    -- @
     propertyExampleSpec
       "CREATED:19960329T133000Z"
       (Created (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 1996 03 29) (WholeTimeOfDay 13 30 00))))
@@ -679,6 +802,16 @@ spec = do
     genValidSpec @Description
     propertySpec @Description
 
+    -- [section 3.8.1.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.5)
+    --
+    -- @
+    -- Example:  The following is an example of this property with formatted
+    --    line breaks in the property value:
+    --
+    --     DESCRIPTION:Meeting to provide technical review for "Phoenix"
+    --       design.\nHappy Face Conference Room. Phoenix design team
+    --       MUST attend this meeting.\nRSVP to team leader.
+    -- @
     propertyExampleSpec
       "DESCRIPTION:Meeting to provide technical review for \"Phoenix\" design.\\nHappy Face Conference Room. Phoenix design team MUST attend this meeting.\\nRSVP to team leader."
       Description
@@ -768,6 +901,13 @@ spec = do
                 notesWarnings = []
               }
           )
+    -- [section 3.8.1.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.6)
+    --
+    -- @
+    -- Example:  The following is an example of this property:
+    --
+    --     GEO:37.386013;-122.082932
+    -- @
     propertyExampleSpec
       "GEO:37.386013;-122.082932"
       ( GeographicPosition
@@ -851,6 +991,28 @@ spec = do
           locationAlternateTextRepresentation = Just "http://xyzcorp.com/conf-rooms/f123.vcf",
           locationLanguage = Nothing
         }
+    -- [section 3.8.1.7](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.7)
+    --
+    -- @
+    -- For example, the alternate representation may specify
+    -- either an LDAP URL [RFC4516] pointing to an LDAP server entry or a
+    -- CID URL [RFC2392] pointing to a MIME body part containing a
+    -- Virtual-Information Card (vCard) [RFC2426] for the location.
+    -- @
+    propertyExampleSpec
+      "LOCATION;ALTREP=\"ldap://example.com:6666/o=ABC%20Industries,c=US???(cn=F123)\":Conference Room - F123\\, Bldg. 002"
+      Location
+        { locationContents = "Conference Room - F123, Bldg. 002",
+          locationAlternateTextRepresentation = Just "ldap://example.com:6666/o=ABC%20Industries,c=US???(cn=F123)",
+          locationLanguage = Nothing
+        }
+    propertyExampleSpec
+      "LOCATION;ALTREP=\"CID:part3.f123.vcf@example.com\":Conference Room - F123\\, Bldg. 002"
+      Location
+        { locationContents = "Conference Room - F123, Bldg. 002",
+          locationAlternateTextRepresentation = Just "CID:part3.f123.vcf@example.com",
+          locationLanguage = Nothing
+        }
 
   describe "Status" $ do
     genValidSpec @Status
@@ -870,6 +1032,24 @@ spec = do
     propertyExampleSpec "STATUS:TENTATIVE" StatusTentative
     propertyExampleSpec "STATUS:COMPLETED" StatusCompleted
     propertyExampleSpec "STATUS:IN-PROCESS" StatusInProcess
+    -- [section 3.8.1.11](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.11)
+    --
+    -- @
+    -- The following is an example of this property for a "VTODO"
+    -- calendar component:
+    --
+    --  STATUS:NEEDS-ACTION
+    -- @
+    propertyExampleSpec "STATUS:NEEDS-ACTION" StatusNeedsAction
+    -- [section 3.8.1.11](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.11)
+    --
+    -- @
+    -- The following is an example of this property for a "VJOURNAL"
+    -- calendar component:
+    --
+    --  STATUS:DRAFT
+    -- @
+    propertyExampleSpec "STATUS:DRAFT" StatusDraft
     -- [RFC 10051 section 11.2](https://datatracker.ietf.org/doc/html/rfc10051#section-11.2)
     --
     -- @
@@ -1103,6 +1283,7 @@ spec = do
     -- [section 3.8.4.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4.5)
     --
     -- @
+    --    The following is an example of this property:
     --
     --     RELATED-TO:jsmith.part7.19960817T083000.xyzMail@example.com
     --
@@ -1141,6 +1322,104 @@ spec = do
         { relatedToRelative = RelativeUID (UID "a"),
           relatedToRelationshipType = RelationshipTypeFinishToStart,
           relatedToGap = Just (Gap durationOneDay)
+        }
+    -- [section 4 of RFC 9253](https://datatracker.ietf.org/doc/html/rfc9253#section-4)
+    --
+    -- @
+    -- For example, when painting is complete, carpet laying can begin.
+    -- @
+    propertyExampleSpec
+      "RELATED-TO;RELTYPE=FINISHTOSTART:carpet-laying@example.com"
+      RelatedTo
+        { relatedToRelative = RelativeUID (UID "carpet-laying@example.com"),
+          relatedToRelationshipType = RelationshipTypeFinishToStart,
+          relatedToGap = Nothing
+        }
+    -- [section 4 of RFC 9253](https://datatracker.ietf.org/doc/html/rfc9253#section-4)
+    --
+    -- @
+    -- For example, in the development of two related pieces of software
+    -- (e.g., the API and the implementation), the design of the
+    -- implementation (Task-B) cannot be completed until the design of
+    -- the API (Task-A) has been completed.
+    -- @
+    propertyExampleSpec
+      "RELATED-TO;RELTYPE=FINISHTOFINISH:implementation-design@example.com"
+      RelatedTo
+        { relatedToRelative = RelativeUID (UID "implementation-design@example.com"),
+          relatedToRelationshipType = RelationshipTypeFinishToFinish,
+          relatedToGap = Nothing
+        }
+    -- [section 4 of RFC 9253](https://datatracker.ietf.org/doc/html/rfc9253#section-4)
+    --
+    -- @
+    -- For example, ticket sales
+    -- (Task-B) end after the game starts (Task-A).
+    -- @
+    propertyExampleSpec
+      "RELATED-TO;RELTYPE=STARTTOFINISH:ticket-sales@example.com"
+      RelatedTo
+        { relatedToRelative = RelativeUID (UID "ticket-sales@example.com"),
+          relatedToRelationshipType = RelationshipTypeStartToFinish,
+          relatedToGap = Nothing
+        }
+    -- [section 5 of RFC 9253](https://datatracker.ietf.org/doc/html/rfc9253#section-5)
+    --
+    -- @
+    -- For example, a task may be blocked waiting on the other,
+    -- referenced, task.
+    -- @
+    --
+    -- [section 9.1 of RFC 9253](https://datatracker.ietf.org/doc/html/rfc9253#section-9.1)
+    --
+    -- @
+    -- For example, a task may be blocked waiting on the other,
+    -- referenced, task.
+    -- @
+    propertyExampleSpec
+      "RELATED-TO;RELTYPE=DEPENDS-ON:other-task@example.com"
+      RelatedTo
+        { relatedToRelative = RelativeUID (UID "other-task@example.com"),
+          relatedToRelationshipType = RelationshipTypeDependsOn,
+          relatedToGap = Nothing
+        }
+    -- [section 6.2 of RFC 9253](https://datatracker.ietf.org/doc/html/rfc9253#section-6.2)
+    --
+    -- @
+    -- An example of lag time might be if Task-A is "paint the room" and
+    -- Task-B is "lay the carpets".
+    -- @
+    propertyExampleSpec
+      "RELATED-TO;RELTYPE=FINISHTOSTART;GAP=P1D:lay-the-carpets@example.com"
+      RelatedTo
+        { relatedToRelative = RelativeUID (UID "lay-the-carpets@example.com"),
+          relatedToRelationshipType = RelationshipTypeFinishToStart,
+          relatedToGap = Just (Gap durationOneDay)
+        }
+    -- [section 6.2 of RFC 9253](https://datatracker.ietf.org/doc/html/rfc9253#section-6.2)
+    --
+    -- @
+    -- For an example of lead time, in constructing a two-story building,
+    -- the electrical work must be done before painting.
+    -- @
+    propertyExampleSpec
+      "RELATED-TO;RELTYPE=FINISHTOSTART;GAP=-P1D:painting@example.com"
+      RelatedTo
+        { relatedToRelative = RelativeUID (UID "painting@example.com"),
+          relatedToRelationshipType = RelationshipTypeFinishToStart,
+          relatedToGap =
+            Just
+              ( Gap
+                  ( DurationDate
+                      DurDate
+                        { durDateSign = SignNegative,
+                          durDateDay = 1,
+                          durDateHour = 0,
+                          durDateMinute = 0,
+                          durDateSecond = 0
+                        }
+                  )
+              )
         }
     propertyExampleSpec
       "RELATED-TO;RELTYPE=REFID;VALUE=TEXT:a"
@@ -1221,6 +1500,8 @@ spec = do
     -- [section 3.8.3.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.3.2)
     --
     -- @
+    -- Example:  The following are examples of this property:
+    --
     --     TZNAME:EST
     --
     --     TZNAME;LANGUAGE=fr-CA:HNE
@@ -1286,6 +1567,16 @@ spec = do
   describe "Comment" $ do
     genValidSpec @Comment
     propertySpec @Comment
+    -- [section 3.8.1.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.4)
+    --
+    -- @
+    -- Example:  The following is an example of this property:
+    --
+    --     COMMENT:The meeting really needs to include both ourselves
+    --       and the customer. We can't hold this meeting without them.
+    --       As a matter of fact\, the venue for the meeting ought to be at
+    --       their site. - - John
+    -- @
     propertyExampleSpec
       "COMMENT:The meeting really needs to include both ourselves and the customer. We can't hold this meeting without them. As a matter of fact\\, the venue for the meeting ought to be at their site. - - John"
       Comment
@@ -1592,6 +1883,16 @@ spec = do
           }
       )
 
+    -- [RFC 7986 section 6.2](https://datatracker.ietf.org/doc/html/rfc7986#section-6.2)
+    --
+    -- @
+    -- This property can be used in situations
+    -- where the calendar user address value of the "ORGANIZER" and
+    -- "ATTENDEE" properties is not likely to be an identifier that
+    -- recipients of scheduling messages could use to match the calendar
+    -- user with, for example, an address book entry.
+    -- @
+    --
     -- [RFC 7986 section 6.2](https://datatracker.ietf.org/doc/html/rfc7986#section-6.2)
     --
     -- @
@@ -2033,9 +2334,29 @@ spec = do
   describe "Repeat" $ do
     genValidSpec @Repeat
     propertySpec @Repeat
+    -- [section 3.8.6.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.6.2)
+    --
+    -- @
+    -- Example:  The following is an example of this property for an alarm
+    --    that repeats 4 additional times with a 5-minute delay after the
+    --    initial triggering of the alarm:
+    --
+    --     REPEAT:4
+    --     DURATION:PT5M
+    -- @
     propertyExampleSpec
       "REPEAT:4"
       (Repeat 4)
+    propertyExampleSpec
+      "DURATION:PT5M"
+      ( DurationTime
+          DurTime
+            { durTimeSign = SignPositive,
+              durTimeHour = 0,
+              durTimeMinute = 5,
+              durTimeSecond = 0
+            }
+      )
 
   describe "Trigger" $ do
     genValidSpec @Trigger
@@ -2157,6 +2478,14 @@ spec = do
       case runConformStrict (propertyContentLineP @RequestStatus "REQUEST-STATUS:2.0.0.0;Success") of
         Left _ -> pure ()
         Right requestStatus -> expectationFailure (show requestStatus)
+    -- [section 3.8.8.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.8.3)
+    --
+    -- @
+    -- For example, "3.1" or "3.1.1".
+    -- @
+    propertyExampleSpec
+      "REQUEST-STATUS:3.1;Success"
+      (makeRequestStatus (RequestStatusCode (RequestStatusLevel "3") (RequestStatusLevel "1") Nothing) "Success")
     propertyExampleSpec
       "REQUEST-STATUS:3.1.1;Success"
       (makeRequestStatus (RequestStatusCode (RequestStatusLevel "3") (RequestStatusLevel "1") (Just (RequestStatusLevel "1"))) "Success")
@@ -2207,6 +2536,19 @@ spec = do
     -- [section 3.8.8.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.8.3)
     --
     -- @
+    -- For example, the offending property
+    -- ;name and value or complete property line.
+    -- @
+    --
+    -- [section 3.8.8.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.8.3)
+    --
+    -- @
+    -- Example:  The following are some possible examples of this property.
+    --
+    --    The COMMA and SEMICOLON separator characters in the property value
+    --    are BACKSLASH character escaped because they appear in a text
+    --    value.
+    --
     --     REQUEST-STATUS:2.0;Success
     --
     --     REQUEST-STATUS:3.1;Invalid property value;DTSTART:96-Apr-01
@@ -2225,6 +2567,9 @@ spec = do
     propertyExampleSpec
       "REQUEST-STATUS:3.1;Invalid property value;DTSTART:96-Apr-01"
       ((makeRequestStatus (RequestStatusCode (RequestStatusLevel "3") (RequestStatusLevel "1") Nothing) "Invalid property value") {requestStatusExceptionData = Just "DTSTART:96-Apr-01"})
+    propertyExampleSpec
+      "REQUEST-STATUS:3.1;Invalid property value;DTSTART"
+      ((makeRequestStatus (RequestStatusCode (RequestStatusLevel "3") (RequestStatusLevel "1") Nothing) "Invalid property value") {requestStatusExceptionData = Just "DTSTART"})
     propertyExampleSpec
       "REQUEST-STATUS:2.8; Success\\, repeating event ignored. Scheduled as a single event.;RRULE:FREQ=WEEKLY\\;INTERVAL=2"
       ((makeRequestStatus (RequestStatusCode (RequestStatusLevel "2") (RequestStatusLevel "8") Nothing) " Success, repeating event ignored. Scheduled as a single event.") {requestStatusExceptionData = Just "RRULE:FREQ=WEEKLY;INTERVAL=2"})
@@ -2442,6 +2787,16 @@ spec = do
     -- [RFC 7986 section 5.11](https://datatracker.ietf.org/doc/html/rfc7986#section-5.11)
     --
     -- @
+    -- For example, the URIs or access
+    -- codes for the moderator and attendee of a teleconference system
+    -- could be different, and the "LABEL" property parameter could be
+    -- used to "tag" each "CONFERENCE" property to indicate which is
+    -- which.
+    -- @
+    --
+    -- [RFC 7986 section 5.11](https://datatracker.ietf.org/doc/html/rfc7986#section-5.11)
+    --
+    -- @
     -- Example:  The following are examples of this property:
     --
     -- CONFERENCE;VALUE=URI;FEATURE=PHONE,MODERATOR;
@@ -2494,6 +2849,8 @@ spec = do
     -- [RFC 7986 section 6.3](https://datatracker.ietf.org/doc/html/rfc7986#section-6.3)
     --
     -- @
+    -- Example:
+    --
     -- CONFERENCE;VALUE=URI;FEATURE=AUDIO:rtsp://audio.example.com/
     --  event
     -- CONFERENCE;VALUE=URI;FEATURE=AUDIO,VIDEO:https://video-chat.exam
@@ -2509,6 +2866,30 @@ spec = do
       "CONFERENCE;VALUE=URI;FEATURE=AUDIO,VIDEO:https://video-chat.example.com/;group-id=1234"
       ( (makeConference "https://video-chat.example.com/;group-id=1234")
           { conferenceFeatures = [FeatureAudio, FeatureVideo]
+          }
+      )
+
+    -- [RFC 7986 section 6.4](https://datatracker.ietf.org/doc/html/rfc7986#section-6.4)
+    --
+    -- @
+    -- Example:
+    --
+    -- CONFERENCE;VALUE=URI;FEATURE=VIDEO;
+    --  LABEL="Web video chat, access code=76543";
+    --  :https://video-chat.example.com/;group-id=1234
+    -- @
+    --
+    -- The SEMICOLON in front of the COLON is not in the grammar of a content
+    -- line, which has a parameter after every SEMICOLON.
+    it "refuses this example as it is printed" $
+      case parseContentLineFromUnfoldedLine (UnfoldedLine "CONFERENCE;VALUE=URI;FEATURE=VIDEO;LABEL=\"Web video chat, access code=76543\";:https://video-chat.example.com/;group-id=1234") of
+        Left _ -> pure ()
+        Right contentLine -> expectationFailure $ show contentLine
+    propertyExampleSpec
+      "CONFERENCE;VALUE=URI;FEATURE=VIDEO;LABEL=\"Web video chat, access code=76543\":https://video-chat.example.com/;group-id=1234"
+      ( (makeConference "https://video-chat.example.com/;group-id=1234")
+          { conferenceFeatures = [FeatureVideo],
+            conferenceLabel = Just (Label (ParamValueQuoted "Web video chat, access code=76543"))
           }
       )
 
@@ -2556,7 +2937,10 @@ spec = do
     -- [section 8.1 of RFC 9253](https://datatracker.ietf.org/doc/html/rfc9253#section-8.1)
     --
     -- @
-    -- CONCEPT:https://example.com/event-types/arts/music
+    -- Example:  The following is an example of this property.  It points to
+    --    a server acting as the source for the calendar object.
+    --
+    --      CONCEPT:https://example.com/event-types/arts/music
     -- @
     propertyParseExampleSpec
       "CONCEPT:https://example.com/event-types/arts/music"
@@ -2564,6 +2948,16 @@ spec = do
     propertyExampleSpec
       "CONCEPT;VALUE=URI:https://example.com/event-types/arts/music"
       (Concept "https://example.com/event-types/arts/music")
+    -- [section 8.1 of RFC 9253](https://datatracker.ietf.org/doc/html/rfc9253#section-8.1)
+    --
+    -- @
+    -- Possible category resources are the various proprietary systems,
+    -- for example, the Library of Congress, or an open source of
+    -- categorization data.
+    -- @
+    propertyExampleSpec
+      "CONCEPT;VALUE=URI:http://id.loc.gov/authorities/subjects/sh85088762"
+      (Concept "http://id.loc.gov/authorities/subjects/sh85088762")
     propertyRefusesSpec @Concept "CONCEPT;VALUE=TEXT:foo" (PropertyParseErrorPropertyType (PropertyTypeParseErrorUnexpectedValueType ValueDataTypeText ValueDataTypeURI))
 
   describe "Link" $ do
@@ -2573,9 +2967,13 @@ spec = do
     -- [section 8.2 of RFC 9253](https://datatracker.ietf.org/doc/html/rfc9253#section-8.2)
     --
     -- @
-    -- LINK;LINKREL="https://example.com/linkrel/derivedFrom";
-    --  VALUE=URI:
-    --  https://example.com/tasks/01234567-abcd1234.ics
+    -- Example:  The following is an example of this property, which
+    --    provides a reference to an entity from which this one was derived.
+    --    The link relation is a vendor-defined value.
+    --
+    --      LINK;LINKREL="https://example.com/linkrel/derivedFrom";
+    --       VALUE=URI:
+    --       https://example.com/tasks/01234567-abcd1234.ics
     -- @
     propertyExampleSpec
       "LINK;LINKREL=\"https://example.com/linkrel/derivedFrom\";VALUE=URI:https://example.com/tasks/01234567-abcd1234.ics"
@@ -2583,13 +2981,23 @@ spec = do
           (LinkRelationURI "https://example.com/linkrel/derivedFrom")
           (LinkTargetURI "https://example.com/tasks/01234567-abcd1234.ics")
       )
-    propertyExampleSpec
-      "LINK;LINKREL=SOURCE;LABEL=Venue;VALUE=URI:https://example.com/events"
-      ( (makeLink (LinkRelationToken "SOURCE") (LinkTargetURI "https://example.com/events"))
-          { linkLabel = Just "Venue"
-          }
-      )
-
+    -- [section 8.2 of RFC 9253](https://datatracker.ietf.org/doc/html/rfc9253#section-8.2)
+    --
+    -- @
+    -- For
+    -- example, it may reference the originating web server.
+    -- @
+    --
+    -- [section 8.2 of RFC 9253](https://datatracker.ietf.org/doc/html/rfc9253#section-8.2)
+    --
+    -- @
+    -- Example:  The following is an example of this property, which
+    --    provides a reference to the source for the calendar object.
+    --
+    --      LINK;LINKREL=SOURCE;LABEL=Venue;VALUE=URI:
+    --       https://example.com/events
+    -- @
+    --
     -- [Erratum 8157](https://www.rfc-editor.org/errata/eid8157)
     --
     -- @
@@ -2599,11 +3007,39 @@ spec = do
     --  https://example.com/events
     -- @
     propertyExampleSpec
+      "LINK;LINKREL=SOURCE;LABEL=Venue;VALUE=URI:https://example.com/events"
+      ( (makeLink (LinkRelationToken "SOURCE") (LinkTargetURI "https://example.com/events"))
+          { linkLabel = Just "Venue"
+          }
+      )
+    propertyExampleSpec
       "LINK;LINKREL=ABOUT;LABEL=Venue;VALUE=URI:https://example.com/events"
       ( (makeLink (LinkRelationToken "ABOUT") (LinkTargetURI "https://example.com/events"))
           { linkLabel = Just "Venue"
           }
       )
+
+    -- [section 8.2 of RFC 9253](https://datatracker.ietf.org/doc/html/rfc9253#section-8.2)
+    --
+    -- @
+    -- Example:  The following is an example of this property, which
+    --    provides a reference to a fragment of an XML document.  The link
+    --    relation is a vendor-defined value.
+    --
+    --      LINK;LINKREL="https://example.com/linkrel/costStructure";
+    --       VALUE=XML-REFERENCE:
+    --       https://example.com/xmlDocs/bidFramework.xml
+    --       #xpointer(descendant::CostStruc/range-to(
+    --       following::CostStrucEND[1]))
+    -- @
+    propertyFixesSpec
+      "LINK;LINKREL=\"https://example.com/linkrel/costStructure\";VALUE=XML-REFERENCE:https://example.com/xmlDocs/bidFramework.xml#xpointer(descendant::CostStruc/range-to(following::CostStrucEND[1]))"
+      ( makeLink
+          (LinkRelationURI "https://example.com/linkrel/costStructure")
+          (LinkTargetXMLReference (XMLReference "https://example.com/xmlDocs/bidFramework.xml#xpointer(descendant::CostStruc/range-to(following::CostStrucEND%5B1%5D))"))
+      )
+      (PropertyFixableErrorPropertyType (PropertyTypeFixableErrorXMLReferenceUnencodedBrackets "https://example.com/xmlDocs/bidFramework.xml#xpointer(descendant::CostStruc/range-to(following::CostStrucEND[1]))") :| [])
+
     propertyExampleSpec
       "LINK;LINKREL=about;FMTTYPE=text/calendar;LANGUAGE=en;VALUE=UID:a"
       ( (makeLink (LinkRelationToken "about") (LinkTargetUID (UID "a")))
@@ -2667,7 +3103,9 @@ spec = do
     -- [section 8.3 of RFC 9253](https://datatracker.ietf.org/doc/html/rfc9253#section-8.3)
     --
     -- @
-    -- REFID:itinerary-2014-11-17
+    -- Example:  The following is an example of this property.
+    --
+    --      REFID:itinerary-2014-11-17
     -- @
     propertyExampleSpec "REFID:itinerary-2014-11-17" (ReferenceIdentifier "itinerary-2014-11-17")
 
@@ -2952,6 +3390,318 @@ spec = do
     it "are the defaults that the spec gives" $ do
       defaultClassification `shouldBe` ClassificationPublic
       defaultTransparency `shouldBe` TransparencyOpaque
+
+  describe "examples of property parameters" $ do
+    -- [section 3.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2)
+    --
+    -- @
+    -- For example:
+    --
+    -- DESCRIPTION;ALTREP="cid:part1.0001@example.org":The Fall'98 Wild
+    --   Wizards Conference - - Las Vegas\, NV\, USA
+    -- @
+    propertyExampleSpec
+      "DESCRIPTION;ALTREP=\"cid:part1.0001@example.org\":The Fall'98 Wild Wizards Conference - - Las Vegas\\, NV\\, USA"
+      Description
+        { descriptionContents = "The Fall'98 Wild Wizards Conference - - Las Vegas, NV, USA",
+          descriptionAlternateTextRepresentation = Just (AlternateTextRepresentation "cid:part1.0001@example.org"),
+          descriptionLanguage = Nothing
+        }
+
+    -- [section 3.2.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.1)
+    --
+    -- @
+    -- Example:
+    --
+    --     DESCRIPTION;ALTREP="CID:part3.msg.970415T083000@example.com":
+    --      Project XYZ Review Meeting will include the following agenda
+    --       items: (a) Market Overview\, (b) Finances\, (c) Project Man
+    --      agement
+    -- @
+    propertyExampleSpec
+      "DESCRIPTION;ALTREP=\"CID:part3.msg.970415T083000@example.com\":Project XYZ Review Meeting will include the following agenda items: (a) Market Overview\\, (b) Finances\\, (c) Project Management"
+      Description
+        { descriptionContents = "Project XYZ Review Meeting will include the following agenda items: (a) Market Overview, (b) Finances, (c) Project Management",
+          descriptionAlternateTextRepresentation = Just (AlternateTextRepresentation "CID:part3.msg.970415T083000@example.com"),
+          descriptionLanguage = Nothing
+        }
+
+    -- [section 3.2.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.2)
+    --
+    -- @
+    -- Example:
+    --
+    --     ORGANIZER;CN="John Smith":mailto:jsmith@example.com
+    -- @
+    propertyExampleSpec
+      "ORGANIZER;CN=\"John Smith\":mailto:jsmith@example.com"
+      (makeOrganizer "mailto:jsmith@example.com") {organizerCommonName = Just (CommonName (ParamValueQuoted "John Smith"))}
+
+    -- [section 3.2.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.3)
+    --
+    -- @
+    -- Example:
+    --
+    --     ATTENDEE;CUTYPE=GROUP:mailto:ietf-calsch@example.org
+    -- @
+    propertyExampleSpec
+      "ATTENDEE;CUTYPE=GROUP:mailto:ietf-calsch@example.org"
+      (makeAttendee "mailto:ietf-calsch@example.org") {attendeeCalendarUserType = CalendarUserTypeGroup}
+
+    -- [section 3.2.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.4)
+    --
+    -- @
+    -- Example:
+    --
+    --     ATTENDEE;DELEGATED-FROM="mailto:jsmith@example.com":mailto:
+    --      jdoe@example.com
+    -- @
+    propertyExampleSpec
+      "ATTENDEE;DELEGATED-FROM=\"mailto:jsmith@example.com\":mailto:jdoe@example.com"
+      (makeAttendee "mailto:jdoe@example.com") {attendeeDelegators = [Delegator "mailto:jsmith@example.com"]}
+
+    -- [section 3.2.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.5)
+    --
+    -- @
+    -- Example:
+    --
+    --     ATTENDEE;DELEGATED-TO="mailto:jdoe@example.com","mailto:jqpublic
+    --      @example.com":mailto:jsmith@example.com
+    -- @
+    propertyExampleSpec
+      "ATTENDEE;DELEGATED-TO=\"mailto:jdoe@example.com\",\"mailto:jqpublic@example.com\":mailto:jsmith@example.com"
+      (makeAttendee "mailto:jsmith@example.com")
+        { attendeeDelegatees =
+            [ Delegatee "mailto:jdoe@example.com",
+              Delegatee "mailto:jqpublic@example.com"
+            ]
+        }
+
+    -- [section 3.2.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.6)
+    --
+    -- @
+    -- Example:
+    --
+    --     ORGANIZER;DIR="ldap://example.com:6666/o=ABC%20Industries,
+    --      c=US???(cn=Jim%20Dolittle)":mailto:jimdo@example.com
+    -- @
+    propertyExampleSpec
+      "ORGANIZER;DIR=\"ldap://example.com:6666/o=ABC%20Industries,c=US???(cn=Jim%20Dolittle)\":mailto:jimdo@example.com"
+      (makeOrganizer "mailto:jimdo@example.com")
+        { organizerDirectoryEntryReference = Just (DirectoryEntryReference "ldap://example.com:6666/o=ABC%20Industries,c=US???(cn=Jim%20Dolittle)")
+        }
+
+    -- [section 3.2.7](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.7)
+    --
+    -- @
+    -- Example:
+    --
+    --   ATTACH;FMTTYPE=text/plain;ENCODING=BASE64;VALUE=BINARY:TG9yZW
+    --    0gaXBzdW0gZG9sb3Igc2l0IGFtZXQsIGNvbnNlY3RldHVyIGFkaXBpc2ljaW
+    --    5nIGVsaXQsIHNlZCBkbyBlaXVzbW9kIHRlbXBvciBpbmNpZGlkdW50IHV0IG
+    --    xhYm9yZSBldCBkb2xvcmUgbWFnbmEgYWxpcXVhLiBVdCBlbmltIGFkIG1pbm
+    --    ltIHZlbmlhbSwgcXVpcyBub3N0cnVkIGV4ZXJjaXRhdGlvbiB1bGxhbWNvIG
+    --    xhYm9yaXMgbmlzaSB1dCBhbGlxdWlwIGV4IGVhIGNvbW1vZG8gY29uc2VxdW
+    --    F0LiBEdWlzIGF1dGUgaXJ1cmUgZG9sb3IgaW4gcmVwcmVoZW5kZXJpdCBpbi
+    --    B2b2x1cHRhdGUgdmVsaXQgZXNzZSBjaWxsdW0gZG9sb3JlIGV1IGZ1Z2lhdC
+    --    BudWxsYSBwYXJpYXR1ci4gRXhjZXB0ZXVyIHNpbnQgb2NjYWVjYXQgY3VwaW
+    --    RhdGF0IG5vbiBwcm9pZGVudCwgc3VudCBpbiBjdWxwYSBxdWkgb2ZmaWNpYS
+    --    BkZXNlcnVudCBtb2xsaXQgYW5pbSBpZCBlc3QgbGFib3J1bS4=
+    -- @
+    --
+    -- [section 3.3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.1)
+    --
+    -- @
+    -- For example, an
+    -- inline attachment of a document might be included in an iCalendar
+    -- object.
+    -- @
+    propertyExampleSpec
+      "ATTACH;FMTTYPE=text/plain;ENCODING=BASE64;VALUE=BINARY:TG9yZW0gaXBzdW0gZG9sb3Igc2l0IGFtZXQsIGNvbnNlY3RldHVyIGFkaXBpc2ljaW5nIGVsaXQsIHNlZCBkbyBlaXVzbW9kIHRlbXBvciBpbmNpZGlkdW50IHV0IGxhYm9yZSBldCBkb2xvcmUgbWFnbmEgYWxpcXVhLiBVdCBlbmltIGFkIG1pbmltIHZlbmlhbSwgcXVpcyBub3N0cnVkIGV4ZXJjaXRhdGlvbiB1bGxhbWNvIGxhYm9yaXMgbmlzaSB1dCBhbGlxdWlwIGV4IGVhIGNvbW1vZG8gY29uc2VxdWF0LiBEdWlzIGF1dGUgaXJ1cmUgZG9sb3IgaW4gcmVwcmVoZW5kZXJpdCBpbiB2b2x1cHRhdGUgdmVsaXQgZXNzZSBjaWxsdW0gZG9sb3JlIGV1IGZ1Z2lhdCBudWxsYSBwYXJpYXR1ci4gRXhjZXB0ZXVyIHNpbnQgb2NjYWVjYXQgY3VwaWRhdGF0IG5vbiBwcm9pZGVudCwgc3VudCBpbiBjdWxwYSBxdWkgb2ZmaWNpYSBkZXNlcnVudCBtb2xsaXQgYW5pbSBpZCBlc3QgbGFib3J1bS4="
+      ( AttachmentBinary
+          (Just (FormatType (RegName "text") (RegName "plain")))
+          (Binary "Lorem ipsum dolor sit amet, consectetur adipisicing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.")
+      )
+
+    -- [section 3.2.8](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.8)
+    --
+    -- @
+    -- For example, on the
+    -- "ATTACH" property, an FTP type URI value does not, by itself,
+    -- necessarily convey the type of content associated with the
+    -- resource.
+    -- @
+    propertyExampleSpec
+      "ATTACH:ftp://example.com/pub/docs/agenda.doc"
+      (AttachmentURI Nothing "ftp://example.com/pub/docs/agenda.doc")
+
+    -- [section 3.2.8](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.8)
+    --
+    -- @
+    -- Example:
+    --
+    --     ATTACH;FMTTYPE=application/msword:ftp://example.com/pub/docs/
+    --      agenda.doc
+    -- @
+    propertyExampleSpec
+      "ATTACH;FMTTYPE=application/msword:ftp://example.com/pub/docs/agenda.doc"
+      (AttachmentURI (Just (FormatType (RegName "application") (RegName "msword"))) "ftp://example.com/pub/docs/agenda.doc")
+
+    -- [section 3.2.9](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.9)
+    --
+    -- @
+    -- Example:  The following is an example of this parameter on a
+    --    "FREEBUSY" property.
+    --
+    --     FREEBUSY;FBTYPE=BUSY:19980415T133000Z/19980415T170000Z
+    -- @
+    propertyParseExampleSpec
+      "FREEBUSY;FBTYPE=BUSY:19980415T133000Z/19980415T170000Z"
+      ( makeFreeBusyIntervals
+          [ PeriodStartEnd
+              (WholeUTCTime (fromGregorian 1998 04 15) (13 * 3600 + 30 * 60))
+              (WholeUTCTime (fromGregorian 1998 04 15) (17 * 3600))
+          ]
+      )
+
+    -- [section 3.2.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.10)
+    --
+    -- @
+    -- Example:  The following are examples of this parameter on the
+    --    "SUMMARY" and "LOCATION" properties:
+    --
+    --     SUMMARY;LANGUAGE=en-US:Company Holiday Party
+    --
+    --     LOCATION;LANGUAGE=en:Germany
+    --
+    --     LOCATION;LANGUAGE=no:Tyskland
+    -- @
+    propertyExampleSpec
+      "SUMMARY;LANGUAGE=en-US:Company Holiday Party"
+      Summary
+        { summaryContents = "Company Holiday Party",
+          summaryAlternateTextRepresentation = Nothing,
+          summaryLanguage = Just "en-US"
+        }
+    propertyExampleSpec
+      "LOCATION;LANGUAGE=en:Germany"
+      Location
+        { locationContents = "Germany",
+          locationAlternateTextRepresentation = Nothing,
+          locationLanguage = Just "en"
+        }
+    propertyExampleSpec
+      "LOCATION;LANGUAGE=no:Tyskland"
+      Location
+        { locationContents = "Tyskland",
+          locationAlternateTextRepresentation = Nothing,
+          locationLanguage = Just "no"
+        }
+
+    -- [section 3.2.12](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.12)
+    --
+    -- @
+    -- Example:
+    --
+    --     ATTENDEE;PARTSTAT=DECLINED:mailto:jsmith@example.com
+    -- @
+    propertyExampleSpec
+      "ATTENDEE;PARTSTAT=DECLINED:mailto:jsmith@example.com"
+      (makeAttendee "mailto:jsmith@example.com") {attendeeParticipationStatus = ParticipationStatusDeclined}
+
+    -- [section 3.2.14](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.14)
+    --
+    -- @
+    -- Example:
+    --
+    --     TRIGGER;RELATED=END:PT5M
+    -- @
+    propertyExampleSpec
+      "TRIGGER;RELATED=END:PT5M"
+      ( TriggerDuration
+          AlarmTriggerRelationshipEnd
+          ( DurationTime
+              DurTime
+                { durTimeSign = SignPositive,
+                  durTimeHour = 0,
+                  durTimeMinute = 5,
+                  durTimeSecond = 0
+                }
+          )
+      )
+
+    -- [section 3.2.15](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.15)
+    --
+    -- @
+    -- Example:
+    --
+    --     RELATED-TO;RELTYPE=SIBLING:19960401-080045-4000F192713@
+    --      example.com
+    -- @
+    propertyExampleSpec
+      "RELATED-TO;RELTYPE=SIBLING:19960401-080045-4000F192713@example.com"
+      (makeRelatedTo (UID "19960401-080045-4000F192713@example.com")) {relatedToRelationshipType = RelationshipTypeSibling}
+
+    -- [section 3.2.16](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.16)
+    --
+    -- @
+    -- Example:
+    --
+    --     ATTENDEE;ROLE=CHAIR:mailto:mrbig@example.com
+    -- @
+    propertyExampleSpec
+      "ATTENDEE;ROLE=CHAIR:mailto:mrbig@example.com"
+      (makeAttendee "mailto:mrbig@example.com") {attendeeParticipationRole = ParticipationRoleChair}
+
+    -- [section 3.2.17](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.17)
+    --
+    -- @
+    -- Example:
+    --
+    --     ATTENDEE;RSVP=TRUE:mailto:jsmith@example.com
+    -- @
+    propertyExampleSpec
+      "ATTENDEE;RSVP=TRUE:mailto:jsmith@example.com"
+      (makeAttendee "mailto:jsmith@example.com") {attendeeRSVPExpectation = RSVPExpectationTrue}
+
+    -- [section 3.2.18](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.18)
+    --
+    -- @
+    -- Example:
+    --
+    --     ORGANIZER;SENT-BY="mailto:sray@example.com":mailto:
+    --      jsmith@example.com
+    -- @
+    propertyExampleSpec
+      "ORGANIZER;SENT-BY=\"mailto:sray@example.com\":mailto:jsmith@example.com"
+      (makeOrganizer "mailto:jsmith@example.com") {organizerSentBy = Just (SentBy "mailto:sray@example.com")}
+
+    -- [section 3.2.19](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.19)
+    --
+    -- @
+    -- The following are examples of this property parameter:
+    --
+    --  DTSTART;TZID=America/New_York:19980119T020000
+    --
+    --  DTEND;TZID=America/New_York:19980119T030000
+    -- @
+    propertyExampleSpec
+      "DTSTART;TZID=America/New_York:19980119T020000"
+      (DateTimeStartDateTime (DateTimeZoned "America/New_York" (WholeLocalTime (fromGregorian 1998 01 19) (WholeTimeOfDay 02 00 00))))
+    propertyExampleSpec
+      "DTEND;TZID=America/New_York:19980119T030000"
+      (DateTimeEndDateTime (DateTimeZoned "America/New_York" (WholeLocalTime (fromGregorian 1998 01 19) (WholeTimeOfDay 03 00 00))))
+
+    -- [section 3.2.20](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.20)
+    --
+    -- @
+    -- For example, a "RDATE" property cannot have a combination
+    -- of DATE-TIME and TIME value types.
+    -- @
+    it "refuses an RDATE with both a DATE-TIME and a TIME, even when parsing leniently" $
+      case runConformLenient (propertyContentLineP "RDATE:19970714T123000Z,123000Z") of
+        Left _ -> pure ()
+        Right (value, _) -> expectationFailure $ show (value :: RecurrenceDateTimes)
 
   describe "displayException" $
     it "renders every PropertyParseError the same way as before" $

@@ -1,0 +1,11 @@
+BEGIN:VFREEBUSY
+ATTENDEE:mailto:john_public@example.com
+COMMENT:This iCalendar file contains busy time information for the next t
+ hree months.
+DTSTAMP:19970901T100000Z
+FREEBUSY;FBTYPE=BUSY:19971015T050000Z/PT8H30M,19971015T160000Z/PT5H30M,19
+ 971015T223000Z/PT6H30M
+ORGANIZER:mailto:jane_doe@example.com
+UID:19970901T095957Z-76A912@example.com
+URL:http://example.com/pub/busy/jpublic-01.ifb
+END:VFREEBUSY

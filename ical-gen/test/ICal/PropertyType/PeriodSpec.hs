@@ -55,22 +55,6 @@ spec = do
   --    ending at 07:00:00 UTC on January 2, 1997 would be:
   --
   --     19970101T180000Z/19970102T070000Z
-  --
-  --    The period start at 18:00:00 on January 1, 1997 and lasting 5
-  --    hours and 30 minutes would be:
-  --
-  --     19970101T180000Z/PT5H30M
-  -- @
-  --
-  -- [Erratum 7332](https://www.rfc-editor.org/errata/eid7332)
-  --
-  -- @
-  -- It should say:
-  --
-  -- The period start at 18:00:00 on January 1, 1997 and lasting 5
-  -- hours and 30 minutes would be:
-  --
-  -- 19970101T180000/PT5H30M
   -- @
   let ex1 =
         PeriodStartEnd
@@ -109,6 +93,18 @@ spec = do
         }
     )
     ex2
+  -- [section 3.3.9](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.9)
+  --
+  -- @
+  -- The period start at 18:00:00 on January 1, 1997 and lasting 5
+  -- hours and 30 minutes would be:
+  --
+  --  19970101T180000Z/PT5H30M
+  --
+  -- No additional content value encoding (i.e., BACKSLASH character
+  -- encoding, see Section 3.3.11) is defined for this value type.
+  -- @
+  --
   -- We reject the corrected version of the second example from
   -- [Erratum 7332](https://www.rfc-editor.org/errata/eid7332):
   --

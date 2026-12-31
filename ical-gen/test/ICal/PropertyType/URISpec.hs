@@ -46,6 +46,13 @@ spec = do
 
     uri1 <- liftIO $ maybe (expectationFailure "could not parse URI") pure $ Network.parseURI "http://example.com/my-report.txt"
 
+    -- [section 3.3.13](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.13)
+    --
+    -- @
+    -- Example:  The following is a URI for a network file:
+    --
+    --     http://example.com/my-report.txt
+    -- @
     propertyTypeExampleSpec
       (mkSimpleContentLineValue "http://example.com/my-report.txt")
       (URI uri1)

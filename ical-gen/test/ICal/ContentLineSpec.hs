@@ -252,10 +252,10 @@ spec = do
                               ("ENCODING", ["BASE64"]),
                               ("VALUE", ["BINARY"])
                             ],
-                        contentLineValueRaw = "VGhlIHF1aWNrIGJyb3duIGZveCBqdW1wcyBvdmVyIHRoZSBsYXp5IGRvZy4"
+                        contentLineValueRaw = "VGhlIHF1aWNrIGJyb3duIGZveCBqdW1wcyBvdmVyIHRoZSBsYXp5IGRvZy4="
                       }
                 },
-              "ATTACH;FMTTYPE=text/plain;ENCODING=BASE64;VALUE=BINARY:VGhlIHF1aWNrIGJyb3duIGZveCBqdW1wcyBvdmVyIHRoZSBsYXp5IGRvZy4"
+              "ATTACH;FMTTYPE=text/plain;ENCODING=BASE64;VALUE=BINARY:VGhlIHF1aWNrIGJyb3duIGZveCBqdW1wcyBvdmVyIHRoZSBsYXp5IGRvZy4="
             ),
             -- [section 3.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2)
             --
@@ -319,7 +319,7 @@ spec = do
             -- triggers quoting as required by vCard.
             --
             -- GEO;X-ADDRESS="Pittsburgh Pirates^n115 Federal St^nPitt
-            --  sburgh, PA 15212":geo:40.446816\,-80.00566
+            --  sburgh, PA 15212":geo:40.446816,-80.00566
             --
             -- The unescaped parameter value (where each line is terminated by a
             -- line break character sequence) is
@@ -337,6 +337,8 @@ spec = do
             -- GEO;X-ADDRESS="Pittsburgh Pirates^n115 Federal St^nPitt
             --  sburgh, PA 15212":geo:40.446816\,-80.00566
             -- @
+            --
+            -- The test has the text of the erratum, which escapes the COMMA.
             --
             -- This example is for vCard, and iCalendar parameters have the same
             -- escaping.
@@ -366,6 +368,19 @@ spec = do
         case parseContentLineFromUnfoldedLine (UnfoldedLine rendered) of
           Left err -> expectationFailure (errorBundlePretty err)
           Right actual -> actual `shouldBe` contentLine
+
+    -- [RFC 6868 appendix A](https://datatracker.ietf.org/doc/html/rfc6868#appendix-A)
+    --
+    -- @
+    -- Consider what the example in
+    -- Section 3.1 might look like using \-escaping:
+    --
+    -- ATTENDEE;CN="George Herman \"Babe\" Ruth":mailto:babe@example.com
+    -- @
+    it "refuses a double quote that is escaped with a backslash" $
+      case parseContentLineFromUnfoldedLine (UnfoldedLine "ATTENDEE;CN=\"George Herman \\\"Babe\\\" Ruth\":mailto:babe@example.com") of
+        Left _ -> pure ()
+        Right contentLine -> expectationFailure $ show contentLine
 
     -- Tests based on example calendars
     let calendarValidDir = [reldir|test_resources/calendar/valid|]

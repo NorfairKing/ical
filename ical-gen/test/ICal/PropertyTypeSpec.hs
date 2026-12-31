@@ -60,6 +60,28 @@ spec = do
     -- [section 3.3.8](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.8)
     --
     -- @
+    -- Example:
+    --
+    --     1234567890
+    --     -1234567890
+    --     +1234567890
+    --     432109876
+    -- @
+    propertyTypeExampleSpec
+      (mkSimpleContentLineValue "1234567890")
+      (1234567890 :: Int32)
+    propertyTypeExampleSpec
+      (mkSimpleContentLineValue "-1234567890")
+      (-1234567890 :: Int32)
+    propertyTypeParseExampleSpec
+      (mkSimpleContentLineValue "+1234567890")
+      (1234567890 :: Int32)
+    propertyTypeExampleSpec
+      (mkSimpleContentLineValue "432109876")
+      (432109876 :: Int32)
+    -- [section 3.3.8](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.8)
+    --
+    -- @
     -- integer    = (["+"] / "-") 1*DIGIT
     -- @
     --
@@ -82,6 +104,14 @@ spec = do
     propertyTypeSpec @Bool
     -- [check:tag PropertyTypeParseErrorUnparseableBoolean] Make sure that this still reaches the error.
     propertyTypeRefusesSpec @Bool (mkSimpleContentLineValue "MAYBE") (PropertyTypeParseErrorUnparseableBoolean "MAYBE")
+    -- [section 3.3.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.2)
+    --
+    -- @
+    -- Example:  The following is an example of a hypothetical property that
+    --    has a BOOLEAN value type:
+    --
+    --     TRUE
+    -- @
     propertyTypeExampleSpec
       (mkSimpleContentLineValue "TRUE")
       True
@@ -104,6 +134,19 @@ spec = do
 
   describe "Text" $ do
     propertyTypeSpec @Text
+    -- [section 3.3.11](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.11)
+    --
+    -- @
+    -- Example:  A multiple line value of:
+    --
+    --     Project XYZ Final Review
+    --     Conference Room - 3B
+    --     Come Prepared.
+    --
+    --    would be represented as:
+    --
+    --     Project XYZ Final Review\nConference Room - 3B\nCome Prepared.
+    -- @
     propertyTypeExampleSpec
       (mkSimpleContentLineValue "Project XYZ Final Review\\nConference Room - 3B\\nCome Prepared.")
       ("Project XYZ Final Review\nConference Room - 3B\nCome Prepared." :: Text)

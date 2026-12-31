@@ -494,6 +494,34 @@ spec = do
               utcAt 2022 10 30 (30 * 60),
               utcAt 2022 10 31 (1 * 3600 + 30 * 60)
             ]
+    -- [section 3.3.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.5)
+    --
+    -- @
+    -- For example, an
+    -- event can be defined that indicates that an individual will be
+    -- busy from 11:00 AM to 1:00 PM every day, no matter which time zone
+    -- the person is in.
+    -- @
+    --
+    -- [section 3.3.12](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.12)
+    --
+    -- @
+    -- For example, an event can be
+    -- defined that indicates that an individual will be busy from 11:00
+    -- AM to 1:00 PM every day, no matter which time zone the person is
+    -- in.
+    -- @
+    it "keeps the occurrences of an event with local times in local time, in whichever time zone the calendar is" $
+      forM_ [[], zurich, easternDaylight] $ \timeZones ->
+        occurrencesOf (fromGregorian 1997 12 31) (calendarWith timeZones ["DTSTART:19970902T110000", "DTEND:19970902T130000", "RRULE:FREQ=DAILY;COUNT=3"])
+          `shouldReturn` S.fromList
+            [ Occurrence
+                { occurrenceComponent = (),
+                  occurrenceStart = Just $ DateTimeStartDateTime $ DateTimeFloating $ WholeLocalTime (fromGregorian 1997 09 day) (WholeTimeOfDay 11 00 00),
+                  occurrenceEnd = Just $ Left $ RecurrenceEndDateTime $ DateTimeFloating $ WholeLocalTime (fromGregorian 1997 09 day) (WholeTimeOfDay 13 00 00)
+                }
+            | day <- [2, 3, 4]
+            ]
     describe "Frequency" $ do
       it "recurs an hourly event" $
         startsOf limit (calendarWith [] ["DTSTART:20200101T000000Z", "RRULE:FREQ=HOURLY;COUNT=3"])
@@ -545,6 +573,49 @@ spec = do
             [ utcAt 1997 09 02 (13 * 3600),
               utcAt 1997 09 02 (16 * 3600),
               utcAt 1997 09 02 (19 * 3600)
+            ]
+      it "recurs every Friday the 13th, but not on the DTSTART that an EXDATE excludes" $ do
+        -- [section 3.8.5.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.3)
+        --
+        -- @
+        -- Every Friday the 13th, forever:
+        --
+        -- DTSTART;TZID=America/New_York:19970902T090000
+        -- EXDATE;TZID=America/New_York:19970902T090000
+        -- RRULE:FREQ=MONTHLY;BYDAY=FR;BYMONTHDAY=13
+        --
+        -- ==> (1998 9:00 AM EST) February 13;March 13;November 13
+        --     (1999 9:00 AM EDT) August 13
+        --     (2000 9:00 AM EDT) October 13
+        --     ...
+        -- @
+        let newYork :: [Text]
+            newYork =
+              [ "BEGIN:VTIMEZONE",
+                "TZID:America/New_York",
+                "BEGIN:STANDARD",
+                "DTSTART:19671029T020000",
+                "RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU;UNTIL=20061029T060000Z",
+                "TZOFFSETFROM:-0400",
+                "TZOFFSETTO:-0500",
+                "TZNAME:EST",
+                "END:STANDARD",
+                "BEGIN:DAYLIGHT",
+                "DTSTART:19870405T020000",
+                "RRULE:FREQ=YEARLY;BYMONTH=4;BYDAY=1SU;UNTIL=20060402T070000Z",
+                "TZOFFSETFROM:-0500",
+                "TZOFFSETTO:-0400",
+                "TZNAME:EDT",
+                "END:DAYLIGHT",
+                "END:VTIMEZONE"
+              ]
+        startsOf (fromGregorian 2000 10 14) (calendarWith newYork ["DTSTART;TZID=America/New_York:19970902T090000", "EXDATE;TZID=America/New_York:19970902T090000", "RRULE:FREQ=MONTHLY;BYDAY=FR;BYMONTHDAY=13"])
+          `shouldReturn` S.fromList
+            [ utcAt 1998 02 13 (14 * 3600),
+              utcAt 1998 03 13 (14 * 3600),
+              utcAt 1998 11 13 (14 * 3600),
+              utcAt 1999 08 13 (13 * 3600),
+              utcAt 2000 10 13 (13 * 3600)
             ]
     describe "the limit" $ do
       it "keeps an explicitly listed instance that lies beyond it" $

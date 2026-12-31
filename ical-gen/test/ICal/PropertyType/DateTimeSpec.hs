@@ -50,6 +50,14 @@ spec = do
       )
       (DateTimeFloating $ WholeLocalTime (fromGregorian 1998 01 18) (WholeTimeOfDay 23 00 00))
 
+    -- [section 3.3.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.5)
+    --
+    -- @
+    -- For example, the following represents January 18, 1998, at
+    -- 11 PM:
+    --
+    --  19980118T230000
+    -- @
     propertyTypeExampleSpec
       (mkSimpleContentLineValue "19980118T230000")
       (DateTimeFloating $ WholeLocalTime (fromGregorian 1998 01 18) (WholeTimeOfDay 23 00 00))
@@ -62,6 +70,14 @@ spec = do
       )
       (DateTimeUTC $ wholeLocalTimeToUTC utc $ WholeLocalTime (fromGregorian 1998 01 19) (WholeTimeOfDay 07 00 00))
 
+    -- [section 3.3.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.5)
+    --
+    -- @
+    -- For example, the following represents January 19,
+    -- 1998, at 0700 UTC:
+    --
+    --  19980119T070000Z
+    -- @
     propertyTypeExampleSpec
       (mkSimpleContentLineValue "19980119T070000Z")
       (DateTimeUTC $ wholeLocalTimeToUTC utc $ WholeLocalTime (fromGregorian 1998 01 19) (WholeTimeOfDay 07 00 00))
@@ -102,6 +118,14 @@ spec = do
       )
       (DateTimeZoned "America/New_York" $ WholeLocalTime (fromGregorian 1998 01 19) (WholeTimeOfDay 02 00 00))
 
+    -- [section 3.3.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.5)
+    --
+    -- @
+    -- For example, the following represents
+    -- 2:00 A.M. in New York on January 19, 1998:
+    --
+    --  TZID=America/New_York:19980119T020000
+    -- @
     propertyTypeExampleSpec
       ( ContentLineValue
           { contentLineValueParams = M.singleton "TZID" ["America/New_York"],
@@ -109,6 +133,17 @@ spec = do
           }
       )
       (DateTimeZoned "America/New_York" $ WholeLocalTime (fromGregorian 1998 01 19) (WholeTimeOfDay 02 00 00))
+
+    -- [section 3.3.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.5)
+    --
+    -- @
+    -- For example:
+    --
+    -- 19970630T235960Z
+    -- @
+    propertyTypeExampleSpec
+      (mkSimpleContentLineValue "19970630T235960Z")
+      (DateTimeUTC $ WholeUTCTime (fromGregorian 1997 06 30) 86400)
 
     -- [section 3.3.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.5)
     --

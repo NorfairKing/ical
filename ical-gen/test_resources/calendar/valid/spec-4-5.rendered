@@ -4,13 +4,13 @@ VERSION:2.0
 BEGIN:VJOURNAL
 CATEGORIES:Project Report,XYZ,Weekly Meeting
 DESCRIPTION:Project xyz Review Meeting Minutes\nAgenda\n1. Review of proj
- ect version 1.0 requirements.\n2.       Definitionof project processes.\n
- 3. Review of project schedule.\nParticipants: John Smith\, Jane Doe\, Jim
-  Dandy\n-It was decided that the requirements need to be signed off by pr
- oduct marketing.\n-Project processes were accepted.\n-Project schedule ne
- eds to account for scheduled holidays and employee vacation time. Check w
- ith HR for specific dates.\n-New schedule will be distributed by Friday.\
- n-Next weeks meeting is cancelled. No meeting until 3/23.
+ ect version 1.0 requirements.\n2. Definitionof project processes.\n3. Rev
+ iew of project schedule.\nParticipants: John Smith\, Jane Doe\, Jim Dandy
+ \n-It was decided that the requirements need to be signed off by product 
+ marketing.\n-Project processes were accepted.\n-Project schedule needs to
+  account for scheduled holidays and employee vacation time. Check with HR
+  for specific dates.\n-New schedule will be distributed by Friday.\n-Next
+  weeks meeting is cancelled. No meeting until 3/23.
 DTSTAMP:19970324T120000Z
 ORGANIZER:mailto:jsmith@example.com
 STATUS:DRAFT

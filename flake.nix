@@ -110,6 +110,7 @@
                   ./ical-spec-check/exempt-constructors.txt
                   ./ical-spec-check/exempt-functions.txt
                   ./ical-spec-check/exempt-rules.txt
+                  ./ical-spec-check/untested-examples.txt
                 ];
               };
             in
@@ -121,6 +122,7 @@
                 --exempt-constructors ical-spec-check/exempt-constructors.txt \
                 --exempt-functions ical-spec-check/exempt-functions.txt \
                 --exempt-rules ical-spec-check/exempt-rules.txt \
+                --untested-examples ical-spec-check/untested-examples.txt \
                 --grammar-dir ical/src \
                 ical ical-gen ical-recurrence ical-recurrence-gen ical-interop-test
               touch $out

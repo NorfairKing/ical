@@ -49,6 +49,13 @@ spec = do
     it "renders this date correctly" $
       dateB (Date (fromGregorian 1997 07 14))
         `shouldBe` mkSimpleContentLineValue "19970714"
+    -- [section 3.3.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.4)
+    --
+    -- @
+    -- Example:  The following represents July 14, 1997:
+    --
+    --     19970714
+    -- @
     propertyTypeExampleSpec
       (mkSimpleContentLineValue "19970714")
       (Date (fromGregorian 1997 07 14))

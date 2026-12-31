@@ -68,8 +68,8 @@ spec = do
     --  +1-919-555-1234
     -- @
     parameterExampleSpec
-      "ldap://example.com:6666/o=ABC%20Industriesc=US???(cn=Jim%20Dolittle)"
-      (AlternateTextRepresentation "ldap://example.com:6666/o=ABC%20Industriesc=US???(cn=Jim%20Dolittle)")
+      "ldap://example.com:6666/o=ABC%20Industries,c=US???(cn=Jim%20Dolittle)"
+      (AlternateTextRepresentation "ldap://example.com:6666/o=ABC%20Industries,c=US???(cn=Jim%20Dolittle)")
 
     -- [section 3.8.4.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4.2)
     --
@@ -126,7 +126,7 @@ spec = do
     --  example.com";PARTSTAT=ACCEPTED;CN=Jane Doe:mailto:jdoe@
     --  example.com
     -- @
-    parameterExampleSpec "Henry Cabot" (CommonName "Henry Cabot")
+    parameterExampleSpec "HenryCabot" (CommonName "HenryCabot")
     parameterExampleSpec "Jane Doe" (CommonName "Jane Doe")
 
     -- [section 3.8.4.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4.1)
@@ -471,7 +471,7 @@ spec = do
     --  ojectB@example.com":mailto:janedoe@example.com
     -- @
     parameterExampleSpec (ParamValueQuoted "mailto:ietf-calsch@example.org") (Membership "mailto:ietf-calsch@example.org")
-    parameterExampleSpec (ParamValueQuoted "mailto:projectA@example.org") (Membership "mailto:projectA@example.org")
+    parameterExampleSpec (ParamValueQuoted "mailto:projectA@example.com") (Membership "mailto:projectA@example.com")
 
   describe "ParticipationStatus" $ do
     it "is not valid with an other value that a constructor of its own represents" $
