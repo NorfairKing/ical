@@ -10,7 +10,6 @@ rfc5545 2098: To do, see https://github.com/NorfairKing/ical/issues/226. The exa
 rfc5545 4356: To do, see https://github.com/NorfairKing/ical/issues/226.
 rfc5545 6424: Applications decide how to reschedule related components.
 rfc5545 6532: RFC 7986 section 5.3 replaces this way to generate a UID, because it reveals the host.
-rfc5545 6856: To do, see https://github.com/NorfairKing/ical/issues/226. Needs the exact duration of a nominal day.
 rfc5545 7502: To do, see https://github.com/NorfairKing/ical/issues/226. The library does not compute when alarms trigger.
 rfc7986 351: To do, see https://github.com/NorfairKing/ical/issues/226.
 rfc9253 247: To do, see https://github.com/NorfairKing/ical/issues/226. The library does not replace references to a UID.

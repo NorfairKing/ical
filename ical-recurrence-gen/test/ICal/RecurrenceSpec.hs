@@ -17,7 +17,7 @@ import Data.Text (Text)
 import qualified Data.Text as T
 import qualified Data.Text.Encoding as TE
 import Data.Time
-import Data.Word (Word32)
+import Data.Word (Word32, Word8)
 import ICal
 import ICal.Recurrence
 import ICal.Recurrence.Gen ()
@@ -1113,6 +1113,223 @@ spec = do
                   }
               ]
           )
+    describe "the length of a later instance that a THISANDFUTURE override covers" $ do
+      -- [section 3.8.4.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4.4)
+      --
+      -- @
+      -- Similarly, if the duration of the given recurrence instance is
+      -- modified, then all subsequence instances are also modified to have
+      -- this same duration.
+      -- @
+      let calendarWith :: [[Text]] -> Text
+          calendarWith events =
+            T.intercalate "\r\n" $
+              concat
+                [ ["BEGIN:VCALENDAR", "PRODID:test", "VERSION:2.0"],
+                  [ "BEGIN:VTIMEZONE",
+                    "TZID:America/New_York",
+                    "BEGIN:DAYLIGHT",
+                    "DTSTART:20070311T020000",
+                    "RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=2SU",
+                    "TZOFFSETFROM:-0500",
+                    "TZOFFSETTO:-0400",
+                    "END:DAYLIGHT",
+                    "BEGIN:STANDARD",
+                    "DTSTART:20071104T020000",
+                    "RRULE:FREQ=YEARLY;BYMONTH=11;BYDAY=1SU",
+                    "TZOFFSETFROM:-0400",
+                    "TZOFFSETTO:-0500",
+                    "END:STANDARD",
+                    "END:VTIMEZONE"
+                  ],
+                  concatMap (\ls -> concat [["BEGIN:VEVENT", "UID:a", "DTSTAMP:20200101T000000Z"], ls, ["END:VEVENT"]]) events,
+                  ["END:VCALENDAR", ""]
+                ]
+      -- The last instance of every series here is this one, of three hours.
+      let period = "RDATE;VALUE=PERIOD:20220415T140000Z/PT3H"
+      let lastResolved :: Day -> [[Text]] -> IO (Maybe (Resolved ()))
+          lastResolved lim events = do
+            calendar <- shouldConform $ parseVCalendar $ calendarWith events
+            resolveds <-
+              shouldConformLenient $
+                runCalendarR lim calendar $ do
+                  occurrences <- allOccurrences <$> recurEvents lim (calendarEvents calendar)
+                  mapM (fmap void . resolveOccurrence) (S.toList occurrences)
+            pure $ S.lookupMax $ S.fromList resolveds
+      let inApril :: Int -> Word32 -> Word32 -> Timestamp
+          inApril dayOfMonth hour minute =
+            TimestampUTCTime $
+              WholeUTCTime (fromGregorian 2022 04 dayOfMonth) (hour * 3600 + minute * 60)
+      let resolved :: Timestamp -> Maybe Timestamp -> Maybe (Resolved ())
+          resolved start mEnd =
+            Just
+              Resolved
+                { resolvedComponent = (),
+                  resolvedStart = Just start,
+                  resolvedEnd = mEnd
+                }
+      let hour = ["DTSTART:20220310T140000Z", "DTEND:20220310T150000Z", "RRULE:FREQ=DAILY;COUNT=5", period]
+      let named = "RECURRENCE-ID;RANGE=THISANDFUTURE:20220311T140000Z"
+      let kept =
+            [ ( "a DTEND and a DURATION of an hour",
+                [hour, [named, "DTSTART:20220311T160000Z", "DURATION:PT1H"]]
+              ),
+              ( "two ways to write a DURATION of an hour",
+                [ ["DTSTART:20220310T140000Z", "DURATION:PT60M", "RRULE:FREQ=DAILY;COUNT=5", period],
+                  [named, "DTSTART:20220311T160000Z", "DURATION:PT1H"]
+                ]
+              ),
+              ( "a DURATION of a week and one of seven days",
+                [ ["DTSTART:20220310T140000Z", "DURATION:P1W", "RRULE:FREQ=DAILY;COUNT=5", period],
+                  [named, "DTSTART:20220311T160000Z", "DURATION:P7D"]
+                ]
+              ),
+              ( "an override in another time zone with an end in UTC",
+                [hour, [named, "DTSTART;TZID=America/New_York:20220311T110000", "DTEND:20220311T170000Z"]]
+              ),
+              ( "no end at all",
+                [ ["DTSTART:20220310T140000Z", "RRULE:FREQ=DAILY;COUNT=5", period],
+                  [named, "DTSTART:20220311T160000Z"]
+                ]
+              ),
+              ( "a DTEND 24 hours later on the other side of a clock change",
+                [ ["DTSTART;TZID=America/New_York:20220311T120000", "DTEND;TZID=America/New_York:20220312T120000", "RRULE:FREQ=DAILY;COUNT=5", period],
+                  [ "RECURRENCE-ID;RANGE=THISANDFUTURE;TZID=America/New_York:20220312T120000",
+                    "DTSTART;TZID=America/New_York:20220312T140000",
+                    "DTEND;TZID=America/New_York:20220313T150000"
+                  ]
+                ]
+              ),
+              ( "an override that names an instance with its own length",
+                [ ["DTSTART:20220310T140000Z", "DTEND:20220310T150000Z", "RDATE;VALUE=PERIOD:20220311T140000Z/PT2H", period],
+                  [named, "DTSTART:20220311T160000Z", "DTEND:20220311T180000Z"]
+                ]
+              ),
+              ( "an override that restores the length after one that modified it",
+                [ hour,
+                  [named, "DTSTART:20220311T160000Z", "DURATION:PT2H"],
+                  ["RECURRENCE-ID;RANGE=THISANDFUTURE:20220313T140000Z", "DTSTART:20220313T160000Z", "DURATION:PT1H"]
+                ]
+              )
+            ]
+      forM_ kept $ \(description, events) ->
+        it (unwords ["stays the same with", description]) $
+          lastResolved limit events
+            `shouldReturn` resolved (inApril 15 16 0) (Just (inApril 15 19 0))
+      it "stays the same with the length of an instance of either of two series" $ do
+        let eventsOf = fmap calendarEvents . shouldConform . parseVCalendar . calendarWith
+        -- Parsing gives the second series in one calendar another UID.
+        oneSeries <- eventsOf [hour, [named, "DTSTART:20220311T160000Z", "DTEND:20220311T180000Z"]]
+        otherSeries <- eventsOf [["DTSTART:20220310T140000Z", "DTEND:20220310T160000Z", "RRULE:FREQ=DAILY;COUNT=5"]]
+        resolveds <-
+          shouldConformLenient $
+            runRWithoutZones $ do
+              occurrences <- allOccurrences <$> recurEvents limit (oneSeries ++ otherSeries)
+              mapM (fmap void . resolveOccurrence) (S.toList occurrences)
+        S.lookupMax (S.fromList resolveds) `shouldBe` resolved (inApril 15 16 0) (Just (inApril 15 19 0))
+      it "stays the same with a DURATION of a day that is moved to the day of a clock change" $
+        -- The clock goes forward on the 13th, so the day from the 12th is only
+        -- 23 hours long, but it is still the same nominal duration.
+        lastResolved
+          limit
+          [ ["DTSTART;TZID=America/New_York:20220310T120000", "DURATION:P1D", "RRULE:FREQ=DAILY;COUNT=5", period],
+            [ "RECURRENCE-ID;RANGE=THISANDFUTURE;TZID=America/New_York:20220311T120000",
+              "DTSTART;TZID=America/New_York:20220312T120000",
+              "DURATION:P1D"
+            ]
+          ]
+          `shouldReturn` resolved (inApril 16 14 0) (Just (inApril 16 17 0))
+      let modified =
+            [ ( "a later DTEND",
+                [hour, [named, "DTSTART:20220311T160000Z", "DTEND:20220311T173000Z"]],
+                Just (inApril 15 17 30)
+              ),
+              ( "a DURATION where there was no end",
+                [ ["DTSTART:20220310T140000Z", "RRULE:FREQ=DAILY;COUNT=5", period],
+                  [named, "DTSTART:20220311T160000Z", "DURATION:PT1H"]
+                ],
+                Just (inApril 15 17 0)
+              ),
+              ( "no end where there was one",
+                [hour, [named, "DTSTART:20220311T160000Z"]],
+                Nothing
+              ),
+              ( "the length of the series for an instance with its own length",
+                [ ["DTSTART:20220310T140000Z", "DTEND:20220310T150000Z", "RDATE;VALUE=PERIOD:20220311T140000Z/PT2H", period],
+                  [named, "DTSTART:20220311T160000Z", "DTEND:20220311T170000Z"]
+                ],
+                Just (inApril 15 17 0)
+              ),
+              ( "the length that an earlier override gave to the instance",
+                [ hour,
+                  [named, "DTSTART:20220311T160000Z", "DURATION:PT2H"],
+                  ["RECURRENCE-ID;RANGE=THISANDFUTURE:20220313T140000Z", "DTSTART:20220313T160000Z", "DURATION:PT2H"]
+                ],
+                Just (inApril 15 18 0)
+              )
+            ]
+      forM_ modified $ \(description, events, mEnd) ->
+        it (unwords ["is that of an override with", description]) $
+          lastResolved limit events `shouldReturn` resolved (inApril 15 16 0) mEnd
+      it "is a nominal day for an override with a DURATION of a day where it was a number of hours" $ do
+        -- [section 3.8.5.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.3)
+        --
+        -- @
+        -- For example, recurrence instances of a nominal
+        -- duration of one day will have an exact duration of more or less
+        -- than 24 hours on a day where a time zone shift occurs.
+        -- @
+        --
+        -- The clock goes forward on the 13th, so a day from the 11th is as long
+        -- as 24 hours, and one from the 12th is as long as 23 hours.
+        let hours = DurationTime . (\number -> DurTime SignPositive number 0 0)
+        let day = DurationDate $ DurDate SignPositive 1 0 0 0
+        let occurrence :: Int -> Word8 -> Duration -> Occurrence ()
+            occurrence dayOfMonth hourOfDay duration =
+              Occurrence
+                { occurrenceComponent = (),
+                  occurrenceStart =
+                    Just $
+                      DateTimeStartDateTime $
+                        DateTimeZoned "America/New_York" $
+                          WholeLocalTime (fromGregorian 2022 03 dayOfMonth) (WholeTimeOfDay hourOfDay 0 0),
+                  occurrenceEnd = Just $ Right duration
+                }
+        let occurrencesOf :: Text -> Text -> IO (Set (Occurrence ()))
+            occurrencesOf duration dayOfMonth = do
+              calendar <-
+                shouldConform $
+                  parseVCalendar $
+                    calendarWith
+                      [ ["DTSTART;TZID=America/New_York:20220310T120000", T.append "DURATION:" duration, "RRULE:FREQ=DAILY;COUNT=4"],
+                        [ T.concat ["RECURRENCE-ID;RANGE=THISANDFUTURE;TZID=America/New_York:202203", dayOfMonth, "T120000"],
+                          T.concat ["DTSTART;TZID=America/New_York:202203", dayOfMonth, "T140000"],
+                          "DURATION:P1D"
+                        ]
+                      ]
+              shouldConform $
+                runCalendarR limit calendar $
+                  S.map void . allOccurrences <$> recurEvents limit (calendarEvents calendar)
+        occurrencesOf "PT24H" "11"
+          `shouldReturn` S.fromList
+            [ occurrence 10 12 (hours 24),
+              occurrence 11 14 day,
+              occurrence 12 14 day,
+              occurrence 13 14 day
+            ]
+        occurrencesOf "PT23H" "12"
+          `shouldReturn` S.fromList
+            [ occurrence 10 12 (hours 23),
+              occurrence 11 12 (hours 23),
+              occurrence 12 14 day,
+              occurrence 13 14 day
+            ]
+      it "depends in the same way on an override that names an instance after the limit" $
+        forM_ [(1, 19), (2, 18)] $ \(hours, endHour) ->
+          forM_ [fromGregorian 2022 03 10, limit] $ \lim ->
+            context (show (hours, lim)) $
+              lastResolved lim [hour, [named, "DTSTART:20220311T160000Z", T.pack (concat ["DURATION:PT", show (hours :: Int), "H"])]]
+                `shouldReturn` resolved (inApril 15 16 0) (Just (inApril 15 endHour 0))
     -- The scenario directory pins what a calendar with a fixable error recurs
     -- into, and that a conforming run halts on it.  These pin which error it
     -- halted on, which that directory cannot say.
@@ -1596,6 +1813,83 @@ spec = do
             ]
       forM_ incomparable $ \(seriesStart, start) ->
         context (show (seriesStart, start)) $ dayOf seriesStart start `shouldReturn` Nothing
+  describe "sameNominalDuration" $ do
+    let days sign day hour = DurationDate $ DurDate sign day hour 0 0
+    let time hour minute = DurationTime $ DurTime SignPositive hour minute 0
+    let weeks = DurationWeek . DurWeek SignPositive
+    it "considers every duration the same as itself" $
+      forAllValid $
+        \duration -> sameNominalDuration duration duration `shouldBe` True
+    it "considers two ways to write a duration the same" $ do
+      sameNominalDuration (weeks 1) (days SignPositive 7 0) `shouldBe` True
+      sameNominalDuration (time 0 60) (time 1 0) `shouldBe` True
+      sameNominalDuration (days SignPositive 0 2) (time 2 0) `shouldBe` True
+    it "tells days from hours" $ do
+      sameNominalDuration (days SignPositive 1 0) (time 24 0) `shouldBe` False
+      sameNominalDuration (weeks 1) (time 168 0) `shouldBe` False
+      sameNominalDuration (days SignPositive 1 24) (days SignPositive 2 0) `shouldBe` False
+    it "tells durations with the same days apart" $ do
+      sameNominalDuration (time 1 0) (time 2 0) `shouldBe` False
+      sameNominalDuration (days SignPositive 1 1) (days SignPositive 1 2) `shouldBe` False
+      sameNominalDuration (days SignPositive 1 0) (days SignNegative 1 0) `shouldBe` False
+  describe "nominalDays" $
+    it "counts days and weeks but not hours, minutes and seconds" $ do
+      nominalDays (DurationDate (DurDate SignPositive 2 30 4 5)) `shouldBe` 2
+      nominalDays (DurationDate (DurDate SignNegative 2 30 4 5)) `shouldBe` 2
+      nominalDays (DurationTime (DurTime SignPositive 48 0 0)) `shouldBe` 0
+      nominalDays (DurationWeek (DurWeek SignPositive 2)) `shouldBe` 14
+  describe "occurrenceSeconds" $ do
+    let secondsOf start end =
+          shouldConformStrict $
+            runRWithoutZones $
+              occurrenceSeconds
+                Occurrence
+                  { occurrenceComponent = (),
+                    occurrenceStart = start,
+                    occurrenceEnd = end
+                  }
+    let date = Date . fromGregorian 2020 01
+    let floating hour = DateTimeFloating $ WholeLocalTime (fromGregorian 2020 01 15) (WholeTimeOfDay hour 0 0)
+    let inUTC = DateTimeUTC . WholeUTCTime (fromGregorian 2020 01 15)
+    let startDateTime = Just . DateTimeStartDateTime
+    let endDateTime = Just . Left . RecurrenceEndDateTime
+    it "counts the seconds of whole days" $
+      secondsOf (Just (DateTimeStartDate (date 15))) (Just (Left (RecurrenceEndDate (date 17)))) `shouldReturn` Just 172800
+    it "counts the seconds between floating times" $
+      secondsOf (startDateTime (floating 10)) (endDateTime (floating 12)) `shouldReturn` Just 7200
+    it "counts the seconds between times in UTC" $
+      secondsOf (startDateTime (inUTC 100)) (endDateTime (inUTC 250)) `shouldReturn` Just 150
+    it "gives no number without a start, without an end, or for different value types" $ do
+      secondsOf Nothing (endDateTime (inUTC 250)) `shouldReturn` Nothing
+      secondsOf (startDateTime (inUTC 100)) Nothing `shouldReturn` Nothing
+      secondsOf (startDateTime (inUTC 100)) (endDateTime (floating 12)) `shouldReturn` Nothing
+  describe "rescheduleThisAndFuture" $
+    it "refuses an override with an end of another value type than its start" $ do
+      let dateTimeStart day = DateTimeStartDateTime $ DateTimeUTC $ WholeUTCTime (fromGregorian 2020 01 day) 36000
+      let end = RecurrenceEndDate $ Date $ fromGregorian 2020 01 03
+      let original day =
+            Occurrence
+              { occurrenceComponent = (),
+                occurrenceStart = Just $ dateTimeStart day,
+                occurrenceEnd = Nothing
+              }
+      let override =
+            Recurring
+              { recurringComponent = (),
+                recurringUID = UID "test",
+                recurringSequenceNumber = SequenceNumber 0,
+                recurringRecurrenceIdentifier = Nothing,
+                recurringStart = Just $ dateTimeStart 2,
+                recurringEnd = Just $ Left end,
+                recurringRecurrence =
+                  Recurrence
+                    { recurrenceExceptionDateTimes = S.empty,
+                      recurrenceRecurrenceDateTimes = S.empty,
+                      recurrenceRecurrenceRules = S.empty
+                    }
+              }
+      runConformLenient (runRWithoutZones (rescheduleThisAndFuture [original 2] (dateTimeStart 2) override (original 3)))
+        `shouldBe` Left (RecurrenceErrorStartEndMismatch (dateTimeStart 2) end)
   describe "shiftDateTimeStart" $
     -- [check:tag RecurrenceErrorThisAndFutureMismatch] Make sure that this still reaches the error.
     it "refuses starts of different value types" $ do

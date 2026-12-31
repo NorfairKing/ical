@@ -165,7 +165,7 @@ recurGroup limit group = do
     forM (S.toList seriesOccurrences) $ \occurrence -> do
       mKey <- mapM instanceKey (occurrenceStart occurrence)
       pure (mKey, occurrence)
-  let seriesKeys = S.fromList $ mapMaybe fst keyedOccurrences
+  let originals = M.fromListWith (<>) [(key, [occurrence]) | (Just key, occurrence) <- keyedOccurrences]
   overriding <- winningOverrides uid (NE.toList group)
   -- An override that names no instance the series generates.  The spec says
   -- nothing about this, and dropping the override would lose what the calendar
@@ -186,7 +186,7 @@ recurGroup limit group = do
   -- The rules are only expanded up to the limit, so not finding such an
   -- instance does not mean that the series does not have it.
   forM_ (M.toList overriding) $ \(key, (named, _)) ->
-    unless (key `S.member` seriesKeys) $ do
+    unless (key `M.member` originals) $ do
       seriesDays <- mapM (`dayInSeries` named) (mapMaybe recurringStart series)
       unless (any (> limit) (catMaybes seriesDays)) $
         emitFixableErrorR $
@@ -205,7 +205,11 @@ recurGroup limit group = do
     forM notOverridden $ \(mKey, occurrence) ->
       case mKey >>= (`M.lookupLE` thisAndFuture) of
         Nothing -> pure occurrence
-        Just (_, (named, override)) -> rescheduleThisAndFuture named override occurrence
+        Just (key, (named, override)) -> do
+          -- A named instance after the limit is not expanded, but every
+          -- instance of a rule has the duration of the first instance.
+          let namedOriginals = M.findWithDefault (map recurringOccurrence series) key originals
+          rescheduleThisAndFuture namedOriginals named override occurrence
   pure $ S.fromList rescheduled <> S.fromList (map (recurringOccurrence . snd) (M.elems overriding))
 
 -- | Reschedule an instance that a RANGE=THISANDFUTURE override covers
@@ -240,6 +244,9 @@ recurGroup limit group = do
 -- this same duration.
 -- @
 --
+-- So if the override did not modify the duration, then an instance with its own
+-- duration, from an RDATE with a PERIOD, keeps it.
+--
 -- An instance with an override of its own is not passed to this at all, which
 -- is what makes the rest of that paragraph hold: "Subsequent instances defined
 -- in separate components are not impacted by the given recurrence instance."
@@ -249,12 +256,16 @@ recurGroup limit group = do
 -- component whose properties apply to it, and a producer that says "this and
 -- future" with a changed SUMMARY means that for the range too.
 rescheduleThisAndFuture ::
+  -- | The instance the override names, before the override
+  --
+  -- There is more than one only if there is more than one series.
+  [Occurrence component] ->
   -- | The instance the override names
   DateTimeStart ->
   Recurring component ->
   Occurrence component ->
   R (Occurrence component)
-rescheduleThisAndFuture named override occurrence = case occurrenceStart occurrence of
+rescheduleThisAndFuture originals named override occurrence = case occurrenceStart occurrence of
   Nothing -> pure occurrence
   Just start -> case recurringStart override of
     -- An override with no DTSTART does not say where its instance went, so
@@ -262,13 +273,92 @@ rescheduleThisAndFuture named override occurrence = case occurrenceStart occurre
     Nothing -> pure occurrence
     Just overrideStart -> do
       newStart <- shiftDateTimeStart named overrideStart start
-      newEnd <- resolveEndOrDurationDate overrideStart (recurringEnd override) newStart
+      keepsDurations <- mapM (keepsDuration overrideStart (recurringEnd override)) originals
+      -- This refuses an override with an end of another value type than its
+      -- start, also if its duration is not needed.
+      overrideEnd <- resolveEndOrDurationDate overrideStart (recurringEnd override) newStart
+      newEnd <-
+        if or keepsDurations
+          then resolveEndOrDurationDate start (occurrenceEnd occurrence) newStart
+          else pure overrideEnd
       pure
         Occurrence
           { occurrenceComponent = recurringComponent override,
             occurrenceStart = Just newStart,
             occurrenceEnd = newEnd
           }
+
+-- | Whether an override leaves the duration of an instance as it is
+--
+-- [section 3.8.5.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.3)
+--
+-- @
+-- If the duration of the recurring component is specified with the
+-- "DTEND" or "DUE" property, then the same exact duration will apply
+-- to all the members of the generated recurrence set.  Else, if the
+-- duration of the recurring component is specified with the
+-- "DURATION" property, then the same nominal duration will apply to
+-- all the members of the generated recurrence set and the exact
+-- duration of each recurrence instance will depend on its specific
+-- start time.
+-- @
+--
+-- So a day is not the same DURATION as 24 hours, even when both end at the same
+-- time.
+-- A DTEND or DUE only says how long the instance lasts, so that is what it is
+-- compared by.
+-- A DURATION of the instance then counts from where the override starts, because
+-- moving a day to one on which the clock changes does not modify it.
+keepsDuration ::
+  -- | Where the override starts
+  DateTimeStart ->
+  -- | Where the override ends
+  Maybe (Either RecurrenceEnd Duration) ->
+  -- | The instance before the override
+  Occurrence component ->
+  R Bool
+keepsDuration overrideStart overrideEnd original = do
+  let sameSecondsFrom :: Maybe DateTimeStart -> R Bool
+      sameSecondsFrom originalStart = do
+        originalSeconds <- occurrenceSeconds original {occurrenceStart = originalStart}
+        overrideSeconds <-
+          occurrenceSeconds
+            original
+              { occurrenceStart = Just overrideStart,
+                occurrenceEnd = overrideEnd
+              }
+        pure $ originalSeconds == overrideSeconds
+  case (occurrenceEnd original, overrideEnd) of
+    (Just (Right originalDuration), Just (Right overrideDuration)) ->
+      pure $ sameNominalDuration originalDuration overrideDuration
+    (Just (Right _), _) -> sameSecondsFrom $ Just overrideStart
+    (_, _) -> sameSecondsFrom $ occurrenceStart original
+
+-- | Whether two durations are the same wherever they start
+sameNominalDuration :: Duration -> Duration -> Bool
+sameNominalDuration one other =
+  nominalDays one == nominalDays other && durationSeconds one == durationSeconds other
+
+-- | How many days a duration has, next to its hours, minutes and seconds, and
+-- whatever its sign
+nominalDays :: Duration -> Integer
+nominalDays = \case
+  DurationDate durDate -> toInteger (durDateDay durDate)
+  DurationTime _ -> 0
+  DurationWeek durWeek -> toInteger (durWeekWeek durWeek) * 7
+
+-- | How many seconds an instance lasts, if it has an end
+--
+-- There is no such number either if the start and the end have different value
+-- types.
+occurrenceSeconds :: Occurrence component -> R (Maybe Integer)
+occurrenceSeconds occurrence = do
+  resolved <- resolveOccurrence occurrence
+  pure $ case (resolvedStart resolved, resolvedEnd resolved) of
+    (Just (TimestampDay start), Just (TimestampDay end)) -> Just $ Time.diffDays end start * secondsPerDay
+    (Just (TimestampUTCTime start), Just (TimestampUTCTime end)) -> Just $ diffUTCTimeSeconds end start
+    (Just (TimestampLocalTime start), Just (TimestampLocalTime end)) -> Just $ diffLocalTimeSeconds end start
+    _ -> Nothing
 
 -- | Move a start by the difference between two other starts
 --

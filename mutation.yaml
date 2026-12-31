@@ -27,4 +27,5 @@ operators:
       # The order of the arguments does not matter.
       - max
       - min
+      - sameNominalDuration
       - timeZoneIdentifierParamsReferToSame

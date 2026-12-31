@@ -54,9 +54,15 @@ extra-source-files:
     test_resources/calendar/recurrence-id-two-revisions-other-timezone.ics
     test_resources/calendar/recurrence-id-two-revisions-other-timezone.occ
     test_resources/calendar/recurrence-id-two-revisions-other-timezone.res
+    test_resources/calendar/this-and-future-moved-other-end.ics
+    test_resources/calendar/this-and-future-moved-other-end.occ
+    test_resources/calendar/this-and-future-moved-other-end.res
     test_resources/calendar/this-and-future-moved-to-utc.ics
     test_resources/calendar/this-and-future-moved-to-utc.occ
     test_resources/calendar/this-and-future-moved-to-utc.res
+    test_resources/calendar/this-and-future-moved.ics
+    test_resources/calendar/this-and-future-moved.occ
+    test_resources/calendar/this-and-future-moved.res
     test_resources/calendar/this-and-future-other-timezone.ics
     test_resources/calendar/this-and-future-other-timezone.occ
     test_resources/calendar/this-and-future-other-timezone.res

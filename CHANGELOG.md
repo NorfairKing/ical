@@ -540,6 +540,11 @@
 * A recurring component may have a `DTSTART` with a `TZID` and an end in UTC, or the
   other way around, and a `RANGE=THISANDFUTURE` override may do so too. This used to
   fail with `RecurrenceErrorExactDurationMismatch`.
+* A `RANGE=THISANDFUTURE` override that does not modify the duration of its instance
+  leaves the durations of the later instances as they are, so an `RDATE` with a
+  `PERIOD` keeps its own. Before, they all got the duration of the override.
+* Breaking: `rescheduleThisAndFuture` also takes the instances that the override
+  names, as they were before the override.
 * A rule with `COUNT=0` gives only the `DTSTART`, instead of recurring without a
   bound. RFC 5545 does not define this, so it is a tradeoff: giving no occurrences
   would make the event silently disappear.
