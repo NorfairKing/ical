@@ -516,6 +516,8 @@ extra-source-files:
     test_resources/calendar/fixable/without-crlf.ics
     test_resources/calendar/valid/attendee-email-and-language.ics
     test_resources/calendar/valid/attendee-email-and-language.rendered
+    test_resources/calendar/valid/boolean-in-any-case.ics
+    test_resources/calendar/valid/boolean-in-any-case.rendered
     test_resources/calendar/valid/daily-bysetpos.ics
     test_resources/calendar/valid/daily-bysetpos.rendered
     test_resources/calendar/valid/dash.ics

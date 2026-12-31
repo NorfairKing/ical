@@ -42,6 +42,7 @@ module ICal.PropertyType.Class
     validateTextValue,
     unEscapeText,
     parseText,
+    asciiToUpper,
     splitOnCommas,
     NumberSign (..),
     NumberDigits (..),
@@ -496,9 +497,13 @@ instance IsPropertyType Bool where
   -- @
   -- boolean    = "TRUE" / "FALSE"
   -- @
+  --
+  -- @
+  -- These values are case-insensitive text.
+  -- @
   propertyTypeP clv =
     let t = contentLineValueRaw clv
-     in case t of
+     in case asciiToUpper t of
           "TRUE" -> pure True
           "FALSE" -> pure False
           _ -> unfixableError $ PropertyTypeParseErrorUnparseableBoolean t
@@ -636,6 +641,28 @@ propertyTypeListB = \case
           T.intercalate "," $
             contentLineValueRaw clv : map (contentLineValueRaw . propertyTypeB) pts
      in clv {contentLineValueRaw = raw}
+
+-- | Convert the ASCII letters to upper case, to match names and enumerated
+-- values, which are case-insensitive
+--
+-- [section 2](https://datatracker.ietf.org/doc/html/rfc5545#section-2)
+--
+-- @
+-- All names of properties, property parameters, enumerated property
+-- values, and property parameter values are case-insensitive.
+-- @
+--
+-- [RFC 5234 section 2.3](https://datatracker.ietf.org/doc/html/rfc5234#section-2.3)
+--
+-- @
+-- ABNF strings are case insensitive and the character set for these
+-- strings is US-ASCII.
+-- @
+--
+-- Unicode case conversion would also accept characters outside of ASCII, such
+-- as a ligature for the two letters that it stands for.
+asciiToUpper :: Text -> Text
+asciiToUpper = T.map $ \c -> if Char.isAsciiLower c then Char.toUpper c else c
 
 -- Split on commas, but not escaped commas.
 splitOnCommas :: Text -> [Text]

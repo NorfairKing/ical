@@ -247,6 +247,12 @@
   the fixable error `PropertyTypeFixableErrorUnescapedSeparator`. Lenient parsing
   keeps it, as before.
 * A `VersionIdentifier` cannot hold a backslash.
+* A `BOOLEAN` value parses in any case, as in `X-A;VALUE=BOOLEAN:true`, because
+  RFC 5545 section 3.3.2 makes these values case-insensitive, and renders in upper
+  case.
+  Before, strict parsing refused such a value, and lenient parsing left out its
+  property.
+  `ICal.PropertyType.Class` exports `asciiToUpper`.
 
 * `Status` has the statuses `COMPLETED` and `IN-PROCESS` of a to-do, which RFC
   5545 section 3.8.1.11 defines, as `StatusCompleted` and `StatusInProcess`.

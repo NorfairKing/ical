@@ -88,6 +88,19 @@ spec = do
     propertyTypeParseExampleSpec
       (mkSimpleContentLineValue "FALSE")
       False
+    -- [section 3.3.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.2)
+    --
+    -- @
+    -- These values are case-insensitive text.
+    -- @
+    propertyTypeParseExampleSpec
+      (mkSimpleContentLineValue "true")
+      True
+    propertyTypeParseExampleSpec
+      (mkSimpleContentLineValue "False")
+      False
+    -- Unicode case conversion would make this long s the letter "S".
+    propertyTypeRefusesSpec @Bool (mkSimpleContentLineValue "FAL\383E") (PropertyTypeParseErrorUnparseableBoolean "FAL\383E")
 
   describe "Text" $ do
     propertyTypeSpec @Text
