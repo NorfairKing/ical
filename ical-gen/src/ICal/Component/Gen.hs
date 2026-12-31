@@ -58,32 +58,68 @@ instance GenValid Component where
     componentSubcomponents <- resize c genValid
     pure Component {..}
 
+-- | Generate a component from its subcomponents, with the size divided between
+-- those and the properties of the component itself.
+--
+-- Giving both of them the whole size would make a component much larger than
+-- the size asks for, and more so with each level of nesting.
+genWithSubcomponents :: Gen subcomponents -> (subcomponents -> Gen component) -> Gen component
+genWithSubcomponents genSubcomponents genFromSubcomponents = do
+  (propertiesSize, subcomponentsSize) <- sized genSplit
+  subcomponents <- resize subcomponentsSize genSubcomponents
+  resize propertiesSize $ genFromSubcomponents subcomponents
+
 instance GenValid Calendar where
   shrinkValid = shrinkValidFieldByField
-  genValid = sized $ \s -> do
-    calendarProductIdentifier <- genValid
-    calendarVersion <- genValid
-    calendarCalendarScale <- genValid
-    calendarMethod <- genValid
-    calendarTimeZoneIdentifier <- genValid
-    calendarUID <- genValid
-    calendarLastModified <- genValid
-    calendarURL <- genValid
-    calendarRefreshInterval <- genValid
-    calendarSource <- genValid
-    calendarColor <- genValid
-    calendarNames <- genValid
-    calendarDescriptions <- genValid
-    calendarCategories <- genValid
-    calendarImages <- genValid
-    calendarOtherProperties <- genOtherProperties
-    (a, b, c, d, e) <- genSplit5 s
-    calendarEvents <- resize a $ genListOf $ genEventFor calendarMethod
-    calendarTodos <- resize b genValid
-    calendarJournals <- resize c genValid
-    calendarFreeBusys <- resize d genValid
-    calendarTimeZones <- resize e genValid
-    withMatchingRecurrenceIdentifiers . withUniqueUIDs <$> (withComponent (withDistinctLanguages Calendar {..}) >>= withTimeZonesFor)
+  genValid = do
+    (propertiesSize, subcomponentsSize) <- sized genSplit
+    withoutComponents <- resize propertiesSize genCalendarWithoutComponents
+    resize subcomponentsSize $ genCalendarComponents withoutComponents
+
+-- | Only the properties of a calendar, which is not valid without a component.
+genCalendarWithoutComponents :: Gen Calendar
+genCalendarWithoutComponents = do
+  calendarProductIdentifier <- genValid
+  calendarVersion <- genValid
+  calendarCalendarScale <- genValid
+  calendarMethod <- genValid
+  calendarTimeZoneIdentifier <- genValid
+  calendarUID <- genValid
+  calendarLastModified <- genValid
+  calendarURL <- genValid
+  calendarRefreshInterval <- genValid
+  calendarSource <- genValid
+  calendarColor <- genValid
+  calendarNames <- genValid
+  calendarDescriptions <- genValid
+  calendarCategories <- genValid
+  calendarImages <- genValid
+  calendarOtherProperties <- genOtherProperties
+  let calendarEvents = []
+  let calendarTodos = []
+  let calendarJournals = []
+  let calendarFreeBusys = []
+  let calendarTimeZones = []
+  pure $ withDistinctLanguages Calendar {..}
+
+-- | Give components to a calendar without any, so that it becomes valid.
+genCalendarComponents :: Calendar -> Gen Calendar
+genCalendarComponents withoutComponents = do
+  (a, b, c, d, e) <- sized genSplit5
+  events <- resize a $ genListOf $ genEventFor $ calendarMethod withoutComponents
+  todos <- resize b genValid
+  journals <- resize c genValid
+  freeBusys <- resize d genValid
+  timeZones <- resize e genValid
+  let calendar =
+        withoutComponents
+          { calendarEvents = events,
+            calendarTodos = todos,
+            calendarJournals = journals,
+            calendarFreeBusys = freeBusys,
+            calendarTimeZones = timeZones
+          }
+  withMatchingRecurrenceIdentifiers . withUniqueUIDs <$> (withComponent calendar >>= withTimeZonesFor)
 
 -- | An event that may occur in a calendar with this METHOD, if any.
 genEventFor :: Maybe Method -> Gen Event
@@ -248,7 +284,7 @@ fixObservanceUntilCount rrule =
 
 instance GenValid Event where
   shrinkValid = shrinkValidFieldByField
-  genValid = do
+  genValid = genWithSubcomponents genValid $ \eventAlarms -> do
     eventDateTimeStamp <- genValid
     eventUID <- genValid
     eventDateTimeStart <- genValid
@@ -290,7 +326,6 @@ instance GenValid Event where
     eventColor <- genValid
     eventConferences <- genValid
     eventImages <- genValid
-    eventAlarms <- genValid
     eventConcepts <- genValid
     eventLinks <- genValid
     eventReferenceIdentifiers <- genValid
@@ -303,7 +338,7 @@ genEndOrDuration = genMaybe $ oneof [Left <$> genValid, Right <$> genPositiveDur
 
 instance GenValid Todo where
   shrinkValid = shrinkValidFieldByField
-  genValid = do
+  genValid = genWithSubcomponents genValid $ \todoAlarms -> do
     todoDateTimeStamp <- genValid
     todoUID <- genValid
 
@@ -349,7 +384,6 @@ instance GenValid Todo where
     todoColor <- genValid
     todoConferences <- genValid
     todoImages <- genValid
-    todoAlarms <- genValid
     todoConcepts <- genValid
     todoLinks <- genValid
     todoReferenceIdentifiers <- genValid
@@ -473,11 +507,10 @@ instance GenValid Daylight where
 
 instance GenValid TimeZone where
   shrinkValid = shrinkValidFieldByField
-  genValid = do
+  genValid = genWithSubcomponents (S.fromList . NE.toList <$> genValid) $ \timeZoneObservances -> do
     timeZoneId <- genValid
     timeZoneLastModified <- genValid
     timeZoneURL <- genValid
-    timeZoneObservances <- S.fromList . NE.toList <$> genValid
     timeZoneRelatedTos <- genValid
     timeZoneConcepts <- genValid
     timeZoneLinks <- genValid
