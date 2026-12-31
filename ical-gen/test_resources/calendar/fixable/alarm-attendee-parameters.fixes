@@ -1,0 +1,3 @@
+A parameter that an ATTENDEE must not have in a VALARM or a VFREEBUSY was omitted: ParamName {unParamName = "CN"} ParamValueUnquoted "x" :| []
+A parameter that an ATTENDEE must not have in a VALARM or a VFREEBUSY was omitted: ParamName {unParamName = "ROLE"} ParamValueUnquoted "CHAIR" :| []
+A parameter that an ATTENDEE must not have in a VALARM or a VFREEBUSY was omitted: ParamName {unParamName = "PARTSTAT"} ParamValueUnquoted "NEEDS-ACTION" :| []

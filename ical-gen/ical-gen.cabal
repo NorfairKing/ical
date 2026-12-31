@@ -69,6 +69,12 @@ extra-source-files:
     test_resources/calendar/error/timezone-without-observances.ics
     test_resources/calendar/error/without-components.error
     test_resources/calendar/error/without-components.ics
+    test_resources/calendar/fixable/alarm-attendee-parameters.fixed
+    test_resources/calendar/fixable/alarm-attendee-parameters.fixes
+    test_resources/calendar/fixable/alarm-attendee-parameters.ics
+    test_resources/calendar/fixable/alarm-attendee-unreadable-parameter.fixed
+    test_resources/calendar/fixable/alarm-attendee-unreadable-parameter.fixes
+    test_resources/calendar/fixable/alarm-attendee-unreadable-parameter.ics
     test_resources/calendar/fixable/alarm-duration-without-repeat.fixed
     test_resources/calendar/fixable/alarm-duration-without-repeat.fixes
     test_resources/calendar/fixable/alarm-duration-without-repeat.ics
@@ -168,6 +174,9 @@ extra-source-files:
     test_resources/calendar/fixable/fmttype-without-subtype.fixed
     test_resources/calendar/fixable/fmttype-without-subtype.fixes
     test_resources/calendar/fixable/fmttype-without-subtype.ics
+    test_resources/calendar/fixable/free-busy-attendee-parameters.fixed
+    test_resources/calendar/fixable/free-busy-attendee-parameters.fixes
+    test_resources/calendar/fixable/free-busy-attendee-parameters.ics
     test_resources/calendar/fixable/freebusy-dtend-equal-to-start.fixed
     test_resources/calendar/fixable/freebusy-dtend-equal-to-start.fixes
     test_resources/calendar/fixable/freebusy-dtend-equal-to-start.ics
@@ -471,6 +480,8 @@ extra-source-files:
     test_resources/calendar/fixable/without-crlf.fixed
     test_resources/calendar/fixable/without-crlf.fixes
     test_resources/calendar/fixable/without-crlf.ics
+    test_resources/calendar/valid/attendee-email-and-language.ics
+    test_resources/calendar/valid/attendee-email-and-language.rendered
     test_resources/calendar/valid/daily-bysetpos.ics
     test_resources/calendar/valid/daily-bysetpos.rendered
     test_resources/calendar/valid/dash.ics

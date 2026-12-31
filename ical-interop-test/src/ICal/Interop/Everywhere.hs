@@ -156,6 +156,8 @@ instance Everywhere Attachment
 
 instance Everywhere Attendee
 
+instance Everywhere BareAttendee
+
 instance Everywhere Binary
 
 instance Everywhere ByDay

@@ -1568,6 +1568,50 @@ spec = do
           }
       )
 
+  describe "BareAttendee" $ do
+    genValidSpec @BareAttendee
+    propertySpec @BareAttendee
+
+    propertyExampleSpec
+      "ATTENDEE:mailto:a@example.com"
+      (makeBareAttendee "mailto:a@example.com")
+    propertyExampleSpec
+      "ATTENDEE;EMAIL=a@example.com;LANGUAGE=en:mailto:a@example.org"
+      ( (makeBareAttendee "mailto:a@example.org")
+          { bareAttendeeLanguage = Just "en",
+            bareAttendeeEmail = Just "a@example.com"
+          }
+      )
+
+    -- An example of a busy time request in iTIP has this parameter.
+    propertyFixesSpec
+      "ATTENDEE;ROLE=CHAIR:mailto:a@example.com"
+      (makeBareAttendee "mailto:a@example.com")
+      (PropertyFixableErrorParticipationParameterOmitted "ROLE" ("CHAIR" :| []) :| [])
+
+    -- Every one of these parameters is reported on its own, also when it has
+    -- its default value or a value that its grammar does not allow.
+    -- [check:tag PropertyFixableErrorParticipationParameterOmitted] Make sure that this still reaches the error.
+    propertyFixesSpec
+      "ATTENDEE;CN=a;CUTYPE=INDIVIDUAL;DELEGATED-FROM=b;DELEGATED-TO=c;DIR=d;EMAIL=e;LANGUAGE=en;MEMBER=f,g;PARTSTAT=NEEDS-ACTION;ROLE=REQ-PARTICIPANT;RSVP=FALSE;SENT-BY=h:mailto:a@example.com"
+      ( (makeBareAttendee "mailto:a@example.com")
+          { bareAttendeeLanguage = Just "en",
+            bareAttendeeEmail = Just "e"
+          }
+      )
+      ( PropertyFixableErrorParticipationParameterOmitted "CN" ("a" :| [])
+          :| [ PropertyFixableErrorParticipationParameterOmitted "CUTYPE" ("INDIVIDUAL" :| []),
+               PropertyFixableErrorParticipationParameterOmitted "DELEGATED-FROM" ("b" :| []),
+               PropertyFixableErrorParticipationParameterOmitted "DELEGATED-TO" ("c" :| []),
+               PropertyFixableErrorParticipationParameterOmitted "DIR" ("d" :| []),
+               PropertyFixableErrorParticipationParameterOmitted "MEMBER" ("f" :| ["g"]),
+               PropertyFixableErrorParticipationParameterOmitted "PARTSTAT" ("NEEDS-ACTION" :| []),
+               PropertyFixableErrorParticipationParameterOmitted "ROLE" ("REQ-PARTICIPANT" :| []),
+               PropertyFixableErrorParticipationParameterOmitted "RSVP" ("FALSE" :| []),
+               PropertyFixableErrorParticipationParameterOmitted "SENT-BY" ("h" :| [])
+             ]
+      )
+
   describe "Contact" $ do
     genValidSpec @Contact
     propertySpec @Contact

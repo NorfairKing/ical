@@ -189,6 +189,10 @@ instance GenValid Attendee where
   genValid = genValidStructurallyWithoutExtraChecking
   shrinkValid = shrinkValidFieldByField
 
+instance GenValid BareAttendee where
+  genValid = genValidStructurallyWithoutExtraChecking
+  shrinkValid = shrinkValidFieldByField
+
 instance GenValid Contact where
   shrinkValid = shrinkValidFieldByField
 

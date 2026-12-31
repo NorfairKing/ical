@@ -135,6 +135,9 @@ data PropertyFixableError
     PropertyFixableErrorHierarchicalRelationshipWithText !RelationshipType !Text
   | -- | A geographic position with escapes, which only a TEXT can have
     PropertyFixableErrorGeographicPositionTextEncoded !Text
+  | -- | A parameter that an ATTENDEE must not have in a VALARM or a VFREEBUSY,
+    -- which is omitted
+    PropertyFixableErrorParticipationParameterOmitted !ParamName !(NonEmpty ParamValue)
   deriving (Show, Eq, Ord)
 
 instance Exception PropertyFixableError where
@@ -162,6 +165,9 @@ instance Exception PropertyFixableError where
     -- [check:ref PropertyFixableErrorGeographicPositionTextEncoded]
     PropertyFixableErrorGeographicPositionTextEncoded t ->
       unwords ["The geographic position was TEXT-encoded but should not have been:", show @Text t]
+    -- [check:ref PropertyFixableErrorParticipationParameterOmitted]
+    PropertyFixableErrorParticipationParameterOmitted name values ->
+      unwords ["A parameter that an ATTENDEE must not have in a VALARM or a VFREEBUSY was omitted:", show @ParamName name, show @(NonEmpty ParamValue) values]
 
 -- | Calendar Properties
 --
@@ -4342,6 +4348,115 @@ makeAttendee calAddress =
       attendeeRSVPExpectation = defaultRSVPExpectation,
       attendeeSentBy = Nothing,
       attendeeEmail = Nothing
+    }
+
+-- | An 'Attendee' of a "VALARM" or a "VFREEBUSY"
+--
+-- This property has only the parameters that it may have in these components.
+--
+-- [section 3.8.4.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4.1)
+--
+-- @
+-- These property parameters can be specified on an "ATTENDEE"
+-- property in either a "VEVENT", "VTODO", or "VJOURNAL" calendar
+-- component.  They MUST NOT be specified in an "ATTENDEE" property
+-- in a "VFREEBUSY" or "VALARM" calendar component.
+-- @
+--
+-- That does not include "LANGUAGE", which the RFC only mentions after this,
+-- nor "EMAIL", which a later specification added without this restriction.
+--
+-- The specifications of iTIP and of scheduling in CalDAV have examples of a
+-- "VFREEBUSY" that break this rule.
+-- We follow the rule, because neither of them says that it lifts it.
+data BareAttendee = BareAttendee
+  { bareAttendeeCalAddress :: !CalAddress,
+    bareAttendeeLanguage :: !(Maybe Language),
+    -- | [RFC 7986 section 6.2](https://datatracker.ietf.org/doc/html/rfc7986#section-6.2)
+    --
+    -- @
+    -- Description:  This property parameter MAY be specified on "ORGANIZER"
+    --    or "ATTENDEE" properties.
+    -- @
+    bareAttendeeEmail :: !(Maybe Email)
+  }
+  deriving (Show, Eq, Ord, Generic)
+
+instance Validity BareAttendee
+
+instance NFData BareAttendee
+
+instance IsProperty BareAttendee where
+  propertyName Proxy = "ATTENDEE"
+
+  -- [section 3.8.4.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4.1)
+  --
+  -- @
+  -- attendee   = "ATTENDEE" attparam ":" cal-address CRLF
+  --
+  -- attparam   = *(
+  -- [...]
+  -- @
+  propertyP clv = flip viaPropertyTypeP clv $ \bareAttendeeCalAddress -> do
+    forM_ (M.toList (M.restrictKeys (contentLineValueParams clv) participationParameterNames)) $ \(name, values) ->
+      emitFixableError $ PropertyFixableErrorParticipationParameterOmitted name values
+    bareAttendeeLanguage <- propertyParamP clv
+    bareAttendeeEmail <- propertyParamP clv
+    pure BareAttendee {..}
+
+  -- [section 3.8.4.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4.1)
+  --
+  -- @
+  -- attendee   = "ATTENDEE" attparam ":" cal-address CRLF
+  --
+  -- attparam   = *(
+  -- [...]
+  -- @
+  propertyB BareAttendee {..} =
+    insertMParam bareAttendeeLanguage
+      . insertMParam bareAttendeeEmail
+      $ propertyTypeB bareAttendeeCalAddress
+
+-- | The parameters that an "ATTENDEE" may only have in a "VEVENT", a "VTODO"
+-- or a "VJOURNAL"
+--
+-- [section 3.8.4.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4.1)
+--
+-- @
+-- The property parameter "CN" is for the common or displayable name
+-- associated with the calendar address; "ROLE", for the intended
+-- role that the attendee will have in the calendar component;
+-- "PARTSTAT", for the status of the attendee's participation;
+-- "RSVP", for indicating whether the favor of a reply is requested;
+-- "CUTYPE", to indicate the type of calendar user; "MEMBER", to
+-- indicate the groups that the attendee belongs to; "DELEGATED-TO",
+-- to indicate the calendar users that the original request was
+-- delegated to; and "DELEGATED-FROM", to indicate whom the request
+-- was delegated from; "SENT-BY", to indicate whom is acting on
+-- behalf of the "ATTENDEE"; and "DIR", to indicate the URI that
+-- points to the directory information corresponding to the attendee.
+-- @
+participationParameterNames :: Set ParamName
+participationParameterNames =
+  S.fromList
+    [ parameterName (Proxy @CommonName),
+      parameterName (Proxy @ParticipationRole),
+      parameterName (Proxy @ParticipationStatus),
+      parameterName (Proxy @RSVPExpectation),
+      parameterName (Proxy @CalendarUserType),
+      parameterName (Proxy @Membership),
+      parameterName (Proxy @Delegatee),
+      parameterName (Proxy @Delegator),
+      parameterName (Proxy @SentBy),
+      parameterName (Proxy @DirectoryEntryReference)
+    ]
+
+makeBareAttendee :: CalAddress -> BareAttendee
+makeBareAttendee calAddress =
+  BareAttendee
+    { bareAttendeeCalAddress = calAddress,
+      bareAttendeeLanguage = Nothing,
+      bareAttendeeEmail = Nothing
     }
 
 -- | Contact

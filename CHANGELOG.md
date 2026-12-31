@@ -297,6 +297,17 @@
 
 * The `EMAIL` parameter of RFC 7986 is supported on `ATTENDEE` and `ORGANIZER`,
   as `attendeeEmail` and `organizerEmail`.
+* **Breaking:** `alarmAttendees` and `freebusyAttendees` hold a `BareAttendee`
+  instead of an `Attendee`, and `makeEmailAlarm` takes one.
+  It has only an address, a `LANGUAGE` and an `EMAIL`, because RFC 5545 section
+  3.8.4.1 does not allow `CN`, `ROLE`, `PARTSTAT`, `RSVP`, `CUTYPE`, `MEMBER`,
+  `DELEGATED-TO`, `DELEGATED-FROM`, `SENT-BY` and `DIR` on an `ATTENDEE` in a
+  `VALARM` or a `VFREEBUSY`.
+  Strict parsing refuses them there. Lenient parsing omits them and keeps the
+  `ATTENDEE`, reporting `PropertyFixableErrorParticipationParameterOmitted` for
+  each of them.
+  This includes the examples of a `VFREEBUSY` in RFC 5546 section 4.3.2 and RFC
+  6638 appendix B.5.
 
 * The `FEATURE` and `LABEL` parameters of RFC 7986 are supported, as `Feature`
   and `Label`.

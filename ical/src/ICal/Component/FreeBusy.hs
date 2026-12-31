@@ -246,7 +246,7 @@ data FreeBusy = FreeBusy
     --                attendee / comment / freebusy / rstatus / x-prop /
     --                iana-prop
     -- @
-    freebusyAttendees :: !(Set Attendee),
+    freebusyAttendees :: !(Set BareAttendee),
     freebusyComments :: !(Set Comment),
     freebusyFreeBusyIntervals :: !(Set FreeBusyIntervals),
     freebusyRequestStatuses :: !(Set RequestStatus),
@@ -324,7 +324,7 @@ freebusyPropertyNames =
       propertyName (Proxy @DateTimeEnd),
       propertyName (Proxy @Organizer),
       propertyName (Proxy @URL),
-      propertyName (Proxy @Attendee),
+      propertyName (Proxy @BareAttendee),
       propertyName (Proxy @Comment),
       propertyName (Proxy @FreeBusyIntervals),
       propertyName (Proxy @RequestStatus),

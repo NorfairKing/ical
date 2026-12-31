@@ -294,7 +294,7 @@ data Alarm = Alarm
     --                ; but if one occurs, so MUST the other.
     -- @
     alarmRepeatDuration :: !(Maybe (Repeat, Duration)),
-    alarmAttendees :: !(Set Attendee),
+    alarmAttendees :: !(Set BareAttendee),
     alarmAttachments :: !(Set Attachment),
     -- | RFC 5545 does not allow RELATED-TO in this component, but RFC 9253 does.
     --
@@ -461,7 +461,7 @@ alarmPropertyNames =
       propertyName (Proxy @Summary),
       propertyName (Proxy @Repeat),
       propertyName (Proxy @Duration),
-      propertyName (Proxy @Attendee),
+      propertyName (Proxy @BareAttendee),
       propertyName (Proxy @Attachment),
       propertyName (Proxy @RelatedTo),
       propertyName (Proxy @Concept),
@@ -687,7 +687,7 @@ makeDisplayAlarm description alarmTrigger =
 --                ;
 --                )
 -- @
-makeEmailAlarm :: Description -> Trigger -> Summary -> Attendee -> Alarm
+makeEmailAlarm :: Description -> Trigger -> Summary -> BareAttendee -> Alarm
 makeEmailAlarm description alarmTrigger summary attendee =
   Alarm
     { alarmTrigger = alarmTrigger,
