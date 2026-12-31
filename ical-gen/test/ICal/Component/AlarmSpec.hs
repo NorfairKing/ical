@@ -3,11 +3,11 @@
 
 module ICal.Component.AlarmSpec (spec) where
 
+import Conformance
 import qualified Data.Map.Strict as M
 import qualified Data.Set as S
-import ICal.Component
+import ICal
 import ICal.Component.Gen
-import ICal.Property
 import Path
 import Test.Syd
 import Test.Syd.Validity
@@ -17,6 +17,22 @@ spec = do
   describe "Alarm" $ do
     genValidSpec @Alarm
     componentSpec @Alarm
+
+    -- [section 3.8.2.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.5)
+    --
+    -- @
+    -- Purpose:  This property specifies a positive duration of time.
+    -- @
+    it "refuses exactly the DURATIONs that are not positive, when parsing strictly" $
+      forAllValid $ \trigger ->
+        forAllValid $ \repeats ->
+          forAllValid $ \duration -> do
+            let alarm = (makeAudioAlarm trigger) {alarmRepeatDuration = Just (repeats, duration)}
+            case runConformStrict (parseComponentFromText @Alarm (renderComponentText alarm)) of
+              Left _ -> shouldBeInvalid alarm
+              Right parsed -> do
+                shouldBeValid parsed
+                parsed `shouldBe` alarm
 
   describe "makeAudioAlarm" $ do
     it "has only a trigger" $

@@ -22,6 +22,22 @@ spec = do
     genValidSpec @Todo
     componentSpec @Todo
 
+    -- [section 3.8.2.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.5)
+    --
+    -- @
+    -- Purpose:  This property specifies a positive duration of time.
+    -- @
+    it "refuses exactly the DURATIONs that are not positive, when parsing strictly" $
+      forAllValid $ \uid ->
+        forAllValid $ \stamp ->
+          forAllValid $ \duration -> do
+            let todo = (makeTodo uid stamp) {todoDateTimeDueDuration = Just (Right duration)}
+            case runConformStrict (parseComponentFromText @Todo (renderComponentText todo)) of
+              Left _ -> shouldBeInvalid todo
+              Right parsed -> do
+                shouldBeValid parsed
+                parsed `shouldBe` todo
+
     -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
     --
     -- @

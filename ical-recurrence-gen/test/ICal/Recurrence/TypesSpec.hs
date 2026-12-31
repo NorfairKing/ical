@@ -25,10 +25,20 @@ spec = do
     genValidSpec @(Recurring Event)
     genValidSpec @(Recurring Todo)
     genValidSpec @(Recurring Journal)
+    it "is valid with exactly the durations that are positive" $
+      forAllValid $ \recurring ->
+        forAllValid $ \duration ->
+          (if durationSeconds duration > 0 then shouldBeValid else shouldBeInvalid)
+            (recurring :: Recurring ()) {recurringEnd = Just (Right duration)}
   describe "Occurrence" $ do
     genValidSpec @(Occurrence Event)
     genValidSpec @(Occurrence Todo)
     genValidSpec @(Occurrence Journal)
+    it "is valid with exactly the durations that are positive" $
+      forAllValid $ \occurrence ->
+        forAllValid $ \duration ->
+          (if durationSeconds duration > 0 then shouldBeValid else shouldBeInvalid)
+            (occurrence :: Occurrence ()) {occurrenceEnd = Just (Right duration)}
   describe "Resolved" $ do
     genValidSpec @(Resolved Event)
   describe "displayException" $ do

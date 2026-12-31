@@ -107,7 +107,7 @@ rubyIcalendarExclusions =
     -- The gem renders a zero duration as "P".
     exclusion
       "zero durations"
-      (rendersInvalid (inEvent ["DURATION:PT0S"]) :| [])
+      (rendersInvalid (inAlarm ["ACTION:AUDIO", "TRIGGER:PT0S"]) :| [])
       (everywhere withoutZeroDuration),
     -- The gem drops leap seconds.
     exclusion

@@ -20,3 +20,4 @@ Other options: [ValueDataTypeURI,ValueDataTypeBinary]
 Unreadable status code: "success"
 Unreadable version: "two"
 Integer out of range for ContentLineName {unContentLineName = "PERCENT-COMPLETE"} property: 101
+The DURATION must be positive, but is not: DurationTime (DurTime {durTimeSign = SignNegative, durTimeHour = 1, durTimeMinute = 0, durTimeSecond = 0})

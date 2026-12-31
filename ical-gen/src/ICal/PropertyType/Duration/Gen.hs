@@ -9,10 +9,15 @@ import Data.GenValidity.Text ()
 import Data.GenValidity.Time ()
 import ICal.PropertyType.Duration
 import ICal.Shrink.Gen
+import Test.QuickCheck (Gen, suchThat)
 
 instance GenValid Duration where
   genValid = genValidStructurallyWithoutExtraChecking
   shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
+
+-- | A duration that a DURATION property can have
+genPositiveDuration :: Gen Duration
+genPositiveDuration = genValid `suchThat` ((> 0) . durationSeconds)
 
 instance GenValid DurDate where
   genValid =

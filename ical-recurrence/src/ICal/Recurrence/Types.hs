@@ -79,7 +79,16 @@ data Recurring component = Recurring
   }
   deriving (Show, Eq, Ord, Generic, Functor)
 
-instance (Validity component) => Validity (Recurring component)
+instance (Validity component) => Validity (Recurring component) where
+  validate = validateRecurring
+
+{-# ANN validateRecurring ("DisableMutations" :: String) #-}
+validateRecurring :: (Validity component) => Recurring component -> Validation
+validateRecurring recurring =
+  mconcat
+    [ genericValidate recurring,
+      foldMap (foldMap validateDurationProperty) (recurringEnd recurring)
+    ]
 
 data Recurrence = Recurrence
   { recurrenceExceptionDateTimes :: !(Set ExceptionDateTimes),
@@ -129,7 +138,16 @@ data Occurrence component = Occurrence
   }
   deriving (Show, Eq, Ord, Generic, Functor)
 
-instance (Validity component) => Validity (Occurrence component)
+instance (Validity component) => Validity (Occurrence component) where
+  validate = validateOccurrence
+
+{-# ANN validateOccurrence ("DisableMutations" :: String) #-}
+validateOccurrence :: (Validity component) => Occurrence component -> Validation
+validateOccurrence occurrence =
+  mconcat
+    [ genericValidate occurrence,
+      foldMap (foldMap validateDurationProperty) (occurrenceEnd occurrence)
+    ]
 
 -- | An 'Occurrence' with its start and end resolved to instants
 data Resolved component = Resolved

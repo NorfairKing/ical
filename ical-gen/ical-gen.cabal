@@ -75,6 +75,9 @@ extra-source-files:
     test_resources/calendar/fixable/alarm-attendee-unreadable-parameter.fixed
     test_resources/calendar/fixable/alarm-attendee-unreadable-parameter.fixes
     test_resources/calendar/fixable/alarm-attendee-unreadable-parameter.ics
+    test_resources/calendar/fixable/alarm-duration-negative.fixed
+    test_resources/calendar/fixable/alarm-duration-negative.fixes
+    test_resources/calendar/fixable/alarm-duration-negative.ics
     test_resources/calendar/fixable/alarm-duration-without-repeat.fixed
     test_resources/calendar/fixable/alarm-duration-without-repeat.fixes
     test_resources/calendar/fixable/alarm-duration-without-repeat.ics
@@ -168,6 +171,12 @@ extra-source-files:
     test_resources/calendar/fixable/empty-rdate.fixed
     test_resources/calendar/fixable/empty-rdate.fixes
     test_resources/calendar/fixable/empty-rdate.ics
+    test_resources/calendar/fixable/event-duration-negative.fixed
+    test_resources/calendar/fixable/event-duration-negative.fixes
+    test_resources/calendar/fixable/event-duration-negative.ics
+    test_resources/calendar/fixable/event-duration-zero.fixed
+    test_resources/calendar/fixable/event-duration-zero.fixes
+    test_resources/calendar/fixable/event-duration-zero.ics
     test_resources/calendar/fixable/event-without-start.fixed
     test_resources/calendar/fixable/event-without-start.fixes
     test_resources/calendar/fixable/event-without-start.ics
@@ -348,6 +357,9 @@ extra-source-files:
     test_resources/calendar/fixable/status-in-progress.fixed
     test_resources/calendar/fixable/status-in-progress.fixes
     test_resources/calendar/fixable/status-in-progress.ics
+    test_resources/calendar/fixable/todo-duration-negative.fixed
+    test_resources/calendar/fixable/todo-duration-negative.fixes
+    test_resources/calendar/fixable/todo-duration-negative.ics
     test_resources/calendar/fixable/trailing-white-space-without-crlf.fixed
     test_resources/calendar/fixable/trailing-white-space-without-crlf.fixes
     test_resources/calendar/fixable/trailing-white-space-without-crlf.ics
@@ -498,6 +510,8 @@ extra-source-files:
     test_resources/calendar/valid/duration-without-start.rendered
     test_resources/calendar/valid/duration.ics
     test_resources/calendar/valid/duration.rendered
+    test_resources/calendar/valid/durations-of-any-sign.ics
+    test_resources/calendar/valid/durations-of-any-sign.rendered
     test_resources/calendar/valid/example.ics
     test_resources/calendar/valid/example.rendered
     test_resources/calendar/valid/exception.ics

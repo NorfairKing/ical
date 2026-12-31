@@ -419,6 +419,7 @@ validateEvent e@Event {..} =
       validateMDateTimeStartRRule eventDateTimeStart eventRecurrenceRules,
       validateMDateTimeStartEndValueType eventDateTimeStart (eventDateTimeEndDuration >>= either (Just . dateTimeEndToEither) (const Nothing)),
       validateMDateTimeStartEndLater eventDateTimeStart (eventDateTimeEndDuration >>= either (Just . dateTimeEndToEither) (const Nothing)),
+      foldMap (foldMap validateDurationProperty) eventDateTimeEndDuration,
       validateOtherProperties eventOtherProperties
     ]
 

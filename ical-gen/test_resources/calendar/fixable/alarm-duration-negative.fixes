@@ -1,0 +1,2 @@
+Property omitted because it did not parse: ContentLine {contentLineName = ContentLineName {unContentLineName = "DURATION"}, contentLineValue = ContentLineValue {contentLineValueParams = fromList [], contentLineValueRaw = "-PT5M"}} The DURATION must be positive, but is not: DurationTime (DurTime {durTimeSign = SignNegative, durTimeHour = 0, durTimeMinute = 5, durTimeSecond = 0})
+An alarm had a REPEAT without a DURATION, so the REPEAT was omitted: Repeat {unRepeat = 1}

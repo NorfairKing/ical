@@ -66,6 +66,8 @@ data PropertyParseError
   | PropertyParseErrorUnReadableStatusCode !Text
   | PropertyParseErrorUnReadableVersion !Text
   | PropertyParseErrorIntegerOutOfRange !ContentLineName !Int32
+  | -- | A DURATION that is zero or negative
+    PropertyParseErrorDurationNotPositive !Duration
   | -- | A property without a parameter that it requires, and that has no default
     PropertyParseErrorMissingParameter !ContentLineName !ParamName
   | -- | A hierarchical relationship with a URI, where only a UID is allowed
@@ -101,6 +103,8 @@ instance Exception PropertyParseError where
     PropertyParseErrorUnReadableVersion t -> unwords ["Unreadable version:", show @Text t]
     -- [check:ref PropertyParseErrorIntegerOutOfRange]
     PropertyParseErrorIntegerOutOfRange name i -> unwords ["Integer out of range for", show @ContentLineName name, "property:", show @Int32 i]
+    -- [check:ref PropertyParseErrorDurationNotPositive]
+    PropertyParseErrorDurationNotPositive duration -> unwords ["The DURATION must be positive, but is not:", show @Duration duration]
     -- [check:ref PropertyParseErrorMissingParameter]
     PropertyParseErrorMissingParameter name param -> unwords ["The property", show @ContentLineName name, "must have a parameter", show @ParamName param, "but does not."]
     -- [check:ref PropertyParseErrorHierarchicalRelationshipWithURI]
@@ -3377,7 +3381,10 @@ instance IsProperty Duration where
   --
   -- durparam   = *(";" other-param)
   -- @
-  propertyP = wrapPropertyTypeP id
+  propertyP = viaPropertyTypeP $ \duration ->
+    if durationSeconds duration > 0
+      then pure duration
+      else unfixableError $ PropertyParseErrorDurationNotPositive duration
 
   -- [section 3.8.2.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.5)
   --
@@ -3388,6 +3395,20 @@ instance IsProperty Duration where
   -- durparam   = *(";" other-param)
   -- @
   propertyB = propertyTypeB
+
+-- | That a duration can be the value of a DURATION property
+--
+-- [section 3.8.2.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.5)
+--
+-- @
+-- Purpose:  This property specifies a positive duration of time.
+-- @
+--
+-- A 'Duration' in another place, such as a TRIGGER, can be zero or negative.
+{-# ANN validateDurationProperty ("DisableMutations" :: String) #-}
+validateDurationProperty :: Duration -> Validation
+validateDurationProperty duration =
+  declare "The duration is positive" $ durationSeconds duration > 0
 
 -- | Free/Busy Time
 --

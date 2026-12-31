@@ -27,6 +27,22 @@ spec = do
           cover 20 (M.null (eventOtherProperties event)) "no unknown properties" True
     componentSpec @Event
 
+    -- [section 3.8.2.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.5)
+    --
+    -- @
+    -- Purpose:  This property specifies a positive duration of time.
+    -- @
+    it "refuses exactly the DURATIONs that are not positive, when parsing strictly" $
+      forAllValid $ \uid ->
+        forAllValid $ \stamp ->
+          forAllValid $ \duration -> do
+            let event = (makeEvent uid stamp) {eventDateTimeEndDuration = Just (Right duration)}
+            case runConformStrict (parseComponentFromText @Event (renderComponentText event)) of
+              Left _ -> shouldBeInvalid event
+              Right parsed -> do
+                shouldBeValid parsed
+                parsed `shouldBe` event
+
     -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
     --
     -- @

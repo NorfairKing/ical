@@ -926,7 +926,22 @@ spec = do
 
   describe "Duration" $ do
     genValidSpec @Duration
-    propertySpec @Duration
+
+    -- [section 3.8.2.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.5)
+    --
+    -- @
+    -- Purpose:  This property specifies a positive duration of time.
+    -- @
+    it "roundtrips every positive duration and refuses every other one" $
+      forAllValid $ \duration ->
+        runConformStrict (propertyContentLineP (propertyContentLineB duration))
+          `shouldBe` if durationSeconds duration > 0
+            then Right duration
+            else Left (Left (PropertyParseErrorDurationNotPositive duration))
+    -- [check:tag PropertyParseErrorDurationNotPositive] Make sure that this still reaches the error.
+    propertyRefusesSpec @Duration "DURATION:-PT1H" (PropertyParseErrorDurationNotPositive (DurationTime (DurTime SignNegative 1 0 0)))
+    propertyRefusesSpec @Duration "DURATION:PT0S" (PropertyParseErrorDurationNotPositive (DurationTime (DurTime SignPositive 0 0 0)))
+    propertyExampleSpec "DURATION:PT1S" (DurationTime (DurTime SignPositive 0 0 1))
 
     -- [section 3.8.2.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.5)
     --
@@ -2860,5 +2875,6 @@ spec = do
               PropertyParseErrorValueMismatch "IMAGE" Nothing Nothing [ValueDataTypeURI, ValueDataTypeBinary],
               PropertyParseErrorUnReadableStatusCode "success",
               PropertyParseErrorUnReadableVersion "two",
-              PropertyParseErrorIntegerOutOfRange "PERCENT-COMPLETE" 101
+              PropertyParseErrorIntegerOutOfRange "PERCENT-COMPLETE" 101,
+              PropertyParseErrorDurationNotPositive (DurationTime (DurTime SignNegative 1 0 0))
             ]

@@ -1,0 +1,1 @@
+Property omitted because it did not parse: ContentLine {contentLineName = ContentLineName {unContentLineName = "DURATION"}, contentLineValue = ContentLineValue {contentLineValueParams = fromList [], contentLineValueRaw = "PT0S"}} The DURATION must be positive, but is not: DurationTime (DurTime {durTimeSign = SignPositive, durTimeHour = 0, durTimeMinute = 0, durTimeSecond = 0})

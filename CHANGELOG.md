@@ -419,6 +419,12 @@
   Two date-times in different time zones are not compared.
   Two `TZID`s that differ only in case are the same time zone in this comparison,
   unless both are quoted, as `timeZoneIdentifierParamsReferToSame` tells.
+* **Breaking:** An `Event`, `Todo` or `Alarm` is valid only if its `DURATION` is
+  positive, as RFC 5545 section 3.8.2.5 requires.
+  Strict parsing refuses any other one as the new
+  `PropertyParseErrorDurationNotPositive`, and lenient parsing omits it as a
+  fixable error, along with the `REPEAT` that an alarm cannot have without it.
+  A `TRIGGER` and a `GAP` can still be zero or negative.
 * A `RecurrenceRule` with a `BYWEEKNO` is valid only if its `BYDAY` has no
   numbers, as RFC 5545 section 3.3.10 requires.
 * Names of components are case-insensitive, as in the grammar of RFC 5545, so
@@ -478,6 +484,8 @@
   the year before.
 * `Timestamp`, `RecurrenceError`, `ResolutionCtx` and `UnresolutionCtx` hold
   the `WholeLocalTime` and `WholeUTCTime` of ical 0.4.0.0.
+* **Breaking:** A `Recurring` or `Occurrence` is valid only if its `Duration` is
+  positive, as in the component or the period that it comes from.
 
 * The last onset of a STANDARD or DAYLIGHT observance at a UTC UNTIL is no
   longer dropped in a time zone ahead of UTC: the UNTIL is compared with the

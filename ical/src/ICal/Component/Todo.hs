@@ -354,6 +354,7 @@ validateTodo t@Todo {..} =
       validateMDateTimeStartRRule todoDateTimeStart todoRecurrenceRules,
       validateMDateTimeStartEndValueType todoDateTimeStart (todoDateTimeDueDuration >>= either (Just . dateTimeDueToEither) (const Nothing)),
       validateMDateTimeStartEndLater todoDateTimeStart (todoDateTimeDueDuration >>= either (Just . dateTimeDueToEither) (const Nothing)),
+      foldMap (foldMap validateDurationProperty) todoDateTimeDueDuration,
       validateOtherProperties todoOtherProperties
     ]
 

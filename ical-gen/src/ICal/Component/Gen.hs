@@ -37,7 +37,7 @@ import Data.Void
 import ICal
 import ICal.ContentLine.Gen ()
 import ICal.Property.Gen ()
-import ICal.PropertyType.Duration.Gen ()
+import ICal.PropertyType.Duration.Gen (genPositiveDuration)
 import ICal.PropertyType.Gen ()
 import ICal.PropertyType.RecurrenceRule.Gen ()
 import ICal.Shrink.Gen
@@ -271,9 +271,9 @@ instance GenValid Event where
       Just dtstart -> genSetOf $ genValid >>= fixUntilCount dtstart
 
     eventDateTimeEndDuration <- case eventDateTimeStart of
-      Nothing -> genValid
+      Nothing -> genEndOrDuration
       Just dtstart ->
-        genValid `suchThatMap` \case
+        genEndOrDuration `suchThatMap` \case
           Nothing -> Just Nothing
           Just (Left end) -> Just . Left . dateTimeEndFromEither <$> fixEndValueType dtstart (dateTimeEndToEither end)
           Just (Right duration) -> Just (Just (Right duration))
@@ -296,6 +296,10 @@ instance GenValid Event where
     eventReferenceIdentifiers <- genValid
     eventOtherProperties <- genOtherProperties
     pure $ runIdentity $ omitEventEndNotLater (const (pure ())) Event {..}
+
+-- | The end or the DURATION of an event or a to-do, if any
+genEndOrDuration :: (GenValid end) => Gen (Maybe (Either end Duration))
+genEndOrDuration = genMaybe $ oneof [Left <$> genValid, Right <$> genPositiveDuration]
 
 instance GenValid Todo where
   shrinkValid = shrinkValidFieldByField
@@ -325,9 +329,9 @@ instance GenValid Todo where
       Just dtstart -> genSetOf $ genValid >>= fixUntilCount dtstart
 
     todoDateTimeDueDuration <- case todoDateTimeStart of
-      Nothing -> genValid
+      Nothing -> genEndOrDuration
       Just dtstart ->
-        genValid `suchThatMap` \case
+        genEndOrDuration `suchThatMap` \case
           Nothing -> Just Nothing
           Just (Left due) -> Just . Left . dateTimeDueFromEither <$> fixEndValueType dtstart (dateTimeDueToEither due)
           Just (Right duration) -> Just (Just (Right duration))
@@ -402,7 +406,7 @@ instance GenValid Alarm where
   genValid = do
     alarmAction <- genValid
     alarmTrigger <- genValid
-    alarmRepeatDuration <- genValid
+    alarmRepeatDuration <- genMaybe $ (,) <$> genValid <*> genPositiveDuration
     alarmAttachments <- genValid
     alarmRelatedTos <- genValid
     alarmConcepts <- genValid

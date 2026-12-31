@@ -23,13 +23,9 @@ instance GenValid RecurrenceEnd where
   genValid = genValidStructurallyWithoutExtraChecking
   shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
 
-instance (GenValid component) => GenValid (Recurring component) where
-  genValid = genValidStructurallyWithoutExtraChecking
-  shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
+instance (GenValid component) => GenValid (Recurring component)
 
-instance (GenValid component) => GenValid (Occurrence component) where
-  genValid = genValidStructurallyWithoutExtraChecking
-  shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
+instance (GenValid component) => GenValid (Occurrence component)
 
 instance (GenValid component) => GenValid (Resolved component) where
   genValid = genValidStructurallyWithoutExtraChecking

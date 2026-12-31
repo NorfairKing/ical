@@ -346,6 +346,7 @@ validateAlarm :: Alarm -> Validation
 validateAlarm alarm@Alarm {..} =
   mconcat
     [ genericValidate alarm,
+      foldMap (validateDurationProperty . snd) alarmRepeatDuration,
       case alarmAction of
         -- [section 3.6.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.6)
         --
