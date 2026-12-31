@@ -376,6 +376,14 @@ uncoveredText unquoted covered rfc =
           )
           (M.toList bySection)
 
+-- | Whether a section would have uncovered text if it were not listed as one
+-- that need not be quoted.
+needsUnquotedSection :: [UnquotedSection] -> IntSet -> Rfc -> UnquotedSection -> Bool
+needsUnquotedSection unquoted covered rfc section =
+  any
+    (sectionWithin (unquotedSectionId section) . uncoveredSection)
+    (uncoveredText (filter (/= section) unquoted) covered rfc)
+
 -- | Whether a match is in the part of the spec that a hint points at.
 --
 -- A section hint has to name the smallest section that contains the whole

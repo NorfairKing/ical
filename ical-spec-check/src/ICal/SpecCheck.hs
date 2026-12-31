@@ -290,11 +290,16 @@ produceReport Settings {..} = do
   let needlesslyExemptRules = filter (\e -> not (any (exemptsRule e . fst) unimplemented)) exemptRules
   let coverage = M.unionsWith (<>) (map matchCoverage matches)
   let uncovered = concatMap (\rfc -> uncoveredText unquoted (M.findWithDefault mempty (rfcName rfc) coverage) rfc) implementedRfcs
+  let isNeeded u =
+        any
+          (\rfc -> rfcName rfc == unquotedSectionRfc u && needsUnquotedSection unquoted (M.findWithDefault mempty (rfcName rfc) coverage) rfc u)
+          implementedRfcs
+  let needlesslyUnquoted = filter (not . isNeeded) unquoted
   pure
     Report
       { reportRfcs = rfcs,
         reportSpecErrors = erratumParseErrors ++ erratumTextErrors,
-        reportUnquotedSectionErrors = unquotedParseErrors ++ unknownUnquoted,
+        reportUnquotedSectionErrors = unquotedParseErrors ++ unknownUnquoted ++ map (\u -> renderNeedless settingsUnquotedSections [unRfcName (unquotedSectionRfc u), unSectionId (unquotedSectionId u)]) needlesslyUnquoted,
         reportQuoteErrors = concatMap fileResultQuoteErrors fileResults,
         reportLinkProblems = concatMap fileResultLinkProblems fileResults,
         reportIncorrect = concatMap fileResultIncorrect fileResults,
