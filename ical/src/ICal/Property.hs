@@ -134,6 +134,16 @@ data PropertyFixableError
   | -- | A value that is a DATE, or a list of them, without the VALUE parameter
     -- that says so, which is read as a DATE
     PropertyFixableErrorDateWithoutValueDataType !ContentLineName !Text
+  | -- | A parameter on the BEGIN or the END of a component, which is omitted
+    --
+    -- [section 3.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.4)
+    --
+    -- @
+    -- icalobject = "BEGIN" ":" "VCALENDAR" CRLF
+    --              icalbody
+    --              "END" ":" "VCALENDAR" CRLF
+    -- @
+    PropertyFixableErrorDelimiterParameterOmitted !ContentLineName !ParamName !(NonEmpty ParamValue)
   | -- | A hierarchical relationship with a TEXT, where only a UID is allowed,
     -- which is read as a UID
     PropertyFixableErrorHierarchicalRelationshipWithText !RelationshipType !Text
@@ -163,6 +173,9 @@ instance Exception PropertyFixableError where
     -- [check:ref PropertyFixableErrorDateWithoutValueDataType]
     PropertyFixableErrorDateWithoutValueDataType name t ->
       unwords ["The value of", show @ContentLineName name, "is a DATE, but it has no VALUE parameter that says so, so it was read as a DATE:", show @Text t]
+    -- [check:ref PropertyFixableErrorDelimiterParameterOmitted]
+    PropertyFixableErrorDelimiterParameterOmitted name paramName values ->
+      unwords ["The property", show @ContentLineName name, "must not have parameters, so this one was omitted:", show @ParamName paramName, show @(NonEmpty ParamValue) values]
     -- [check:ref PropertyFixableErrorHierarchicalRelationshipWithText]
     PropertyFixableErrorHierarchicalRelationshipWithText relationshipType t ->
       unwords ["A relationship of type", show @RelationshipType relationshipType, "must have a UID as its value, but has a TEXT, so it was read as a UID:", show @Text t]
@@ -456,6 +469,29 @@ propertyParamListP clv =
     listParam $
       contentLineValueParams clv
 
+-- | A delimiter of a component, which has no parameters.
+--
+-- [section 3.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.4)
+--
+-- @
+-- icalobject = "BEGIN" ":" "VCALENDAR" CRLF
+--              icalbody
+--              "END" ":" "VCALENDAR" CRLF
+-- @
+--
+-- Parsing omits each parameter without reading its value, as a fixable error.
+-- That includes a VALUE, because the grammar leaves no other value type to
+-- choose.
+delimiterP ::
+  forall property.
+  (IsProperty property) =>
+  (Text -> property) ->
+  (ContentLineValue -> Conform PropertyParseError PropertyFixableError Void property)
+delimiterP func clv = do
+  forM_ (M.toList (contentLineValueParams clv)) $ \(name, values) ->
+    emitFixableError $ PropertyFixableErrorDelimiterParameterOmitted (propertyName (Proxy :: Proxy property)) name values
+  wrapPropertyTypeP func clv {contentLineValueParams = M.empty}
+
 -- | BEGIN of a calendar property
 newtype Begin = Begin {unBegin :: Text}
   deriving (Show, Eq, Ord, Generic)
@@ -474,7 +510,7 @@ instance IsProperty Begin where
   --              icalbody
   --              "END" ":" "VCALENDAR" CRLF
   -- @
-  propertyP = wrapPropertyTypeP Begin
+  propertyP = delimiterP Begin
 
   -- [section 3.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.4)
   --
@@ -503,7 +539,7 @@ instance IsProperty End where
   --              icalbody
   --              "END" ":" "VCALENDAR" CRLF
   -- @
-  propertyP = wrapPropertyTypeP End
+  propertyP = delimiterP End
 
   -- [section 3.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.4)
   --

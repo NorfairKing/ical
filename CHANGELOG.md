@@ -65,6 +65,13 @@
   An end during 9999-12-31 cannot get the date value type of its start, because
   the next day cannot be written, so `fixEndValueType` returns a `Maybe` and
   parsing such an end fails with `CalendarParseErrorEndValueTypeUnfixable`.
+* Strict parsing refuses a parameter on the `BEGIN` or the `END` of a calendar or a
+  component, as in `BEGIN;X-A=b:VCALENDAR`, because the grammar in RFC 5545 sections
+  3.4 and 3.6 has none.
+  Lenient parsing omits it, reporting
+  `PropertyFixableErrorDelimiterParameterOmitted`. Before, it did not report it.
+  Lenient parsing used to fail on a `VALUE` other than `TEXT`, as in
+  `END;VALUE=DATE:VEVENT`, and now omits that too.
 * A `Calendar` is valid only with at least one component, as RFC 5545
   section 3.6 requires. Parsing a `VCALENDAR` without one fails with
   `CalendarParseErrorCalendarWithoutComponents`.

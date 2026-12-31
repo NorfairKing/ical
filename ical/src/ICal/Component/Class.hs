@@ -355,14 +355,17 @@ parseGeneralComponentHelper ::
 parseGeneralComponentHelper = \case
   [] -> unfixableError $ CalendarParseErrorGeneralComponent ComponentParseErrorMissingBegin
   (firstCL : restCLs) -> do
-    Begin beginName <-
-      conformMapAll
-        CalendarParseErrorProperty
-        CalendarParseFixableErrorProperty
-        absurd
-        $ propertyContentLineP firstCL
+    Begin beginName <- delimiterContentLineP firstCL
     go (ComponentName (CI.mk beginName)) M.empty M.empty restCLs
   where
+    delimiterContentLineP ::
+      (IsProperty delimiter) =>
+      ContentLine ->
+      CP delimiter
+    delimiterContentLineP =
+      conformMapAll CalendarParseErrorProperty CalendarParseFixableErrorProperty absurd
+        . propertyContentLineP
+
     go ::
       ComponentName ->
       Map ContentLineName (NonEmpty ContentLineValue) ->
@@ -378,13 +381,7 @@ parseGeneralComponentHelper = \case
       (cl : rest) ->
         case contentLineName cl of
           "END" -> do
-            End name' <-
-              conformMapAll
-                CalendarParseErrorProperty
-                CalendarParseFixableErrorProperty
-                absurd
-                $ propertyContentLineP
-                  cl
+            End name' <- delimiterContentLineP cl
             if ComponentName (CI.mk name') == name
               then
                 pure

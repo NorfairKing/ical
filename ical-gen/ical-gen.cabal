@@ -37,8 +37,6 @@ extra-source-files:
     test_resources/calendar/error/dtstamp-value-type.ics
     test_resources/calendar/error/empty.error
     test_resources/calendar/error/empty.ics
-    test_resources/calendar/error/end-with-value-type.error
-    test_resources/calendar/error/end-with-value-type.ics
     test_resources/calendar/error/missing-begin.error
     test_resources/calendar/error/missing-begin.ics
     test_resources/calendar/error/missing-end-event.error
@@ -171,6 +169,9 @@ extra-source-files:
     test_resources/calendar/fixable/empty-rdate.fixed
     test_resources/calendar/fixable/empty-rdate.fixes
     test_resources/calendar/fixable/empty-rdate.ics
+    test_resources/calendar/fixable/end-with-value-type.fixed
+    test_resources/calendar/fixable/end-with-value-type.fixes
+    test_resources/calendar/fixable/end-with-value-type.ics
     test_resources/calendar/fixable/event-duration-negative.fixed
     test_resources/calendar/fixable/event-duration-negative.fixes
     test_resources/calendar/fixable/event-duration-negative.ics
@@ -273,6 +274,15 @@ extra-source-files:
     test_resources/calendar/fixable/other-property-invalid.fixed
     test_resources/calendar/fixable/other-property-invalid.fixes
     test_resources/calendar/fixable/other-property-invalid.ics
+    test_resources/calendar/fixable/parameter-on-begin-of-calendar.fixed
+    test_resources/calendar/fixable/parameter-on-begin-of-calendar.fixes
+    test_resources/calendar/fixable/parameter-on-begin-of-calendar.ics
+    test_resources/calendar/fixable/parameter-on-begin-of-event.fixed
+    test_resources/calendar/fixable/parameter-on-begin-of-event.fixes
+    test_resources/calendar/fixable/parameter-on-begin-of-event.ics
+    test_resources/calendar/fixable/parameter-on-end-of-calendar.fixed
+    test_resources/calendar/fixable/parameter-on-end-of-calendar.fixes
+    test_resources/calendar/fixable/parameter-on-end-of-calendar.ics
     test_resources/calendar/fixable/parameter-quoted.fixed
     test_resources/calendar/fixable/parameter-quoted.fixes
     test_resources/calendar/fixable/parameter-quoted.ics

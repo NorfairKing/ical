@@ -32,6 +32,31 @@ import Test.Syd.Validity hiding (Location)
 
 spec :: Spec
 spec = do
+  describe "Begin" $ do
+    propertyExampleSpec "BEGIN:VEVENT" (Begin "VEVENT")
+    -- [check:tag PropertyFixableErrorDelimiterParameterOmitted] Make sure that this still reaches the error.
+    propertyFixesSpec
+      "BEGIN;X-A=b,c;X-D=e:VEVENT"
+      (Begin "VEVENT")
+      ( PropertyFixableErrorDelimiterParameterOmitted "BEGIN" "X-A" ("b" :| ["c"])
+          :| [PropertyFixableErrorDelimiterParameterOmitted "BEGIN" "X-D" ("e" :| [])]
+      )
+    propertyFixesSpec
+      "BEGIN;VALUE=TEXT:VEVENT"
+      (Begin "VEVENT")
+      (PropertyFixableErrorDelimiterParameterOmitted "BEGIN" "VALUE" ("TEXT" :| []) :| [])
+
+  describe "End" $ do
+    propertyExampleSpec "END:VEVENT" (End "VEVENT")
+    propertyFixesSpec
+      "END;X-A=b:VEVENT"
+      (End "VEVENT")
+      (PropertyFixableErrorDelimiterParameterOmitted "END" "X-A" ("b" :| []) :| [])
+    propertyFixesSpec
+      "END;VALUE=DATE:VEVENT"
+      (End "VEVENT")
+      (PropertyFixableErrorDelimiterParameterOmitted "END" "VALUE" ("DATE" :| []) :| [])
+
   describe "CalendarScale" $ do
     genValidSpec @CalendarScale
     propertySpec @CalendarScale
