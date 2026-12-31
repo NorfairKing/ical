@@ -514,6 +514,15 @@ extra-source-files:
     test_resources/calendar/fixable/without-crlf.fixed
     test_resources/calendar/fixable/without-crlf.fixes
     test_resources/calendar/fixable/without-crlf.ics
+    test_resources/calendar/fixable/wrong-value-type-dtstamp.fixed
+    test_resources/calendar/fixable/wrong-value-type-dtstamp.fixes
+    test_resources/calendar/fixable/wrong-value-type-dtstamp.ics
+    test_resources/calendar/fixable/wrong-value-type-unparseable.fixed
+    test_resources/calendar/fixable/wrong-value-type-unparseable.fixes
+    test_resources/calendar/fixable/wrong-value-type-unparseable.ics
+    test_resources/calendar/fixable/wrong-value-type.fixed
+    test_resources/calendar/fixable/wrong-value-type.fixes
+    test_resources/calendar/fixable/wrong-value-type.ics
     test_resources/calendar/valid/attendee-email-and-language.ics
     test_resources/calendar/valid/attendee-email-and-language.rendered
     test_resources/calendar/valid/boolean-in-any-case.ics

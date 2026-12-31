@@ -408,6 +408,10 @@ spec = do
   describe "DateTimeCompleted" $ do
     genValidSpec @DateTimeCompleted
     propertySpec @DateTimeCompleted
+    propertyFixesSpec
+      "COMPLETED;VALUE=TEXT:20200101T000000Z"
+      (DateTimeCompleted (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 2020 01 01) (WholeTimeOfDay 00 00 00))))
+      (PropertyFixableErrorWrongValueDataType "COMPLETED" ("TEXT" :| []) ValueDataTypeDateTime :| [])
 
     -- [section 3.8.2.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.1)
     --
@@ -421,6 +425,16 @@ spec = do
   describe "DateTimeStamp" $ do
     genValidSpec @DateTimeStamp
     propertySpec @DateTimeStamp
+    propertyFixesSpec
+      "DTSTAMP;VALUE=TEXT:20200101T000000Z"
+      (DateTimeStamp (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 2020 01 01) (WholeTimeOfDay 00 00 00))))
+      (PropertyFixableErrorWrongValueDataType "DTSTAMP" ("TEXT" :| []) ValueDataTypeDateTime :| [])
+    propertyFixesSpec
+      "DTSTAMP;VALUE=DATE;TZID=Europe/Zurich:20200101T120000"
+      (DateTimeStamp (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 2020 01 01) (WholeTimeOfDay 12 00 00))))
+      ( PropertyFixableErrorWrongValueDataType "DTSTAMP" ("DATE" :| []) ValueDataTypeDateTime
+          :| [PropertyFixableErrorDateTimeNotUTC (DateTimeZoned "Europe/Zurich" (WholeLocalTime (fromGregorian 2020 01 01) (WholeTimeOfDay 12 00 00)))]
+      )
     propertyParseExampleSpec
       "DTSTAMP;VALUE=DATE-TIME:19971210T080000Z"
       (DateTimeStamp (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 1997 12 10) (WholeTimeOfDay 08 00 00))))
@@ -615,6 +629,28 @@ spec = do
   describe "Created" $ do
     genValidSpec @Created
     propertySpec @Created
+    -- [check:tag PropertyFixableErrorWrongValueDataType] Make sure that this still reaches the error.
+    propertyFixesSpec
+      "CREATED;VALUE=TEXT:20200101T000000Z"
+      (Created (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 2020 01 01) (WholeTimeOfDay 00 00 00))))
+      (PropertyFixableErrorWrongValueDataType "CREATED" ("TEXT" :| []) ValueDataTypeDateTime :| [])
+    propertyFixesSpec
+      "CREATED;VALUE=TEXT,URI:20200101T000000Z"
+      (Created (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 2020 01 01) (WholeTimeOfDay 00 00 00))))
+      (PropertyFixableErrorWrongValueDataType "CREATED" ("TEXT" :| ["URI"]) ValueDataTypeDateTime :| [])
+    propertyFixesSpec
+      "CREATED;VALUE=\"TEXT\":20200101T000000Z"
+      (Created (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 2020 01 01) (WholeTimeOfDay 00 00 00))))
+      (PropertyFixableErrorWrongValueDataType "CREATED" (ParamValueQuoted "TEXT" :| []) ValueDataTypeDateTime :| [])
+    propertyFixesSpec
+      "CREATED;VALUE=\"a b\":20200101T000000Z"
+      (Created (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 2020 01 01) (WholeTimeOfDay 00 00 00))))
+      (PropertyFixableErrorWrongValueDataType "CREATED" (ParamValueQuoted "a b" :| []) ValueDataTypeDateTime :| [])
+    propertyFixesSpec
+      "CREATED;VALUE=\"DATE-TIME\":20200101T000000Z"
+      (Created (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 2020 01 01) (WholeTimeOfDay 00 00 00))))
+      (PropertyFixableErrorPropertyType (PropertyTypeFixableErrorParameter (ParameterParseFixableErrorQuotedValue "VALUE" "DATE-TIME")) :| [])
+    propertyRefusesSpec @Created "CREATED;VALUE=DATE:20200101" (PropertyParseErrorPropertyType (PropertyTypeParseErrorUnexpectedValueType ValueDataTypeDate ValueDataTypeDateTime))
     propertyExampleSpec
       "CREATED:19960329T133000Z"
       (Created (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 1996 03 29) (WholeTimeOfDay 13 30 00))))
@@ -771,6 +807,10 @@ spec = do
   describe "LastModified" $ do
     genValidSpec @LastModified
     propertySpec @LastModified
+    propertyFixesSpec
+      "LAST-MODIFIED;VALUE=TEXT:20200101T000000Z"
+      (LastModified (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 2020 01 01) (WholeTimeOfDay 00 00 00))))
+      (PropertyFixableErrorWrongValueDataType "LAST-MODIFIED" ("TEXT" :| []) ValueDataTypeDateTime :| [])
     -- From the spec:
     -- [section 3.8.7.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.7.3)
     --
@@ -1964,6 +2004,9 @@ spec = do
       "RDATE;VALUE=DATE:19970101,19970120,19970217,19970421,19970526,19970704,19970901,19971014,19971128,19971129,19971225"
       ex4
 
+  describe "RecurrenceRule" $
+    propertySpec @RecurrenceRule
+
   describe "Action" $ do
     genValidSpec @Action
     propertySpec @Action
@@ -2092,6 +2135,11 @@ spec = do
     genValidSpec @RequestStatusCode
     genValidSpec @RequestStatusLevel
     propertySpec @RequestStatus
+    propertyFixesSpec
+      "REQUEST-STATUS;VALUE=INTEGER:2.0;Success"
+      (makeRequestStatus (RequestStatusCode (RequestStatusLevel "2") (RequestStatusLevel "0") Nothing) "Success")
+      (PropertyFixableErrorWrongValueDataType "REQUEST-STATUS" ("INTEGER" :| []) ValueDataTypeText :| [])
+    propertyRefusesSpec @RequestStatus "REQUEST-STATUS;VALUE=INTEGER:2" (PropertyParseErrorPropertyType (PropertyTypeParseErrorUnexpectedValueType ValueDataTypeInteger ValueDataTypeText))
     -- [check:tag PropertyParseErrorUnReadableStatusCode] Make sure that this still reaches the error.
     propertyRefusesSpec @RequestStatus "REQUEST-STATUS:success;Success" (PropertyParseErrorUnReadableStatusCode "success;Success")
     propertyRefusesSpec @RequestStatus "REQUEST-STATUS:2.0" (PropertyParseErrorUnReadableStatusCode "2.0")

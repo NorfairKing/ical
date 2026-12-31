@@ -362,6 +362,18 @@ propertySpec = withFrozenCallStack $ do
               Left err -> expectationFailure $ show err
               Right actual -> actual `shouldBe` a
 
+  it "refuses a value type that the property cannot have, when parsing strictly" $
+    forAllValid $ \a -> do
+      let ContentLine name value = propertyContentLineB (a :: a)
+      let valueType = ValueDataTypeOther (ParamValueUnquoted (CI.mk (T.pack "X-OTHER")))
+      let mistyped = ContentLine name (insertParam valueType value)
+      context (show mistyped) $
+        case runConformStrict $ propertyContentLineP mistyped of
+          Left _ -> pure ()
+          Right actual ->
+            expectationFailure $
+              unlines ["Should have refused this value but parsed it into:", ppShow (actual :: a)]
+
 instance GenValid OtherPropertyValue where
   genValid =
     oneof

@@ -226,6 +226,14 @@
   and `COMPLETED` must be in UTC. Parsing one that is not reads it as if it
   were in UTC, as the fixable error `PropertyFixableErrorDateTimeNotUTC`.
   `utcDateTimeP` parses such a date-time.
+* `CREATED`, `LAST-MODIFIED`, `COMPLETED`, `DTSTAMP` and `REQUEST-STATUS` with a
+  `VALUE` parameter that gives another value type, as in
+  `CREATED;VALUE=TEXT:20200101T000000Z`, no longer parse strictly.
+  Lenient parsing ignores the parameter, as the fixable error
+  `PropertyFixableErrorWrongValueDataType`, if the value parses without it.
+  Otherwise it omits the property, or fails when that is the required `DTSTAMP`.
+  The `VALUE` of these properties was not looked at before, so one in quotes, as
+  in `CREATED;VALUE="DATE-TIME":20200101T000000Z`, is now a fixable error too.
 
 * A `GEO` latitude of -90, the South Pole, is valid.
 * `GEO` renders its floats without an exponent, as the `float` grammar

@@ -131,6 +131,9 @@ data PropertyFixableError
   | -- | A property without the VALUE parameter that it requires, which is read
     -- as the only value type that it can have
     PropertyFixableErrorMissingValueDataType !ContentLineName !ValueDataType
+  | -- | A VALUE parameter that gives another value type than the property can
+    -- have, which is ignored because the value parses without it
+    PropertyFixableErrorWrongValueDataType !ContentLineName !(NonEmpty ParamValue) !ValueDataType
   | -- | A value that is a DATE, or a list of them, without the VALUE parameter
     -- that says so, which is read as a DATE
     PropertyFixableErrorDateWithoutValueDataType !ContentLineName !Text
@@ -170,6 +173,9 @@ instance Exception PropertyFixableError where
     -- [check:ref PropertyFixableErrorMissingValueDataType]
     PropertyFixableErrorMissingValueDataType name valueDataType ->
       unwords ["The property", show @ContentLineName name, "must have a VALUE parameter, but does not, so its value type was assumed to be", show @ValueDataType valueDataType]
+    -- [check:ref PropertyFixableErrorWrongValueDataType]
+    PropertyFixableErrorWrongValueDataType name values expected ->
+      unwords ["The VALUE parameter of", show @ContentLineName name, "gives a value type that the property cannot have, so it was ignored and the value was read as", concat [show @ValueDataType expected, ":"], show @(NonEmpty ParamValue) values]
     -- [check:ref PropertyFixableErrorDateWithoutValueDataType]
     PropertyFixableErrorDateWithoutValueDataType name t ->
       unwords ["The value of", show @ContentLineName name, "is a DATE, but it has no VALUE parameter that says so, so it was read as a DATE:", show @Text t]
@@ -362,6 +368,37 @@ wrapDateTimeOrDateP fromDateTime fromDate clv = do
       forM_ (M.lookup timeZoneName params) $
         emitFixableError . PropertyFixableErrorPropertyType . PropertyTypeFixableErrorParameterOmitted timeZoneName
       pure (fromDate date)
+
+-- | Parse a property that can only have this value type, with a parser that does
+-- not look at its VALUE parameter.
+--
+-- If the VALUE parameter gives another value type, then lenient parsing ignores
+-- it, as a fixable error, but only if the value parses without it.
+--
+-- [RFC 5545 section 3.2.20](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.20)
+--
+-- @
+-- valuetypeparam = "VALUE" "=" valuetype
+-- [...]
+-- If the property's value is the default value type, then this
+-- parameter need not be specified.  However, if the property's
+-- default value type is overridden by some other allowable value
+-- type, then this parameter MUST be specified.
+-- @
+ignoringWrongValueTypeP ::
+  forall property.
+  (IsProperty property) =>
+  ValueDataType ->
+  (ContentLineValue -> Conform PropertyParseError PropertyFixableError Void property) ->
+  (ContentLineValue -> Conform PropertyParseError PropertyFixableError Void property)
+ignoringWrongValueTypeP expected parser clv = do
+  let valueTypeP = conformMapAll PropertyParseErrorPropertyType PropertyFixableErrorPropertyType id $ propertyTypeValueTypeP expected clv
+  let mValues = M.lookup (parameterName (Proxy :: Proxy ValueDataType)) (contentLineValueParams clv)
+  case (mValues, runConformLenient valueTypeP, runConformLenient (parser clv)) of
+    (Just values, Left _, Right _) ->
+      emitFixableError $ PropertyFixableErrorWrongValueDataType (propertyName (Proxy :: Proxy property)) values expected
+    _ -> valueTypeP
+  parser clv
 
 -- | A date-time that the spec requires to be in UTC.
 --
@@ -2928,7 +2965,7 @@ instance IsProperty DateTimeCompleted where
   --
   -- compparam  = *(";" other-param)
   -- @
-  propertyP = fmap DateTimeCompleted . utcDateTimeP
+  propertyP = ignoringWrongValueTypeP ValueDataTypeDateTime $ fmap DateTimeCompleted . utcDateTimeP
 
   -- [section 3.8.2.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.1)
   --
@@ -6795,7 +6832,7 @@ instance IsProperty Created where
   --
   -- creaparam  = *(";" other-param)
   -- @
-  propertyP = fmap Created . conformMapAll PropertyParseErrorPropertyType PropertyFixableErrorPropertyType id . dateTimeUTCP
+  propertyP = ignoringWrongValueTypeP ValueDataTypeDateTime $ fmap Created . conformMapAll PropertyParseErrorPropertyType PropertyFixableErrorPropertyType id . dateTimeUTCP
 
   -- [section 3.8.7.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.7.1)
   --
@@ -6896,7 +6933,7 @@ instance IsProperty DateTimeStamp where
   --
   -- stmparam   = *(";" other-param)
   -- @
-  propertyP = fmap DateTimeStamp . utcDateTimeP
+  propertyP = ignoringWrongValueTypeP ValueDataTypeDateTime $ fmap DateTimeStamp . utcDateTimeP
 
   -- [section 3.8.7.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.7.2)
   --
@@ -6975,7 +7012,7 @@ instance IsProperty LastModified where
   --
   -- lstparam   = *(";" other-param)
   -- @
-  propertyP = fmap LastModified . conformMapAll PropertyParseErrorPropertyType PropertyFixableErrorPropertyType id . dateTimeUTCP
+  propertyP = ignoringWrongValueTypeP ValueDataTypeDateTime $ fmap LastModified . conformMapAll PropertyParseErrorPropertyType PropertyFixableErrorPropertyType id . dateTimeUTCP
 
   -- [section 3.8.7.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.7.3)
   --
@@ -7270,7 +7307,7 @@ instance IsProperty RequestStatus where
   -- rstatus    = "REQUEST-STATUS" rstatparam ":"
   --              statcode ";" statdesc [";" extdata] CRLF
   -- @
-  propertyP clv = do
+  propertyP = ignoringWrongValueTypeP ValueDataTypeText $ \clv -> do
     let t = contentLineValueRaw clv
     case splitOnSemicolons t of
       code : description : exceptionData -> do

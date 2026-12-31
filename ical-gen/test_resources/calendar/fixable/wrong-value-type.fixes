@@ -1,0 +1,4 @@
+The VALUE parameter of ContentLineName {unContentLineName = "CREATED"} gives a value type that the property cannot have, so it was ignored and the value was read as ValueDataTypeDateTime: ParamValueUnquoted "TEXT" :| []
+The VALUE parameter of ContentLineName {unContentLineName = "LAST-MODIFIED"} gives a value type that the property cannot have, so it was ignored and the value was read as ValueDataTypeDateTime: ParamValueUnquoted "TEXT" :| []
+The VALUE parameter of ContentLineName {unContentLineName = "REQUEST-STATUS"} gives a value type that the property cannot have, so it was ignored and the value was read as ValueDataTypeText: ParamValueUnquoted "INTEGER" :| []
+The VALUE parameter of ContentLineName {unContentLineName = "COMPLETED"} gives a value type that the property cannot have, so it was ignored and the value was read as ValueDataTypeDateTime: ParamValueUnquoted "TEXT" :| []
