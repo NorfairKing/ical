@@ -21,7 +21,7 @@ module ICal.Property where
 import Conformance
 import Control.DeepSeq
 import Control.Exception
-import Control.Monad (forM_, mfilter, when)
+import Control.Monad (forM_, mfilter, unless, when)
 import Data.Bits (Bits, toIntegralSized)
 import qualified Data.CaseInsensitive as CI
 import qualified Data.Char as Char
@@ -72,6 +72,8 @@ data PropertyParseError
     PropertyParseErrorMissingParameter !ContentLineName !ParamName
   | -- | A hierarchical relationship with a URI, where only a UID is allowed
     PropertyParseErrorHierarchicalRelationshipWithURI !RelationshipType !URI
+  | -- | An image with a format type that is not an image
+    PropertyParseErrorImageFormatTypeNotImage !FormatType
   deriving (Show, Eq, Ord)
 
 instance Exception PropertyParseError where
@@ -109,6 +111,8 @@ instance Exception PropertyParseError where
     PropertyParseErrorMissingParameter name param -> unwords ["The property", show @ContentLineName name, "must have a parameter", show @ParamName param, "but does not."]
     -- [check:ref PropertyParseErrorHierarchicalRelationshipWithURI]
     PropertyParseErrorHierarchicalRelationshipWithURI relationshipType uri -> unwords ["A relationship of type", show @RelationshipType relationshipType, "must have a UID as its value, but has a URI:", show @URI uri]
+    -- [check:ref PropertyParseErrorImageFormatTypeNotImage]
+    PropertyParseErrorImageFormatTypeNotImage formatType -> unwords ["The format type of an image must be an image type, but is:", show @FormatType formatType]
     -- [check:ref PropertyParseErrorValueMismatch]
     PropertyParseErrorValueMismatch name actualType mDefaultType otherTypes ->
       unlines
@@ -7548,7 +7552,23 @@ data Image = Image
   }
   deriving (Show, Eq, Ord, Generic)
 
-instance Validity Image
+instance Validity Image where
+  validate = validateImage
+
+{-# ANN validateImage ("DisableMutations" :: String) #-}
+validateImage :: Image -> Validation
+validateImage image =
+  mconcat
+    [ genericValidate image,
+      -- [RFC 7986 section 5.10](https://datatracker.ietf.org/doc/html/rfc7986#section-5.10)
+      --
+      -- @
+      -- The value MUST be data
+      -- with a media type of "image" or refer to such data.
+      -- @
+      declare "The format type is an image" $
+        maybe True isImageFormatType (imageFormatType image)
+    ]
 
 instance NFData Image
 
@@ -7578,6 +7598,10 @@ instance IsProperty Image where
   propertyP clv = do
     mValue <- propertyParamP clv
     imageFormatType <- propertyParamP clv
+    forM_ imageFormatType $ \formatType ->
+      unless (isImageFormatType formatType) $
+        unfixableError $
+          PropertyParseErrorImageFormatTypeNotImage formatType
     imageAlternateTextRepresentation <- propertyParamP clv
     imageDisplay <- fromMaybe defaultDisplay . NE.nonEmpty <$> propertyParamListP clv
 
@@ -7642,6 +7666,9 @@ instance IsProperty Image where
           case imageContents of
             Left uri -> typedPropertyTypeB uri
             Right binary -> typedPropertyTypeB binary
+
+isImageFormatType :: FormatType -> Bool
+isImageFormatType formatType = formatTypeName formatType == RegName "image"
 
 makeURIImage :: URI -> Image
 makeURIImage uri =

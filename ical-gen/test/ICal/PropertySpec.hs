@@ -2589,6 +2589,27 @@ spec = do
     -- [RFC 7986 section 5.10](https://datatracker.ietf.org/doc/html/rfc7986#section-5.10)
     --
     -- @
+    -- Value Type:  URI or BINARY -- no default.  The value MUST be data
+    --    with a media type of "image" or refer to such data.
+    -- @
+    -- [check:tag PropertyParseErrorImageFormatTypeNotImage] Make sure that this still reaches the error.
+    propertyRefusesSpec @Image
+      "IMAGE;VALUE=URI;FMTTYPE=text/html:https://example.com/a.html"
+      (PropertyParseErrorImageFormatTypeNotImage (FormatType (RegName "text") (RegName "html")))
+    it "is not valid with a format type that is not an image" $
+      shouldBeInvalid $
+        (makeURIImage "https://example.com/a.html")
+          { imageFormatType = Just (FormatType (RegName "text") (RegName "html"))
+          }
+    it "is valid with a type name in upper case" $
+      shouldBeValid $
+        (makeURIImage "https://example.com/a.png")
+          { imageFormatType = Just (FormatType (RegName "IMAGE") (RegName "png"))
+          }
+
+    -- [RFC 7986 section 5.10](https://datatracker.ietf.org/doc/html/rfc7986#section-5.10)
+    --
+    -- @
     -- Example:  The following is an example of this property:
     --
     -- IMAGE;VALUE=URI;DISPLAY=BADGE;FMTTYPE=image/png:h
@@ -3714,6 +3735,7 @@ spec = do
               PropertyParseErrorUnknownCalendarScale "JULIAN",
               PropertyParseErrorMissingParameter "LINK" "LINKREL",
               PropertyParseErrorHierarchicalRelationshipWithURI RelationshipTypeParent "https://example.com/a",
+              PropertyParseErrorImageFormatTypeNotImage (FormatType (RegName "text") (RegName "html")),
               PropertyParseErrorUnReadableGeographicPosition "somewhere",
               PropertyParseErrorUnknownStatus "WAITING",
               PropertyParseErrorUnknownTransparency "GLASS",

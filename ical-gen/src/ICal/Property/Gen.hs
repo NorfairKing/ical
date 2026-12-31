@@ -6,6 +6,7 @@ module ICal.Property.Gen where
 
 import Conformance
 import qualified Data.CaseInsensitive as CI
+import qualified Data.Char as Char
 import Data.GenValidity
 import Data.GenValidity.CaseInsensitive ()
 import Data.GenValidity.Containers (genMapOf)
@@ -247,7 +248,10 @@ instance GenValid RequestStatusLevel where
   genValid = RequestStatusLevel <$> genNonEmptyTextBy (elements ['0' .. '9'])
 
 instance GenValid Image where
-  genValid = genValidStructurallyWithoutExtraChecking
+  genValid = do
+    image <- genValidStructurallyWithoutExtraChecking
+    typeName <- RegName . CI.mk . T.pack <$> traverse (\c -> elements [c, Char.toUpper c]) "image"
+    pure image {imageFormatType = (\formatType -> formatType {formatTypeName = typeName}) <$> imageFormatType image}
   shrinkValid = shrinkValidFieldByField
 
 propertyRenderExampleSpec ::

@@ -300,6 +300,12 @@
   A property that can occur at most once and parses but is not valid is still
   omitted as `CalendarParseFixableErrorInvalidPropertyOmitted`.
 
+* An `Image` with a `FormatType` is valid only when that is an image, such as
+  `image/png`, as RFC 7986 section 5.10 requires.
+  Strict parsing refuses an `IMAGE` with any other `FMTTYPE`, and lenient parsing
+  omits it as a fixable error, from `PropertyParseErrorImageFormatTypeNotImage`.
+  This is a breaking change.
+
 * A `Method` is an `iana-token`, as the grammar requires. Parsing a `METHOD`
   with any other value omits it as a fixable error.
 
