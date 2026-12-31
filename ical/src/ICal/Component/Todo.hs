@@ -353,6 +353,7 @@ validateTodo t@Todo {..} =
     [ genericValidate t,
       validateMDateTimeStartRRule todoDateTimeStart todoRecurrenceRules,
       validateMDateTimeStartEndValueType todoDateTimeStart (todoDateTimeDueDuration >>= either (Just . dateTimeDueToEither) (const Nothing)),
+      validateMDateTimeStartEndForm todoDateTimeStart (todoDateTimeDueDuration >>= either (Just . dateTimeDueToEither) (const Nothing)),
       validateMDateTimeStartEndLater todoDateTimeStart (todoDateTimeDueDuration >>= either (Just . dateTimeDueToEither) (const Nothing)),
       foldMap (foldMap validateDurationProperty) todoDateTimeDueDuration,
       validateOtherProperties todoOtherProperties
@@ -467,7 +468,7 @@ vTodoP timeZones Component {..} = do
   todoRecurrenceRules <- listOfPropertiesP componentProperties >>= fixRecurrenceRules timeZones todoDateTimeStart
   when (S.size todoRecurrenceRules > 1) $ emitWarning $ CalendarParseWarningMultipleRecurrenceRules todoRecurrenceRules
 
-  mDue <- optionalPropertyP componentProperties >>= traverse (fixDateTimeDue todoDateTimeStart)
+  mDue <- optionalPropertyP componentProperties >>= maybe (pure Nothing) (fixDateTimeDue timeZones todoDateTimeStart)
   mDuration <- optionalPropertyP componentProperties
   todoDateTimeDueDuration <- case (mDue, mDuration) of
     (Nothing, Nothing) -> pure Nothing

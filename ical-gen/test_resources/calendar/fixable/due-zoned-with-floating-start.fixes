@@ -1,0 +1,6 @@
+The ContentLineName {unContentLineName = "DUE"} had a time zone, but the DTSTART beside it is floating or has a TZID without a VTIMEZONE, so the end must be floating too.
+Its time zone was dropped, which is a guess:
+DateTimeStartDateTime (DateTimeFloating (WholeLocalTime {wholeLocalTimeDay = 2020-01-01, wholeLocalTimeTimeOfDay = WholeTimeOfDay {wholeTimeOfDayHour = 10, wholeTimeOfDayMinute = 0, wholeTimeOfDaySecond = 0}}))
+DateTimeZoned (ParamValueUnquoted "America/New_York") (WholeLocalTime {wholeLocalTimeDay = 2020-01-01, wholeLocalTimeTimeOfDay = WholeTimeOfDay {wholeTimeOfDayHour = 11, wholeTimeOfDayMinute = 0, wholeTimeOfDaySecond = 0}})
+DateTimeFloating (WholeLocalTime {wholeLocalTimeDay = 2020-01-01, wholeLocalTimeTimeOfDay = WholeTimeOfDay {wholeTimeOfDayHour = 11, wholeTimeOfDayMinute = 0, wholeTimeOfDaySecond = 0}})
+

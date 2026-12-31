@@ -1,0 +1,5 @@
+Of the DTSTART and the ContentLineName {unContentLineName = "DUE"} beside it, one was in UTC and the other had a TZID without a VTIMEZONE.
+The time between them is unknown, so the end was omitted:
+DateTimeStartDateTime (DateTimeUTC (WholeUTCTime {wholeUTCTimeDay = 2020-01-01, wholeUTCTimeSecondOfDay = 36000}))
+DateTimeZoned (ParamValueUnquoted "Nowhere") (WholeLocalTime {wholeLocalTimeDay = 2020-01-01, wholeLocalTimeTimeOfDay = WholeTimeOfDay {wholeTimeOfDayHour = 11, wholeTimeOfDayMinute = 0, wholeTimeOfDaySecond = 0}})
+

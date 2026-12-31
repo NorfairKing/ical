@@ -942,6 +942,61 @@ spec = do
                   )
               ]
             ),
+            -- [check:tag CalendarParseFixableErrorEndUTCReadAsFloating] Make sure that this still reaches the error.
+            ( [relfile|dtend-utc-with-floating-start.ics|],
+              [ ICalParseFixableErrorCalendar
+                  ( CalendarParseFixableErrorEndUTCReadAsFloating
+                      "DTEND"
+                      (DateTimeStartDateTime (DateTimeFloating (WholeLocalTime (fromGregorian 2020 1 1) (WholeTimeOfDay 10 0 0))))
+                      (DateTimeUTC (WholeUTCTime (fromGregorian 2020 1 1) 39600))
+                      (DateTimeFloating (WholeLocalTime (fromGregorian 2020 1 1) (WholeTimeOfDay 11 0 0)))
+                  )
+              ]
+            ),
+            -- [check:tag CalendarParseFixableErrorEndTimeZoneDropped] Make sure that this still reaches the error.
+            ( [relfile|dtend-zoned-with-floating-start.ics|],
+              [ ICalParseFixableErrorCalendar
+                  ( CalendarParseFixableErrorEndTimeZoneDropped
+                      "DTEND"
+                      (DateTimeStartDateTime (DateTimeFloating (WholeLocalTime (fromGregorian 2020 1 1) (WholeTimeOfDay 10 0 0))))
+                      (DateTimeZoned "America/New_York" (WholeLocalTime (fromGregorian 2020 1 1) (WholeTimeOfDay 11 0 0)))
+                      (DateTimeFloating (WholeLocalTime (fromGregorian 2020 1 1) (WholeTimeOfDay 11 0 0)))
+                  )
+              ]
+            ),
+            -- [check:tag CalendarParseFixableErrorEndFloatingReadLikeStart] Make sure that this still reaches the error.
+            ( [relfile|dtend-floating-with-zoned-start.ics|],
+              [ ICalParseFixableErrorCalendar
+                  ( CalendarParseFixableErrorEndFloatingReadLikeStart
+                      "DTEND"
+                      (DateTimeStartDateTime (DateTimeZoned "America/New_York" (WholeLocalTime (fromGregorian 2020 1 1) (WholeTimeOfDay 10 0 0))))
+                      (DateTimeFloating (WholeLocalTime (fromGregorian 2020 1 1) (WholeTimeOfDay 11 0 0)))
+                      (DateTimeZoned "America/New_York" (WholeLocalTime (fromGregorian 2020 1 1) (WholeTimeOfDay 11 0 0)))
+                  )
+              ]
+            ),
+            -- [check:tag CalendarParseFixableErrorEndReadInTimeZoneOfStart] Make sure that this still reaches the error.
+            ( [relfile|tzid-without-vtimezone-dtend-with-zoned-start.ics|],
+              [ ICalParseFixableErrorCalendar
+                  ( CalendarParseFixableErrorEndReadInTimeZoneOfStart
+                      "DTEND"
+                      (DateTimeStartDateTime (DateTimeZoned "America/New_York" (WholeLocalTime (fromGregorian 2020 1 1) (WholeTimeOfDay 10 0 0))))
+                      (DateTimeZoned "Nowhere" (WholeLocalTime (fromGregorian 2020 1 1) (WholeTimeOfDay 11 0 0)))
+                      (DateTimeZoned "America/New_York" (WholeLocalTime (fromGregorian 2020 1 1) (WholeTimeOfDay 11 0 0)))
+                  )
+              ]
+            ),
+            -- [check:tag CalendarParseFixableErrorEndWithoutTimeZoneOmitted] Make sure that this still reaches the error.
+            ( [relfile|tzid-without-vtimezone-due-utc.ics|],
+              [ ICalParseFixableErrorCalendar
+                  ( CalendarParseFixableErrorEndWithoutTimeZoneOmitted
+                      "DUE"
+                      (DateTimeStartDateTime (DateTimeZoned "Nowhere" (WholeLocalTime (fromGregorian 2020 1 1) (WholeTimeOfDay 10 0 0))))
+                      (DateTimeUTC (WholeUTCTime (fromGregorian 2020 1 1) 57600))
+                  ),
+                ICalParseFixableErrorCalendar (CalendarParseFixableErrorTimeZoneIdentifierWithoutTimeZone "Nowhere")
+              ]
+            ),
             -- [check:tag CalendarParseFixableErrorEndNotLaterOmitted] Make sure that this still reaches the error.
             ( [relfile|dtend-date-before-start.ics|],
               [ ICalParseFixableErrorCalendar

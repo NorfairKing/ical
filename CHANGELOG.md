@@ -476,6 +476,30 @@
   Two date-times in different time zones are not compared.
   Two `TZID`s that differ only in case are the same time zone in this comparison,
   unless both are quoted, as `timeZoneIdentifierParamsReferToSame` tells.
+* **Breaking:** A `DTEND` or `DUE` of an `Event` or `Todo` must be floating
+  exactly when the `DTSTART` is, as RFC 5545 sections 3.8.2.2 and 3.8.2.3
+  require.
+  UTC beside a time zone stays valid.
+  Strict parsing refuses any other combination, and lenient parsing makes the
+  end fit the start.
+  Date-times whose `TZID` has no `VTIMEZONE` still become floating as the
+  fixable error `CalendarParseFixableErrorTimeZoneIdentifierWithoutTimeZone`,
+  which can be all that an end beside a floating start needs.
+  The new fixable errors are:
+  - `CalendarParseFixableErrorEndUTCReadAsFloating`: the start is floating, so
+    the `Z` of the end is ignored.
+  - `CalendarParseFixableErrorEndTimeZoneDropped`: the start is floating, or
+    becomes floating because its `TZID` has no `VTIMEZONE`, so the end becomes
+    floating too.
+  - `CalendarParseFixableErrorEndFloatingReadLikeStart`: the floating end is
+    read in UTC or in the time zone of the start.
+  - `CalendarParseFixableErrorEndReadInTimeZoneOfStart`: the `TZID` of the end
+    has no `VTIMEZONE`, so the end is read in the time zone of the start.
+  - `CalendarParseFixableErrorEndWithoutTimeZoneOmitted`: one of the two is in
+    UTC and the other has a `TZID` without a `VTIMEZONE`, so the end is omitted.
+
+  `fixDateTimeEnd` and `fixDateTimeDue` take the `CalendarTimeZones` and can
+  omit the end.
 * **Breaking:** An `Event`, `Todo` or `Alarm` is valid only if its `DURATION` is
   positive, as RFC 5545 section 3.8.2.5 requires.
   Strict parsing refuses any other one as the new

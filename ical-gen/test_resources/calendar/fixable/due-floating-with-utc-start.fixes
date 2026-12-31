@@ -1,0 +1,6 @@
+The ContentLineName {unContentLineName = "DUE"} was floating, but the DTSTART beside it is not, so the end must not be floating either.
+It was read in UTC or in the time zone of the DTSTART, whichever the DTSTART has, which is a guess:
+DateTimeStartDateTime (DateTimeUTC (WholeUTCTime {wholeUTCTimeDay = 2020-01-01, wholeUTCTimeSecondOfDay = 36000}))
+DateTimeFloating (WholeLocalTime {wholeLocalTimeDay = 2020-01-01, wholeLocalTimeTimeOfDay = WholeTimeOfDay {wholeTimeOfDayHour = 11, wholeTimeOfDayMinute = 0, wholeTimeOfDaySecond = 0}})
+DateTimeUTC (WholeUTCTime {wholeUTCTimeDay = 2020-01-01, wholeUTCTimeSecondOfDay = 39600})
+

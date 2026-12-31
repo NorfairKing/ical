@@ -1,0 +1,6 @@
+Of the DTSTART and the ContentLineName {unContentLineName = "DTEND"} beside it, one was in UTC and the other had a TZID without a VTIMEZONE.
+The time between them is unknown, so the end was omitted:
+DateTimeStartDateTime (DateTimeZoned (ParamValueUnquoted "Nowhere") (WholeLocalTime {wholeLocalTimeDay = 2020-01-01, wholeLocalTimeTimeOfDay = WholeTimeOfDay {wholeTimeOfDayHour = 10, wholeTimeOfDayMinute = 0, wholeTimeOfDaySecond = 0}}))
+DateTimeUTC (WholeUTCTime {wholeUTCTimeDay = 2020-01-01, wholeUTCTimeSecondOfDay = 57600})
+
+There was no VTIMEZONE for a TZID, so its date-times became floating: ParamValueUnquoted "Nowhere"

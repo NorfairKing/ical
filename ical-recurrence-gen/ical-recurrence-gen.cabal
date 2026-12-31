@@ -13,8 +13,8 @@ extra-source-files:
     test_resources/calendar/durations.ics
     test_resources/calendar/durations.occ
     test_resources/calendar/durations.res
-    test_resources/calendar/error/duration-between-floating-and-utc.error
-    test_resources/calendar/error/duration-between-floating-and-utc.ics
+    test_resources/calendar/error/this-and-future-floating-of-utc.error
+    test_resources/calendar/error/this-and-future-floating-of-utc.ics
     test_resources/calendar/error/this-and-future-value-type.error
     test_resources/calendar/error/this-and-future-value-type.ics
     test_resources/calendar/exdate-other-timezone.ics

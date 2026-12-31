@@ -33,6 +33,7 @@ import qualified Data.Set.NonEmpty as NES
 import Data.Text (Text)
 import qualified Data.Text as T
 import qualified Data.Text.Encoding as TE
+import Data.Time (utc)
 import Data.Void
 import ICal
 import ICal.ContentLine.Gen ()
@@ -311,7 +312,7 @@ instance GenValid Event where
       Just dtstart ->
         genEndOrDuration `suchThatMap` \case
           Nothing -> Just Nothing
-          Just (Left end) -> Just . Left . dateTimeEndFromEither <$> fixEndValueType dtstart (dateTimeEndToEither end)
+          Just (Left end) -> Just . Left . dateTimeEndFromEither . withEndFormOf dtstart <$> fixEndValueType dtstart (dateTimeEndToEither end)
           Just (Right duration) -> Just (Just (Right duration))
     eventAttachments <- genValid
     eventAttendees <- genValid
@@ -335,6 +336,25 @@ instance GenValid Event where
 -- | The end or the DURATION of an event or a to-do, if any
 genEndOrDuration :: (GenValid end) => Gen (Maybe (Either end Duration))
 genEndOrDuration = genMaybe $ oneof [Left <$> genValid, Right <$> genPositiveDuration]
+
+-- | Make an end floating exactly when its start is.
+withEndFormOf :: DateTimeStart -> Either Date DateTime -> Either Date DateTime
+withEndFormOf start = \case
+  Left date -> Left date
+  Right end -> Right $ case start of
+    DateTimeStartDate _ -> end
+    DateTimeStartDateTime (DateTimeFloating _) -> case end of
+      DateTimeFloating _ -> end
+      DateTimeUTC ut -> DateTimeFloating (wholeUTCToLocalTime utc ut)
+      DateTimeZoned _ lt -> DateTimeFloating lt
+    DateTimeStartDateTime (DateTimeUTC _) -> case end of
+      DateTimeFloating lt -> DateTimeUTC (wholeLocalTimeToUTC utc lt)
+      DateTimeUTC _ -> end
+      DateTimeZoned _ _ -> end
+    DateTimeStartDateTime (DateTimeZoned tzid _) -> case end of
+      DateTimeFloating lt -> DateTimeZoned tzid lt
+      DateTimeUTC _ -> end
+      DateTimeZoned _ _ -> end
 
 instance GenValid Todo where
   shrinkValid = shrinkValidFieldByField
@@ -368,7 +388,7 @@ instance GenValid Todo where
       Just dtstart ->
         genEndOrDuration `suchThatMap` \case
           Nothing -> Just Nothing
-          Just (Left due) -> Just . Left . dateTimeDueFromEither <$> fixEndValueType dtstart (dateTimeDueToEither due)
+          Just (Left due) -> Just . Left . dateTimeDueFromEither . withEndFormOf dtstart <$> fixEndValueType dtstart (dateTimeDueToEither due)
           Just (Right duration) -> Just (Just (Right duration))
 
     todoAttachments <- genValid

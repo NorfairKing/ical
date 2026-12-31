@@ -1,0 +1,6 @@
+The ContentLineName {unContentLineName = "DTEND"} was in UTC, but the DTSTART beside it is floating, so the end must be floating too.
+Its Z was ignored, which is a guess:
+DateTimeStartDateTime (DateTimeFloating (WholeLocalTime {wholeLocalTimeDay = 2020-01-01, wholeLocalTimeTimeOfDay = WholeTimeOfDay {wholeTimeOfDayHour = 10, wholeTimeOfDayMinute = 0, wholeTimeOfDaySecond = 0}}))
+DateTimeUTC (WholeUTCTime {wholeUTCTimeDay = 2020-01-01, wholeUTCTimeSecondOfDay = 39600})
+DateTimeFloating (WholeLocalTime {wholeLocalTimeDay = 2020-01-01, wholeLocalTimeTimeOfDay = WholeTimeOfDay {wholeTimeOfDayHour = 11, wholeTimeOfDayMinute = 0, wholeTimeOfDaySecond = 0}})
+

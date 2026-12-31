@@ -1,3 +1,4 @@
+{-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE QuasiQuotes #-}
 {-# LANGUAGE TypeApplications #-}
@@ -46,6 +47,48 @@ spec = do
               Right parsed -> do
                 shouldBeValid parsed
                 parsed `shouldBe` event
+
+    -- [section 3.8.2.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.2)
+    --
+    -- @
+    -- Furthermore, this property MUST be specified as a date
+    -- with local time if and only if the "DTSTART" property is also
+    -- specified as a date with local time.
+    -- @
+    it "accepts a DTEND only if it is floating exactly when the DTSTART is, when parsing strictly" $
+      forAllValid $ \uid ->
+        forAllValid $ \stamp ->
+          forAllValid $ \start ->
+            forAllValid $ \end -> do
+              let isFloating :: DateTime -> Bool
+                  isFloating = \case
+                    DateTimeFloating _ -> True
+                    DateTimeUTC _ -> False
+                    DateTimeZoned _ _ -> False
+              let event =
+                    (makeEvent uid stamp)
+                      { eventDateTimeStart = Just (DateTimeStartDateTime start),
+                        eventDateTimeEndDuration = Just (Left (DateTimeEndDateTime end))
+                      }
+              case runConformStrict (parseComponentFromText @Event (renderComponentText event)) of
+                Left _ -> shouldBeInvalid event
+                Right parsed -> do
+                  shouldBeValid parsed
+                  parsed `shouldBe` event
+                  isFloating end `shouldBe` isFloating start
+    it "makes any DTEND fit the DTSTART, when parsing leniently" $
+      forAllValid $ \uid ->
+        forAllValid $ \stamp ->
+          forAllValid $ \start ->
+            forAllValid $ \end -> do
+              let event =
+                    (makeEvent uid stamp)
+                      { eventDateTimeStart = Just (DateTimeStartDateTime start),
+                        eventDateTimeEndDuration = Just (Left (DateTimeEndDateTime end))
+                      }
+              parsed <- shouldConformLenient $ parseComponentFromText @Event $ renderComponentText event
+              shouldBeValid parsed
+              eventDateTimeStart parsed `shouldBe` eventDateTimeStart event
 
     -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
     --

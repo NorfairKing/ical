@@ -1,3 +1,4 @@
+{-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE QuasiQuotes #-}
 {-# LANGUAGE TypeApplications #-}
@@ -40,6 +41,48 @@ spec = do
               Right parsed -> do
                 shouldBeValid parsed
                 parsed `shouldBe` todo
+
+    -- [section 3.8.2.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.3)
+    --
+    -- @
+    -- Furthermore, this property MUST be specified as a date with local
+    -- time if and only if the "DTSTART" property is also specified as a
+    -- date with local time.
+    -- @
+    it "accepts a DUE only if it is floating exactly when the DTSTART is, when parsing strictly" $
+      forAllValid $ \uid ->
+        forAllValid $ \stamp ->
+          forAllValid $ \start ->
+            forAllValid $ \end -> do
+              let isFloating :: DateTime -> Bool
+                  isFloating = \case
+                    DateTimeFloating _ -> True
+                    DateTimeUTC _ -> False
+                    DateTimeZoned _ _ -> False
+              let todo =
+                    (makeTodo uid stamp)
+                      { todoDateTimeStart = Just (DateTimeStartDateTime start),
+                        todoDateTimeDueDuration = Just (Left (DateTimeDueDateTime end))
+                      }
+              case runConformStrict (parseComponentFromText @Todo (renderComponentText todo)) of
+                Left _ -> shouldBeInvalid todo
+                Right parsed -> do
+                  shouldBeValid parsed
+                  parsed `shouldBe` todo
+                  isFloating end `shouldBe` isFloating start
+    it "makes any DUE fit the DTSTART, when parsing leniently" $
+      forAllValid $ \uid ->
+        forAllValid $ \stamp ->
+          forAllValid $ \start ->
+            forAllValid $ \end -> do
+              let todo =
+                    (makeTodo uid stamp)
+                      { todoDateTimeStart = Just (DateTimeStartDateTime start),
+                        todoDateTimeDueDuration = Just (Left (DateTimeDueDateTime end))
+                      }
+              parsed <- shouldConformLenient $ parseComponentFromText @Todo $ renderComponentText todo
+              shouldBeValid parsed
+              todoDateTimeStart parsed `shouldBe` todoDateTimeStart todo
 
     -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
     --

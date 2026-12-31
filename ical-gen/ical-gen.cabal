@@ -127,9 +127,27 @@ extra-source-files:
     test_resources/calendar/fixable/dtend-equal-to-start.fixed
     test_resources/calendar/fixable/dtend-equal-to-start.fixes
     test_resources/calendar/fixable/dtend-equal-to-start.ics
+    test_resources/calendar/fixable/dtend-floating-before-zoned-start.fixed
+    test_resources/calendar/fixable/dtend-floating-before-zoned-start.fixes
+    test_resources/calendar/fixable/dtend-floating-before-zoned-start.ics
+    test_resources/calendar/fixable/dtend-floating-with-utc-start.fixed
+    test_resources/calendar/fixable/dtend-floating-with-utc-start.fixes
+    test_resources/calendar/fixable/dtend-floating-with-utc-start.ics
+    test_resources/calendar/fixable/dtend-floating-with-zoned-start.fixed
+    test_resources/calendar/fixable/dtend-floating-with-zoned-start.fixes
+    test_resources/calendar/fixable/dtend-floating-with-zoned-start.ics
     test_resources/calendar/fixable/dtend-midnight-with-date-start.fixed
     test_resources/calendar/fixable/dtend-midnight-with-date-start.fixes
     test_resources/calendar/fixable/dtend-midnight-with-date-start.ics
+    test_resources/calendar/fixable/dtend-utc-before-floating-start.fixed
+    test_resources/calendar/fixable/dtend-utc-before-floating-start.fixes
+    test_resources/calendar/fixable/dtend-utc-before-floating-start.ics
+    test_resources/calendar/fixable/dtend-utc-with-floating-start.fixed
+    test_resources/calendar/fixable/dtend-utc-with-floating-start.fixes
+    test_resources/calendar/fixable/dtend-utc-with-floating-start.ics
+    test_resources/calendar/fixable/dtend-zoned-with-floating-start.fixed
+    test_resources/calendar/fixable/dtend-zoned-with-floating-start.fixes
+    test_resources/calendar/fixable/dtend-zoned-with-floating-start.ics
     test_resources/calendar/fixable/dtstamp-floating.fixed
     test_resources/calendar/fixable/dtstamp-floating.fixes
     test_resources/calendar/fixable/dtstamp-floating.ics
@@ -148,6 +166,18 @@ extra-source-files:
     test_resources/calendar/fixable/due-date-with-date-time-start.fixed
     test_resources/calendar/fixable/due-date-with-date-time-start.fixes
     test_resources/calendar/fixable/due-date-with-date-time-start.ics
+    test_resources/calendar/fixable/due-floating-with-utc-start.fixed
+    test_resources/calendar/fixable/due-floating-with-utc-start.fixes
+    test_resources/calendar/fixable/due-floating-with-utc-start.ics
+    test_resources/calendar/fixable/due-floating-with-zoned-start.fixed
+    test_resources/calendar/fixable/due-floating-with-zoned-start.fixes
+    test_resources/calendar/fixable/due-floating-with-zoned-start.ics
+    test_resources/calendar/fixable/due-utc-with-floating-start.fixed
+    test_resources/calendar/fixable/due-utc-with-floating-start.fixes
+    test_resources/calendar/fixable/due-utc-with-floating-start.ics
+    test_resources/calendar/fixable/due-zoned-with-floating-start.fixed
+    test_resources/calendar/fixable/due-zoned-with-floating-start.fixes
+    test_resources/calendar/fixable/due-zoned-with-floating-start.ics
     test_resources/calendar/fixable/duplicate-parameter.fixed
     test_resources/calendar/fixable/duplicate-parameter.fixes
     test_resources/calendar/fixable/duplicate-parameter.ics
@@ -394,6 +424,27 @@ extra-source-files:
     test_resources/calendar/fixable/tzid-without-vtimezone-dtend-before-start.fixed
     test_resources/calendar/fixable/tzid-without-vtimezone-dtend-before-start.fixes
     test_resources/calendar/fixable/tzid-without-vtimezone-dtend-before-start.ics
+    test_resources/calendar/fixable/tzid-without-vtimezone-dtend-floating-start.fixed
+    test_resources/calendar/fixable/tzid-without-vtimezone-dtend-floating-start.fixes
+    test_resources/calendar/fixable/tzid-without-vtimezone-dtend-floating-start.ics
+    test_resources/calendar/fixable/tzid-without-vtimezone-dtend-utc-and-duration.fixed
+    test_resources/calendar/fixable/tzid-without-vtimezone-dtend-utc-and-duration.fixes
+    test_resources/calendar/fixable/tzid-without-vtimezone-dtend-utc-and-duration.ics
+    test_resources/calendar/fixable/tzid-without-vtimezone-dtend-utc.fixed
+    test_resources/calendar/fixable/tzid-without-vtimezone-dtend-utc.fixes
+    test_resources/calendar/fixable/tzid-without-vtimezone-dtend-utc.ics
+    test_resources/calendar/fixable/tzid-without-vtimezone-dtend-with-zoned-start.fixed
+    test_resources/calendar/fixable/tzid-without-vtimezone-dtend-with-zoned-start.fixes
+    test_resources/calendar/fixable/tzid-without-vtimezone-dtend-with-zoned-start.ics
+    test_resources/calendar/fixable/tzid-without-vtimezone-due-utc.fixed
+    test_resources/calendar/fixable/tzid-without-vtimezone-due-utc.fixes
+    test_resources/calendar/fixable/tzid-without-vtimezone-due-utc.ics
+    test_resources/calendar/fixable/tzid-without-vtimezone-due-with-utc-start.fixed
+    test_resources/calendar/fixable/tzid-without-vtimezone-due-with-utc-start.fixes
+    test_resources/calendar/fixable/tzid-without-vtimezone-due-with-utc-start.ics
+    test_resources/calendar/fixable/tzid-without-vtimezone-due-with-zoned-start.fixed
+    test_resources/calendar/fixable/tzid-without-vtimezone-due-with-zoned-start.fixes
+    test_resources/calendar/fixable/tzid-without-vtimezone-due-with-zoned-start.ics
     test_resources/calendar/fixable/tzid-without-vtimezone-event.fixed
     test_resources/calendar/fixable/tzid-without-vtimezone-event.fixes
     test_resources/calendar/fixable/tzid-without-vtimezone-event.ics
@@ -409,6 +460,18 @@ extra-source-files:
     test_resources/calendar/fixable/tzid-without-vtimezone-range.fixed
     test_resources/calendar/fixable/tzid-without-vtimezone-range.fixes
     test_resources/calendar/fixable/tzid-without-vtimezone-range.ics
+    test_resources/calendar/fixable/tzid-without-vtimezone-start-after-dtend-zoned.fixed
+    test_resources/calendar/fixable/tzid-without-vtimezone-start-after-dtend-zoned.fixes
+    test_resources/calendar/fixable/tzid-without-vtimezone-start-after-dtend-zoned.ics
+    test_resources/calendar/fixable/tzid-without-vtimezone-start-dtend-floating.fixed
+    test_resources/calendar/fixable/tzid-without-vtimezone-start-dtend-floating.fixes
+    test_resources/calendar/fixable/tzid-without-vtimezone-start-dtend-floating.ics
+    test_resources/calendar/fixable/tzid-without-vtimezone-start-dtend-zoned.fixed
+    test_resources/calendar/fixable/tzid-without-vtimezone-start-dtend-zoned.fixes
+    test_resources/calendar/fixable/tzid-without-vtimezone-start-dtend-zoned.ics
+    test_resources/calendar/fixable/tzid-without-vtimezone-start-utc.fixed
+    test_resources/calendar/fixable/tzid-without-vtimezone-start-utc.fixes
+    test_resources/calendar/fixable/tzid-without-vtimezone-start-utc.ics
     test_resources/calendar/fixable/tzid-without-vtimezone-todo.fixed
     test_resources/calendar/fixable/tzid-without-vtimezone-todo.fixes
     test_resources/calendar/fixable/tzid-without-vtimezone-todo.ics
@@ -551,6 +614,8 @@ extra-source-files:
     test_resources/calendar/valid/duration.rendered
     test_resources/calendar/valid/durations-of-any-sign.ics
     test_resources/calendar/valid/durations-of-any-sign.rendered
+    test_resources/calendar/valid/end-utc-beside-time-zone.ics
+    test_resources/calendar/valid/end-utc-beside-time-zone.rendered
     test_resources/calendar/valid/example.ics
     test_resources/calendar/valid/example.rendered
     test_resources/calendar/valid/exception.ics

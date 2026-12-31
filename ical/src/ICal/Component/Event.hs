@@ -418,6 +418,7 @@ validateEvent e@Event {..} =
     [ genericValidate e,
       validateMDateTimeStartRRule eventDateTimeStart eventRecurrenceRules,
       validateMDateTimeStartEndValueType eventDateTimeStart (eventDateTimeEndDuration >>= either (Just . dateTimeEndToEither) (const Nothing)),
+      validateMDateTimeStartEndForm eventDateTimeStart (eventDateTimeEndDuration >>= either (Just . dateTimeEndToEither) (const Nothing)),
       validateMDateTimeStartEndLater eventDateTimeStart (eventDateTimeEndDuration >>= either (Just . dateTimeEndToEither) (const Nothing)),
       foldMap (foldMap validateDurationProperty) eventDateTimeEndDuration,
       validateOtherProperties eventOtherProperties
@@ -529,7 +530,7 @@ vEventP timeZones Component {..} = do
   eventRecurrenceRules <- listOfPropertiesP componentProperties >>= fixRecurrenceRules timeZones eventDateTimeStart
   when (S.size eventRecurrenceRules > 1) $ emitWarning $ CalendarParseWarningMultipleRecurrenceRules eventRecurrenceRules
 
-  mEnd <- optionalPropertyP componentProperties >>= traverse (fixDateTimeEnd eventDateTimeStart)
+  mEnd <- optionalPropertyP componentProperties >>= maybe (pure Nothing) (fixDateTimeEnd timeZones eventDateTimeStart)
   mDuration <- optionalPropertyP componentProperties
   eventDateTimeEndDuration <- case (mEnd, mDuration) of
     (Nothing, Nothing) -> pure Nothing

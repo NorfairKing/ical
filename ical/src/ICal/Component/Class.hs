@@ -72,6 +72,7 @@ module ICal.Component.Class
     -- * Helper functions for validation
     validateMDateTimeStartRRule,
     validateMDateTimeStartEndValueType,
+    validateMDateTimeStartEndForm,
     validateMDateTimeStartEndLater,
     validateDateTimeStartRRule,
   )
@@ -591,6 +592,47 @@ data CalendarParseFixableError
       !(Either Date DateTime)
       -- New end, with the value type of the start
       !(Either Date DateTime)
+  | -- | An end in UTC beside a floating start, which was read as floating
+    CalendarParseFixableErrorEndUTCReadAsFloating
+      !ContentLineName
+      !DateTimeStart
+      -- Old end
+      !DateTime
+      -- New end
+      !DateTime
+  | -- | An end with a time zone, which became floating because the start is
+    -- floating, or becomes so because its TZID has no VTIMEZONE
+    CalendarParseFixableErrorEndTimeZoneDropped
+      !ContentLineName
+      !DateTimeStart
+      -- Old end
+      !DateTime
+      -- New end
+      !DateTime
+  | -- | A floating end beside a start in UTC or with a time zone, which was
+    -- read in the form of the start
+    CalendarParseFixableErrorEndFloatingReadLikeStart
+      !ContentLineName
+      !DateTimeStart
+      -- Old end
+      !DateTime
+      -- New end
+      !DateTime
+  | -- | An end with a TZID without a VTIMEZONE, which was read in the time zone
+    -- of the start
+    CalendarParseFixableErrorEndReadInTimeZoneOfStart
+      !ContentLineName
+      !DateTimeStart
+      -- Old end
+      !DateTime
+      -- New end
+      !DateTime
+  | -- | An end that is omitted because either it or the start is in UTC, and the
+    -- other has a TZID without a VTIMEZONE
+    CalendarParseFixableErrorEndWithoutTimeZoneOmitted
+      !ContentLineName
+      !DateTimeStart
+      !DateTime
   | -- | An end that is not later than the start, which is omitted
     CalendarParseFixableErrorEndNotLaterOmitted
       !ContentLineName
@@ -712,6 +754,50 @@ instance Exception CalendarParseFixableError where
     -- [check:ref CalendarParseFixableErrorEndValueTypeFixed]
     CalendarParseFixableErrorEndValueTypeFixed name start old new ->
       unwords ["The value type of", show @ContentLineName name, "did not match the value type of DTSTART, so it was changed:", show @DateTimeStart start, show @(Either Date DateTime) old, show @(Either Date DateTime) new]
+    -- [check:ref CalendarParseFixableErrorEndUTCReadAsFloating]
+    CalendarParseFixableErrorEndUTCReadAsFloating name start old new ->
+      unlines
+        [ unwords ["The", show @ContentLineName name, "was in UTC, but the DTSTART beside it is floating, so the end must be floating too."],
+          "Its Z was ignored, which is a guess:",
+          show @DateTimeStart start,
+          show @DateTime old,
+          show @DateTime new
+        ]
+    -- [check:ref CalendarParseFixableErrorEndTimeZoneDropped]
+    CalendarParseFixableErrorEndTimeZoneDropped name start old new ->
+      unlines
+        [ unwords ["The", show @ContentLineName name, "had a time zone, but the DTSTART beside it is floating or has a TZID without a VTIMEZONE, so the end must be floating too."],
+          "Its time zone was dropped, which is a guess:",
+          show @DateTimeStart start,
+          show @DateTime old,
+          show @DateTime new
+        ]
+    -- [check:ref CalendarParseFixableErrorEndFloatingReadLikeStart]
+    CalendarParseFixableErrorEndFloatingReadLikeStart name start old new ->
+      unlines
+        [ unwords ["The", show @ContentLineName name, "was floating, but the DTSTART beside it is not, so the end must not be floating either."],
+          "It was read in UTC or in the time zone of the DTSTART, whichever the DTSTART has, which is a guess:",
+          show @DateTimeStart start,
+          show @DateTime old,
+          show @DateTime new
+        ]
+    -- [check:ref CalendarParseFixableErrorEndReadInTimeZoneOfStart]
+    CalendarParseFixableErrorEndReadInTimeZoneOfStart name start old new ->
+      unlines
+        [ unwords ["The", show @ContentLineName name, "had a TZID without a VTIMEZONE, so its time zone is unknown."],
+          "It was read in the time zone of the DTSTART, which is a guess:",
+          show @DateTimeStart start,
+          show @DateTime old,
+          show @DateTime new
+        ]
+    -- [check:ref CalendarParseFixableErrorEndWithoutTimeZoneOmitted]
+    CalendarParseFixableErrorEndWithoutTimeZoneOmitted name start end ->
+      unlines
+        [ unwords ["Of the DTSTART and the", show @ContentLineName name, "beside it, one was in UTC and the other had a TZID without a VTIMEZONE."],
+          "The time between them is unknown, so the end was omitted:",
+          show @DateTimeStart start,
+          show @DateTime end
+        ]
     -- [check:ref CalendarParseFixableErrorEndNotLaterOmitted]
     CalendarParseFixableErrorEndNotLaterOmitted name start end ->
       unwords ["The", show @ContentLineName name, "was not later than the DTSTART, so it was omitted:", show @DateTimeStart start, show @(Either Date DateTime) end]
@@ -1262,6 +1348,49 @@ validateMDateTimeStartEndValueType mStart mEnd =
         fixEndValueType start end == Just end
     _ -> valid
 
+-- | An end is floating exactly when its start is
+--
+-- [section 3.8.2.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.2)
+--
+-- @
+-- Furthermore, this property MUST be specified as a date
+-- with local time if and only if the "DTSTART" property is also
+-- specified as a date with local time.
+-- @
+--
+-- [section 3.8.2.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.3)
+--
+-- @
+-- Furthermore, this property MUST be specified as a date with local
+-- time if and only if the "DTSTART" property is also specified as a
+-- date with local time.
+-- @
+--
+-- That form excludes local times with a time zone:
+--
+-- [section 3.3.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.5)
+--
+-- @
+-- The date with local time form is simply a DATE-TIME value that
+-- does not contain the UTC designator nor does it reference a time
+-- zone.
+-- @
+{-# ANN validateMDateTimeStartEndForm ("DisableMutations" :: String) #-}
+validateMDateTimeStartEndForm :: Maybe DateTimeStart -> Maybe (Either Date DateTime) -> Validation
+validateMDateTimeStartEndForm mStart mEnd =
+  case (mStart, mEnd) of
+    (Just (DateTimeStartDateTime start), Just (Right end)) ->
+      declare "The end is floating exactly when the start is" $
+        dateTimeIsFloating start == dateTimeIsFloating end
+    _ -> valid
+
+{-# ANN dateTimeIsFloating ("DisableMutations" :: String) #-}
+dateTimeIsFloating :: DateTime -> Bool
+dateTimeIsFloating = \case
+  DateTimeFloating _ -> True
+  DateTimeUTC _ -> False
+  DateTimeZoned _ _ -> False
+
 {-# ANN validateMDateTimeStartEndLater ("DisableMutations" :: String) #-}
 validateMDateTimeStartEndLater :: Maybe DateTimeStart -> Maybe (Either Date DateTime) -> Validation
 validateMDateTimeStartEndLater mStart mEnd =
@@ -1331,23 +1460,88 @@ omitEndNotLater report name toEither mStart end = case mStart of
         Nothing <$ report (CalendarParseFixableErrorEndNotLaterOmitted name start (toEither end))
   _ -> pure (Just end)
 
-fixDateTimeEnd :: Maybe DateTimeStart -> DateTimeEnd -> CP DateTimeEnd
-fixDateTimeEnd mStart end =
-  dateTimeEndFromEither <$> fixEnd "DTEND" mStart (dateTimeEndToEither end)
+fixDateTimeEnd :: CalendarTimeZones -> Maybe DateTimeStart -> DateTimeEnd -> CP (Maybe DateTimeEnd)
+fixDateTimeEnd timeZones mStart end =
+  fmap dateTimeEndFromEither <$> fixEnd timeZones "DTEND" mStart (dateTimeEndToEither end)
 
-fixDateTimeDue :: Maybe DateTimeStart -> DateTimeDue -> CP DateTimeDue
-fixDateTimeDue mStart due =
-  dateTimeDueFromEither <$> fixEnd "DUE" mStart (dateTimeDueToEither due)
+fixDateTimeDue :: CalendarTimeZones -> Maybe DateTimeStart -> DateTimeDue -> CP (Maybe DateTimeDue)
+fixDateTimeDue timeZones mStart due =
+  fmap dateTimeDueFromEither <$> fixEnd timeZones "DUE" mStart (dateTimeDueToEither due)
 
-fixEnd :: ContentLineName -> Maybe DateTimeStart -> Either Date DateTime -> CP (Either Date DateTime)
-fixEnd name mStart end = case mStart of
-  Nothing -> pure end
+-- | Make an end fit the start that it is beside, if any, or leave it out.
+fixEnd :: CalendarTimeZones -> ContentLineName -> Maybe DateTimeStart -> Either Date DateTime -> CP (Maybe (Either Date DateTime))
+fixEnd timeZones name mStart end = case mStart of
+  Nothing -> pure (Just end)
   Just start -> do
     case fixEndValueType start end of
       Nothing -> unfixableError $ CalendarParseErrorEndValueTypeUnfixable name start end
       Just fixed -> do
         when (fixed /= end) $ emitFixableError $ CalendarParseFixableErrorEndValueTypeFixed name start end fixed
-        pure fixed
+        case (start, fixed) of
+          (DateTimeStartDateTime startDateTime, Right endDateTime) -> fmap Right <$> fixEndForm timeZones name startDateTime endDateTime
+          _ -> pure (Just fixed)
+
+-- | Make an end floating exactly when its start is, or leave it out.
+--
+-- This changes only the end, because the recurrence of a component is relative
+-- to its start.
+--
+-- A date-time becomes floating when the calendar has no VTIMEZONE for its
+-- TZID.
+-- This has to anticipate that, because afterwards a time in an unknown time
+-- zone looks like one that was written as floating.
+-- Beside an end that was written in UTC, a floating start suggests that the Z
+-- is a mistake.
+-- A start in an unknown time zone does not, so using the clock time could give
+-- an event of any length.
+fixEndForm :: CalendarTimeZones -> ContentLineName -> DateTime -> DateTime -> CP (Maybe DateTime)
+fixEndForm timeZones name start end =
+  let dateTimeStart :: DateTimeStart
+      dateTimeStart = DateTimeStartDateTime start
+      hasTimeZone :: TimeZoneIdentifierParam -> Bool
+      hasTimeZone tzid = case lookupTimeZoneOffsets tzid timeZones of
+        TimeZoneOffsetsMissing -> False
+        TimeZoneOffsets _ -> True
+      keep :: CP (Maybe DateTime)
+      keep = pure (Just end)
+      replaceWith ::
+        (ContentLineName -> DateTimeStart -> DateTime -> DateTime -> CalendarParseFixableError) ->
+        DateTime ->
+        CP (Maybe DateTime)
+      replaceWith toError new = do
+        emitFixableError $ toError name dateTimeStart end new
+        pure (Just new)
+      omit :: CP (Maybe DateTime)
+      omit = do
+        emitFixableError $ CalendarParseFixableErrorEndWithoutTimeZoneOmitted name dateTimeStart end
+        pure Nothing
+      dropTimeZone :: TimeZoneIdentifierParam -> WholeLocalTime -> CP (Maybe DateTime)
+      dropTimeZone tzid lt =
+        if hasTimeZone tzid
+          then replaceWith CalendarParseFixableErrorEndTimeZoneDropped (DateTimeFloating lt)
+          else keep
+   in case start of
+        DateTimeFloating _ -> case end of
+          DateTimeFloating _ -> keep
+          DateTimeUTC ut -> replaceWith CalendarParseFixableErrorEndUTCReadAsFloating $ DateTimeFloating $ wholeUTCToLocalTime Time.utc ut
+          DateTimeZoned tzid lt -> dropTimeZone tzid lt
+        DateTimeUTC _ -> case end of
+          DateTimeFloating lt -> replaceWith CalendarParseFixableErrorEndFloatingReadLikeStart $ DateTimeUTC $ wholeLocalTimeToUTC Time.utc lt
+          DateTimeUTC _ -> keep
+          DateTimeZoned tzid _ -> if hasTimeZone tzid then keep else omit
+        DateTimeZoned startZone _ ->
+          if hasTimeZone startZone
+            then case end of
+              DateTimeFloating lt -> replaceWith CalendarParseFixableErrorEndFloatingReadLikeStart $ DateTimeZoned startZone lt
+              DateTimeUTC _ -> keep
+              DateTimeZoned endZone lt ->
+                if hasTimeZone endZone
+                  then keep
+                  else replaceWith CalendarParseFixableErrorEndReadInTimeZoneOfStart $ DateTimeZoned startZone lt
+            else case end of
+              DateTimeFloating _ -> keep
+              DateTimeUTC _ -> omit
+              DateTimeZoned tzid lt -> dropTimeZone tzid lt
 
 -- | Give an end the value type of its start, such that it still includes the
 -- time that it included.
