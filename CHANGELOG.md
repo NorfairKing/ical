@@ -341,6 +341,12 @@
   `NESet` has a `Validity` instance, and `NESet Date` and `NESet Period` have
   `IsPropertyType` instances.
 
+* The `FREEBUSY` properties of a `VFREEBUSY` render in ascending order of start
+  time and then end time, as RFC 5545 section 3.8.2.6 recommends.
+  Before, every period with an end came before every period with a duration.
+  A property with several periods is placed by its earliest one, and the periods
+  within a property keep their order.
+
 * The `EMAIL` parameter of RFC 7986 is supported on `ATTENDEE` and `ORGANIZER`,
   as `attendeeEmail` and `organizerEmail`.
 * **Breaking:** `alarmAttendees` and `freebusyAttendees` hold a `BareAttendee`

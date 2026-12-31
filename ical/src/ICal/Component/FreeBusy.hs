@@ -2,6 +2,7 @@
 {-# LANGUAGE DeriveGeneric #-}
 {-# LANGUAGE DerivingVia #-}
 {-# LANGUAGE FlexibleInstances #-}
+{-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE RecordWildCards #-}
 {-# LANGUAGE ScopedTypeVariables #-}
@@ -21,7 +22,9 @@ where
 
 import Conformance
 import Control.DeepSeq
+import Data.List (sortOn)
 import Data.List.NonEmpty (NonEmpty)
+import qualified Data.List.NonEmpty as NE
 import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as M
 import Data.Proxy
@@ -36,6 +39,8 @@ import ICal.ContentLine (ContentLineName)
 import ICal.Parameter (TimeZoneIdentifierParam)
 import ICal.Property
 import ICal.Property.Other (OtherProperty)
+import ICal.PropertyType (Period (..), durationSeconds)
+import ICal.WholeTime (WholeUTCTime, addSecondsToUTCTime)
 
 -- | Free/Busy component
 --
@@ -411,7 +416,7 @@ vFreeBusyB FreeBusy {..} =
             optionalPropertyB freebusyURL,
             setOfPropertiesB freebusyAttendees,
             setOfPropertiesB freebusyComments,
-            setOfPropertiesB freebusyFreeBusyIntervals,
+            listOfPropertiesB (sortFreeBusyIntervals freebusyFreeBusyIntervals),
             setOfPropertiesB freebusyRequestStatuses,
             setOfPropertiesB freebusyRelatedTos,
             setOfPropertiesB freebusyConcepts,
@@ -421,6 +426,27 @@ vFreeBusyB FreeBusy {..} =
           ],
       componentSubcomponents = M.empty
     }
+
+-- | Sort by the earliest period of each property
+--
+-- [section 3.8.2.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.6)
+--
+-- @
+-- "FREEBUSY" properties within the "VFREEBUSY" calendar component
+-- SHOULD be sorted in ascending order, based on start time and then
+-- end time, with the earliest periods first.
+-- @
+--
+-- The order of a set of these properties is not chronological, because it tells
+-- a period with an end apart from the same period with a duration.
+sortFreeBusyIntervals :: Set FreeBusyIntervals -> [FreeBusyIntervals]
+sortFreeBusyIntervals =
+  sortOn (minimum . NE.map periodStartAndEnd . freeBusyIntervals) . S.toList
+
+periodStartAndEnd :: Period -> (WholeUTCTime, WholeUTCTime)
+periodStartAndEnd = \case
+  PeriodStartEnd start end -> (start, end)
+  PeriodStartDuration start duration -> (start, addSecondsToUTCTime (durationSeconds duration) start)
 
 makeFreeBusy :: UID -> DateTimeStamp -> FreeBusy
 makeFreeBusy uid dateTimeStamp =
