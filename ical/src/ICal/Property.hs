@@ -2321,6 +2321,7 @@ defaultPriority = Priority 0
 -- @
 data Resources = Resources
   { resources :: !(NonEmpty Text),
+    resourcesAlternateTextRepresentation :: !(Maybe AlternateTextRepresentation),
     resourcesLanguage :: !(Maybe Language)
   }
   deriving (Show, Eq, Ord, Generic)
@@ -2350,6 +2351,7 @@ instance IsProperty Resources where
   -- [...]
   -- @
   propertyP clv = flip viaPropertyTypeNonEmptyP clv $ \resources -> do
+    resourcesAlternateTextRepresentation <- propertyParamP clv
     resourcesLanguage <- propertyParamP clv
     pure Resources {..}
 
@@ -2362,13 +2364,15 @@ instance IsProperty Resources where
   -- [...]
   -- @
   propertyB Resources {..} =
-    insertMParam resourcesLanguage $
-      propertyTypeNonEmptyB resources
+    insertMParam resourcesAlternateTextRepresentation $
+      insertMParam resourcesLanguage $
+        propertyTypeNonEmptyB resources
 
 makeResources :: NonEmpty Text -> Resources
 makeResources resources =
   Resources
     { resources = resources,
+      resourcesAlternateTextRepresentation = Nothing,
       resourcesLanguage = Nothing
     }
 

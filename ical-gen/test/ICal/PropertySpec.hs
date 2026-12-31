@@ -530,6 +530,13 @@ spec = do
           { resourcesLanguage = Just "fr"
           }
       )
+    propertyExampleSpec
+      "RESOURCES;ALTREP=\"http://example.com/r.html\";LANGUAGE=en:EASEL,VCR"
+      ( (makeResources ["EASEL", "VCR"])
+          { resourcesAlternateTextRepresentation = Just "http://example.com/r.html",
+            resourcesLanguage = Just "en"
+          }
+      )
 
   describe "Classification" $ do
     genValidSpec @Classification
@@ -2819,6 +2826,7 @@ spec = do
       makeResources (pure "a")
         `shouldBe` Resources
           { resources = pure "a",
+            resourcesAlternateTextRepresentation = Nothing,
             resourcesLanguage = Nothing
           }
       makeSummary "a"

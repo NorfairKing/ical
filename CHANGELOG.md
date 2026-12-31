@@ -280,6 +280,12 @@
   `categories` and `resources` are `NonEmpty`s, and `makeCategories` and
   `makeResources` take a `NonEmpty Text`. A text may be empty, so
   `CATEGORIES:` holds one empty category.
+* `RESOURCES` keeps its `ALTREP` parameter, which RFC 5545 section 3.8.1.10 allows.
+  Parsing used to drop it without reporting that.
+  A `RESOURCES` with an `ALTREP` that does not parse is now omitted as a fixable
+  error.
+  The new field is `resourcesAlternateTextRepresentation`, which breaks code that
+  constructs a `Resources` without `makeResources`.
 
 * A `UTCOffset` is less than a day, as the grammar requires an hour of at most
   23. Parsing an offset with an hour above 23, or a minute or second above 59,
