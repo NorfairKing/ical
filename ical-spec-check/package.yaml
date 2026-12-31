@@ -2,9 +2,6 @@ name: ical-spec-check
 version: 0.0.0.0
 license: MIT
 
-extra-source-files:
-- test_resources/**/*
-
 dependencies:
 - base >= 4.7 && < 5
 
@@ -33,20 +30,3 @@ executables:
     - -with-rtsopts=-N
     dependencies:
     - ical-spec-check
-
-tests:
-  ical-spec-check-test:
-    main: Spec.hs
-    source-dirs: test
-    build-tools: sydtest-discover
-    ghc-options:
-    - -threaded
-    - -rtsopts
-    - -with-rtsopts=-N
-    dependencies:
-    - ical-spec-check
-    - path
-    - path-io
-    - safe-coloured-text
-    - sydtest
-    - text

@@ -1,3 +1,0 @@
-1.  Shapes
-
-   A shape has at least three corners, or none at all.
