@@ -261,12 +261,71 @@ icalNetExclusions =
           . everywhere withOneCalendarAddressPerParameter
           . withOneDisplayAndFeature
       ),
+    -- Ical.Net refuses an RDATE with periods in different time zones, and takes
+    -- UTC for one.
+    --
+    -- [section 3.8.5.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.2)
+    --
+    -- @
+    -- rdate      = "RDATE" rdtparam ":" rdtval *("," rdtval) CRLF
+    -- @
+    exclusion
+      "floating periods and periods in UTC in one RDATE"
+      (rejects (inEvent ["RDATE;VALUE=PERIOD:20200102T100000/PT1H,20200103T100000Z/PT1H"]) :| [])
+      (everywhere withPeriodsOfOneFormPerRDate),
+    -- Ical.Net compares the start and the end of a period in an RDATE, for which
+    -- it needs the time zone, but it only knows those of its own database and
+    -- not those that the calendar defines.
+    -- The time zones of generated calendars have arbitrary names, so this does
+    -- not try to keep the end in those that Ical.Net knows.
+    --
+    -- [section 3.2.19](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.19)
+    --
+    -- @
+    -- This property parameter specifies a text value
+    -- that uniquely identifies the "VTIMEZONE" calendar component to be
+    -- used when evaluating the time portion of the property.
+    -- @
+    exclusion
+      "a period with an end in a time zone that the calendar defines"
+      ( rejects
+          ( withTimeZone
+              [ "TZID:Test",
+                "BEGIN:STANDARD",
+                "DTSTART:19671029T020000",
+                "TZOFFSETFROM:-0400",
+                "TZOFFSETTO:-0500",
+                "END:STANDARD"
+              ]
+              ["RDATE;TZID=Test;VALUE=PERIOD:20200102T100000/20200102T110000"]
+          )
+          :| []
+      )
+      (everywhere (everywhere withoutZonedPeriodEnd :: RecurrenceDateTimes -> RecurrenceDateTimes)),
     -- Ical.Net reads a parameter value of only whitespace as an empty one.
     exclusion
       "parameter values of only whitespace"
       (changes (inEvent ["ATTENDEE;CN=\" \":mailto:a@example.com"]) :| [])
       (everywhere withoutWhitespaceOnlyValue)
   ]
+
+-- | Gives a period with an end in a time zone a duration of a second instead.
+withoutZonedPeriodEnd :: Period -> Period
+withoutZonedPeriodEnd = \case
+  PeriodFloating period -> PeriodFloating period
+  PeriodUTC period -> PeriodUTC period
+  PeriodZoned tzid period -> case period of
+    LocalPeriodStartEnd start _ ->
+      PeriodZoned tzid $
+        LocalPeriodStartDuration start $
+          DurationTime
+            DurTime
+              { durTimeSign = SignPositive,
+                durTimeHour = 0,
+                durTimeMinute = 0,
+                durTimeSecond = 1
+              }
+    LocalPeriodStartDuration start duration -> PeriodZoned tzid (LocalPeriodStartDuration start duration)
 
 -- | Rounds to six decimals, and replaces a number that needs more than
 -- fifteen significant digits for that by zero.

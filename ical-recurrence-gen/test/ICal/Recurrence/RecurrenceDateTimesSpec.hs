@@ -71,20 +71,22 @@ spec = do
       Nothing
       Nothing
       [ RecurrenceDateTimesPeriods . NES.fromList $
-          [ PeriodStartEnd
-              (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 1996 04 03) (WholeTimeOfDay 02 00 00)))
-              (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 1996 04 03) (WholeTimeOfDay 04 00 00))),
-            PeriodStartDuration
-              (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 1996 04 04) (WholeTimeOfDay 01 00 00)))
-              ( DurationTime
-                  ( DurTime
-                      { durTimeSign = SignPositive,
-                        durTimeHour = 3,
-                        durTimeMinute = 0,
-                        durTimeSecond = 0
-                      }
-                  )
-              )
+          [ PeriodUTC $
+              UTCPeriodStartEnd
+                (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 1996 04 03) (WholeTimeOfDay 02 00 00)))
+                (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 1996 04 03) (WholeTimeOfDay 04 00 00))),
+            PeriodUTC $
+              UTCPeriodStartDuration
+                (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 1996 04 04) (WholeTimeOfDay 01 00 00)))
+                ( DurationTime
+                    ( DurTime
+                        { durTimeSign = SignPositive,
+                          durTimeHour = 3,
+                          durTimeMinute = 0,
+                          durTimeSecond = 0
+                        }
+                    )
+                )
           ]
       ]
       [ Occurrence

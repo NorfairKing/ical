@@ -27,12 +27,29 @@ spec = do
 
     it "keeps a period that no longer ends after its start valid" $
       withoutYearZero
-        ( PeriodStartEnd
+        ( UTCPeriodStartEnd
             (WholeUTCTime (Time.fromGregorian 0 1 1) 3600)
             (WholeUTCTime (Time.fromGregorian 0 1 2) 0)
         )
-        `shouldBe` PeriodStartDuration
+        `shouldBe` UTCPeriodStartDuration
           (WholeUTCTime (Time.fromGregorian 1 1 1) 3600)
+          ( DurationTime
+              DurTime
+                { durTimeSign = SignPositive,
+                  durTimeHour = 0,
+                  durTimeMinute = 0,
+                  durTimeSecond = 1
+                }
+          )
+
+    it "keeps a local period that no longer ends after its start valid" $
+      withoutYearZero
+        ( LocalPeriodStartEnd
+            (WholeLocalTime (Time.fromGregorian 0 1 1) (WholeTimeOfDay 1 0 0))
+            (WholeLocalTime (Time.fromGregorian 0 1 2) wholeMidnight)
+        )
+        `shouldBe` LocalPeriodStartDuration
+          (WholeLocalTime (Time.fromGregorian 1 1 1) (WholeTimeOfDay 1 0 0))
           ( DurationTime
               DurTime
                 { durTimeSign = SignPositive,

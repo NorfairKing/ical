@@ -252,6 +252,7 @@ spec = do
       propertyTypeValueType (Proxy @FloatingPoint) `shouldBe` ValueDataTypeFloat
       propertyTypeValueType (Proxy @Int32) `shouldBe` ValueDataTypeInteger
       propertyTypeValueType (Proxy @Period) `shouldBe` ValueDataTypePeriod
+      propertyTypeValueType (Proxy @UTCPeriod) `shouldBe` ValueDataTypePeriod
       propertyTypeValueType (Proxy @RecurrenceRule) `shouldBe` ValueDataTypeRecur
       propertyTypeValueType (Proxy @Text) `shouldBe` ValueDataTypeText
       propertyTypeValueType (Proxy @Time) `shouldBe` ValueDataTypeTime

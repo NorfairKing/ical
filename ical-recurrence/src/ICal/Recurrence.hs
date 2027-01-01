@@ -1010,21 +1010,29 @@ recurRecurrenceDateTimes component dateTimeStart endOrDuration recurrenceDateTim
             RecurrenceDateTimesPeriods periods ->
               pure $
                 map
-                  ( \case
-                      PeriodStartEnd start end ->
-                        Occurrence
-                          { occurrenceComponent = component,
-                            occurrenceStart = Just $ DateTimeStartDateTime (DateTimeUTC start),
-                            occurrenceEnd = Just (Left (RecurrenceEndDateTime (DateTimeUTC end)))
-                          }
-                      PeriodStartDuration start duration ->
-                        Occurrence
-                          { occurrenceComponent = component,
-                            occurrenceStart = Just $ DateTimeStartDateTime (DateTimeUTC start),
-                            occurrenceEnd = Just (Right duration)
-                          }
+                  ( \period ->
+                      let (start, endOrDurationOfPeriod) = periodStartAndEnd period
+                       in Occurrence
+                            { occurrenceComponent = component,
+                              occurrenceStart = Just $ DateTimeStartDateTime start,
+                              occurrenceEnd = Just (first RecurrenceEndDateTime endOrDurationOfPeriod)
+                            }
                   )
                   (NE.toList (NES.toList periods))
+
+-- | The start, and the end or duration, of a period as date-times.
+periodStartAndEnd :: Period -> (DateTime, Either DateTime Duration)
+periodStartAndEnd = \case
+  PeriodFloating period -> localPeriodStartAndEnd DateTimeFloating period
+  PeriodUTC period -> case period of
+    UTCPeriodStartEnd start end -> (DateTimeUTC start, Left (DateTimeUTC end))
+    UTCPeriodStartDuration start duration -> (DateTimeUTC start, Right duration)
+  PeriodZoned tzid period -> localPeriodStartAndEnd (DateTimeZoned tzid) period
+
+localPeriodStartAndEnd :: (WholeLocalTime -> DateTime) -> LocalPeriod -> (DateTime, Either DateTime Duration)
+localPeriodStartAndEnd toDateTime = \case
+  LocalPeriodStartEnd start end -> (toDateTime start, Left (toDateTime end))
+  LocalPeriodStartDuration start duration -> (toDateTime start, Right duration)
 
 -- TODO about why we need the start date
 -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)

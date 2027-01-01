@@ -1636,7 +1636,7 @@ spec = do
     propertyExampleSpec
       "FREEBUSY;FBTYPE=BUSY-UNAVAILABLE:19970308T160000Z/PT8H30M"
       ( ( makeFreeBusyIntervals
-            [ PeriodStartDuration
+            [ UTCPeriodStartDuration
                 (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 1997 03 08) (WholeTimeOfDay 16 00 00)))
                 ( DurationTime
                     DurTime
@@ -1654,7 +1654,7 @@ spec = do
     propertyExampleSpec
       "FREEBUSY;FBTYPE=FREE:19970308T160000Z/PT3H,19970308T200000Z/PT1H"
       ( ( makeFreeBusyIntervals
-            [ PeriodStartDuration
+            [ UTCPeriodStartDuration
                 (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 1997 03 08) (WholeTimeOfDay 16 00 00)))
                 ( DurationTime
                     DurTime
@@ -1664,7 +1664,7 @@ spec = do
                         durTimeSecond = 0
                       }
                 ),
-              PeriodStartDuration
+              UTCPeriodStartDuration
                 (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 1997 03 08) (WholeTimeOfDay 20 00 00)))
                 ( DurationTime
                     DurTime
@@ -1682,7 +1682,7 @@ spec = do
     propertyExampleSpec
       "FREEBUSY;FBTYPE=FREE:19970308T160000Z/PT3H,19970308T200000Z/PT1H,19970308T230000Z/19970309T000000Z"
       ( ( makeFreeBusyIntervals
-            [ PeriodStartDuration
+            [ UTCPeriodStartDuration
                 (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 1997 03 08) (WholeTimeOfDay 16 00 00)))
                 ( DurationTime
                     DurTime
@@ -1692,7 +1692,7 @@ spec = do
                         durTimeSecond = 0
                       }
                 ),
-              PeriodStartDuration
+              UTCPeriodStartDuration
                 (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 1997 03 08) (WholeTimeOfDay 20 00 00)))
                 ( DurationTime
                     DurTime
@@ -1702,7 +1702,7 @@ spec = do
                         durTimeSecond = 0
                       }
                 ),
-              PeriodStartEnd
+              UTCPeriodStartEnd
                 (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 1997 03 08) (WholeTimeOfDay 23 00 00)))
                 (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 1997 03 09) (WholeTimeOfDay 00 00 00)))
             ]
@@ -1710,6 +1710,15 @@ spec = do
           { freeBusyIntervalsType = FreeBusyTimeTypeFree
           }
       )
+    -- [section 3.8.2.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.6)
+    --
+    -- @
+    -- The date and
+    -- time MUST be a UTC time format.
+    -- @
+    propertyRefusesSpec @FreeBusyIntervals
+      "FREEBUSY:19970308T160000/PT1H"
+      (PropertyParseErrorPropertyType (PropertyTypeParseErrorTimeStr "%0Y%m%dT%H%M%SZ" "19970308T160000"))
 
   describe "Transparency" $ do
     genValidSpec @Transparency
@@ -2307,22 +2316,64 @@ spec = do
     let ex3 =
           RecurrenceDateTimesPeriods
             ( NES.fromList
-                [ PeriodStartEnd (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 1996 04 03) (WholeTimeOfDay 02 00 00))) (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 1996 04 03) (WholeTimeOfDay 04 00 00))),
-                  PeriodStartDuration
-                    (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 1996 04 04) (WholeTimeOfDay 01 00 00)))
-                    ( DurationTime
-                        DurTime
-                          { durTimeSign = SignPositive,
-                            durTimeHour = 3,
-                            durTimeMinute = 0,
-                            durTimeSecond = 0
-                          }
-                    )
+                [ PeriodUTC $ UTCPeriodStartEnd (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 1996 04 03) (WholeTimeOfDay 02 00 00))) (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 1996 04 03) (WholeTimeOfDay 04 00 00))),
+                  PeriodUTC $
+                    UTCPeriodStartDuration
+                      (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 1996 04 04) (WholeTimeOfDay 01 00 00)))
+                      ( DurationTime
+                          DurTime
+                            { durTimeSign = SignPositive,
+                              durTimeHour = 3,
+                              durTimeMinute = 0,
+                              durTimeSecond = 0
+                            }
+                      )
                 ]
             )
     propertyExampleSpec
       "RDATE;VALUE=PERIOD:19960403T020000Z/19960403T040000Z,19960404T010000Z/PT3H"
       ex3
+
+    describe "periods in local time" $ do
+      let explicit = LocalPeriodStartEnd (WholeLocalTime (fromGregorian 1996 04 03) (WholeTimeOfDay 02 00 00)) (WholeLocalTime (fromGregorian 1996 04 03) (WholeTimeOfDay 04 00 00))
+      let withDuration = LocalPeriodStartDuration (WholeLocalTime (fromGregorian 1996 04 04) (WholeTimeOfDay 01 00 00)) (DurationWeek (DurWeek SignPositive 1))
+      let utcPeriod = PeriodUTC $ UTCPeriodStartDuration (WholeUTCTime (fromGregorian 1996 04 05) 0) (DurationWeek (DurWeek SignPositive 1))
+      propertyExampleSpec
+        "RDATE;VALUE=PERIOD:19960403T020000/19960403T040000,19960404T010000/P1W"
+        (RecurrenceDateTimesPeriods (NES.fromList [PeriodFloating explicit, PeriodFloating withDuration]))
+      propertyExampleSpec
+        "RDATE;TZID=America/New_York;VALUE=PERIOD:19960403T020000/19960403T040000,19960404T010000/P1W"
+        (RecurrenceDateTimesPeriods (NES.fromList [PeriodZoned "America/New_York" explicit, PeriodZoned "America/New_York" withDuration]))
+      -- [section 3.8.5.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.2)
+      --
+      -- @
+      -- rdate      = "RDATE" rdtparam ":" rdtval *("," rdtval) CRLF
+      -- @
+      propertyExampleSpec
+        "RDATE;VALUE=PERIOD:19960403T020000/19960403T040000,19960405T000000Z/P1W"
+        (RecurrenceDateTimesPeriods (NES.fromList [PeriodFloating explicit, utcPeriod]))
+      -- [section 3.2.19](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.19)
+      --
+      -- @
+      -- The "TZID" property parameter MUST NOT be applied to DATE
+      -- properties and DATE-TIME or TIME properties whose time values are
+      -- specified in UTC.
+      -- @
+      propertyFixesSpec
+        "RDATE;TZID=America/New_York;VALUE=PERIOD:19960405T000000Z/P1W,19960405T000000Z/P2W"
+        (RecurrenceDateTimesPeriods (NES.fromList [utcPeriod, PeriodUTC $ UTCPeriodStartDuration (WholeUTCTime (fromGregorian 1996 04 05) 0) (DurationWeek (DurWeek SignPositive 2))]))
+        (PropertyFixableErrorPropertyType (PropertyTypeFixableErrorParameterOmitted "TZID" (ParamValueUnquoted "America/New_York" :| [])) :| [])
+      propertyRefusesSpec @RecurrenceDateTimes
+        "RDATE;TZID=America/New_York;VALUE=PERIOD:19960405T000000Z/P1W,19960404T010000/P1W"
+        (PropertyParseErrorPropertyType (PropertyTypeParseErrorUnparseablePeriod "19960405T000000Z/P1W,19960404T010000/P1W"))
+      propertyFixesSpec
+        "RDATE;TZID=A,B;VALUE=PERIOD:19960403T020000/19960403T040000,19960404T010000/P1W"
+        (RecurrenceDateTimesPeriods (NES.fromList [PeriodZoned "A" explicit, PeriodZoned "A" withDuration]))
+        (PropertyFixableErrorPropertyType (PropertyTypeFixableErrorParameter (ParameterParseFixableErrorMultipleParametersFound (ParamValueUnquoted "A" :| [ParamValueUnquoted "B"]))) :| [])
+      it "is not valid with periods in two time zones" $
+        shouldBeInvalid (RecurrenceDateTimesPeriods (NES.fromList [PeriodZoned "A" explicit, PeriodZoned "B" withDuration]))
+      it "is not valid with a TZID for only some of the periods" $
+        shouldBeInvalid (RecurrenceDateTimesPeriods (NES.fromList [PeriodZoned "A" explicit, utcPeriod]))
 
     --     RDATE;VALUE=DATE:19970101,19970120,19970217,19970421,
     --      19970526,19970704,19970901,19971014,19971128,19971129,19971225
@@ -3264,7 +3315,7 @@ spec = do
     otherPropertyExampleSpec
       (typedContentLineValue "PERIOD" "20000101T000000Z/P7W")
       ValueDataTypePeriod
-      (OtherPropertyValuePeriod (PeriodStartDuration (WholeUTCTime (fromGregorian 2000 1 1) 0) (DurationWeek (DurWeek SignPositive 7))))
+      (OtherPropertyValuePeriod (PeriodUTC (UTCPeriodStartDuration (WholeUTCTime (fromGregorian 2000 1 1) 0) (DurationWeek (DurWeek SignPositive 7)))))
     otherPropertyExampleSpec
       (typedContentLineValue "RECUR" "FREQ=DAILY")
       ValueDataTypeRecur
@@ -3651,7 +3702,7 @@ spec = do
     propertyParseExampleSpec
       "FREEBUSY;FBTYPE=BUSY:19980415T133000Z/19980415T170000Z"
       ( makeFreeBusyIntervals
-          [ PeriodStartEnd
+          [ UTCPeriodStartEnd
               (WholeUTCTime (fromGregorian 1998 04 15) (13 * 3600 + 30 * 60))
               (WholeUTCTime (fromGregorian 1998 04 15) (17 * 3600))
           ]

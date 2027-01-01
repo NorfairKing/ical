@@ -24,7 +24,7 @@ import ICal.Parameter ()
 import ICal.Parameter.Gen ()
 import ICal.PropertyType
 import ICal.PropertyType.CalAddress.Gen ()
-import ICal.PropertyType.Duration.Gen ()
+import ICal.PropertyType.Duration.Gen
 import ICal.PropertyType.URI.Gen ()
 import ICal.PropertyType.XMLReference.Gen ()
 import ICal.WholeTime
@@ -83,26 +83,62 @@ instance GenValid DateTimes where
   shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
 
 instance GenValid Period where
+  genValid = genValidStructurallyWithoutExtraChecking
+  shrinkValid = \case
+    PeriodFloating period -> PeriodFloating <$> shrinkValid period
+    PeriodUTC period -> PeriodUTC <$> shrinkValid period
+    PeriodZoned tzid period ->
+      PeriodFloating period
+        : (uncurry PeriodZoned <$> shrinkValid (tzid, period))
+
+-- | Periods that can be in one property, because they share their TZID.
+genPeriods :: Gen (NESet Period)
+genPeriods =
+  let withoutTimeZone :: Gen Period
+      withoutTimeZone = oneof [PeriodFloating <$> genValid, PeriodUTC <$> genValid]
+   in oneof
+        [ NES.fromList <$> genNonEmptyOf withoutTimeZone,
+          do
+            tzid <- genValid
+            NES.map (PeriodZoned tzid) <$> genValid
+        ]
+
+instance GenValid UTCPeriod where
   genValid =
     oneof
-      [ do
-          start <- genValid
-          end <- genValid
-          pure $ PeriodStartEnd (min start end) (max start end),
-        PeriodStartDuration <$> genValid <*> genValid
+      [ uncurry UTCPeriodStartEnd <$> genValid `suchThat` uncurry (<),
+        UTCPeriodStartDuration <$> genValid <*> genPositiveDuration
       ]
-      `suchThat` isValid
   shrinkValid =
     filter isValid . \case
-      PeriodStartEnd start end ->
+      UTCPeriodStartEnd start end ->
         concat
-          [ map (`PeriodStartEnd` end) (shrinkValid start),
-            map (PeriodStartEnd start) (shrinkValid end)
+          [ map (`UTCPeriodStartEnd` end) (shrinkValid start),
+            map (UTCPeriodStartEnd start) (shrinkValid end)
           ]
-      PeriodStartDuration start duration ->
+      UTCPeriodStartDuration start duration ->
         concat
-          [ map (`PeriodStartDuration` duration) (shrinkValid start),
-            map (PeriodStartDuration start) (shrinkValid duration)
+          [ map (`UTCPeriodStartDuration` duration) (shrinkValid start),
+            map (UTCPeriodStartDuration start) (shrinkValid duration)
+          ]
+
+instance GenValid LocalPeriod where
+  genValid =
+    oneof
+      [ uncurry LocalPeriodStartEnd <$> genValid `suchThat` uncurry (<),
+        LocalPeriodStartDuration <$> genValid <*> genPositiveDuration
+      ]
+  shrinkValid =
+    filter isValid . \case
+      LocalPeriodStartEnd start end ->
+        concat
+          [ map (`LocalPeriodStartEnd` end) (shrinkValid start),
+            map (LocalPeriodStartEnd start) (shrinkValid end)
+          ]
+      LocalPeriodStartDuration start duration ->
+        concat
+          [ map (`LocalPeriodStartDuration` duration) (shrinkValid start),
+            map (LocalPeriodStartDuration start) (shrinkValid duration)
           ]
 
 -- | Shrink in two bounds, towards the upper in the first and towards the lower in the second

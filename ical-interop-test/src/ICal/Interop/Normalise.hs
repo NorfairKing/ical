@@ -35,7 +35,7 @@ normalise :: Calendar -> Calendar
 normalise =
   normaliseComponentOrder
     . everywhere normaliseFreeBusyIntervals
-    . everywhere normalisePeriod
+    . everywhere normaliseUTCPeriod
     . everywhere normaliseCategories
     . everywhere normaliseResources
     . everywhere normaliseExceptionDateTimes
@@ -227,12 +227,12 @@ splitDateTimes = \case
 --    duration of time.
 -- @
 --
--- A period is in UTC, where a nominal day is exactly a day, so both forms
--- describe the same period.
-normalisePeriod :: Period -> Period
-normalisePeriod = \case
-  PeriodStartEnd start end -> PeriodStartEnd start end
-  PeriodStartDuration start duration -> PeriodStartEnd start (addSecondsToUTCTime (durationSeconds duration) start)
+-- In UTC, a nominal day is exactly a day, so both forms describe the same
+-- period.
+normaliseUTCPeriod :: UTCPeriod -> UTCPeriod
+normaliseUTCPeriod = \case
+  UTCPeriodStartEnd start end -> UTCPeriodStartEnd start end
+  UTCPeriodStartDuration start duration -> UTCPeriodStartEnd start (addSecondsToUTCTime (durationSeconds duration) start)
 
 -- | [section 3.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2)
 --

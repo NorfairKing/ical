@@ -6,7 +6,6 @@
 # The checker refuses an exception that is not needed.
 
 rfc5545 806: The HTML that an ALTREP points to is outside of the calendar.
-rfc5545 2098: To do, see https://github.com/NorfairKing/ical/issues/226. The example as printed is tested, but the version that erratum 7332 corrects is refused.
 rfc5545 4356: To do, see https://github.com/NorfairKing/ical/issues/226.
 rfc5545 6424: Applications decide how to reschedule related components.
 rfc5545 6532: RFC 7986 section 5.3 replaces this way to generate a UID, because it reveals the host.

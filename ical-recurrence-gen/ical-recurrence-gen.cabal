@@ -42,6 +42,15 @@ extra-source-files:
     test_resources/calendar/rdate-date-of-no-duration.ics
     test_resources/calendar/rdate-date-of-no-duration.occ
     test_resources/calendar/rdate-date-of-no-duration.res
+    test_resources/calendar/rdate-floating-period-exdate.ics
+    test_resources/calendar/rdate-floating-period-exdate.occ
+    test_resources/calendar/rdate-floating-period-exdate.res
+    test_resources/calendar/rdate-period-floating.ics
+    test_resources/calendar/rdate-period-floating.occ
+    test_resources/calendar/rdate-period-floating.res
+    test_resources/calendar/rdate-period-zoned.ics
+    test_resources/calendar/rdate-period-zoned.occ
+    test_resources/calendar/rdate-period-zoned.res
     test_resources/calendar/rdate-utc-duplicate-moved.ics
     test_resources/calendar/rdate-utc-duplicate-moved.occ
     test_resources/calendar/rdate-utc-duplicate-moved.res
@@ -51,18 +60,36 @@ extra-source-files:
     test_resources/calendar/rdate-utc-period-duplicate.ics
     test_resources/calendar/rdate-utc-period-duplicate.occ
     test_resources/calendar/rdate-utc-period-duplicate.res
+    test_resources/calendar/rdate-zoned-period-duplicate.ics
+    test_resources/calendar/rdate-zoned-period-duplicate.occ
+    test_resources/calendar/rdate-zoned-period-duplicate.res
+    test_resources/calendar/rdate-zoned-period-exdate.ics
+    test_resources/calendar/rdate-zoned-period-exdate.occ
+    test_resources/calendar/rdate-zoned-period-exdate.res
     test_resources/calendar/recurrence-id-other-timezone.ics
     test_resources/calendar/recurrence-id-other-timezone.occ
     test_resources/calendar/recurrence-id-other-timezone.res
     test_resources/calendar/recurrence-id-two-revisions-other-timezone.ics
     test_resources/calendar/recurrence-id-two-revisions-other-timezone.occ
     test_resources/calendar/recurrence-id-two-revisions-other-timezone.res
+    test_resources/calendar/recurrence-id-zoned-period.ics
+    test_resources/calendar/recurrence-id-zoned-period.occ
+    test_resources/calendar/recurrence-id-zoned-period.res
+    test_resources/calendar/this-and-future-from-zoned-period.ics
+    test_resources/calendar/this-and-future-from-zoned-period.occ
+    test_resources/calendar/this-and-future-from-zoned-period.res
+    test_resources/calendar/this-and-future-moved-floating-period.ics
+    test_resources/calendar/this-and-future-moved-floating-period.occ
+    test_resources/calendar/this-and-future-moved-floating-period.res
     test_resources/calendar/this-and-future-moved-other-end.ics
     test_resources/calendar/this-and-future-moved-other-end.occ
     test_resources/calendar/this-and-future-moved-other-end.res
     test_resources/calendar/this-and-future-moved-to-utc.ics
     test_resources/calendar/this-and-future-moved-to-utc.occ
     test_resources/calendar/this-and-future-moved-to-utc.res
+    test_resources/calendar/this-and-future-moved-zoned-period.ics
+    test_resources/calendar/this-and-future-moved-zoned-period.occ
+    test_resources/calendar/this-and-future-moved-zoned-period.res
     test_resources/calendar/this-and-future-moved.ics
     test_resources/calendar/this-and-future-moved.occ
     test_resources/calendar/this-and-future-moved.res

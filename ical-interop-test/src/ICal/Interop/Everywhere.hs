@@ -316,6 +316,10 @@ instance Everywhere PercentComplete
 
 instance Everywhere Period
 
+instance Everywhere UTCPeriod
+
+instance Everywhere LocalPeriod
+
 instance Everywhere Priority
 
 instance Everywhere ProductIdentifier

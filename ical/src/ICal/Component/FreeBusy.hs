@@ -39,7 +39,7 @@ import ICal.ContentLine (ContentLineName)
 import ICal.Parameter (TimeZoneIdentifierParam)
 import ICal.Property
 import ICal.Property.Other (OtherProperty)
-import ICal.PropertyType (Period (..), durationSeconds)
+import ICal.PropertyType (UTCPeriod (..), durationSeconds)
 import ICal.WholeTime (WholeUTCTime, addSecondsToUTCTime)
 
 -- | Free/Busy component
@@ -443,10 +443,10 @@ sortFreeBusyIntervals :: Set FreeBusyIntervals -> [FreeBusyIntervals]
 sortFreeBusyIntervals =
   sortOn (minimum . NE.map periodStartAndEnd . freeBusyIntervals) . S.toList
 
-periodStartAndEnd :: Period -> (WholeUTCTime, WholeUTCTime)
+periodStartAndEnd :: UTCPeriod -> (WholeUTCTime, WholeUTCTime)
 periodStartAndEnd = \case
-  PeriodStartEnd start end -> (start, end)
-  PeriodStartDuration start duration -> (start, addSecondsToUTCTime (durationSeconds duration) start)
+  UTCPeriodStartEnd start end -> (start, end)
+  UTCPeriodStartDuration start duration -> (start, addSecondsToUTCTime (durationSeconds duration) start)
 
 makeFreeBusy :: UID -> DateTimeStamp -> FreeBusy
 makeFreeBusy uid dateTimeStamp =

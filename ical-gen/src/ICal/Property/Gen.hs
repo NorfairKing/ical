@@ -220,8 +220,12 @@ instance GenValid ExceptionDateTimes where
   shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
 
 instance GenValid RecurrenceDateTimes where
-  genValid = genValidStructurallyWithoutExtraChecking
-  shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
+  genValid =
+    oneof
+      [ RecurrenceDateTimes <$> genValid,
+        RecurrenceDateTimesDates <$> genValid,
+        RecurrenceDateTimesPeriods <$> genPeriods
+      ]
 
 instance GenValid Action
 

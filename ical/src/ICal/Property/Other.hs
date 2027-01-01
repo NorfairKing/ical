@@ -26,10 +26,11 @@ where
 
 import Conformance
 import Control.DeepSeq
-import Control.Monad (forM_, unless)
+import Control.Monad (unless)
 import Data.Either (isRight)
 import Data.Int (Int32)
 import Data.List.NonEmpty (NonEmpty (..))
+import qualified Data.List.NonEmpty as NE
 import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as M
 import Data.Maybe (fromMaybe)
@@ -203,12 +204,10 @@ otherPropertyP clv = do
     ValueDataTypeUID -> OtherPropertyValueUID <$> propertyTypeP clv
     ValueDataTypeXMLReference -> OtherPropertyValueXMLReference <$> propertyTypeP clv
     ValueDataTypeOther valueType -> pure $ OtherPropertyValueOther valueType (contentLineValueRaw clv)
-  let rendered = M.keysSet (contentLineValueParams (otherPropertyValueB otherPropertyValue))
-  let readParameters = valueTypeParameterNames (otherPropertyValueType otherPropertyValue)
-  let unused = M.restrictKeys (contentLineValueParams clv) (S.difference readParameters rendered)
-  forM_ (M.toList unused) $ \(name, values) ->
-    emitFixableError $ PropertyTypeFixableErrorParameterOmitted name values
-  let taken = S.insert (parameterName (Proxy :: Proxy ValueDataType)) readParameters
+  let taken =
+        S.insert
+          (parameterName (Proxy :: Proxy ValueDataType))
+          (valueTypeParameterNames (otherPropertyValueType otherPropertyValue))
   otherPropertyParameters <-
     conformMapAll PropertyTypeParseErrorParameter PropertyTypeFixableErrorParameter id $
       M.traverseMaybeWithKey knownParameterFixP (M.withoutKeys (contentLineValueParams clv) taken)
@@ -396,7 +395,7 @@ otherPropertyValueB = \case
         contentLineValueRaw = raw
       }
 
--- | Visit the time zone of a date-time or time value, which becomes floating
+-- | Visit the time zone of a date-time, period or time value, which becomes floating
 -- when the visit gives no time zone.
 traverseOtherPropertyTimeZone ::
   (Applicative f) =>
@@ -406,6 +405,7 @@ traverseOtherPropertyTimeZone ::
 traverseOtherPropertyTimeZone visit otherProperty =
   (\value -> otherProperty {otherPropertyValue = value}) <$> case otherPropertyValue otherProperty of
     OtherPropertyValueDateTime dateTime -> OtherPropertyValueDateTime <$> traverseDateTimeTimeZone visit dateTime
+    OtherPropertyValuePeriod period -> OtherPropertyValuePeriod . NE.head <$> traversePeriodsTimeZone visit (period :| [])
     OtherPropertyValueTime time -> OtherPropertyValueTime <$> traverseTimeTimeZone visit time
     value@(OtherPropertyValueBinary _) -> pure value
     value@(OtherPropertyValueBoolean _) -> pure value
@@ -414,7 +414,6 @@ traverseOtherPropertyTimeZone visit otherProperty =
     value@(OtherPropertyValueDuration _) -> pure value
     value@(OtherPropertyValueFloat _) -> pure value
     value@(OtherPropertyValueInteger _) -> pure value
-    value@(OtherPropertyValuePeriod _) -> pure value
     value@(OtherPropertyValueRecur _) -> pure value
     value@(OtherPropertyValueText _) -> pure value
     value@(OtherPropertyValueURI _) -> pure value

@@ -263,7 +263,7 @@ It links to the issue about the erratum, and to the erratum itself instead of "n
 - [x] [6212 (Rejected, so there is nothing to implement)](https://www.rfc-editor.org/errata/eid6212)
 - [x] [6109](https://www.rfc-editor.org/errata/eid6109)
 - [x] [6316 (Deliberately not followed, because existing calendars do not)](https://www.rfc-editor.org/errata/eid6316)
-- [ ] [7332 (Only periods in UTC parse)](https://www.rfc-editor.org/errata/eid7332)
+- [x] [7332](https://www.rfc-editor.org/errata/eid7332)
 - [x] [7945](https://www.rfc-editor.org/errata/eid7945)
 - [x] [2495](https://www.rfc-editor.org/errata/eid2495)
 - [x] [4626](https://www.rfc-editor.org/errata/eid4626)

@@ -524,9 +524,9 @@ spec = do
                       freebusyDateTimeEnd = Just (DateTimeEndDateTime (DateTimeUTC (WholeUTCTime (fromGregorian 1998 04 10) (14 * 3600 + 17 * 60 + 11)))),
                       freebusyFreeBusyIntervals =
                         S.fromList
-                          [ makeFreeBusyIntervals (PeriodStartEnd (WholeUTCTime (fromGregorian 1998 03 14) (23 * 3600 + 30 * 60)) (WholeUTCTime (fromGregorian 1998 03 15) (30 * 60)) :| []),
-                            makeFreeBusyIntervals (PeriodStartEnd (WholeUTCTime (fromGregorian 1998 03 16) (15 * 3600 + 30 * 60)) (WholeUTCTime (fromGregorian 1998 03 16) (16 * 3600 + 30 * 60)) :| []),
-                            makeFreeBusyIntervals (PeriodStartEnd (WholeUTCTime (fromGregorian 1998 03 18) (3 * 3600)) (WholeUTCTime (fromGregorian 1998 03 18) (4 * 3600)) :| [])
+                          [ makeFreeBusyIntervals (UTCPeriodStartEnd (WholeUTCTime (fromGregorian 1998 03 14) (23 * 3600 + 30 * 60)) (WholeUTCTime (fromGregorian 1998 03 15) (30 * 60)) :| []),
+                            makeFreeBusyIntervals (UTCPeriodStartEnd (WholeUTCTime (fromGregorian 1998 03 16) (15 * 3600 + 30 * 60)) (WholeUTCTime (fromGregorian 1998 03 16) (16 * 3600 + 30 * 60)) :| []),
+                            makeFreeBusyIntervals (UTCPeriodStartEnd (WholeUTCTime (fromGregorian 1998 03 18) (3 * 3600)) (WholeUTCTime (fromGregorian 1998 03 18) (4 * 3600)) :| [])
                           ],
                       freebusyURL = Just (URL "http://www.example.com/calendar/busytime/jsmith.ifb")
                     }

@@ -158,7 +158,7 @@ icalendarExclusions =
     exclusion
       "periods that end after the year 9999"
       (rejects (inEvent ["RDATE;VALUE=PERIOD:19810214T051007Z/P3000000D"]) :| [])
-      (everywhere withPeriodsEndingBeforeYear10000),
+      withPeriodsEndingBeforeYear10000,
     -- icalendar holds a duration as a Python timedelta, which is shorter than
     -- a billion days, but the grammar bounds no duration.
     --

@@ -716,8 +716,29 @@ genFullRecurrenceDateTimes tzid = do
         RecurrenceDateTimesPeriods _ -> ()
   dateTimes <- genFullDateTimes tzid
   dates <- genValid
-  periods <- genValid
-  pure $ S.fromList $ RecurrenceDateTimesDates dates : RecurrenceDateTimesPeriods periods : map RecurrenceDateTimes dateTimes
+  periods <- genFullPeriods tzid
+  pure $ S.fromList $ RecurrenceDateTimesDates dates : map RecurrenceDateTimesPeriods periods ++ map RecurrenceDateTimes dateTimes
+
+genFullPeriods :: TimeZoneIdentifierParam -> Gen [NESet Period]
+genFullPeriods tzid = do
+  let _ = \case
+        PeriodFloating _ -> ()
+        PeriodUTC _ -> ()
+        PeriodZoned _ _ -> ()
+  sequence
+    [ NES.map PeriodFloating <$> genFullLocalPeriods,
+      NES.map PeriodUTC <$> genValid,
+      NES.map (PeriodZoned tzid) <$> genFullLocalPeriods
+    ]
+
+genFullLocalPeriods :: Gen (NESet LocalPeriod)
+genFullLocalPeriods = do
+  let _ = \case
+        LocalPeriodStartEnd _ _ -> ()
+        LocalPeriodStartDuration _ _ -> ()
+  (start, end) <- ((,) <$> genLocalTime <*> genLocalTime) `suchThat` uncurry (<)
+  withDuration <- LocalPeriodStartDuration <$> genLocalTime <*> genPositiveDuration
+  pure $ NES.fromList $ LocalPeriodStartEnd start end :| [withDuration]
 
 genFullDateTimes :: TimeZoneIdentifierParam -> Gen [DateTimes]
 genFullDateTimes tzid = do

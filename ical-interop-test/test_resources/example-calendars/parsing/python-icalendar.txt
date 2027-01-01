@@ -84,7 +84,6 @@ src/icalendar/tests/calendars/issue_1426_value_parameters.ics: rejected: ICalPar
 src/icalendar/tests/calendars/issue_1549_binary_attachment.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "DTSTAMP"}))
 src/icalendar/tests/calendars/issue_1561_image_value.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "VERSION"}))
 src/icalendar/tests/calendars/issue_156_RDATE_with_PERIOD_TZID_khal.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "UID"}))
-src/icalendar/tests/calendars/issue_156_RDATE_with_PERIOD_TZID_khal_2.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorCalendar (CalendarParseFixableErrorUnparsablePropertyOmitted (ContentLine {contentLineName = ContentLineName {unContentLineName = "RDATE"}, contentLineV
 src/icalendar/tests/calendars/issue_1633_freebusy_with_dates.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "VERSION"}))
 src/icalendar/tests/calendars/issue_1633_rdate_with_dates.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "VERSION"}))
 src/icalendar/tests/calendars/issue_1633_rdate_with_dates_and_tzid.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "VERSION"}))

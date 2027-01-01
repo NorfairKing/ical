@@ -285,6 +285,17 @@ biweeklyExclusions =
       ( withoutGregorianCutover
           . withoutYearZero
       ),
+    -- biweekly renders all periods of an RDATE as floating if one of them is.
+    --
+    -- [section 3.8.5.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.2)
+    --
+    -- @
+    -- rdate      = "RDATE" rdtparam ":" rdtval *("," rdtval) CRLF
+    -- @
+    exclusion
+      "floating periods and periods in UTC in one RDATE"
+      (changes (inEvent ["RDATE;VALUE=PERIOD:20200102T100000/PT1H,20200103T100000Z/PT1H"]) :| [])
+      (everywhere withPeriodsOfOneFormPerRDate),
     -- biweekly renders a VERSION that is no version number as a second one,
     -- after the VERSION that it supports.
     exclusion

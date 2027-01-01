@@ -303,7 +303,20 @@
   fixable error `PropertyFixableErrorRequestStatusUnescapedSemicolon`.
 * `makeRequestStatus` takes only the required code and description.
 
-* A `PeriodStartDuration` has a positive duration, as the grammar requires:
+* **Breaking:** a `Period` can also be in local time, either floating or with a
+  `TZID`, as RFC 5545 section 3.3.9 and its erratum 7332 describe.
+  It is now a `PeriodFloating`, a `PeriodUTC` or a `PeriodZoned`, which hold a
+  `UTCPeriod` or a `LocalPeriod`.
+  `UTCPeriodStartEnd` and `UTCPeriodStartDuration` replace `PeriodStartEnd` and
+  `PeriodStartDuration`, and `LocalPeriodStartEnd` and
+  `LocalPeriodStartDuration` are the same for local time.
+  `freeBusyIntervals` and `makeFreeBusyIntervals` use `UTCPeriod`, because
+  `FREEBUSY` must be in UTC.
+  The periods of one `RDATE` share their `TZID`. If that has no `VTIMEZONE`,
+  they become floating, as the fixable error that date-times have.
+  A `TZID` on an `RDATE` of periods in UTC is a fixable error, which omits the
+  `TZID`. It used to be dropped silently.
+* A `UTCPeriodStartDuration` has a positive duration, as the grammar requires:
   a zero duration is not valid. Parsing a period that is not valid, including
   one whose start is not before its end, omits its property as a fixable
   error.
@@ -353,12 +366,12 @@
   `NESet`s, `freeBusyIntervals` is a `NonEmpty`, and `DateTimesEmpty` is gone.
   Parsing one of these properties without a value omits it as a fixable error,
   from `PropertyTypeParseErrorEmptyList`.
-  `makeFreeBusyIntervals` takes a `NonEmpty Period`.
+  `makeFreeBusyIntervals` takes a `NonEmpty UTCPeriod`.
   `propertyTypeNonEmptyP`, `propertyTypeNonEmptyB`, `propertyTypeNESetP`,
   `propertyTypeNESetB`, `parseTimesNESetText` and `viaPropertyTypeNonEmptyP`
   parse and render these lists.
-  `NESet` has a `Validity` instance, and `NESet Date` and `NESet Period` have
-  `IsPropertyType` instances.
+  `NESet` has a `Validity` instance, and `NESet Date` has an `IsPropertyType`
+  instance.
 
 * The `FREEBUSY` properties of a `VFREEBUSY` render in ascending order of start
   time and then end time, as RFC 5545 section 3.8.2.6 recommends.

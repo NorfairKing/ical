@@ -5,6 +5,8 @@ operators:
       # An empty set or map is a constructor too.
       - empty
       - mempty
+      # It takes a value of a type without values, so nothing ever calls it.
+      - absurd
       # Each of these is defined as a constructor, so replacing it with that
       # constructor is an equivalent mutant.
       - defaultAlarmTriggerRelationship

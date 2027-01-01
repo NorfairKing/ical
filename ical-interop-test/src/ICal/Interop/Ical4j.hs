@@ -182,7 +182,7 @@ ical4jExclusions =
     exclusion
       "periods that end after the year 9999"
       (rendersInvalid (inFreeBusy ["FREEBUSY:19810214T051007Z/P3000000D"]) :| [])
-      (everywhere withPeriodsEndingBeforeYear10000),
+      withPeriodsEndingBeforeYear10000,
     -- ical4j builds the zone rules of a VTIMEZONE by stepping through the
     -- occurrences of its observances, with the year in an int, which one step
     -- of a large INTERVAL overflows, but the grammar bounds no INTERVAL.

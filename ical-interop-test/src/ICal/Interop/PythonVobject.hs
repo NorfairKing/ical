@@ -359,8 +359,13 @@ vobjectExclusions =
             )
           . everywhere
             ( \case
-                PeriodStartDuration start duration -> PeriodStartDuration start (durationThatVobjectKeeps duration)
-                PeriodStartEnd start end -> PeriodStartEnd start end
+                UTCPeriodStartDuration start duration -> UTCPeriodStartDuration start (durationThatVobjectKeeps duration)
+                UTCPeriodStartEnd start end -> UTCPeriodStartEnd start end
+            )
+          . everywhere
+            ( \case
+                LocalPeriodStartDuration start duration -> LocalPeriodStartDuration start (durationThatVobjectKeeps duration)
+                LocalPeriodStartEnd start end -> LocalPeriodStartEnd start end
             )
       ),
     -- vobject holds a duration as a Python timedelta, which is shorter than

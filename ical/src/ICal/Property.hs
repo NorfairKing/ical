@@ -34,6 +34,7 @@ import Data.Proxy
 import Data.Set (Set)
 import qualified Data.Set as S
 import Data.Set.NonEmpty (NESet)
+import qualified Data.Set.NonEmpty as NES
 import Data.String
 import Data.Text (Text)
 import qualified Data.Text as T
@@ -3569,7 +3570,7 @@ validateDurationProperty duration =
 --      ,19970308T230000Z/19970309T000000Z
 -- @
 data FreeBusyIntervals = FreeBusyIntervals
-  { freeBusyIntervals :: !(NonEmpty Period),
+  { freeBusyIntervals :: !(NonEmpty UTCPeriod),
     freeBusyIntervalsType :: !FreeBusyTimeType
   }
   deriving (Show, Eq, Ord, Generic)
@@ -3609,7 +3610,7 @@ instance IsProperty FreeBusyIntervals where
     insertParam freeBusyIntervalsType $
       propertyTypeNonEmptyB freeBusyIntervals
 
-makeFreeBusyIntervals :: NonEmpty Period -> FreeBusyIntervals
+makeFreeBusyIntervals :: NonEmpty UTCPeriod -> FreeBusyIntervals
 makeFreeBusyIntervals freeBusyIntervals =
   FreeBusyIntervals
     { freeBusyIntervals = freeBusyIntervals,
@@ -6207,7 +6208,19 @@ data RecurrenceDateTimes
     RecurrenceDateTimesPeriods !(NESet Period)
   deriving (Show, Eq, Ord, Generic)
 
-instance Validity RecurrenceDateTimes
+instance Validity RecurrenceDateTimes where
+  validate = validateRecurrenceDateTimes
+
+{-# ANN validateRecurrenceDateTimes ("DisableMutations" :: String) #-}
+validateRecurrenceDateTimes :: RecurrenceDateTimes -> Validation
+validateRecurrenceDateTimes recurrenceDateTimes =
+  mconcat
+    [ genericValidate recurrenceDateTimes,
+      case recurrenceDateTimes of
+        RecurrenceDateTimes _ -> valid
+        RecurrenceDateTimesDates _ -> valid
+        RecurrenceDateTimesPeriods periods -> validatePeriodsTimeZone (NES.toList periods)
+    ]
 
 instance NFData RecurrenceDateTimes
 
@@ -6228,7 +6241,9 @@ instance IsProperty RecurrenceDateTimes where
     mValue <- propertyParamP clv
     case mValue of
       Just ValueDataTypeDateTime -> wrapDateTimeOrDateP RecurrenceDateTimes RecurrenceDateTimesDates clv
-      Just ValueDataTypePeriod -> wrapPropertyTypeP RecurrenceDateTimesPeriods clv
+      Just ValueDataTypePeriod ->
+        conformMapAll PropertyParseErrorPropertyType PropertyFixableErrorPropertyType id $
+          RecurrenceDateTimesPeriods . NES.fromList <$> periodsP clv
       Just ValueDataTypeDate -> wrapPropertyTypeP RecurrenceDateTimesDates clv
       Just _ -> unfixableError $ PropertyParseErrorValueMismatch "RDATE" mValue (Just ValueDataTypeDateTime) [ValueDataTypePeriod, ValueDataTypeDate]
       -- [section 3.8.5.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.1)
@@ -6256,7 +6271,7 @@ instance IsProperty RecurrenceDateTimes where
     -- Value Type:  The default value type for this property is DATE-TIME.
     -- @
     RecurrenceDateTimesDates ds -> typedPropertyTypeB ds
-    RecurrenceDateTimesPeriods ps -> typedPropertyTypeB ps
+    RecurrenceDateTimesPeriods ps -> insertParam ValueDataTypePeriod $ propertyTypeNESetB ps
 
 -- | Visit the time zone of recurrence date-times, which become floating when
 -- the visit gives no time zone.
@@ -6268,7 +6283,7 @@ traverseRecurrenceDateTimesTimeZone ::
 traverseRecurrenceDateTimesTimeZone visit = \case
   RecurrenceDateTimes dts -> RecurrenceDateTimes <$> traverseDateTimesTimeZone visit dts
   RecurrenceDateTimesDates ds -> pure $ RecurrenceDateTimesDates ds
-  RecurrenceDateTimesPeriods ps -> pure $ RecurrenceDateTimesPeriods ps
+  RecurrenceDateTimesPeriods ps -> RecurrenceDateTimesPeriods . NES.fromList <$> traversePeriodsTimeZone visit (NES.toList ps)
 
 -- | Recurrence Rule
 --

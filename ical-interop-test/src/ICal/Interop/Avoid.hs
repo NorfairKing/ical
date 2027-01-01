@@ -36,6 +36,7 @@ module ICal.Interop.Avoid
     withGeographicPositionsBetween,
     withDurationNumbersAtMost,
     withPeriodsEndingBeforeYear10000,
+    withPeriodsOfOneFormPerRDate,
     replacedURICharacters,
     withoutSeparatorsInXMLReference,
     withoutRelatives,
@@ -51,10 +52,11 @@ import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.List.NonEmpty as NE
 import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as M
-import Data.Maybe (fromMaybe)
+import Data.Maybe (fromMaybe, mapMaybe)
 import Data.Proxy (Proxy (..))
 import Data.Set (Set)
 import qualified Data.Set as S
+import qualified Data.Set.NonEmpty as NES
 import Data.Text (Text)
 import qualified Data.Text as T
 import qualified Data.Time as Time
@@ -123,26 +125,37 @@ withoutGregorianCutover =
 -- of a second instead.
 withDays :: (Typeable a, Everywhere a) => (Time.Day -> Time.Day) -> a -> a
 withDays changeDay =
-  everywhere withEndAfterStart
+  everywhere withUTCPeriodEndAfterStart
+    . everywhere withLocalPeriodEndAfterStart
     . everywhere changeDay
     . everywhere (\lt -> lt {wholeLocalTimeDay = changeDay (wholeLocalTimeDay lt)})
     . everywhere (\u -> u {wholeUTCTimeDay = changeDay (wholeUTCTimeDay u)})
 
-withEndAfterStart :: Period -> Period
-withEndAfterStart = \case
-  PeriodStartEnd start end ->
+withUTCPeriodEndAfterStart :: UTCPeriod -> UTCPeriod
+withUTCPeriodEndAfterStart = \case
+  UTCPeriodStartEnd start end ->
     if start < end
-      then PeriodStartEnd start end
-      else
-        PeriodStartDuration start $
-          DurationTime
-            DurTime
-              { durTimeSign = SignPositive,
-                durTimeHour = 0,
-                durTimeMinute = 0,
-                durTimeSecond = 1
-              }
-  PeriodStartDuration start duration -> PeriodStartDuration start duration
+      then UTCPeriodStartEnd start end
+      else UTCPeriodStartDuration start oneSecond
+  UTCPeriodStartDuration start duration -> UTCPeriodStartDuration start duration
+
+withLocalPeriodEndAfterStart :: LocalPeriod -> LocalPeriod
+withLocalPeriodEndAfterStart = \case
+  LocalPeriodStartEnd start end ->
+    if start < end
+      then LocalPeriodStartEnd start end
+      else LocalPeriodStartDuration start oneSecond
+  LocalPeriodStartDuration start duration -> LocalPeriodStartDuration start duration
+
+oneSecond :: Duration
+oneSecond =
+  DurationTime
+    DurTime
+      { durTimeSign = SignPositive,
+        durTimeHour = 0,
+        durTimeMinute = 0,
+        durTimeSecond = 1
+      }
 
 -- | Adds a minute to a duration of hours and seconds without minutes, which
 -- some implementations render as @PT1H1S@, which the grammar does not allow.
@@ -511,14 +524,47 @@ withDurationNumbersAtMost weeks others = \case
 -- dur-second = 1*DIGIT "S"
 -- dur-day    = 1*DIGIT "D"
 -- @
-withPeriodsEndingBeforeYear10000 :: Period -> Period
-withPeriodsEndingBeforeYear10000 = \case
-  PeriodStartEnd start end -> PeriodStartEnd start end
-  PeriodStartDuration start duration ->
+withPeriodsEndingBeforeYear10000 :: (Typeable a, Everywhere a) => a -> a
+withPeriodsEndingBeforeYear10000 =
+  everywhere withUTCPeriodEndingBeforeYear10000
+    . everywhere withLocalPeriodEndingBeforeYear10000
+
+withUTCPeriodEndingBeforeYear10000 :: UTCPeriod -> UTCPeriod
+withUTCPeriodEndingBeforeYear10000 = \case
+  UTCPeriodStartEnd start end -> UTCPeriodStartEnd start end
+  UTCPeriodStartDuration start duration ->
     let lastSecond = WholeUTCTime (Time.fromGregorian 9999 12 31) 86399
      in if start >= lastSecond || addSecondsToUTCTime (durationSeconds duration) start <= lastSecond
-          then PeriodStartDuration start duration
-          else PeriodStartEnd start lastSecond
+          then UTCPeriodStartDuration start duration
+          else UTCPeriodStartEnd start lastSecond
+
+withLocalPeriodEndingBeforeYear10000 :: LocalPeriod -> LocalPeriod
+withLocalPeriodEndingBeforeYear10000 = \case
+  LocalPeriodStartEnd start end -> LocalPeriodStartEnd start end
+  LocalPeriodStartDuration start duration ->
+    let lastSecond = WholeLocalTime (Time.fromGregorian 9999 12 31) (WholeTimeOfDay 23 59 59)
+     in if start >= lastSecond || addSecondsToLocalTime (durationSeconds duration) start <= lastSecond
+          then LocalPeriodStartDuration start duration
+          else LocalPeriodStartEnd start lastSecond
+
+-- | Splits an RDATE that has both floating periods and periods in UTC, for
+-- implementations that give all periods of an RDATE the same time zone.
+--
+-- [RFC 5545 section 3.8.5.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.2)
+--
+-- @
+-- rdate      = "RDATE" rdtparam ":" rdtval *("," rdtval) CRLF
+-- @
+withPeriodsOfOneFormPerRDate :: Set RecurrenceDateTimes -> Set RecurrenceDateTimes
+withPeriodsOfOneFormPerRDate =
+  let ofOneForm :: RecurrenceDateTimes -> [RecurrenceDateTimes]
+      ofOneForm = \case
+        RecurrenceDateTimes dateTimes -> [RecurrenceDateTimes dateTimes]
+        RecurrenceDateTimesDates dates -> [RecurrenceDateTimesDates dates]
+        RecurrenceDateTimesPeriods periods ->
+          let (inUTC, inLocalTime) = S.partition isUTCPeriod (NES.toSet periods)
+           in map RecurrenceDateTimesPeriods (mapMaybe NES.nonEmptySet [inUTC, inLocalTime])
+   in S.fromList . concatMap ofOneForm . S.toList
 
 -- | Replaces characters of a URI by another sub-delimiter, which is allowed
 -- wherever they are.

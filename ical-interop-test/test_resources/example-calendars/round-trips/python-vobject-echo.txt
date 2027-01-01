@@ -2,4 +2,5 @@ golang-ical/testdata/rfc_roundtrip.ics: rejects
 ical.net/Ical.Net.Tests/Calendars/Serialization/DateTime1.ics: changes
 ical4j/src/test/resources/samples/valid/blankTzid.ics: rejects
 python-icalendar/src/icalendar/tests/calendars/invalid_duration.ics: rejects
+python-icalendar/src/icalendar/tests/calendars/issue_156_RDATE_with_PERIOD_TZID_khal_2.ics: rejects
 python-icalendar/src/icalendar/tests/calendars/x_location.ics: changes

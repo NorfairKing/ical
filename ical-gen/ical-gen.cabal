@@ -540,6 +540,9 @@ extra-source-files:
     test_resources/calendar/fixable/tzid-without-vtimezone-observance-exdate.fixed
     test_resources/calendar/fixable/tzid-without-vtimezone-observance-exdate.fixes
     test_resources/calendar/fixable/tzid-without-vtimezone-observance-exdate.ics
+    test_resources/calendar/fixable/tzid-without-vtimezone-period.fixed
+    test_resources/calendar/fixable/tzid-without-vtimezone-period.fixes
+    test_resources/calendar/fixable/tzid-without-vtimezone-period.ics
     test_resources/calendar/fixable/tzid-without-vtimezone-range.fixed
     test_resources/calendar/fixable/tzid-without-vtimezone-range.fixes
     test_resources/calendar/fixable/tzid-without-vtimezone-range.ics
@@ -739,6 +742,14 @@ extra-source-files:
     test_resources/calendar/valid/museum.rendered
     test_resources/calendar/valid/one-recurrence-invalid.ics
     test_resources/calendar/valid/one-recurrence-invalid.rendered
+    test_resources/calendar/valid/other-property-period-local.ics
+    test_resources/calendar/valid/other-property-period-local.rendered
+    test_resources/calendar/valid/rdate-period-floating.ics
+    test_resources/calendar/valid/rdate-period-floating.rendered
+    test_resources/calendar/valid/rdate-period-mixed.ics
+    test_resources/calendar/valid/rdate-period-mixed.rendered
+    test_resources/calendar/valid/rdate-period-zoned.ics
+    test_resources/calendar/valid/rdate-period-zoned.rendered
     test_resources/calendar/valid/rdate-period.ics
     test_resources/calendar/valid/rdate-period.rendered
     test_resources/calendar/valid/rdate.ics
