@@ -9,7 +9,7 @@ import Data.GenValidity.Text ()
 import Data.GenValidity.Time ()
 import ICal.PropertyType.Duration
 import ICal.Shrink.Gen
-import Test.QuickCheck (Gen, suchThat)
+import Test.QuickCheck (Gen, elements, suchThat)
 
 instance GenValid Duration where
   genValid = genValidStructurallyWithoutExtraChecking
@@ -18,6 +18,15 @@ instance GenValid Duration where
 -- | A duration that a DURATION property can have
 genPositiveDuration :: Gen Duration
 genPositiveDuration = genValid `suchThat` ((> 0) . durationSeconds)
+
+-- | A duration that a DURATION property beside a DTSTART that is a date can have
+genPositiveWholeDaysDuration :: Gen Duration
+genPositiveWholeDaysDuration = do
+  number <- genValid `suchThat` (> 0)
+  elements
+    [ DurationDate (DurDate SignPositive number 0 0 0),
+      DurationWeek (DurWeek SignPositive number)
+    ]
 
 instance GenValid DurDate where
   genValid =

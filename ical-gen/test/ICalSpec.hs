@@ -1066,6 +1066,16 @@ spec = do
                 ICalParseFixableErrorCalendar (CalendarParseFixableErrorTimeZoneIdentifierWithoutTimeZone "Nowhere")
               ]
             ),
+            -- [check:tag CalendarParseFixableErrorDurationTimeWithDateStart] Make sure that this still reaches the error.
+            ( [relfile|event-duration-zero-time-with-date-start.ics|],
+              [ ICalParseFixableErrorCalendar
+                  ( CalendarParseFixableErrorDurationTimeWithDateStart
+                      (DateTimeStartDate (Date (fromGregorian 2020 1 1)))
+                      (mkSimpleContentLineValue "P1DT0H")
+                      durationOneDay
+                  )
+              ]
+            ),
             -- [check:tag CalendarParseFixableErrorEndNotLaterOmitted] Make sure that this still reaches the error.
             ( [relfile|dtend-date-before-start.ics|],
               [ ICalParseFixableErrorCalendar

@@ -7,16 +7,19 @@ module ICal.Component.TodoSpec (spec) where
 
 import Conformance
 import Conformance.TestUtils
-import Control.Monad (forM_)
+import Control.Monad (forM_, when)
 import qualified Data.ByteString as SB
 import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.Set as S
+import Data.Text (Text)
 import qualified Data.Text as T
 import qualified Data.Text.Encoding as TE
 import Data.Time (fromGregorian)
 import ICal
 import ICal.Component.Gen
+import ICal.PropertyType.Duration.Gen (genPositiveDuration)
 import Path
+import Test.QuickCheck (forAll)
 import Test.Syd
 import Test.Syd.Validity
 
@@ -108,6 +111,117 @@ spec = do
                 Right parsed -> do
                   shouldBeValid parsed
                   parsed `shouldBe` todo
+
+    -- [section 3.8.2.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.5)
+    --
+    -- @
+    -- When the "DURATION" property relates to a
+    -- "DTSTART" property that is specified as a DATE value, then the
+    -- "DURATION" property MUST be specified as a "dur-day" or "dur-week"
+    -- value.
+    -- @
+    it "refuses exactly the DURATIONs that do not match the DTSTART, when parsing strictly" $
+      forAllValid $ \uid ->
+        forAllValid $ \stamp ->
+          forAllValid $ \start ->
+            forAll genPositiveDuration $ \duration -> do
+              let todo =
+                    (makeTodo uid stamp)
+                      { todoDateTimeStart = Just start,
+                        todoDateTimeDueDuration = Just (Right duration)
+                      }
+              case runConformStrict (parseComponentFromText @Todo (renderComponentText todo)) of
+                Left _ -> shouldBeInvalid todo
+                Right parsed -> do
+                  shouldBeValid parsed
+                  parsed `shouldBe` todo
+    it "makes the DURATION match the DTSTART, when parsing leniently" $
+      forAllValid $ \uid ->
+        forAllValid $ \stamp ->
+          forAllValid $ \start ->
+            forAll genPositiveDuration $ \duration -> do
+              let todo =
+                    (makeTodo uid stamp)
+                      { todoDateTimeStart = Just start,
+                        todoDateTimeDueDuration = Just (Right duration)
+                      }
+              parsed <- shouldConformLenient $ parseComponentFromText @Todo $ renderComponentText todo
+              shouldBeValid parsed
+              reparsed <- shouldConformStrict $ parseComponentFromText @Todo $ renderComponentText parsed
+              reparsed `shouldBe` parsed
+    describe "DURATION beside a DTSTART that is a date" $ do
+      let render :: Text -> Text
+          render duration =
+            T.concat
+              [ "BEGIN:VTODO\r\n",
+                "DTSTAMP:20200101T000000Z\r\n",
+                "DTSTART;VALUE=DATE:20200101\r\n",
+                T.concat ["DURATION:", duration, "\r\n"],
+                "UID:duration@example.com\r\n",
+                "END:VTODO\r\n"
+              ]
+      forM_ ["P1D", "P2D", "P1W"] $ \duration ->
+        it (unwords ["accepts", T.unpack duration]) $ do
+          todo <- shouldConformStrict $ parseComponentFromText @Todo $ render duration
+          renderComponentText todo `shouldBe` render duration
+      let repairs :: [(Text, Text)]
+          repairs =
+            [ ("PT1S", "P1D"),
+              ("PT1H", "P1D"),
+              ("PT24H", "P1D"),
+              ("PT25H", "P2D"),
+              ("P1DT0H", "P1D"),
+              ("p1dt0h", "P1D"),
+              ("P1DT1H", "P2D"),
+              ("P1DT24H", "P2D"),
+              ("PT24H0M1S", "P2D"),
+              ("P18446744073709551615DT1H", "P18446744073709551615D")
+            ]
+      forM_ repairs $ \(old, new) ->
+        it (unwords ["refuses", T.unpack old, "and turns it into", T.unpack new, "when parsing leniently"]) $ do
+          case runConformStrict (parseComponentFromText @Todo (render old)) of
+            Left _ -> pure ()
+            Right todo -> expectationFailure $ show todo
+          todo <- shouldConformLenient $ parseComponentFromText @Todo $ render old
+          renderComponentText todo `shouldBe` render new
+      it "never shortens a DURATION that fits, and adds less than a day, when parsing leniently" $
+        forAll genPositiveDuration $ \duration -> do
+          todo <- shouldConformLenient $ parseComponentFromText @Todo $ render (renderDuration duration)
+          case todoDateTimeDueDuration todo of
+            Just (Right new) ->
+              when (durationSeconds duration <= toInteger (maxBound :: Word) * secondsPerDay || durationIsWholeDays duration) $ do
+                durationSeconds new `shouldSatisfy` (>= durationSeconds duration)
+                durationSeconds new `shouldSatisfy` (< durationSeconds duration + secondsPerDay)
+            _ -> expectationFailure $ show todo
+      -- [section 3.6.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.2)
+      --
+      -- @
+      -- ; Either 'due' or 'duration' MAY appear in
+      -- ; a 'todoprop', but 'due' and 'duration'
+      -- ; MUST NOT occur in the same 'todoprop'.
+      -- @
+      it "only reports that it omitted a DURATION with a time beside a DUE" $ do
+        let withEnd :: Text -> Text
+            withEnd duration =
+              T.concat
+                [ "BEGIN:VTODO\r\n",
+                  "DTSTAMP:20200101T000000Z\r\n",
+                  "DTSTART;VALUE=DATE:20200101\r\n",
+                  "DUE;VALUE=DATE:20200103\r\n",
+                  duration,
+                  "UID:duration@example.com\r\n",
+                  "END:VTODO\r\n"
+                ]
+        expected <- shouldConformStrict $ parseComponentFromText @Todo $ withEnd ""
+        runConformLenient (parseComponentFromText @Todo (withEnd "DURATION:PT1H\r\n"))
+          `shouldBe` Right
+            ( expected,
+              Notes
+                { notesFixableErrors =
+                    [ICalParseFixableErrorCalendar (CalendarParseFixableErrorDurationOmittedBesideEnd "DUE" (DurationTime (DurTime SignPositive 1 0 0)))],
+                  notesWarnings = []
+                }
+            )
 
     -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
     --

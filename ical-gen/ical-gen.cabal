@@ -87,6 +87,9 @@ extra-source-files:
     test_resources/calendar/fixable/alarm-end-event-with-date-start.fixed
     test_resources/calendar/fixable/alarm-end-event-with-date-start.fixes
     test_resources/calendar/fixable/alarm-end-event-with-date-start.ics
+    test_resources/calendar/fixable/alarm-end-event-with-duration-time-and-date-start.fixed
+    test_resources/calendar/fixable/alarm-end-event-with-duration-time-and-date-start.fixes
+    test_resources/calendar/fixable/alarm-end-event-with-duration-time-and-date-start.ics
     test_resources/calendar/fixable/alarm-end-event-with-duration.fixed
     test_resources/calendar/fixable/alarm-end-event-with-duration.fixes
     test_resources/calendar/fixable/alarm-end-event-with-duration.ics
@@ -114,6 +117,9 @@ extra-source-files:
     test_resources/calendar/fixable/alarm-end-todo-between-other-alarms.fixed
     test_resources/calendar/fixable/alarm-end-todo-between-other-alarms.fixes
     test_resources/calendar/fixable/alarm-end-todo-between-other-alarms.ics
+    test_resources/calendar/fixable/alarm-end-todo-with-duration-time-and-date-start.fixed
+    test_resources/calendar/fixable/alarm-end-todo-with-duration-time-and-date-start.fixes
+    test_resources/calendar/fixable/alarm-end-todo-with-duration-time-and-date-start.ics
     test_resources/calendar/fixable/alarm-end-todo-with-duration.fixed
     test_resources/calendar/fixable/alarm-end-todo-with-duration.fixes
     test_resources/calendar/fixable/alarm-end-todo-with-duration.ics
@@ -288,6 +294,18 @@ extra-source-files:
     test_resources/calendar/fixable/event-duration-negative.fixed
     test_resources/calendar/fixable/event-duration-negative.fixes
     test_resources/calendar/fixable/event-duration-negative.ics
+    test_resources/calendar/fixable/event-duration-time-with-date-start-override.fixed
+    test_resources/calendar/fixable/event-duration-time-with-date-start-override.fixes
+    test_resources/calendar/fixable/event-duration-time-with-date-start-override.ics
+    test_resources/calendar/fixable/event-duration-time-with-date-start.fixed
+    test_resources/calendar/fixable/event-duration-time-with-date-start.fixes
+    test_resources/calendar/fixable/event-duration-time-with-date-start.ics
+    test_resources/calendar/fixable/event-duration-time-with-date-without-value-start.fixed
+    test_resources/calendar/fixable/event-duration-time-with-date-without-value-start.fixes
+    test_resources/calendar/fixable/event-duration-time-with-date-without-value-start.ics
+    test_resources/calendar/fixable/event-duration-zero-time-with-date-start.fixed
+    test_resources/calendar/fixable/event-duration-zero-time-with-date-start.fixes
+    test_resources/calendar/fixable/event-duration-zero-time-with-date-start.ics
     test_resources/calendar/fixable/event-duration-zero.fixed
     test_resources/calendar/fixable/event-duration-zero.fixes
     test_resources/calendar/fixable/event-duration-zero.ics
@@ -525,6 +543,9 @@ extra-source-files:
     test_resources/calendar/fixable/todo-duration-negative.fixed
     test_resources/calendar/fixable/todo-duration-negative.fixes
     test_resources/calendar/fixable/todo-duration-negative.ics
+    test_resources/calendar/fixable/todo-duration-time-with-date-start.fixed
+    test_resources/calendar/fixable/todo-duration-time-with-date-start.fixes
+    test_resources/calendar/fixable/todo-duration-time-with-date-start.ics
     test_resources/calendar/fixable/trailing-white-space-without-crlf.fixed
     test_resources/calendar/fixable/trailing-white-space-without-crlf.fixes
     test_resources/calendar/fixable/trailing-white-space-without-crlf.ics
@@ -747,6 +768,8 @@ extra-source-files:
     test_resources/calendar/valid/duration.rendered
     test_resources/calendar/valid/durations-of-any-sign.ics
     test_resources/calendar/valid/durations-of-any-sign.rendered
+    test_resources/calendar/valid/durations-with-date-start.ics
+    test_resources/calendar/valid/durations-with-date-start.rendered
     test_resources/calendar/valid/end-utc-beside-time-zone.ics
     test_resources/calendar/valid/end-utc-beside-time-zone.rendered
     test_resources/calendar/valid/enumerated-values-in-any-case.ics

@@ -426,6 +426,7 @@ validateEvent e@Event {..} =
       validateMDateTimeStartEndLater eventDateTimeStart (eventDateTimeEndDuration >>= either (Just . dateTimeEndToEither) (const Nothing)),
       foldMap (foldMap validateDurationProperty) eventDateTimeEndDuration,
       validateAlarmAnchors (alarmAnchors eventDateTimeStart eventDateTimeEndDuration) eventAlarms,
+      validateMDateTimeStartDuration eventDateTimeStart (eventDateTimeEndDuration >>= either (const Nothing) Just),
       validateOtherProperties eventOtherProperties
     ]
 
@@ -537,7 +538,10 @@ vEventP timeZones Component {..} = do
 
   mEnd <- optionalPropertyP componentProperties >>= maybe (pure Nothing) (conformMapAll id id absurd . dateTimeEndBesideStartP timeZones eventDateTimeStart)
   mDuration <- optionalPropertyP componentProperties
-  eventDateTimeEndDuration <- infallible $ omitDurationBesideEnd "DTEND" mEnd mDuration
+  eventDateTimeEndDuration <-
+    infallible $
+      omitDurationBesideEnd "DTEND" mEnd mDuration
+        >>= traverse (traverse (durationBesideStartP eventDateTimeStart componentProperties))
   eventAttachments <- setOfPropertiesP componentProperties
   eventAttendees <- setOfPropertiesP componentProperties
   eventCategories <- setOfPropertiesP componentProperties

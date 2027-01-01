@@ -18,9 +18,9 @@ import Data.Time (NominalDiffTime)
 import ICal.ContentLine
 import ICal.PropertyType.Class
 import ICal.PropertyType.Duration
-import ICal.PropertyType.Duration.Gen ()
+import ICal.PropertyType.Duration.Gen (genPositiveWholeDaysDuration)
 import ICal.PropertyType.Gen
-import Test.QuickCheck (checkCoverage, cover)
+import Test.QuickCheck (checkCoverage, cover, forAll)
 import Test.Syd
 import Test.Syd.Validity
 import Text.Megaparsec (ErrorItem (..), ParseError (..), ParseErrorBundle (..), PosState (..), defaultTabWidth, initialPos)
@@ -219,6 +219,29 @@ spec = do
       shouldBeValid durationOneDay
     it "is one day" $
       durationOneDay `shouldBe` DurationDate (DurDate SignPositive 1 0 0 0)
+  describe "durationIsWholeDays" $ do
+    let examples :: [(Text, Bool)]
+        examples =
+          [ ("P1D", True),
+            ("-P2D", True),
+            ("P1W", True),
+            ("P1DT1H", False),
+            ("P1DT1M", False),
+            ("P1DT1S", False),
+            ("PT24H", False),
+            ("PT0S", False)
+          ]
+    forM_ examples $ \(input, expected) ->
+      it (unwords ["is", show expected, "for", T.unpack input]) $ do
+        duration <- shouldConformStrict $ parseDuration input
+        durationIsWholeDays duration `shouldBe` expected
+  describe "genPositiveWholeDaysDuration" $ do
+    it "generates valid durations" $
+      genGeneratesValid genPositiveWholeDaysDuration
+    it "generates positive durations in whole days" $
+      forAll genPositiveWholeDaysDuration $ \duration -> do
+        durationSeconds duration `shouldSatisfy` (> 0)
+        durationIsWholeDays duration `shouldBe` True
   describe "durationNominalDiffTime" $ do
     it "produces valid valid" $
       producesValid durationNominalDiffTime

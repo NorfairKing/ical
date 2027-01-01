@@ -1,0 +1,2 @@
+The value of ContentLineName {unContentLineName = "DTSTART"} is a DATE, but it has no VALUE parameter that says so, so it was read as a DATE: "20200101"
+A DURATION beside a DTSTART that is a date must be in whole days or weeks, but this one had a time, so it was rounded up to whole days: DateTimeStartDate (Date {unDate = 2020-01-01}) ContentLineValue {contentLineValueParams = fromList [], contentLineValueRaw = "P1DT1H"} DurationDate (DurDate {durDateSign = SignPositive, durDateDay = 2, durDateHour = 0, durDateMinute = 0, durDateSecond = 0})

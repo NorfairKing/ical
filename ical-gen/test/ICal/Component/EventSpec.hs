@@ -7,18 +7,20 @@ module ICal.Component.EventSpec (spec) where
 
 import Conformance
 import Conformance.TestUtils
-import Control.Monad (forM_)
+import Control.Monad (forM_, when)
 import qualified Data.ByteString as SB
 import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.Map.Strict as M
 import qualified Data.Set as S
+import Data.Text (Text)
 import qualified Data.Text as T
 import qualified Data.Text.Encoding as TE
 import Data.Time (fromGregorian)
 import ICal
 import ICal.Component.Gen
+import ICal.PropertyType.Duration.Gen (genPositiveDuration)
 import Path
-import Test.QuickCheck (checkCoverage, cover)
+import Test.QuickCheck (checkCoverage, cover, forAll)
 import Test.Syd
 import Test.Syd.Validity
 
@@ -114,6 +116,117 @@ spec = do
                 Right parsed -> do
                   shouldBeValid parsed
                   parsed `shouldBe` event
+
+    -- [section 3.8.2.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.5)
+    --
+    -- @
+    -- When the "DURATION" property relates to a
+    -- "DTSTART" property that is specified as a DATE value, then the
+    -- "DURATION" property MUST be specified as a "dur-day" or "dur-week"
+    -- value.
+    -- @
+    it "refuses exactly the DURATIONs that do not match the DTSTART, when parsing strictly" $
+      forAllValid $ \uid ->
+        forAllValid $ \stamp ->
+          forAllValid $ \start ->
+            forAll genPositiveDuration $ \duration -> do
+              let event =
+                    (makeEvent uid stamp)
+                      { eventDateTimeStart = Just start,
+                        eventDateTimeEndDuration = Just (Right duration)
+                      }
+              case runConformStrict (parseComponentFromText @Event (renderComponentText event)) of
+                Left _ -> shouldBeInvalid event
+                Right parsed -> do
+                  shouldBeValid parsed
+                  parsed `shouldBe` event
+    it "makes the DURATION match the DTSTART, when parsing leniently" $
+      forAllValid $ \uid ->
+        forAllValid $ \stamp ->
+          forAllValid $ \start ->
+            forAll genPositiveDuration $ \duration -> do
+              let event =
+                    (makeEvent uid stamp)
+                      { eventDateTimeStart = Just start,
+                        eventDateTimeEndDuration = Just (Right duration)
+                      }
+              parsed <- shouldConformLenient $ parseComponentFromText @Event $ renderComponentText event
+              shouldBeValid parsed
+              reparsed <- shouldConformStrict $ parseComponentFromText @Event $ renderComponentText parsed
+              reparsed `shouldBe` parsed
+    describe "DURATION beside a DTSTART that is a date" $ do
+      let render :: Text -> Text
+          render duration =
+            T.concat
+              [ "BEGIN:VEVENT\r\n",
+                "DTSTAMP:20200101T000000Z\r\n",
+                "DTSTART;VALUE=DATE:20200101\r\n",
+                T.concat ["DURATION:", duration, "\r\n"],
+                "UID:duration@example.com\r\n",
+                "END:VEVENT\r\n"
+              ]
+      forM_ ["P1D", "P2D", "P1W"] $ \duration ->
+        it (unwords ["accepts", T.unpack duration]) $ do
+          event <- shouldConformStrict $ parseComponentFromText @Event $ render duration
+          renderComponentText event `shouldBe` render duration
+      let repairs :: [(Text, Text)]
+          repairs =
+            [ ("PT1S", "P1D"),
+              ("PT1H", "P1D"),
+              ("PT24H", "P1D"),
+              ("PT25H", "P2D"),
+              ("P1DT0H", "P1D"),
+              ("p1dt0h", "P1D"),
+              ("P1DT1H", "P2D"),
+              ("P1DT24H", "P2D"),
+              ("PT24H0M1S", "P2D"),
+              ("P18446744073709551615DT1H", "P18446744073709551615D")
+            ]
+      forM_ repairs $ \(old, new) ->
+        it (unwords ["refuses", T.unpack old, "and turns it into", T.unpack new, "when parsing leniently"]) $ do
+          case runConformStrict (parseComponentFromText @Event (render old)) of
+            Left _ -> pure ()
+            Right event -> expectationFailure $ show event
+          event <- shouldConformLenient $ parseComponentFromText @Event $ render old
+          renderComponentText event `shouldBe` render new
+      it "never shortens a DURATION that fits, and adds less than a day, when parsing leniently" $
+        forAll genPositiveDuration $ \duration -> do
+          event <- shouldConformLenient $ parseComponentFromText @Event $ render (renderDuration duration)
+          case eventDateTimeEndDuration event of
+            Just (Right new) ->
+              when (durationSeconds duration <= toInteger (maxBound :: Word) * secondsPerDay || durationIsWholeDays duration) $ do
+                durationSeconds new `shouldSatisfy` (>= durationSeconds duration)
+                durationSeconds new `shouldSatisfy` (< durationSeconds duration + secondsPerDay)
+            _ -> expectationFailure $ show event
+      -- [section 3.6.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.1)
+      --
+      -- @
+      -- ; Either 'dtend' or 'duration' MAY appear in
+      -- ; a 'eventprop', but 'dtend' and 'duration'
+      -- ; MUST NOT occur in the same 'eventprop'.
+      -- @
+      it "only reports that it omitted a DURATION with a time beside a DTEND" $ do
+        let withEnd :: Text -> Text
+            withEnd duration =
+              T.concat
+                [ "BEGIN:VEVENT\r\n",
+                  "DTSTAMP:20200101T000000Z\r\n",
+                  "DTSTART;VALUE=DATE:20200101\r\n",
+                  "DTEND;VALUE=DATE:20200103\r\n",
+                  duration,
+                  "UID:duration@example.com\r\n",
+                  "END:VEVENT\r\n"
+                ]
+        expected <- shouldConformStrict $ parseComponentFromText @Event $ withEnd ""
+        runConformLenient (parseComponentFromText @Event (withEnd "DURATION:PT1H\r\n"))
+          `shouldBe` Right
+            ( expected,
+              Notes
+                { notesFixableErrors =
+                    [ICalParseFixableErrorCalendar (CalendarParseFixableErrorDurationOmittedBesideEnd "DTEND" (DurationTime (DurTime SignPositive 1 0 0)))],
+                  notesWarnings = []
+                }
+            )
 
     -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
     --

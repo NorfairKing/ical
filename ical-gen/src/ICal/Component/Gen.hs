@@ -35,7 +35,7 @@ import Data.Void
 import ICal
 import ICal.ContentLine.Gen ()
 import ICal.Property.Gen
-import ICal.PropertyType.Duration.Gen (genPositiveDuration)
+import ICal.PropertyType.Duration.Gen (genPositiveDuration, genPositiveWholeDaysDuration)
 import ICal.PropertyType.Gen ()
 import ICal.PropertyType.RecurrenceRule.Gen (genRecurrenceRuleWith)
 import ICal.Shrink.Gen
@@ -383,13 +383,18 @@ genEventOf timeZones CalendarEntry {..} = do
 -- | The end or the DURATION, if any, of an event or a to-do with this DTSTART
 genEndOrDurationFor :: [TimeZoneIdentifier] -> Maybe DateTimeStart -> Gen (Maybe (Either (Either Date DateTime) Duration))
 genEndOrDurationFor timeZones mStart =
-  join
-    <$> genMaybe
-      ( oneof
-          [ fmap Left <$> maybe (Just <$> genDateOrDateTimeIn timeZones) (genEndFor timeZones) mStart,
-            Just . Right <$> genPositiveDuration
-          ]
-      )
+  let genDuration :: Gen Duration
+      genDuration = case mStart of
+        Just (DateTimeStartDate _) -> genPositiveWholeDaysDuration
+        Just (DateTimeStartDateTime _) -> genPositiveDuration
+        Nothing -> genPositiveDuration
+   in join
+        <$> genMaybe
+          ( oneof
+              [ fmap Left <$> maybe (Just <$> genDateOrDateTimeIn timeZones) (genEndFor timeZones) mStart,
+                Just . Right <$> genDuration
+              ]
+          )
 
 -- | An end that fits this DTSTART, of which there may be none, because nothing
 -- is later than the last date-time that we can write

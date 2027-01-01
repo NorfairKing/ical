@@ -13,6 +13,7 @@ module ICal.PropertyType.Duration
     durationOneDay,
     addOneDay,
     oneDayCountsAs24Hours,
+    durationIsWholeDays,
     parseDuration,
     renderDuration,
     Sign (..),
@@ -236,6 +237,13 @@ accurateDuration totalSeconds =
             durTimeMinute = integerToWordClamped minutes,
             durTimeSecond = integerToWordClamped seconds
           }
+
+-- | Whether a duration has only days or weeks, and no time
+durationIsWholeDays :: Duration -> Bool
+durationIsWholeDays = \case
+  DurationDate DurDate {..} -> durDateHour == 0 && durDateMinute == 0 && durDateSecond == 0
+  DurationTime _ -> False
+  DurationWeek _ -> True
 
 nominalDiffTimeDuration :: Time.NominalDiffTime -> Duration
 nominalDiffTimeDuration ndt =

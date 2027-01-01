@@ -635,6 +635,13 @@
   `CalendarParseFixableErrorTriggerWithoutStartRelatedToDueGuess`.
   It omits any other such alarm, reporting
   `CalendarParseFixableErrorAlarmWithoutAnchorOmitted`.
+* **Breaking:** An `Event` or `Todo` with a `DTSTART` that is a date is valid only
+  if its `DURATION` is in whole days or weeks, as RFC 5545 section 3.8.2.5
+  requires.
+  Strict parsing refuses any other one, including `P1DT0H`, and lenient parsing
+  rounds it up to whole days, reporting
+  `CalendarParseFixableErrorDurationTimeWithDateStart`.
+  So `PT1H` becomes `P1D`, and `P1DT1H` becomes `P2D`.
 * A `RecurrenceRule` with a `BYWEEKNO` is valid only if its `BYDAY` has no
   numbers, as RFC 5545 section 3.3.10 requires.
 * Names of components are case-insensitive, as in the grammar of RFC 5545, so

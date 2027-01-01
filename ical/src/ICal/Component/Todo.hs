@@ -361,6 +361,7 @@ validateTodo t@Todo {..} =
       validateMDateTimeStartEndLater todoDateTimeStart (todoDateTimeDueDuration >>= either (Just . dateTimeDueToEither) (const Nothing)),
       foldMap (foldMap validateDurationProperty) todoDateTimeDueDuration,
       validateAlarmAnchors (alarmAnchors todoDateTimeStart todoDateTimeDueDuration) todoAlarms,
+      validateMDateTimeStartDuration todoDateTimeStart (todoDateTimeDueDuration >>= either (const Nothing) Just),
       validateOtherProperties todoOtherProperties
     ]
 
@@ -475,7 +476,10 @@ vTodoP timeZones Component {..} = do
 
   mDue <- optionalPropertyP componentProperties >>= maybe (pure Nothing) (conformMapAll id id absurd . dateTimeDueBesideStartP timeZones todoDateTimeStart)
   mDuration <- optionalPropertyP componentProperties
-  todoDateTimeDueDuration <- infallible $ omitDurationBesideEnd "DUE" mDue mDuration
+  todoDateTimeDueDuration <-
+    infallible $
+      omitDurationBesideEnd "DUE" mDue mDuration
+        >>= traverse (traverse (durationBesideStartP todoDateTimeStart componentProperties))
 
   todoAttachments <- setOfPropertiesP componentProperties
   todoAttendees <- setOfPropertiesP componentProperties

@@ -62,6 +62,7 @@ module ICal.Component.Class
     dateTimeEndLaterThanStartP,
     dateTimeDueLaterThanStartP,
     omitDurationBesideEnd,
+    durationBesideStartP,
 
     -- * Ends
     endIsLaterThanStartInCalendar,
@@ -77,6 +78,7 @@ module ICal.Component.Class
     validateMDateTimeStartEndValueType,
     validateMDateTimeStartEndForm,
     validateMDateTimeStartEndLater,
+    validateMDateTimeStartDuration,
     validateDateTimeStartRRule,
   )
 where
@@ -98,6 +100,7 @@ import Data.Proxy
 import Data.Set (Set)
 import qualified Data.Set as S
 import Data.Text (Text)
+import qualified Data.Text as T
 import qualified Data.Time as Time
 import Data.Validity
 import Data.Validity.CaseInsensitive ()
@@ -106,6 +109,7 @@ import Data.Validity.Time ()
 import Data.Void
 import GHC.Generics (Generic)
 import ICal.ContentLine
+import ICal.Number
 import ICal.Parameter (TimeZoneIdentifierParam)
 import ICal.Property
 import ICal.Property.Other
@@ -642,6 +646,14 @@ data CalendarParseFixableError
       !ContentLineName
       !DateTimeStart
       !DateTime
+  | -- | A DURATION with a time beside a DTSTART that is a date
+    CalendarParseFixableErrorDurationTimeWithDateStart
+      !DateTimeStart
+      -- Old DURATION, as it was written, because a time of zero is not in the
+      -- parsed one
+      !ContentLineValue
+      -- New DURATION, in whole days
+      !Duration
   | -- | An end that is not later than the start, which is omitted
     CalendarParseFixableErrorEndNotLaterOmitted
       !ContentLineName
@@ -840,6 +852,9 @@ instance Exception CalendarParseFixableError where
           show @DateTimeStart start,
           show @DateTime end
         ]
+    -- [check:ref CalendarParseFixableErrorDurationTimeWithDateStart]
+    CalendarParseFixableErrorDurationTimeWithDateStart start old new ->
+      unwords ["A DURATION beside a DTSTART that is a date must be in whole days or weeks, but this one had a time, so it was rounded up to whole days:", show @DateTimeStart start, show @ContentLineValue old, show @Duration new]
     -- [check:ref CalendarParseFixableErrorEndNotLaterOmitted]
     CalendarParseFixableErrorEndNotLaterOmitted name start end ->
       unwords ["The", show @ContentLineName name, "was not later than the DTSTART, so it was omitted:", show @DateTimeStart start, show @(Either Date DateTime) end]
@@ -1502,6 +1517,25 @@ validateMDateTimeStartEndLater mStart mEnd =
         endIsLaterThanStart start end
     _ -> valid
 
+-- [section 3.8.2.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.5)
+--
+-- @
+-- When the "DURATION" property relates to a
+-- "DTSTART" property that is specified as a DATE value, then the
+-- "DURATION" property MUST be specified as a "dur-day" or "dur-week"
+-- value.
+-- @
+{-# ANN validateMDateTimeStartDuration ("DisableMutations" :: String) #-}
+validateMDateTimeStartDuration :: Maybe DateTimeStart -> Maybe Duration -> Validation
+validateMDateTimeStartDuration mStart mDuration =
+  case (mStart, mDuration) of
+    (Just start, Just duration) ->
+      declare "The duration is in whole days or weeks if the start is a date" $
+        case start of
+          DateTimeStartDate _ -> durationIsWholeDays duration
+          DateTimeStartDateTime _ -> True
+    _ -> valid
+
 -- | Whether an end is later than a start, as far as the two can be compared
 --
 -- [section 3.8.2.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.2)
@@ -1699,6 +1733,57 @@ omitDurationBesideEnd name mEnd mDuration = case (mEnd, mDuration) of
   (Just end, Just duration) -> do
     emitFixableError $ CalendarParseFixableErrorDurationOmittedBesideEnd name duration
     pure $ Just (Left end)
+
+-- | Round a DURATION with a time up to whole days beside a DTSTART that is a date.
+--
+-- That way the component ends on the day that it would end on if it had an end
+-- with a time instead.
+-- A number of days that does not fit becomes the largest one that does.
+--
+-- This looks at the DURATION as it was written, because P1DT0H is not a
+-- "dur-day" either, but it parses into the same value as P1D.
+--
+-- [section 3.8.2.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.5)
+--
+-- @
+-- When the "DURATION" property relates to a
+-- "DTSTART" property that is specified as a DATE value, then the
+-- "DURATION" property MUST be specified as a "dur-day" or "dur-week"
+-- value.
+-- @
+--
+-- [section 3.3.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.6)
+--
+-- @
+-- dur-date   = dur-day [dur-time]
+-- dur-time   = "T" (dur-hour / dur-minute / dur-second)
+-- dur-week   = 1*DIGIT "W"
+-- @
+durationBesideStartP ::
+  Maybe DateTimeStart ->
+  -- | The properties of the component, which the DURATION was parsed from
+  Map ContentLineName (NonEmpty ContentLineValue) ->
+  -- | The parsed DURATION, which is positive because the property parser refuses
+  -- any other
+  Duration ->
+  Conform Void CalendarParseFixableError Void Duration
+durationBesideStartP mStart properties duration =
+  case (mStart, M.lookup (propertyName (Proxy @Duration)) properties) of
+    (Just start@(DateTimeStartDate _), Just (written :| _))
+      | T.any (`elem` ['T', 't']) (contentLineValueRaw written) -> do
+          let (days, rest) = durationSeconds duration `quotRem` secondsPerDay
+          let fixed =
+                DurationDate
+                  DurDate
+                    { durDateSign = SignPositive,
+                      durDateDay = integerToWordClamped (if rest > 0 then days + 1 else days),
+                      durDateHour = 0,
+                      durDateMinute = 0,
+                      durDateSecond = 0
+                    }
+          emitFixableError $ CalendarParseFixableErrorDurationTimeWithDateStart start written fixed
+          pure fixed
+    _ -> pure duration
 
 dateTimeEndToEither :: DateTimeEnd -> Either Date DateTime
 dateTimeEndToEither = \case

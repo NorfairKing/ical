@@ -65,6 +65,7 @@ import ICal.Component.Class hiding
     dateTimeDueLaterThanStartP,
     dateTimeEndBesideStartP,
     dateTimeEndLaterThanStartP,
+    durationBesideStartP,
     omitDurationBesideEnd,
     recurrenceRulesBesideStartP,
   )
