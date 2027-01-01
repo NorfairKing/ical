@@ -234,6 +234,19 @@ spec = do
                 ]
         component <- shouldConformStrict (parseComponentFromText @Todo rendered)
         renderComponentText component `shouldBe` rendered
+    forM_ ["TENTATIVE", "CONFIRMED", "DRAFT", "FINAL"] $ \status ->
+      it (unwords ["refuses the status", T.unpack status, "of another component, when parsing strictly"]) $ do
+        let rendered =
+              T.concat
+                [ "BEGIN:VTODO\r\n",
+                  "DTSTAMP:19970610T172345Z\r\n",
+                  T.concat ["STATUS:", status, "\r\n"],
+                  "UID:status@example.com\r\n",
+                  "END:VTODO\r\n"
+                ]
+        case runConformStrict (parseComponentFromText @Todo rendered) of
+          Left _ -> pure ()
+          Right todo -> expectationFailure $ show todo
 
   describe "examples of section 3.6.2" $ do
     -- [section 3.6.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.2)
@@ -262,7 +275,7 @@ spec = do
             todoSummary = Just "Submit Quebec Income Tax Return for 2006",
             todoClassification = ClassificationConfidential,
             todoCategories = S.singleton (makeCategories ("FAMILY" :| ["FINANCE"])),
-            todoStatus = Just StatusNeedsAction
+            todoStatus = Just TodoStatusNeedsAction
           }
 
     -- [section 3.6.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.2)
@@ -293,7 +306,7 @@ spec = do
             todoCompleted = Just (DateTimeCompleted (WholeUTCTime (fromGregorian 2007 07 07) (10 * 3600))),
             todoSummary = Just "Submit Revised Internet-Draft",
             todoPriority = Priority 1,
-            todoStatus = Just StatusNeedsAction
+            todoStatus = Just TodoStatusNeedsAction
           }
 
     -- [section 3.6.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.2)

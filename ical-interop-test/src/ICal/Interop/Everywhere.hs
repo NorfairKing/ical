@@ -364,8 +364,6 @@ instance Everywhere Source
 
 instance Everywhere Standard
 
-instance Everywhere Status
-
 instance Everywhere Summary
 
 instance Everywhere Time
@@ -414,6 +412,12 @@ instance Everywhere XMLReference
 
 instance Everywhere Duration
 
+instance Everywhere EventStatus
+
+instance Everywhere JournalStatus
+
 instance Everywhere ParamName
 
 instance Everywhere ParamValue
+
+instance Everywhere TodoStatus

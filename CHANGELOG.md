@@ -288,17 +288,26 @@
   property.
   `ICal.PropertyType.Class` exports `asciiToUpper`.
 
-* `Status` has the statuses `COMPLETED` and `IN-PROCESS` of a to-do, which RFC
-  5545 section 3.8.1.11 defines, as `StatusCompleted` and `StatusInProcess`.
+* `TodoStatus` has the statuses `COMPLETED` and `IN-PROCESS` of a to-do, which
+  RFC 5545 section 3.8.1.11 defines, as `TodoStatusCompleted` and
+  `TodoStatusInProcess`.
   Parsing used to refuse both.
-  `StatusInProcess` replaces `StatusInProgress`, which parsed and rendered as
-  `IN-PROGRESS`, a status that does not exist.
+  `TodoStatusInProcess` replaces `StatusInProgress`, which parsed and rendered
+  as `IN-PROGRESS`, a status that does not exist.
   `STATUS:IN-PROGRESS`, which older versions of ical rendered, no longer parses.
   Strict parsing refuses it, and lenient parsing leaves it out, as for any other
   unknown status.
-* `Status` has the statuses `PENDING` and `FAILED` of a to-do, which RFC 10051
-  section 11.2 adds, as `StatusPending` and `StatusFailed`.
-  Parsing used to refuse both. This breaks exhaustive matches on `Status`.
+* `TodoStatus` has the statuses `PENDING` and `FAILED` of a to-do, which RFC
+  10051 section 11.2 adds, as `TodoStatusPending` and `TodoStatusFailed`.
+  Parsing used to refuse both.
+* `EventStatus`, `TodoStatus` and `JournalStatus` replace `Status`, because RFC
+  5545 section 3.8.1.11 gives each component its own statuses.
+  Before, an event could have a `STATUS:DRAFT`, which only a journal entry can
+  have. Now strict parsing refuses it, and lenient parsing leaves it out, as for
+  any other unknown status.
+  This is a breaking change: `StatusCancelled` is now `EventStatusCancelled`,
+  `TodoStatusCancelled` or `JournalStatusCancelled`, and the other constructors
+  get the prefix of their component, such as `EventStatusConfirmed`.
 * The values of `CALSCALE`, `CLASS`, `STATUS`, `TRANSP` and `ACTION` parse in any
   case, because RFC 5545 section 2 makes enumerated property values
   case-insensitive, and render in upper case.

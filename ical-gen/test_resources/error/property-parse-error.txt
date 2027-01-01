@@ -5,7 +5,7 @@ The property ContentLineName {unContentLineName = "LINK"} must have a parameter 
 A relationship of type RelationshipTypeParent must have a UID as its value, but has a URI: URI {unURI = https://example.com/a}
 The format type of an image must be an image type, but is: FormatType {formatTypeName = RegName {unRegName = "text"}, formatTypeSubtypeName = RegName {unRegName = "html"}}
 Unreadable Geographic position: "somewhere"
-Unknown Status: "WAITING"
+Not a status of this component: "WAITING"
 Unknown Transparency: "GLASS"
 Unknown Color: "octarine"
 Mismatched value type for: ContentLineName {unContentLineName = "ATTACH"}

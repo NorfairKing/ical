@@ -1045,12 +1045,12 @@ spec = do
           locationLanguage = Nothing
         }
 
-  describe "Status" $ do
-    genValidSpec @Status
-    propertySpec @Status
+  describe "EventStatus" $ do
+    genValidSpec @EventStatus
+    propertySpec @EventStatus
     -- [check:tag PropertyParseErrorUnknownStatus] Make sure that this still reaches the error.
-    propertyRefusesSpec @Status "STATUS:WAITING" (PropertyParseErrorUnknownStatus "WAITING")
-    propertyRefusesSpec @Status "STATUS:IN-PROGRESS" (PropertyParseErrorUnknownStatus "IN-PROGRESS")
+    propertyRefusesSpec @EventStatus "STATUS:WAITING" (PropertyParseErrorUnknownStatus "WAITING")
+    propertyRefusesSpec @EventStatus "STATUS:DRAFT" (PropertyParseErrorUnknownStatus "DRAFT")
     -- From the spec:
     -- [section 3.8.1.11](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.11)
     --
@@ -1060,37 +1060,45 @@ spec = do
     --
     --     STATUS:TENTATIVE
     -- @
-    propertyExampleSpec "STATUS:TENTATIVE" StatusTentative
-    propertyExampleSpec "STATUS:COMPLETED" StatusCompleted
-    propertyExampleSpec "STATUS:IN-PROCESS" StatusInProcess
-    -- [section 3.8.1.11](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.11)
-    --
-    -- @
-    -- The following is an example of this property for a "VTODO"
-    -- calendar component:
-    --
-    --  STATUS:NEEDS-ACTION
-    -- @
-    propertyExampleSpec "STATUS:NEEDS-ACTION" StatusNeedsAction
-    -- [section 3.8.1.11](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.11)
-    --
-    -- @
-    -- The following is an example of this property for a "VJOURNAL"
-    -- calendar component:
-    --
-    --  STATUS:DRAFT
-    -- @
-    propertyExampleSpec "STATUS:DRAFT" StatusDraft
+    propertyExampleSpec "STATUS:TENTATIVE" EventStatusTentative
+    propertyExampleSpec "STATUS:CONFIRMED" EventStatusConfirmed
+    propertyExampleSpec "STATUS:CANCELLED" EventStatusCancelled
     -- [section 2](https://datatracker.ietf.org/doc/html/rfc5545#section-2)
     --
     -- @
     -- All names of properties, property parameters, enumerated property
     -- values, and property parameter values are case-insensitive.
     -- @
-    propertyParseExampleSpec "STATUS:cancelled" StatusCancelled
-    propertyParseExampleSpec "STATUS:Needs-Action" StatusNeedsAction
+    propertyParseExampleSpec "STATUS:cancelled" EventStatusCancelled
     -- Unicode case folding would make this ligature the letters "fi".
-    propertyRefusesSpec @Status "STATUS:CON\64257RMED" (PropertyParseErrorUnknownStatus "CON\64257RMED")
+    propertyRefusesSpec @EventStatus "STATUS:CON\64257RMED" (PropertyParseErrorUnknownStatus "CON\64257RMED")
+
+  describe "TodoStatus" $ do
+    genValidSpec @TodoStatus
+    propertySpec @TodoStatus
+    propertyRefusesSpec @TodoStatus "STATUS:WAITING" (PropertyParseErrorUnknownStatus "WAITING")
+    propertyRefusesSpec @TodoStatus "STATUS:IN-PROGRESS" (PropertyParseErrorUnknownStatus "IN-PROGRESS")
+    propertyRefusesSpec @TodoStatus "STATUS:CONFIRMED" (PropertyParseErrorUnknownStatus "CONFIRMED")
+    -- From the spec:
+    -- [section 3.8.1.11](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.11)
+    --
+    -- @
+    --    The following is an example of this property for a "VTODO"
+    --    calendar component:
+    --
+    --     STATUS:NEEDS-ACTION
+    -- @
+    propertyExampleSpec "STATUS:NEEDS-ACTION" TodoStatusNeedsAction
+    propertyExampleSpec "STATUS:COMPLETED" TodoStatusCompleted
+    propertyExampleSpec "STATUS:IN-PROCESS" TodoStatusInProcess
+    propertyExampleSpec "STATUS:CANCELLED" TodoStatusCancelled
+    -- [section 2](https://datatracker.ietf.org/doc/html/rfc5545#section-2)
+    --
+    -- @
+    -- All names of properties, property parameters, enumerated property
+    -- values, and property parameter values are case-insensitive.
+    -- @
+    propertyParseExampleSpec "STATUS:Needs-Action" TodoStatusNeedsAction
     -- [RFC 10051 section 11.2](https://datatracker.ietf.org/doc/html/rfc10051#section-11.2)
     --
     -- @
@@ -1100,8 +1108,33 @@ spec = do
     --
     --    STATUS:FAILED
     -- @
-    propertyExampleSpec "STATUS:FAILED" StatusFailed
-    propertyExampleSpec "STATUS:PENDING" StatusPending
+    propertyExampleSpec "STATUS:FAILED" TodoStatusFailed
+    propertyExampleSpec "STATUS:PENDING" TodoStatusPending
+
+  describe "JournalStatus" $ do
+    genValidSpec @JournalStatus
+    propertySpec @JournalStatus
+    propertyRefusesSpec @JournalStatus "STATUS:WAITING" (PropertyParseErrorUnknownStatus "WAITING")
+    propertyRefusesSpec @JournalStatus "STATUS:TENTATIVE" (PropertyParseErrorUnknownStatus "TENTATIVE")
+    -- From the spec:
+    -- [section 3.8.1.11](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.11)
+    --
+    -- @
+    --    The following is an example of this property for a "VJOURNAL"
+    --    calendar component:
+    --
+    --     STATUS:DRAFT
+    -- @
+    propertyExampleSpec "STATUS:DRAFT" JournalStatusDraft
+    propertyExampleSpec "STATUS:FINAL" JournalStatusFinal
+    propertyExampleSpec "STATUS:CANCELLED" JournalStatusCancelled
+    -- [section 2](https://datatracker.ietf.org/doc/html/rfc5545#section-2)
+    --
+    -- @
+    -- All names of properties, property parameters, enumerated property
+    -- values, and property parameter values are case-insensitive.
+    -- @
+    propertyParseExampleSpec "STATUS:Draft" JournalStatusDraft
 
   describe "PercentComplete" $ do
     genValidSpec @PercentComplete

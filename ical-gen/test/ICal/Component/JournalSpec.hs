@@ -62,6 +62,40 @@ spec = do
               reparsed <- shouldConformStrict $ parseComponentFromText @Journal $ renderComponentText parsed
               reparsed `shouldBe` parsed
 
+    -- [section 3.8.1.11](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.11)
+    --
+    -- @
+    -- statvalue-jour  = "DRAFT"        ;Indicates journal is draft.
+    --                 / "FINAL"        ;Indicates journal is final.
+    --                 / "CANCELLED"    ;Indicates journal is removed.
+    -- ;Status values for "VJOURNAL".
+    -- @
+    forM_ ["DRAFT", "FINAL", "CANCELLED"] $ \status ->
+      it (unwords ["keeps the status", T.unpack status]) $ do
+        let rendered =
+              T.concat
+                [ "BEGIN:VJOURNAL\r\n",
+                  "DTSTAMP:19970610T172345Z\r\n",
+                  T.concat ["STATUS:", status, "\r\n"],
+                  "UID:status@example.com\r\n",
+                  "END:VJOURNAL\r\n"
+                ]
+        component <- shouldConformStrict (parseComponentFromText @Journal rendered)
+        renderComponentText component `shouldBe` rendered
+    forM_ ["TENTATIVE", "CONFIRMED", "NEEDS-ACTION", "COMPLETED", "IN-PROCESS", "PENDING", "FAILED"] $ \status ->
+      it (unwords ["refuses the status", T.unpack status, "of another component, when parsing strictly"]) $ do
+        let rendered =
+              T.concat
+                [ "BEGIN:VJOURNAL\r\n",
+                  "DTSTAMP:19970610T172345Z\r\n",
+                  T.concat ["STATUS:", status, "\r\n"],
+                  "UID:status@example.com\r\n",
+                  "END:VJOURNAL\r\n"
+                ]
+        case runConformStrict (parseComponentFromText @Journal rendered) of
+          Left _ -> pure ()
+          Right journal -> expectationFailure $ show journal
+
   describe "examples of section 3.6.3" $ do
     -- [section 3.6.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.3)
     --

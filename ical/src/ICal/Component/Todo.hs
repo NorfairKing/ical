@@ -219,7 +219,7 @@ data Todo = Todo
     todoPriority :: !Priority,
     todoRecurrenceIdentifier :: !(Maybe RecurrenceIdentifier),
     todoSequenceNumber :: !SequenceNumber,
-    todoStatus :: !(Maybe Status),
+    todoStatus :: !(Maybe TodoStatus),
     -- [section 3.6.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.2)
     --
     -- @
@@ -398,7 +398,7 @@ todoPropertyNames =
       propertyName (Proxy @Priority),
       propertyName (Proxy @RecurrenceIdentifier),
       propertyName (Proxy @SequenceNumber),
-      propertyName (Proxy @Status),
+      propertyName (Proxy @TodoStatus),
       propertyName (Proxy @Summary),
       propertyName (Proxy @URL),
       propertyName (Proxy @RecurrenceRule),

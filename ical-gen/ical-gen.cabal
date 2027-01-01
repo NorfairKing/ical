@@ -498,6 +498,15 @@ extra-source-files:
     test_resources/calendar/fixable/status-in-progress.fixed
     test_resources/calendar/fixable/status-in-progress.fixes
     test_resources/calendar/fixable/status-in-progress.ics
+    test_resources/calendar/fixable/status-of-another-component-event.fixed
+    test_resources/calendar/fixable/status-of-another-component-event.fixes
+    test_resources/calendar/fixable/status-of-another-component-event.ics
+    test_resources/calendar/fixable/status-of-another-component-journal.fixed
+    test_resources/calendar/fixable/status-of-another-component-journal.fixes
+    test_resources/calendar/fixable/status-of-another-component-journal.ics
+    test_resources/calendar/fixable/status-of-another-component-todo.fixed
+    test_resources/calendar/fixable/status-of-another-component-todo.fixes
+    test_resources/calendar/fixable/status-of-another-component-todo.ics
     test_resources/calendar/fixable/todo-duration-negative.fixed
     test_resources/calendar/fixable/todo-duration-negative.fixes
     test_resources/calendar/fixable/todo-duration-negative.ics

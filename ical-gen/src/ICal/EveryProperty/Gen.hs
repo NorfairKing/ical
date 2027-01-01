@@ -294,7 +294,7 @@ genFullEvent tzid start endOrDuration = do
   eventOrganizer <- Just <$> genFullOrganizer
   eventPriority <- genValid `suchThat` (/= defaultPriority)
   eventSequenceNumber <- genValid `suchThat` (/= defaultSequenceNumber)
-  eventStatus <- Just <$> elements [StatusTentative, StatusConfirmed, StatusCancelled]
+  eventStatus <- Just <$> genValid
   eventSummary <- Just <$> genFullSummary
   eventTransparency <- genValid `suchThat` (/= defaultTransparency)
   eventURL <- Just <$> genValid
@@ -342,7 +342,7 @@ genFullTodo tzid start dueOrDuration = do
   todoPriority <- genValid `suchThat` (/= defaultPriority)
   let todoRecurrenceIdentifier = Just $ fullRecurrenceIdentifier start
   todoSequenceNumber <- genValid `suchThat` (/= defaultSequenceNumber)
-  todoStatus <- Just <$> elements [StatusNeedsAction, StatusCompleted, StatusInProcess, StatusCancelled]
+  todoStatus <- Just <$> genValid
   todoSummary <- Just <$> genFullSummary
   todoURL <- Just <$> genValid
   todoRecurrenceRules <- S.singleton <$> genFullRecurrenceRule start
@@ -379,7 +379,7 @@ genFullJournal tzid start = do
   journalOrganizer <- Just <$> genFullOrganizer
   let journalRecurrenceIdentifier = Just $ fullRecurrenceIdentifier start
   journalSequenceNumber <- genValid `suchThat` (/= defaultSequenceNumber)
-  journalStatus <- Just <$> elements [StatusDraft, StatusFinal, StatusCancelled]
+  journalStatus <- Just <$> genValid
   journalSummary <- Just <$> genFullSummary
   journalURL <- Just <$> genValid
   journalRecurrenceRules <- S.singleton <$> genFullRecurrenceRule start

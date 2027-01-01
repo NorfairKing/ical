@@ -147,7 +147,7 @@ spec = do
                     { eventOrganizer = Just (makeOrganizer "mailto:jsmith@example.com"),
                       eventDateTimeStart = Just (DateTimeStartDateTime (DateTimeUTC (WholeUTCTime (fromGregorian 1996 09 18) (14 * 3600 + 30 * 60)))),
                       eventDateTimeEndDuration = Just (Left (DateTimeEndDateTime (DateTimeUTC (WholeUTCTime (fromGregorian 1996 09 20) (22 * 3600))))),
-                      eventStatus = Just StatusConfirmed,
+                      eventStatus = Just EventStatusConfirmed,
                       eventCategories = S.singleton (makeCategories ("CONFERENCE" :| [])),
                       eventSummary = Just "Networld+Interop Conference",
                       eventDescription = Just "Networld+Interop Conference and Exhibit\nAtlanta World Congress Center\nAtlanta, Georgia"
@@ -401,7 +401,7 @@ spec = do
                       todoOrganizer = Just (makeOrganizer "mailto:unclesam@example.com"),
                       todoAttendees = S.singleton (makeAttendee "mailto:jqpublic@example.com") {attendeeParticipationStatus = ParticipationStatusAccepted},
                       todoDateTimeDueDuration = Just (Left (DateTimeDueDateTime (DateTimeFloating (WholeLocalTime (fromGregorian 1998 04 15) (WholeTimeOfDay 00 00 00))))),
-                      todoStatus = Just StatusNeedsAction,
+                      todoStatus = Just TodoStatusNeedsAction,
                       todoSummary = Just "Submit Income Taxes",
                       todoAlarms =
                         [ (makeAudioAlarm (TriggerDateTime (WholeUTCTime (fromGregorian 1998 04 03) (12 * 3600))))
@@ -462,7 +462,7 @@ spec = do
             { calendarJournals =
                 [ (makeJournal (UID "uid5@example.com") (DateTimeStamp (WholeUTCTime (fromGregorian 1997 03 24) (12 * 3600))))
                     { journalOrganizer = Just (makeOrganizer "mailto:jsmith@example.com"),
-                      journalStatus = Just StatusDraft,
+                      journalStatus = Just JournalStatusDraft,
                       journalClassification = ClassificationPublic,
                       journalCategories = S.singleton (makeCategories ("Project Report" :| ["XYZ", "Weekly Meeting"])),
                       journalDescriptions = S.singleton "Project xyz Review Meeting Minutes\nAgenda\n1. Review of project version 1.0 requirements.\n2. Definitionof project processes.\n3. Review of project schedule.\nParticipants: John Smith, Jane Doe, Jim Dandy\n-It was decided that the requirements need to be signed off by product marketing.\n-Project processes were accepted.\n-Project schedule needs to account for scheduled holidays and employee vacation time. Check with HR for specific dates.\n-New schedule will be distributed by Friday.\n-Next weeks meeting is cancelled. No meeting until 3/23."

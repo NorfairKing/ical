@@ -266,7 +266,7 @@ data Event = Event
     -- seq / status / summary / transp /
     -- @
     eventSequenceNumber :: !SequenceNumber,
-    eventStatus :: !(Maybe Status),
+    eventStatus :: !(Maybe EventStatus),
     eventSummary :: !(Maybe Summary),
     eventTransparency :: !Transparency,
     -- [section 3.6.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.1)
@@ -460,7 +460,7 @@ eventPropertyNames =
       propertyName (Proxy @Organizer),
       propertyName (Proxy @Priority),
       propertyName (Proxy @SequenceNumber),
-      propertyName (Proxy @Status),
+      propertyName (Proxy @EventStatus),
       propertyName (Proxy @Summary),
       propertyName (Proxy @Transparency),
       propertyName (Proxy @URL),

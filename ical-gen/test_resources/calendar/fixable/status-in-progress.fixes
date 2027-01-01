@@ -1,1 +1,1 @@
-Property omitted because it did not parse: ContentLine {contentLineName = ContentLineName {unContentLineName = "STATUS"}, contentLineValue = ContentLineValue {contentLineValueParams = fromList [], contentLineValueRaw = "IN-PROGRESS"}} Unknown Status: "IN-PROGRESS"
+Property omitted because it did not parse: ContentLine {contentLineName = ContentLineName {unContentLineName = "STATUS"}, contentLineValue = ContentLineValue {contentLineValueParams = fromList [], contentLineValueRaw = "IN-PROGRESS"}} Not a status of this component: "IN-PROGRESS"

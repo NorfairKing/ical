@@ -169,7 +169,7 @@ data Journal = Journal
     -- @
     --                status / summary / url /
     -- @
-    journalStatus :: !(Maybe Status),
+    journalStatus :: !(Maybe JournalStatus),
     journalSummary :: !(Maybe Summary),
     journalURL :: !(Maybe URL),
     -- [section 3.6.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.1)
@@ -311,7 +311,7 @@ journalPropertyNames =
       propertyName (Proxy @Organizer),
       propertyName (Proxy @RecurrenceIdentifier),
       propertyName (Proxy @SequenceNumber),
-      propertyName (Proxy @Status),
+      propertyName (Proxy @JournalStatus),
       propertyName (Proxy @Summary),
       propertyName (Proxy @URL),
       propertyName (Proxy @RecurrenceRule),

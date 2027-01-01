@@ -214,6 +214,40 @@ spec = do
         Left err -> err `shouldBe` ICalParseErrorCalendar (CalendarParseErrorEndValueTypeUnfixable (ContentLineName "DTEND") start end)
         Right event -> expectationFailure $ show event
 
+    -- [section 3.8.1.11](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.11)
+    --
+    -- @
+    -- statvalue-event = "TENTATIVE"    ;Indicates event is tentative.
+    --                 / "CONFIRMED"    ;Indicates event is definite.
+    --                 / "CANCELLED"    ;Indicates event was cancelled.
+    -- ;Status values for a "VEVENT"
+    -- @
+    forM_ ["TENTATIVE", "CONFIRMED", "CANCELLED"] $ \status ->
+      it (unwords ["keeps the status", T.unpack status]) $ do
+        let rendered =
+              T.concat
+                [ "BEGIN:VEVENT\r\n",
+                  "DTSTAMP:19970610T172345Z\r\n",
+                  T.concat ["STATUS:", status, "\r\n"],
+                  "UID:status@example.com\r\n",
+                  "END:VEVENT\r\n"
+                ]
+        component <- shouldConformStrict (parseComponentFromText @Event rendered)
+        renderComponentText component `shouldBe` rendered
+    forM_ ["NEEDS-ACTION", "COMPLETED", "IN-PROCESS", "PENDING", "FAILED", "DRAFT", "FINAL"] $ \status ->
+      it (unwords ["refuses the status", T.unpack status, "of another component, when parsing strictly"]) $ do
+        let rendered =
+              T.concat
+                [ "BEGIN:VEVENT\r\n",
+                  "DTSTAMP:19970610T172345Z\r\n",
+                  T.concat ["STATUS:", status, "\r\n"],
+                  "UID:status@example.com\r\n",
+                  "END:VEVENT\r\n"
+                ]
+        case runConformStrict (parseComponentFromText @Event rendered) of
+          Left _ -> pure ()
+          Right event -> expectationFailure $ show event
+
   describe "examples of section 3.6.1" $ do
     -- [section 3.6.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.1)
     --
@@ -368,7 +402,7 @@ spec = do
     -- the "Organizer" can indicate that a meeting is tentative,
     -- confirmed, or cancelled.
     -- @
-    forM_ [("TENTATIVE", StatusTentative), ("CONFIRMED", StatusConfirmed), ("CANCELLED", StatusCancelled)] $ \(rendered, status) ->
+    forM_ [("TENTATIVE", EventStatusTentative), ("CONFIRMED", EventStatusConfirmed), ("CANCELLED", EventStatusCancelled)] $ \(rendered, status) ->
       it (unwords ["reads that a meeting is", T.unpack rendered]) $ do
         event <-
           shouldConformStrict $

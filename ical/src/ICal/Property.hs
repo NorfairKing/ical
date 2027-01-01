@@ -95,7 +95,7 @@ instance Exception PropertyParseError where
     -- [check:ref PropertyParseErrorUnReadableGeographicPosition]
     PropertyParseErrorUnReadableGeographicPosition t -> unwords ["Unreadable Geographic position:", show @Text t]
     -- [check:ref PropertyParseErrorUnknownStatus]
-    PropertyParseErrorUnknownStatus t -> unwords ["Unknown Status:", show @Text t]
+    PropertyParseErrorUnknownStatus t -> unwords ["Not a status of this component:", show @Text t]
     -- [check:ref PropertyParseErrorUnknownTransparency]
     PropertyParseErrorUnknownTransparency t -> unwords ["Unknown Transparency:", show @Text t]
     -- [check:ref PropertyParseErrorUnknownColor]
@@ -2463,7 +2463,9 @@ makeResources resources =
       resourcesLanguage = Nothing
     }
 
--- | Status
+-- | The status of an event
+--
+-- Each kind of component has its own statuses, so each has its own type.
 --
 -- === [section 3.8.1.11](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.11)
 --
@@ -2534,6 +2536,108 @@ makeResources resources =
 --
 --     STATUS:DRAFT
 -- @
+data EventStatus
+  = -- | An event that is tentative
+    --
+    -- [section 3.8.1.11](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.11)
+    --
+    -- @
+    -- "TENTATIVE"    ;Indicates event is tentative.
+    -- @
+    EventStatusTentative
+  | -- | An event that is definite
+    --
+    -- [section 3.8.1.11](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.11)
+    --
+    -- @
+    -- "CONFIRMED"    ;Indicates event is definite.
+    -- @
+    EventStatusConfirmed
+  | -- | An event that was cancelled
+    --
+    -- [section 3.8.1.11](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.11)
+    --
+    -- @
+    -- "CANCELLED"    ;Indicates event was cancelled.
+    -- @
+    EventStatusCancelled
+  deriving (Show, Eq, Ord, Generic)
+
+instance Validity EventStatus
+
+instance NFData EventStatus
+
+instance IsProperty EventStatus where
+  propertyName Proxy = "STATUS"
+
+  -- [section 3.8.1.11](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.11)
+  --
+  -- @
+  -- status          = "STATUS" statparam ":" statvalue CRLF
+  --
+  -- statparam       = *(";" other-param)
+  --
+  -- statvalue       = (statvalue-event
+  --                 /  statvalue-todo
+  --                 /  statvalue-jour)
+  -- @
+  propertyP = viaPropertyTypeP $ \t -> case parseEventStatus t of
+    Nothing -> unfixableError $ PropertyParseErrorUnknownStatus t
+    Just s -> pure s
+
+  -- [section 3.8.1.11](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.11)
+  --
+  -- @
+  -- status          = "STATUS" statparam ":" statvalue CRLF
+  --
+  -- statparam       = *(";" other-param)
+  --
+  -- statvalue       = (statvalue-event
+  --                 /  statvalue-todo
+  --                 /  statvalue-jour)
+  -- @
+  propertyB = propertyTypeB . renderEventStatus
+
+-- [section 3.8.1.11](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.11)
+--
+-- @
+-- statvalue-event = "TENTATIVE"    ;Indicates event is tentative.
+--                 / "CONFIRMED"    ;Indicates event is definite.
+--                 / "CANCELLED"    ;Indicates event was cancelled.
+-- ;Status values for a "VEVENT"
+-- @
+parseEventStatus :: Text -> Maybe EventStatus
+parseEventStatus t = case asciiToUpper t of
+  "TENTATIVE" -> pure EventStatusTentative
+  "CONFIRMED" -> pure EventStatusConfirmed
+  "CANCELLED" -> pure EventStatusCancelled
+  _ -> Nothing
+
+-- [section 3.8.1.11](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.11)
+--
+-- @
+-- statvalue-event = "TENTATIVE"    ;Indicates event is tentative.
+--                 / "CONFIRMED"    ;Indicates event is definite.
+--                 / "CANCELLED"    ;Indicates event was cancelled.
+-- ;Status values for a "VEVENT"
+-- @
+renderEventStatus :: EventStatus -> Text
+renderEventStatus = \case
+  EventStatusTentative -> "TENTATIVE"
+  EventStatusConfirmed -> "CONFIRMED"
+  EventStatusCancelled -> "CANCELLED"
+
+-- | The status of a to-do
+--
+-- === [section 3.8.1.11](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.11)
+--
+-- @
+-- statvalue-todo  = "NEEDS-ACTION" ;Indicates to-do needs action.
+--                 / "COMPLETED"    ;Indicates to-do completed.
+--                 / "IN-PROCESS"   ;Indicates to-do in process of.
+--                 / "CANCELLED"    ;Indicates to-do was cancelled.
+-- ;Status values for "VTODO".
+-- @
 --
 -- === [RFC 10051 section 11.2](https://datatracker.ietf.org/doc/html/rfc10051#section-11.2)
 --
@@ -2566,48 +2670,15 @@ makeResources resources =
 --
 -- Parsing does not fill in the default state, because that would change what
 -- the calendar said.
-data Status
-  = -- | An event that is tentative
-    --
-    -- [section 3.8.1.11](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.11)
-    --
-    -- @
-    -- "TENTATIVE"    ;Indicates event is tentative.
-    -- @
-    StatusTentative
-  | -- | An event that is definite
-    --
-    -- [section 3.8.1.11](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.11)
-    --
-    -- @
-    -- "CONFIRMED"    ;Indicates event is definite.
-    -- @
-    StatusConfirmed
-  | -- | An event or a to-do that was cancelled, or a journal entry that was
-    -- removed
-    --
-    -- [section 3.8.1.11](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.11)
-    --
-    -- @
-    -- "CANCELLED"    ;Indicates event was cancelled.
-    -- @
-    --
-    -- @
-    -- "CANCELLED"    ;Indicates to-do was cancelled.
-    -- @
-    --
-    -- @
-    -- "CANCELLED"    ;Indicates journal is removed.
-    -- @
-    StatusCancelled
-  | -- | A to-do that needs action
+data TodoStatus
+  = -- | A to-do that needs action
     --
     -- [section 3.8.1.11](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.11)
     --
     -- @
     -- "NEEDS-ACTION" ;Indicates to-do needs action.
     -- @
-    StatusNeedsAction
+    TodoStatusNeedsAction
   | -- | A to-do that was completed
     --
     -- [section 3.8.1.11](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.11)
@@ -2615,7 +2686,7 @@ data Status
     -- @
     -- "COMPLETED"    ;Indicates to-do completed.
     -- @
-    StatusCompleted
+    TodoStatusCompleted
   | -- | A to-do that is being worked on
     --
     -- [section 3.8.1.11](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.11)
@@ -2623,7 +2694,15 @@ data Status
     -- @
     -- "IN-PROCESS"   ;Indicates to-do in process of.
     -- @
-    StatusInProcess
+    TodoStatusInProcess
+  | -- | A to-do that was cancelled
+    --
+    -- [section 3.8.1.11](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.11)
+    --
+    -- @
+    -- "CANCELLED"    ;Indicates to-do was cancelled.
+    -- @
+    TodoStatusCancelled
   | -- | A to-do that was accepted but has not started yet
     --
     -- [RFC 10051 section 11.2](https://datatracker.ietf.org/doc/html/rfc10051#section-11.2)
@@ -2634,7 +2713,7 @@ data Status
     --    (e.g., a preceding task or DTSTART).  This is the default
     --    state.
     -- @
-    StatusPending
+    TodoStatusPending
   | -- | A to-do that has failed
     --
     -- [RFC 10051 section 11.2](https://datatracker.ietf.org/doc/html/rfc10051#section-11.2)
@@ -2643,30 +2722,14 @@ data Status
     -- FAILED:  A to-do has failed and may need some follow-up from the
     --    "Organizer" to reschedule or cancel.
     -- @
-    StatusFailed
-  | -- | A journal entry that is a draft
-    --
-    -- [section 3.8.1.11](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.11)
-    --
-    -- @
-    -- "DRAFT"        ;Indicates journal is draft.
-    -- @
-    StatusDraft
-  | -- | A journal entry that is final
-    --
-    -- [section 3.8.1.11](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.11)
-    --
-    -- @
-    -- "FINAL"        ;Indicates journal is final.
-    -- @
-    StatusFinal
+    TodoStatusFailed
   deriving (Show, Eq, Ord, Generic)
 
-instance Validity Status
+instance Validity TodoStatus
 
-instance NFData Status
+instance NFData TodoStatus
 
-instance IsProperty Status where
+instance IsProperty TodoStatus where
   propertyName Proxy = "STATUS"
 
   -- [section 3.8.1.11](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.11)
@@ -2679,24 +2742,8 @@ instance IsProperty Status where
   -- statvalue       = (statvalue-event
   --                 /  statvalue-todo
   --                 /  statvalue-jour)
-  --
-  -- statvalue-event = "TENTATIVE"    ;Indicates event is tentative.
-  --                 / "CONFIRMED"    ;Indicates event is definite.
-  --                 / "CANCELLED"    ;Indicates event was cancelled.
-  -- ;Status values for a "VEVENT"
-  --
-  -- statvalue-todo  = "NEEDS-ACTION" ;Indicates to-do needs action.
-  --                 / "COMPLETED"    ;Indicates to-do completed.
-  --                 / "IN-PROCESS"   ;Indicates to-do in process of.
-  --                 / "CANCELLED"    ;Indicates to-do was cancelled.
-  -- ;Status values for "VTODO".
-  --
-  -- statvalue-jour  = "DRAFT"        ;Indicates journal is draft.
-  --                 / "FINAL"        ;Indicates journal is final.
-  --                 / "CANCELLED"    ;Indicates journal is removed.
-  -- ;Status values for "VJOURNAL".
   -- @
-  propertyP = viaPropertyTypeP $ \t -> case parseStatus t of
+  propertyP = viaPropertyTypeP $ \t -> case parseTodoStatus t of
     Nothing -> unfixableError $ PropertyParseErrorUnknownStatus t
     Just s -> pure s
 
@@ -2710,100 +2757,174 @@ instance IsProperty Status where
   -- statvalue       = (statvalue-event
   --                 /  statvalue-todo
   --                 /  statvalue-jour)
-  --
-  -- statvalue-event = "TENTATIVE"    ;Indicates event is tentative.
-  --                 / "CONFIRMED"    ;Indicates event is definite.
-  --                 / "CANCELLED"    ;Indicates event was cancelled.
-  -- ;Status values for a "VEVENT"
-  --
-  -- statvalue-todo  = "NEEDS-ACTION" ;Indicates to-do needs action.
-  --                 / "COMPLETED"    ;Indicates to-do completed.
-  --                 / "IN-PROCESS"   ;Indicates to-do in process of.
-  --                 / "CANCELLED"    ;Indicates to-do was cancelled.
-  -- ;Status values for "VTODO".
-  --
-  -- statvalue-jour  = "DRAFT"        ;Indicates journal is draft.
-  --                 / "FINAL"        ;Indicates journal is final.
-  --                 / "CANCELLED"    ;Indicates journal is removed.
-  -- ;Status values for "VJOURNAL".
   -- @
-  propertyB = propertyTypeB . renderStatus
+  propertyB = propertyTypeB . renderTodoStatus
 
 -- [section 3.8.1.11](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.11)
 --
 -- @
--- statvalue       = (statvalue-event
---                 /  statvalue-todo
---                 /  statvalue-jour)
---
--- statvalue-event = "TENTATIVE"    ;Indicates event is tentative.
---                 / "CONFIRMED"    ;Indicates event is definite.
---                 / "CANCELLED"    ;Indicates event was cancelled.
--- ;Status values for a "VEVENT"
---
 -- statvalue-todo  = "NEEDS-ACTION" ;Indicates to-do needs action.
 --                 / "COMPLETED"    ;Indicates to-do completed.
 --                 / "IN-PROCESS"   ;Indicates to-do in process of.
 --                 / "CANCELLED"    ;Indicates to-do was cancelled.
 -- ;Status values for "VTODO".
---
--- statvalue-jour  = "DRAFT"        ;Indicates journal is draft.
---                 / "FINAL"        ;Indicates journal is final.
---                 / "CANCELLED"    ;Indicates journal is removed.
--- ;Status values for "VJOURNAL".
 -- @
-parseStatus :: Text -> Maybe Status
-parseStatus t = case asciiToUpper t of
-  "TENTATIVE" -> pure StatusTentative
-  "CONFIRMED" -> pure StatusConfirmed
-  "CANCELLED" -> pure StatusCancelled
-  "NEEDS-ACTION" -> pure StatusNeedsAction
-  "COMPLETED" -> pure StatusCompleted
-  "IN-PROCESS" -> pure StatusInProcess
-  "PENDING" -> pure StatusPending
-  "FAILED" -> pure StatusFailed
-  "DRAFT" -> pure StatusDraft
-  "FINAL" -> pure StatusFinal
+--
+-- [RFC 10051 section 11.2](https://datatracker.ietf.org/doc/html/rfc10051#section-11.2)
+--
+-- @
+-- statvalue-todo  = "NEEDS-ACTION" ; To-do needs action.
+--                 / "COMPLETED"    ; To-do completed.
+--                 / "IN-PROCESS"   ; To-do in process of.
+--                 / "CANCELLED"    ; To-do was cancelled.
+--                 / "PENDING"      ; A to-do has been
+--                                  ;   created and accepted, but
+--                                  ;   has not yet started.
+--                 / "FAILED"       ; To-do has failed.
+-- ; Extended status values for "VTODO" calendar component.
+-- @
+parseTodoStatus :: Text -> Maybe TodoStatus
+parseTodoStatus t = case asciiToUpper t of
+  "NEEDS-ACTION" -> pure TodoStatusNeedsAction
+  "COMPLETED" -> pure TodoStatusCompleted
+  "IN-PROCESS" -> pure TodoStatusInProcess
+  "CANCELLED" -> pure TodoStatusCancelled
+  "PENDING" -> pure TodoStatusPending
+  "FAILED" -> pure TodoStatusFailed
   _ -> Nothing
 
 -- [section 3.8.1.11](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.11)
 --
 -- @
--- statvalue       = (statvalue-event
---                 /  statvalue-todo
---                 /  statvalue-jour)
---
--- statvalue-event = "TENTATIVE"    ;Indicates event is tentative.
---                 / "CONFIRMED"    ;Indicates event is definite.
---                 / "CANCELLED"    ;Indicates event was cancelled.
--- ;Status values for a "VEVENT"
---
 -- statvalue-todo  = "NEEDS-ACTION" ;Indicates to-do needs action.
 --                 / "COMPLETED"    ;Indicates to-do completed.
 --                 / "IN-PROCESS"   ;Indicates to-do in process of.
 --                 / "CANCELLED"    ;Indicates to-do was cancelled.
 -- ;Status values for "VTODO".
+-- @
 --
+-- [RFC 10051 section 11.2](https://datatracker.ietf.org/doc/html/rfc10051#section-11.2)
+--
+-- @
+-- statvalue-todo  = "NEEDS-ACTION" ; To-do needs action.
+--                 / "COMPLETED"    ; To-do completed.
+--                 / "IN-PROCESS"   ; To-do in process of.
+--                 / "CANCELLED"    ; To-do was cancelled.
+--                 / "PENDING"      ; A to-do has been
+--                                  ;   created and accepted, but
+--                                  ;   has not yet started.
+--                 / "FAILED"       ; To-do has failed.
+-- ; Extended status values for "VTODO" calendar component.
+-- @
+renderTodoStatus :: TodoStatus -> Text
+renderTodoStatus = \case
+  TodoStatusNeedsAction -> "NEEDS-ACTION"
+  TodoStatusCompleted -> "COMPLETED"
+  TodoStatusInProcess -> "IN-PROCESS"
+  TodoStatusCancelled -> "CANCELLED"
+  TodoStatusPending -> "PENDING"
+  TodoStatusFailed -> "FAILED"
+
+-- | The status of a journal entry
+--
+-- === [section 3.8.1.11](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.11)
+--
+-- @
 -- statvalue-jour  = "DRAFT"        ;Indicates journal is draft.
 --                 / "FINAL"        ;Indicates journal is final.
 --                 / "CANCELLED"    ;Indicates journal is removed.
 -- ;Status values for "VJOURNAL".
 -- @
-renderStatus :: Status -> Text
-renderStatus = \case
-  StatusTentative -> "TENTATIVE"
-  StatusConfirmed -> "CONFIRMED"
-  StatusCancelled -> "CANCELLED"
-  StatusNeedsAction -> "NEEDS-ACTION"
-  StatusCompleted -> "COMPLETED"
-  StatusInProcess -> "IN-PROCESS"
-  StatusPending -> "PENDING"
-  StatusFailed -> "FAILED"
-  StatusDraft -> "DRAFT"
-  StatusFinal -> "FINAL"
+data JournalStatus
+  = -- | A journal entry that is a draft
+    --
+    -- [section 3.8.1.11](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.11)
+    --
+    -- @
+    -- "DRAFT"        ;Indicates journal is draft.
+    -- @
+    JournalStatusDraft
+  | -- | A journal entry that is final
+    --
+    -- [section 3.8.1.11](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.11)
+    --
+    -- @
+    -- "FINAL"        ;Indicates journal is final.
+    -- @
+    JournalStatusFinal
+  | -- | A journal entry that was removed
+    --
+    -- [section 3.8.1.11](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.11)
+    --
+    -- @
+    -- "CANCELLED"    ;Indicates journal is removed.
+    -- @
+    JournalStatusCancelled
+  deriving (Show, Eq, Ord, Generic)
 
--- Which statuses are allowed depends on the component, which a component does
--- not check yet.
+instance Validity JournalStatus
+
+instance NFData JournalStatus
+
+instance IsProperty JournalStatus where
+  propertyName Proxy = "STATUS"
+
+  -- [section 3.8.1.11](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.11)
+  --
+  -- @
+  -- status          = "STATUS" statparam ":" statvalue CRLF
+  --
+  -- statparam       = *(";" other-param)
+  --
+  -- statvalue       = (statvalue-event
+  --                 /  statvalue-todo
+  --                 /  statvalue-jour)
+  -- @
+  propertyP = viaPropertyTypeP $ \t -> case parseJournalStatus t of
+    Nothing -> unfixableError $ PropertyParseErrorUnknownStatus t
+    Just s -> pure s
+
+  -- [section 3.8.1.11](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.11)
+  --
+  -- @
+  -- status          = "STATUS" statparam ":" statvalue CRLF
+  --
+  -- statparam       = *(";" other-param)
+  --
+  -- statvalue       = (statvalue-event
+  --                 /  statvalue-todo
+  --                 /  statvalue-jour)
+  -- @
+  propertyB = propertyTypeB . renderJournalStatus
+
+-- [section 3.8.1.11](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.11)
+--
+-- @
+-- statvalue-jour  = "DRAFT"        ;Indicates journal is draft.
+--                 / "FINAL"        ;Indicates journal is final.
+--                 / "CANCELLED"    ;Indicates journal is removed.
+-- ;Status values for "VJOURNAL".
+-- @
+parseJournalStatus :: Text -> Maybe JournalStatus
+parseJournalStatus t = case asciiToUpper t of
+  "DRAFT" -> pure JournalStatusDraft
+  "FINAL" -> pure JournalStatusFinal
+  "CANCELLED" -> pure JournalStatusCancelled
+  _ -> Nothing
+
+-- [section 3.8.1.11](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.11)
+--
+-- @
+-- statvalue-jour  = "DRAFT"        ;Indicates journal is draft.
+--                 / "FINAL"        ;Indicates journal is final.
+--                 / "CANCELLED"    ;Indicates journal is removed.
+-- ;Status values for "VJOURNAL".
+-- @
+renderJournalStatus :: JournalStatus -> Text
+renderJournalStatus = \case
+  JournalStatusDraft -> "DRAFT"
+  JournalStatusFinal -> "FINAL"
+  JournalStatusCancelled -> "CANCELLED"
 
 -- |
 --
