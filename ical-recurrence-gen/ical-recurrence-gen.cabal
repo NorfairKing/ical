@@ -75,6 +75,9 @@ extra-source-files:
     test_resources/calendar/recurrence-id-zoned-period.ics
     test_resources/calendar/recurrence-id-zoned-period.occ
     test_resources/calendar/recurrence-id-zoned-period.res
+    test_resources/calendar/this-and-future-duration.ics
+    test_resources/calendar/this-and-future-duration.occ
+    test_resources/calendar/this-and-future-duration.res
     test_resources/calendar/this-and-future-from-zoned-period.ics
     test_resources/calendar/this-and-future-from-zoned-period.occ
     test_resources/calendar/this-and-future-from-zoned-period.res
@@ -104,6 +107,10 @@ extra-source-files:
     test_resources/calendar/this-and-future-utc-zoned-event.res
     test_resources/calendar/todos/override.ics
     test_resources/calendar/todos/override.occ
+    test_resources/calendar/todos/override.res
+    test_resources/calendar/todos/zoned-duration.ics
+    test_resources/calendar/todos/zoned-duration.occ
+    test_resources/calendar/todos/zoned-duration.res
     test_resources/calendar/week-number-of-next-year.ics
     test_resources/calendar/week-number-of-next-year.occ
     test_resources/calendar/week-number-of-next-year.res
@@ -116,6 +123,15 @@ extra-source-files:
     test_resources/calendar/zoned-complex.ics
     test_resources/calendar/zoned-complex.occ
     test_resources/calendar/zoned-complex.res
+    test_resources/calendar/zoned-duration-after-limit.ics
+    test_resources/calendar/zoned-duration-after-limit.occ
+    test_resources/calendar/zoned-duration-after-limit.res
+    test_resources/calendar/zoned-duration-daily.ics
+    test_resources/calendar/zoned-duration-daily.occ
+    test_resources/calendar/zoned-duration-daily.res
+    test_resources/calendar/zoned-duration.ics
+    test_resources/calendar/zoned-duration.occ
+    test_resources/calendar/zoned-duration.res
     test_resources/calendar/zoned-rdate.ics
     test_resources/calendar/zoned-rdate.occ
     test_resources/calendar/zoned-rdate.res

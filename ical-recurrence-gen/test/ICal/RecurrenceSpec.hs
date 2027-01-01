@@ -1239,6 +1239,18 @@ spec = do
             ]
           ]
           `shouldReturn` resolved (inApril 16 14 0) (Just (inApril 16 17 0))
+      it "stays the same with a DURATION of a day and a DTEND a nominal day later" $
+        -- From 14:00 on the 12th to 14:00 on the 13th is 23 hours, and so is the
+        -- day that the DURATION gives an instance that starts there.
+        lastResolved
+          limit
+          [ ["DTSTART;TZID=America/New_York:20220310T120000", "DURATION:P1D", "RRULE:FREQ=DAILY;COUNT=5", period],
+            [ "RECURRENCE-ID;RANGE=THISANDFUTURE;TZID=America/New_York:20220312T120000",
+              "DTSTART;TZID=America/New_York:20220312T140000",
+              "DTEND;TZID=America/New_York:20220313T140000"
+            ]
+          ]
+          `shouldReturn` resolved (inApril 15 16 0) (Just (inApril 15 19 0))
       let modified =
             [ ( "a later DTEND",
                 [hour, [named, "DTSTART:20220311T160000Z", "DTEND:20220311T173000Z"]],
@@ -1324,6 +1336,36 @@ spec = do
               occurrence 12 14 day,
               occurrence 13 14 day
             ]
+      it "is more or less than 24 hours for a DURATION of a day across a clock change" $ do
+        -- [section 3.8.5.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.3)
+        --
+        -- @
+        -- For example, recurrence instances of a nominal
+        -- duration of one day will have an exact duration of more or less
+        -- than 24 hours on a day where a time zone shift occurs.
+        -- @
+        --
+        -- The clock goes forward on March 13 and back on November 6.
+        let hoursOf :: Text -> Text -> IO [Maybe Integer]
+            hoursOf start duration = do
+              calendar <-
+                shouldConformStrict $
+                  parseVCalendar $
+                    calendarWith
+                      [ [ T.append "DTSTART;TZID=America/New_York:" start,
+                          T.append "DURATION:" duration,
+                          "RRULE:FREQ=DAILY;COUNT=3"
+                        ]
+                      ]
+              seconds <-
+                shouldConformStrict $
+                  runCalendarR limit calendar $ do
+                    occurrences <- allOccurrences <$> recurEvents limit (calendarEvents calendar)
+                    mapM occurrenceSeconds (S.toAscList occurrences)
+              pure $ map (fmap (`div` 3600)) seconds
+        hoursOf "20220311T120000" "P1D" `shouldReturn` [Just 24, Just 23, Just 24]
+        hoursOf "20221104T120000" "P1D" `shouldReturn` [Just 24, Just 25, Just 24]
+        hoursOf "20220311T120000" "PT24H" `shouldReturn` [Just 24, Just 24, Just 24]
       it "depends in the same way on an override that names an instance after the limit" $
         forM_ [(1, 19), (2, 18)] $ \(hours, endHour) ->
           forM_ [fromGregorian 2022 03 10, limit] $ \lim ->
@@ -1659,6 +1701,43 @@ spec = do
           (fromGregorian 2026 02 01)
           (calendarWith [["DTSTART:20260101T100000Z", "RDATE:99980701T100000Z", "EXDATE;TZID=Europe/Zurich:99980701T120000"]])
           `shouldReturn` S.singleton (occurrence (inUTC (fromGregorian 2026 01 01) (WholeTimeOfDay 10 0 0)) Nothing)
+      it "ends an instance of thousands of years after an exact time or a number of local days" $ do
+        let manyDays = 100000000000
+        let start = fromGregorian 2026 07 01
+        -- The start is at 10:00 in UTC, and the last transition that a
+        -- DATE-TIME can express is to standard time, in which 12:00 is 11:00
+        -- in UTC.
+        let durations =
+              [ ("P100000000000D", manyDays, 11),
+                ("P100000000000W", 7 * manyDays, 11),
+                ("P100000000000DT2H", manyDays, 13),
+                ("P1DT2400000000000H", manyDays + 1, 10),
+                ("PT2400000000000H", manyDays, 10)
+              ]
+        forM_ durations $ \(duration, days, endHour) ->
+          forM_ [fromGregorian 2026 05 01, fromGregorian 2026 12 01] $ \lim ->
+            context (show (duration, lim)) $ do
+              calendar <-
+                shouldConformStrict $
+                  parseVCalendar $
+                    calendarWith
+                      [ ["DTSTART;TZID=Europe/Zurich:20260701T120000", "DURATION:PT1H", "RRULE:FREQ=DAILY;COUNT=2"],
+                        ["RECURRENCE-ID;RANGE=THISANDFUTURE;TZID=Europe/Zurich:20260701T120000", "DTSTART;TZID=Europe/Zurich:20260701T120000", T.append "DURATION:" duration]
+                      ]
+              resolveds <-
+                shouldConformStrict $
+                  runCalendarR lim calendar $ do
+                    occurrences <- allOccurrences <$> recurEvents (fromGregorian 2026 12 01) (calendarEvents calendar)
+                    mapM (fmap void . resolveOccurrence) (S.toList occurrences)
+              S.fromList resolveds
+                `shouldBe` S.fromList
+                  [ Resolved
+                      { resolvedComponent = (),
+                        resolvedStart = Just $ TimestampUTCTime $ WholeUTCTime (addDays offset start) (10 * 3600),
+                        resolvedEnd = Just $ TimestampUTCTime $ WholeUTCTime (addDays (offset + days) start) (endHour * 3600)
+                      }
+                  | offset <- [0, 1]
+                  ]
       it "resolves an occurrence after the limit" $ do
         calendar <- shouldConformStrict $ parseVCalendar $ calendarWith [["DTSTART;TZID=Europe/Zurich:20260101T100000"]]
         forM_ limits $ \lim ->
@@ -1832,12 +1911,6 @@ spec = do
       sameNominalDuration (time 1 0) (time 2 0) `shouldBe` False
       sameNominalDuration (days SignPositive 1 1) (days SignPositive 1 2) `shouldBe` False
       sameNominalDuration (days SignPositive 1 0) (days SignNegative 1 0) `shouldBe` False
-  describe "nominalDays" $
-    it "counts days and weeks but not hours, minutes and seconds" $ do
-      nominalDays (DurationDate (DurDate SignPositive 2 30 4 5)) `shouldBe` 2
-      nominalDays (DurationDate (DurDate SignNegative 2 30 4 5)) `shouldBe` 2
-      nominalDays (DurationTime (DurTime SignPositive 48 0 0)) `shouldBe` 0
-      nominalDays (DurationWeek (DurWeek SignPositive 2)) `shouldBe` 14
   describe "occurrenceSeconds" $ do
     let secondsOf start end =
           shouldConformStrict $
@@ -2186,7 +2259,7 @@ spec = do
   let calendarTodosDir = [reldir|test_resources/calendar/todos|]
   scenarioDir calendarTodosDir $ \rf -> do
     let calendarFile = calendarTodosDir </> rf
-    when (fileExtension calendarFile == Just ".ics") $
+    when (fileExtension calendarFile == Just ".ics") $ do
       it "recurs the to-dos of this calendar correctly" $ do
         contents <- TE.decodeUtf8 <$> SB.readFile (fromRelFile calendarFile)
         calendar <- shouldConform $ parseVCalendar contents
@@ -2196,6 +2269,15 @@ spec = do
             shouldConform $
               runCalendarR limit calendar $
                 allOccurrences <$> recurTodos limit (calendarTodos calendar)
+      it "resolves the to-dos of this calendar correctly" $ do
+        contents <- TE.decodeUtf8 <$> SB.readFile (fromRelFile calendarFile)
+        calendar <- shouldConform $ parseVCalendar contents
+        resolvedTodos <- shouldConform $
+          runCalendarR limit calendar $ do
+            occurrences <- allOccurrences <$> recurTodos limit (calendarTodos calendar)
+            S.fromList <$> mapM resolveOccurrence (S.toList occurrences)
+        goldenFile <- replaceExtension ".res" calendarFile
+        pure $ goldenResolvedFile goldenFile $ pure resolvedTodos
 
   let calendarJournalsDir = [reldir|test_resources/calendar/journals|]
   scenarioDir calendarJournalsDir $ \rf -> do

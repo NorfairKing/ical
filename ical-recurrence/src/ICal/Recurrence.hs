@@ -370,15 +370,7 @@ keepsDuration overrideStart overrideEnd original = do
 -- | Whether two durations are the same wherever they start
 sameNominalDuration :: Duration -> Duration -> Bool
 sameNominalDuration one other =
-  nominalDays one == nominalDays other && durationSeconds one == durationSeconds other
-
--- | How many days a duration has, next to its hours, minutes and seconds, and
--- whatever its sign
-nominalDays :: Duration -> Integer
-nominalDays = \case
-  DurationDate durDate -> toInteger (durDateDay durDate)
-  DurationTime _ -> 0
-  DurationWeek durWeek -> toInteger (durWeekWeek durWeek) * 7
+  durationDays one == durationDays other && durationSeconds one == durationSeconds other
 
 -- | How many seconds an instance lasts, if it has an end
 --
@@ -1333,27 +1325,69 @@ resolveOccurrence Occurrence {..} = do
   let resolvedComponent = occurrenceComponent
   resolvedStart <- mapM resolveDateTimeStart occurrenceStart
   resolvedEnd <- case occurrenceEnd of
-    Just ced -> resolveEndDuration resolvedStart ced
+    Just ced -> resolveEndDuration occurrenceStart ced
     Nothing -> pure Nothing
   pure Resolved {..}
 
-resolveEndDuration :: Maybe Timestamp -> Either RecurrenceEnd Duration -> R (Maybe Timestamp)
-resolveEndDuration mts = \case
+resolveEndDuration :: Maybe DateTimeStart -> Either RecurrenceEnd Duration -> R (Maybe Timestamp)
+resolveEndDuration mStart = \case
   Left end -> Just <$> resolveRecurrenceEnd end
-  Right duration -> pure $ case mts of
-    -- A length without a position in time does not say when it ends.
-    Nothing -> Nothing
-    Just ts ->
-      Just $
-        let seconds = durationSeconds duration
-         in case ts of
-              TimestampDay d ->
-                TimestampDay $ Time.addDays (seconds `div` secondsPerDay) d
-              -- This is not correct, because we don't know anything about when
-              -- the timezone that this floating time refers to changes, but
-              -- there's nothing better we can do.
-              TimestampLocalTime lt -> TimestampLocalTime $ addSecondsToLocalTime seconds lt
-              TimestampUTCTime ut -> TimestampUTCTime $ addSecondsToUTCTime seconds ut
+  -- A length without a position in time does not say when it ends.
+  Right duration -> mapM (resolveDurationEnd duration) mStart
+
+-- | The end of a duration that starts at a given start
+--
+-- [section 3.3.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.6)
+--
+-- @
+-- The duration of a week or a day depends on its position in the
+-- calendar.  In the case of discontinuities in the time scale, such
+-- as the change from standard time to daylight time and back, the
+-- computation of the exact duration requires the subtraction or
+-- addition of the change of duration of the discontinuity.  Leap
+-- seconds MUST NOT be considered when computing an exact duration.
+-- When computing an exact duration, the greatest order time
+-- components MUST be added first, that is, the number of days MUST
+-- be added first, followed by the number of hours, number of
+-- minutes, and number of seconds.
+-- @
+--
+-- So in a time zone, the days count in local time and the rest counts in UTC.
+resolveDurationEnd :: Duration -> DateTimeStart -> R Timestamp
+resolveDurationEnd duration start =
+  let seconds :: Integer
+      seconds = durationSeconds duration
+      nominalSeconds :: Integer
+      nominalSeconds = durationDays duration * secondsPerDay
+   in case start of
+        DateTimeStartDate date ->
+          pure $ TimestampDay $ Time.addDays (seconds `div` secondsPerDay) (unDate date)
+        DateTimeStartDateTime dateTime -> case dateTime of
+          -- This is not correct, because we don't know anything about when
+          -- the timezone that this floating time refers to changes, but
+          -- there's nothing better we can do.
+          DateTimeFloating localTime -> pure $ TimestampLocalTime $ addSecondsToLocalTime seconds localTime
+          DateTimeUTC utcTime -> pure $ TimestampUTCTime $ addSecondsToUTCTime seconds utcTime
+          DateTimeZoned tzid localTime -> do
+            -- A start that the time zone skips refers to a later local time, and the
+            -- days count from there.
+            --
+            -- [section 3.3.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.5)
+            --
+            -- @
+            -- If the local time described does not occur (when
+            -- changing from standard to daylight time), the DATE-TIME value is
+            -- interpreted using the UTC offset before the gap in local times.
+            -- Thus, TZID=America/New_York:20070311T023000 indicates March 11,
+            -- 2007 at 3:30 A.M. EDT (UTC-04:00), one hour after 1:30 A.M. EST
+            -- (UTC-05:00).
+            -- @
+            startUTCTime <- resolveLocalTimeR tzid localTime
+            startLocalTime <- unresolveUTCTimeR tzid startUTCTime
+            -- The local time after those days can be skipped or repeated as well,
+            -- and then it resolves like any other date-time.
+            afterDays <- resolveLocalTimeR tzid $ addSecondsToLocalTime nominalSeconds startLocalTime
+            pure $ TimestampUTCTime $ addSecondsToUTCTime (seconds - nominalSeconds) afterDays
 
 resolveRecurrenceEnd :: RecurrenceEnd -> R Timestamp
 resolveRecurrenceEnd = \case
@@ -1431,7 +1465,7 @@ tryToResolveLocalTime' offsetMap localTime =
 
 chooseResolutionOffset :: TimeZone -> WholeLocalTime -> Resolv (Maybe UTCOffset)
 chooseResolutionOffset zone localTime = do
-  offsetMap <- timeZoneRuleOccurrences (wholeLocalTimeDay localTime) zone
+  offsetMap <- timeZoneRuleOccurrences (timeZoneExpansionLimit (wholeLocalTimeDay localTime)) zone
   pure $ chooseResolutionOffset' offsetMap localTime
 
 -- | The offset from UTC that a local time is in
@@ -1502,7 +1536,7 @@ tryToUnresolveUTCTime' offsetMap utcTime =
 
 chooseUnresolutionOffset :: TimeZone -> WholeUTCTime -> Resolv (Maybe UTCOffset)
 chooseUnresolutionOffset zone utcTime = do
-  offsetMap <- timeZoneRuleUTCOccurrences (lastLocalDay utcTime) zone
+  offsetMap <- timeZoneRuleUTCOccurrences (timeZoneExpansionLimit (lastLocalDay utcTime)) zone
   pure $ chooseUnresolutionOffset' offsetMap utcTime
 
 chooseUnresolutionOffset' :: UnresolutionCtx -> WholeUTCTime -> Maybe UTCOffset
@@ -1559,8 +1593,27 @@ lastLocalDay = Time.addDays 1 . wholeUTCTimeDay
 -- | Expand a time zone until its transitions include those of a given day
 transitionsUntil :: Time.Day -> TimeZoneTransitions -> TimeZoneTransitions
 transitionsUntil day transitions
-  | day <= timeZoneTransitionsLimit transitions = transitions
+  | timeZoneExpansionLimit day <= timeZoneTransitionsLimit transitions = transitions
   | otherwise = transitionsUntil day (timeZoneTransitionsLater transitions)
+
+-- | How far to expand a time zone to know its UTC offset on a given day
+--
+-- A 'Duration' has no bound, so an end can be on a day that is too late to be
+-- written.
+-- Such a day gets the last transitions that can be, because expanding the time
+-- zone up to it could take forever.
+timeZoneExpansionLimit :: Time.Day -> Time.Day
+timeZoneExpansionLimit = min lastWritableDay
+
+-- | The last day that a DATE or a DATE-TIME can write
+--
+-- [section 3.3.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.4)
+--
+-- @
+-- date-fullyear      = 4DIGIT
+-- @
+lastWritableDay :: Time.Day
+lastWritableDay = Time.fromGregorian 9999 12 31
 
 -- | The transitions of a time zone, expanded up to a limit at first
 --
@@ -1568,6 +1621,8 @@ transitionsUntil day transitions
 -- step to a later limit is twice as long as the one before it.
 -- That way, even a date-time that is thousands of years away takes only a few
 -- expansions.
+-- None of the later ones goes past the last day that can be written, so that the
+-- UTC offset after that day does not depend on a first limit before it.
 --
 -- What is wrong with a time zone does not depend on how far it is expanded, so
 -- the first expansion reports everything there is to report, and the later ones
@@ -1583,7 +1638,7 @@ timeZoneTransitions firstLimit zone = do
             timeZoneTransitionsResolutionCtx = resolutionCtx,
             timeZoneTransitionsUnresolutionCtx = buildUnresolutionCtx resolutionCtx,
             timeZoneTransitionsLater =
-              let laterLimit = Time.addDays daysUntilLater limit
+              let laterLimit = timeZoneExpansionLimit (Time.addDays daysUntilLater limit)
                in go (2 * daysUntilLater) laterLimit $
                     foldMap fst $
                       runConformLenient $

@@ -7,6 +7,7 @@ module ICal.PropertyType.Duration
   ( Duration (..),
     durationNominalDiffTime,
     durationSeconds,
+    durationDays,
     secondsPerDay,
     nominalDiffTimeDuration,
     durationOneDay,
@@ -270,6 +271,23 @@ durationSeconds = \case
   DurationDate durDate -> durDateSeconds durDate
   DurationTime durTime -> durTimeSeconds durTime
   DurationWeek durWeek -> durWeekSeconds durWeek
+
+-- | The number of days in the nominal part of a duration
+--
+-- [section 3.3.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.6)
+--
+-- @
+-- The format can
+-- represent nominal durations (weeks and days) and accurate
+-- durations (hours, minutes, and seconds).
+-- @
+--
+-- The hours, minutes and seconds do not count, however many there are.
+durationDays :: Duration -> Integer
+durationDays = \case
+  DurationDate DurDate {..} -> signSignum durDateSign * toInteger durDateDay
+  DurationTime _ -> 0
+  DurationWeek DurWeek {..} -> signSignum durWeekSign * toInteger durWeekWeek * 7
 
 data DurDate = DurDate
   { durDateSign :: !Sign,

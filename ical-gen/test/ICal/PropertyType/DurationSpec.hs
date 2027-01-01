@@ -256,6 +256,17 @@ spec = do
               }
         )
         `shouldBe` (-1209600)
+  describe "durationDays" $ do
+    it "produces valid values" $
+      producesValid durationDays
+    it "counts only the days of a date duration" $ do
+      durationDays (DurationDate (DurDate SignPositive 2 30 4 5)) `shouldBe` 2
+      durationDays (DurationDate (DurDate SignNegative 2 30 4 5)) `shouldBe` (-2)
+    it "counts no days in a time duration" $
+      durationDays (DurationTime (DurTime SignPositive 48 0 0)) `shouldBe` 0
+    it "counts seven days per week" $ do
+      durationDays (DurationWeek (DurWeek SignPositive 2)) `shouldBe` 14
+      durationDays (DurationWeek (DurWeek SignNegative 2)) `shouldBe` (-14)
   describe "addOneDay" $ do
     let examples :: [(Text, Text)]
         examples =

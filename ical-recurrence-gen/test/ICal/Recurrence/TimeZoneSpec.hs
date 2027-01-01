@@ -5,6 +5,7 @@ module ICal.Recurrence.TimeZoneSpec (spec) where
 
 import Conformance
 import Conformance.TestUtils
+import Control.Exception (evaluate)
 import Control.Monad
 import qualified Data.Map.Strict as M
 import qualified Data.Set as S
@@ -18,6 +19,7 @@ import ICal.Property
 import ICal.PropertyType
 import ICal.Recurrence
 import ICal.WholeTime
+import System.Timeout (timeout)
 import Test.QuickCheck (choose, forAll)
 import Test.Syd
 import Test.Syd.Validity
@@ -419,6 +421,25 @@ spec = do
       let limitFor day = timeZoneTransitionsLimit $ transitionsUntil (Time.addDays day limit) transitions
       map limitFor [-1, 0, 1, 366, 367]
         `shouldBe` map (`Time.addDays` limit) [0, 0, 366, 366, 3 * 366]
+    it "expands a time zone no further than the last day that can be written" $ do
+      let lastDay = Time.fromGregorian 9999 12 31
+      transitions <- shouldConformStrict $ timeZoneTransitions (Time.fromGregorian 2026 01 01) zurich
+      let limitFor day = timeZoneTransitionsLimit $ transitionsUntil day transitions
+      map limitFor [lastDay, Time.addDays 1 lastDay, Time.addDays 100000000000 lastDay]
+        `shouldBe` [lastDay, lastDay, lastDay]
+    it "unresolves a UTC time that is too late to be written" $ do
+      let day = Time.addDays 100000000000 (Time.fromGregorian 2026 01 01)
+      shouldConformStrict (runR (Time.fromGregorian 2026 05 01) [(param, zurich)] (unresolveUTCTimeR param (WholeUTCTime day 36000)))
+        `shouldReturn` WholeLocalTime day (WholeTimeOfDay 11 0 0)
+    it "resolves and unresolves too late a time directly with a time zone, without expanding it that far" $ do
+      let day = Time.addDays 100000000000 (Time.fromGregorian 2026 01 01)
+      let localTime = WholeLocalTime day (WholeTimeOfDay 11 0 0)
+      let utcTime = WholeUTCTime day 36000
+      -- Expanding the time zone up to that day would take far longer.
+      let withinTenSeconds :: Resolv a -> IO (Maybe a)
+          withinTenSeconds resolv = timeout 10000000 (shouldConformStrict resolv >>= evaluate)
+      withinTenSeconds (resolveLocalTime zurich localTime) `shouldReturn` Just utcTime
+      withinTenSeconds (unresolveUTCTime zurich utcTime) `shouldReturn` Just localTime
     it "reports what it fixes in a time zone once, whatever it resolves" $ do
       let byDay = ByDaySpecific 1 Time.Sunday
       let tz =

@@ -28,6 +28,8 @@
 * `durationSeconds` computes the length of a `Duration` as an `Integer`.
   `durDateSeconds`, `durTimeSeconds` and `durWeekSeconds` replace the functions
   that computed a `NominalDiffTime`.
+* `durationDays` counts the days in a `Duration`, without its hours, minutes and
+  seconds.
 
 * An integer that does not fit, such as `INTERVAL=-1` or an `INTEGER` past the
   32-bit range, is a parse error instead of wrapping around into another number.
@@ -656,6 +658,17 @@
   `PERIOD` keeps its own. Before, they all got the duration of the override.
 * Breaking: `rescheduleThisAndFuture` also takes the instances that the override
   names, as they were before the override.
+* The days and weeks of a duration are nominal when its start has a `TZID`, as RFC
+  5545 section 3.3.6 requires. This goes for a `DURATION` and for a `PERIOD` in an
+  `RDATE`. So an instance with `DURATION:P1D` ends at the local time that it starts
+  at, also when the UTC offset changes in between. Before, it ended an hour off.
+  `DURATION:PT24H` is still exactly 24 hours.
+* A date-time after the year 9999, such as the end of a long `DURATION`, resolves
+  with the UTC offset at the end of that year, instead of expanding its time zone
+  that far, which could take forever. This goes for `resolveLocalTime` and
+  `unresolveUTCTime` too.
+* Breaking: `resolveEndDuration` takes the `DateTimeStart` of an instance instead
+  of its `Timestamp`, which does not have the time zone.
 * A rule with `COUNT=0` gives only the `DTSTART`, instead of recurring without a
   bound. RFC 5545 does not define this, so it is a tradeoff: giving no occurrences
   would make the event silently disappear.
