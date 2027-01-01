@@ -37,7 +37,20 @@ pythonImplementation =
 
 icalendarExclusions :: [Exclusion]
 icalendarExclusions =
-  [ -- icalendar keeps only the last LINKREL of a property, but the grammar allows more
+  [ -- icalendar rejects a list of values in a property that it does not know.
+    exclusion
+      "more than one value of an unknown property"
+      ( rejects (inEvent ["X-A;VALUE=DATE:20200101,20200102"])
+          :| [ rejects (inEvent ["X-A;VALUE=DATE-TIME:20200101T000000Z,20200102T000000Z"]),
+               rejects (inEvent ["X-A;VALUE=DURATION:PT1H,PT2H"]),
+               rejects (inEvent ["X-A;VALUE=FLOAT:1.5,2.5"]),
+               rejects (inEvent ["X-A;VALUE=INTEGER:1,2"]),
+               rejects (inEvent ["X-A;VALUE=PERIOD:20200101T000000Z/PT1H,20200102T000000Z/PT1H"]),
+               rejects (inEvent ["X-A;VALUE=TIME:100000,110000"])
+             ]
+      )
+      (everywhere (withOneValuePerOtherProperty (const True))),
+    -- icalendar keeps only the last LINKREL of a property, but the grammar allows more
     -- than one.
     --
     -- [RFC 9253 section 8.2](https://datatracker.ietf.org/doc/html/rfc9253#section-8.2)

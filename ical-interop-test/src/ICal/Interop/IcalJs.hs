@@ -27,7 +27,20 @@ icalJsImplementation =
 
 icalJsExclusions :: [Exclusion]
 icalJsExclusions =
-  [ -- ical.js keeps only the last LINKREL of a property, but the grammar allows more
+  [ -- ical.js keeps only the first of the values of a property that it does not
+    -- know, for these value types, and mixes periods with an end into one.
+    exclusion
+      "more than one value of an unknown property"
+      ( changes (inEvent ["X-A;VALUE=DATE:20200101,20200102"])
+          :| [ changes (inEvent ["X-A;VALUE=DATE-TIME:20200101T000000Z,20200102T000000Z"]),
+               changes (inEvent ["X-A;VALUE=FLOAT:1.5,2.5"]),
+               changes (inEvent ["X-A;VALUE=INTEGER:1,2"]),
+               rendersInvalid (inEvent ["X-A;VALUE=PERIOD:20200101T000000Z/20200101T010000Z,20200102T000000Z/20200102T010000Z"]),
+               changes (inEvent ["X-A;VALUE=TIME:100000,110000"])
+             ]
+      )
+      (everywhere (\value -> withOneValuePerOtherProperty (const (not (icalJsKeepsList value))) value)),
+    -- ical.js keeps only the last LINKREL of a property, but the grammar allows more
     -- than one.
     --
     -- [RFC 9253 section 8.2](https://datatracker.ietf.org/doc/html/rfc9253#section-8.2)
@@ -162,3 +175,39 @@ withFinalCRLF output =
   if "\r\n" `SB.isSuffixOf` output
     then output
     else SB.concat [output, "\r\n"]
+
+-- | Whether ical.js keeps a list of these values in a property that it does not
+-- know, which it does for periods only if none of them has an end.
+icalJsKeepsList :: OtherPropertyValue -> Bool
+icalJsKeepsList = \case
+  OtherPropertyValuePeriod periods ->
+    let hasEnd :: Period -> Bool
+        hasEnd = \case
+          PeriodFloating period -> localPeriodHasEnd period
+          PeriodUTC period -> utcPeriodHasEnd period
+          PeriodZoned _ period -> localPeriodHasEnd period
+        localPeriodHasEnd :: LocalPeriod -> Bool
+        localPeriodHasEnd = \case
+          LocalPeriodStartEnd _ _ -> True
+          LocalPeriodStartDuration _ _ -> False
+        utcPeriodHasEnd :: UTCPeriod -> Bool
+        utcPeriodHasEnd = \case
+          UTCPeriodStartEnd _ _ -> True
+          UTCPeriodStartDuration _ _ -> False
+     in not (any hasEnd periods)
+  OtherPropertyValueDuration _ -> True
+  OtherPropertyValueDate _ -> False
+  OtherPropertyValueDateTime _ -> False
+  OtherPropertyValueFloat _ -> False
+  OtherPropertyValueInteger _ -> False
+  OtherPropertyValueTime _ -> False
+  OtherPropertyValueBinary _ -> True
+  OtherPropertyValueBoolean _ -> True
+  OtherPropertyValueCalendarAddress _ -> True
+  OtherPropertyValueRecur _ -> True
+  OtherPropertyValueText _ -> True
+  OtherPropertyValueURI _ -> True
+  OtherPropertyValueUTCOffset _ -> True
+  OtherPropertyValueUID _ -> True
+  OtherPropertyValueXMLReference _ -> True
+  OtherPropertyValueOther _ _ -> True

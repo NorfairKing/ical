@@ -11,6 +11,8 @@ module ICal.PropertyType.DateTimes
   ( DateTimes (..),
     dateTimesB,
     dateTimesP,
+    dateTimeListP,
+    validateDateTimesTimeZone,
     dateTimesTimeZoneIdentifierParams,
   )
 where
@@ -53,23 +55,12 @@ newtype DateTimes = DateTimes {unDateTimes :: NESet DateTime}
 instance Validity DateTimes where
   validate = validateDateTimes
 
--- | The TZID of a property applies to all of its values.
---
--- [section 3.2.19](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.19)
---
--- @
--- The "TZID" property parameter MUST NOT be applied to DATE
--- properties and DATE-TIME or TIME properties whose time values are
--- specified in UTC.
--- @
 {-# ANN validateDateTimes ("DisableMutations" :: String) #-}
 validateDateTimes :: DateTimes -> Validation
 validateDateTimes dateTimes =
   mconcat
     [ genericValidate dateTimes,
-      let dateTime :| others = NES.toList (unDateTimes dateTimes)
-       in declare "The date-times have the same TZID, or all have none" $
-            all ((== dateTimeTimeZone dateTime) . dateTimeTimeZone) others
+      validateDateTimesTimeZone (NES.toList (unDateTimes dateTimes))
     ]
 
 instance NFData DateTimes
@@ -94,6 +85,20 @@ instance IsPropertyType DateTimes where
 -- date-time  = date "T" time ;As specified in the DATE and TIME
 --                            ;value definitions
 -- @
+dateTimesP :: ContentLineValue -> Conform PropertyTypeParseError PropertyTypeFixableError Void DateTimes
+dateTimesP = fmap (DateTimes . NES.fromList) . dateTimeListP
+
+-- | Parse the date-times of one property, in order and with any duplicates.
+--
+-- [section 3.3.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.5)
+--
+-- @
+-- date-time  = date "T" time ;As specified in the DATE and TIME
+--                            ;value definitions
+-- [...]
+-- Description:  If the property permits, multiple "DATE-TIME" values
+--    are specified as a COMMA-separated list of values.
+-- @
 --
 -- The TZID applies to the whole list.
 -- If all values are in UTC, then it is omitted, as a fixable error.
@@ -107,15 +112,15 @@ instance IsPropertyType DateTimes where
 -- properties and DATE-TIME or TIME properties whose time values are
 -- specified in UTC.
 -- @
-dateTimesP :: ContentLineValue -> Conform PropertyTypeParseError PropertyTypeFixableError Void DateTimes
-dateTimesP clv = case T.splitOn "," (contentLineValueRaw clv) of
+dateTimeListP :: ContentLineValue -> Conform PropertyTypeParseError PropertyTypeFixableError Void (NonEmpty DateTime)
+dateTimeListP clv = case T.splitOn "," (contentLineValueRaw clv) of
   value : otherValues | not (T.null (contentLineValueRaw clv)) -> do
     let values = value :| otherValues
     ContentLineValue {contentLineValueParams} <-
       if all endsInUTCDesignator values
         then infallible $ withoutTimeZoneIdentifierP clv
         else pure clv
-    DateTimes . NES.fromList <$> case lookupParam contentLineValueParams of
+    case lookupParam contentLineValueParams of
       Nothing -> mapM (dateTimeP . mkSimpleContentLineValue) values
       Just conformTzid -> do
         tzid <- propertyTypeParameterP conformTzid
@@ -139,6 +144,22 @@ dateTimesP clv = case T.splitOn "," (contentLineValueRaw clv) of
 -- @
 dateTimesB :: DateTimes -> ContentLineValue
 dateTimesB = propertyTypeNESetB . unDateTimes
+
+-- | That date-times can be the values of one property, whose TZID applies to
+-- all of them.
+--
+-- [section 3.2.19](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.19)
+--
+-- @
+-- The "TZID" property parameter MUST NOT be applied to DATE
+-- properties and DATE-TIME or TIME properties whose time values are
+-- specified in UTC.
+-- @
+{-# ANN validateDateTimesTimeZone ("DisableMutations" :: String) #-}
+validateDateTimesTimeZone :: NonEmpty DateTime -> Validation
+validateDateTimesTimeZone (dateTime :| dateTimes) =
+  declare "The date-times have the same TZID, or all have none" $
+    all ((== dateTimeTimeZone dateTime) . dateTimeTimeZone) dateTimes
 
 -- | The time zone that these are in, if any
 dateTimesTimeZoneIdentifierParams :: DateTimes -> Set TimeZoneIdentifierParam

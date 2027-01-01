@@ -1687,7 +1687,7 @@ spec = do
         `shouldBe` [ M.singleton
                        "X-A"
                        ( OtherProperty
-                           { otherPropertyValue = OtherPropertyValueDate (Date (fromGregorian 2000 1 1)),
+                           { otherPropertyValue = OtherPropertyValueDate (pure (Date (fromGregorian 2000 1 1))),
                              otherPropertyParameters = M.singleton "X-B" ((ParamValueUnquoted "c" :| []) :| [])
                            }
                            :| []

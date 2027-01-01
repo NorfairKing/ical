@@ -164,8 +164,15 @@
   `observanceOtherProperties` and `alarmOtherProperties`.
   Each such property is an `OtherProperty`, whose `OtherPropertyValue` has
   the value type that its `VALUE` parameter gives, TEXT by default.
-  Parsing leaves out one whose value does not fit its value type, as the
-  fixable error `CalendarParseFixableErrorUnparsablePropertyOmitted`,
+  It holds a `NonEmpty` list of values for DATE, DATE-TIME, DURATION, FLOAT,
+  INTEGER, PERIOD and TIME, as in `X-A;VALUE=DATE:20200101,20200102`, because RFC
+  5545 section 3.3 describes a list of values for those.
+  RFC 5545 describes one for TEXT too, but a TEXT is always one value, because
+  many programs forget to escape a comma in it.
+  The date-times, times or periods in a list must all have the same `TZID`, or
+  none.
+  Parsing leaves out a property with a value that does not fit its value type,
+  as the fixable error `CalendarParseFixableErrorUnparsablePropertyOmitted`,
   which says why.
   Such a property must not have the name of a property that ical knows,
   which `knownPropertyNames` lists, because RFC 5545 gives each of those the

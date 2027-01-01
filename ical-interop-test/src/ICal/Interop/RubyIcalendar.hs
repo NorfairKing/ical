@@ -50,7 +50,22 @@ rubyIcalendarImplementation =
 
 rubyIcalendarExclusions :: [Exclusion]
 rubyIcalendarExclusions =
-  [ -- The gem renders a repeated LINKREL as one with a list of values, which the
+  [ -- The gem keeps only the first of the values of a property that it does not
+    -- know, or mixes parts of them, as with periods.
+    exclusion
+      "more than one value of an unknown property"
+      ( changes (inEvent ["X-A;VALUE=DATE:20200101,20200102"])
+          :| [ changes (inEvent ["X-A;VALUE=DATE-TIME:20200101T000000Z,20200102T000000Z"]),
+               changes (inEvent ["X-A;VALUE=DURATION:PT1H,PT2H"]),
+               changes (inEvent ["X-A;VALUE=FLOAT:1.5,2.5"]),
+               changes (inEvent ["X-A;VALUE=INTEGER:1,2"]),
+               changes (inEvent ["X-A;VALUE=PERIOD:20200101T000000Z/PT1H,20200102T000000Z/PT1H"]),
+               changes (inEvent ["X-A;VALUE=PERIOD:20200101T000000Z/20200101T010000Z,20200102T000000Z/20200102T010000Z"]),
+               changes (inEvent ["X-A;VALUE=TIME:100000,110000"])
+             ]
+      )
+      (everywhere (withOneValuePerOtherProperty (const True))),
+    -- The gem renders a repeated LINKREL as one with a list of values, which the
     -- grammar does not allow.
     --
     -- [RFC 9253 section 8.2](https://datatracker.ietf.org/doc/html/rfc9253#section-8.2)

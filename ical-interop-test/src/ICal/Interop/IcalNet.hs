@@ -168,6 +168,20 @@ icalNetExclusions =
             )
           . everywhere withoutSeparatorsInXMLReference
       ),
+    -- Ical.Net escapes the commas between the values of a property that it does
+    -- not know.
+    exclusion
+      "more than one value of an unknown property"
+      ( rendersInvalid (inEvent ["X-A;VALUE=DATE:20200101,20200102"])
+          :| [ rendersInvalid (inEvent ["X-A;VALUE=DATE-TIME:20200101T000000Z,20200102T000000Z"]),
+               rendersInvalid (inEvent ["X-A;VALUE=DURATION:PT1H,PT2H"]),
+               rendersInvalid (inEvent ["X-A;VALUE=FLOAT:1.5,2.5"]),
+               rendersInvalid (inEvent ["X-A;VALUE=INTEGER:1,2"]),
+               rendersInvalid (inEvent ["X-A;VALUE=PERIOD:20200101T000000Z/PT1H,20200102T000000Z/PT1H"]),
+               rendersInvalid (inEvent ["X-A;VALUE=TIME:100000,110000"])
+             ]
+      )
+      (everywhere (withOneValuePerOtherProperty (const True))),
     -- A RECUR value cannot do without semicolons.
     exclusion
       "RECUR values of unknown properties"

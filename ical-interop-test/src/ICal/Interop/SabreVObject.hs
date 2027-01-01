@@ -17,7 +17,7 @@ import Data.Maybe (fromMaybe)
 import qualified Data.Text as T
 import ICal
 import ICal.Interop (Implementation (..))
-import ICal.Interop.Avoid (mapOtherPropertyUnknownValue, replacedURICharacters, withFloatsBetween, withGeographicPositionsBetween, withOneEmailPerCalendarUser, withOneLinkRelation, withOneOccurrencePerOtherParameter, withoutSeparatorsInXMLReference, xNamed)
+import ICal.Interop.Avoid (mapOtherPropertyUnknownValue, replacedURICharacters, withFloatsBetween, withGeographicPositionsBetween, withOneEmailPerCalendarUser, withOneLinkRelation, withOneOccurrencePerOtherParameter, withOneValuePerOtherProperty, withoutSeparatorsInXMLReference, xNamed)
 import ICal.Interop.Everywhere
 import ICal.Interop.Exclusion
 import Numeric (showEFloat)
@@ -34,7 +34,18 @@ sabreVObjectImplementation =
 
 sabreVObjectExclusions :: [Exclusion]
 sabreVObjectExclusions =
-  [ -- sabre/vobject renders a repeated LINKREL as one with a list of values, which the
+  [ -- sabre/vobject keeps only the first of the FLOAT or INTEGER values of a
+    -- property that it does not know, and escapes the commas between TIME
+    -- values.
+    exclusion
+      "more than one value of an unknown property"
+      ( changes (inEvent ["X-A;VALUE=FLOAT:1.5,2.5"])
+          :| [ changes (inEvent ["X-A;VALUE=INTEGER:1,2"]),
+               rendersInvalid (inEvent ["X-A;VALUE=TIME:100000,110000"])
+             ]
+      )
+      (everywhere (withOneValuePerOtherProperty (`elem` [ValueDataTypeFloat, ValueDataTypeInteger, ValueDataTypeTime]))),
+    -- sabre/vobject renders a repeated LINKREL as one with a list of values, which the
     -- grammar does not allow.
     --
     -- [RFC 9253 section 8.2](https://datatracker.ietf.org/doc/html/rfc9253#section-8.2)

@@ -36,7 +36,20 @@ libicalImplementation =
 
 libicalExclusions :: [Exclusion]
 libicalExclusions =
-  [ -- libical drops the VALUE parameter of a RELATED-TO with a TEXT, which makes
+  [ -- libical splits a property that it does not know into one property for
+    -- each of its values.
+    exclusion
+      "more than one value of an unknown property"
+      ( changes (inEvent ["X-A;VALUE=DATE:20200101,20200102"])
+          :| [ changes (inEvent ["X-A;VALUE=DATE-TIME:20200101T000000Z,20200102T000000Z"]),
+               changes (inEvent ["X-A;VALUE=DURATION:PT1H,PT2H"]),
+               changes (inEvent ["X-A;VALUE=FLOAT:1.5,2.5"]),
+               changes (inEvent ["X-A;VALUE=INTEGER:1,2"]),
+               changes (inEvent ["X-A;VALUE=PERIOD:20200101T000000Z/PT1H,20200102T000000Z/PT1H"])
+             ]
+      )
+      (everywhere (withOneValuePerOtherProperty (const True))),
+    -- libical drops the VALUE parameter of a RELATED-TO with a TEXT, which makes
     -- its value a UID.
     exclusion
       "RELATED-TO with a TEXT"

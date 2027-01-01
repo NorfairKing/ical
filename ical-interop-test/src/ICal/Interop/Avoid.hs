@@ -32,6 +32,7 @@ module ICal.Interop.Avoid
     xNamedOtherProperties,
     xNamed,
     withoutOtherPropertiesOfType,
+    withOneValuePerOtherProperty,
     mapOtherPropertyText,
     mapOtherPropertyUnknownValue,
     withFloatsBetween,
@@ -369,6 +370,33 @@ withoutOtherPropertiesOfType ::
   Map ContentLineName (NonEmpty OtherProperty)
 withoutOtherPropertiesOfType isAvoided =
   M.mapMaybe (NE.nonEmpty . NE.filter (not . isAvoided . otherPropertyValueType . otherPropertyValue))
+
+-- | Keeps only the first of the values of an other property whose value type
+-- is one that an implementation does not keep a list of.
+withOneValuePerOtherProperty :: (ValueDataType -> Bool) -> OtherPropertyValue -> OtherPropertyValue
+withOneValuePerOtherProperty isAvoided value =
+  let onlyFirst :: NonEmpty a -> NonEmpty a
+      onlyFirst = pure . NE.head
+   in if isAvoided (otherPropertyValueType value)
+        then case value of
+          OtherPropertyValueDate vs -> OtherPropertyValueDate (onlyFirst vs)
+          OtherPropertyValueDateTime vs -> OtherPropertyValueDateTime (onlyFirst vs)
+          OtherPropertyValueDuration vs -> OtherPropertyValueDuration (onlyFirst vs)
+          OtherPropertyValueFloat vs -> OtherPropertyValueFloat (onlyFirst vs)
+          OtherPropertyValueInteger vs -> OtherPropertyValueInteger (onlyFirst vs)
+          OtherPropertyValuePeriod vs -> OtherPropertyValuePeriod (onlyFirst vs)
+          OtherPropertyValueTime vs -> OtherPropertyValueTime (onlyFirst vs)
+          OtherPropertyValueBinary _ -> value
+          OtherPropertyValueBoolean _ -> value
+          OtherPropertyValueCalendarAddress _ -> value
+          OtherPropertyValueRecur _ -> value
+          OtherPropertyValueText _ -> value
+          OtherPropertyValueURI _ -> value
+          OtherPropertyValueUTCOffset _ -> value
+          OtherPropertyValueUID _ -> value
+          OtherPropertyValueXMLReference _ -> value
+          OtherPropertyValueOther _ _ -> value
+        else value
 
 -- | Changes the text of an other property of value type TEXT.
 mapOtherPropertyText :: (Text -> Text) -> OtherPropertyValue -> OtherPropertyValue

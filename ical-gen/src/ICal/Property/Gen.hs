@@ -20,7 +20,6 @@ import qualified Data.List.NonEmpty as NE
 import Data.Proxy (Proxy (..))
 import Data.Set (Set)
 import qualified Data.Set as S
-import Data.Set.NonEmpty (NESet)
 import qualified Data.Set.NonEmpty as NES
 import qualified Data.Text as T
 import Data.Void (Void)
@@ -507,19 +506,20 @@ genDateTimeBeside timeZone timeZones =
           ]
 
 -- | Date-times that can be in one property, because they share their TZID.
-genDateTimesIn :: [TimeZoneIdentifier] -> Gen DateTimes
+genDateTimesIn :: [TimeZoneIdentifier] -> Gen (NonEmpty DateTime)
 genDateTimesIn timeZones =
   oneof $
     genUnzonedDateTimes
       : [genTimeZone >>= genZonedDateTimes | genTimeZone <- genReferringToOneOf timeZones]
 
-genTimeIn :: [TimeZoneIdentifier] -> Gen Time
-genTimeIn timeZones =
+-- | Times that can be in one property, because they share their TZID.
+genTimesIn :: [TimeZoneIdentifier] -> Gen (NonEmpty Time)
+genTimesIn timeZones =
   oneof $
-    concat
-      [ [TimeFloating <$> genValid, genUTCTime],
-        [TimeZoned <$> genTimeZone <*> genValid | genTimeZone <- genReferringToOneOf timeZones]
-      ]
+    genNonEmptyOf (oneof [TimeFloating <$> genValid, genUTCTime])
+      : [ NE.map . TimeZoned <$> genTimeZone <*> genValid
+        | genTimeZone <- genReferringToOneOf timeZones
+        ]
 
 genDateOrDateTimeIn :: [TimeZoneIdentifier] -> Gen (Either Date DateTime)
 genDateOrDateTimeIn timeZones = oneof [Left <$> genValid, Right <$> genDateTimeIn timeZones]
@@ -589,34 +589,26 @@ genRecurrenceIdentifierFor timeZones = \case
 genExceptionDateTimesIn :: [TimeZoneIdentifier] -> Gen ExceptionDateTimes
 genExceptionDateTimesIn timeZones =
   oneof
-    [ ExceptionDateTimes <$> genDateTimesIn timeZones,
+    [ ExceptionDateTimes . DateTimes . NES.fromList <$> genDateTimesIn timeZones,
       ExceptionDateTimesDates <$> genValid
     ]
 
 genRecurrenceDateTimesIn :: [TimeZoneIdentifier] -> Gen RecurrenceDateTimes
 genRecurrenceDateTimesIn timeZones =
   oneof
-    [ RecurrenceDateTimes <$> genDateTimesIn timeZones,
+    [ RecurrenceDateTimes . DateTimes . NES.fromList <$> genDateTimesIn timeZones,
       RecurrenceDateTimesDates <$> genValid,
-      RecurrenceDateTimesPeriods <$> genPeriodsIn timeZones
+      RecurrenceDateTimesPeriods . NES.fromList <$> genPeriodsIn timeZones
     ]
 
 -- | Periods that can be in one property, because they share their TZID.
-genPeriodsIn :: [TimeZoneIdentifier] -> Gen (NESet Period)
+genPeriodsIn :: [TimeZoneIdentifier] -> Gen (NonEmpty Period)
 genPeriodsIn timeZones =
   oneof $
-    (NES.fromList <$> genNonEmptyOf (oneof [PeriodFloating <$> genValid, PeriodUTC <$> genValid]))
-      : [ NES.map . PeriodZoned <$> genTimeZone <*> genValid
+    genNonEmptyOf (oneof [PeriodFloating <$> genValid, PeriodUTC <$> genValid])
+      : [ NE.map . PeriodZoned <$> genTimeZone <*> genValid
         | genTimeZone <- genReferringToOneOf timeZones
         ]
-
-genPeriodIn :: [TimeZoneIdentifier] -> Gen Period
-genPeriodIn timeZones =
-  oneof $
-    concat
-      [ [PeriodFloating <$> genValid, PeriodUTC <$> genValid],
-        [PeriodZoned <$> genTimeZone <*> genValid | genTimeZone <- genReferringToOneOf timeZones]
-      ]
 
 -- | The trigger of an alarm in a component that has these to be relative to
 genTriggerFor :: Set AlarmTriggerRelationship -> Gen Trigger
@@ -635,14 +627,14 @@ genOtherPropertyValueIn timeZones =
       OtherPropertyValueBoolean <$> genValid,
       OtherPropertyValueCalendarAddress <$> genValid,
       OtherPropertyValueDate <$> genValid,
-      OtherPropertyValueDateTime <$> genDateTimeIn timeZones,
+      OtherPropertyValueDateTime <$> genDateTimesIn timeZones,
       OtherPropertyValueDuration <$> genValid,
       OtherPropertyValueFloat <$> genValid,
       OtherPropertyValueInteger <$> genValid,
-      OtherPropertyValuePeriod <$> genPeriodIn timeZones,
+      OtherPropertyValuePeriod <$> genPeriodsIn timeZones,
       OtherPropertyValueRecur <$> genValid,
       (OtherPropertyValueText <$> genValid) `suchThat` isValid,
-      OtherPropertyValueTime <$> genTimeIn timeZones,
+      OtherPropertyValueTime <$> genTimesIn timeZones,
       OtherPropertyValueURI <$> genValid,
       OtherPropertyValueUTCOffset <$> genValid,
       OtherPropertyValueUID <$> genValid,

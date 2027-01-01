@@ -155,14 +155,14 @@ otherPropertiesInKnownTimeZonesP timeZoneIdentifiers = mapM (mapM (otherProperty
 
 otherPropertyInKnownTimeZonesP :: [TimeZoneIdentifier] -> OtherProperty -> Conform Void CalendarParseFixableError Void OtherProperty
 otherPropertyInKnownTimeZonesP timeZoneIdentifiers otherProperty = case otherPropertyValue otherProperty of
-  OtherPropertyValueDateTime dateTime -> do
-    new <- dateTimeInKnownTimeZonesP timeZoneIdentifiers dateTime
+  OtherPropertyValueDateTime dateTimes -> do
+    new <- dateTimesInKnownTimeZonesP timeZoneIdentifiers dateTimes
     pure $ otherProperty {otherPropertyValue = OtherPropertyValueDateTime new}
-  OtherPropertyValuePeriod period -> do
-    new <- NE.head <$> periodsInKnownTimeZonesP timeZoneIdentifiers (period :| [])
+  OtherPropertyValuePeriod periods -> do
+    new <- periodsInKnownTimeZonesP timeZoneIdentifiers periods
     pure $ otherProperty {otherPropertyValue = OtherPropertyValuePeriod new}
-  OtherPropertyValueTime time -> do
-    new <- timeInKnownTimeZonesP timeZoneIdentifiers time
+  OtherPropertyValueTime times -> do
+    new <- timesInKnownTimeZonesP timeZoneIdentifiers times
     pure $ otherProperty {otherPropertyValue = OtherPropertyValueTime new}
   OtherPropertyValueBinary _ -> pure otherProperty
   OtherPropertyValueBoolean _ -> pure otherProperty
@@ -201,12 +201,12 @@ recurrenceIdentifierInKnownTimeZonesP timeZoneIdentifiers recurrenceIdentifier =
 
 exceptionDateTimesInKnownTimeZonesP :: [TimeZoneIdentifier] -> ExceptionDateTimes -> Conform Void CalendarParseFixableError Void ExceptionDateTimes
 exceptionDateTimesInKnownTimeZonesP timeZoneIdentifiers exceptionDateTimes = case exceptionDateTimes of
-  ExceptionDateTimes dts -> ExceptionDateTimes <$> dateTimesInKnownTimeZonesP timeZoneIdentifiers dts
+  ExceptionDateTimes dts -> ExceptionDateTimes . DateTimes . NES.fromList <$> dateTimesInKnownTimeZonesP timeZoneIdentifiers (NES.toList (unDateTimes dts))
   ExceptionDateTimesDates _ -> pure exceptionDateTimes
 
 recurrenceDateTimesInKnownTimeZonesP :: [TimeZoneIdentifier] -> RecurrenceDateTimes -> Conform Void CalendarParseFixableError Void RecurrenceDateTimes
 recurrenceDateTimesInKnownTimeZonesP timeZoneIdentifiers recurrenceDateTimes = case recurrenceDateTimes of
-  RecurrenceDateTimes dts -> RecurrenceDateTimes <$> dateTimesInKnownTimeZonesP timeZoneIdentifiers dts
+  RecurrenceDateTimes dts -> RecurrenceDateTimes . DateTimes . NES.fromList <$> dateTimesInKnownTimeZonesP timeZoneIdentifiers (NES.toList (unDateTimes dts))
   RecurrenceDateTimesDates _ -> pure recurrenceDateTimes
   RecurrenceDateTimesPeriods periods -> RecurrenceDateTimesPeriods . NES.fromList <$> periodsInKnownTimeZonesP timeZoneIdentifiers (NES.toList periods)
 
@@ -220,8 +220,8 @@ dateTimeInKnownTimeZonesP timeZoneIdentifiers dateTime = case dateTime of
 
 -- | Make the date-times of one property floating, which share their time zone,
 -- so this reports that only once.
-dateTimesInKnownTimeZonesP :: [TimeZoneIdentifier] -> DateTimes -> Conform Void CalendarParseFixableError Void DateTimes
-dateTimesInKnownTimeZonesP timeZoneIdentifiers dateTimes = case dateTimeTimeZone (NES.findMin (unDateTimes dateTimes)) of
+dateTimesInKnownTimeZonesP :: [TimeZoneIdentifier] -> NonEmpty DateTime -> Conform Void CalendarParseFixableError Void (NonEmpty DateTime)
+dateTimesInKnownTimeZonesP timeZoneIdentifiers dateTimes = case dateTimeTimeZone (NE.head dateTimes) of
   Nothing -> pure dateTimes
   Just tzid -> do
     isKnown <- timeZoneIsKnownP timeZoneIdentifiers tzid
@@ -230,7 +230,7 @@ dateTimesInKnownTimeZonesP timeZoneIdentifiers dateTimes = case dateTimeTimeZone
           DateTimeFloating _ -> dateTime
           DateTimeUTC _ -> dateTime
           DateTimeZoned _ localTime -> DateTimeFloating localTime
-    pure $ if isKnown then dateTimes else DateTimes (NES.map floatingDateTime (unDateTimes dateTimes))
+    pure $ if isKnown then dateTimes else NE.map floatingDateTime dateTimes
 
 -- | Make the periods of one property floating, which share their time zone, so
 -- this reports that only once.
@@ -246,13 +246,19 @@ periodsInKnownTimeZonesP timeZoneIdentifiers periods = case periodTimeZone (NE.h
           PeriodZoned _ localPeriod -> PeriodFloating localPeriod
     pure $ if isKnown then periods else NE.map floatingPeriod periods
 
-timeInKnownTimeZonesP :: [TimeZoneIdentifier] -> Time -> Conform Void CalendarParseFixableError Void Time
-timeInKnownTimeZonesP timeZoneIdentifiers time = case time of
-  TimeFloating _ -> pure time
-  TimeUTC _ -> pure time
-  TimeZoned tzid tod -> do
+-- | Make the times of one property floating, which share their time zone, so
+-- this reports that only once.
+timesInKnownTimeZonesP :: [TimeZoneIdentifier] -> NonEmpty Time -> Conform Void CalendarParseFixableError Void (NonEmpty Time)
+timesInKnownTimeZonesP timeZoneIdentifiers times = case timeTimeZone (NE.head times) of
+  Nothing -> pure times
+  Just tzid -> do
     isKnown <- timeZoneIsKnownP timeZoneIdentifiers tzid
-    pure $ if isKnown then time else TimeFloating tod
+    let floatingTime :: Time -> Time
+        floatingTime time = case time of
+          TimeFloating _ -> time
+          TimeUTC _ -> time
+          TimeZoned _ timeOfDay -> TimeFloating timeOfDay
+    pure $ if isKnown then times else NE.map floatingTime times
 
 -- | Whether the calendar has a VTIMEZONE for this time zone, and report it if not
 timeZoneIsKnownP :: [TimeZoneIdentifier] -> TimeZoneIdentifierParam -> Conform Void CalendarParseFixableError Void Bool

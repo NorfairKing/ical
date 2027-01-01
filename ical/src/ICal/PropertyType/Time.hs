@@ -11,8 +11,11 @@
 module ICal.PropertyType.Time
   ( Time (..),
     timeP,
+    timesP,
     timeB,
+    timeTimeZone,
     timeTimeZoneIdentifierParams,
+    validateTimesTimeZone,
     withoutUnknownLeapSecond,
 
     -- * Helpers
@@ -21,6 +24,8 @@ where
 
 import Conformance
 import Control.DeepSeq
+import Data.List.NonEmpty (NonEmpty (..))
+import Data.Maybe (maybeToList)
 import Data.Proxy
 import Data.Set (Set)
 import qualified Data.Set as S
@@ -239,6 +244,44 @@ timeP clv@ContentLineValue {..}
           <$> propertyTypeParameterP conformTzid
           <*> parseTimeOfDay timeZonedFormatStr (T.unpack contentLineValueRaw)
 
+-- | Parse the times of one property, in order and with any duplicates.
+--
+-- [section 3.3.12](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.12)
+--
+-- @
+-- time         = time-hour time-minute time-second [time-utc]
+-- [...]
+-- Description:  If the property permits, multiple "time" values are
+--    specified by a COMMA-separated list of values.
+-- @
+--
+-- The TZID applies to the whole list.
+-- If all values are in UTC, then it is omitted, as a fixable error.
+-- If only some of them are, then it can neither apply to nor be left out of the
+-- list, so that is refused.
+--
+-- [section 3.2.19](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.19)
+--
+-- @
+-- The "TZID" property parameter MUST NOT be applied to DATE
+-- properties and DATE-TIME or TIME properties whose time values are
+-- specified in UTC.
+-- @
+timesP :: ContentLineValue -> Conform PropertyTypeParseError PropertyTypeFixableError Void (NonEmpty Time)
+timesP clv = case T.splitOn "," (contentLineValueRaw clv) of
+  value : otherValues | not (T.null (contentLineValueRaw clv)) -> do
+    let values = value :| otherValues
+    ContentLineValue {contentLineValueParams = params} <-
+      if all endsInUTCDesignator values
+        then infallible $ withoutTimeZoneIdentifierP clv
+        else pure clv
+    case lookupParam params of
+      Nothing -> mapM (timeP . mkSimpleContentLineValue) values
+      Just conformTzid -> do
+        tzid <- propertyTypeParameterP conformTzid
+        mapM (fmap (TimeZoned tzid) . parseTimeOfDay timeZonedFormatStr . T.unpack) values
+  _ -> unfixableError PropertyTypeParseErrorEmptyList
+
 -- [section 3.3.12](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.12)
 --
 -- @
@@ -342,7 +385,26 @@ timeZonedFormatStr = "%H%M%S"
 
 -- | The time zone that this is in, if any
 timeTimeZoneIdentifierParams :: Time -> Set TimeZoneIdentifierParam
-timeTimeZoneIdentifierParams = \case
-  TimeFloating _ -> S.empty
-  TimeUTC _ -> S.empty
-  TimeZoned tzid _ -> S.singleton tzid
+timeTimeZoneIdentifierParams = S.fromList . maybeToList . timeTimeZone
+
+timeTimeZone :: Time -> Maybe TimeZoneIdentifierParam
+timeTimeZone = \case
+  TimeFloating _ -> Nothing
+  TimeUTC _ -> Nothing
+  TimeZoned tzid _ -> Just tzid
+
+-- | That times can be the values of one property, whose TZID applies to all of
+-- them.
+--
+-- [section 3.2.19](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.19)
+--
+-- @
+-- The "TZID" property parameter MUST NOT be applied to DATE
+-- properties and DATE-TIME or TIME properties whose time values are
+-- specified in UTC.
+-- @
+{-# ANN validateTimesTimeZone ("DisableMutations" :: String) #-}
+validateTimesTimeZone :: NonEmpty Time -> Validation
+validateTimesTimeZone (time :| times) =
+  declare "The times have the same TZID, or all have none" $
+    all ((== timeTimeZone time) . timeTimeZone) times

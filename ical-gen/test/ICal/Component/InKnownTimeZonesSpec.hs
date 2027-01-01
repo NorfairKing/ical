@@ -16,7 +16,7 @@ import Test.Syd.Validity
 spec :: Spec
 spec = do
   describe "otherPropertiesInKnownTimeZonesP" $
-    it "makes only the values in a time zone without a VTIMEZONE floating" $ do
+    it "makes only the values in a time zone without a VTIMEZONE floating, and reports that once per property" $ do
       let time = WholeTimeOfDay 10 0 0
       let localTime = WholeLocalTime (fromGregorian 2020 1 2) time
       let property value =
@@ -24,16 +24,16 @@ spec = do
               { otherPropertyValue = value,
                 otherPropertyParameters = M.empty
               }
-      let dateTimes zoned = property (OtherPropertyValueDateTime zoned)
+      let dateTimes zoned = property (OtherPropertyValueDateTime (zoned :| [zoned]))
       let localPeriod = LocalPeriodStartDuration localTime (DurationWeek (DurWeek SignPositive 1))
-      let period zoned = property (OtherPropertyValuePeriod zoned)
-      let times zoned = property (OtherPropertyValueTime zoned)
+      let periods zoned = property (OtherPropertyValuePeriod (zoned :| [zoned]))
+      let times zoned = property (OtherPropertyValueTime (zoned :| [zoned]))
       runConformLenient
         ( otherPropertiesInKnownTimeZonesP
             [TimeZoneIdentifier "Known"]
             ( M.fromList
                 [ ("X-DATE-TIME", dateTimes (DateTimeZoned "Known" localTime) :| [dateTimes (DateTimeZoned "One" localTime)]),
-                  ("X-PERIOD", period (PeriodZoned "Known" localPeriod) :| [period (PeriodZoned "Three" localPeriod)]),
+                  ("X-PERIOD", periods (PeriodZoned "Known" localPeriod) :| [periods (PeriodZoned "Three" localPeriod)]),
                   ("X-TIME", times (TimeZoned "Known" time) :| [times (TimeZoned "Two" time)])
                 ]
             )
@@ -41,7 +41,7 @@ spec = do
         `shouldBe` Right
           ( M.fromList
               [ ("X-DATE-TIME", dateTimes (DateTimeZoned "Known" localTime) :| [dateTimes (DateTimeFloating localTime)]),
-                ("X-PERIOD", period (PeriodZoned "Known" localPeriod) :| [period (PeriodFloating localPeriod)]),
+                ("X-PERIOD", periods (PeriodZoned "Known" localPeriod) :| [periods (PeriodFloating localPeriod)]),
                 ("X-TIME", times (TimeZoned "Known" time) :| [times (TimeFloating time)])
               ],
             Notes

@@ -88,19 +88,27 @@ instance NFData OtherProperty
 
 -- | The value of a property that a component has no field for, of the value
 -- type that its VALUE parameter gives.
+--
+-- DATE, DATE-TIME, DURATION, FLOAT, INTEGER, PERIOD and TIME hold a list of
+-- values, because those are the value types whose definition describes one, for
+-- properties that permit it, except for TEXT.
+--
+-- A TEXT is a single value here, although some properties have a list of them.
+-- Many programs forget to escape a comma, so splitting a TEXT at its commas
+-- would often take one text for several.
 data OtherPropertyValue
   = OtherPropertyValueBinary !Binary
   | OtherPropertyValueBoolean !Bool
   | OtherPropertyValueCalendarAddress !CalAddress
-  | OtherPropertyValueDate !Date
-  | OtherPropertyValueDateTime !DateTime
-  | OtherPropertyValueDuration !Duration
-  | OtherPropertyValueFloat !FloatingPoint
-  | OtherPropertyValueInteger !Int32
-  | OtherPropertyValuePeriod !Period
+  | OtherPropertyValueDate !(NonEmpty Date)
+  | OtherPropertyValueDateTime !(NonEmpty DateTime)
+  | OtherPropertyValueDuration !(NonEmpty Duration)
+  | OtherPropertyValueFloat !(NonEmpty FloatingPoint)
+  | OtherPropertyValueInteger !(NonEmpty Int32)
+  | OtherPropertyValuePeriod !(NonEmpty Period)
   | OtherPropertyValueRecur !RecurrenceRule
   | OtherPropertyValueText !Text
-  | OtherPropertyValueTime !Time
+  | OtherPropertyValueTime !(NonEmpty Time)
   | OtherPropertyValueURI !URI
   | OtherPropertyValueUTCOffset !UTCOffset
   | OtherPropertyValueUID !UID
@@ -141,14 +149,14 @@ validateOtherPropertyValue value =
         OtherPropertyValueBoolean _ -> valid
         OtherPropertyValueCalendarAddress _ -> valid
         OtherPropertyValueDate _ -> valid
-        OtherPropertyValueDateTime _ -> valid
+        OtherPropertyValueDateTime dateTimes -> validateDateTimesTimeZone dateTimes
         OtherPropertyValueDuration _ -> valid
         OtherPropertyValueFloat _ -> valid
         OtherPropertyValueInteger _ -> valid
-        OtherPropertyValuePeriod _ -> valid
+        OtherPropertyValuePeriod periods -> validatePeriodsTimeZone periods
         OtherPropertyValueRecur _ -> valid
         OtherPropertyValueText t -> validateTextValue t
-        OtherPropertyValueTime _ -> valid
+        OtherPropertyValueTime times -> validateTimesTimeZone times
         OtherPropertyValueURI _ -> valid
         OtherPropertyValueUTCOffset _ -> valid
         OtherPropertyValueUID _ -> valid
@@ -188,6 +196,16 @@ instance NFData OtherPropertyValue
 -- We follow the grammar, and accept any.
 -- Issue: https://github.com/NorfairKing/ical/issues/239
 -- Erratum: not submitted yet
+--
+-- Some value types describe a list of values, as DATE does.
+-- Whether an unknown property permits one is unknown, so a list is accepted.
+--
+-- [section 3.3.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.4)
+--
+-- @
+-- Description:  If the property permits, multiple "date" values are
+--    specified as a COMMA-separated list of values.
+-- @
 otherPropertyP ::
   ContentLineValue ->
   Conform PropertyTypeParseError PropertyTypeFixableError Void OtherProperty
@@ -195,19 +213,22 @@ otherPropertyP clv = do
   mValueType <-
     conformMapAll PropertyTypeParseErrorParameter PropertyTypeFixableErrorParameter id $
       optionalParam (contentLineValueParams clv)
+  -- This leaves out the VALUE parameter, which was just read, to not report what
+  -- is wrong with it again for each value of a list.
+  let listClv = clv {contentLineValueParams = M.delete (parameterName (Proxy :: Proxy ValueDataType)) (contentLineValueParams clv)}
   otherPropertyValue <- case fromMaybe ValueDataTypeText mValueType of
     ValueDataTypeBinary -> OtherPropertyValueBinary <$> propertyTypeP clv
     ValueDataTypeBoolean -> OtherPropertyValueBoolean <$> propertyTypeP clv
     ValueDataTypeCalendarAddress -> OtherPropertyValueCalendarAddress <$> propertyTypeP clv
-    ValueDataTypeDate -> OtherPropertyValueDate <$> propertyTypeP clv
-    ValueDataTypeDateTime -> OtherPropertyValueDateTime <$> propertyTypeP clv
-    ValueDataTypeDuration -> OtherPropertyValueDuration <$> propertyTypeP clv
-    ValueDataTypeFloat -> OtherPropertyValueFloat <$> propertyTypeP clv
-    ValueDataTypeInteger -> OtherPropertyValueInteger <$> propertyTypeP clv
-    ValueDataTypePeriod -> OtherPropertyValuePeriod <$> propertyTypeP clv
+    ValueDataTypeDate -> OtherPropertyValueDate <$> (infallible (withoutTimeZoneIdentifierP listClv) >>= propertyTypeNonEmptyP)
+    ValueDataTypeDateTime -> OtherPropertyValueDateTime <$> dateTimeListP listClv
+    ValueDataTypeDuration -> OtherPropertyValueDuration <$> propertyTypeNonEmptyP listClv
+    ValueDataTypeFloat -> OtherPropertyValueFloat <$> propertyTypeNonEmptyP listClv
+    ValueDataTypeInteger -> OtherPropertyValueInteger <$> propertyTypeNonEmptyP listClv
+    ValueDataTypePeriod -> OtherPropertyValuePeriod <$> periodsP listClv
     ValueDataTypeRecur -> OtherPropertyValueRecur <$> propertyTypeP clv
     ValueDataTypeText -> OtherPropertyValueText <$> propertyTypeP clv
-    ValueDataTypeTime -> OtherPropertyValueTime <$> propertyTypeP clv
+    ValueDataTypeTime -> OtherPropertyValueTime <$> timesP listClv
     ValueDataTypeURI -> OtherPropertyValueURI <$> propertyTypeP clv
     ValueDataTypeUTCOffset -> OtherPropertyValueUTCOffset <$> propertyTypeP clv
     ValueDataTypeUID -> OtherPropertyValueUID <$> propertyTypeP clv
@@ -290,15 +311,15 @@ otherPropertyValueB = \case
   OtherPropertyValueBinary v -> typedPropertyTypeB v
   OtherPropertyValueBoolean v -> typedPropertyTypeB v
   OtherPropertyValueCalendarAddress v -> typedPropertyTypeB v
-  OtherPropertyValueDate v -> typedPropertyTypeB v
-  OtherPropertyValueDateTime v -> typedPropertyTypeB v
-  OtherPropertyValueDuration v -> typedPropertyTypeB v
-  OtherPropertyValueFloat v -> typedPropertyTypeB v
-  OtherPropertyValueInteger v -> typedPropertyTypeB v
-  OtherPropertyValuePeriod v -> typedPropertyTypeB v
+  OtherPropertyValueDate vs -> otherPropertyValuesB vs
+  OtherPropertyValueDateTime vs -> otherPropertyValuesB vs
+  OtherPropertyValueDuration vs -> otherPropertyValuesB vs
+  OtherPropertyValueFloat vs -> otherPropertyValuesB vs
+  OtherPropertyValueInteger vs -> otherPropertyValuesB vs
+  OtherPropertyValuePeriod vs -> otherPropertyValuesB vs
   OtherPropertyValueRecur v -> typedPropertyTypeB v
   OtherPropertyValueText v -> propertyTypeB v
-  OtherPropertyValueTime v -> typedPropertyTypeB v
+  OtherPropertyValueTime vs -> otherPropertyValuesB vs
   OtherPropertyValueURI v -> typedPropertyTypeB v
   OtherPropertyValueUTCOffset v -> typedPropertyTypeB v
   OtherPropertyValueUID v -> typedPropertyTypeB v
@@ -309,11 +330,40 @@ otherPropertyValueB = \case
         contentLineValueRaw = raw
       }
 
--- | The time zone that the value of a property is in, if any
+-- | Render a list of values with their value type.
+--
+-- [section 3.1.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1.1)
+--
+-- @
+-- Some properties and parameters allow a list of values.  Values in a
+-- list of values MUST be separated by a COMMA character.
+-- @
+--
+-- [section 3.8.8.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.8.1)
+--
+-- @
+-- iana-prop = iana-token *(";" icalparameter) ":" value CRLF
+-- @
+--
+-- [section 3.8.8.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.8.2)
+--
+-- @
+-- x-prop = x-name *(";" icalparameter) ":" value CRLF
+-- @
+otherPropertyValuesB ::
+  forall propertyType.
+  (IsPropertyType propertyType) =>
+  NonEmpty propertyType ->
+  ContentLineValue
+otherPropertyValuesB =
+  insertParam (propertyTypeValueType (Proxy :: Proxy propertyType))
+    . propertyTypeNonEmptyB
+
+-- | The time zone that the values of a property are in, if any
 otherPropertyTimeZoneIdentifierParams :: OtherProperty -> Set TimeZoneIdentifierParam
 otherPropertyTimeZoneIdentifierParams otherProperty = case otherPropertyValue otherProperty of
-  OtherPropertyValueDateTime dateTime -> dateTimeTimeZoneIdentifierParams dateTime
-  OtherPropertyValueTime time -> timeTimeZoneIdentifierParams time
+  OtherPropertyValueDateTime dateTimes -> foldMap dateTimeTimeZoneIdentifierParams dateTimes
+  OtherPropertyValueTime times -> foldMap timeTimeZoneIdentifierParams times
   OtherPropertyValueBinary _ -> S.empty
   OtherPropertyValueBoolean _ -> S.empty
   OtherPropertyValueCalendarAddress _ -> S.empty
@@ -321,7 +371,7 @@ otherPropertyTimeZoneIdentifierParams otherProperty = case otherPropertyValue ot
   OtherPropertyValueDuration _ -> S.empty
   OtherPropertyValueFloat _ -> S.empty
   OtherPropertyValueInteger _ -> S.empty
-  OtherPropertyValuePeriod period -> periodTimeZoneIdentifierParams period
+  OtherPropertyValuePeriod periods -> foldMap periodTimeZoneIdentifierParams periods
   OtherPropertyValueRecur _ -> S.empty
   OtherPropertyValueText _ -> S.empty
   OtherPropertyValueURI _ -> S.empty

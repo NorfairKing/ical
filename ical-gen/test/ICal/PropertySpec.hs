@@ -3711,27 +3711,27 @@ spec = do
     otherPropertyExampleSpec
       (typedContentLineValue "DATE" "20000101")
       ValueDataTypeDate
-      (OtherPropertyValueDate (Date (fromGregorian 2000 1 1)))
+      (OtherPropertyValueDate (pure (Date (fromGregorian 2000 1 1))))
     otherPropertyExampleSpec
       (typedContentLineValue "DATE-TIME" "20000101T000000")
       ValueDataTypeDateTime
-      (OtherPropertyValueDateTime (DateTimeFloating (WholeLocalTime (fromGregorian 2000 1 1) wholeMidnight)))
+      (OtherPropertyValueDateTime (pure (DateTimeFloating (WholeLocalTime (fromGregorian 2000 1 1) wholeMidnight))))
     otherPropertyExampleSpec
       (typedContentLineValue "DURATION" "P7W")
       ValueDataTypeDuration
-      (OtherPropertyValueDuration (DurationWeek (DurWeek SignPositive 7)))
+      (OtherPropertyValueDuration (pure (DurationWeek (DurWeek SignPositive 7))))
     otherPropertyExampleSpec
       (typedContentLineValue "FLOAT" "1.5")
       ValueDataTypeFloat
-      (OtherPropertyValueFloat (FloatingPoint 1.5))
+      (OtherPropertyValueFloat (pure (FloatingPoint 1.5)))
     otherPropertyExampleSpec
       (typedContentLineValue "INTEGER" "5")
       ValueDataTypeInteger
-      (OtherPropertyValueInteger 5)
+      (OtherPropertyValueInteger (pure 5))
     otherPropertyExampleSpec
       (typedContentLineValue "PERIOD" "20000101T000000Z/P7W")
       ValueDataTypePeriod
-      (OtherPropertyValuePeriod (PeriodUTC (UTCPeriodStartDuration (WholeUTCTime (fromGregorian 2000 1 1) 0) (DurationWeek (DurWeek SignPositive 7)))))
+      (OtherPropertyValuePeriod (pure (PeriodUTC (UTCPeriodStartDuration (WholeUTCTime (fromGregorian 2000 1 1) 0) (DurationWeek (DurWeek SignPositive 7))))))
     otherPropertyExampleSpec
       (typedContentLineValue "RECUR" "FREQ=DAILY")
       ValueDataTypeRecur
@@ -3746,7 +3746,7 @@ spec = do
     otherPropertyExampleSpec
       (typedContentLineValue "TIME" "000000")
       ValueDataTypeTime
-      (OtherPropertyValueTime (TimeFloating wholeMidnight))
+      (OtherPropertyValueTime (pure (TimeFloating wholeMidnight)))
     otherPropertyExampleSpec
       (typedContentLineValue "URI" "https://example.com")
       ValueDataTypeURI
@@ -3767,6 +3767,75 @@ spec = do
       (typedContentLineValue "X-A" "a")
       (ValueDataTypeOther "X-A")
       (OtherPropertyValueOther "X-A" "a")
+    describe "a list of values" $ do
+      let midnightOn day = WholeLocalTime (fromGregorian 2000 1 day) wholeMidnight
+      it "keeps the order and the duplicates" $
+        runConformStrict (otherPropertyP (typedContentLineValue "INTEGER" "2,1,1"))
+          `shouldBe` Right
+            OtherProperty
+              { otherPropertyValue = OtherPropertyValueInteger (2 :| [1, 1]),
+                otherPropertyParameters = M.empty
+              }
+      it "can have whitespace around a value when parsing leniently" $
+        runConformLenient (otherPropertyP (typedContentLineValue "INTEGER" "1, 2"))
+          `shouldBe` Right
+            ( OtherProperty
+                { otherPropertyValue = OtherPropertyValueInteger (1 :| [2]),
+                  otherPropertyParameters = M.empty
+                },
+              Notes
+                { notesFixableErrors = [PropertyTypeFixableErrorIntegerNotInGrammar " 2"],
+                  notesWarnings = []
+                }
+            )
+      it "is refused with an empty value" $
+        case runConformLenient (otherPropertyP (typedContentLineValue "INTEGER" "1,")) of
+          Left _ -> pure ()
+          Right (otherProperty, _) -> expectationFailure $ show otherProperty
+      it "is refused without any times" $
+        runConformLenient (otherPropertyP (typedContentLineValue "TIME" ""))
+          `shouldBe` Left PropertyTypeParseErrorEmptyList
+      it "can mix floating and UTC date-times" $
+        runConformStrict (otherPropertyP (typedContentLineValue "DATE-TIME" "20000101T000000,20000102T000000Z"))
+          `shouldBe` Right
+            OtherProperty
+              { otherPropertyValue = OtherPropertyValueDateTime (DateTimeFloating (midnightOn 1) :| [DateTimeUTC (WholeUTCTime (fromGregorian 2000 1 2) 0)]),
+                otherPropertyParameters = M.empty
+              }
+      it "is valid with date-times in one time zone" $
+        shouldBeValid $
+          OtherPropertyValueDateTime (DateTimeZoned "A" (midnightOn 1) :| [DateTimeZoned "A" (midnightOn 2)])
+      it "is not valid with date-times in different time zones" $
+        shouldBeInvalid $
+          OtherPropertyValueDateTime (DateTimeZoned "A" (midnightOn 1) :| [DateTimeZoned "B" (midnightOn 1)])
+      it "is not valid with a date-time in a time zone and a UTC date-time" $
+        shouldBeInvalid $
+          OtherPropertyValueDateTime (DateTimeZoned "A" (midnightOn 1) :| [DateTimeUTC (WholeUTCTime (fromGregorian 2000 1 1) 0)])
+      it "is not valid with a floating time and a time in a time zone" $
+        shouldBeInvalid $
+          OtherPropertyValueTime (TimeFloating wholeMidnight :| [TimeZoned "A" wholeMidnight])
+      it "is not valid with a floating period and a period in a time zone" $ do
+        let period = LocalPeriodStartDuration (midnightOn 1) (DurationWeek (DurWeek SignPositive 1))
+        shouldBeInvalid $
+          OtherPropertyValuePeriod (PeriodFloating period :| [PeriodZoned "A" period])
+      -- [Appendix A.3](https://datatracker.ietf.org/doc/html/rfc5545#appendix-A.3)
+      --
+      -- @
+      -- 4.  The value type RECUR no longer allows multiple values to be
+      --     specified by a COMMA-separated list of values.
+      -- @
+      it "is refused for a value type that RFC 5545 describes no list for" $
+        forM_ ([typedContentLineValue "BOOLEAN" "TRUE,FALSE", typedContentLineValue "UTC-OFFSET" "+0100,+0200", typedContentLineValue "RECUR" "FREQ=DAILY,FREQ=WEEKLY"] :: [ContentLineValue]) $ \contentLineValue ->
+          case runConformStrict (otherPropertyP contentLineValue) of
+            Left _ -> pure ()
+            Right otherProperty -> expectationFailure $ show otherProperty
+      it "is one value for a URI, which can have a comma" $
+        runConformStrict (otherPropertyP (typedContentLineValue "URI" "geo:48.2,16.3"))
+          `shouldBe` Right
+            OtherProperty
+              { otherPropertyValue = OtherPropertyValueURI "geo:48.2,16.3",
+                otherPropertyParameters = M.empty
+              }
     it "knows the same parameters as before" $
       pureGoldenStringFile "test_resources/known-parameters.txt" $
         unlines $
@@ -3847,7 +3916,7 @@ spec = do
       let inTimeZone :: ParamValue -> OtherProperty
           inTimeZone timeZone =
             OtherProperty
-              { otherPropertyValue = OtherPropertyValueDateTime (DateTimeZoned (TimeZoneIdentifierParam timeZone) (WholeLocalTime (fromGregorian 2000 1 1) wholeMidnight)),
+              { otherPropertyValue = OtherPropertyValueDateTime (pure (DateTimeZoned (TimeZoneIdentifierParam timeZone) (WholeLocalTime (fromGregorian 2000 1 1) wholeMidnight))),
                 otherPropertyParameters = M.empty
               }
       it "parses strictly when they agree" $
@@ -3908,7 +3977,7 @@ spec = do
       let withoutOtherParameters :: Period -> OtherProperty
           withoutOtherParameters period =
             OtherProperty
-              { otherPropertyValue = OtherPropertyValuePeriod period,
+              { otherPropertyValue = OtherPropertyValuePeriod (pure period),
                 otherPropertyParameters = M.empty
               }
       let inLocalTime :: ParamValue -> OtherProperty
@@ -4006,19 +4075,19 @@ spec = do
     it "is not valid with a TZID parameter on a floating date-time" $
       shouldBeInvalid
         OtherProperty
-          { otherPropertyValue = OtherPropertyValueDateTime (DateTimeFloating (WholeLocalTime (fromGregorian 2000 1 1) wholeMidnight)),
+          { otherPropertyValue = OtherPropertyValueDateTime (pure (DateTimeFloating (WholeLocalTime (fromGregorian 2000 1 1) wholeMidnight))),
             otherPropertyParameters = M.singleton "TZID" ((ParamValueUnquoted "A" :| []) :| [])
           }
     it "is not valid with a TZID parameter on a UTC time" $
       shouldBeInvalid
         OtherProperty
-          { otherPropertyValue = OtherPropertyValueTime (TimeUTC (WholeTimeOfDay 1 2 3)),
+          { otherPropertyValue = OtherPropertyValueTime (pure (TimeUTC (WholeTimeOfDay 1 2 3))),
             otherPropertyParameters = M.singleton "TZID" ((ParamValueUnquoted "A" :| []) :| [])
           }
     it "is not valid with a TZID parameter on a date" $
       shouldBeInvalid
         OtherProperty
-          { otherPropertyValue = OtherPropertyValueDate (Date (fromGregorian 2000 1 1)),
+          { otherPropertyValue = OtherPropertyValueDate (pure (Date (fromGregorian 2000 1 1))),
             otherPropertyParameters = M.singleton "TZID" ((ParamValueUnquoted "A" :| []) :| [])
           }
     it "refuses a TZID on a DATE or a UTC time when parsing strictly, and omits it when parsing leniently" $
@@ -4041,7 +4110,7 @@ spec = do
     it "omits the TZID of a UTC time and repairs its second 60, when parsing leniently" $ do
       let otherProperty =
             OtherProperty
-              { otherPropertyValue = OtherPropertyValueTime (TimeUTC (WholeTimeOfDay 12 00 59)),
+              { otherPropertyValue = OtherPropertyValueTime (pure (TimeUTC (WholeTimeOfDay 12 00 59))),
                 otherPropertyParameters = M.empty
               }
       shouldBeValid otherProperty

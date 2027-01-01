@@ -14,6 +14,8 @@ import Data.GenValidity.Containers ()
 import Data.GenValidity.Text ()
 import Data.GenValidity.Time ()
 import Data.GenValidity.URI ()
+import Data.List.NonEmpty (NonEmpty (..))
+import qualified Data.List.NonEmpty as NE
 import Data.Maybe (mapMaybe)
 import Data.Set.NonEmpty (NESet)
 import qualified Data.Set.NonEmpty as NES
@@ -82,14 +84,14 @@ instance GenValid DateTime where
         : (uncurry DateTimeZoned <$> shrinkValid (tzid, lt))
 
 instance GenValid DateTimes where
-  genValid = oneof [genUnzonedDateTimes, genValid >>= genZonedDateTimes]
+  genValid = DateTimes . NES.fromList <$> oneof [genUnzonedDateTimes, genValid >>= genZonedDateTimes]
 
 -- | Floating date-times, date-times in UTC, or both.
-genUnzonedDateTimes :: Gen DateTimes
-genUnzonedDateTimes = DateTimes . NES.fromList <$> genNonEmptyOf (oneof [DateTimeFloating <$> genValid, DateTimeUTC <$> genValid])
+genUnzonedDateTimes :: Gen (NonEmpty DateTime)
+genUnzonedDateTimes = genNonEmptyOf (oneof [DateTimeFloating <$> genValid, DateTimeUTC <$> genValid])
 
-genZonedDateTimes :: TimeZoneIdentifierParam -> Gen DateTimes
-genZonedDateTimes tzid = DateTimes . NES.map (DateTimeZoned tzid) <$> genValid
+genZonedDateTimes :: TimeZoneIdentifierParam -> Gen (NonEmpty DateTime)
+genZonedDateTimes tzid = NE.map (DateTimeZoned tzid) <$> genValid
 
 instance GenValid Period where
   genValid = genValidStructurallyWithoutExtraChecking

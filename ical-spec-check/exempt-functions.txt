@@ -104,6 +104,6 @@ ICal.Component.InKnownTimeZones recurrenceDateTimesInKnownTimeZonesP: Checks par
 ICal.Component.InKnownTimeZones dateTimeInKnownTimeZonesP: Checks parsed values, not text.
 ICal.Component.InKnownTimeZones dateTimesInKnownTimeZonesP: Checks parsed values, not text.
 ICal.Component.InKnownTimeZones periodsInKnownTimeZonesP: Checks parsed values, not text.
-ICal.Component.InKnownTimeZones timeInKnownTimeZonesP: Checks parsed values, not text.
+ICal.Component.InKnownTimeZones timesInKnownTimeZonesP: Checks parsed values, not text.
 ICal.Component.InKnownTimeZones timeZoneIsKnownP: Checks parsed values, not text.
 ICal.Component endsLaterThanStartsP: Checks parsed components, not text.
