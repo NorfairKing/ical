@@ -34,6 +34,7 @@ import GHC.Generics (Generic)
 import ICal.ContentLine
 import ICal.Parameter
 import ICal.PropertyType.Class
+import ICal.Repair
 import ICal.WholeTime
 import Text.Read
 
@@ -148,12 +149,27 @@ parseUTCOffset t = do
     ('+' : rest) -> unsignedP rest
     ('-' : rest) -> do
       offset <- unsignedP rest
-      when (offset == 0) $ emitFixableError $ PropertyTypeFixableErrorUTCOffsetNegativeZero t
+      infallible $ reportNegativeZeroUTCOffset t offset
       pure $ negate offset
     str -> do
       offset <- unsignedP str
-      emitFixableError $ PropertyTypeFixableErrorUTCOffsetWithoutSign t
+      infallible $ reportUTCOffsetWithoutSign t
       pure offset
+
+-- | Report an offset of zero that was written with a minus.
+--
+-- [section 3.3.14](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.14)
+--
+-- @
+-- value of "-0000" and "-000000" are not allowed.
+-- @
+reportNegativeZeroUTCOffset :: Text -> Int32 -> Conform Void PropertyTypeFixableError Void ()
+reportNegativeZeroUTCOffset t offset =
+  when (offset == 0) $ emitFixableError $ PropertyTypeFixableErrorUTCOffsetNegativeZero t
+
+-- | Report an offset without a sign, and that it was read as a positive one.
+reportUTCOffsetWithoutSign :: Text -> Conform Void PropertyTypeFixableError Void ()
+reportUTCOffsetWithoutSign = emitFixableError . PropertyTypeFixableErrorUTCOffsetWithoutSign
 
 -- [section 3.3.14](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.14)
 --

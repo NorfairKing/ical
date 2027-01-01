@@ -7,7 +7,7 @@ import Conformance
 import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.Map.Strict as M
 import qualified Data.Set as S
-import Data.Time (fromGregorian)
+import Data.Time (fromGregorian, utc)
 import ICal.Component.Class
 import ICal.ContentLine
 import ICal.Parameter
@@ -89,28 +89,52 @@ spec = do
                 notesWarnings = []
               }
           )
-  describe "latestUTCTime" $ do
-    it "gives no time without any offsets" $
-      forAllValid $ \lt ->
-        latestUTCTime [] lt `shouldBe` Nothing
+  describe "recurrenceRulesBesideStartP" $ do
+    let start = DateTimeStartDateTime (DateTimeZoned "A" (WholeLocalTime (fromGregorian 2020 01 01) (WholeTimeOfDay 10 00 00)))
+    let ruleUntil until_ = (makeRecurrenceRule FrequencyDaily) {recurrenceRuleUntilCount = Just (Left until_)}
+    let parseWith offsets lt =
+          runConformLenient $
+            recurrenceRulesBesideStartP
+              (CalendarTimeZones [(TimeZoneIdentifier "A", offsets)])
+              (Just start)
+              [ruleUntil (UntilDateTimeFloating lt)]
+    it "reads an UNTIL without a time zone as a time in UTC when the time zone has no offsets" $
+      forAllValid $ \lt -> do
+        let newUntil = UntilDateTimeUTC (wholeLocalTimeToUTC utc lt)
+        parseWith [] lt
+          `shouldBe` Right
+            ( S.singleton (ruleUntil newUntil),
+              Notes
+                { notesFixableErrors = [CalendarParseFixableErrorUntilTypeGuess start (UntilDateTimeFloating lt) newUntil],
+                  notesWarnings = []
+                }
+            )
     it "gives a valid time that is no earlier than with any other offset" $
       forAllValid $ \offsets ->
         forAllValid $ \lt -> do
           let candidates = filter isValid $ map (\offset -> utcOffsetLocalTimeToUTC offset lt) offsets
-          case latestUTCTime offsets lt of
-            Nothing -> candidates `shouldBe` []
-            Just (ut, offset) -> do
-              ut `shouldBe` maximum candidates
-              ut `shouldBe` utcOffsetLocalTimeToUTC offset lt
+          case parseWith offsets lt of
+            Right (rules, Notes [CalendarParseFixableErrorUntilInTimeZoneGuess _ offset _ newUntil] []) -> do
+              newUntil `shouldBe` UntilDateTimeUTC (maximum candidates)
+              newUntil `shouldBe` UntilDateTimeUTC (utcOffsetLocalTimeToUTC offset lt)
+              rules `shouldBe` S.singleton (ruleUntil newUntil)
+            _ -> candidates `shouldBe` []
     it "leaves out an offset that gives a year that four digits cannot write" $ do
       let lt = WholeLocalTime (fromGregorian 9999 12 31) (WholeTimeOfDay 19 30 00)
-      latestUTCTime [UTCOffset (-18000), UTCOffset (-14400)] lt
-        `shouldBe` Just (WholeUTCTime (fromGregorian 9999 12 31) 84600, UTCOffset (-14400))
+      let newUntil = UntilDateTimeUTC (WholeUTCTime (fromGregorian 9999 12 31) 84600)
+      parseWith [UTCOffset (-18000), UTCOffset (-14400)] lt
+        `shouldBe` Right
+          ( S.singleton (ruleUntil newUntil),
+            Notes
+              { notesFixableErrors = [CalendarParseFixableErrorUntilInTimeZoneGuess start (UTCOffset (-14400)) (UntilDateTimeFloating lt) newUntil],
+                notesWarnings = []
+              }
+          )
   describe "endIsLaterThanStart" $ do
     let day = fromGregorian 2020 01 02
     let earlier = WholeLocalTime day (WholeTimeOfDay 10 00 00)
     let later = WholeLocalTime day (WholeTimeOfDay 11 00 00)
-    let utc = WholeUTCTime day
+    let inUTC = WholeUTCTime day
     let compareTo start = map (endIsLaterThanStart start)
     it "compares dates" $
       compareTo
@@ -124,8 +148,8 @@ spec = do
         `shouldBe` [False, False]
     it "compares UTC date-times" $
       compareTo
-        (DateTimeStartDateTime (DateTimeUTC (utc 2)))
-        [Right (DateTimeUTC (utc 1)), Right (DateTimeUTC (utc 2)), Right (DateTimeUTC (utc 3))]
+        (DateTimeStartDateTime (DateTimeUTC (inUTC 2)))
+        [Right (DateTimeUTC (inUTC 1)), Right (DateTimeUTC (inUTC 2)), Right (DateTimeUTC (inUTC 3))]
         `shouldBe` [False, False, True]
     it "compares date-times in the same time zone" $
       compareTo
@@ -150,20 +174,52 @@ spec = do
     it "accepts date-times that take a time zone to compare" $ do
       compareTo
         (DateTimeStartDateTime (DateTimeZoned "One" later))
-        [Right (DateTimeZoned "Two" earlier), Right (DateTimeFloating earlier), Right (DateTimeUTC (utc 0))]
+        [Right (DateTimeZoned "Two" earlier), Right (DateTimeFloating earlier), Right (DateTimeUTC (inUTC 0))]
         `shouldBe` [True, True, True]
-      endIsLaterThanStart (DateTimeStartDateTime (DateTimeFloating later)) (Right (DateTimeUTC (utc 0)))
+      endIsLaterThanStart (DateTimeStartDateTime (DateTimeFloating later)) (Right (DateTimeUTC (inUTC 0)))
         `shouldBe` True
-      endIsLaterThanStart (DateTimeStartDateTime (DateTimeUTC (utc 86399))) (Right (DateTimeFloating earlier))
+      endIsLaterThanStart (DateTimeStartDateTime (DateTimeUTC (inUTC 86399))) (Right (DateTimeFloating earlier))
         `shouldBe` True
     it "leaves an end of another value type to the check of value types" $ do
       endIsLaterThanStart (DateTimeStartDate (Date day)) (Right (DateTimeUTC (WholeUTCTime (fromGregorian 2019 01 01) 0)))
         `shouldBe` True
       endIsLaterThanStart (DateTimeStartDateTime (DateTimeFloating later)) (Left (Date (fromGregorian 2019 01 01)))
         `shouldBe` True
-  describe "fixEndValueType" $
-    it "cannot give a date to an end during the last day that four digits can write" $
-      fixEndValueType
-        (DateTimeStartDate (Date (fromGregorian 9999 12 30)))
-        (Right (DateTimeFloating (WholeLocalTime (fromGregorian 9999 12 31) (WholeTimeOfDay 12 0 0))))
-        `shouldBe` Nothing
+  describe "endIsLaterThanStartInCalendar" $ do
+    let day = fromGregorian 2020 01 02
+    let earlier = WholeLocalTime day (WholeTimeOfDay 10 00 00)
+    let later = WholeLocalTime day (WholeTimeOfDay 11 00 00)
+    let compareTo start = map (endIsLaterThanStartInCalendar (CalendarTimeZones [(TimeZoneIdentifier "Known", [])]) start)
+    it "compares the local times when neither has a time zone in the calendar" $ do
+      compareTo
+        (DateTimeStartDateTime (DateTimeZoned "One" earlier))
+        [Right (DateTimeZoned "Two" earlier), Right (DateTimeZoned "Two" later), Right (DateTimeFloating earlier), Right (DateTimeFloating later)]
+        `shouldBe` [False, True, False, True]
+      compareTo
+        (DateTimeStartDateTime (DateTimeFloating earlier))
+        [Right (DateTimeZoned "Two" earlier), Right (DateTimeZoned "Two" later), Right (DateTimeFloating earlier), Right (DateTimeFloating later)]
+        `shouldBe` [False, True, False, True]
+    it "compares what can be compared otherwise" $ do
+      compareTo
+        (DateTimeStartDateTime (DateTimeZoned "Known" earlier))
+        [Right (DateTimeZoned "Known" earlier), Right (DateTimeZoned "Known" later), Right (DateTimeZoned "Two" earlier)]
+        `shouldBe` [False, True, True]
+      compareTo
+        (DateTimeStartDateTime (DateTimeUTC (WholeUTCTime day 2)))
+        [Right (DateTimeUTC (WholeUTCTime day 2)), Right (DateTimeUTC (WholeUTCTime day 3))]
+        `shouldBe` [False, True]
+      compareTo
+        (DateTimeStartDate (Date day))
+        [Left (Date day), Left (Date (fromGregorian 2020 01 03))]
+        `shouldBe` [False, True]
+    it "leaves an end of another value type to the check of value types" $
+      compareTo
+        (DateTimeStartDateTime (DateTimeFloating later))
+        [Left (Date (fromGregorian 2019 01 01))]
+        `shouldBe` [True]
+  describe "dateTimeEndBesideStartP" $
+    it "cannot give a date to an end during the last day that four digits can write" $ do
+      let start = DateTimeStartDate (Date (fromGregorian 9999 12 30))
+      let end = DateTimeFloating (WholeLocalTime (fromGregorian 9999 12 31) (WholeTimeOfDay 12 0 0))
+      runConformLenient (dateTimeEndBesideStartP (CalendarTimeZones []) (Just start) (DateTimeEndDateTime end))
+        `shouldBe` Left (CalendarParseErrorEndValueTypeUnfixable "DTEND" start (Right end))

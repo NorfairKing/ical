@@ -55,7 +55,50 @@ ICal.Component.Class setOfPropertiesB: Works for every property, whose component
 ICal.Component.Class subComponentsP: Works for every component, whose instance quotes the grammar.
 ICal.Component.Class subComponentsWithP: Works for every component, whose instance quotes the grammar.
 ICal.Component.Class subComponentsB: Works for every component, whose instance quotes the grammar.
+ICal.Component.Class recurrenceRulesBesideStartP: Fits parsed properties to a start, not text.
+ICal.Component.Class untilBesideStartP: Fits parsed properties to a start, not text.
+ICal.Component.Class dateTimeEndBesideStartP: Fits parsed properties to a start, not text.
+ICal.Component.Class dateTimeDueBesideStartP: Fits parsed properties to a start, not text.
+ICal.Component.Class endBesideStartP: Fits parsed properties to a start, not text.
+ICal.Component.Class endFormBesideStartP: Fits parsed properties to a start, not text.
+ICal.Component.Class dateTimeEndLaterThanStartP: Fits parsed properties to a start, not text.
+ICal.Component.Class dateTimeDueLaterThanStartP: Fits parsed properties to a start, not text.
+ICal.Component.Class endLaterThanStartP: Fits parsed properties to a start, not text.
+ICal.Component.Event eventEndLaterThanStartP: Checks a parsed event, not text.
+ICal.Component.Todo todoDueLaterThanStartP: Checks a parsed to-do, not text.
+ICal.Component.FreeBusy freeBusyEndLaterThanStartP: Checks a parsed free/busy component, not text.
+ICal.Component.TimeZone observanceUntilP: Fits a parsed recurrence rule to its observance, not text.
 
 ICal.Component uniqueTimeZonesP: Checks parsed time zones, not text.
-ICal.Component uniqueLanguagesP: Checks parsed properties, not text.
-ICal.Component uniqueOnP: Checks parsed values, not text.
+ICal.Component uniqueNamesP: Checks parsed properties, not text.
+ICal.Component uniqueDescriptionsP: Checks parsed properties, not text.
+ICal.Component recurrenceIdentifiersBesideSeriesP: Fits parsed recurrence identifiers to their series, not text.
+ICal.Component mRecurrenceIdentifierBesideSeriesP: Fits a parsed recurrence identifier to its series, not text.
+ICal.Component recurrenceIdentifierBesideSeriesP: Fits a parsed recurrence identifier to its series, not text.
+ICal.Component withoutCopiesP: Checks parsed components, not text.
+ICal.Component omitCopiesP: Checks parsed components, not text.
+ICal.Component uniqueUIDsP: Checks parsed components, not text.
+ICal.Component replaceDuplicateUIDsP: Checks parsed components, not text.
+ICal.Component calendarInKnownTimeZonesP: Checks parsed components, not text.
+ICal.Component.InKnownTimeZones eventInKnownTimeZonesP: Checks parsed values, not text.
+ICal.Component.InKnownTimeZones todoInKnownTimeZonesP: Checks parsed values, not text.
+ICal.Component.InKnownTimeZones journalInKnownTimeZonesP: Checks parsed values, not text.
+ICal.Component.InKnownTimeZones freeBusyInKnownTimeZonesP: Checks parsed values, not text.
+ICal.Component.InKnownTimeZones timeZoneInKnownTimeZonesP: Checks parsed values, not text.
+ICal.Component.InKnownTimeZones timeZoneObservanceInKnownTimeZonesP: Checks parsed values, not text.
+ICal.Component.InKnownTimeZones observanceInKnownTimeZonesP: Checks parsed values, not text.
+ICal.Component.InKnownTimeZones alarmInKnownTimeZonesP: Checks parsed values, not text.
+ICal.Component.InKnownTimeZones otherPropertiesInKnownTimeZonesP: Checks parsed values, not text.
+ICal.Component.InKnownTimeZones otherPropertyInKnownTimeZonesP: Checks parsed values, not text.
+ICal.Component.InKnownTimeZones dateTimeStartInKnownTimeZonesP: Checks parsed values, not text.
+ICal.Component.InKnownTimeZones dateTimeEndInKnownTimeZonesP: Checks parsed values, not text.
+ICal.Component.InKnownTimeZones dateTimeDueInKnownTimeZonesP: Checks parsed values, not text.
+ICal.Component.InKnownTimeZones recurrenceIdentifierInKnownTimeZonesP: Checks parsed values, not text.
+ICal.Component.InKnownTimeZones exceptionDateTimesInKnownTimeZonesP: Checks parsed values, not text.
+ICal.Component.InKnownTimeZones recurrenceDateTimesInKnownTimeZonesP: Checks parsed values, not text.
+ICal.Component.InKnownTimeZones dateTimeInKnownTimeZonesP: Checks parsed values, not text.
+ICal.Component.InKnownTimeZones dateTimesInKnownTimeZonesP: Checks parsed values, not text.
+ICal.Component.InKnownTimeZones periodsInKnownTimeZonesP: Checks parsed values, not text.
+ICal.Component.InKnownTimeZones timeInKnownTimeZonesP: Checks parsed values, not text.
+ICal.Component.InKnownTimeZones timeZoneIsKnownP: Checks parsed values, not text.
+ICal.Component endsLaterThanStartsP: Checks parsed components, not text.

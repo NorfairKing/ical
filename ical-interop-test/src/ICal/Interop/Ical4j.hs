@@ -10,7 +10,6 @@ module ICal.Interop.Ical4j
 where
 
 import qualified Data.CaseInsensitive as CI
-import Data.Functor.Identity (Identity (..))
 import Data.Int (Int32)
 import qualified Data.List as L
 import Data.List.NonEmpty (NonEmpty (..))
@@ -330,13 +329,25 @@ ical4jExclusions =
 
 withoutTimeZonesInOtherProperties :: Observance -> Observance
 withoutTimeZonesInOtherProperties observance =
-  observance
-    { observanceOtherProperties =
-        runIdentity $
-          traverseOtherPropertiesTimeZones
-            (const (Identity Nothing))
-            (observanceOtherProperties observance)
-    }
+  let floatingDateTime :: DateTime -> DateTime
+      floatingDateTime = \case
+        DateTimeFloating lt -> DateTimeFloating lt
+        DateTimeUTC ut -> DateTimeUTC ut
+        DateTimeZoned _ lt -> DateTimeFloating lt
+      floatingTime :: Time -> Time
+      floatingTime = \case
+        TimeFloating tod -> TimeFloating tod
+        TimeUTC tod -> TimeUTC tod
+        TimeZoned _ tod -> TimeFloating tod
+      floatingPeriod :: Period -> Period
+      floatingPeriod = \case
+        PeriodFloating period -> PeriodFloating period
+        PeriodUTC period -> PeriodUTC period
+        PeriodZoned _ period -> PeriodFloating period
+   in observance
+        { observanceOtherProperties =
+            everywhere floatingDateTime $ everywhere floatingTime $ everywhere floatingPeriod $ observanceOtherProperties observance
+        }
 
 upperCaseXName :: ParamValue -> Bool
 upperCaseXName = \case

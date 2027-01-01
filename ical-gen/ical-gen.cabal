@@ -979,6 +979,7 @@ test-suite ical-test
       ICal.Component.ClassSpec
       ICal.Component.EventSpec
       ICal.Component.FreeBusySpec
+      ICal.Component.InKnownTimeZonesSpec
       ICal.Component.JournalSpec
       ICal.Component.TimeZoneSpec
       ICal.Component.TodoSpec

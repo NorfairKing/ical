@@ -26,6 +26,7 @@ import Data.Validity.Text (decorateText)
 import Data.Validity.Time ()
 import Data.Void
 import ICal.ContentLine
+import ICal.Repair
 import Text.Megaparsec
 
 deriving instance (Ord s) => Ord (PosState s)
@@ -219,7 +220,7 @@ validUnquotedParameterP ::
   ParamValue ->
   Conform ParameterParseError ParameterParseFixableError Void param
 validUnquotedParameterP func pv =
-  unquotedParameterValueP (parameterName (Proxy :: Proxy param)) pv >>= validParameterP func
+  infallible (unquotedParameterValueP (parameterName (Proxy :: Proxy param)) pv) >>= validParameterP func
 
 -- | Unquote the value of a parameter whose grammar has no quotes, as a
 -- fixable error.
@@ -232,7 +233,7 @@ validUnquotedParameterP func pv =
 unquotedParameterValueP ::
   ParamName ->
   ParamValue ->
-  Conform ParameterParseError ParameterParseFixableError Void ParamValue
+  Conform Void ParameterParseFixableError Void ParamValue
 unquotedParameterValueP name pv = case pv of
   ParamValueUnquoted _ -> pure pv
   ParamValueQuoted t -> do
@@ -272,7 +273,7 @@ lookupParam ::
 lookupParam m = do
   let name = parameterName (Proxy :: Proxy param)
   occurrences <- M.lookup name m
-  pure $ NE.last <$> (conformMapAll absurd id id (agreeingOccurrencesP name occurrences) >>= traverse parameterP)
+  pure $ NE.last <$> (infallible (agreeingOccurrencesP name occurrences) >>= traverse parameterP)
 
 -- | Read a list of values as separate occurrences, for a parameter that is
 -- repeated instead.
@@ -406,7 +407,7 @@ optionalParam ::
 optionalParam m = do
   let name = parameterName (Proxy :: Proxy param)
   fmap join $ forM (M.lookup name m) $ \occurrences ->
-    NE.last <$> (conformMapAll absurd id id (agreeingOccurrencesP name occurrences) >>= traverse omittableParameterP)
+    NE.last <$> (infallible (agreeingOccurrencesP name occurrences) >>= traverse omittableParameterP)
 
 -- | Parse the value of an optional parameter, or omit the parameter as a
 -- fixable error if its value must be a mailto URI, but is another URI or no URI
@@ -428,10 +429,12 @@ omittableParameterP value =
   let parsed :: Conform ParameterParseError ParameterParseFixableError Void param
       parsed = parameterP value
    in case runConformLenient parsed of
-        Left (ParameterParseErrorNotMailtoURI name t) -> do
-          emitFixableError $ ParameterParseFixableErrorNotMailtoURIOmitted name t
-          pure Nothing
+        Left (ParameterParseErrorNotMailtoURI name t) -> Nothing <$ infallible (reportOmittedNotMailtoURI name t)
         _ -> Just <$> parsed
+
+-- | Report a parameter that is omitted because its value is no mailto URI.
+reportOmittedNotMailtoURI :: ParamName -> Text -> Conform Void ParameterParseFixableError Void ()
+reportOmittedNotMailtoURI name t = emitFixableError $ ParameterParseFixableErrorNotMailtoURIOmitted name t
 
 -- | The values of all occurrences of a parameter
 listParam ::

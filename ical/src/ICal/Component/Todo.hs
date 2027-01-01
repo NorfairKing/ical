@@ -2,6 +2,7 @@
 {-# LANGUAGE DeriveGeneric #-}
 {-# LANGUAGE DerivingVia #-}
 {-# LANGUAGE FlexibleInstances #-}
+{-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE RecordWildCards #-}
 {-# LANGUAGE ScopedTypeVariables #-}
@@ -14,8 +15,8 @@ module ICal.Component.Todo
   ( Todo (..),
     makeTodo,
     vTodoP,
-    traverseTodoTimeZones,
-    omitTodoDueNotLater,
+    todoTimeZoneIdentifierParams,
+    todoDueLaterThanStartP,
     todoPropertyNames,
   )
 where
@@ -23,18 +24,18 @@ where
 import Conformance
 import Control.DeepSeq
 import Control.Monad
-import Data.Bitraversable (bitraverse)
-import Data.Functor.Identity (Identity (..))
+import Data.Either (lefts)
 import Data.List.NonEmpty (NonEmpty)
 import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as M
-import Data.Maybe (catMaybes)
+import Data.Maybe (catMaybes, maybeToList)
 import Data.Proxy
 import Data.Set (Set)
 import qualified Data.Set as S
 import Data.Validity
 import Data.Validity.Text ()
 import Data.Validity.Time ()
+import Data.Void
 import GHC.Generics (Generic)
 import ICal.Component.Alarm
 import ICal.Component.Class
@@ -43,6 +44,7 @@ import ICal.Parameter (AlarmTriggerRelationship (..), TimeZoneIdentifierParam)
 import ICal.Property
 import ICal.Property.Other (OtherProperty)
 import ICal.PropertyType
+import ICal.Repair
 
 -- | To-Do Component
 --
@@ -468,18 +470,12 @@ vTodoP timeZones Component {..} = do
   todoSummary <- optionalPropertyP componentProperties
   todoURL <- optionalPropertyP componentProperties
 
-  todoRecurrenceRules <- listOfPropertiesP componentProperties >>= fixRecurrenceRules timeZones todoDateTimeStart
+  todoRecurrenceRules <- listOfPropertiesP componentProperties >>= infallible . recurrenceRulesBesideStartP timeZones todoDateTimeStart
   when (S.size todoRecurrenceRules > 1) $ emitWarning $ CalendarParseWarningMultipleRecurrenceRules todoRecurrenceRules
 
-  mDue <- optionalPropertyP componentProperties >>= maybe (pure Nothing) (fixDateTimeDue timeZones todoDateTimeStart)
+  mDue <- optionalPropertyP componentProperties >>= maybe (pure Nothing) (conformMapAll id id absurd . dateTimeDueBesideStartP timeZones todoDateTimeStart)
   mDuration <- optionalPropertyP componentProperties
-  todoDateTimeDueDuration <- case (mDue, mDuration) of
-    (Nothing, Nothing) -> pure Nothing
-    (Nothing, Just d) -> pure $ Just (Right d)
-    (Just e, Nothing) -> pure $ Just (Left e)
-    (Just e, Just d) -> do
-      emitFixableError $ CalendarParseFixableErrorDurationOmittedBesideEnd "DUE" d
-      pure $ Just (Left e)
+  todoDateTimeDueDuration <- infallible $ omitDurationBesideEnd "DUE" mDue mDuration
 
   todoAttachments <- setOfPropertiesP componentProperties
   todoAttendees <- setOfPropertiesP componentProperties
@@ -500,60 +496,65 @@ vTodoP timeZones Component {..} = do
   todoLinks <- setOfPropertiesP componentProperties
   todoReferenceIdentifiers <- setOfPropertiesP componentProperties
   todoOtherProperties <- otherPropertiesP todoPropertyNames componentProperties
-  todo@Todo {todoDateTimeDueDuration = keptDueOrDuration} <- omitTodoDueNotLater emitFixableError Todo {..}
+  infallible $ todoDueLaterThanStartP Todo {..} >>= todoAlarmsWithAnchors timeZones
 
-  -- Leaving out the end can take away what an alarm is relative to.
-  -- The calendar can still do that after this, because it makes the date-times
-  -- without a VTIMEZONE floating, and only then the end may turn out not to be
-  -- later than the start.
-  -- So this looks at the start and the end as they will be in the calendar.
-  let inCalendar :: TimeZoneIdentifierParam -> Identity (Maybe TimeZoneIdentifierParam)
-      inCalendar = Identity . knownTimeZone timeZones
-  let mStart :: Maybe DateTimeStart
-      mStart = runIdentity $ traverse (traverseDateTimeStartTimeZone inCalendar) todoDateTimeStart
-  let mEndOrDuration :: Maybe (Either DateTimeDue Duration)
-      mEndOrDuration = runIdentity $ traverse (bitraverse (traverseDateTimeDueTimeZone inCalendar) pure) keptDueOrDuration
-  let mLaterEndOrDuration :: Maybe (Either DateTimeDue Duration)
-      mLaterEndOrDuration = case (mStart, mEndOrDuration) of
-        (Just start, Just (Left end)) | not (endIsLaterThanStart start (dateTimeDueToEither end)) -> Nothing
-        _ -> mEndOrDuration
+-- | Repair or leave out each alarm that is relative to what the to-do does not
+-- have.
+--
+-- The calendar can still leave out the end after this, because it makes the
+-- date-times without a VTIMEZONE floating, and only then the end may turn out
+-- not to be later than the start.
+todoAlarmsWithAnchors :: CalendarTimeZones -> Todo -> Conform Void CalendarParseFixableError Void Todo
+todoAlarmsWithAnchors timeZones todo = do
+  let staysInCalendar :: Either DateTimeDue Duration -> Bool
+      staysInCalendar = \case
+        Left end -> all (\start -> endIsLaterThanStartInCalendar timeZones start (dateTimeDueToEither end)) (todoDateTimeStart todo)
+        Right _ -> True
   let anchors :: Set AlarmTriggerRelationship
-      anchors = alarmAnchors mStart mLaterEndOrDuration
-  let omitAlarm :: Trigger -> CP (Maybe Alarm)
-      omitAlarm trigger = do
-        emitFixableError $ CalendarParseFixableErrorAlarmWithoutAnchorOmitted trigger
-        pure Nothing
-  -- An alarm relative to the start of a to-do with only a DUE most likely forgot
-  -- to say that it is relative to the DUE, because START is the default.
-  --
-  -- [section 3.2.14](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.14)
-  --
-  -- @
-  -- If the parameter is not specified on an allowable
-  -- property, then the default is START.
-  -- @
-  let fixAlarm :: Alarm -> CP (Maybe Alarm)
-      fixAlarm alarm = case alarmTrigger alarm of
-        TriggerDateTime _ -> pure (Just alarm)
-        TriggerDuration relationship duration
-          | S.member relationship anchors -> pure (Just alarm)
-          | otherwise -> case (todoDateTimeStart, keptDueOrDuration) of
-              (Nothing, Just (Left due)) -> do
-                let fixed = TriggerDuration AlarmTriggerRelationshipEnd duration
-                emitFixableError $ CalendarParseFixableErrorTriggerWithoutStartRelatedToDueGuess due (alarmTrigger alarm) fixed
-                pure $ Just alarm {alarmTrigger = fixed}
-              (Nothing, Just (Right _)) -> omitAlarm (alarmTrigger alarm)
-              (Nothing, Nothing) -> omitAlarm (alarmTrigger alarm)
-              (Just _, _) -> omitAlarm (alarmTrigger alarm)
-  alarms <- catMaybes <$> traverse fixAlarm todoAlarms
+      anchors = alarmAnchors (todoDateTimeStart todo) (mfilter staysInCalendar (todoDateTimeDueDuration todo))
+  alarms <- catMaybes <$> traverse (todoAlarmWithAnchor (todoDateTimeStart todo) (todoDateTimeDueDuration todo) anchors) (todoAlarms todo)
   pure todo {todoAlarms = alarms}
 
--- | Leave out a DUE that is not later than the DTSTART, and report it
-omitTodoDueNotLater :: (Applicative f) => (CalendarParseFixableError -> f ()) -> Todo -> f Todo
-omitTodoDueNotLater report todo = case todoDateTimeDueDuration todo of
-  Just (Left due) ->
-    (\mDue -> todo {todoDateTimeDueDuration = Left <$> mDue})
-      <$> omitEndNotLater report "DUE" dateTimeDueToEither (todoDateTimeStart todo) due
+-- | Make an alarm relative to the DUE if the to-do has nothing else, or leave it
+-- out.
+--
+-- An alarm relative to the start of a to-do with only a DUE most likely forgot
+-- to say that it is relative to the DUE, because START is the default.
+--
+-- [section 3.2.14](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.14)
+--
+-- @
+-- If the parameter is not specified on an allowable
+-- property, then the default is START.
+-- @
+todoAlarmWithAnchor ::
+  Maybe DateTimeStart ->
+  Maybe (Either DateTimeDue Duration) ->
+  Set AlarmTriggerRelationship ->
+  Alarm ->
+  Conform Void CalendarParseFixableError Void (Maybe Alarm)
+todoAlarmWithAnchor mStart mDueOrDuration anchors alarm = case alarmTrigger alarm of
+  TriggerDateTime _ -> pure (Just alarm)
+  TriggerDuration relationship duration
+    | S.member relationship anchors -> pure (Just alarm)
+    | otherwise -> case (mStart, mDueOrDuration) of
+        (Nothing, Just (Left due)) -> do
+          let fixed = TriggerDuration AlarmTriggerRelationshipEnd duration
+          emitFixableError $ CalendarParseFixableErrorTriggerWithoutStartRelatedToDueGuess due (alarmTrigger alarm) fixed
+          pure $ Just alarm {alarmTrigger = fixed}
+        (Nothing, Just (Right _)) -> omitAlarmWithoutAnchor (alarmTrigger alarm)
+        (Nothing, Nothing) -> omitAlarmWithoutAnchor (alarmTrigger alarm)
+        (Just _, _) -> omitAlarmWithoutAnchor (alarmTrigger alarm)
+
+-- | Leave out a DUE that is not later than the DTSTART.
+--
+-- This does not suffice for a calendar, where date-times still become floating
+-- when there is no VTIMEZONE for their TZID.
+todoDueLaterThanStartP :: Todo -> Conform Void CalendarParseFixableError Void Todo
+todoDueLaterThanStartP todo = case todoDateTimeDueDuration todo of
+  Just (Left due) -> do
+    mDue <- dateTimeDueLaterThanStartP (todoDateTimeStart todo) due
+    pure $ todo {todoDateTimeDueDuration = Left <$> mDue}
   Just (Right _) -> pure todo
   Nothing -> pure todo
 
@@ -669,32 +670,18 @@ makeTodo uid dateTimeStamp =
       todoOtherProperties = M.empty
     }
 
--- | Visit the time zones of a to-do, whose date-times become floating when the
--- visit gives no time zone.
-traverseTodoTimeZones ::
-  (Applicative f) =>
-  (TimeZoneIdentifierParam -> f (Maybe TimeZoneIdentifierParam)) ->
-  Todo ->
-  f Todo
-traverseTodoTimeZones visit todo =
+-- | The time zones that a to-do refers to
+todoTimeZoneIdentifierParams :: Todo -> Set TimeZoneIdentifierParam
+todoTimeZoneIdentifierParams todo =
   -- The undefined trick makes a new field a compile error here, so that
-  -- a new date-time field gets visited too.
+  -- a new date-time field gets looked at too.
   let Todo _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ = undefined
-   in ( \start rid dueDuration exdates rdates others alarms ->
-          todo
-            { todoDateTimeStart = start,
-              todoRecurrenceIdentifier = rid,
-              todoDateTimeDueDuration = dueDuration,
-              todoExceptionDateTimes = exdates,
-              todoRecurrenceDateTimes = rdates,
-              todoOtherProperties = others,
-              todoAlarms = alarms
-            }
-      )
-        <$> traverse (traverseDateTimeStartTimeZone visit) (todoDateTimeStart todo)
-        <*> traverse (traverseRecurrenceIdentifierTimeZone visit) (todoRecurrenceIdentifier todo)
-        <*> traverse (bitraverse (traverseDateTimeDueTimeZone visit) pure) (todoDateTimeDueDuration todo)
-        <*> (S.fromList <$> traverse (traverseExceptionDateTimesTimeZone visit) (S.toList (todoExceptionDateTimes todo)))
-        <*> (S.fromList <$> traverse (traverseRecurrenceDateTimesTimeZone visit) (S.toList (todoRecurrenceDateTimes todo)))
-        <*> traverseOtherPropertiesTimeZones visit (todoOtherProperties todo)
-        <*> traverse (traverseAlarmTimeZones visit) (todoAlarms todo)
+   in S.unions
+        [ foldMap dateTimeStartTimeZoneIdentifierParams (todoDateTimeStart todo),
+          foldMap recurrenceIdentifierTimeZoneIdentifierParams (todoRecurrenceIdentifier todo),
+          foldMap dateTimeDueTimeZoneIdentifierParams (lefts (maybeToList (todoDateTimeDueDuration todo))),
+          foldMap exceptionDateTimesTimeZoneIdentifierParams (todoExceptionDateTimes todo),
+          foldMap recurrenceDateTimesTimeZoneIdentifierParams (todoRecurrenceDateTimes todo),
+          otherPropertiesTimeZoneIdentifierParams (todoOtherProperties todo),
+          foldMap alarmTimeZoneIdentifierParams (todoAlarms todo)
+        ]

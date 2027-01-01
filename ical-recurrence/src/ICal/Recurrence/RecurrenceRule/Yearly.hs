@@ -202,22 +202,24 @@ yearlyDayCandidate
         -- Counted from the end, the week that a year does not have is the one
         -- before its first week, which is in the previous year.
         guard $ 1 <= wno && wno <= weeksInYear weekStart year
-        dow <- case byEveryWeekDayWeek byDays of
-          Nothing
-            -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
-            --
-            -- @
-            -- Similarly, if the BYMINUTE, BYHOUR, BYDAY,
-            -- BYMONTHDAY, or BYMONTH rule part were missing, the appropriate
-            -- minute, hour, day, or month would have been retrieved from the
-            -- "DTSTART" property.
-            -- @
-            --
-            -- A day of the month or of the year already says which day of the
-            -- week it is, so then there is nothing to retrieve.
-            | S.null byMonthDays && isNothing mYearDays -> [dayOfWeek d_]
-            | otherwise -> [Monday .. Sunday]
-          Just dows -> NE.toList dows
+        dow <-
+          if S.null byDays
+            then
+              -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+              --
+              -- @
+              -- Similarly, if the BYMINUTE, BYHOUR, BYDAY,
+              -- BYMONTHDAY, or BYMONTH rule part were missing, the appropriate
+              -- minute, hour, day, or month would have been retrieved from the
+              -- "DTSTART" property.
+              -- @
+              --
+              -- A day of the month or of the year already says which day of the
+              -- week it is, so then there is nothing to retrieve.
+              if S.null byMonthDays && isNothing mYearDays
+                then [dayOfWeek d_]
+                else [Monday .. Sunday]
+            else filter (\weekDay -> S.member (ByDayEvery weekDay) byDays) [Monday .. Sunday]
         d' <- maybeToList $ fromWeekDateWithStart weekStart year wno dow
         let (_, m', _) = toGregorian d'
         monthCondition <- case mMonth of

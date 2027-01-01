@@ -16,8 +16,9 @@ module ICal.Component.Alarm
     makeDisplayAlarm,
     makeEmailAlarm,
     alarmPropertyNames,
-    traverseAlarmTimeZones,
+    alarmTimeZoneIdentifierParams,
     alarmAnchors,
+    omitAlarmWithoutAnchor,
     validateAlarmAnchors,
   )
 where
@@ -35,6 +36,7 @@ import qualified Data.Set as S
 import Data.Validity
 import Data.Validity.Text ()
 import Data.Validity.Time ()
+import Data.Void
 import GHC.Generics (Generic)
 import ICal.Component.Class
 import ICal.ContentLine (ContentLineName)
@@ -42,6 +44,7 @@ import ICal.Parameter (AlarmTriggerRelationship (..), TimeZoneIdentifierParam)
 import ICal.Property
 import ICal.Property.Other (OtherProperty)
 import ICal.PropertyType
+import ICal.Repair
 
 -- | Alarm
 --
@@ -510,37 +513,16 @@ vAlarmP Component {..} = do
   -- REPEAT and DURATION
   mRepeat <- optionalPropertyP componentProperties
   mDuration <- optionalPropertyP componentProperties
-  alarmRepeatDuration <- case (mRepeat, mDuration) of
-    (Just r, Just d) -> pure $ Just (r, d)
-    (Nothing, Nothing) -> pure Nothing
-    (Just r, Nothing) -> do
-      emitFixableError $ CalendarParseFixableErrorAlarmRepeatWithoutDurationOmitted r
-      pure Nothing
-    (Nothing, Just d) -> do
-      emitFixableError $ CalendarParseFixableErrorAlarmDurationWithoutRepeatOmitted d
-      pure Nothing
+  alarmRepeatDuration <- infallible $ omitIncompleteRepeat mRepeat mDuration
 
   -- ATTENDEE
   alarmAttendees <- setOfPropertiesP componentProperties
   when (alarmAction == ActionEmail && S.null alarmAttendees) $ unfixableError $ CalendarParseErrorAlarm AlarmParseErrorMissingAttendees
 
   -- ATTACH
-  --
-  -- [section 3.6.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.6)
-  --
-  -- @
-  -- When the action is "AUDIO", the alarm can also include one and
-  -- only one "ATTACH" property,
-  -- @
-  --
-  -- Exact copies count too, so look for them before they collapse in a set.
   alarmAttachments <- case alarmAction of
-    ActionAudio ->
-      listOfPropertiesP componentProperties >>= \case
-        [] -> pure S.empty
-        attachment : omittedAttachments -> do
-          forM_ omittedAttachments $ emitFixableError . CalendarParseFixableErrorAudioAlarmAttachmentOmitted
-          pure $ S.singleton attachment
+    -- Exact copies count too, so look for them before they collapse in a set.
+    ActionAudio -> listOfPropertiesP componentProperties >>= infallible . firstAudioAttachment
     ActionDisplay -> setOfPropertiesP componentProperties
     ActionEmail -> setOfPropertiesP componentProperties
     ActionOther _ -> setOfPropertiesP componentProperties
@@ -551,6 +533,44 @@ vAlarmP Component {..} = do
   alarmReferenceIdentifiers <- setOfPropertiesP componentProperties
   alarmOtherProperties <- otherPropertiesP alarmPropertyNames componentProperties
   pure Alarm {..}
+
+-- | Leave out a REPEAT without a DURATION, or the other way around.
+--
+-- [section 3.6.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.6)
+--
+-- @
+-- ; 'duration' and 'repeat' are both OPTIONAL,
+-- ; and MUST NOT occur more than once each;
+-- ; but if one occurs, so MUST the other.
+-- @
+omitIncompleteRepeat ::
+  Maybe Repeat ->
+  Maybe Duration ->
+  Conform Void CalendarParseFixableError Void (Maybe (Repeat, Duration))
+omitIncompleteRepeat mRepeat mDuration = case (mRepeat, mDuration) of
+  (Just r, Just d) -> pure $ Just (r, d)
+  (Nothing, Nothing) -> pure Nothing
+  (Just r, Nothing) -> do
+    emitFixableError $ CalendarParseFixableErrorAlarmRepeatWithoutDurationOmitted r
+    pure Nothing
+  (Nothing, Just d) -> do
+    emitFixableError $ CalendarParseFixableErrorAlarmDurationWithoutRepeatOmitted d
+    pure Nothing
+
+-- | Leave out every attachment of an audio alarm except for the first.
+--
+-- [section 3.6.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.6)
+--
+-- @
+-- When the action is "AUDIO", the alarm can also include one and
+-- only one "ATTACH" property,
+-- @
+firstAudioAttachment :: [Attachment] -> Conform Void CalendarParseFixableError Void (Set Attachment)
+firstAudioAttachment = \case
+  [] -> pure S.empty
+  attachment : omittedAttachments -> do
+    forM_ omittedAttachments $ emitFixableError . CalendarParseFixableErrorAudioAlarmAttachmentOmitted
+    pure $ S.singleton attachment
 
 -- [section 3.6.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.6)
 --
@@ -726,17 +746,13 @@ makeEmailAlarm description alarmTrigger summary attendee =
       alarmOtherProperties = M.empty
     }
 
-traverseAlarmTimeZones ::
-  (Applicative f) =>
-  (TimeZoneIdentifierParam -> f (Maybe TimeZoneIdentifierParam)) ->
-  Alarm ->
-  f Alarm
-traverseAlarmTimeZones visit alarm =
+-- | The time zones that an alarm refers to
+alarmTimeZoneIdentifierParams :: Alarm -> Set TimeZoneIdentifierParam
+alarmTimeZoneIdentifierParams alarm =
   -- The undefined trick makes a new field a compile error here, so that
-  -- a new date-time field gets visited too.
+  -- a new date-time field gets looked at too.
   let Alarm _ _ _ _ _ _ _ _ _ _ _ _ = undefined
-   in (\others -> alarm {alarmOtherProperties = others})
-        <$> traverseOtherPropertiesTimeZones visit (alarmOtherProperties alarm)
+   in otherPropertiesTimeZoneIdentifierParams (alarmOtherProperties alarm)
 
 -- | What the alarms of an event or a to-do can be relative to, given its start
 -- and its end or duration
@@ -776,6 +792,13 @@ alarmAnchors mStart mEndOrDuration =
           [ [AlarmTriggerRelationshipStart | isJust mStart],
             [AlarmTriggerRelationshipEnd | hasEnd]
           ]
+
+-- | Leave out an alarm with this trigger, because its component does not have
+-- what the trigger is relative to.
+omitAlarmWithoutAnchor :: Trigger -> Conform Void CalendarParseFixableError Void (Maybe Alarm)
+omitAlarmWithoutAnchor trigger = do
+  emitFixableError $ CalendarParseFixableErrorAlarmWithoutAnchorOmitted trigger
+  pure Nothing
 
 {-# ANN validateAlarmAnchors ("DisableMutations" :: String) #-}
 validateAlarmAnchors :: Set AlarmTriggerRelationship -> [Alarm] -> Validation

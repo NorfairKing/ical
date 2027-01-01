@@ -147,6 +147,21 @@ spec = do
               reparsed <- shouldConformStrict $ parseComponentFromText @Todo $ renderComponentText parsed
               reparsed `shouldBe` parsed
 
+    it "refuses a DUE that cannot get the value type of its DTSTART, when parsing leniently" $ do
+      let rendered =
+            T.concat
+              [ "BEGIN:VTODO\r\n",
+                "DTSTAMP:19970610T172345Z\r\n",
+                "DTSTART;VALUE=DATE:99991230\r\n",
+                "DUE:99991231T120000\r\n",
+                "UID:due@example.com\r\n",
+                "END:VTODO\r\n"
+              ]
+      let start = DateTimeStartDate (Date (fromGregorian 9999 12 30))
+      let due = Right (DateTimeFloating (WholeLocalTime (fromGregorian 9999 12 31) (WholeTimeOfDay 12 0 0)))
+      case runConformLenient (parseComponentFromText @Todo rendered) of
+        Left err -> err `shouldBe` ICalParseErrorCalendar (CalendarParseErrorEndValueTypeUnfixable (ContentLineName "DUE") start due)
+        Right todo -> expectationFailure $ show todo
     -- [RFC 10051 section 11.1](https://datatracker.ietf.org/doc/html/rfc10051#section-11.1)
     --
     -- @

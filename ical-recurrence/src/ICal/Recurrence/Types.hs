@@ -22,7 +22,7 @@ module ICal.Recurrence.Types
     RecurrenceError (..),
     RecurrenceFixableError (..),
     unfixableErrorR,
-    emitFixableErrorR,
+    repairR,
     Resolv,
   )
 where
@@ -44,6 +44,7 @@ import ICal.Component.Todo
 import ICal.Parameter
 import ICal.Property
 import ICal.PropertyType
+import ICal.Repair
 import ICal.WholeTime
 
 -- | The recurrence sets of a whole calendar, by UID
@@ -293,8 +294,9 @@ type UnresolutionCtx = Map WholeUTCTime (UTCOffset, UTCOffset)
 unfixableErrorR :: RecurrenceError -> R a
 unfixableErrorR = R . lift . unfixableError
 
-emitFixableErrorR :: RecurrenceFixableError -> R ()
-emitFixableErrorR = R . lift . emitFixableError
+-- | Use a repair, which cannot fail.
+repairR :: Conform Void RecurrenceFixableError Void a -> R a
+repairR = R . lift . infallible
 
 -- Timezone resolution must not require the same timezone map.
 -- Otherwise it might infinitely loop.

@@ -18,6 +18,7 @@ library
       ICal.Component.Class
       ICal.Component.Event
       ICal.Component.FreeBusy
+      ICal.Component.InKnownTimeZones
       ICal.Component.Journal
       ICal.Component.TimeZone
       ICal.Component.Todo
@@ -44,6 +45,7 @@ library
       ICal.PropertyType.URI
       ICal.PropertyType.UTCOffset
       ICal.PropertyType.XMLReference
+      ICal.Repair
       ICal.UnfoldedLine
       ICal.WholeTime
   other-modules:

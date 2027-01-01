@@ -38,6 +38,7 @@ import ICal.Parameter.ValueDataType
 import ICal.PropertyType.CalAddress
 import ICal.PropertyType.Duration
 import ICal.PropertyType.URI
+import ICal.Repair
 
 -- [section 3.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2)
 --
@@ -654,7 +655,7 @@ instance IsParameter Encoding where
   --                    )
   -- @
   parameterP quoted =
-    unquotedParameterValueP (parameterName (Proxy :: Proxy Encoding)) quoted >>= \case
+    infallible (unquotedParameterValueP (parameterName (Proxy :: Proxy Encoding)) quoted) >>= \case
       "8BIT" -> pure Encoding8Bit
       "BASE64" -> pure EncodingBase64
       pv -> unfixableError $ ParameterParseErrorUnknownEncoding pv
@@ -728,7 +729,7 @@ instance IsParameter FormatType where
   --                ; defined in Section 4.2 of [RFC4288].
   -- @
   parameterP quoted = do
-    pv <- unquotedParameterValueP (parameterName (Proxy :: Proxy FormatType)) quoted
+    pv <- infallible $ unquotedParameterValueP (parameterName (Proxy :: Proxy FormatType)) quoted
     case T.splitOn "/" (CI.original (paramValueCI pv)) of
       [typeName, subtypeName] -> do
         let formatType =
@@ -1491,7 +1492,7 @@ instance IsParameter RecurrenceIdentifierRange where
   -- ; and all subsequent recurrence instances.
   -- @
   parameterP quoted =
-    unquotedParameterValueP (parameterName (Proxy :: Proxy RecurrenceIdentifierRange)) quoted >>= \case
+    infallible (unquotedParameterValueP (parameterName (Proxy :: Proxy RecurrenceIdentifierRange)) quoted) >>= \case
       "THISANDFUTURE" -> pure RecurrenceIdentifierRangeThisAndFuture
       pv -> unfixableError $ ParameterParseErrorUnknownRecurrenceIdentifierRange pv
 
@@ -1573,7 +1574,7 @@ instance IsParameter AlarmTriggerRelationship where
   --                    / "END")        ; Trigger off of end
   -- @
   parameterP quoted =
-    unquotedParameterValueP (parameterName (Proxy :: Proxy AlarmTriggerRelationship)) quoted >>= \case
+    infallible (unquotedParameterValueP (parameterName (Proxy :: Proxy AlarmTriggerRelationship)) quoted) >>= \case
       "START" -> pure AlarmTriggerRelationshipStart
       "END" -> pure AlarmTriggerRelationshipEnd
       pv -> unfixableError $ ParameterParseErrorUnknownAlarmTriggerRelationship pv
@@ -2255,7 +2256,7 @@ instance IsParameter RSVPExpectation where
   -- ; Default is FALSE
   -- @
   parameterP quoted =
-    unquotedParameterValueP (parameterName (Proxy :: Proxy RSVPExpectation)) quoted >>= \case
+    infallible (unquotedParameterValueP (parameterName (Proxy :: Proxy RSVPExpectation)) quoted) >>= \case
       "TRUE" -> pure RSVPExpectationTrue
       "FALSE" -> pure RSVPExpectationFalse
       pv -> unfixableError $ ParameterParseErrorUnknownRSVPExpectation pv
@@ -3174,7 +3175,7 @@ instance IsParameter Gap where
   -- gapparam      = "GAP" "=" dur-value
   -- @
   parameterP quoted = do
-    pv <- unquotedParameterValueP (parameterName (Proxy :: Proxy Gap)) quoted
+    pv <- infallible $ unquotedParameterValueP (parameterName (Proxy :: Proxy Gap)) quoted
     case runConformStrict (parseDuration (CI.original (paramValueCI pv))) of
       Left _ -> unfixableError $ ParameterParseErrorInvalidValue pv
       Right duration -> pure $ Gap duration

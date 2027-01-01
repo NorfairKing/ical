@@ -11,7 +11,20 @@
 {-# OPTIONS_GHC -fno-warn-orphans #-}
 
 module ICal.Component
-  ( module ICal.Component,
+  ( -- * Streams of calendars
+    parseICalendarFromContentLines,
+    parseVCalendarFromContentLines,
+    iCalendarB,
+
+    -- * Calendars
+    Calendar (..),
+    makeCalendar,
+    methodAllowsEvent,
+    calendarHasComponents,
+    calendarTimeZoneMap,
+    calendarTimeZoneIdentifierParams,
+
+    -- * Components
     module ICal.Component.Alarm,
     module ICal.Component.Class,
     module ICal.Component.Event,
@@ -26,33 +39,51 @@ import Conformance
 import Control.DeepSeq
 import Control.Monad
 import Data.DList (DList (..))
-import Data.Functor.Const (Const (..))
+import Data.Either (partitionEithers)
 import Data.List (find)
 import Data.List.NonEmpty (NonEmpty)
 import qualified Data.List.NonEmpty as NE
 import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as M
-import Data.Maybe (catMaybes, isJust, isNothing, mapMaybe, maybeToList)
+import Data.Maybe (catMaybes, isJust, isNothing, maybeToList)
 import Data.Proxy
 import Data.Set (Set)
 import qualified Data.Set as S
 import qualified Data.Text as T
+import qualified Data.Time as Time
 import Data.Traversable (mapAccumM)
 import Data.Validity
 import Data.Validity.Text ()
 import Data.Validity.Time ()
+import Data.Void
 import GHC.Generics (Generic)
-import ICal.Component.Alarm
-import ICal.Component.Class
-import ICal.Component.Event
-import ICal.Component.FreeBusy
+import ICal.Component.Alarm hiding (omitAlarmWithoutAnchor)
+-- These only repair what a component parser has parsed, so this module does not
+-- export them again.
+import ICal.Component.Class hiding
+  ( dateTimeDueBesideStartP,
+    dateTimeDueLaterThanStartP,
+    dateTimeEndBesideStartP,
+    dateTimeEndLaterThanStartP,
+    omitDurationBesideEnd,
+    recurrenceRulesBesideStartP,
+  )
+import ICal.Component.Event hiding (eventEndLaterThanStartP)
+import qualified ICal.Component.Event as Event
+import ICal.Component.FreeBusy hiding (freeBusyEndLaterThanStartP)
+import qualified ICal.Component.FreeBusy as FreeBusy
+import ICal.Component.InKnownTimeZones
 import ICal.Component.Journal
 import ICal.Component.TimeZone
-import ICal.Component.Todo
+import ICal.Component.Todo hiding (todoDueLaterThanStartP)
+import qualified ICal.Component.Todo as Todo
 import ICal.ContentLine
 import ICal.Parameter
 import ICal.Property
 import ICal.Property.Other (OtherProperty)
+import ICal.PropertyType
+import ICal.Repair
+import ICal.WholeTime
 
 -- | [section 3.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.4)
 --
@@ -84,9 +115,7 @@ parseICalendarFromContentLines contentLines = do
   case NE.nonEmpty calendars of
     Nothing -> unfixableError CalendarParseErrorStreamWithoutCalendars
     Just nonEmptyCalendars -> do
-      let calendarName = componentName (Proxy :: Proxy Calendar)
-      mapM_ (emitFixableError . CalendarParseFixableErrorComponentOutsideCalendarOmitted) $
-        M.keys (M.delete calendarName components)
+      infallible $ omitComponentsOutsideCalendar components
       pure nonEmptyCalendars
 
 -- [section 3.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.4)
@@ -105,6 +134,15 @@ parseVCalendarFromContentLines ::
     Calendar
 parseVCalendarFromContentLines =
   parseGeneralComponent >=> uncurry namedComponentP
+
+-- | Leave out every component that is not in a calendar.
+omitComponentsOutsideCalendar ::
+  Map ComponentName (NonEmpty Component) ->
+  Conform Void CalendarParseFixableError Void ()
+omitComponentsOutsideCalendar components = do
+  let calendarName = componentName (Proxy :: Proxy Calendar)
+  mapM_ (emitFixableError . CalendarParseFixableErrorComponentOutsideCalendarOmitted) $
+    M.keys (M.delete calendarName components)
 
 -- [section 3.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.4)
 --
@@ -370,14 +408,8 @@ validateCalendar calendar =
       -- value type as the "DTSTART" property contained within the
       -- recurring component.
       -- @
-      getConst $
-        traverseCalendarRecurrenceIdentifiers
-          ( \seriesStart recurrenceIdentifier ->
-              Const $
-                declare "The RECURRENCE-ID has the same form as the DTSTART of its series" $
-                  matchRecurrenceIdentifier seriesStart recurrenceIdentifier == recurrenceIdentifier
-          )
-          calendar,
+      declare "Each RECURRENCE-ID has the same form as the DTSTART of its series" $
+        all (uncurry recurrenceIdentifierHasFormOf) (calendarRecurrenceIdentifiersInSeries calendar),
       -- [section 3.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6)
       --
       -- @
@@ -499,25 +531,7 @@ instance IsComponent Calendar where
     -- Issue: https://github.com/NorfairKing/ical/issues/241
     -- Erratum: not submitted yet
 
-    mProductIdentifier <- optionalPropertyP componentProperties
-    calendarProductIdentifier <- case mProductIdentifier of
-      Just pid -> pure pid
-      -- The spec specifically says that prodid is required:
-      -- [section 3.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6)
-      --
-      -- @
-      --     ; The following are REQUIRED,
-      --     ; but MUST NOT occur more than once.
-      --     ;
-      --     prodid
-      -- @
-      -- However, ICloud still produced a calendar without a prodid on 2023-04-28, for example.
-      --
-      Nothing -> do
-        let added = ProductIdentifier "-//CompanyThatOutputsInvalidIcal/AppThatOutputsInvalidIcal//EN"
-        emitFixableError $ CalendarParseFixableErrorMissingProductIdentifier added
-        pure added
-
+    calendarProductIdentifier <- optionalPropertyP componentProperties >>= infallible . addMissingProductIdentifier
     calendarVersion <- requiredPropertyP componentProperties
 
     calendarCalendarScale <- optionalPropertyWithDefaultP defaultCalendarScale componentProperties
@@ -530,37 +544,28 @@ instance IsComponent Calendar where
     calendarRefreshInterval <- optionalPropertyP componentProperties
     calendarSource <- optionalPropertyP componentProperties
     calendarColor <- optionalPropertyP componentProperties
-    calendarNames <- listOfPropertiesP componentProperties >>= uniqueLanguagesP nameLanguage
-    calendarDescriptions <- listOfPropertiesP componentProperties >>= uniqueLanguagesP descriptionLanguage
+    calendarNames <- listOfPropertiesP componentProperties >>= infallible . uniqueNamesP
+    calendarDescriptions <- listOfPropertiesP componentProperties >>= infallible . uniqueDescriptionsP
     calendarCategories <- setOfPropertiesP componentProperties
     calendarImages <- listOfPropertiesP componentProperties
     calendarOtherProperties <- otherPropertiesP calendarPropertyNames componentProperties
 
-    calendarTimeZones <- subComponentsP componentSubcomponents >>= uniqueTimeZonesP
+    calendarTimeZones <- subComponentsP componentSubcomponents >>= infallible . uniqueTimeZonesP
     let timeZones :: CalendarTimeZones
         timeZones = CalendarTimeZones $ map (\timeZone -> (timeZoneId timeZone, timeZoneUTCOffsets timeZone)) calendarTimeZones
-    calendarEvents <- subComponentsWithP (vEventP timeZones) componentSubcomponents >>= omitEventsWithoutStart calendarMethod
+    calendarEvents <- subComponentsWithP (vEventP timeZones) componentSubcomponents >>= infallible . omitEventsWithoutStart calendarMethod
     calendarTodos <- subComponentsWithP (vTodoP timeZones) componentSubcomponents
     calendarJournals <- subComponentsWithP (vJournalP timeZones) componentSubcomponents
     calendarFreeBusys <- subComponentsP componentSubcomponents
 
     let calendar = Calendar {..}
     unless (calendarHasComponents calendar) $ unfixableError CalendarParseErrorCalendarWithoutComponents
-    withoutCopies <- omitCalendarCopies (emitFixableError . CalendarParseFixableErrorCopyOmitted) calendar
-    withUniqueUIDs <- replaceDuplicateUIDs (\old new -> emitFixableError (CalendarParseFixableErrorDuplicateUIDReplaced old new)) withoutCopies
-    withFloatingTimes <-
-      traverseCalendarTimeZones
-        ( \tzid ->
-            if any (timeZoneIdentifierParamRefersTo tzid . timeZoneId) calendarTimeZones
-              then pure (Just tzid)
-              else do
-                emitFixableError $ CalendarParseFixableErrorTimeZoneIdentifierWithoutTimeZone tzid
-                pure Nothing
-        )
-        withUniqueUIDs
-    -- Date-times that became floating can be compared when they could not before.
-    withLaterEnds <- omitCalendarEndsNotLater emitFixableError withFloatingTimes
-    traverseCalendarRecurrenceIdentifiers fixRecurrenceIdentifier withLaterEnds
+    infallible $
+      withoutCopiesP calendar
+        >>= uniqueUIDsP
+        >>= calendarInKnownTimeZonesP
+        >>= endsLaterThanStartsP
+        >>= recurrenceIdentifiersBesideSeriesP
 
   -- [section 3.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.4)
   --
@@ -685,8 +690,30 @@ makeCalendar prodId =
 methodAllowsEvent :: Maybe Method -> Event -> Bool
 methodAllowsEvent mMethod event = isJust mMethod || isJust (eventDateTimeStart event)
 
+-- | Give a calendar without a PRODID one that says that it was missing.
+--
+-- [section 3.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6)
+--
+-- @
+--     ; The following are REQUIRED,
+--     ; but MUST NOT occur more than once.
+--     ;
+--     prodid
+-- @
+--
+-- ICloud still produced a calendar without a PRODID on 2023-04-28, for example.
+addMissingProductIdentifier ::
+  Maybe ProductIdentifier ->
+  Conform Void CalendarParseFixableError Void ProductIdentifier
+addMissingProductIdentifier = \case
+  Just productIdentifier -> pure productIdentifier
+  Nothing -> do
+    let added = ProductIdentifier "-//CompanyThatOutputsInvalidIcal/AppThatOutputsInvalidIcal//EN"
+    emitFixableError $ CalendarParseFixableErrorMissingProductIdentifier added
+    pure added
+
 -- | Omit, with a fixable error, each event that needs a DTSTART but has none.
-omitEventsWithoutStart :: Maybe Method -> [Event] -> CP [Event]
+omitEventsWithoutStart :: Maybe Method -> [Event] -> Conform Void CalendarParseFixableError Void [Event]
 omitEventsWithoutStart mMethod =
   filterM $ \event -> do
     let allowed = methodAllowsEvent mMethod event
@@ -697,14 +724,14 @@ omitEventsWithoutStart mMethod =
 
 -- | Omit, with a fixable error, each VTIMEZONE that a TZID parameter value
 -- for an earlier one would also refer to.
-uniqueTimeZonesP :: [TimeZone] -> CP [TimeZone]
-uniqueTimeZonesP =
-  uniqueOnP
-    (tzidParam . timeZoneId)
-    (CalendarParseFixableErrorDuplicateTimeZoneOmitted . tzidParam . timeZoneId)
+uniqueTimeZonesP :: [TimeZone] -> Conform Void CalendarParseFixableError Void [TimeZone]
+uniqueTimeZonesP timeZones = do
+  let (kept, duplicates) = separateDuplicates [(tzidParam (timeZoneId timeZone), timeZone) | timeZone <- timeZones]
+  forM_ duplicates $ emitFixableError . CalendarParseFixableErrorDuplicateTimeZoneOmitted . tzidParam . timeZoneId
+  pure kept
 
--- | Omit, with a fixable error, each property in the same language as an
--- earlier one.
+-- | Omit, with a fixable error, each name in the same language as an earlier
+-- one.
 --
 -- [section 3.2.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.10)
 --
@@ -712,25 +739,33 @@ uniqueTimeZonesP =
 -- Otherwise, no default language is assumed.
 -- @
 --
--- So a property without a language may be in a different language than each of
--- the others, but nothing tells two properties without a language apart.
-uniqueLanguagesP :: (IsProperty property) => (property -> Maybe Language) -> [property] -> CP [property]
-uniqueLanguagesP language =
-  uniqueOnP
-    (fmap languageTag . language)
-    (CalendarParseFixableErrorDuplicateLanguageOmitted . propertyContentLineB)
+-- So a name without a language may be in a different language than each of the
+-- others, but nothing tells two names without a language apart.
+uniqueNamesP :: [Name] -> Conform Void CalendarParseFixableError Void [Name]
+uniqueNamesP names = do
+  let (kept, duplicates) = separateDuplicates [(languageTag <$> nameLanguage name, name) | name <- names]
+  forM_ duplicates $ emitFixableError . CalendarParseFixableErrorDuplicateLanguageOmitted . propertyContentLineB
+  pure kept
 
--- | Omit, with a fixable error, each value with the same key as an earlier one.
-uniqueOnP :: forall a key. (Ord key) => (a -> key) -> (a -> CalendarParseFixableError) -> [a] -> CP [a]
-uniqueOnP key duplicateError values = do
-  let keep :: (Set key, [a]) -> a -> CP (Set key, [a])
-      keep (seen, kept) value =
-        if S.member (key value) seen
-          then do
-            emitFixableError $ duplicateError value
-            pure (seen, kept)
-          else pure (S.insert (key value) seen, value : kept)
-  reverse . snd <$> foldM keep (S.empty, []) values
+-- | Omit, with a fixable error, each description in the same language as an
+-- earlier one, like 'uniqueNamesP'.
+uniqueDescriptionsP :: [Description] -> Conform Void CalendarParseFixableError Void [Description]
+uniqueDescriptionsP descriptions = do
+  let (kept, duplicates) = separateDuplicates [(languageTag <$> descriptionLanguage description, description) | description <- descriptions]
+  forM_ duplicates $ emitFixableError . CalendarParseFixableErrorDuplicateLanguageOmitted . propertyContentLineB
+  pure kept
+
+-- | The first value with each key, and the other values
+separateDuplicates :: (Ord key) => [(key, a)] -> ([a], [a])
+separateDuplicates keyed =
+  let go :: (Ord key) => Set key -> [(key, a)] -> [Either a a]
+      go seen = \case
+        [] -> []
+        (key, value) : rest ->
+          if S.member key seen
+            then Right value : go seen rest
+            else Left value : go (S.insert key seen) rest
+   in partitionEithers (go S.empty keyed)
 
 distinctOn :: (Ord key) => (a -> key) -> [a] -> Bool
 distinctOn key values = length values == S.size (S.fromList (map key values))
@@ -759,76 +794,180 @@ calendarHasComponents calendar =
 
 -- | The TZID parameter values of the date-times in a calendar.
 calendarTimeZoneIdentifierParams :: Calendar -> Set TimeZoneIdentifierParam
-calendarTimeZoneIdentifierParams =
-  getConst . traverseCalendarTimeZones (Const . S.singleton)
+calendarTimeZoneIdentifierParams calendar =
+  -- The undefined trick makes a new field a compile error here, so that
+  -- a new date-time field gets looked at too.
+  let Calendar _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ = undefined
+   in S.unions
+        [ foldMap eventTimeZoneIdentifierParams (calendarEvents calendar),
+          foldMap todoTimeZoneIdentifierParams (calendarTodos calendar),
+          foldMap journalTimeZoneIdentifierParams (calendarJournals calendar),
+          foldMap freeBusyTimeZoneIdentifierParams (calendarFreeBusys calendar),
+          foldMap timeZoneTimeZoneIdentifierParams (calendarTimeZones calendar),
+          otherPropertiesTimeZoneIdentifierParams (calendarOtherProperties calendar)
+        ]
 
--- | Make a recurrence identifier match the DTSTART of its series.
-fixRecurrenceIdentifier :: DateTimeStart -> RecurrenceIdentifier -> CP RecurrenceIdentifier
-fixRecurrenceIdentifier seriesStart recurrenceIdentifier = do
-  let matching = matchRecurrenceIdentifier seriesStart recurrenceIdentifier
-  when (matching /= recurrenceIdentifier) $
-    emitFixableError $
-      CalendarParseFixableErrorRecurrenceIdentifierGuess seriesStart recurrenceIdentifier matching
-  pure matching
-
--- | Visit every recurrence identifier in a calendar of which the series is in
--- the calendar too, with the DTSTART of that series.
+-- | Whether a recurrence identifier has the form of the DTSTART of the series
+-- that it identifies an instance of
 --
--- The series is the first component of the same kind with the same UID and a
--- DTSTART, but without a recurrence identifier.
-traverseCalendarRecurrenceIdentifiers ::
-  forall f.
-  (Applicative f) =>
-  (DateTimeStart -> RecurrenceIdentifier -> f RecurrenceIdentifier) ->
-  Calendar ->
-  f Calendar
-traverseCalendarRecurrenceIdentifiers visit calendar =
-  let visitComponents ::
-        forall component.
-        (component -> UID) ->
-        (component -> Maybe DateTimeStart) ->
-        (component -> Maybe RecurrenceIdentifier) ->
-        (Maybe RecurrenceIdentifier -> component -> component) ->
-        [component] ->
-        f [component]
-      visitComponents uidOf startOf recurrenceIdentifierOf withRecurrenceIdentifier components =
-        let seriesStarts :: Map UID DateTimeStart
-            seriesStarts =
-              M.fromListWith (\_ earlier -> earlier) $
-                mapMaybe
-                  ( \component -> case recurrenceIdentifierOf component of
-                      Nothing -> (,) (uidOf component) <$> startOf component
-                      Just _ -> Nothing
-                  )
-                  components
-            visitComponent :: component -> f component
-            visitComponent component =
-              case (,) <$> recurrenceIdentifierOf component <*> M.lookup (uidOf component) seriesStarts of
-                Nothing -> pure component
-                Just (recurrenceIdentifier, seriesStart) ->
-                  (\new -> withRecurrenceIdentifier (Just new) component) <$> visit seriesStart recurrenceIdentifier
-         in traverse visitComponent components
-   in ( \events todos journals ->
-          calendar
-            { calendarEvents = events,
-              calendarTodos = todos,
-              calendarJournals = journals
-            }
-      )
-        <$> visitComponents eventUID eventDateTimeStart eventRecurrenceIdentifier (\rid event -> event {eventRecurrenceIdentifier = rid}) (calendarEvents calendar)
-        <*> visitComponents todoUID todoDateTimeStart todoRecurrenceIdentifier (\rid todo -> todo {todoRecurrenceIdentifier = rid}) (calendarTodos calendar)
-        <*> visitComponents journalUID journalDateTimeStart journalRecurrenceIdentifier (\rid journal -> journal {journalRecurrenceIdentifier = rid}) (calendarJournals calendar)
+-- [section 3.8.4.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4.4)
+--
+-- @
+-- This property MUST have the same
+-- value type as the "DTSTART" property contained within the
+-- recurring component.
+-- Furthermore, this property MUST be specified
+-- as a date with local time if and only if the "DTSTART" property
+-- contained within the recurring component is specified as a date
+-- with local time.
+-- @
+--
+-- The recurring component is the series, rather than the component with the
+-- recurrence identifier, because the identifier is the original start of the
+-- instance:
+--
+-- @
+-- The property value is the original value of the "DTSTART" property
+-- of the recurrence instance.
+-- @
+{-# ANN recurrenceIdentifierHasFormOf ("DisableMutations" :: String) #-}
+recurrenceIdentifierHasFormOf :: DateTimeStart -> RecurrenceIdentifier -> Bool
+recurrenceIdentifierHasFormOf seriesStart recurrenceIdentifier =
+  case (seriesStart, recurrenceIdentifier) of
+    (DateTimeStartDate _, RecurrenceIdentifierDate _ _) -> True
+    (DateTimeStartDate _, RecurrenceIdentifierDateTime _ _) -> False
+    (DateTimeStartDateTime _, RecurrenceIdentifierDate _ _) -> False
+    (DateTimeStartDateTime start, RecurrenceIdentifierDateTime _ dateTime) ->
+      dateTimeIsFloating start == dateTimeIsFloating dateTime
+
+-- | Give a recurrence identifier the form of the DTSTART of its series.
+--
+-- See 'recurrenceIdentifierHasFormOf'.
+--
+-- Most instances start at the same time of day as the series, or at midnight
+-- when it starts on a date.
+-- So that is the guess for a date, and for a time in UTC of which the offset
+-- from UTC is unknown.
+recurrenceIdentifierBesideSeriesP :: DateTimeStart -> RecurrenceIdentifier -> Conform Void CalendarParseFixableError Void RecurrenceIdentifier
+recurrenceIdentifierBesideSeriesP seriesStart recurrenceIdentifier =
+  let keep :: Conform Void CalendarParseFixableError Void RecurrenceIdentifier
+      keep = pure recurrenceIdentifier
+      replaceWith :: RecurrenceIdentifier -> Conform Void CalendarParseFixableError Void RecurrenceIdentifier
+      replaceWith new = do
+        emitFixableError $ CalendarParseFixableErrorRecurrenceIdentifierGuess seriesStart recurrenceIdentifier new
+        pure new
+      -- The local time with this time of day that a time in UTC is, somewhere.
+      --
+      -- Offsets from UTC span more than a day, so for some times of day there
+      -- are two such local times.
+      -- This leaves out the offsets below -1000, where hardly anyone lives.
+      --
+      -- If the local time is in a year that cannot be written, this is the
+      -- clock time in UTC.
+      localTimeAtTimeOfDay :: WholeTimeOfDay -> WholeUTCTime -> WholeLocalTime
+      localTimeAtTimeOfDay timeOfDay ut =
+        let WholeLocalTime earliestDay earliestTimeOfDay = utcOffsetUTCToLocalTime (UTCOffset (negate (10 * 60 * 60))) ut
+            day :: Time.Day
+            day = if timeOfDay >= earliestTimeOfDay then earliestDay else Time.addDays 1 earliestDay
+            localTime :: WholeLocalTime
+            localTime = WholeLocalTime day timeOfDay
+         in if isValid localTime
+              then localTime
+              else wholeUTCToLocalTime Time.utc ut
+   in case seriesStart of
+        DateTimeStartDate _ -> case recurrenceIdentifier of
+          RecurrenceIdentifierDate _ _ -> keep
+          RecurrenceIdentifierDateTime range dateTime ->
+            replaceWith $ RecurrenceIdentifierDate range $ Date $ case dateTime of
+              DateTimeFloating lt -> wholeLocalTimeDay lt
+              DateTimeUTC ut -> wholeLocalTimeDay $ localTimeAtTimeOfDay wholeMidnight ut
+              DateTimeZoned _ lt -> wholeLocalTimeDay lt
+        DateTimeStartDateTime (DateTimeFloating (WholeLocalTime _ tod)) -> case recurrenceIdentifier of
+          RecurrenceIdentifierDate range (Date day) -> replaceWith $ RecurrenceIdentifierDateTime range $ DateTimeFloating $ WholeLocalTime day tod
+          RecurrenceIdentifierDateTime range dateTime -> case dateTime of
+            DateTimeFloating _ -> keep
+            DateTimeUTC ut -> replaceWith $ RecurrenceIdentifierDateTime range $ DateTimeFloating $ localTimeAtTimeOfDay tod ut
+            DateTimeZoned _ lt -> replaceWith $ RecurrenceIdentifierDateTime range $ DateTimeFloating lt
+        DateTimeStartDateTime (DateTimeUTC (WholeUTCTime _ secondOfDay)) -> case recurrenceIdentifier of
+          RecurrenceIdentifierDate range (Date day) -> replaceWith $ RecurrenceIdentifierDateTime range $ DateTimeUTC $ WholeUTCTime day secondOfDay
+          RecurrenceIdentifierDateTime range dateTime -> case dateTime of
+            DateTimeFloating lt -> replaceWith $ RecurrenceIdentifierDateTime range $ DateTimeUTC $ wholeLocalTimeToUTC Time.utc lt
+            DateTimeUTC _ -> keep
+            DateTimeZoned _ _ -> keep
+        DateTimeStartDateTime (DateTimeZoned tzid (WholeLocalTime _ tod)) -> case recurrenceIdentifier of
+          RecurrenceIdentifierDate range (Date day) -> replaceWith $ RecurrenceIdentifierDateTime range $ DateTimeZoned tzid $ WholeLocalTime day tod
+          RecurrenceIdentifierDateTime range dateTime -> case dateTime of
+            DateTimeFloating lt -> replaceWith $ RecurrenceIdentifierDateTime range $ DateTimeZoned tzid lt
+            DateTimeUTC _ -> keep
+            DateTimeZoned _ _ -> keep
+
+-- | The DTSTART of the series with each UID, among components of one kind.
+--
+-- The series is the first component with the UID and a DTSTART, but without a
+-- recurrence identifier.
+seriesStarts :: [(UID, Maybe RecurrenceIdentifier, Maybe DateTimeStart)] -> Map UID DateTimeStart
+seriesStarts components =
+  M.fromListWith
+    (\_ earlier -> earlier)
+    [(uid, start) | (uid, Nothing, Just start) <- components]
+
+-- | Every recurrence identifier in a calendar of which the series is in the
+-- calendar too, with the DTSTART of that series.
+calendarRecurrenceIdentifiersInSeries :: Calendar -> [(DateTimeStart, RecurrenceIdentifier)]
+calendarRecurrenceIdentifiersInSeries calendar =
+  let inSeries :: [(UID, Maybe RecurrenceIdentifier, Maybe DateTimeStart)] -> [(DateTimeStart, RecurrenceIdentifier)]
+      inSeries components =
+        [ (start, recurrenceIdentifier)
+        | (uid, Just recurrenceIdentifier, _) <- components,
+          Just start <- [M.lookup uid (seriesStarts components)]
+        ]
+   in concat
+        [ inSeries [(eventUID event, eventRecurrenceIdentifier event, eventDateTimeStart event) | event <- calendarEvents calendar],
+          inSeries [(todoUID todo, todoRecurrenceIdentifier todo, todoDateTimeStart todo) | todo <- calendarTodos calendar],
+          inSeries [(journalUID journal, journalRecurrenceIdentifier journal, journalDateTimeStart journal) | journal <- calendarJournals calendar]
+        ]
+
+-- | Give every recurrence identifier the form of the DTSTART of its series, if
+-- the series is in the calendar too.
+recurrenceIdentifiersBesideSeriesP :: Calendar -> Conform Void CalendarParseFixableError Void Calendar
+recurrenceIdentifiersBesideSeriesP calendar = do
+  let eventStarts = seriesStarts [(eventUID event, eventRecurrenceIdentifier event, eventDateTimeStart event) | event <- calendarEvents calendar]
+  events <- forM (calendarEvents calendar) $ \event -> do
+    recurrenceIdentifier <- mRecurrenceIdentifierBesideSeriesP (M.lookup (eventUID event) eventStarts) (eventRecurrenceIdentifier event)
+    pure event {eventRecurrenceIdentifier = recurrenceIdentifier}
+  let todoStarts = seriesStarts [(todoUID todo, todoRecurrenceIdentifier todo, todoDateTimeStart todo) | todo <- calendarTodos calendar]
+  todos <- forM (calendarTodos calendar) $ \todo -> do
+    recurrenceIdentifier <- mRecurrenceIdentifierBesideSeriesP (M.lookup (todoUID todo) todoStarts) (todoRecurrenceIdentifier todo)
+    pure todo {todoRecurrenceIdentifier = recurrenceIdentifier}
+  let journalStarts = seriesStarts [(journalUID journal, journalRecurrenceIdentifier journal, journalDateTimeStart journal) | journal <- calendarJournals calendar]
+  journals <- forM (calendarJournals calendar) $ \journal -> do
+    recurrenceIdentifier <- mRecurrenceIdentifierBesideSeriesP (M.lookup (journalUID journal) journalStarts) (journalRecurrenceIdentifier journal)
+    pure journal {journalRecurrenceIdentifier = recurrenceIdentifier}
+  pure
+    calendar
+      { calendarEvents = events,
+        calendarTodos = todos,
+        calendarJournals = journals
+      }
+
+-- | Without a series or without a recurrence identifier, there is nothing to
+-- fit.
+mRecurrenceIdentifierBesideSeriesP :: Maybe DateTimeStart -> Maybe RecurrenceIdentifier -> Conform Void CalendarParseFixableError Void (Maybe RecurrenceIdentifier)
+mRecurrenceIdentifierBesideSeriesP mSeriesStart mRecurrenceIdentifier =
+  case mSeriesStart of
+    Nothing -> pure mRecurrenceIdentifier
+    Just seriesStart -> mapM (recurrenceIdentifierBesideSeriesP seriesStart) mRecurrenceIdentifier
 
 -- | Leave out every component that equals an earlier one, while its UID must be
--- unique, and report that UID.
+-- unique.
 --
 -- With a new UID, the copy would show up as another component.
-omitCalendarCopies :: (Monad m) => (UID -> m ()) -> Calendar -> m Calendar
-omitCalendarCopies report calendar = do
-  events <- omitCopies report eventUniqueUID (calendarEvents calendar)
-  todos <- omitCopies report todoUniqueUID (calendarTodos calendar)
-  journals <- omitCopies report journalUniqueUID (calendarJournals calendar)
-  freeBusys <- omitCopies report (Just . freebusyUID) (calendarFreeBusys calendar)
+withoutCopiesP :: Calendar -> Conform Void CalendarParseFixableError Void Calendar
+withoutCopiesP calendar = do
+  events <- omitCopiesP [(eventUniqueUID event, event) | event <- calendarEvents calendar]
+  todos <- omitCopiesP [(todoUniqueUID todo, todo) | todo <- calendarTodos calendar]
+  journals <- omitCopiesP [(journalUniqueUID journal, journal) | journal <- calendarJournals calendar]
+  freeBusys <- omitCopiesP [(Just (freebusyUID freeBusy), freeBusy) | freeBusy <- calendarFreeBusys calendar]
   pure
     calendar
       { calendarEvents = events,
@@ -837,37 +976,36 @@ omitCalendarCopies report calendar = do
         calendarFreeBusys = freeBusys
       }
 
-omitCopies ::
-  forall m component.
-  (Monad m, Ord component) =>
-  (UID -> m ()) ->
-  -- | The UID, if it must be unique
-  (component -> Maybe UID) ->
-  [component] ->
-  m [component]
-omitCopies report uniqueUIDOf components = do
-  let omitCopy :: Set component -> component -> m (Set component, Maybe component)
-      omitCopy seen component =
-        case uniqueUIDOf component of
+-- | Omit each component that equals an earlier one, given each component with
+-- its UID if that must be unique.
+omitCopiesP ::
+  forall component.
+  (Ord component) =>
+  [(Maybe UID, component)] ->
+  Conform Void CalendarParseFixableError Void [component]
+omitCopiesP components = do
+  let omitCopy :: Set component -> (Maybe UID, component) -> Conform Void CalendarParseFixableError Void (Set component, Maybe component)
+      omitCopy seen (mUniqueUID, component) =
+        case mUniqueUID of
           Nothing -> pure (seen, Just component)
           Just uid ->
             if S.member component seen
               then do
-                report uid
+                emitFixableError $ CalendarParseFixableErrorCopyOmitted uid
                 pure (seen, Nothing)
               else pure (S.insert component seen, Just component)
   (_, kept) <- mapAccumM omitCopy S.empty components
   pure (catMaybes kept)
 
 -- | Give each component without a recurrence identifier that has the UID of an
--- earlier one of the same kind a new UID, and report the old and the new one.
+-- earlier one of the same kind a new UID.
 --
 -- See [ref:UIDPerKind].
 --
 -- Components with a recurrence identifier keep their UID, so they stay with the
 -- first component that has it.
-replaceDuplicateUIDs :: (Monad m) => (UID -> UID -> m ()) -> Calendar -> m Calendar
-replaceDuplicateUIDs report calendar = do
+uniqueUIDsP :: Calendar -> Conform Void CalendarParseFixableError Void Calendar
+uniqueUIDsP calendar = do
   let allUIDs :: Set UID
       allUIDs =
         S.fromList $
@@ -877,16 +1015,16 @@ replaceDuplicateUIDs report calendar = do
               map journalUID (calendarJournals calendar),
               map freebusyUID (calendarFreeBusys calendar)
             ]
-  (uids1, events) <- replaceDuplicateUIDsIn report eventUniqueUID (\uid event -> event {eventUID = uid}) allUIDs (calendarEvents calendar)
-  (uids2, todos) <- replaceDuplicateUIDsIn report todoUniqueUID (\uid todo -> todo {todoUID = uid}) uids1 (calendarTodos calendar)
-  (uids3, journals) <- replaceDuplicateUIDsIn report journalUniqueUID (\uid journal -> journal {journalUID = uid}) uids2 (calendarJournals calendar)
-  (_, freeBusys) <- replaceDuplicateUIDsIn report (Just . freebusyUID) (\uid freeBusy -> freeBusy {freebusyUID = uid}) uids3 (calendarFreeBusys calendar)
+  (uids1, eventUIDs) <- replaceDuplicateUIDsP allUIDs [(eventUID event, eventRecurrenceIdentifier event) | event <- calendarEvents calendar]
+  (uids2, todoUIDs) <- replaceDuplicateUIDsP uids1 [(todoUID todo, todoRecurrenceIdentifier todo) | todo <- calendarTodos calendar]
+  (uids3, journalUIDs) <- replaceDuplicateUIDsP uids2 [(journalUID journal, journalRecurrenceIdentifier journal) | journal <- calendarJournals calendar]
+  (_, freeBusyUIDs) <- replaceDuplicateUIDsP uids3 [(freebusyUID freeBusy, Nothing) | freeBusy <- calendarFreeBusys calendar]
   pure
     calendar
-      { calendarEvents = events,
-        calendarTodos = todos,
-        calendarJournals = journals,
-        calendarFreeBusys = freeBusys
+      { calendarEvents = zipWith (\event uid -> event {eventUID = uid}) (calendarEvents calendar) eventUIDs,
+        calendarTodos = zipWith (\todo uid -> todo {todoUID = uid}) (calendarTodos calendar) todoUIDs,
+        calendarJournals = zipWith (\journal uid -> journal {journalUID = uid}) (calendarJournals calendar) journalUIDs,
+        calendarFreeBusys = zipWith (\freeBusy uid -> freeBusy {freebusyUID = uid}) (calendarFreeBusys calendar) freeBusyUIDs
       }
 
 eventUniqueUID :: Event -> Maybe UID
@@ -904,87 +1042,85 @@ uniqueUID uid = \case
   Nothing -> Just uid
   Just _ -> Nothing
 
--- | Give each component that has the UID of an earlier one, while it must be
--- unique, a new UID that is not taken.
+-- | Replace each UID that an earlier component has too by a new one that is not
+-- taken, except beside a recurrence identifier.
 --
 -- This also gives the UIDs that are taken afterwards.
-replaceDuplicateUIDsIn ::
-  forall m component.
-  (Monad m) =>
-  (UID -> UID -> m ()) ->
-  -- | The UID, if it must be unique
-  (component -> Maybe UID) ->
-  (UID -> component -> component) ->
+replaceDuplicateUIDsP ::
   Set UID ->
-  [component] ->
-  m (Set UID, [component])
-replaceDuplicateUIDsIn report uniqueUIDOf withUID takenBefore components = do
+  [(UID, Maybe RecurrenceIdentifier)] ->
+  Conform Void CalendarParseFixableError Void (Set UID, [UID])
+replaceDuplicateUIDsP takenBefore components = do
+  let unusedUID :: Set UID -> Word -> UID -> UID
+      unusedUID taken suffix (UID uid) =
+        let candidate = UID (T.concat [uid, "-", T.pack (show @Word suffix)])
+         in if S.member candidate taken
+              then unusedUID taken suffix candidate
+              else candidate
   -- The first component with a UID keeps it, the second one gets the suffix 2,
   -- and so on.
   -- Counting them, rather than looking for the first free suffix, keeps this
   -- fast for a producer that gives every component the same UID.
-  let replaceOne :: (Map UID Word, Set UID) -> component -> m ((Map UID Word, Set UID), component)
-      replaceOne (nextSuffixes, taken) component =
-        case uniqueUIDOf component of
-          Nothing -> pure ((nextSuffixes, taken), component)
-          Just uid -> case M.lookup uid nextSuffixes of
-            Nothing -> pure ((M.insert uid 2 nextSuffixes, taken), component)
+  let replaceOne :: (Map UID Word, Set UID) -> (UID, Maybe RecurrenceIdentifier) -> Conform Void CalendarParseFixableError Void ((Map UID Word, Set UID), UID)
+      replaceOne (nextSuffixes, taken) (uid, mRecurrenceIdentifier) =
+        case mRecurrenceIdentifier of
+          Just _ -> pure ((nextSuffixes, taken), uid)
+          Nothing -> case M.lookup uid nextSuffixes of
+            Nothing -> pure ((M.insert uid 2 nextSuffixes, taken), uid)
             Just suffix -> do
               let new = unusedUID taken suffix uid
-              report uid new
-              pure ((M.insert uid (suffix + 1) nextSuffixes, S.insert new taken), withUID new component)
+              emitFixableError $ CalendarParseFixableErrorDuplicateUIDReplaced uid new
+              pure ((M.insert uid (suffix + 1) nextSuffixes, S.insert new taken), new)
   ((_, takenAfter), replaced) <- mapAccumM replaceOne (M.empty, takenBefore) components
   pure (takenAfter, replaced)
 
--- | Add a suffix to a UID, as often as it takes to get one that is not taken.
-unusedUID :: Set UID -> Word -> UID -> UID
-unusedUID taken suffix (UID uid) =
-  let candidate = UID (T.concat [uid, "-", T.pack (show @Word suffix)])
-   in if S.member candidate taken
-        then unusedUID taken suffix candidate
-        else candidate
-
--- | Leave out every end that is not later than its start, and report it
-omitCalendarEndsNotLater :: (Applicative f) => (CalendarParseFixableError -> f ()) -> Calendar -> f Calendar
-omitCalendarEndsNotLater report calendar =
-  ( \events todos freeBusys ->
-      calendar
-        { calendarEvents = events,
-          calendarTodos = todos,
-          calendarFreeBusys = freeBusys
-        }
-  )
-    <$> traverse (omitEventEndNotLater report) (calendarEvents calendar)
-    <*> traverse (omitTodoDueNotLater report) (calendarTodos calendar)
-    <*> traverse (omitFreeBusyEndNotLater report) (calendarFreeBusys calendar)
-
--- | Visit the time zones of a calendar, whose date-times become floating when
--- the visit gives no time zone.
-traverseCalendarTimeZones ::
-  (Applicative f) =>
-  (TimeZoneIdentifierParam -> f (Maybe TimeZoneIdentifierParam)) ->
-  Calendar ->
-  f Calendar
-traverseCalendarTimeZones visit calendar =
+-- | Make every value floating that is in a time zone without a VTIMEZONE.
+--
+-- [section 3.6.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.5)
+--
+-- @
+-- An individual "VTIMEZONE" calendar component MUST be specified for
+-- each unique "TZID" parameter value specified in the iCalendar
+-- object.
+-- @
+calendarInKnownTimeZonesP :: Calendar -> Conform Void CalendarParseFixableError Void Calendar
+calendarInKnownTimeZonesP calendar = do
   -- The undefined trick makes a new field a compile error here, so that
-  -- a new field that holds date-times gets visited too.
+  -- a new date-time field gets looked at too.
   let Calendar _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ = undefined
-   in ( \events todos journals freeBusys timeZones others ->
-          calendar
-            { calendarEvents = events,
-              calendarTodos = todos,
-              calendarJournals = journals,
-              calendarFreeBusys = freeBusys,
-              calendarTimeZones = timeZones,
-              calendarOtherProperties = others
-            }
-      )
-        <$> traverse (traverseEventTimeZones visit) (calendarEvents calendar)
-        <*> traverse (traverseTodoTimeZones visit) (calendarTodos calendar)
-        <*> traverse (traverseJournalTimeZones visit) (calendarJournals calendar)
-        <*> traverse (traverseFreeBusyTimeZones visit) (calendarFreeBusys calendar)
-        <*> traverse (traverseTimeZoneTimeZones visit) (calendarTimeZones calendar)
-        <*> traverseOtherPropertiesTimeZones visit (calendarOtherProperties calendar)
+  let timeZoneIdentifiers :: [TimeZoneIdentifier]
+      timeZoneIdentifiers = map timeZoneId (calendarTimeZones calendar)
+  events <- mapM (eventInKnownTimeZonesP timeZoneIdentifiers) (calendarEvents calendar)
+  todos <- mapM (todoInKnownTimeZonesP timeZoneIdentifiers) (calendarTodos calendar)
+  journals <- mapM (journalInKnownTimeZonesP timeZoneIdentifiers) (calendarJournals calendar)
+  freeBusys <- mapM (freeBusyInKnownTimeZonesP timeZoneIdentifiers) (calendarFreeBusys calendar)
+  timeZones <- mapM (timeZoneInKnownTimeZonesP timeZoneIdentifiers) (calendarTimeZones calendar)
+  otherProperties <- otherPropertiesInKnownTimeZonesP timeZoneIdentifiers (calendarOtherProperties calendar)
+  pure
+    calendar
+      { calendarEvents = events,
+        calendarTodos = todos,
+        calendarJournals = journals,
+        calendarFreeBusys = freeBusys,
+        calendarTimeZones = timeZones,
+        calendarOtherProperties = otherProperties
+      }
+
+-- | Leave out every end that is not later than its start.
+--
+-- Parsing each component already does this, but date-times that became floating
+-- since then can be compared when they could not before.
+endsLaterThanStartsP :: Calendar -> Conform Void CalendarParseFixableError Void Calendar
+endsLaterThanStartsP calendar = do
+  events <- mapM Event.eventEndLaterThanStartP (calendarEvents calendar)
+  todos <- mapM Todo.todoDueLaterThanStartP (calendarTodos calendar)
+  freeBusys <- mapM FreeBusy.freeBusyEndLaterThanStartP (calendarFreeBusys calendar)
+  pure
+    calendar
+      { calendarEvents = events,
+        calendarTodos = todos,
+        calendarFreeBusys = freeBusys
+      }
 
 -- Gregorian is the only calendar scale, so this never renders anything and
 -- every mutation of it is an equivalent one.

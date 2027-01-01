@@ -12,7 +12,7 @@ import Control.Exception (displayException)
 import qualified Data.DList as DList
 import Data.List (tails)
 import qualified Data.Map.Strict as M
-import Data.Maybe (isJust, isNothing)
+import Data.Maybe (isJust, isNothing, mapMaybe)
 import qualified Data.Set as S
 import qualified Data.Text as T
 import Data.Time (fromGregorian)
@@ -20,8 +20,8 @@ import ICal.Component
 import ICal.Component.Gen
 import ICal.ContentLine (ParamValue (..))
 import ICal.ContentLine.Gen
-import ICal.Parameter (AlarmTriggerRelationship (..), Language (..), TimeZoneIdentifierParam (..))
-import ICal.Property (DateTimeEnd (..), DateTimeStamp (..), DateTimeStart (..), Description (..), Name (..), ProductIdentifier (..), RecurrenceIdentifier (..), TimeZoneIdentifier (..), Trigger (..), UID (..), makeDescription, makeName, timeZoneIdentifierParamRefersTo, timeZoneIdentifierParamsReferToSame)
+import ICal.Parameter (AlarmTriggerRelationship (..), Language (..), RecurrenceIdentifierRange (..), TimeZoneIdentifierParam (..))
+import ICal.Property (DateTimeEnd (..), DateTimeStamp (..), DateTimeStart (..), Description (..), Name (..), ProductIdentifier (..), RecurrenceIdentifier (..), TimeZoneIdentifier (..), TimeZoneOffsetFrom (..), TimeZoneOffsetTo (..), Trigger (..), UID (..), makeDescription, makeName, timeZoneIdentifierParamRefersTo, timeZoneIdentifierParamsReferToSame)
 import ICal.Property.Gen
 import ICal.PropertyType (Date (..), DateTime (..), Frequency (..), RecurrenceRule (..), UTCOffset (..), Until (..), makeRecurrenceRule, utcOffsetLocalTimeToUTC)
 import ICal.WholeTime (WholeLocalTime (..), WholeTimeOfDay (..), WholeUTCTime (..), wholeMidnight)
@@ -137,6 +137,62 @@ spec = do
                 shouldBeValid parsed
                 reparsed <- shouldConformStrict (componentP (componentB parsed) :: Conform CalendarParseError CalendarParseFixableError CalendarParseWarning Calendar)
                 reparsed `shouldBe` parsed
+
+    it "is not valid with a RECURRENCE-ID in another form than the DTSTART of its series" $ do
+      let day = fromGregorian 2020 01 01
+      let stamp = DateTimeStamp (WholeUTCTime day 0)
+      let start = Just (DateTimeStartDate (Date day))
+      let recurrenceIdentifier = Just (RecurrenceIdentifierDateTime Nothing (DateTimeFloating (WholeLocalTime day wholeMidnight)))
+      let event = makeEvent (UID "0") stamp
+      shouldBeInvalid
+        (makeCalendar (ProductIdentifier "Example"))
+          { calendarEvents =
+              [ event
+                  { eventDateTimeStart = start,
+                    eventRecurrenceIdentifier = recurrenceIdentifier
+                  },
+                event {eventDateTimeStart = start}
+              ]
+          }
+      let todo = makeTodo (UID "0") stamp
+      shouldBeInvalid
+        (makeCalendar (ProductIdentifier "Example"))
+          { calendarTodos =
+              [ todo
+                  { todoDateTimeStart = start,
+                    todoRecurrenceIdentifier = recurrenceIdentifier
+                  },
+                todo {todoDateTimeStart = start}
+              ]
+          }
+      let journal = makeJournal (UID "0") stamp
+      shouldBeInvalid
+        (makeCalendar (ProductIdentifier "Example"))
+          { calendarJournals =
+              [ journal
+                  { journalDateTimeStart = start,
+                    journalRecurrenceIdentifier = recurrenceIdentifier
+                  },
+                journal {journalDateTimeStart = start}
+              ]
+          }
+    it "keeps an override that equals another one" $ do
+      let day = fromGregorian 2020 01 01
+      let stamp = DateTimeStamp (WholeUTCTime day 0)
+      let recurrenceIdentifier = Just (RecurrenceIdentifierDate Nothing (Date day))
+      let event =
+            (makeEvent (UID "0") stamp)
+              { eventDateTimeStart = Just (DateTimeStartDate (Date day)),
+                eventRecurrenceIdentifier = recurrenceIdentifier
+              }
+      let withEvents = (makeCalendar (ProductIdentifier "Example")) {calendarEvents = [event, event]}
+      runConformStrict (componentP (componentB withEvents)) `shouldBe` Right withEvents
+      let todo = (makeTodo (UID "0") stamp) {todoRecurrenceIdentifier = recurrenceIdentifier}
+      let withTodos = (makeCalendar (ProductIdentifier "Example")) {calendarTodos = [todo, todo]}
+      runConformStrict (componentP (componentB withTodos)) `shouldBe` Right withTodos
+      let journal = (makeJournal (UID "0") stamp) {journalRecurrenceIdentifier = recurrenceIdentifier}
+      let withJournals = (makeCalendar (ProductIdentifier "Example")) {calendarJournals = [journal, journal]}
+      runConformStrict (componentP (componentB withJournals)) `shouldBe` Right withJournals
     it "gives the second of two series with the same UID a new one when an override is between them" $ do
       let startOn day = Just (DateTimeStartDate (Date (fromGregorian 2020 01 day)))
       let event = makeEvent (UID "0") (DateTimeStamp (WholeUTCTime (fromGregorian 2020 01 01) 0))
@@ -156,6 +212,61 @@ spec = do
                 notesWarnings = []
               }
           )
+    describe "RECURRENCE-ID of an event in another form than the DTSTART of its series" $ do
+      let day = fromGregorian 2020 01 03
+      let seriesDay = fromGregorian 2020 01 01
+      let time = WholeTimeOfDay 10 00 00
+      let seriesTime = WholeTimeOfDay 18 00 00
+      let onDate = RecurrenceIdentifierDate (Just RecurrenceIdentifierRangeThisAndFuture) (Date day)
+      let at = RecurrenceIdentifierDateTime (Just RecurrenceIdentifierRangeThisAndFuture)
+      let floating = at (DateTimeFloating (WholeLocalTime day time))
+      let inUTC = at (DateTimeUTC (WholeUTCTime day 36000))
+      let zoned = at (DateTimeZoned "A" (WholeLocalTime day time))
+      let identifiers = [onDate, floating, inUTC, zoned]
+      let zeroOffset = UTCOffset 0
+      let observances =
+            S.singleton $
+              TimeZoneObservanceStandard $
+                Standard $
+                  makeObservance (WholeLocalTime seriesDay wholeMidnight) (TimeZoneOffsetFrom zeroOffset) (TimeZoneOffsetTo zeroOffset)
+      let event = makeEvent (UID "0") (DateTimeStamp (WholeUTCTime seriesDay 0))
+      let parsedIdentifiers seriesStart recurrenceIdentifiers = do
+            let series = event {eventDateTimeStart = Just seriesStart}
+            let overrides = map (\identifier -> series {eventRecurrenceIdentifier = Just identifier}) recurrenceIdentifiers
+            let calendar =
+                  (makeCalendar (ProductIdentifier "Example"))
+                    { calendarEvents = series : overrides,
+                      calendarTimeZones = map (\name -> makeTimeZone (TimeZoneIdentifier name) observances) ["A", "B"]
+                    }
+            parsed <- shouldConformLenient (componentP (componentB calendar) :: Conform CalendarParseError CalendarParseFixableError CalendarParseWarning Calendar)
+            pure $ mapMaybe eventRecurrenceIdentifier (calendarEvents parsed)
+      it "names the instance that a time in UTC names, whichever offset the series had before it lost its time zone" $
+        forAll (choose (negate (10 * 3600), 14 * 3600 - 1)) $ \offset ->
+          forAllValid $ \timeOfDay -> do
+            let inUTCOf = RecurrenceIdentifierDateTime Nothing . DateTimeUTC . utcOffsetLocalTimeToUTC (UTCOffset offset)
+            let instanceStart = WholeLocalTime day timeOfDay
+            parsedIdentifiers (DateTimeStartDateTime (DateTimeFloating (WholeLocalTime seriesDay timeOfDay))) [inUTCOf instanceStart]
+              `shouldReturn` [RecurrenceIdentifierDateTime Nothing (DateTimeFloating instanceStart)]
+            parsedIdentifiers (DateTimeStartDate (Date seriesDay)) [inUTCOf (WholeLocalTime day wholeMidnight)]
+              `shouldReturn` [RecurrenceIdentifierDate Nothing (Date day)]
+      it "keeps the clock time in UTC when the instance would be after the year 9999" $ do
+        let lastDay = fromGregorian 9999 12 31
+        parsedIdentifiers
+          (DateTimeStartDateTime (DateTimeFloating (WholeLocalTime seriesDay time)))
+          [at (DateTimeUTC (WholeUTCTime lastDay 82800))]
+          `shouldReturn` [at (DateTimeFloating (WholeLocalTime lastDay (WholeTimeOfDay 23 00 00)))]
+      it "becomes a date for a series that starts on a date" $
+        parsedIdentifiers (DateTimeStartDate (Date seriesDay)) identifiers
+          `shouldReturn` [onDate, onDate, onDate, onDate]
+      it "becomes a floating time for a series that starts at a floating time" $
+        parsedIdentifiers (DateTimeStartDateTime (DateTimeFloating (WholeLocalTime seriesDay seriesTime))) identifiers
+          `shouldReturn` [at (DateTimeFloating (WholeLocalTime day seriesTime)), floating, at (DateTimeFloating (WholeLocalTime day seriesTime)), floating]
+      it "becomes a time that is not floating for a series that starts at a time in UTC" $
+        parsedIdentifiers (DateTimeStartDateTime (DateTimeUTC (WholeUTCTime seriesDay 64800))) identifiers
+          `shouldReturn` [at (DateTimeUTC (WholeUTCTime day 64800)), inUTC, inUTC, zoned]
+      it "becomes a time that is not floating for a series that starts at a time in a time zone" $
+        parsedIdentifiers (DateTimeStartDateTime (DateTimeZoned "B" (WholeLocalTime seriesDay seriesTime))) identifiers
+          `shouldReturn` [at (DateTimeZoned "B" (WholeLocalTime day seriesTime)), at (DateTimeZoned "B" (WholeLocalTime day time)), inUTC, zoned]
 
     it "keeps the last instance when the VTIMEZONE of a DTSTART is missing, whichever offset it had" $
       forAll (choose (negate (12 * 3600), 14 * 3600)) $ \offset -> do

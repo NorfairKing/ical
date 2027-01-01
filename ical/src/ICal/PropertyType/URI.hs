@@ -14,6 +14,8 @@ where
 
 import Conformance
 import Control.DeepSeq
+import Control.Monad (when)
+import Data.Maybe (isJust)
 import Data.Proxy
 import Data.String
 import Data.Text (Text)
@@ -22,10 +24,12 @@ import Data.Validity
 import Data.Validity.Text ()
 import Data.Validity.Time ()
 import Data.Validity.URI
+import Data.Void
 import GHC.Generics (Generic)
 import ICal.ContentLine
 import ICal.Parameter.ValueDataType
 import ICal.PropertyType.Class
+import ICal.Repair
 import qualified Network.URI as Network
 
 -- | URI
@@ -106,38 +110,12 @@ instance IsPropertyType URI where
   -- uri = <As defined in Section 3 of [RFC3986]>
   -- @
   propertyTypeP clv = do
-    -- RFC5545 specifically says in
-    -- [Section 3.3.13](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.13):
-    -- @
-    -- No additional content value encoding (i.e., BACKSLASH character
-    -- encoding, see Section 3.3.11) is defined for this value type.
-    -- @
-    -- This means that we must parse the URI from 'contentLineValueRaw' and not parse the 'ContentLineValue' as a 'Text' Property Type first instead.
-    -- However, some providers (such as Google, on 2023-09-27, for example) incorrectly encode commas in URL properties (or other properties with URI property type).
-    --
-    -- RFC7986 specifically mentions the problem of invalid URI parsing in
-    -- [Section 3](https://datatracker.ietf.org/doc/html/rfc7986#section-3)
-    -- @
-    -- For example, if a new property
-    -- "FOO" were defined with a default value type of URI and a URI value
-    -- with a comma was used, an iCalendar generator not aware of this fact
-    -- would likely treat the property value as "TEXT" and apply backslash
-    -- escaping to the comma in the value, effectively making it an invalid
-    -- URI value.
-    -- @
-    -- To solve this problem, we try to parse the URI correctly.
-    -- If that fails, we try to use a fixable error to try and parse the value
-    -- if it does succeed after decoding the content line value as a text
-    -- property type value instead.
     let t = contentLineValueRaw clv
     case parseURI t of
-      Just u -> pure u
-      Nothing -> do
-        case parseURI (unEscapeText t) of
-          Nothing -> unfixableError $ PropertyTypeParseErrorUnparseableURI t
-          Just uri -> do
-            emitFixableError $ PropertyTypeFixableErrorUrlTextEncoded t
-            pure uri
+      Just uri -> pure uri
+      Nothing ->
+        infallible (decodeURIEncodedAsText t)
+          >>= maybe (unfixableError $ PropertyTypeParseErrorUnparseableURI t) pure
 
   -- [section 3.3.13](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.13)
   --
@@ -145,6 +123,38 @@ instance IsPropertyType URI where
   -- uri = <As defined in Section 3 of [RFC3986]>
   -- @
   propertyTypeB = mkSimpleContentLineValue . renderURI
+
+-- | Decode a URI that was encoded as if it were a TEXT, if that is what it is.
+--
+-- [section 3.3.13](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.13)
+--
+-- @
+-- No additional content value encoding (i.e., BACKSLASH character
+-- encoding, see Section 3.3.11) is defined for this value type.
+-- @
+--
+-- However, some providers incorrectly encode commas in URLs, such as Google on
+-- 2023-09-27.
+--
+-- [RFC 7986 section 3](https://datatracker.ietf.org/doc/html/rfc7986#section-3)
+--
+-- @
+-- For example, if a new property
+-- "FOO" were defined with a default value type of URI and a URI value
+-- with a comma was used, an iCalendar generator not aware of this fact
+-- would likely treat the property value as "TEXT" and apply backslash
+-- escaping to the comma in the value, effectively making it an invalid
+-- URI value.
+-- @
+--
+-- The encoding as TEXT is one mistake to report, so what is wrong with the
+-- details of that encoding does not matter.
+decodeURIEncodedAsText :: Text -> Conform Void PropertyTypeFixableError Void (Maybe URI)
+decodeURIEncodedAsText t = do
+  let decoded = either absurd fst $ runConformLenient $ parseText t
+  let mURI = parseURI decoded
+  when (isJust mURI) $ emitFixableError $ PropertyTypeFixableErrorUrlTextEncoded t
+  pure mURI
 
 -- [section 3.3.13](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.13)
 --

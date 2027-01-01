@@ -14,7 +14,7 @@ module ICal.Component.Journal
   ( Journal (..),
     makeJournal,
     vJournalP,
-    traverseJournalTimeZones,
+    journalTimeZoneIdentifierParams,
     journalPropertyNames,
   )
 where
@@ -38,6 +38,7 @@ import ICal.Parameter (TimeZoneIdentifierParam)
 import ICal.Property
 import ICal.Property.Other (OtherProperty)
 import ICal.PropertyType
+import ICal.Repair
 
 -- | Journal Component
 --
@@ -372,7 +373,7 @@ vJournalP timeZones Component {..} = do
   journalSummary <- optionalPropertyP componentProperties
   journalURL <- optionalPropertyP componentProperties
 
-  journalRecurrenceRules <- listOfPropertiesP componentProperties >>= fixRecurrenceRules timeZones journalDateTimeStart
+  journalRecurrenceRules <- listOfPropertiesP componentProperties >>= infallible . recurrenceRulesBesideStartP timeZones journalDateTimeStart
   when (S.size journalRecurrenceRules > 1) $ emitWarning $ CalendarParseWarningMultipleRecurrenceRules journalRecurrenceRules
 
   journalAttachments <- setOfPropertiesP componentProperties
@@ -484,28 +485,16 @@ makeJournal uid dateTimeStamp =
       journalOtherProperties = M.empty
     }
 
--- | Visit the time zones of a journal, whose date-times become floating when the
--- visit gives no time zone.
-traverseJournalTimeZones ::
-  (Applicative f) =>
-  (TimeZoneIdentifierParam -> f (Maybe TimeZoneIdentifierParam)) ->
-  Journal ->
-  f Journal
-traverseJournalTimeZones visit journal =
+-- | The time zones that a journal refers to
+journalTimeZoneIdentifierParams :: Journal -> Set TimeZoneIdentifierParam
+journalTimeZoneIdentifierParams journal =
   -- The undefined trick makes a new field a compile error here, so that
-  -- a new date-time field gets visited too.
+  -- a new date-time field gets looked at too.
   let Journal _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ = undefined
-   in ( \start rid exdates rdates others ->
-          journal
-            { journalDateTimeStart = start,
-              journalRecurrenceIdentifier = rid,
-              journalExceptionDateTimes = exdates,
-              journalRecurrenceDateTimes = rdates,
-              journalOtherProperties = others
-            }
-      )
-        <$> traverse (traverseDateTimeStartTimeZone visit) (journalDateTimeStart journal)
-        <*> traverse (traverseRecurrenceIdentifierTimeZone visit) (journalRecurrenceIdentifier journal)
-        <*> (S.fromList <$> traverse (traverseExceptionDateTimesTimeZone visit) (S.toList (journalExceptionDateTimes journal)))
-        <*> (S.fromList <$> traverse (traverseRecurrenceDateTimesTimeZone visit) (S.toList (journalRecurrenceDateTimes journal)))
-        <*> traverseOtherPropertiesTimeZones visit (journalOtherProperties journal)
+   in S.unions
+        [ foldMap dateTimeStartTimeZoneIdentifierParams (journalDateTimeStart journal),
+          foldMap recurrenceIdentifierTimeZoneIdentifierParams (journalRecurrenceIdentifier journal),
+          foldMap exceptionDateTimesTimeZoneIdentifierParams (journalExceptionDateTimes journal),
+          foldMap recurrenceDateTimesTimeZoneIdentifierParams (journalRecurrenceDateTimes journal),
+          otherPropertiesTimeZoneIdentifierParams (journalOtherProperties journal)
+        ]

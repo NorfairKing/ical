@@ -9,7 +9,8 @@ module ICal.PropertyType.Period
     isUTCPeriod,
     periodsP,
     validatePeriodsTimeZone,
-    traversePeriodsTimeZone,
+    periodTimeZone,
+    periodTimeZoneIdentifierParams,
   )
 where
 
@@ -19,7 +20,10 @@ import Data.Either (isRight)
 import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.List.NonEmpty as NE
 import qualified Data.Map.Strict as M
+import Data.Maybe (maybeToList)
 import Data.Proxy
+import Data.Set (Set)
+import qualified Data.Set as S
 import Data.Text (Text)
 import qualified Data.Text as T
 import Data.Validity
@@ -31,6 +35,7 @@ import ICal.PropertyType.Class
 import ICal.PropertyType.Date
 import ICal.PropertyType.DateTime
 import ICal.PropertyType.Duration
+import ICal.Repair
 import ICal.WholeTime
 
 -- | Period
@@ -237,7 +242,7 @@ instance IsPropertyType UTCPeriod where
   -- ; of time.
   -- @
   propertyTypeP clv = do
-    t <- contentLineValueRaw <$> conformMapAll absurd id id (withoutTimeZoneIdentifierP clv)
+    t <- contentLineValueRaw <$> infallible (withoutTimeZoneIdentifierP clv)
     (startStr, endStr) <- splitPeriod t
     start <- parseDateTimeUTC startStr
     parseUTCPeriodFrom t start endStr
@@ -357,9 +362,7 @@ withPeriodsTimeZoneP clv periods = do
   case lookupParam (contentLineValueParams clv) of
     Nothing -> pure periods
     Just conformTzid
-      | all isUTCPeriod periods -> do
-          _ <- conformMapAll absurd id id $ withoutTimeZoneIdentifierP clv
-          pure periods
+      | all isUTCPeriod periods -> periods <$ infallible (withoutTimeZoneIdentifierP clv)
       | otherwise -> case traverse floatingPeriod periods of
           Nothing -> unfixableError $ PropertyTypeParseErrorUnparseablePeriod (contentLineValueRaw clv)
           Just localPeriods -> do
@@ -400,22 +403,9 @@ validatePeriodsTimeZone (period :| periods) =
   declare "The periods have the same TZID, or all have none" $
     all ((== periodTimeZone period) . periodTimeZone) periods
 
--- | Visit the time zone that the periods of one property share, only once.
--- The periods become floating when the visit gives no time zone.
-traversePeriodsTimeZone ::
-  (Applicative f) =>
-  (TimeZoneIdentifierParam -> f (Maybe TimeZoneIdentifierParam)) ->
-  NonEmpty Period ->
-  f (NonEmpty Period)
-traversePeriodsTimeZone visit periods@(period :| _) =
-  let withTimeZone :: Maybe TimeZoneIdentifierParam -> Period -> Period
-      withTimeZone mTzid = \case
-        PeriodFloating p -> PeriodFloating p
-        PeriodUTC p -> PeriodUTC p
-        PeriodZoned _ p -> maybe (PeriodFloating p) (`PeriodZoned` p) mTzid
-   in case periodTimeZone period of
-        Nothing -> pure periods
-        Just tzid -> (\mTzid -> NE.map (withTimeZone mTzid) periods) <$> visit tzid
+-- | The time zone that a period is in, if any
+periodTimeZoneIdentifierParams :: Period -> Set TimeZoneIdentifierParam
+periodTimeZoneIdentifierParams = S.fromList . maybeToList . periodTimeZone
 
 -- | Parse a period without a time zone, so it is either floating or in UTC.
 --
@@ -494,7 +484,7 @@ parseUTCPeriodFrom :: Text -> WholeUTCTime -> Text -> Conform PropertyTypeParseE
 parseUTCPeriodFrom t start endStr = do
   -- Otherwise the whitespace would stop the strict parsing of each alternative,
   -- so that the error of the last one hides that it is fixable.
-  strippedEndStr <- ignoreSurroundingWhitespace endStr
+  strippedEndStr <- infallible $ ignoreSurroundingWhitespace endStr
   period <-
     if canBeUTC strippedEndStr
       then UTCPeriodStartEnd start <$> parseDateTimeUTC strippedEndStr
@@ -527,7 +517,7 @@ parseLocalPeriodFrom :: Text -> WholeLocalTime -> Text -> Conform PropertyTypePa
 parseLocalPeriodFrom t start endStr = do
   -- Otherwise the whitespace would stop the strict parsing of each alternative,
   -- so that the error of the last one hides that it is fixable.
-  strippedEndStr <- ignoreSurroundingWhitespace endStr
+  strippedEndStr <- infallible $ ignoreSurroundingWhitespace endStr
   period <-
     (LocalPeriodStartEnd start <$> parseDateTimeFloating strippedEndStr)
       `altConform` (LocalPeriodStartDuration start <$> parseDuration strippedEndStr)

@@ -78,6 +78,7 @@ import Data.Validity.Containers ()
 import Data.Validity.Text
 import Data.Void
 import GHC.Generics (Generic)
+import ICal.Repair
 import ICal.UnfoldedLine
 import Text.Megaparsec
 import Text.Megaparsec.Char
@@ -460,32 +461,51 @@ conformContentLineFromUnfoldedLine ::
   UnfoldedLine ->
   Conform String ContentLineFixableError Void (Maybe ContentLine)
 conformContentLineFromUnfoldedLine (UnfoldedLine t) = do
+  cleaned <- infallible $ omitControlCharacters t
+  (name, writtenParams, raw) <- conformFromEither $ left errorBundlePretty $ parse contentLinePartsP "" cleaned
+  infallible $ do
+    params <- omitNonAsciiParameters writtenParams
+    omitNonAsciiProperty
+      ContentLine
+        { contentLineName = name,
+          contentLineValue =
+            ContentLineValue
+              { contentLineValueParams = paramMap params,
+                contentLineValueRaw = raw
+              }
+        }
+
+-- | Leave out the characters that no content line may contain.
+omitControlCharacters :: Text -> Conform Void ContentLineFixableError Void Text
+omitControlCharacters t = do
   let isValueChar :: Char -> Bool
       isValueChar = validationIsValid . validateValueChar
-  let controls = T.filter (not . isValueChar) t
+  let (kept, controls) = T.partition isValueChar t
   unless (T.null controls) $ emitFixableError $ ContentLineFixableErrorControlCharacters controls
-  let cleaned = T.filter isValueChar t
-  (name, allParams, raw) <- conformFromEither $ left errorBundlePretty $ parse contentLinePartsP "" cleaned
-  let isAsciiName :: CI Text -> Bool
-      isAsciiName = T.all Char.isAscii . CI.original
-  let (params, nonAsciiParams) = partition (isAsciiName . unParamName . fst) allParams
-  forM_ nonAsciiParams $ \(n, _) ->
-    emitFixableError $ ContentLineFixableErrorNonAsciiParameterName (CI.original (unParamName n))
-  if isAsciiName (unContentLineName name)
-    then
-      pure $
-        Just
-          ContentLine
-            { contentLineName = name,
-              contentLineValue =
-                ContentLineValue
-                  { contentLineValueParams = paramMap params,
-                    contentLineValueRaw = raw
-                  }
-            }
+  pure kept
+
+-- | Leave out every parameter with a name that is not ASCII.
+omitNonAsciiParameters ::
+  [(ParamName, NonEmpty ParamValue)] ->
+  Conform Void ContentLineFixableError Void [(ParamName, NonEmpty ParamValue)]
+omitNonAsciiParameters params = do
+  let (kept, omitted) = partition (isAsciiName . unParamName . fst) params
+  forM_ omitted $ \(name, _) ->
+    emitFixableError $ ContentLineFixableErrorNonAsciiParameterName (CI.original (unParamName name))
+  pure kept
+
+-- | Leave out a property with a name that is not ASCII.
+omitNonAsciiProperty :: ContentLine -> Conform Void ContentLineFixableError Void (Maybe ContentLine)
+omitNonAsciiProperty contentLine = do
+  let name = unContentLineName (contentLineName contentLine)
+  if isAsciiName name
+    then pure (Just contentLine)
     else do
-      emitFixableError $ ContentLineFixableErrorNonAsciiPropertyName (CI.original (unContentLineName name))
+      emitFixableError $ ContentLineFixableErrorNonAsciiPropertyName (CI.original name)
       pure Nothing
+
+isAsciiName :: CI Text -> Bool
+isAsciiName = T.all Char.isAscii . CI.original
 
 -- [section 3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1)
 --

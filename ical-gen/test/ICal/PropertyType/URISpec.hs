@@ -22,6 +22,9 @@ spec = do
     propertyTypeSpec @URI
     -- [check:tag PropertyTypeParseErrorUnparseableURI] Make sure that this still reaches the error.
     propertyTypeRefusesSpec @URI (mkSimpleContentLineValue "no uri") (PropertyTypeParseErrorUnparseableURI "no uri")
+    it "does not report an encoding mistake in a value that is no URI without it either" $
+      runConform (propertyTypeP @URI (mkSimpleContentLineValue "no uri"))
+        `shouldBe` Left (HaltedBecauseOfUnfixableError (PropertyTypeParseErrorUnparseableURI "no uri"))
 
     -- uri = <As defined in Section 3 of [RFC3986]>
     -- which requires a scheme, so a relative reference is not a URI.

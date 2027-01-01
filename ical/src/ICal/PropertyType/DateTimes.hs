@@ -14,7 +14,7 @@ module ICal.PropertyType.DateTimes
     dateTimesP,
     parseDateTimesUTC,
     toSet,
-    traverseDateTimesTimeZone,
+    dateTimesTimeZoneIdentifierParams,
   )
 where
 
@@ -22,6 +22,8 @@ import Conformance
 import Control.DeepSeq
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.Proxy
+import Data.Set (Set)
+import qualified Data.Set as S
 import Data.Set.NonEmpty (NESet)
 import qualified Data.Set.NonEmpty as NES
 import Data.Text (Text)
@@ -36,6 +38,7 @@ import ICal.Parameter
 import ICal.PropertyType.Class
 import ICal.PropertyType.Date
 import ICal.PropertyType.DateTime
+import ICal.Repair
 import ICal.WholeTime
 
 data DateTimes
@@ -82,7 +85,7 @@ instance IsPropertyType DateTimes where
 dateTimesP :: ContentLineValue -> Conform PropertyTypeParseError PropertyTypeFixableError Void DateTimes
 dateTimesP clv@ContentLineValue {..}
   | endsInUTCDesignator contentLineValueRaw = do
-      _ <- conformMapAll absurd id id $ withoutTimeZoneIdentifierP clv
+      _ <- infallible $ withoutTimeZoneIdentifierP clv
       DateTimesUTC <$> parseDateTimesUTC contentLineValueRaw
   | otherwise = case lookupParam contentLineValueParams of
       Nothing -> DateTimesFloating . NES.map floorLocalTime <$> parseTimesNESetText dateTimeFloatingFormatStr contentLineValueRaw
@@ -126,14 +129,9 @@ toSet = \case
   DateTimesUTC us -> NES.map DateTimeUTC us
   DateTimesZoned tzid lts -> NES.map (DateTimeZoned tzid) lts
 
--- | Visit the time zone of date-times, which become floating when the visit
--- gives no time zone.
-traverseDateTimesTimeZone ::
-  (Applicative f) =>
-  (TimeZoneIdentifierParam -> f (Maybe TimeZoneIdentifierParam)) ->
-  DateTimes ->
-  f DateTimes
-traverseDateTimesTimeZone visit = \case
-  DateTimesFloating lts -> pure $ DateTimesFloating lts
-  DateTimesUTC us -> pure $ DateTimesUTC us
-  DateTimesZoned tzid lts -> maybe (DateTimesFloating lts) (`DateTimesZoned` lts) <$> visit tzid
+-- | The time zone that this is in, if any
+dateTimesTimeZoneIdentifierParams :: DateTimes -> Set TimeZoneIdentifierParam
+dateTimesTimeZoneIdentifierParams = \case
+  DateTimesFloating _ -> S.empty
+  DateTimesUTC _ -> S.empty
+  DateTimesZoned tzid _ -> S.singleton tzid

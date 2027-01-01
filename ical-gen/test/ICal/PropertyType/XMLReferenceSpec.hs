@@ -4,6 +4,7 @@
 module ICal.PropertyType.XMLReferenceSpec (spec) where
 
 import Conformance
+import Data.Void
 import ICal.ContentLine
 import ICal.PropertyType
 import ICal.PropertyType.Gen
@@ -12,14 +13,6 @@ import Test.Syd.Validity
 
 spec :: Spec
 spec = do
-  describe "encodeFragmentBrackets" $ do
-    it "encodes the brackets in the fragment" $
-      encodeFragmentBrackets "https://example.com/a.xml#b[1]" `shouldBe` "https://example.com/a.xml#b%5B1%5D"
-    it "leaves the brackets around an IPv6 address alone" $
-      encodeFragmentBrackets "https://[::1]/a.xml#b[1]" `shouldBe` "https://[::1]/a.xml#b%5B1%5D"
-    it "leaves a URI without a fragment alone" $
-      encodeFragmentBrackets "https://[::1]/a.xml" `shouldBe` "https://[::1]/a.xml"
-
   describe "XMLReference" $ do
     genValidSpec @XMLReference
     propertyTypeSpec @XMLReference
@@ -45,6 +38,9 @@ spec = do
     propertyTypeRefusesSpec @XMLReference
       (mkSimpleContentLineValue "no uri")
       (PropertyTypeParseErrorUnparseableURI "no uri")
+    it "does not report an encoding mistake in a value that is no URI without it either" $
+      runConform (propertyTypeP @XMLReference (mkSimpleContentLineValue "no uri"))
+        `shouldBe` Left (HaltedBecauseOfUnfixableError (PropertyTypeParseErrorUnparseableURI "no uri"))
     propertyTypeExampleSpec
       (mkSimpleContentLineValue "https://example.com/a.xml#xpointer(b)")
       (XMLReference "https://example.com/a.xml#xpointer(b)")
@@ -59,3 +55,15 @@ spec = do
                 notesWarnings = []
               }
           )
+    it "leaves the brackets around an IPv6 address alone when it encodes those in the fragment" $
+      runConformLenient (propertyTypeP (mkSimpleContentLineValue "https://[::1]/a.xml#b[1]"))
+        `shouldBe` Right
+          ( XMLReference "https://[::1]/a.xml#b%5B1%5D",
+            Notes
+              { notesFixableErrors = [PropertyTypeFixableErrorXMLReferenceUnencodedBrackets "https://[::1]/a.xml#b[1]"],
+                notesWarnings = []
+              }
+          )
+    it "leaves the brackets of a URI without a fragment alone" $
+      runConformLenient (propertyTypeP (mkSimpleContentLineValue "https://[::1]/a.xml"))
+        `shouldBe` (Left (PropertyTypeParseErrorXMLReferenceWithoutAnchor "https://[::1]/a.xml") :: Either PropertyTypeParseError (XMLReference, Notes PropertyTypeFixableError Void))

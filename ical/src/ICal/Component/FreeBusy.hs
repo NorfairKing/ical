@@ -14,8 +14,8 @@
 module ICal.Component.FreeBusy
   ( FreeBusy (..),
     makeFreeBusy,
-    traverseFreeBusyTimeZones,
-    omitFreeBusyEndNotLater,
+    freeBusyTimeZoneIdentifierParams,
+    freeBusyEndLaterThanStartP,
     freebusyPropertyNames,
   )
 where
@@ -33,6 +33,7 @@ import qualified Data.Set as S
 import Data.Validity
 import Data.Validity.Text ()
 import Data.Validity.Time ()
+import Data.Void
 import GHC.Generics (Generic)
 import ICal.Component.Class
 import ICal.ContentLine (ContentLineName)
@@ -40,6 +41,7 @@ import ICal.Parameter (TimeZoneIdentifierParam)
 import ICal.Property
 import ICal.Property.Other (OtherProperty)
 import ICal.PropertyType (UTCPeriod (..), durationSeconds)
+import ICal.Repair
 import ICal.WholeTime (WholeUTCTime, addSecondsToUTCTime)
 
 -- | Free/Busy component
@@ -372,9 +374,12 @@ vFreeBusyP Component {..} = do
   freebusyLinks <- setOfPropertiesP componentProperties
   freebusyReferenceIdentifiers <- setOfPropertiesP componentProperties
   freebusyOtherProperties <- otherPropertiesP freebusyPropertyNames componentProperties
-  omitFreeBusyEndNotLater emitFixableError FreeBusy {..}
+  infallible $ freeBusyEndLaterThanStartP FreeBusy {..}
 
--- | Leave out a DTEND that is not later than the DTSTART, and report it
+-- | Leave out a DTEND that is not later than the DTSTART.
+--
+-- This does not suffice for a calendar, where date-times still become floating
+-- when there is no VTIMEZONE for their TZID.
 --
 -- [section 3.8.2.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.2)
 --
@@ -384,11 +389,11 @@ vFreeBusyP Component {..} = do
 -- time MUST be specified in the UTC time format.  The value MUST be
 -- later in time than the value of the "DTSTART" property.
 -- @
-omitFreeBusyEndNotLater :: (Applicative f) => (CalendarParseFixableError -> f ()) -> FreeBusy -> f FreeBusy
-omitFreeBusyEndNotLater report freeBusy = case freebusyDateTimeEnd freeBusy of
-  Just end ->
-    (\mEnd -> freeBusy {freebusyDateTimeEnd = mEnd})
-      <$> omitEndNotLater report "DTEND" dateTimeEndToEither (freebusyDateTimeStart freeBusy) end
+freeBusyEndLaterThanStartP :: FreeBusy -> Conform Void CalendarParseFixableError Void FreeBusy
+freeBusyEndLaterThanStartP freeBusy = case freebusyDateTimeEnd freeBusy of
+  Just end -> do
+    mEnd <- dateTimeEndLaterThanStartP (freebusyDateTimeStart freeBusy) end
+    pure $ freeBusy {freebusyDateTimeEnd = mEnd}
   Nothing -> pure freeBusy
 
 -- [section 3.6.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.4)
@@ -469,24 +474,14 @@ makeFreeBusy uid dateTimeStamp =
       freebusyOtherProperties = M.empty
     }
 
--- | Visit the time zones of a free/busy component, whose date-times become floating when the
--- visit gives no time zone.
-traverseFreeBusyTimeZones ::
-  (Applicative f) =>
-  (TimeZoneIdentifierParam -> f (Maybe TimeZoneIdentifierParam)) ->
-  FreeBusy ->
-  f FreeBusy
-traverseFreeBusyTimeZones visit freeBusy =
+-- | The time zones that a free/busy component refers to
+freeBusyTimeZoneIdentifierParams :: FreeBusy -> Set TimeZoneIdentifierParam
+freeBusyTimeZoneIdentifierParams freeBusy =
   -- The undefined trick makes a new field a compile error here, so that
-  -- a new date-time field gets visited too.
+  -- a new date-time field gets looked at too.
   let FreeBusy _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ = undefined
-   in ( \start end others ->
-          freeBusy
-            { freebusyDateTimeStart = start,
-              freebusyDateTimeEnd = end,
-              freebusyOtherProperties = others
-            }
-      )
-        <$> traverse (traverseDateTimeStartTimeZone visit) (freebusyDateTimeStart freeBusy)
-        <*> traverse (traverseDateTimeEndTimeZone visit) (freebusyDateTimeEnd freeBusy)
-        <*> traverseOtherPropertiesTimeZones visit (freebusyOtherProperties freeBusy)
+   in S.unions
+        [ foldMap dateTimeStartTimeZoneIdentifierParams (freebusyDateTimeStart freeBusy),
+          foldMap dateTimeEndTimeZoneIdentifierParams (freebusyDateTimeEnd freeBusy),
+          otherPropertiesTimeZoneIdentifierParams (freebusyOtherProperties freeBusy)
+        ]

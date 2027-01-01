@@ -58,6 +58,7 @@ import Data.Set (Set)
 import qualified Data.Set as S
 import qualified Data.Set.NonEmpty as NES
 import qualified Data.Time as Time
+import Data.Void
 import ICal
 import ICal.PropertyType.DateTimes as DateTimes
 import ICal.Recurrence.RecurrenceRule
@@ -144,25 +145,34 @@ recurGroup ::
   R (Set (Occurrence component))
 recurGroup limit group = do
   let uid = recurringUID (NE.head group)
-  let series = NE.filter (isNothing . recurringRecurrenceIdentifier) group
-  -- One UID names one recurrence set, so two components that both leave out
-  -- the RECURRENCE-ID do not say which of them the overrides are overriding.
-  -- The spec does not define this case, and dropping one would discard what
-  -- the calendar said, so both series are expanded.
-  --
-  -- [section 3.8.4.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4.4)
-  --
-  -- @
-  -- The full range of calendar components specified by a recurrence set
-  -- is referenced by referring to just the "UID" property value
-  -- corresponding to the calendar component.  The "RECURRENCE-ID"
-  -- property allows the reference to an individual instance within the
-  -- recurrence set.
-  -- @
-  when (length series > 1) $ emitFixableErrorR $ RecurrenceFixableErrorMultipleSeries uid
+  series <- repairR $ allSeries uid $ NE.filter (isNothing . recurringRecurrenceIdentifier) group
   seriesOccurrences <- S.unions <$> mapM (expandRecurring limit) series
   overriding <- winningOverrides uid (NE.toList group)
   applyOverrides limit uid series overriding seriesOccurrences
+
+-- | Keep every series with the same UID.
+--
+-- One UID names one recurrence set, so two components that both leave out
+-- the RECURRENCE-ID do not say which of them the overrides are overriding.
+-- The spec does not define this case, and dropping one would discard what
+-- the calendar said, so both series are expanded.
+--
+-- [section 3.8.4.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4.4)
+--
+-- @
+-- The full range of calendar components specified by a recurrence set
+-- is referenced by referring to just the "UID" property value
+-- corresponding to the calendar component.  The "RECURRENCE-ID"
+-- property allows the reference to an individual instance within the
+-- recurrence set.
+-- @
+allSeries ::
+  UID ->
+  [Recurring component] ->
+  Conform Void RecurrenceFixableError Void [Recurring component]
+allSeries uid series = do
+  when (length series > 1) $ emitFixableError $ RecurrenceFixableErrorMultipleSeries uid
+  pure series
 
 -- Without overrides, looking for the instances that they replace would change
 -- nothing, so no test of the result can tell whether this skips that.
@@ -200,30 +210,10 @@ overrideOccurrences limit uid series overriding seriesOccurrences = do
       mKey <- mapM instanceKey (occurrenceStart occurrence)
       pure (mKey, occurrence)
   let originals = M.fromListWith (<>) [(key, [occurrence]) | (Just key, occurrence) <- keyedOccurrences]
-  -- An override that names no instance the series generates.  The spec says
-  -- nothing about this, and dropping the override would lose what the calendar
-  -- said, so it contributes its own instance and the calendar is reported as
-  -- needing a fix.
-  --
-  -- [section 3.8.4.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4.4)
-  --
-  -- @
-  -- The full range of calendar components specified by a recurrence set
-  -- is referenced by referring to just the "UID" property value
-  -- corresponding to the calendar component.  The "RECURRENCE-ID"
-  -- property allows the reference to an individual instance within the
-  -- recurrence set.
-  -- @
-  --
-  -- An override of an instance after the limit is not reported.
-  -- The rules are only expanded up to the limit, so not finding such an
-  -- instance does not mean that the series does not have it.
   forM_ (M.toList overriding) $ \(key, (named, _)) ->
     unless (key `M.member` originals) $ do
       seriesDays <- mapM (`dayInSeries` named) (mapMaybe recurringStart series)
-      unless (any (> limit) (catMaybes seriesDays)) $
-        emitFixableErrorR $
-          RecurrenceFixableErrorIdentifierUnmatched uid named
+      repairR $ keepUnmatchedOverride limit uid named (catMaybes seriesDays)
   let notOverridden = filter (maybe True (`M.notMember` overriding) . fst) keyedOccurrences
   let thisAndFuture =
         M.mapMaybe
@@ -246,6 +236,37 @@ overrideOccurrences limit uid series overriding seriesOccurrences = do
           let namedOriginals = M.findWithDefault (map recurringOccurrence series) key originals
           rescheduleThisAndFuture namedOriginals named override occurrence
   pure $ S.fromList rescheduled <> S.fromList (map (recurringOccurrence . snd) (M.elems overriding))
+
+-- | Keep an override that names no instance that the series generates.
+--
+-- The spec says nothing about this, and dropping the override would lose what
+-- the calendar said, so it contributes its own instance and the calendar is
+-- reported as needing a fix.
+--
+-- [section 3.8.4.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4.4)
+--
+-- @
+-- The full range of calendar components specified by a recurrence set
+-- is referenced by referring to just the "UID" property value
+-- corresponding to the calendar component.  The "RECURRENCE-ID"
+-- property allows the reference to an individual instance within the
+-- recurrence set.
+-- @
+--
+-- An override of an instance after the limit is not reported.
+-- The rules are only expanded up to the limit, so not finding such an
+-- instance does not mean that the series does not have it.
+keepUnmatchedOverride ::
+  Time.Day ->
+  UID ->
+  DateTimeStart ->
+  -- | The day of the instance, in the time zone of each series
+  [Time.Day] ->
+  Conform Void RecurrenceFixableError Void ()
+keepUnmatchedOverride limit uid named seriesDays =
+  unless (any (> limit) seriesDays) $
+    emitFixableError $
+      RecurrenceFixableErrorIdentifierUnmatched uid named
 
 -- | The last override that names an instance at or before a given one
 --
@@ -610,18 +631,27 @@ winningOverrides uid components = do
           named <- interpretDateTimeStart $ recurrenceIdentifierDateTimeStart identifier
           key <- instanceKey named
           pure (key, (named, recurring) :| [])
-  forM candidates $ \these -> do
-    let (_, winner, named) =
-          maximum $ NE.map (\(start, recurring) -> (recurringSequenceNumber recurring, recurring, start)) these
-    let tied =
-          NE.filter
-            ( \(_, recurring) ->
-                recurring /= winner
-                  && recurringSequenceNumber recurring == recurringSequenceNumber winner
-            )
-            these
-    unless (null tied) $ emitFixableErrorR $ RecurrenceFixableErrorIdentifierDuplicate uid named
-    pure (named, winner)
+  repairR $ mapM (latestOverride uid) candidates
+
+-- | Use the override with the highest SEQUENCE of those of the same instance, and
+-- the greatest one of those if there are several.
+latestOverride ::
+  (Ord component) =>
+  UID ->
+  NonEmpty (DateTimeStart, Recurring component) ->
+  Conform Void RecurrenceFixableError Void (DateTimeStart, Recurring component)
+latestOverride uid overrides = do
+  let (_, winner, named) =
+        maximum $ NE.map (\(start, recurring) -> (recurringSequenceNumber recurring, recurring, start)) overrides
+  let tied =
+        NE.filter
+          ( \(_, recurring) ->
+              recurring /= winner
+                && recurringSequenceNumber recurring == recurringSequenceNumber winner
+          )
+          overrides
+  unless (null tied) $ emitFixableError $ RecurrenceFixableErrorIdentifierDuplicate uid named
+  pure (named, winner)
 
 -- | The effective range of a RECURRENCE-ID, if it has one
 --
@@ -854,23 +884,26 @@ recurRecurrenceRules ::
   Set RecurrenceRule ->
   R (Set (Occurrence component))
 recurRecurrenceRules component limit start mEndOrDuration recurrenceRules = do
-  case S.toList recurrenceRules of
-    [] -> pure S.empty
-    [recurrenceRule] -> recurRecurrenceRule component limit start mEndOrDuration recurrenceRule
-    l -> do
-      -- The spec says:
-      --
-      -- [section 3.8.5.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.3)
-      --
-      -- @
-      -- The recurrence set generated with multiple "RRULE" properties is
-      -- undefined.
-      -- @
-      --
-      -- However, we choose to define it as the union of the
-      -- reccurence sets defined by the recurrence rules.
-      emitFixableErrorR $ RecurrenceFixableErrorMultipleRecurrenceRules recurrenceRules
-      S.unions <$> mapM (recurRecurrenceRule component limit start mEndOrDuration) l
+  rules <- repairR $ allRecurrenceRules recurrenceRules
+  S.unions <$> mapM (recurRecurrenceRule component limit start mEndOrDuration) rules
+
+-- | Use every recurrence rule, also if there are several.
+--
+-- [section 3.8.5.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.3)
+--
+-- @
+-- The recurrence set generated with multiple "RRULE" properties is
+-- undefined.
+-- @
+--
+-- We choose to define it as the union of the recurrence sets that each of the
+-- rules defines.
+allRecurrenceRules :: Set RecurrenceRule -> Conform Void RecurrenceFixableError Void [RecurrenceRule]
+allRecurrenceRules recurrenceRules = do
+  when (S.size recurrenceRules > 1) $
+    emitFixableError $
+      RecurrenceFixableErrorMultipleRecurrenceRules recurrenceRules
+  pure $ S.toList recurrenceRules
 
 recurRecurrenceRule ::
   (Ord component) =>

@@ -38,6 +38,7 @@ import Data.Validity.Text ()
 import Data.Void
 import Data.Word (Word8)
 import GHC.Generics (Generic)
+import ICal.Repair
 
 -- | An unfolded line of text, the required newlines are already stripped.
 --
@@ -134,6 +135,12 @@ instance Exception UnfoldingWarning where
     UnfoldingWarningLineTooLong -> "Line was too long, so not folded according to spec: \"Lines of text SHOULD NOT be longer than 75 octets, excluding the line break.\""
 
 -- | Decode the UTF-8 of lines that are still folded.
+decodeFoldedText :: ByteString -> Conform UnicodeException UnfoldingFixableError Void Text
+decodeFoldedText contents = case TE.decodeUtf8' contents of
+  Right t -> pure t
+  Left _ -> restoreCharactersSplitByFolds contents
+
+-- | Undo the folds that are in the middle of a character, and decode the UTF-8.
 --
 -- A line may only be folded between two characters, but some implementations
 -- count octets instead:
@@ -150,114 +157,124 @@ instance Exception UnfoldingWarning where
 -- The octets on either side of such a fold are not UTF-8 by themselves, so this
 -- has to happen before decoding.
 -- All other folds are left in place.
-decodeFoldedText :: ByteString -> Conform UnicodeException UnfoldingFixableError Void Text
-decodeFoldedText contents = case TE.decodeUtf8' contents of
-  Right t -> pure t
-  Left _ -> do
-    t <- conformFromEither $ TE.decodeUtf8' $ removeFoldsInsideCharacters contents
-    emitFixableError UnfoldingFixableErrorFoldedInsideCharacter
-    pure t
-
--- | Remove every fold that is followed by a UTF-8 continuation octet.
 --
--- In UTF-8, a continuation octet never follows white space, so such a fold can
--- only be in the middle of a character.
+-- In UTF-8, a continuation octet never follows white space, so a fold that is
+-- followed by one can only be in the middle of a character.
 --
 -- A line feed without a carriage return counts as a line break here too, because
 -- that mistake is only repaired after decoding.
-removeFoldsInsideCharacters :: ByteString -> ByteString
-removeFoldsInsideCharacters =
+--
+-- This fails if the text is not UTF-8 after that either, so that the error is
+-- about the encoding and not about the folds.
+restoreCharactersSplitByFolds :: ByteString -> Conform UnicodeException UnfoldingFixableError Void Text
+restoreCharactersSplitByFolds contents = do
   let isContinuationOctet :: Word8 -> Bool
       isContinuationOctet w = w .&. 0xc0 == 0x80
-      afterFoldInsideCharacter :: ByteString -> Maybe ByteString
+  let afterFoldInsideCharacter :: ByteString -> Maybe ByteString
       afterFoldInsideCharacter line = do
         (whiteSpace, rest) <- SB8.uncons line
         (octet, _) <- SB.uncons rest
         if (whiteSpace == ' ' || whiteSpace == '\t') && isContinuationOctet octet
           then Just rest
           else Nothing
-      withoutCarriageReturn :: ByteString -> ByteString
+  let withoutCarriageReturn :: ByteString -> ByteString
       withoutCarriageReturn line = fromMaybe line $ SB.stripSuffix "\r" line
-      go :: [ByteString] -> [ByteString]
-      go = \case
+  let unfoldCharacters :: [ByteString] -> [ByteString]
+      unfoldCharacters = \case
         [] -> []
         [line] -> [line]
         line : next : others -> case afterFoldInsideCharacter next of
-          Just rest -> withoutCarriageReturn line : go (rest : others)
-          Nothing -> line : "\n" : go (next : others)
-   in SB.concat . go . SB8.split '\n'
+          Just rest -> withoutCarriageReturn line : unfoldCharacters (rest : others)
+          Nothing -> line : "\n" : unfoldCharacters (next : others)
+  t <- conformFromEither $ TE.decodeUtf8' $ SB.concat $ unfoldCharacters $ SB8.split '\n' contents
+  emitFixableError UnfoldingFixableErrorFoldedInsideCharacter
+  pure t
 
 parseUnfoldedLines :: Text -> Conform UnfoldingError UnfoldingFixableError Void [UnfoldedLine]
 parseUnfoldedLines t
   | T.null t = pure []
   | otherwise = do
-      -- Normalize LF-only line endings to CRLF.
-      -- Many producers use LF instead of CRLF as required by the spec.
-      --
-      -- [section 3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1)
-      --
-      -- @
-      -- Content lines are delimited by a line break, which is a CRLF sequence
-      -- (CR character followed by LF character).
-      -- @
-      t' <-
-        if "\r\n" `T.isInfixOf` t
-          then normaliseLineBreaks t
-          else do
-            emitFixableError UnfoldingFixableErrorLFOnlyLineEndings
-            pure $ T.intercalate "\r\n" $ T.splitOn "\n" $ T.filter (/= '\r') t
-      let tryToParse =
-            pure
-              . map UnfoldedLine
-              -- Ignore the last, empty, line
-              . maybe [] fst
-              . unsnoc
-              -- [Section 3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1)
-              -- @
-              -- Content lines are delimited by a line break,
-              -- which is a CRLF sequence (CR character followed by LF character).
-              -- @
-              . T.splitOn "\r\n"
-              -- [Section 3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1)
-              -- @
-              -- Any sequence of CRLF followed immediately by a
-              -- single linear white-space character is ignored (i.e., removed) when
-              -- processing the content type.
-              -- @
-              -- Replace a newline + tab character.
-              . T.replace "\r\n\t" ""
-              -- Replace a newline + space character.
-              --
-              -- [Section 3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1)
-              -- @
-              -- The process of moving from this folded multiple-line representation
-              -- to its single-line representation is called "unfolding".  Unfolding
-              -- is accomplished by removing the CRLF and the linear white-space
-              -- character that immediately follows.
-              -- @
-              . T.replace "\r\n " ""
-      if T.takeEnd 2 t' == "\r\n"
-        then tryToParse t'
-        else do
-          let t'' = T.stripEnd t'
-          -- If the stream ends with END:VCALENDAR then we don't have to be
-          -- scared that it got cut off, so we can try to fix this error.
-          if T.takeEnd (T.length "END:VCALENDAR") t'' == "END:VCALENDAR"
-            then do
-              emitFixableError UnfoldingFixableErrorNoCRLFAtEnd
-              tryToParse (T.concat [t'', "\r\n"])
-            else unfixableError UnfoldingErrorNoCRLFAtEnd
+      withLineBreaks <- infallible $ normaliseLineBreaks t
+      complete <- addMissingLineBreakAtEnd withLineBreaks
+      pure
+        . map UnfoldedLine
+        -- Ignore the last, empty, line
+        . maybe [] fst
+        . unsnoc
+        -- [Section 3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1)
+        -- @
+        -- Content lines are delimited by a line break,
+        -- which is a CRLF sequence (CR character followed by LF character).
+        -- @
+        . T.splitOn "\r\n"
+        -- [Section 3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1)
+        -- @
+        -- Any sequence of CRLF followed immediately by a
+        -- single linear white-space character is ignored (i.e., removed) when
+        -- processing the content type.
+        -- @
+        -- Replace a newline + tab character.
+        . T.replace "\r\n\t" ""
+        -- Replace a newline + space character.
+        --
+        -- [Section 3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1)
+        -- @
+        -- The process of moving from this folded multiple-line representation
+        -- to its single-line representation is called "unfolding".  Unfolding
+        -- is accomplished by removing the CRLF and the linear white-space
+        -- character that immediately follows.
+        -- @
+        . T.replace "\r\n " ""
+        $ complete
+
+-- | Separate the lines by CRLF, and by nothing else.
+normaliseLineBreaks :: Text -> Conform Void UnfoldingFixableError Void Text
+normaliseLineBreaks t =
+  if "\r\n" `T.isInfixOf` t
+    then normaliseLoneLineBreaks t
+    else normaliseLFOnlyLineEndings t
+
+-- | Read every LF as a line break in a document without any CRLF, and remove
+-- every CR.
+--
+-- Many producers use LF instead of CRLF as required by the spec.
+--
+-- [section 3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1)
+--
+-- @
+-- Content lines are delimited by a line break, which is a CRLF sequence
+-- (CR character followed by LF character).
+-- @
+normaliseLFOnlyLineEndings :: Text -> Conform Void UnfoldingFixableError Void Text
+normaliseLFOnlyLineEndings t = do
+  emitFixableError UnfoldingFixableErrorLFOnlyLineEndings
+  pure $ T.intercalate "\r\n" $ T.splitOn "\n" $ T.filter (/= '\r') t
 
 -- | Read every LF that is not part of a CRLF as a line break, and remove every CR
 -- that is not part of one, so that no line holds a line break.
-normaliseLineBreaks :: Text -> Conform UnfoldingError UnfoldingFixableError Void Text
-normaliseLineBreaks t = do
+normaliseLoneLineBreaks :: Text -> Conform Void UnfoldingFixableError Void Text
+normaliseLoneLineBreaks t = do
   let segments = T.splitOn "\r\n" t
   when (any (T.any (== '\n')) segments) $
     emitFixableError UnfoldingFixableErrorLoneLineFeed
   when (any (T.any (== '\r')) segments) $
     emitFixableError UnfoldingFixableErrorLoneCarriageReturnRemoved
   pure $ T.intercalate "\r\n" $ concatMap (T.splitOn "\n" . T.filter (/= '\r')) segments
+
+-- | End the last line, if it is the end of a calendar.
+--
+-- Without that, the document may have been cut off.
+addMissingLineBreakAtEnd :: Text -> Conform UnfoldingError UnfoldingFixableError Void Text
+addMissingLineBreakAtEnd t =
+  if T.takeEnd 2 t == "\r\n"
+    then pure t
+    else do
+      let stripped = T.stripEnd t
+      if T.takeEnd (T.length "END:VCALENDAR") stripped == "END:VCALENDAR"
+        then do
+          emitFixableError UnfoldingFixableErrorNoCRLFAtEnd
+          pure $ T.concat [stripped, "\r\n"]
+        else unfixableError UnfoldingErrorNoCRLFAtEnd
 
 renderUnfoldedLines :: [UnfoldedLine] -> Text
 renderUnfoldedLines = LT.toStrict . LTB.toLazyText . unfoldedLinesB

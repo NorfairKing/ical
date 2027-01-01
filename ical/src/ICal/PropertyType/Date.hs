@@ -41,6 +41,7 @@ import GHC.Generics (Generic)
 import ICal.ContentLine
 import ICal.Parameter
 import ICal.PropertyType.Class
+import ICal.Repair
 import ICal.WholeTime (validateDay)
 
 -- | Date
@@ -108,7 +109,7 @@ instance IsPropertyType (NESet Date) where
   -- @
   -- exdate     = "EXDATE" exdtparam ":" exdtval *("," exdtval) CRLF
   -- @
-  propertyTypeP clv = conformMapAll absurd id id (withoutTimeZoneIdentifierP clv) >>= propertyTypeNESetP
+  propertyTypeP clv = infallible (withoutTimeZoneIdentifierP clv) >>= propertyTypeNESetP
 
   propertyTypeB = propertyTypeNESetB
 
@@ -124,7 +125,7 @@ dateAddDays diff (Date a) = Date $ Time.addDays diff a
 -- date               = date-value
 -- @
 dateP :: ContentLineValue -> Conform PropertyTypeParseError PropertyTypeFixableError Void Date
-dateP clv = conformMapAll absurd id id (withoutTimeZoneIdentifierP clv) >>= parseDate . contentLineValueRaw
+dateP clv = infallible (withoutTimeZoneIdentifierP clv) >>= parseDate . contentLineValueRaw
 
 -- | Omit the TZID of a DATE or of a time in UTC, as a fixable error.
 --

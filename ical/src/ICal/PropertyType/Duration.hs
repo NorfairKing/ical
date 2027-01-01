@@ -42,6 +42,7 @@ import ICal.ContentLine
 import ICal.Number
 import ICal.Parameter.ValueDataType
 import ICal.PropertyType.Class
+import ICal.Repair
 import Text.Megaparsec
 import Text.Megaparsec.Char
 import Text.Megaparsec.Char.Lexer
@@ -452,7 +453,7 @@ renderSign = \case
 -- dur-day    = 1*DIGIT "D"
 -- @
 parseDuration :: Text -> Conform PropertyTypeParseError PropertyTypeFixableError Void Duration
-parseDuration = ignoreSurroundingWhitespace >=> either (unfixableError . PropertyTypeParseErrorUnparseableDuration) pure . parse (go <* eof) ""
+parseDuration = infallible . ignoreSurroundingWhitespace >=> either (unfixableError . PropertyTypeParseErrorUnparseableDuration) pure . parse (go <* eof) ""
   where
     -- [RFC 5545 section 2](https://datatracker.ietf.org/doc/html/rfc5545#section-2)
     --

@@ -4,21 +4,23 @@
 module ICal.PropertyType.XMLReference
   ( XMLReference (..),
     hasAnchor,
-    encodeFragmentBrackets,
   )
 where
 
 import Conformance
 import Control.DeepSeq
+import Data.Maybe (isJust, isNothing)
 import Data.Proxy
 import Data.Text (Text)
 import qualified Data.Text as T
 import Data.Validity
+import Data.Void
 import GHC.Generics (Generic)
 import ICal.ContentLine
 import ICal.Parameter.ValueDataType
 import ICal.PropertyType.Class
 import ICal.PropertyType.URI
+import ICal.Repair
 import qualified Network.URI as Network
 
 -- | XML reference
@@ -68,11 +70,8 @@ instance IsPropertyType XMLReference where
   -- @
   propertyTypeP clv = do
     let t = contentLineValueRaw clv
-    uri <- case (parseURI t, parseURI (encodeFragmentBrackets t)) of
-      (Nothing, Just encoded) -> do
-        emitFixableError $ PropertyTypeFixableErrorXMLReferenceUnencodedBrackets t
-        pure encoded
-      _ -> propertyTypeP clv
+    encoded <- infallible $ encodeFragmentBrackets t
+    uri <- propertyTypeP clv {contentLineValueRaw = encoded}
     if hasAnchor uri
       then pure $ XMLReference uri
       else unfixableError $ PropertyTypeParseErrorXMLReferenceWithoutAnchor t
@@ -84,10 +83,8 @@ instance IsPropertyType XMLReference where
   -- @
   propertyTypeB = propertyTypeB . unXMLReference
 
-hasAnchor :: URI -> Bool
-hasAnchor = (`notElem` ["", "#"]) . Network.uriFragment . unURI
-
--- | Percent-encode the square brackets in the fragment of a URI.
+-- | Encode the square brackets in the fragment of a URI that has them, if that
+-- makes it a URI.
 --
 -- [RFC 3986 section 3.5](https://datatracker.ietf.org/doc/html/rfc3986#section-3.5)
 --
@@ -95,17 +92,29 @@ hasAnchor = (`notElem` ["", "#"]) . Network.uriFragment . unURI
 -- fragment    = *( pchar / "/" / "?" )
 -- @
 --
--- Needs an erratum: The example of an XML-REFERENCE has these brackets, as
--- XPointer predicates do, but the grammar of a fragment does not allow them.
+-- Needs an erratum: The example of an XML-REFERENCE has square brackets in
+-- its fragment, as XPointer predicates do, but the grammar of a fragment does
+-- not allow them.
 -- We follow the grammar, so strict parsing refuses the example.
 -- Issue: https://github.com/NorfairKing/ical/issues/249
 -- Erratum: not submitted yet
-encodeFragmentBrackets :: Text -> Text
-encodeFragmentBrackets t =
-  let (beforeFragment, fragment) = T.breakOn (T.pack "#") t
-      encodeBracket :: Char -> Text
+--
+-- The brackets around an IPv6 address are before the fragment, and belong
+-- there.
+encodeFragmentBrackets :: Text -> Conform Void PropertyTypeFixableError Void Text
+encodeFragmentBrackets t = do
+  let encodeBracket :: Char -> Text
       encodeBracket = \case
         '[' -> T.pack "%5B"
         ']' -> T.pack "%5D"
         c -> T.singleton c
-   in T.append beforeFragment (T.concatMap encodeBracket fragment)
+  let (beforeFragment, fragment) = T.breakOn (T.pack "#") t
+  let encoded = T.append beforeFragment (T.concatMap encodeBracket fragment)
+  if isNothing (parseURI t) && isJust (parseURI encoded)
+    then do
+      emitFixableError $ PropertyTypeFixableErrorXMLReferenceUnencodedBrackets t
+      pure encoded
+    else pure t
+
+hasAnchor :: URI -> Bool
+hasAnchor = (`notElem` ["", "#"]) . Network.uriFragment . unURI

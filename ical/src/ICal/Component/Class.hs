@@ -41,7 +41,7 @@ module ICal.Component.Class
     subComponentsP,
     subComponentsWithP,
     otherPropertiesP,
-    traverseOtherPropertiesTimeZones,
+    otherPropertiesTimeZoneIdentifierParams,
     validateOtherProperties,
     knownPropertyNames,
 
@@ -54,17 +54,19 @@ module ICal.Component.Class
     setOfPropertiesB,
     subComponentsB,
 
-    -- * General fixers
-    fixRecurrenceRules,
-    fixUntil,
+    -- * Parsers that fit a property to the start of its component
     CalendarTimeZones (..),
-    knownTimeZone,
-    latestUTCTime,
-    fixDateTimeEnd,
-    fixDateTimeDue,
-    fixEndValueType,
+    recurrenceRulesBesideStartP,
+    dateTimeEndBesideStartP,
+    dateTimeDueBesideStartP,
+    dateTimeEndLaterThanStartP,
+    dateTimeDueLaterThanStartP,
+    omitDurationBesideEnd,
+
+    -- * Ends
+    endIsLaterThanStartInCalendar,
     endIsLaterThanStart,
-    omitEndNotLater,
+    dateTimeIsFloating,
     dateTimeEndToEither,
     dateTimeEndFromEither,
     dateTimeDueToEither,
@@ -82,7 +84,7 @@ where
 import Conformance
 import Control.DeepSeq
 import Control.Exception
-import Control.Monad (forM, when)
+import Control.Monad (forM, join)
 import Data.CaseInsensitive (CI)
 import qualified Data.CaseInsensitive as CI
 import Data.DList (DList (..))
@@ -108,6 +110,7 @@ import ICal.Parameter (TimeZoneIdentifierParam)
 import ICal.Property
 import ICal.Property.Other
 import ICal.PropertyType
+import ICal.Repair
 import ICal.WholeTime
 
 -- | The name of a component, which is case-insensitive.
@@ -330,8 +333,13 @@ parseGeneralComponent ::
     (ComponentName, Component)
 parseGeneralComponent cls = do
   (component, rest) <- parseGeneralComponentHelper cls
-  mapM_ (emitFixableError . CalendarParseFixableErrorTrailingContentLinesOmitted) (NE.nonEmpty rest)
+  infallible $ omitTrailingContentLines rest
   pure component
+
+-- | Leave out the content lines after the end of a component.
+omitTrailingContentLines :: [ContentLine] -> Conform Void CalendarParseFixableError Void ()
+omitTrailingContentLines =
+  mapM_ (emitFixableError . CalendarParseFixableErrorTrailingContentLinesOmitted) . NE.nonEmpty
 
 -- [section 3.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6)
 --
@@ -1011,14 +1019,23 @@ namedComponentMapB component =
 requiredPropertyP :: forall a. (IsProperty a) => Map ContentLineName (NonEmpty ContentLineValue) -> CP a
 requiredPropertyP m = case M.lookup name m of
   Nothing -> unfixableError $ CalendarParseErrorMissingRequiredProperty name
-  Just (value :| restValues) -> do
-    case NE.nonEmpty restValues of
-      Nothing -> pure ()
-      Just (secondValue :| lastValues) ->
-        emitFixableError $ CalendarParseFixableErrorMoreThanOneRequiredPropertyValue name value secondValue lastValues
+  Just values -> do
+    value <- infallible $ firstRequiredPropertyValue name values
     conformMapAll CalendarParseErrorProperty CalendarParseFixableErrorProperty absurd $ propertyContentLineP (ContentLine name value)
   where
     name = propertyName (Proxy :: Proxy a)
+
+-- | Use only the first value of a property that must not occur more than once.
+firstRequiredPropertyValue ::
+  ContentLineName ->
+  NonEmpty ContentLineValue ->
+  Conform Void CalendarParseFixableError Void ContentLineValue
+firstRequiredPropertyValue name (value :| restValues) = do
+  case NE.nonEmpty restValues of
+    Nothing -> pure ()
+    Just (secondValue :| lastValues) ->
+      emitFixableError $ CalendarParseFixableErrorMoreThanOneRequiredPropertyValue name value secondValue lastValues
+  pure value
 
 requiredPropertyB :: (IsProperty property) => property -> Map ContentLineName (NonEmpty ContentLineValue)
 requiredPropertyB property =
@@ -1052,14 +1069,34 @@ parsedPropertyP contentLine parser = do
   errOrProperty <-
     conformMapAll CalendarParseErrorProperty CalendarParseFixableErrorProperty absurd $
       tryConformDetailed parser
-  case errOrProperty of
-    Left haltReason -> do
-      let reason = case haltReason of
-            HaltedBecauseOfUnfixableError err -> Left err
-            HaltedBecauseOfStrictness err -> Right err
-      emitFixableError $ CalendarParseFixableErrorUnparsablePropertyOmitted contentLine reason
+  infallible $ omitUnparsableProperty contentLine errOrProperty
+
+-- | Leave out a property that did not parse.
+omitUnparsableProperty ::
+  ContentLine ->
+  Either (HaltReason PropertyParseError PropertyFixableError) a ->
+  Conform Void CalendarParseFixableError Void (Maybe a)
+omitUnparsableProperty contentLine = \case
+  Left haltReason -> do
+    let reason = case haltReason of
+          HaltedBecauseOfUnfixableError err -> Left err
+          HaltedBecauseOfStrictness err -> Right err
+    emitFixableError $ CalendarParseFixableErrorUnparsablePropertyOmitted contentLine reason
+    pure Nothing
+  Right property -> pure (Just property)
+
+-- | Leave out a property that parsed, but into an invalid value.
+omitInvalidProperty ::
+  (Validity a) =>
+  ContentLine ->
+  a ->
+  Conform Void CalendarParseFixableError Void (Maybe a)
+omitInvalidProperty contentLine property =
+  if isValid property
+    then pure (Just property)
+    else do
+      emitFixableError $ CalendarParseFixableErrorInvalidPropertyOmitted contentLine
       pure Nothing
-    Right property -> pure (Just property)
 
 optionalPropertyP ::
   forall a.
@@ -1077,12 +1114,7 @@ optionalPropertyP m = case M.lookup name m of
         emitWarning $ CalendarParseWarningMoreThanOneOptionalPropertyValue name value secondValue lastValues
     let contentLine = ContentLine name value
     mProperty <- parsedPropertyP contentLine (propertyContentLineP contentLine)
-    case mProperty of
-      Just property
-        | not (isValid property) -> do
-            emitFixableError $ CalendarParseFixableErrorInvalidPropertyOmitted contentLine
-            pure Nothing
-      _ -> pure mProperty
+    infallible $ join <$> traverse (omitInvalidProperty contentLine) mProperty
   where
     name = propertyName (Proxy :: Proxy a)
 
@@ -1238,14 +1270,14 @@ validateDateTimeStartRRule dateTimeStart recurrenceRules =
 -- REQUIRED in all types of recurring calendar components that
 -- specify the "RRULE" property.
 -- @
-fixRecurrenceRules ::
+recurrenceRulesBesideStartP ::
   CalendarTimeZones ->
   Maybe DateTimeStart ->
   [RecurrenceRule] ->
-  CP (Set RecurrenceRule)
-fixRecurrenceRules timeZones mDateTimeStart recurrenceRules =
+  Conform Void CalendarParseFixableError Void (Set RecurrenceRule)
+recurrenceRulesBesideStartP timeZones mDateTimeStart recurrenceRules =
   case mDateTimeStart of
-    Just dateTimeStart -> S.fromList <$> traverse (fixUntil timeZones dateTimeStart) recurrenceRules
+    Just dateTimeStart -> S.fromList <$> traverse (untilBesideStartP timeZones dateTimeStart) recurrenceRules
     Nothing -> do
       mapM_ (emitFixableError . CalendarParseFixableErrorRecurrenceRuleOmittedWithoutStart) recurrenceRules
       pure S.empty
@@ -1271,12 +1303,13 @@ lookupTimeZoneOffsets tzid = \case
       [] -> TimeZoneOffsetsMissing
       found -> TimeZoneOffsets (concatMap snd found)
 
--- | Nothing if the calendar has no VTIMEZONE for this time zone, which makes its
--- date-times floating
-knownTimeZone :: CalendarTimeZones -> TimeZoneIdentifierParam -> Maybe TimeZoneIdentifierParam
-knownTimeZone timeZones tzid = case lookupTimeZoneOffsets tzid timeZones of
-  TimeZoneOffsetsMissing -> Nothing
-  TimeZoneOffsets _ -> Just tzid
+-- | Whether the calendar has a VTIMEZONE for this time zone, as far as is known
+--
+-- Date-times in one that it does not have become floating.
+hasTimeZone :: CalendarTimeZones -> TimeZoneIdentifierParam -> Bool
+hasTimeZone timeZones tzid = case lookupTimeZoneOffsets tzid timeZones of
+  TimeZoneOffsetsMissing -> False
+  TimeZoneOffsets _ -> True
 
 -- It turns out that certain ical providers such as Google Calendar may output invalid
 -- ICal that we still have to be able to deal with somehow.
@@ -1328,23 +1361,31 @@ knownTimeZone timeZones tzid = case lookupTimeZoneOffsets tzid timeZones of
 --
 -- When the calendar has no VTIMEZONE for the time zone reference, the DTSTART
 -- will become floating, so this already makes the UNTIL floating too.
-fixUntil ::
+-- An UNTIL in UTC then becomes the latest local time that it is in any time zone
+-- in use, for the same reason.
+untilBesideStartP ::
   CalendarTimeZones ->
   DateTimeStart ->
   RecurrenceRule ->
-  CP RecurrenceRule
-fixUntil timeZones dateTimeStart rrule =
+  Conform Void CalendarParseFixableError Void RecurrenceRule
+untilBesideStartP timeZones dateTimeStart rrule =
   case recurrenceRuleUntilCount rrule of
     Just (Left u) -> do
       let withUntil :: Until -> RecurrenceRule
           withUntil newUntil = rrule {recurrenceRuleUntilCount = Just $ Left newUntil}
-      let guess :: Until -> CP RecurrenceRule
+      let guess :: Until -> Conform Void CalendarParseFixableError Void RecurrenceRule
           guess newUntil = do
             emitFixableError $ CalendarParseFixableErrorUntilTypeGuess dateTimeStart u newUntil
             pure $ withUntil newUntil
-      let guessInTimeZone :: [UTCOffset] -> WholeLocalTime -> CP RecurrenceRule
-          guessInTimeZone offsets lt =
-            case latestUTCTime offsets lt of
+      let guessInTimeZone :: [UTCOffset] -> WholeLocalTime -> Conform Void CalendarParseFixableError Void RecurrenceRule
+          guessInTimeZone offsets lt = do
+            -- An offset that gives a time in a year that cannot be written
+            -- does not count.
+            -- An UNTIL at the very end of the year 9999 is a way to write
+            -- "forever", so that is not as unlikely as it looks.
+            let candidates :: [(WholeUTCTime, UTCOffset)]
+                candidates = filter (isValid . fst) $ map (\offset -> (utcOffsetLocalTimeToUTC offset lt, offset)) offsets
+            case fst <$> S.maxView (S.fromList candidates) of
               -- There is nothing to convert with, so this reads the local
               -- clock time as UTC.
               Nothing -> guess $ UntilDateTimeUTC $ wholeLocalTimeToUTC Time.utc lt
@@ -1376,34 +1417,19 @@ fixUntil timeZones dateTimeStart rrule =
             UntilDate (Date ud) -> guess $ UntilDateTimeFloating $ WholeLocalTime ud tod
             UntilDateTimeFloating _ -> pure rrule
             UntilDateTimeUTC ut -> do
-              let newUntil = UntilDateTimeFloating $ latestLocalTime ut
+              let furthestAhead :: WholeLocalTime
+                  furthestAhead = utcOffsetUTCToLocalTime (UTCOffset (14 * 60 * 60)) ut
+              -- If that is in a year that cannot be written, this uses the
+              -- clock time in UTC.
+              let newUntil =
+                    UntilDateTimeFloating $
+                      if isValid furthestAhead
+                        then furthestAhead
+                        else wholeUTCToLocalTime Time.utc ut
               emitFixableError $ CalendarParseFixableErrorUntilWithoutTimeZoneGuess dateTimeStart u newUntil
               pure $ withUntil newUntil
     Just (Right _) -> pure rrule
     Nothing -> pure rrule
-
--- | The latest local time that this is in any time zone in use.
---
--- If that is in a year that cannot be written, this is the clock time in UTC.
-latestLocalTime :: WholeUTCTime -> WholeLocalTime
-latestLocalTime ut =
-  let furthestAhead :: WholeLocalTime
-      furthestAhead = utcOffsetUTCToLocalTime (UTCOffset (14 * 60 * 60)) ut
-   in if isValid furthestAhead
-        then furthestAhead
-        else wholeUTCToLocalTime Time.utc ut
-
--- | The latest time in UTC that a local time can be with any of these offsets,
--- and the offset that gives it.
---
--- An offset that gives a time in a year that cannot be written does not count.
--- An UNTIL at the very end of the year 9999 is a way to write "forever", so
--- that is not as unlikely as it looks.
-latestUTCTime :: [UTCOffset] -> WholeLocalTime -> Maybe (WholeUTCTime, UTCOffset)
-latestUTCTime offsets lt =
-  let candidates :: [(WholeUTCTime, UTCOffset)]
-      candidates = filter (isValid . fst) $ map (\offset -> (utcOffsetLocalTimeToUTC offset lt, offset)) offsets
-   in fst <$> S.maxView (S.fromList candidates)
 
 -- [Appendix A.1](https://datatracker.ietf.org/doc/html/rfc5545#appendix-A.1)
 --
@@ -1417,7 +1443,11 @@ validateMDateTimeStartEndValueType mStart mEnd =
   case (mStart, mEnd) of
     (Just start, Just end) ->
       declare "The end has the same value type as the start" $
-        fixEndValueType start end == Just end
+        case (start, end) of
+          (DateTimeStartDate _, Left _) -> True
+          (DateTimeStartDateTime _, Right _) -> True
+          (DateTimeStartDate _, Right _) -> False
+          (DateTimeStartDateTime _, Left _) -> False
     _ -> valid
 
 -- | An end is floating exactly when its start is
@@ -1517,41 +1547,67 @@ endIsLaterThanStart start end = case (start, end) of
   (DateTimeStartDate _, Right _) -> True
   (DateTimeStartDateTime _, Left _) -> True
 
--- | Leave out an end that is not later than its start, and report it
-omitEndNotLater ::
-  (Applicative f) =>
-  (CalendarParseFixableError -> f ()) ->
-  ContentLineName ->
-  (end -> Either Date DateTime) ->
-  Maybe DateTimeStart ->
-  end ->
-  f (Maybe end)
-omitEndNotLater report name toEither mStart end = case mStart of
-  Just start
-    | not (endIsLaterThanStart start (toEither end)) ->
-        Nothing <$ report (CalendarParseFixableErrorEndNotLaterOmitted name start (toEither end))
-  _ -> pure (Just end)
+-- | Whether an end will be later than a start once the calendar has made the
+-- date-times in a time zone without a VTIMEZONE floating
+endIsLaterThanStartInCalendar :: CalendarTimeZones -> DateTimeStart -> Either Date DateTime -> Bool
+endIsLaterThanStartInCalendar timeZones start end =
+  let floatingTime :: DateTime -> Maybe WholeLocalTime
+      floatingTime = \case
+        DateTimeFloating lt -> Just lt
+        DateTimeUTC _ -> Nothing
+        DateTimeZoned tzid lt -> if hasTimeZone timeZones tzid then Nothing else Just lt
+      floatingStart :: Maybe WholeLocalTime
+      floatingStart = case start of
+        DateTimeStartDate _ -> Nothing
+        DateTimeStartDateTime dateTime -> floatingTime dateTime
+      floatingEnd :: Maybe WholeLocalTime
+      floatingEnd = case end of
+        Left _ -> Nothing
+        Right dateTime -> floatingTime dateTime
+   in fromMaybe (endIsLaterThanStart start end) $ (<) <$> floatingStart <*> floatingEnd
 
-fixDateTimeEnd :: CalendarTimeZones -> Maybe DateTimeStart -> DateTimeEnd -> CP (Maybe DateTimeEnd)
-fixDateTimeEnd timeZones mStart end =
-  fmap dateTimeEndFromEither <$> fixEnd timeZones "DTEND" mStart (dateTimeEndToEither end)
+dateTimeEndBesideStartP :: CalendarTimeZones -> Maybe DateTimeStart -> DateTimeEnd -> Conform CalendarParseError CalendarParseFixableError Void (Maybe DateTimeEnd)
+dateTimeEndBesideStartP timeZones mStart end =
+  fmap dateTimeEndFromEither <$> endBesideStartP timeZones "DTEND" mStart (dateTimeEndToEither end)
 
-fixDateTimeDue :: CalendarTimeZones -> Maybe DateTimeStart -> DateTimeDue -> CP (Maybe DateTimeDue)
-fixDateTimeDue timeZones mStart due =
-  fmap dateTimeDueFromEither <$> fixEnd timeZones "DUE" mStart (dateTimeDueToEither due)
+dateTimeDueBesideStartP :: CalendarTimeZones -> Maybe DateTimeStart -> DateTimeDue -> Conform CalendarParseError CalendarParseFixableError Void (Maybe DateTimeDue)
+dateTimeDueBesideStartP timeZones mStart due =
+  fmap dateTimeDueFromEither <$> endBesideStartP timeZones "DUE" mStart (dateTimeDueToEither due)
 
 -- | Make an end fit the start that it is beside, if any, or leave it out.
-fixEnd :: CalendarTimeZones -> ContentLineName -> Maybe DateTimeStart -> Either Date DateTime -> CP (Maybe (Either Date DateTime))
-fixEnd timeZones name mStart end = case mStart of
+--
+-- An end that gets the value type of its start still includes the time that it
+-- included.
+endBesideStartP :: CalendarTimeZones -> ContentLineName -> Maybe DateTimeStart -> Either Date DateTime -> Conform CalendarParseError CalendarParseFixableError Void (Maybe (Either Date DateTime))
+endBesideStartP timeZones name mStart end = case mStart of
   Nothing -> pure (Just end)
-  Just start -> do
-    case fixEndValueType start end of
-      Nothing -> unfixableError $ CalendarParseErrorEndValueTypeUnfixable name start end
-      Just fixed -> do
-        when (fixed /= end) $ emitFixableError $ CalendarParseFixableErrorEndValueTypeFixed name start end fixed
-        case (start, fixed) of
-          (DateTimeStartDateTime startDateTime, Right endDateTime) -> fmap Right <$> fixEndForm timeZones name startDateTime endDateTime
-          _ -> pure (Just fixed)
+  Just start ->
+    let replaceWith :: Either Date DateTime -> Conform CalendarParseError CalendarParseFixableError Void (Maybe (Either Date DateTime))
+        replaceWith new = do
+          emitFixableError $ CalendarParseFixableErrorEndValueTypeFixed name start end new
+          pure (Just new)
+     in case (start, end) of
+          (DateTimeStartDate _, Left _) -> pure (Just end)
+          (DateTimeStartDateTime startDateTime, Right endDateTime) -> fmap Right <$> infallible (endFormBesideStartP timeZones name startDateTime endDateTime)
+          (DateTimeStartDate _, Right dateTime) -> do
+            let WholeLocalTime day timeOfDay = case dateTime of
+                  DateTimeFloating lt -> lt
+                  DateTimeUTC ut -> wholeUTCToLocalTime Time.utc ut
+                  DateTimeZoned _ lt -> lt
+            let nextDay = succ day
+            if timeOfDay == wholeMidnight
+              then replaceWith $ Left $ Date day
+              else
+                -- The day after the last one that four digits can write cannot
+                -- be written.
+                if validationIsValid (validateDay nextDay)
+                  then replaceWith $ Left $ Date nextDay
+                  else unfixableError $ CalendarParseErrorEndValueTypeUnfixable name start end
+          (DateTimeStartDateTime startDateTime, Left (Date day)) ->
+            replaceWith $ Right $ case startDateTime of
+              DateTimeFloating _ -> DateTimeFloating (WholeLocalTime day wholeMidnight)
+              DateTimeUTC _ -> DateTimeUTC (WholeUTCTime day 0)
+              DateTimeZoned tzid _ -> DateTimeZoned tzid (WholeLocalTime day wholeMidnight)
 
 -- | Make an end floating exactly when its start is, or leave it out.
 --
@@ -1566,28 +1622,26 @@ fixEnd timeZones name mStart end = case mStart of
 -- is a mistake.
 -- A start in an unknown time zone does not, so using the clock time could give
 -- an event of any length.
-fixEndForm :: CalendarTimeZones -> ContentLineName -> DateTime -> DateTime -> CP (Maybe DateTime)
-fixEndForm timeZones name start end =
+endFormBesideStartP :: CalendarTimeZones -> ContentLineName -> DateTime -> DateTime -> Conform Void CalendarParseFixableError Void (Maybe DateTime)
+endFormBesideStartP timeZones name start end =
   let dateTimeStart :: DateTimeStart
       dateTimeStart = DateTimeStartDateTime start
-      hasTimeZone :: TimeZoneIdentifierParam -> Bool
-      hasTimeZone = isJust . knownTimeZone timeZones
-      keep :: CP (Maybe DateTime)
+      keep :: Conform Void CalendarParseFixableError Void (Maybe DateTime)
       keep = pure (Just end)
       replaceWith ::
         (ContentLineName -> DateTimeStart -> DateTime -> DateTime -> CalendarParseFixableError) ->
         DateTime ->
-        CP (Maybe DateTime)
+        Conform Void CalendarParseFixableError Void (Maybe DateTime)
       replaceWith toError new = do
         emitFixableError $ toError name dateTimeStart end new
         pure (Just new)
-      omit :: CP (Maybe DateTime)
+      omit :: Conform Void CalendarParseFixableError Void (Maybe DateTime)
       omit = do
         emitFixableError $ CalendarParseFixableErrorEndWithoutTimeZoneOmitted name dateTimeStart end
         pure Nothing
-      dropTimeZone :: TimeZoneIdentifierParam -> WholeLocalTime -> CP (Maybe DateTime)
+      dropTimeZone :: TimeZoneIdentifierParam -> WholeLocalTime -> Conform Void CalendarParseFixableError Void (Maybe DateTime)
       dropTimeZone tzid lt =
-        if hasTimeZone tzid
+        if hasTimeZone timeZones tzid
           then replaceWith CalendarParseFixableErrorEndTimeZoneDropped (DateTimeFloating lt)
           else keep
    in case start of
@@ -1598,14 +1652,14 @@ fixEndForm timeZones name start end =
         DateTimeUTC _ -> case end of
           DateTimeFloating lt -> replaceWith CalendarParseFixableErrorEndFloatingReadLikeStart $ DateTimeUTC $ wholeLocalTimeToUTC Time.utc lt
           DateTimeUTC _ -> keep
-          DateTimeZoned tzid _ -> if hasTimeZone tzid then keep else omit
+          DateTimeZoned tzid _ -> if hasTimeZone timeZones tzid then keep else omit
         DateTimeZoned startZone _ ->
-          if hasTimeZone startZone
+          if hasTimeZone timeZones startZone
             then case end of
               DateTimeFloating lt -> replaceWith CalendarParseFixableErrorEndFloatingReadLikeStart $ DateTimeZoned startZone lt
               DateTimeUTC _ -> keep
               DateTimeZoned endZone lt ->
-                if hasTimeZone endZone
+                if hasTimeZone timeZones endZone
                   then keep
                   else replaceWith CalendarParseFixableErrorEndReadInTimeZoneOfStart $ DateTimeZoned startZone lt
             else case end of
@@ -1613,32 +1667,38 @@ fixEndForm timeZones name start end =
               DateTimeUTC _ -> omit
               DateTimeZoned tzid lt -> dropTimeZone tzid lt
 
--- | Give an end the value type of its start, such that it still includes the
--- time that it included.
---
--- An end during the last day that four digits can write cannot become a date,
--- because the next day cannot be written.
-fixEndValueType :: DateTimeStart -> Either Date DateTime -> Maybe (Either Date DateTime)
-fixEndValueType start end = case (start, end) of
-  (DateTimeStartDate _, Left _) -> Just end
-  (DateTimeStartDateTime _, Right _) -> Just end
-  (DateTimeStartDate _, Right dateTime) ->
-    let WholeLocalTime day timeOfDay = case dateTime of
-          DateTimeFloating lt -> lt
-          DateTimeUTC ut -> wholeUTCToLocalTime Time.utc ut
-          DateTimeZoned _ lt -> lt
-        nextDay = succ day
-     in if timeOfDay == wholeMidnight
-          then Just (Left (Date day))
-          else
-            if validationIsValid (validateDay nextDay)
-              then Just (Left (Date nextDay))
-              else Nothing
-  (DateTimeStartDateTime startDateTime, Left (Date day)) ->
-    Just . Right $ case startDateTime of
-      DateTimeFloating _ -> DateTimeFloating (WholeLocalTime day wholeMidnight)
-      DateTimeUTC _ -> DateTimeUTC (WholeUTCTime day 0)
-      DateTimeZoned tzid _ -> DateTimeZoned tzid (WholeLocalTime day wholeMidnight)
+-- | Leave out a DTEND that is not later than the DTSTART.
+dateTimeEndLaterThanStartP :: Maybe DateTimeStart -> DateTimeEnd -> Conform Void CalendarParseFixableError Void (Maybe DateTimeEnd)
+dateTimeEndLaterThanStartP mStart end =
+  fmap dateTimeEndFromEither <$> endLaterThanStartP "DTEND" mStart (dateTimeEndToEither end)
+
+-- | Leave out a DUE that is not later than the DTSTART.
+dateTimeDueLaterThanStartP :: Maybe DateTimeStart -> DateTimeDue -> Conform Void CalendarParseFixableError Void (Maybe DateTimeDue)
+dateTimeDueLaterThanStartP mStart due =
+  fmap dateTimeDueFromEither <$> endLaterThanStartP "DUE" mStart (dateTimeDueToEither due)
+
+endLaterThanStartP :: ContentLineName -> Maybe DateTimeStart -> Either Date DateTime -> Conform Void CalendarParseFixableError Void (Maybe (Either Date DateTime))
+endLaterThanStartP name mStart end = case mStart of
+  Just start
+    | not (endIsLaterThanStart start end) -> do
+        emitFixableError $ CalendarParseFixableErrorEndNotLaterOmitted name start end
+        pure Nothing
+  _ -> pure (Just end)
+
+-- | Leave out a DURATION beside an end, because only one of the two can occur.
+omitDurationBesideEnd ::
+  -- | The name of the end
+  ContentLineName ->
+  Maybe end ->
+  Maybe Duration ->
+  Conform Void CalendarParseFixableError Void (Maybe (Either end Duration))
+omitDurationBesideEnd name mEnd mDuration = case (mEnd, mDuration) of
+  (Nothing, Nothing) -> pure Nothing
+  (Nothing, Just duration) -> pure $ Just (Right duration)
+  (Just end, Nothing) -> pure $ Just (Left end)
+  (Just end, Just duration) -> do
+    emitFixableError $ CalendarParseFixableErrorDurationOmittedBesideEnd name duration
+    pure $ Just (Left end)
 
 dateTimeEndToEither :: DateTimeEnd -> Either Date DateTime
 dateTimeEndToEither = \case
@@ -1697,26 +1757,27 @@ otherPropertiesP ::
 otherPropertiesP fields properties =
   let otherP :: ContentLineName -> ContentLineValue -> CP (Maybe OtherProperty)
       otherP name value = do
-        let contentLine = ContentLine name value
-        if S.member name knownPropertyNames
-          then do
-            emitFixableError $ CalendarParseFixableErrorPropertyNotInComponent contentLine
-            pure Nothing
-          else do
-            mOther <-
-              parsedPropertyP contentLine $
-                conformMapAll PropertyParseErrorPropertyType PropertyFixableErrorPropertyType id $
-                  otherPropertyP value
-            case mOther of
-              Just other
-                | not (isValid other) -> do
-                    emitFixableError $ CalendarParseFixableErrorInvalidPropertyOmitted contentLine
-                    pure Nothing
-              _ -> pure mOther
+        mContentLine <- infallible $ omitPropertyNotInComponent (ContentLine name value)
+        fmap join $ forM mContentLine $ \contentLine -> do
+          mOther <-
+            parsedPropertyP contentLine $
+              conformMapAll PropertyParseErrorPropertyType PropertyFixableErrorPropertyType id $
+                otherPropertyP value
+          infallible $ join <$> traverse (omitInvalidProperty contentLine) mOther
    in M.mapMaybe NE.nonEmpty
         <$> M.traverseWithKey
           (\name values -> catMaybes <$> mapM (otherP name) (NE.toList values))
           (M.withoutKeys properties fields)
+
+-- | Leave out a property that ical knows, from a component that has no field
+-- for it.
+omitPropertyNotInComponent :: ContentLine -> Conform Void CalendarParseFixableError Void (Maybe ContentLine)
+omitPropertyNotInComponent contentLine =
+  if S.member (contentLineName contentLine) knownPropertyNames
+    then do
+      emitFixableError $ CalendarParseFixableErrorPropertyNotInComponent contentLine
+      pure Nothing
+    else pure (Just contentLine)
 
 -- [section 3.8.8.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.8.1)
 --
@@ -1819,11 +1880,6 @@ knownPropertyNames =
       propertyName (Proxy @ReferenceIdentifier)
     ]
 
--- | Visit the time zones of the date-time and time values of the properties
--- that a component has no field for.
-traverseOtherPropertiesTimeZones ::
-  (Applicative f) =>
-  (TimeZoneIdentifierParam -> f (Maybe TimeZoneIdentifierParam)) ->
-  Map ContentLineName (NonEmpty OtherProperty) ->
-  f (Map ContentLineName (NonEmpty OtherProperty))
-traverseOtherPropertiesTimeZones visit = traverse (traverse (traverseOtherPropertyTimeZone visit))
+-- | The time zones of the properties that a component has no field for
+otherPropertiesTimeZoneIdentifierParams :: Map ContentLineName (NonEmpty OtherProperty) -> Set TimeZoneIdentifierParam
+otherPropertiesTimeZoneIdentifierParams = foldMap (foldMap otherPropertyTimeZoneIdentifierParams)

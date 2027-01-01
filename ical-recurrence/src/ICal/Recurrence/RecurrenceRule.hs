@@ -8,10 +8,12 @@ module ICal.Recurrence.RecurrenceRule
   )
 where
 
+import Conformance
 import Data.Containers.ListUtils (nubOrd)
 import Data.Set (Set)
 import qualified Data.Set as S
 import Data.Time as Time
+import Data.Void
 import ICal.Property
 import ICal.PropertyType
 import ICal.Recurrence.RecurrenceRule.Daily
@@ -254,7 +256,7 @@ recurrenceRuleDateTimeOccurrences limit lt RecurrenceRule {..} = case recurrence
   --
   -- So we 'filterEvery' on the 'byDay's for every frequency except 'MONTHLY' and 'YEARLY'.
   FrequencyDaily -> do
-    every <- filterEvery recurrenceRuleByDay
+    every <- repairR $ filterEvery recurrenceRuleByDay
     pure $
       dailyDateTimeRecurrence
         limit
@@ -268,7 +270,7 @@ recurrenceRuleDateTimeOccurrences limit lt RecurrenceRule {..} = case recurrence
         recurrenceRuleBySecond
         recurrenceRuleBySetPos
   FrequencyWeekly -> do
-    every <- filterEvery recurrenceRuleByDay
+    every <- repairR $ filterEvery recurrenceRuleByDay
     pure $
       weeklyDateTimeRecurrence
         limit
@@ -305,7 +307,7 @@ recurrenceRuleDateTimeOccurrences limit lt RecurrenceRule {..} = case recurrence
     byDay <-
       if S.null recurrenceRuleByWeekNo
         then pure recurrenceRuleByDay
-        else S.map ByDayEvery <$> filterEvery recurrenceRuleByDay
+        else S.map ByDayEvery <$> repairR (filterEvery recurrenceRuleByDay)
     pure $
       yearlyDateTimeRecurrence
         limit
@@ -322,7 +324,7 @@ recurrenceRuleDateTimeOccurrences limit lt RecurrenceRule {..} = case recurrence
         recurrenceRuleBySecond
         recurrenceRuleBySetPos
   FrequencyHourly -> do
-    every <- filterEvery recurrenceRuleByDay
+    every <- repairR $ filterEvery recurrenceRuleByDay
     pure $
       hourlyDateTimeRecurrence
         limit
@@ -337,7 +339,7 @@ recurrenceRuleDateTimeOccurrences limit lt RecurrenceRule {..} = case recurrence
         recurrenceRuleBySecond
         recurrenceRuleBySetPos
   FrequencyMinutely -> do
-    every <- filterEvery recurrenceRuleByDay
+    every <- repairR $ filterEvery recurrenceRuleByDay
     pure $
       minutelyDateTimeRecurrence
         limit
@@ -352,7 +354,7 @@ recurrenceRuleDateTimeOccurrences limit lt RecurrenceRule {..} = case recurrence
         recurrenceRuleBySecond
         recurrenceRuleBySetPos
   FrequencySecondly -> do
-    every <- filterEvery recurrenceRuleByDay
+    every <- repairR $ filterEvery recurrenceRuleByDay
     pure $
       secondlyDateTimeRecurrence
         limit
@@ -384,19 +386,19 @@ recurrenceRuleDateTimeOccurrences limit lt RecurrenceRule {..} = case recurrence
 -- one anyway.  The quote settles which repair changes the least: the
 -- unnumbered form already means every day of that type within the frequency,
 -- so keeping the week day and discarding only the number says what the rule
--- nearly said.  'byEveryWeekDayWeek' repairs the same shape the same way.
+-- nearly said.
 --
 -- Discarding the whole rule part instead would leave the day filter empty,
 -- and an empty day filter is no restriction at all, so forbidden input would
 -- widen the recurrence set rather than narrow it.
-filterEvery :: Set ByDay -> R (Set DayOfWeek)
+filterEvery :: Set ByDay -> Conform Void RecurrenceFixableError Void (Set DayOfWeek)
 filterEvery =
   fmap S.fromList
     . mapM
       ( \case
           ByDayEvery d -> pure d
           bd@(ByDaySpecific _ d) -> do
-            emitFixableErrorR $ RecurrenceFixableErrorByDayNumeric bd
+            emitFixableError $ RecurrenceFixableErrorByDayNumeric bd
             pure d
       )
     . S.toList

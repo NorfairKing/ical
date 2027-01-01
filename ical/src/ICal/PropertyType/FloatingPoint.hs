@@ -12,7 +12,7 @@ where
 import Conformance
 import Control.Applicative ((<|>))
 import Control.DeepSeq
-import Control.Monad (when)
+import Control.Monad (unless)
 import qualified Data.Char as Char
 import Data.List (isPrefixOf, isSuffixOf, stripPrefix)
 import Data.Maybe (fromMaybe)
@@ -27,6 +27,7 @@ import GHC.Generics (Generic)
 import ICal.ContentLine
 import ICal.Parameter
 import ICal.PropertyType.Class
+import ICal.Repair
 import Numeric (showFFloat)
 import Text.Read
 
@@ -103,11 +104,6 @@ instance IsPropertyType FloatingPoint where
 -- @
 parseFloat :: Text -> Conform PropertyTypeParseError PropertyTypeFixableError Void Double
 parseFloat t = do
-  let unsigned = fromMaybe t (T.stripPrefix "+" t <|> T.stripPrefix "-" t)
-  let isDigits :: Text -> Bool
-      isDigits digits = not (T.null digits) && T.all Char.isDigit digits
-  let (whole, dotAndFraction) = T.breakOn "." unsigned
-  let inGrammar = isDigits whole && maybe True isDigits (T.stripPrefix "." dotAndFraction)
   let s = T.unpack t
   let withoutPlus = fromMaybe s (stripPrefix "+" s)
   let (sign, magnitude) = case withoutPlus of
@@ -125,10 +121,24 @@ parseFloat t = do
           then concat [sign, completeDot magnitude]
           else withoutPlus
   case readMaybe readable of
-    Just d | not (isNaN d) && not (isInfinite d) -> do
-      when (not inGrammar) $ emitFixableError $ PropertyTypeFixableErrorFloatNotInGrammar t
-      pure d
+    Just d | not (isNaN d) && not (isInfinite d) -> d <$ infallible (reportFloatNotInGrammar t)
     _ -> unfixableError $ PropertyTypeParseErrorUnparseableFloatingPoint t
+
+-- | Report a readable number that the grammar does not allow.
+--
+-- [section 3.3.7](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.7)
+--
+-- @
+-- float      = (["+"] / "-") 1*DIGIT ["." 1*DIGIT]
+-- @
+reportFloatNotInGrammar :: Text -> Conform Void PropertyTypeFixableError Void ()
+reportFloatNotInGrammar t = do
+  let unsigned = fromMaybe t (T.stripPrefix "+" t <|> T.stripPrefix "-" t)
+  let isDigits :: Text -> Bool
+      isDigits digits = not (T.null digits) && T.all Char.isDigit digits
+  let (whole, dotAndFraction) = T.breakOn "." unsigned
+  let inGrammar = isDigits whole && maybe True isDigits (T.stripPrefix "." dotAndFraction)
+  unless inGrammar $ emitFixableError $ PropertyTypeFixableErrorFloatNotInGrammar t
 
 -- | Renders without an exponent, which the grammar does not allow.
 --

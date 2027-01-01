@@ -45,6 +45,7 @@ import Control.Monad (forM, forM_, unless)
 import Data.CaseInsensitive (CI (..))
 import qualified Data.CaseInsensitive as CI
 import Data.Char (isDigit)
+import Data.List.NonEmpty (NonEmpty)
 import qualified Data.List.NonEmpty as NE
 import Data.Maybe
 import Data.Proxy
@@ -63,6 +64,7 @@ import ICal.Parameter
 import ICal.PropertyType.Class
 import ICal.PropertyType.Date
 import ICal.PropertyType.DateTime
+import ICal.Repair
 import ICal.WholeTime
 
 deriving instance Bounded Time.DayOfWeek -- Silly that this doesn't exist.
@@ -854,26 +856,12 @@ parseRecurrenceRule t = do
   let writtenValues :: Text -> [Text]
       writtenValues name = [value | (writtenName, value) <- writtenTups, T.toUpper writtenName == name]
 
-  -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
-  --
-  -- @
-  -- Individual rule parts MUST
-  -- only be specified once.
-  -- @
-  --
-  -- The spec does not say what a repeated part means.
-  -- The values of a list can be combined, so that nothing that was written is
-  -- lost.
-  -- Of any other part only one can be kept, and that is the last one because
-  -- most other implementations keep that one too.
   let parseMPart :: forall part. (IsRecurrenceRulePart part) => Conform PropertyTypeParseError PropertyTypeFixableError Void (Maybe part)
       parseMPart =
         let name = recurrenceRulePartName (Proxy :: Proxy part)
          in forM (NE.nonEmpty (writtenValues name)) $ \values -> do
-              unless (null (NE.tail values)) $
-                emitFixableError $
-                  PropertyTypeFixableErrorRecurrenceRulePartRepeated name values
-              recurrenceRulePartP (T.toUpper (NE.last values))
+              value <- infallible $ lastRepeatedPart name values
+              recurrenceRulePartP (T.toUpper value)
 
   let parsePart :: forall part. (IsRecurrenceRulePart part) => Conform PropertyTypeParseError PropertyTypeFixableError Void part
       parsePart =
@@ -889,36 +877,14 @@ parseRecurrenceRule t = do
       parseSetPart = do
         let name = recurrenceRulePartName (Proxy :: Proxy (Set part))
         let values = writtenValues name
-        forM_ (NE.nonEmpty values) $ \neValues ->
-          unless (null (NE.tail neValues)) $
-            emitFixableError $
-              PropertyTypeFixableErrorRecurrenceRuleListPartRepeated name neValues
+        infallible $ mapM_ (reportRepeatedListPart name) (NE.nonEmpty values)
         S.unions <$> mapM (recurrenceRulePartP . T.toUpper) values
 
   recurrenceRuleFrequency <- parsePart
   recurrenceRuleInterval <- parseDPart (Interval 1)
   mCount <- parseMPart
   mUntil <- parseMPart
-  -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
-  --
-  -- @
-  -- The UNTIL or COUNT rule parts are OPTIONAL,
-  -- ; but they MUST NOT occur in the same 'recur'.
-  -- @
-  --
-  -- A rule that specifies both is not conforming, but it is not ambiguous
-  -- enough to refuse either: each part on its own says something usable.  So
-  -- one is kept and the other reported.
-  --
-  -- Which one is kept is arbitrary, because the spec does not say.  The COUNT
-  -- wins, which is what this did before it said so out loud.
-  recurrenceRuleUntilCount <- case (mUntil, mCount) of
-    (Nothing, Nothing) -> pure Nothing
-    (Just u, Nothing) -> pure $ Just $ Left u
-    (Nothing, Just c) -> pure $ Just $ Right c
-    (Just u, Just c) -> do
-      emitFixableError $ PropertyTypeFixableErrorRecurrenceRuleHasBothUntilAndCount (untilB u) (countB c)
-      pure $ Just $ Right c
+  recurrenceRuleUntilCount <- infallible $ omitUntilBesideCount mUntil mCount
 
   recurrenceRuleBySecond <- parseSetPart
   recurrenceRuleByMinute <- parseSetPart
@@ -932,6 +898,61 @@ parseRecurrenceRule t = do
   recurrenceRuleBySetPos <- parseSetPart
 
   pure RecurrenceRule {..}
+
+-- | Use only the last value of a rule part that occurs more than once, and that
+-- is not a list.
+--
+-- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+--
+-- @
+-- Individual rule parts MUST
+-- only be specified once.
+-- @
+--
+-- The spec does not say what a repeated part means.
+-- Only one value can be kept, and that is the last one because most other
+-- implementations keep that one too.
+lastRepeatedPart :: Text -> NonEmpty Text -> Conform Void PropertyTypeFixableError Void Text
+lastRepeatedPart name values = do
+  unless (null (NE.tail values)) $
+    emitFixableError $
+      PropertyTypeFixableErrorRecurrenceRulePartRepeated name values
+  pure (NE.last values)
+
+-- | Report a rule part that occurs more than once, and that is a list.
+--
+-- Nothing that was written is lost, because the lists can be combined.
+reportRepeatedListPart :: Text -> NonEmpty Text -> Conform Void PropertyTypeFixableError Void ()
+reportRepeatedListPart name values =
+  unless (null (NE.tail values)) $
+    emitFixableError $
+      PropertyTypeFixableErrorRecurrenceRuleListPartRepeated name values
+
+-- | Leave out an UNTIL beside a COUNT.
+--
+-- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+--
+-- @
+-- The UNTIL or COUNT rule parts are OPTIONAL,
+-- ; but they MUST NOT occur in the same 'recur'.
+-- @
+--
+-- A rule that specifies both is not conforming, but it is not ambiguous
+-- enough to refuse either: each part on its own says something usable.
+-- So one is kept and the other reported.
+--
+-- Which one is kept is arbitrary, because the spec does not say.
+omitUntilBesideCount ::
+  Maybe Until ->
+  Maybe Count ->
+  Conform Void PropertyTypeFixableError Void (Maybe (Either Until Count))
+omitUntilBesideCount mUntil mCount = case (mUntil, mCount) of
+  (Nothing, Nothing) -> pure Nothing
+  (Just u, Nothing) -> pure $ Just $ Left u
+  (Nothing, Just c) -> pure $ Just $ Right c
+  (Just u, Just c) -> do
+    emitFixableError $ PropertyTypeFixableErrorRecurrenceRuleHasBothUntilAndCount (untilB u) (countB c)
+    pure $ Just $ Right c
 
 knownRecurrenceRulePartNames :: [Text]
 knownRecurrenceRulePartNames =

@@ -17,7 +17,7 @@ module ICal.Property.Other
     OtherPropertyValue (..),
     otherPropertyP,
     otherPropertyB,
-    traverseOtherPropertyTimeZone,
+    otherPropertyTimeZoneIdentifierParams,
     otherPropertyValueType,
     valueTypeParameterNames,
     knownParameterParsers,
@@ -46,6 +46,7 @@ import ICal.Parameter
 import ICal.Parameter.Known
 import ICal.Property (UID (..))
 import ICal.PropertyType
+import ICal.Repair
 
 -- | A property that a component has no field for.
 data OtherProperty = OtherProperty
@@ -236,7 +237,7 @@ knownParameterOccurrencesFixP ::
   Conform ParameterParseError ParameterParseFixableError Void (Maybe (NonEmpty (NonEmpty ParamValue)))
 knownParameterOccurrencesFixP name occurrences = do
   parsable <-
-    conformMapAll absurd id id $
+    infallible $
       occurrencesInsteadOfListP name occurrences >>= withoutUnparsableOccurrencesP name
   NE.nonEmpty . catMaybes <$> traverse (knownParameterFixP name) (NE.toList parsable)
 
@@ -308,32 +309,26 @@ otherPropertyValueB = \case
         contentLineValueRaw = raw
       }
 
--- | Visit the time zone of a date-time, period or time value, which becomes floating
--- when the visit gives no time zone.
-traverseOtherPropertyTimeZone ::
-  (Applicative f) =>
-  (TimeZoneIdentifierParam -> f (Maybe TimeZoneIdentifierParam)) ->
-  OtherProperty ->
-  f OtherProperty
-traverseOtherPropertyTimeZone visit otherProperty =
-  (\value -> otherProperty {otherPropertyValue = value}) <$> case otherPropertyValue otherProperty of
-    OtherPropertyValueDateTime dateTime -> OtherPropertyValueDateTime <$> traverseDateTimeTimeZone visit dateTime
-    OtherPropertyValuePeriod period -> OtherPropertyValuePeriod . NE.head <$> traversePeriodsTimeZone visit (period :| [])
-    OtherPropertyValueTime time -> OtherPropertyValueTime <$> traverseTimeTimeZone visit time
-    value@(OtherPropertyValueBinary _) -> pure value
-    value@(OtherPropertyValueBoolean _) -> pure value
-    value@(OtherPropertyValueCalendarAddress _) -> pure value
-    value@(OtherPropertyValueDate _) -> pure value
-    value@(OtherPropertyValueDuration _) -> pure value
-    value@(OtherPropertyValueFloat _) -> pure value
-    value@(OtherPropertyValueInteger _) -> pure value
-    value@(OtherPropertyValueRecur _) -> pure value
-    value@(OtherPropertyValueText _) -> pure value
-    value@(OtherPropertyValueURI _) -> pure value
-    value@(OtherPropertyValueUTCOffset _) -> pure value
-    value@(OtherPropertyValueUID _) -> pure value
-    value@(OtherPropertyValueXMLReference _) -> pure value
-    value@(OtherPropertyValueOther _ _) -> pure value
+-- | The time zone that the value of a property is in, if any
+otherPropertyTimeZoneIdentifierParams :: OtherProperty -> Set TimeZoneIdentifierParam
+otherPropertyTimeZoneIdentifierParams otherProperty = case otherPropertyValue otherProperty of
+  OtherPropertyValueDateTime dateTime -> dateTimeTimeZoneIdentifierParams dateTime
+  OtherPropertyValueTime time -> timeTimeZoneIdentifierParams time
+  OtherPropertyValueBinary _ -> S.empty
+  OtherPropertyValueBoolean _ -> S.empty
+  OtherPropertyValueCalendarAddress _ -> S.empty
+  OtherPropertyValueDate _ -> S.empty
+  OtherPropertyValueDuration _ -> S.empty
+  OtherPropertyValueFloat _ -> S.empty
+  OtherPropertyValueInteger _ -> S.empty
+  OtherPropertyValuePeriod period -> periodTimeZoneIdentifierParams period
+  OtherPropertyValueRecur _ -> S.empty
+  OtherPropertyValueText _ -> S.empty
+  OtherPropertyValueURI _ -> S.empty
+  OtherPropertyValueUTCOffset _ -> S.empty
+  OtherPropertyValueUID _ -> S.empty
+  OtherPropertyValueXMLReference _ -> S.empty
+  OtherPropertyValueOther _ _ -> S.empty
 
 -- | The parameters that parsing a value of this value type reads, even where
 -- the value renders none of them, such as the TZID of a floating date-time.

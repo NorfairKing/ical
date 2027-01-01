@@ -228,17 +228,17 @@ spec = do
     it "escapes this diverse example correctly" $
       escapeText "hello world\n\\,;," `shouldBe` "hello world\\n\\\\\\,\\;\\,"
 
-  describe "unEscapeText" $ do
-    it "unEscapes this diverse example correctly" $
-      unEscapeText "hello world\\n\\N\\\\\\,\\;\\," `shouldBe` "hello world\n\n\\,;,"
+  describe "parseText" $ do
+    it "unescapes this diverse example correctly" $
+      runConformStrict (parseText "hello world\\n\\N\\\\\\,\\;\\,") `shouldBe` Right "hello world\n\n\\,;,"
 
     it "roundtrips with escapeText" $
       forAllValid $ \text ->
-        unEscapeText (escapeText text) `shouldBe` text
+        runConformStrict (parseText (escapeText text)) `shouldBe` Right text
 
     it "roundtrips with escapeText for fancy characters" $
       forAll fancyCharacters $ \text ->
-        unEscapeText (escapeText text) `shouldBe` text
+        runConformStrict (parseText (escapeText text)) `shouldBe` Right text
 
   describe "propertyTypeValueType" $
     it "is the value type that the spec gives" $ do

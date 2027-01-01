@@ -14,7 +14,7 @@ module ICal.Component.TimeZone
   ( TimeZone (..),
     makeTimeZone,
     timeZonePropertyNames,
-    traverseTimeZoneTimeZones,
+    timeZoneTimeZoneIdentifierParams,
     timeZoneUTCOffsets,
     TimeZoneObservance (..),
     Daylight (..),
@@ -39,6 +39,7 @@ import qualified Data.Set as S
 import Data.Validity
 import Data.Validity.Text ()
 import Data.Validity.Time ()
+import Data.Void
 import GHC.Generics (Generic)
 import ICal.Component.Class
 import ICal.ContentLine (ContentLineName)
@@ -50,6 +51,7 @@ import ICal.PropertyType.DateTime
 import ICal.PropertyType.DateTimes (DateTimes (..))
 import ICal.PropertyType.RecurrenceRule
 import ICal.PropertyType.UTCOffset (UTCOffset, utcOffsetLocalTimeToUTC)
+import ICal.Repair
 import ICal.WholeTime
 
 -- |
@@ -1000,26 +1002,14 @@ observanceP Component {..} = do
   observanceTimeZoneOffsetFrom <- requiredPropertyP componentProperties
   observanceRecurrenceRules <-
     S.fromList
-      <$> (listOfPropertiesP componentProperties >>= traverse (fixObservanceUntil observanceDateTimeStart observanceTimeZoneOffsetFrom))
+      <$> (listOfPropertiesP componentProperties >>= traverse (conformMapAll id id absurd . observanceUntilP observanceDateTimeStart observanceTimeZoneOffsetFrom))
   when (S.size observanceRecurrenceRules > 1) $
     emitWarning $
       CalendarParseWarningMultipleRecurrenceRules observanceRecurrenceRules
 
   observanceComment <- setOfPropertiesP componentProperties
   observanceExceptionDateTimes <- setOfPropertiesP componentProperties
-  -- [section 3.6.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.5)
-  --
-  -- @
-  -- The "RDATE" property can also be used to define the onset of the
-  -- observance by giving the individual onset date and times.  "RDATE"
-  -- in this usage MUST be specified as a date with local time value,
-  -- relative to the UTC offset specified in the "TZOFFSETFROM"
-  -- property.
-  -- @
-  rdates <- setOfPropertiesP componentProperties
-  let (observanceRecurrenceDateTimes, otherRDates) = S.partition isObservanceRecurrenceDateTimes rdates
-  forM_ otherRDates $ \rdate ->
-    emitFixableError $ CalendarParseFixableErrorInvalidPropertyOmitted $ propertyContentLineB rdate
+  observanceRecurrenceDateTimes <- setOfPropertiesP componentProperties >>= infallible . omitRecurrenceDateTimesNotLocal
   observanceTimeZoneName <- setOfPropertiesP componentProperties
   observanceRelatedTos <- setOfPropertiesP componentProperties
   observanceConcepts <- setOfPropertiesP componentProperties
@@ -1027,6 +1017,26 @@ observanceP Component {..} = do
   observanceReferenceIdentifiers <- setOfPropertiesP componentProperties
   observanceOtherProperties <- otherPropertiesP observancePropertyNames componentProperties
   pure Observance {..}
+
+-- | Leave out every RDATE of an observance that is not in local time.
+--
+-- [section 3.6.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.5)
+--
+-- @
+-- The "RDATE" property can also be used to define the onset of the
+-- observance by giving the individual onset date and times.  "RDATE"
+-- in this usage MUST be specified as a date with local time value,
+-- relative to the UTC offset specified in the "TZOFFSETFROM"
+-- property.
+-- @
+omitRecurrenceDateTimesNotLocal ::
+  Set RecurrenceDateTimes ->
+  Conform Void CalendarParseFixableError Void (Set RecurrenceDateTimes)
+omitRecurrenceDateTimesNotLocal recurrenceDateTimes = do
+  let (local, notLocal) = S.partition isObservanceRecurrenceDateTimes recurrenceDateTimes
+  forM_ notLocal $ \rdate ->
+    emitFixableError $ CalendarParseFixableErrorInvalidPropertyOmitted $ propertyContentLineB rdate
+  pure local
 
 isObservanceRecurrenceDateTimes :: RecurrenceDateTimes -> Bool
 isObservanceRecurrenceDateTimes = \case
@@ -1080,46 +1090,32 @@ timeZoneUTCOffsets timeZone =
         )
         (S.toList (timeZoneObservances timeZone))
 
--- | Visit the time zones that a time zone refers to, in the properties that
--- it and its observances have no field for.
-traverseTimeZoneTimeZones ::
-  (Applicative f) =>
-  (TimeZoneIdentifierParam -> f (Maybe TimeZoneIdentifierParam)) ->
-  TimeZone ->
-  f TimeZone
-traverseTimeZoneTimeZones visit timeZone =
+-- | The time zones that a time zone refers to, in the exception date-times of
+-- its observances and in the properties that it and its observances have no
+-- field for
+timeZoneTimeZoneIdentifierParams :: TimeZone -> Set TimeZoneIdentifierParam
+timeZoneTimeZoneIdentifierParams timeZone =
   -- The undefined trick makes a new field a compile error here, so that
-  -- a new date-time field gets visited too.
+  -- a new date-time field gets looked at too.
   let TimeZone _ _ _ _ _ _ _ _ _ = undefined
-      timeZoneObservance = \case
-        TimeZoneObservanceStandard (Standard o) -> TimeZoneObservanceStandard . Standard <$> traverseObservanceTimeZones visit o
-        TimeZoneObservanceDaylight (Daylight o) -> TimeZoneObservanceDaylight . Daylight <$> traverseObservanceTimeZones visit o
-   in ( \others observances ->
-          timeZone
-            { timeZoneOtherProperties = others,
-              timeZoneObservances = S.fromList observances
-            }
-      )
-        <$> traverseOtherPropertiesTimeZones visit (timeZoneOtherProperties timeZone)
-        <*> traverse timeZoneObservance (S.toList (timeZoneObservances timeZone))
+      timeZoneObservanceTimeZoneIdentifierParams :: TimeZoneObservance -> Set TimeZoneIdentifierParam
+      timeZoneObservanceTimeZoneIdentifierParams = \case
+        TimeZoneObservanceStandard (Standard observance) -> observanceTimeZoneIdentifierParams observance
+        TimeZoneObservanceDaylight (Daylight observance) -> observanceTimeZoneIdentifierParams observance
+   in S.unions
+        [ otherPropertiesTimeZoneIdentifierParams (timeZoneOtherProperties timeZone),
+          foldMap timeZoneObservanceTimeZoneIdentifierParams (timeZoneObservances timeZone)
+        ]
 
-traverseObservanceTimeZones ::
-  (Applicative f) =>
-  (TimeZoneIdentifierParam -> f (Maybe TimeZoneIdentifierParam)) ->
-  Observance ->
-  f Observance
-traverseObservanceTimeZones visit observance =
+observanceTimeZoneIdentifierParams :: Observance -> Set TimeZoneIdentifierParam
+observanceTimeZoneIdentifierParams observance =
   -- The undefined trick makes a new field a compile error here, so that
-  -- a new date-time field gets visited too.
+  -- a new date-time field gets looked at too.
   let Observance _ _ _ _ _ _ _ _ _ _ _ _ _ = undefined
-   in ( \exceptions others ->
-          observance
-            { observanceExceptionDateTimes = S.fromList exceptions,
-              observanceOtherProperties = others
-            }
-      )
-        <$> traverse (traverseExceptionDateTimesTimeZone visit) (S.toList (observanceExceptionDateTimes observance))
-        <*> traverseOtherPropertiesTimeZones visit (observanceOtherProperties observance)
+   in S.unions
+        [ foldMap exceptionDateTimesTimeZoneIdentifierParams (observanceExceptionDateTimes observance),
+          otherPropertiesTimeZoneIdentifierParams (observanceOtherProperties observance)
+        ]
 
 -- | Put the UNTIL of an observance's rule in UTC.
 --
@@ -1129,8 +1125,8 @@ traverseObservanceTimeZones visit observance =
 --
 -- An UNTIL close to either end of the years that four digits can write may have
 -- no counterpart in UTC, and then this fails.
-fixObservanceUntil :: WholeLocalTime -> TimeZoneOffsetFrom -> RecurrenceRule -> CP RecurrenceRule
-fixObservanceUntil start offsetFrom rrule =
+observanceUntilP :: WholeLocalTime -> TimeZoneOffsetFrom -> RecurrenceRule -> Conform CalendarParseError CalendarParseFixableError Void RecurrenceRule
+observanceUntilP start offsetFrom rrule =
   case recurrenceRuleUntilCount rrule of
     Just (Left u) -> do
       let toUTC :: WholeLocalTime -> WholeUTCTime

@@ -40,7 +40,6 @@ module ICal.PropertyType.Class
     proxyOf,
     escapeText,
     validateTextValue,
-    unEscapeText,
     parseText,
     asciiToUpper,
     splitOnCommas,
@@ -75,6 +74,7 @@ import Data.Void
 import ICal.ContentLine
 import ICal.Parameter.Class
 import ICal.Parameter.ValueDataType
+import ICal.Repair
 import Text.Megaparsec
 import Text.Read
 
@@ -492,20 +492,29 @@ parseIntegerWith ::
   Conform PropertyTypeParseError PropertyTypeFixableError Void a
 parseIntegerWith sign digits unreadable t = do
   let withoutPlus = fromMaybe t (T.stripPrefix "+" t)
+  -- The 'Read' instances of the fixed-width types wrap a number that does not
+  -- fit around into a different one.
+  case readMaybe @Integer (T.unpack withoutPlus) >>= toIntegralSized of
+    Nothing -> unfixableError unreadable
+    Just i -> i <$ infallible (reportIntegerNotInGrammar sign digits t)
+
+-- | Report a readable integer that the grammar does not allow.
+--
+-- [section 3.3.8](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.8)
+--
+-- @
+-- integer    = (["+"] / "-") 1*DIGIT
+-- @
+reportIntegerNotInGrammar :: NumberSign -> NumberDigits -> Text -> Conform Void PropertyTypeFixableError Void ()
+reportIntegerNotInGrammar sign digits t = do
   let magnitude = case sign of
-        NumberSignAllowed -> fromMaybe withoutPlus (T.stripPrefix "-" t)
+        NumberSignAllowed -> fromMaybe t (T.stripPrefix "+" t <|> T.stripPrefix "-" t)
         NumberSignNotAllowed -> t
   let fewEnoughDigits = case digits of
         NumberDigitsUnlimited -> True
         NumberDigitsAtMost most -> T.length magnitude <= most
   let inGrammar = T.all Char.isDigit magnitude && fewEnoughDigits
-  -- The 'Read' instances of the fixed-width types wrap a number that does not
-  -- fit around into a different one.
-  case readMaybe @Integer (T.unpack withoutPlus) >>= toIntegralSized of
-    Nothing -> unfixableError unreadable
-    Just i -> do
-      unless inGrammar $ emitFixableError $ PropertyTypeFixableErrorIntegerNotInGrammar t
-      pure i
+  unless inGrammar $ emitFixableError $ PropertyTypeFixableErrorIntegerNotInGrammar t
 
 -- | Boolean
 --
@@ -636,7 +645,7 @@ instance IsPropertyType Text where
   --    ; Any character except CONTROLs not needed by the current
   --    ; character set, DQUOTE, ";", ":", "\", ","
   -- @
-  propertyTypeP = parseText . contentLineValueRaw
+  propertyTypeP = infallible . parseText . contentLineValueRaw
 
   -- [section 3.3.11](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.11)
   --
@@ -872,6 +881,11 @@ escapeText = T.concatMap go
 -- | Parse a single TEXT, reporting backslashes that do not start an escape,
 -- and separators that are not escaped
 --
+-- A backslash in front of a double quote or a colon is omitted, because that is
+-- most likely an escape by mistake.
+-- Any other backslash that does not start an escape is kept, because it may well
+-- be part of the text, as in a Windows path, and omitting it would lose that.
+--
 -- [section 3.3.11](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.11)
 --
 -- @
@@ -887,11 +901,27 @@ escapeText = T.concatMap go
 --    ; Any character except CONTROLs not needed by the current
 --    ; character set, DQUOTE, ";", ":", "\", ","
 -- @
-parseText :: Text -> Conform PropertyTypeParseError PropertyTypeFixableError Void Text
+--
+-- @
+-- However, a COLON character
+-- in a "TEXT" property value SHALL NOT be escaped with a BACKSLASH
+-- character.
+-- @
+parseText :: Text -> Conform Void PropertyTypeFixableError Void Text
 parseText t = do
   when (hasUndefinedEscape t) $ emitFixableError $ PropertyTypeFixableErrorUndefinedEscape t
   when (hasUnescapedSeparator t) $ emitFixableError $ PropertyTypeFixableErrorUnescapedSeparator t
-  pure (unEscapeText t)
+  -- FIXME this could probably go a LOT faster
+  let unEscape :: String -> String
+      unEscape = \case
+        [] -> []
+        '\\' : 'n' : rest -> '\n' : unEscape rest
+        '\\' : 'N' : rest -> '\n' : unEscape rest
+        '\\' : c : rest
+          | c `elem` ("\\;,\":" :: String) -> c : unEscape rest
+          | otherwise -> '\\' : c : unEscape rest
+        c : rest -> c : unEscape rest
+  pure $ T.pack $ unEscape $ T.unpack t
 
 hasUndefinedEscape :: Text -> Bool
 hasUndefinedEscape = go . T.unpack
@@ -912,39 +942,6 @@ hasUnescapedSeparator = go . T.unpack
       '\\' : _ : rest -> go rest
       c : rest -> c `elem` (",;" :: String) || go rest
 
--- | Un-Escape 'Text'
---
--- A backslash in front of a double quote or a colon is omitted, because that is
--- most likely an escape by mistake.
--- Any other backslash that does not start an escape is kept, because it may well
--- be part of the text, as in a Windows path, and omitting it would lose that.
---
--- [section 3.3.11](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.11)
---
--- @
--- ; \\ encodes \, \N or \n encodes newline
--- ; \; encodes ;, \, encodes ,
--- @
---
--- @
--- However, a COLON character
--- in a "TEXT" property value SHALL NOT be escaped with a BACKSLASH
--- character.
--- @
-unEscapeText :: Text -> Text
-unEscapeText = T.pack . go . T.unpack
-  where
-    -- FIXME this could probably go a LOT faster
-
-    go = \case
-      [] -> []
-      '\\' : 'n' : rest -> '\n' : go rest
-      '\\' : 'N' : rest -> '\n' : go rest
-      '\\' : c : rest
-        | c `elem` ("\\;,\":" :: String) -> c : go rest
-        | otherwise -> '\\' : c : go rest
-      c : rest -> c : go rest
-
 proxyOf :: a -> Proxy a
 proxyOf !_ = Proxy
 
@@ -953,14 +950,14 @@ proxyOf !_ = Proxy
 {-# ANN parseTimeStr ("DisableMutation: BoolLit" :: String) #-}
 parseTimeStr :: (Time.ParseTime t) => String -> String -> Conform PropertyTypeParseError PropertyTypeFixableError void t
 parseTimeStr formatStr s = do
-  value <- T.unpack <$> ignoreSurroundingWhitespace (T.pack s)
+  value <- T.unpack <$> infallible (ignoreSurroundingWhitespace (T.pack s))
   let unparseable = unfixableError $ PropertyTypeParseErrorTimeStr formatStr s
   case value of
     -- The time library also reads a year with a sign.
     c : _ | Char.isDigit c -> maybe unparseable pure (Time.parseTimeM False Time.defaultTimeLocale formatStr value)
     _ -> unparseable
 
-ignoreSurroundingWhitespace :: Text -> Conform PropertyTypeParseError PropertyTypeFixableError void Text
+ignoreSurroundingWhitespace :: Text -> Conform Void PropertyTypeFixableError Void Text
 ignoreSurroundingWhitespace t = do
   let stripped = T.strip t
   when (stripped /= t) $ emitFixableError $ PropertyTypeFixableErrorWhitespaceAroundValue t

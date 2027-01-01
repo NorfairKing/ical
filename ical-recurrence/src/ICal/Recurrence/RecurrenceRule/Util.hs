@@ -1,5 +1,3 @@
-{-# LANGUAGE LambdaCase #-}
-
 -- This module uses list as a monad a lot, make sure you understand it before reading this module.
 module ICal.Recurrence.RecurrenceRule.Util where
 
@@ -157,30 +155,6 @@ byMonthDayExpandMonth year month s =
                 EQ -> Nothing -- Wouldn't be valid, but that's fine
                 GT -> toIntegralSized md
                 LT -> toIntegralSized $ days + md + 1
-
--- | The week days of a 'ByDay' set, for use within a single week.
---
--- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
---
--- @
--- Furthermore, the BYDAY rule part
--- MUST NOT be specified with a numeric value with the FREQ rule part
--- set to YEARLY when the BYWEEKNO rule part is specified.
--- @
---
--- A numeric value is meaningless here, because the week the days are being
--- picked out of is already fixed by BYWEEKNO.  Keep the week day and discard
--- only the number: dropping the whole rule part instead leaves no week days
--- at all, and the caller then falls back to every day of the week.
-byEveryWeekDayWeek :: Set ByDay -> Maybe (NonEmpty Time.DayOfWeek)
-byEveryWeekDayWeek =
-  NE.nonEmpty
-    . map
-      ( \case
-          ByDayEvery dow -> dow
-          ByDaySpecific _ dow -> dow
-      )
-    . S.toList
 
 -- | The days of a calendar year that a 'ByDay' set selects
 --

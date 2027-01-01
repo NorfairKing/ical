@@ -70,14 +70,13 @@
   Lenient parsing then reads a UTC UNTIL as a time in the time zone that is the
   furthest ahead of UTC, to keep the last instance, reporting
   `CalendarParseFixableErrorUntilWithoutTimeZoneGuess`.
-  For this, `fixUntil` takes the `CalendarTimeZones` as its first argument.
 * Dates and date-times are valid only in years that four digits can write,
   0 to 9999, as the `date-fullyear = 4DIGIT` grammar requires, and years before
   1000 render with leading zeros. `validateDay` checks the year.
   Parsing reads exactly four digits of year.
   An end during 9999-12-31 cannot get the date value type of its start, because
-  the next day cannot be written, so `fixEndValueType` returns a `Maybe` and
-  parsing such an end fails with `CalendarParseErrorEndValueTypeUnfixable`.
+  the next day cannot be written, so parsing such an end fails with
+  `CalendarParseErrorEndValueTypeUnfixable`.
 * Strict parsing refuses a parameter on the `BEGIN` or the `END` of a calendar or a
   component, as in `BEGIN;X-A=b:VCALENDAR`, because the grammar in RFC 5545 sections
   3.4 and 3.6 has none.
@@ -110,9 +109,8 @@
   `CalendarParseFixableErrorRecurrenceIdentifierGuess`.
   This replaces the check that the `RECURRENCE-ID` of an event has the value type
   of the `DTSTART` of that same event, because a timed instance may be moved to a
-  whole day. `matchRecurrenceIdentifier` replaces
-  `validateMRecurrenceIdentifierMDateTimeStart` and
-  `validateRecurrenceIdentifierDateTimeStart`.
+  whole day. `validateMRecurrenceIdentifierMDateTimeStart` and
+  `validateRecurrenceIdentifierDateTimeStart` are gone.
 * Parsing omits an `RRULE` without a `DTSTART` as the fixable error
   `CalendarParseFixableErrorRecurrenceRuleOmittedWithoutStart`, because RFC 5545
   section 3.8.2.4 requires the `DTSTART`. Such a component was already not valid,
@@ -176,8 +174,8 @@
   component that does not allow it, as the fixable error
   `CalendarParseFixableErrorPropertyNotInComponent`.
   The `TZID` of a date-time or time in such a property needs a `VTIMEZONE`
-  too. `traverseAlarmTimeZones`, `traverseTimeZoneTimeZones` and
-  `traverseTimeTimeZone` visit the new places where a `TZID` can occur.
+  too. `alarmTimeZoneIdentifierParams` and `timeZoneTimeZoneIdentifierParams`
+  collect those.
   The value data of a value type that ical does not know must be made of
   `VALUE-CHAR`s.
   The parameters of such a property must not include those that parsing its
@@ -239,13 +237,12 @@
   the `VTIMEZONE` it refers to, instead of each `VTIMEZONE` to its own `TZID`.
   `timeZoneIdentifierParamRefersTo` decides which `VTIMEZONE` a `TZID`
   refers to.
-* `traverseCalendarTimeZones` and `calendarTimeZoneIdentifierParams` visit
-  and collect the `TZID` parameter values of a calendar.
-  `traverseEventTimeZones`, `traverseTodoTimeZones`,
-  `traverseJournalTimeZones` and `traverseFreeBusyTimeZones` visit those of a
-  component, and `traverseDateTimeTimeZone`, `traverseDateTimesTimeZone` and
-  the `traverse...TimeZone` functions of `ICal.Property` visit those of a
-  property.
+* `calendarTimeZoneIdentifierParams` collects the `TZID` parameter values of a
+  calendar.
+  `eventTimeZoneIdentifierParams`, `todoTimeZoneIdentifierParams`,
+  `journalTimeZoneIdentifierParams` and `freeBusyTimeZoneIdentifierParams`
+  collect those of a component, and the other `...TimeZoneIdentifierParams`
+  functions those of a property or a value.
 * A `Calendar` is valid only if no two of its `VTIMEZONE`s have `TZID`s that
   the same `TZID` parameter value would refer to, as RFC 5545 section 3.8.3.1
   says that the `TZID` identifies the `VTIMEZONE`.
@@ -597,9 +594,19 @@
     has no `VTIMEZONE`, so the end is read in the time zone of the start.
   - `CalendarParseFixableErrorEndWithoutTimeZoneOmitted`: one of the two is in
     UTC and the other has a `TZID` without a `VTIMEZONE`, so the end is omitted.
-
-  `fixDateTimeEnd` and `fixDateTimeDue` take the `CalendarTimeZones` and can
-  omit the end.
+* **Breaking:** Only lenient parsing repairs anything, so no pure function does
+  that anymore, and `ICal` no longer exports the functions that do.
+  - `unEscapeText` is gone, use `parseText`, which reports what it repairs,
+    and has `Void` as its error because it cannot fail.
+  - `fixEndValueType` is gone.
+  - `fixUntil`, `fixDateTimeEnd` and `fixDateTimeDue` are gone from `ICal`.
+    `ICal.Component.Class` has `recurrenceRulesBesideStartP`,
+    `dateTimeEndBesideStartP` and `dateTimeDueBesideStartP`, for the parsers of
+    components.
+  - `ICal.Repair` has `infallible`, which runs a repair that cannot fail or warn
+    in a parser that may.
+  - `ICal.Component` has an export list now, without the functions that only its
+    own parser uses.
 * **Breaking:** An `Event`, `Todo` or `Alarm` is valid only if its `DURATION` is
   positive, as RFC 5545 section 3.8.2.5 requires.
   Strict parsing refuses any other one as the new
@@ -776,6 +783,13 @@
   `TZOFFSETTO:+001730`. Time zones have such offsets only for old dates.
 * `resolveUTCTime` is gone, because it took a `TimeZone` from `Data.Time`, which
   cannot hold the seconds of an offset. Use `utcOffsetUTCToLocalTime`.
+* **Breaking:** `ICal.Recurrence.RecurrenceRule.Util` no longer has
+  `byEveryWeekDayWeek`, which ignored the number of a `BYDAY` without reporting
+  it.
+  `filterEvery` already does that and reports it, and is a `Conform` function
+  instead of an `R` one.
+* **Breaking:** `ICal.Recurrence.Types` exports `repairR`, which runs a repair
+  that cannot fail, instead of `emitFixableErrorR`.
 
 ## ical-recurrence 0.3.0.0
 

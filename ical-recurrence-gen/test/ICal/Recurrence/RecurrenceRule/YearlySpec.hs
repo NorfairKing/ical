@@ -2,6 +2,7 @@
 
 module ICal.Recurrence.RecurrenceRule.YearlySpec (spec) where
 
+import Conformance
 import Conformance.TestUtils
 import Control.Monad
 import Data.GenValidity.Time ()
@@ -9,7 +10,7 @@ import Data.Maybe
 import qualified Data.Set as S
 import Data.Time (DayOfWeek (..), addDays, fromGregorian)
 import ICal.PropertyType.RecurrenceRule
-import ICal.Recurrence (runRWithoutZones)
+import ICal.Recurrence (RecurrenceFixableError (..), runRWithoutZones)
 import ICal.Recurrence.RecurrenceRule
 import ICal.Recurrence.RecurrenceRule.WeekDate (toWeekDateWithStart)
 import ICal.Recurrence.RecurrenceRule.Yearly
@@ -649,6 +650,25 @@ spec = do
           expected <- shouldRecur (recurRecurrenceRuleLocalTimes limit start ruleWithoutWeeks)
           shouldRecur (recurRecurrenceRuleLocalTimes limit start ruleWithWeeks)
             `shouldReturn` expected
+    specify "ByWeekNo ignores the number of each numeric ByDay, with a fixable error" $ do
+      let limit = d 2020 12 31
+      let rule =
+            (makeRecurrenceRule FrequencyYearly)
+              { recurrenceRuleByWeekNo = [ByWeekNo 20],
+                recurrenceRuleByDay = [ByDayEvery Tuesday, ByDaySpecific 2 Wednesday, ByDaySpecific 3 Friday]
+              }
+      let start = l (d 2020 01 01) wholeMidnight
+      runConformLenient (runRWithoutZones (recurRecurrenceRuleLocalTimes limit start rule))
+        `shouldBe` Right
+          ( [start, l (d 2020 05 12) wholeMidnight, l (d 2020 05 13) wholeMidnight, l (d 2020 05 15) wholeMidnight],
+            Notes
+              { notesFixableErrors =
+                  [ RecurrenceFixableErrorByDayNumeric (ByDaySpecific 2 Wednesday),
+                    RecurrenceFixableErrorByDayNumeric (ByDaySpecific 3 Friday)
+                  ],
+                notesWarnings = []
+              }
+          )
   describe "yearlyDateTimeRecurrence" $ do
     --  An unimportant limit because we don't specify any rules that have no occurrences
     let limit = d 2030 01 01

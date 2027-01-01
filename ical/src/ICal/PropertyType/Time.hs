@@ -12,7 +12,8 @@ module ICal.PropertyType.Time
   ( Time (..),
     timeP,
     timeB,
-    traverseTimeTimeZone,
+    timeTimeZoneIdentifierParams,
+    withoutUnknownLeapSecond,
 
     -- * Helpers
   )
@@ -21,6 +22,8 @@ where
 import Conformance
 import Control.DeepSeq
 import Data.Proxy
+import Data.Set (Set)
+import qualified Data.Set as S
 import Data.Text (Text)
 import qualified Data.Text as T
 import qualified Data.Time as Time
@@ -33,6 +36,7 @@ import ICal.ContentLine
 import ICal.Parameter
 import ICal.PropertyType.Class
 import ICal.PropertyType.Date (endsInUTCDesignator, withoutTimeZoneIdentifierP)
+import ICal.Repair
 import ICal.WholeTime
 
 -- | Time
@@ -226,7 +230,7 @@ instance IsPropertyType Time where
 timeP :: ContentLineValue -> Conform PropertyTypeParseError PropertyTypeFixableError Void Time
 timeP clv@ContentLineValue {..}
   | endsInUTCDesignator contentLineValueRaw = do
-      _ <- conformMapAll absurd id id $ withoutTimeZoneIdentifierP clv
+      _ <- infallible $ withoutTimeZoneIdentifierP clv
       TimeUTC <$> parseTimeOfDayUTC (T.unpack contentLineValueRaw)
   | otherwise = case lookupParam contentLineValueParams of
       Nothing -> TimeFloating <$> parseTimeOfDay timeFloatingFormatStr (T.unpack contentLineValueRaw)
@@ -273,6 +277,11 @@ timeB =
 --
 -- time-utc     = "Z"
 -- @
+parseTimeOfDayUTC :: String -> Conform PropertyTypeParseError PropertyTypeFixableError void WholeTimeOfDay
+parseTimeOfDayUTC s = parseTimeOfDay timeUTCFormatStr s >>= infallible . withoutUnknownLeapSecond (T.pack s)
+
+-- | Read a second 60 in UTC that is not a leap second as the second 59, given
+-- the whole text, for the report.
 --
 -- [section 3.3.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.5)
 --
@@ -280,13 +289,12 @@ timeB =
 -- Implementations that do not support leap seconds SHOULD interpret
 -- the second 60 as equivalent to the second 59.
 -- @
-parseTimeOfDayUTC :: String -> Conform PropertyTypeParseError PropertyTypeFixableError void WholeTimeOfDay
-parseTimeOfDayUTC s = do
-  timeOfDay <- parseTimeOfDay timeUTCFormatStr s
+withoutUnknownLeapSecond :: Text -> WholeTimeOfDay -> Conform Void PropertyTypeFixableError Void WholeTimeOfDay
+withoutUnknownLeapSecond t timeOfDay =
   if validationIsValid (validateUTCTimeOfDay timeOfDay)
     then pure timeOfDay
     else do
-      emitFixableError $ PropertyTypeFixableErrorNotLeapSecond (T.pack s)
+      emitFixableError $ PropertyTypeFixableErrorNotLeapSecond t
       pure timeOfDay {wholeTimeOfDaySecond = 59}
 
 -- [section 3.3.12](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.12)
@@ -332,14 +340,9 @@ timeUTCFormatStr = "%H%M%SZ"
 timeZonedFormatStr :: String
 timeZonedFormatStr = "%H%M%S"
 
--- | Visit the time zone of a time, which becomes floating when the visit
--- gives no time zone.
-traverseTimeTimeZone ::
-  (Applicative f) =>
-  (TimeZoneIdentifierParam -> f (Maybe TimeZoneIdentifierParam)) ->
-  Time ->
-  f Time
-traverseTimeTimeZone visit = \case
-  TimeFloating tod -> pure $ TimeFloating tod
-  TimeUTC tod -> pure $ TimeUTC tod
-  TimeZoned tzid tod -> maybe (TimeFloating tod) (`TimeZoned` tod) <$> visit tzid
+-- | The time zone that this is in, if any
+timeTimeZoneIdentifierParams :: Time -> Set TimeZoneIdentifierParam
+timeTimeZoneIdentifierParams = \case
+  TimeFloating _ -> S.empty
+  TimeUTC _ -> S.empty
+  TimeZoned tzid _ -> S.singleton tzid

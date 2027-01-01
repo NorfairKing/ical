@@ -2,6 +2,7 @@
 {-# LANGUAGE DeriveGeneric #-}
 {-# LANGUAGE DerivingVia #-}
 {-# LANGUAGE FlexibleInstances #-}
+{-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE RecordWildCards #-}
 {-# LANGUAGE ScopedTypeVariables #-}
@@ -14,8 +15,8 @@ module ICal.Component.Event
   ( Event (..),
     makeEvent,
     vEventP,
-    traverseEventTimeZones,
-    omitEventEndNotLater,
+    eventTimeZoneIdentifierParams,
+    eventEndLaterThanStartP,
     eventPropertyNames,
   )
 where
@@ -23,18 +24,18 @@ where
 import Conformance
 import Control.DeepSeq
 import Control.Monad
-import Data.Bitraversable (bitraverse)
-import Data.Functor.Identity (Identity (..))
+import Data.Either (lefts)
 import Data.List.NonEmpty (NonEmpty)
 import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as M
-import Data.Maybe (catMaybes)
+import Data.Maybe (catMaybes, maybeToList)
 import Data.Proxy
 import Data.Set (Set)
 import qualified Data.Set as S
 import Data.Validity
 import Data.Validity.Text ()
 import Data.Validity.Time ()
+import Data.Void
 import GHC.Generics (Generic)
 import ICal.Component.Alarm
 import ICal.Component.Class
@@ -43,6 +44,7 @@ import ICal.Parameter (AlarmTriggerRelationship (..), TimeZoneIdentifierParam)
 import ICal.Property
 import ICal.Property.Other (OtherProperty)
 import ICal.PropertyType
+import ICal.Repair
 
 -- |
 --
@@ -530,18 +532,12 @@ vEventP timeZones Component {..} = do
   eventURL <- optionalPropertyP componentProperties
   eventRecurrenceIdentifier <- optionalPropertyP componentProperties
 
-  eventRecurrenceRules <- listOfPropertiesP componentProperties >>= fixRecurrenceRules timeZones eventDateTimeStart
+  eventRecurrenceRules <- listOfPropertiesP componentProperties >>= infallible . recurrenceRulesBesideStartP timeZones eventDateTimeStart
   when (S.size eventRecurrenceRules > 1) $ emitWarning $ CalendarParseWarningMultipleRecurrenceRules eventRecurrenceRules
 
-  mEnd <- optionalPropertyP componentProperties >>= maybe (pure Nothing) (fixDateTimeEnd timeZones eventDateTimeStart)
+  mEnd <- optionalPropertyP componentProperties >>= maybe (pure Nothing) (conformMapAll id id absurd . dateTimeEndBesideStartP timeZones eventDateTimeStart)
   mDuration <- optionalPropertyP componentProperties
-  eventDateTimeEndDuration <- case (mEnd, mDuration) of
-    (Nothing, Nothing) -> pure Nothing
-    (Nothing, Just d) -> pure $ Just (Right d)
-    (Just e, Nothing) -> pure $ Just (Left e)
-    (Just e, Just d) -> do
-      emitFixableError $ CalendarParseFixableErrorDurationOmittedBesideEnd "DTEND" d
-      pure $ Just (Left e)
+  eventDateTimeEndDuration <- infallible $ omitDurationBesideEnd "DTEND" mEnd mDuration
   eventAttachments <- setOfPropertiesP componentProperties
   eventAttendees <- setOfPropertiesP componentProperties
   eventCategories <- setOfPropertiesP componentProperties
@@ -560,64 +556,70 @@ vEventP timeZones Component {..} = do
   eventLinks <- setOfPropertiesP componentProperties
   eventReferenceIdentifiers <- setOfPropertiesP componentProperties
   eventOtherProperties <- otherPropertiesP eventPropertyNames componentProperties
-  event@Event {eventDateTimeEndDuration = keptEndOrDuration} <- omitEventEndNotLater emitFixableError Event {..}
+  infallible $ eventEndLaterThanStartP Event {..} >>= eventAlarmsWithAnchors timeZones
 
-  -- Leaving out the end can take away what an alarm is relative to.
-  -- The calendar can still do that after this, because it makes the date-times
-  -- without a VTIMEZONE floating, and only then the end may turn out not to be
-  -- later than the start.
-  -- So this looks at the start and the end as they will be in the calendar.
-  let inCalendar :: TimeZoneIdentifierParam -> Identity (Maybe TimeZoneIdentifierParam)
-      inCalendar = Identity . knownTimeZone timeZones
-  let mStart :: Maybe DateTimeStart
-      mStart = runIdentity $ traverse (traverseDateTimeStartTimeZone inCalendar) eventDateTimeStart
-  let mEndOrDuration :: Maybe (Either DateTimeEnd Duration)
-      mEndOrDuration = runIdentity $ traverse (bitraverse (traverseDateTimeEndTimeZone inCalendar) pure) keptEndOrDuration
-  let mLaterEndOrDuration :: Maybe (Either DateTimeEnd Duration)
-      mLaterEndOrDuration = case (mStart, mEndOrDuration) of
-        (Just start, Just (Left end)) | not (endIsLaterThanStart start (dateTimeEndToEither end)) -> Nothing
-        _ -> mEndOrDuration
+-- | Repair or leave out each alarm that is relative to what the event does not
+-- have.
+--
+-- The calendar can still leave out the end after this, because it makes the
+-- date-times without a VTIMEZONE floating, and only then the end may turn out
+-- not to be later than the start.
+eventAlarmsWithAnchors :: CalendarTimeZones -> Event -> Conform Void CalendarParseFixableError Void Event
+eventAlarmsWithAnchors timeZones event = do
+  let staysInCalendar :: Either DateTimeEnd Duration -> Bool
+      staysInCalendar = \case
+        Left end -> all (\start -> endIsLaterThanStartInCalendar timeZones start (dateTimeEndToEither end)) (eventDateTimeStart event)
+        Right _ -> True
   let anchors :: Set AlarmTriggerRelationship
-      anchors = alarmAnchors mStart mLaterEndOrDuration
-  -- An event with only a DTSTART does have a moment at which it ends, so an alarm
-  -- relative to that end can say the same relative to the start.
-  --
-  -- [section 3.6.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.1)
-  --
-  -- @
-  -- For cases where a "VEVENT" calendar component
-  -- specifies a "DTSTART" property with a DATE value type but no
-  -- "DTEND" nor "DURATION" property, the event's duration is taken to
-  -- be one day.  For cases where a "VEVENT" calendar component
-  -- specifies a "DTSTART" property with a DATE-TIME value type but no
-  -- "DTEND" property, the event ends on the same calendar date and
-  -- time of day specified by the "DTSTART" property.
-  -- @
-  let fixAlarm :: Alarm -> CP (Maybe Alarm)
-      fixAlarm alarm = case alarmTrigger alarm of
-        TriggerDateTime _ -> pure (Just alarm)
-        TriggerDuration relationship duration
-          | S.member relationship anchors -> pure (Just alarm)
-          | otherwise -> case eventDateTimeStart of
-              -- With a start, the only thing that can be missing is the end.
-              Just start -> do
-                let fixed = TriggerDuration AlarmTriggerRelationshipStart $ case start of
-                      DateTimeStartDate _ -> addOneDay duration
-                      DateTimeStartDateTime _ -> duration
-                emitFixableError $ CalendarParseFixableErrorTriggerWithoutEndRelatedToStart start (alarmTrigger alarm) fixed
-                pure $ Just alarm {alarmTrigger = fixed}
-              Nothing -> do
-                emitFixableError $ CalendarParseFixableErrorAlarmWithoutAnchorOmitted (alarmTrigger alarm)
-                pure Nothing
-  alarms <- catMaybes <$> traverse fixAlarm eventAlarms
+      anchors = alarmAnchors (eventDateTimeStart event) (mfilter staysInCalendar (eventDateTimeEndDuration event))
+  alarms <- catMaybes <$> traverse (eventAlarmWithAnchor (eventDateTimeStart event) anchors) (eventAlarms event)
   pure event {eventAlarms = alarms}
 
--- | Leave out a DTEND that is not later than the DTSTART, and report it
-omitEventEndNotLater :: (Applicative f) => (CalendarParseFixableError -> f ()) -> Event -> f Event
-omitEventEndNotLater report event = case eventDateTimeEndDuration event of
-  Just (Left end) ->
-    (\mEnd -> event {eventDateTimeEndDuration = Left <$> mEnd})
-      <$> omitEndNotLater report "DTEND" dateTimeEndToEither (eventDateTimeStart event) end
+-- | Make an alarm relative to the start if the event has no end, or leave it out
+-- if it has no start either.
+--
+-- An event with only a DTSTART does have a moment at which it ends, so an alarm
+-- relative to that end can say the same relative to the start.
+--
+-- [section 3.6.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.1)
+--
+-- @
+-- For cases where a "VEVENT" calendar component
+-- specifies a "DTSTART" property with a DATE value type but no
+-- "DTEND" nor "DURATION" property, the event's duration is taken to
+-- be one day.  For cases where a "VEVENT" calendar component
+-- specifies a "DTSTART" property with a DATE-TIME value type but no
+-- "DTEND" property, the event ends on the same calendar date and
+-- time of day specified by the "DTSTART" property.
+-- @
+eventAlarmWithAnchor ::
+  Maybe DateTimeStart ->
+  Set AlarmTriggerRelationship ->
+  Alarm ->
+  Conform Void CalendarParseFixableError Void (Maybe Alarm)
+eventAlarmWithAnchor mStart anchors alarm = case alarmTrigger alarm of
+  TriggerDateTime _ -> pure (Just alarm)
+  TriggerDuration relationship duration
+    | S.member relationship anchors -> pure (Just alarm)
+    | otherwise -> case mStart of
+        -- With a start, the only thing that can be missing is the end.
+        Just start -> do
+          let fixed = TriggerDuration AlarmTriggerRelationshipStart $ case start of
+                DateTimeStartDate _ -> addOneDay duration
+                DateTimeStartDateTime _ -> duration
+          emitFixableError $ CalendarParseFixableErrorTriggerWithoutEndRelatedToStart start (alarmTrigger alarm) fixed
+          pure $ Just alarm {alarmTrigger = fixed}
+        Nothing -> omitAlarmWithoutAnchor (alarmTrigger alarm)
+
+-- | Leave out a DTEND that is not later than the DTSTART.
+--
+-- This does not suffice for a calendar, where date-times still become floating
+-- when there is no VTIMEZONE for their TZID.
+eventEndLaterThanStartP :: Event -> Conform Void CalendarParseFixableError Void Event
+eventEndLaterThanStartP event = case eventDateTimeEndDuration event of
+  Just (Left end) -> do
+    mEnd <- dateTimeEndLaterThanStartP (eventDateTimeStart event) end
+    pure $ event {eventDateTimeEndDuration = Left <$> mEnd}
   Just (Right _) -> pure event
   Nothing -> pure event
 
@@ -732,32 +734,18 @@ makeEvent uid dateTimeStamp =
       eventOtherProperties = M.empty
     }
 
--- | Visit the time zones of an event, whose date-times become floating when the
--- visit gives no time zone.
-traverseEventTimeZones ::
-  (Applicative f) =>
-  (TimeZoneIdentifierParam -> f (Maybe TimeZoneIdentifierParam)) ->
-  Event ->
-  f Event
-traverseEventTimeZones visit event =
+-- | The time zones that an event refers to
+eventTimeZoneIdentifierParams :: Event -> Set TimeZoneIdentifierParam
+eventTimeZoneIdentifierParams event =
   -- The undefined trick makes a new field a compile error here, so that
-  -- a new date-time field gets visited too.
+  -- a new date-time field gets looked at too.
   let Event _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ = undefined
-   in ( \start rid endDuration exdates rdates others alarms ->
-          event
-            { eventDateTimeStart = start,
-              eventRecurrenceIdentifier = rid,
-              eventDateTimeEndDuration = endDuration,
-              eventExceptionDateTimes = exdates,
-              eventRecurrenceDateTimes = rdates,
-              eventOtherProperties = others,
-              eventAlarms = alarms
-            }
-      )
-        <$> traverse (traverseDateTimeStartTimeZone visit) (eventDateTimeStart event)
-        <*> traverse (traverseRecurrenceIdentifierTimeZone visit) (eventRecurrenceIdentifier event)
-        <*> traverse (bitraverse (traverseDateTimeEndTimeZone visit) pure) (eventDateTimeEndDuration event)
-        <*> (S.fromList <$> traverse (traverseExceptionDateTimesTimeZone visit) (S.toList (eventExceptionDateTimes event)))
-        <*> (S.fromList <$> traverse (traverseRecurrenceDateTimesTimeZone visit) (S.toList (eventRecurrenceDateTimes event)))
-        <*> traverseOtherPropertiesTimeZones visit (eventOtherProperties event)
-        <*> traverse (traverseAlarmTimeZones visit) (eventAlarms event)
+   in S.unions
+        [ foldMap dateTimeStartTimeZoneIdentifierParams (eventDateTimeStart event),
+          foldMap recurrenceIdentifierTimeZoneIdentifierParams (eventRecurrenceIdentifier event),
+          foldMap dateTimeEndTimeZoneIdentifierParams (lefts (maybeToList (eventDateTimeEndDuration event))),
+          foldMap exceptionDateTimesTimeZoneIdentifierParams (eventExceptionDateTimes event),
+          foldMap recurrenceDateTimesTimeZoneIdentifierParams (eventRecurrenceDateTimes event),
+          otherPropertiesTimeZoneIdentifierParams (eventOtherProperties event),
+          foldMap alarmTimeZoneIdentifierParams (eventAlarms event)
+        ]

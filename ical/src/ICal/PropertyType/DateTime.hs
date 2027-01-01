@@ -11,7 +11,7 @@
 module ICal.PropertyType.DateTime
   ( DateTime (..),
     dateTimeDate,
-    traverseDateTimeTimeZone,
+    dateTimeTimeZoneIdentifierParams,
     parseDateTimeFloating,
     parseDateTimeUTC,
     renderDateTimeUTC,
@@ -33,6 +33,8 @@ where
 import Conformance
 import Control.DeepSeq
 import Data.Proxy
+import Data.Set (Set)
+import qualified Data.Set as S
 import Data.Text (Text)
 import qualified Data.Text as T
 import qualified Data.Time as Time
@@ -45,6 +47,8 @@ import ICal.ContentLine
 import ICal.Parameter
 import ICal.PropertyType.Class
 import ICal.PropertyType.Date
+import ICal.PropertyType.Time (withoutUnknownLeapSecond)
+import ICal.Repair
 import ICal.WholeTime
 
 -- | Date Time
@@ -211,18 +215,6 @@ instance IsPropertyType DateTime where
   propertyTypeP = dateTimeP
   propertyTypeB = dateTimeB
 
--- | Visit the time zone of a date-time, which becomes floating when the visit
--- gives no time zone.
-traverseDateTimeTimeZone ::
-  (Applicative f) =>
-  (TimeZoneIdentifierParam -> f (Maybe TimeZoneIdentifierParam)) ->
-  DateTime ->
-  f DateTime
-traverseDateTimeTimeZone visit = \case
-  DateTimeFloating lt -> pure $ DateTimeFloating lt
-  DateTimeUTC u -> pure $ DateTimeUTC u
-  DateTimeZoned tzid lt -> maybe (DateTimeFloating lt) (`DateTimeZoned` lt) <$> visit tzid
-
 -- | Get the date of a datetime
 --
 -- WARNING: This gets the specified date in the context that it is specified.
@@ -284,7 +276,7 @@ dateTimeFloatingP = parseDateTimeFloating . contentLineValueRaw
 --                            ;value definitions
 -- @
 dateTimeUTCP :: ContentLineValue -> Conform PropertyTypeParseError PropertyTypeFixableError Void WholeUTCTime
-dateTimeUTCP clv = conformMapAll absurd id id (withoutTimeZoneIdentifierP clv) >>= parseDateTimeUTC . contentLineValueRaw
+dateTimeUTCP clv = infallible (withoutTimeZoneIdentifierP clv) >>= parseDateTimeUTC . contentLineValueRaw
 
 -- [section 3.3.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.5)
 --
@@ -357,25 +349,12 @@ dateTimeFloatingFormatStr = "%0Y%m%dT%H%M%S"
 --                            ;value definitions
 -- @
 --
--- [section 3.3.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.5)
---
--- @
--- Implementations that do not support leap seconds SHOULD interpret
--- the second 60 as equivalent to the second 59.
--- @
---
 -- This does not parse into a 'Time.UTCTime', because that moves a second 60
 -- that is not a leap second to the next minute.
 parseDateTimeUTC :: Text -> Conform PropertyTypeParseError PropertyTypeFixableError void WholeUTCTime
 parseDateTimeUTC t = do
-  localTime <- floorLocalTime <$> parseTimeStr dateTimeUTCFormatStr (T.unpack t)
-  let timeOfDay = wholeLocalTimeTimeOfDay localTime
-  wholeLocalTimeToUTC Time.utc
-    <$> if validationIsValid (validateUTCTimeOfDay timeOfDay)
-      then pure localTime
-      else do
-        emitFixableError $ PropertyTypeFixableErrorNotLeapSecond t
-        pure localTime {wholeLocalTimeTimeOfDay = timeOfDay {wholeTimeOfDaySecond = 59}}
+  WholeLocalTime day timeOfDay <- floorLocalTime <$> parseTimeStr dateTimeUTCFormatStr (T.unpack t)
+  wholeLocalTimeToUTC Time.utc . WholeLocalTime day <$> infallible (withoutUnknownLeapSecond t timeOfDay)
 
 -- [section 3.3.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.5)
 --
@@ -391,3 +370,10 @@ dateTimeUTCFormatStr = "%0Y%m%dT%H%M%SZ"
 
 dateTimeZonedFormatStr :: String
 dateTimeZonedFormatStr = "%0Y%m%dT%H%M%S"
+
+-- | The time zone that this is in, if any
+dateTimeTimeZoneIdentifierParams :: DateTime -> Set TimeZoneIdentifierParam
+dateTimeTimeZoneIdentifierParams = \case
+  DateTimeFloating _ -> S.empty
+  DateTimeUTC _ -> S.empty
+  DateTimeZoned tzid _ -> S.singleton tzid

@@ -21,7 +21,7 @@ module ICal.Property where
 import Conformance
 import Control.DeepSeq
 import Control.Exception
-import Control.Monad (forM_, mfilter, unless, when)
+import Control.Monad (forM_, mfilter, unless, void, when)
 import Data.Bits (Bits, toIntegralSized)
 import qualified Data.CaseInsensitive as CI
 import qualified Data.Char as Char
@@ -51,6 +51,7 @@ import ICal.Number
 import ICal.Parameter
 import ICal.Parameter.Known
 import ICal.PropertyType
+import ICal.Repair
 import ICal.WholeTime
 
 data PropertyParseError
@@ -288,7 +289,7 @@ propertyContentLineP ::
 propertyContentLineP ContentLine {..} =
   let name = propertyName (Proxy :: Proxy property)
    in if contentLineName == name
-        then conformMapAll absurd id id (parameterOccurrencesP name contentLineValue) >>= propertyP
+        then infallible (parameterOccurrencesP name contentLineValue) >>= propertyP
         else unfixableError $ PropertyParseErrorMismatchedPropertyName name contentLineName
 
 -- | Read the parameters of a property as its grammar lets them occur.
@@ -565,12 +566,24 @@ wrapPropertyTypeWithoutDefaultP ::
   (propertyType -> property) ->
   (ContentLineValue -> Conform PropertyParseError PropertyFixableError Void property)
 wrapPropertyTypeWithoutDefaultP func clv = do
+  infallible $
+    reportMissingValueDataType
+      (propertyName (Proxy :: Proxy property))
+      (propertyTypeValueType (Proxy :: Proxy propertyType))
+      clv
+  wrapPropertyTypeP func clv
+
+-- | Report that there is no VALUE parameter, and that this value type was
+-- assumed.
+reportMissingValueDataType ::
+  ContentLineName ->
+  ValueDataType ->
+  ContentLineValue ->
+  Conform Void PropertyFixableError Void ()
+reportMissingValueDataType name assumed clv =
   when (M.notMember (parameterName (Proxy :: Proxy ValueDataType)) (contentLineValueParams clv)) $
     emitFixableError $
-      PropertyFixableErrorMissingValueDataType
-        (propertyName (Proxy :: Proxy property))
-        (propertyTypeValueType (Proxy :: Proxy propertyType))
-  wrapPropertyTypeP func clv
+      PropertyFixableErrorMissingValueDataType name assumed
 
 -- | A property of which the value is a DATE-TIME, or a list of them, unless its
 -- VALUE parameter says that it is a DATE.
@@ -608,12 +621,18 @@ wrapDateTimeOrDateP fromDateTime fromDate clv = do
   case runConformStrict (propertyTypeP (mkSimpleContentLineValue (contentLineValueRaw clv))) of
     Left _ -> wrapPropertyTypeP fromDateTime clv
     Right date -> do
-      emitFixableError $
-        PropertyFixableErrorDateWithoutValueDataType
-          (propertyName (Proxy :: Proxy property))
-          (contentLineValueRaw clv)
-      _ <- conformMapAll absurd PropertyFixableErrorPropertyType id $ withoutTimeZoneIdentifierP clv
+      infallible $ reportDateWithoutValueDataType (propertyName (Proxy :: Proxy property)) clv
       pure (fromDate date)
+
+-- | Report that a value without the VALUE parameter for a DATE was read as one,
+-- and that this leaves out its TZID.
+reportDateWithoutValueDataType ::
+  ContentLineName ->
+  ContentLineValue ->
+  Conform Void PropertyFixableError Void ()
+reportDateWithoutValueDataType name clv = do
+  emitFixableError $ PropertyFixableErrorDateWithoutValueDataType name (contentLineValueRaw clv)
+  void $ conformMapAll id PropertyFixableErrorPropertyType id $ withoutTimeZoneIdentifierP clv
 
 -- | Parse a property that can only have this value type, with a parser that does
 -- not look at its VALUE parameter.
@@ -642,9 +661,19 @@ ignoringWrongValueTypeP expected parser clv = do
   let mOccurrences = M.lookup (parameterName (Proxy :: Proxy ValueDataType)) (contentLineValueParams clv)
   case (mOccurrences, runConformLenient valueTypeP, runConformLenient (parser clv)) of
     (Just occurrences, Left _, Right _) ->
-      emitFixableError $ PropertyFixableErrorWrongValueDataType (propertyName (Proxy :: Proxy property)) occurrences expected
+      infallible $ reportWrongValueDataType (propertyName (Proxy :: Proxy property)) expected occurrences
     _ -> valueTypeP
   parser clv
+
+-- | Report that the VALUE parameter gives another value type than the one that
+-- was read.
+reportWrongValueDataType ::
+  ContentLineName ->
+  ValueDataType ->
+  NonEmpty (NonEmpty ParamValue) ->
+  Conform Void PropertyFixableError Void ()
+reportWrongValueDataType name expected occurrences =
+  emitFixableError $ PropertyFixableErrorWrongValueDataType name occurrences expected
 
 -- | A date-time that the spec requires to be in UTC.
 --
@@ -680,14 +709,18 @@ ignoringWrongValueTypeP expected parser clv = do
 utcDateTimeP :: ContentLineValue -> Conform PropertyParseError PropertyFixableError Void WholeUTCTime
 utcDateTimeP clv = do
   dateTime <- conformMapAll PropertyParseErrorPropertyType PropertyFixableErrorPropertyType id $ propertyTypeP clv
-  case dateTime of
-    DateTimeUTC u -> pure u
-    DateTimeFloating lt -> do
-      emitFixableError $ PropertyFixableErrorDateTimeNotUTC dateTime
-      pure $ wholeLocalTimeToUTC Time.utc lt
-    DateTimeZoned _ lt -> do
-      emitFixableError $ PropertyFixableErrorDateTimeNotUTC dateTime
-      pure $ wholeLocalTimeToUTC Time.utc lt
+  infallible $ dateTimeReadAsUTC dateTime
+
+-- | Read a date-time that is not in UTC as if it were.
+dateTimeReadAsUTC :: DateTime -> Conform Void PropertyFixableError Void WholeUTCTime
+dateTimeReadAsUTC dateTime = case dateTime of
+  DateTimeUTC u -> pure u
+  DateTimeFloating lt -> do
+    emitFixableError $ PropertyFixableErrorDateTimeNotUTC dateTime
+    pure $ wholeLocalTimeToUTC Time.utc lt
+  DateTimeZoned _ lt -> do
+    emitFixableError $ PropertyFixableErrorDateTimeNotUTC dateTime
+    pure $ wholeLocalTimeToUTC Time.utc lt
 
 viaPropertyTypeNonEmptyP ::
   forall propertyType property.
@@ -770,10 +803,18 @@ delimiterP ::
   (IsProperty property) =>
   (Text -> property) ->
   (ContentLineValue -> Conform PropertyParseError PropertyFixableError Void property)
-delimiterP func clv = do
+delimiterP func clv =
+  infallible (omitDelimiterParameters (propertyName (Proxy :: Proxy property)) clv) >>= wrapPropertyTypeP func
+
+-- | Leave out every parameter of a BEGIN or an END.
+omitDelimiterParameters ::
+  ContentLineName ->
+  ContentLineValue ->
+  Conform Void PropertyFixableError Void ContentLineValue
+omitDelimiterParameters delimiterName clv = do
   forM_ (paramList (contentLineValueParams clv)) $ \(name, values) ->
-    emitFixableError $ PropertyFixableErrorDelimiterParameterOmitted (propertyName (Proxy :: Proxy property)) name values
-  wrapPropertyTypeP func clv {contentLineValueParams = M.empty}
+    emitFixableError $ PropertyFixableErrorDelimiterParameterOmitted delimiterName name values
+  pure clv {contentLineValueParams = M.empty}
 
 -- | BEGIN of a calendar property
 newtype Begin = Begin {unBegin :: Text}
@@ -2241,15 +2282,29 @@ instance IsProperty GeographicPosition where
 -- @
 parseGeographicPosition :: Text -> Conform PropertyParseError PropertyFixableError Void GeographicPosition
 parseGeographicPosition t = do
-  let unescaped = unEscapeText t
-  case T.splitOn ";" unescaped of
+  decoded <- infallible $ decodeGeographicPositionEncodedAsText t
+  case T.splitOn ";" decoded of
     [latText, lonText] -> do
-      when (unescaped /= t) $ emitFixableError $ PropertyFixableErrorGeographicPositionTextEncoded t
       let floatP = conformMapAll PropertyParseErrorPropertyType PropertyFixableErrorPropertyType id . parseFloat
       geographicPositionLat <- floatP latText
       geographicPositionLon <- floatP lonText
       pure GeographicPosition {..}
     _ -> unfixableError $ PropertyParseErrorUnReadableGeographicPosition t
+
+-- | Decode a position that was encoded as if it were a TEXT.
+--
+-- The encoding as TEXT is one mistake to report, so what is wrong with the
+-- details of that encoding does not matter.
+--
+-- Decoding keeps the number of semicolons, and nothing but two parts can be a
+-- position.
+decodeGeographicPositionEncodedAsText :: Text -> Conform Void PropertyFixableError Void Text
+decodeGeographicPositionEncodedAsText t = do
+  let decoded = either absurd fst $ runConformLenient $ parseText t
+  when (decoded /= t && T.count ";" t == 1) $
+    emitFixableError $
+      PropertyFixableErrorGeographicPositionTextEncoded t
+  pure decoded
 
 -- [section 3.8.1.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.6)
 --
@@ -2559,11 +2614,7 @@ instance IsProperty Priority where
   -- priovalue   = integer       ;Must be in the range [0..9]
   --    ; All other values are reserved for future use.
   -- @
-  propertyP = viaPropertyTypeP $ \i -> do
-    let clamped = min 9 (int32ToWord8Clamped i)
-    let priority = Priority clamped
-    when (toInteger clamped /= toInteger i) $ emitFixableError $ PropertyFixableErrorPriorityClamped i priority
-    pure priority
+  propertyP = viaPropertyTypeP (infallible . clampedPriority)
 
   -- [section 3.8.1.9](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.9)
   --
@@ -2577,6 +2628,20 @@ instance IsProperty Priority where
   --    ; All other values are reserved for future use.
   -- @
   propertyB = propertyTypeB . (fromIntegral :: Word8 -> Int32) . unPriority
+
+-- | Use the closest priority to a number that is not one.
+--
+-- [section 3.8.1.9](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.9)
+--
+-- @
+-- priovalue   = integer       ;Must be in the range [0..9]
+-- @
+clampedPriority :: Int32 -> Conform Void PropertyFixableError Void Priority
+clampedPriority i = do
+  let clamped = min 9 (int32ToWord8Clamped i)
+  let priority = Priority clamped
+  when (toInteger clamped /= toInteger i) $ emitFixableError $ PropertyFixableErrorPriorityClamped i priority
+  pure priority
 
 -- [section 3.8.1.9](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.9)
 --
@@ -3487,16 +3552,11 @@ instance IsProperty DateTimeEnd where
     -- @
     DateTimeEndDate date -> typedPropertyTypeB date
 
--- | Visit the time zone of an end, which becomes floating when the visit
--- gives no time zone.
-traverseDateTimeEndTimeZone ::
-  (Applicative f) =>
-  (TimeZoneIdentifierParam -> f (Maybe TimeZoneIdentifierParam)) ->
-  DateTimeEnd ->
-  f DateTimeEnd
-traverseDateTimeEndTimeZone visit = \case
-  DateTimeEndDate d -> pure $ DateTimeEndDate d
-  DateTimeEndDateTime dt -> DateTimeEndDateTime <$> traverseDateTimeTimeZone visit dt
+-- | The time zone that an end is in, if any
+dateTimeEndTimeZoneIdentifierParams :: DateTimeEnd -> Set TimeZoneIdentifierParam
+dateTimeEndTimeZoneIdentifierParams = \case
+  DateTimeEndDate _ -> S.empty
+  DateTimeEndDateTime dt -> dateTimeTimeZoneIdentifierParams dt
 
 -- | Date Time Due
 --
@@ -3625,16 +3685,11 @@ instance IsProperty DateTimeDue where
     -- @
     DateTimeDueDate date -> typedPropertyTypeB date
 
--- | Visit the time zone of a due date-time, which becomes floating when the
--- visit gives no time zone.
-traverseDateTimeDueTimeZone ::
-  (Applicative f) =>
-  (TimeZoneIdentifierParam -> f (Maybe TimeZoneIdentifierParam)) ->
-  DateTimeDue ->
-  f DateTimeDue
-traverseDateTimeDueTimeZone visit = \case
-  DateTimeDueDate d -> pure $ DateTimeDueDate d
-  DateTimeDueDateTime dt -> DateTimeDueDateTime <$> traverseDateTimeTimeZone visit dt
+-- | The time zone that a due date-time is in, if any
+dateTimeDueTimeZoneIdentifierParams :: DateTimeDue -> Set TimeZoneIdentifierParam
+dateTimeDueTimeZoneIdentifierParams = \case
+  DateTimeDueDate _ -> S.empty
+  DateTimeDueDateTime dt -> dateTimeTimeZoneIdentifierParams dt
 
 -- | Date-Time Start
 --
@@ -3771,16 +3826,11 @@ instance IsProperty DateTimeStart where
     -- @
     DateTimeStartDate date -> typedPropertyTypeB date
 
--- | Visit the time zone of a start, which becomes floating when the visit
--- gives no time zone.
-traverseDateTimeStartTimeZone ::
-  (Applicative f) =>
-  (TimeZoneIdentifierParam -> f (Maybe TimeZoneIdentifierParam)) ->
-  DateTimeStart ->
-  f DateTimeStart
-traverseDateTimeStartTimeZone visit = \case
-  DateTimeStartDate d -> pure $ DateTimeStartDate d
-  DateTimeStartDateTime dt -> DateTimeStartDateTime <$> traverseDateTimeTimeZone visit dt
+-- | The time zone that a start is in, if any
+dateTimeStartTimeZoneIdentifierParams :: DateTimeStart -> Set TimeZoneIdentifierParam
+dateTimeStartTimeZoneIdentifierParams = \case
+  DateTimeStartDate _ -> S.empty
+  DateTimeStartDateTime dt -> dateTimeTimeZoneIdentifierParams dt
 
 -- | Duration
 --
@@ -3955,7 +4005,7 @@ instance IsProperty FreeBusyIntervals where
   -- ;Time value MUST be in the UTC time format.
   -- @
   propertyP clv = do
-    utcValue <- conformMapAll absurd PropertyFixableErrorPropertyType id $ withoutTimeZoneIdentifierP clv
+    utcValue <- conformMapAll id PropertyFixableErrorPropertyType id $ infallible $ withoutTimeZoneIdentifierP clv
     flip viaPropertyTypeNonEmptyP utcValue $ \freeBusyIntervals -> do
       freeBusyIntervalsType <- propertyParamWithDefaultP defaultFreeBusyTimeType clv
       pure FreeBusyIntervals {..}
@@ -4878,10 +4928,8 @@ instance IsProperty BareAttendee where
   -- attparam   = *(
   -- [...]
   -- @
-  propertyP clv = flip viaPropertyTypeP clv $ \bareAttendeeCalAddress -> do
-    forM_ (M.toList (M.restrictKeys (contentLineValueParams clv) participationParameterNames)) $ \(name, occurrences) ->
-      forM_ occurrences $
-        emitFixableError . PropertyFixableErrorParticipationParameterOmitted name
+  propertyP written = flip viaPropertyTypeP written $ \bareAttendeeCalAddress -> do
+    clv <- infallible $ omitParticipationParameters written
     bareAttendeeLanguage <- propertyParamP clv
     bareAttendeeEmails <- propertyParamListP clv
     pure BareAttendee {..}
@@ -4898,6 +4946,15 @@ instance IsProperty BareAttendee where
     insertMParam bareAttendeeLanguage
       . insertParamRepeatedly bareAttendeeEmails
       $ propertyTypeB bareAttendeeCalAddress
+
+-- | Leave out the parameters that say how the attendee takes part, because those
+-- have no meaning for an alarm.
+omitParticipationParameters :: ContentLineValue -> Conform Void PropertyFixableError Void ContentLineValue
+omitParticipationParameters clv = do
+  let (omitted, kept) = M.partitionWithKey (\name _ -> S.member name participationParameterNames) (contentLineValueParams clv)
+  forM_ (paramList omitted) $ \(name, values) ->
+    emitFixableError $ PropertyFixableErrorParticipationParameterOmitted name values
+  pure clv {contentLineValueParams = kept}
 
 -- | The parameters that an "ATTENDEE" may only have in a "VEVENT", a "VTODO"
 -- or a "VJOURNAL"
@@ -5415,94 +5472,11 @@ instance IsProperty RecurrenceIdentifier where
     RecurrenceIdentifierDateTime mRecurrenceRangeIdentifier dt -> insertMParam mRecurrenceRangeIdentifier $ propertyTypeB dt
     RecurrenceIdentifierDate mRecurrenceRangeIdentifier d -> insertMParam mRecurrenceRangeIdentifier $ typedPropertyTypeB d
 
--- | Visit the time zone of a recurrence identifier, which becomes floating
--- when the visit gives no time zone.
-traverseRecurrenceIdentifierTimeZone ::
-  (Applicative f) =>
-  (TimeZoneIdentifierParam -> f (Maybe TimeZoneIdentifierParam)) ->
-  RecurrenceIdentifier ->
-  f RecurrenceIdentifier
-traverseRecurrenceIdentifierTimeZone visit = \case
-  RecurrenceIdentifierDate range d -> pure $ RecurrenceIdentifierDate range d
-  RecurrenceIdentifierDateTime range dt -> RecurrenceIdentifierDateTime range <$> traverseDateTimeTimeZone visit dt
-
--- | Give a recurrence identifier the form of the DTSTART of the series that it
--- identifies an instance of.
---
--- This changes nothing about a recurrence identifier that already has it.
---
--- [section 3.8.4.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4.4)
---
--- @
--- This property MUST have the same
--- value type as the "DTSTART" property contained within the
--- recurring component.
--- Furthermore, this property MUST be specified
--- as a date with local time if and only if the "DTSTART" property
--- contained within the recurring component is specified as a date
--- with local time.
--- @
---
--- The recurring component is the series, rather than the component with the
--- recurrence identifier, because the identifier is the original start of the
--- instance:
---
--- @
--- The property value is the original value of the "DTSTART" property
--- of the recurrence instance.
--- @
---
--- Most instances start at the same time of day as the series, or at midnight
--- when it starts on a date.
--- So that is the guess for a date, and for a time in UTC of which the offset
--- from UTC is unknown.
-matchRecurrenceIdentifier :: DateTimeStart -> RecurrenceIdentifier -> RecurrenceIdentifier
-matchRecurrenceIdentifier seriesStart recurrenceIdentifier =
-  case seriesStart of
-    DateTimeStartDate _ -> case recurrenceIdentifier of
-      RecurrenceIdentifierDate _ _ -> recurrenceIdentifier
-      RecurrenceIdentifierDateTime range dateTime ->
-        RecurrenceIdentifierDate range $ Date $ case dateTime of
-          DateTimeFloating lt -> wholeLocalTimeDay lt
-          DateTimeUTC ut -> wholeLocalTimeDay $ localTimeAtTimeOfDay wholeMidnight ut
-          DateTimeZoned _ lt -> wholeLocalTimeDay lt
-    DateTimeStartDateTime (DateTimeFloating (WholeLocalTime _ tod)) -> case recurrenceIdentifier of
-      RecurrenceIdentifierDate range (Date day) -> RecurrenceIdentifierDateTime range $ DateTimeFloating $ WholeLocalTime day tod
-      RecurrenceIdentifierDateTime range dateTime -> case dateTime of
-        DateTimeFloating _ -> recurrenceIdentifier
-        DateTimeUTC ut -> RecurrenceIdentifierDateTime range $ DateTimeFloating $ localTimeAtTimeOfDay tod ut
-        DateTimeZoned _ lt -> RecurrenceIdentifierDateTime range $ DateTimeFloating lt
-    DateTimeStartDateTime (DateTimeUTC (WholeUTCTime _ secondOfDay)) -> case recurrenceIdentifier of
-      RecurrenceIdentifierDate range (Date day) -> RecurrenceIdentifierDateTime range $ DateTimeUTC $ WholeUTCTime day secondOfDay
-      RecurrenceIdentifierDateTime range dateTime -> case dateTime of
-        DateTimeFloating lt -> RecurrenceIdentifierDateTime range $ DateTimeUTC $ wholeLocalTimeToUTC Time.utc lt
-        DateTimeUTC _ -> recurrenceIdentifier
-        DateTimeZoned _ _ -> recurrenceIdentifier
-    DateTimeStartDateTime (DateTimeZoned tzid (WholeLocalTime _ tod)) -> case recurrenceIdentifier of
-      RecurrenceIdentifierDate range (Date day) -> RecurrenceIdentifierDateTime range $ DateTimeZoned tzid $ WholeLocalTime day tod
-      RecurrenceIdentifierDateTime range dateTime -> case dateTime of
-        DateTimeFloating lt -> RecurrenceIdentifierDateTime range $ DateTimeZoned tzid lt
-        DateTimeUTC _ -> recurrenceIdentifier
-        DateTimeZoned _ _ -> recurrenceIdentifier
-
--- | The local time with this time of day that a time in UTC is, somewhere.
---
--- Offsets from UTC span more than a day, so for some times of day there are two
--- such local times.
--- This leaves out the offsets below -1000, where hardly anyone lives.
---
--- If the local time is in a year that cannot be written, this is the clock time
--- in UTC.
-localTimeAtTimeOfDay :: WholeTimeOfDay -> WholeUTCTime -> WholeLocalTime
-localTimeAtTimeOfDay timeOfDay ut =
-  let WholeLocalTime earliestDay earliestTimeOfDay = utcOffsetUTCToLocalTime (UTCOffset (negate (10 * 60 * 60))) ut
-      day :: Time.Day
-      day = if timeOfDay >= earliestTimeOfDay then earliestDay else Time.addDays 1 earliestDay
-      localTime :: WholeLocalTime
-      localTime = WholeLocalTime day timeOfDay
-   in if isValid localTime
-        then localTime
-        else wholeUTCToLocalTime Time.utc ut
+-- | The time zone that a recurrence identifier is in, if any
+recurrenceIdentifierTimeZoneIdentifierParams :: RecurrenceIdentifier -> Set TimeZoneIdentifierParam
+recurrenceIdentifierTimeZoneIdentifierParams = \case
+  RecurrenceIdentifierDate _ _ -> S.empty
+  RecurrenceIdentifierDateTime _ dt -> dateTimeTimeZoneIdentifierParams dt
 
 -- | Related To
 --
@@ -6433,16 +6407,11 @@ instance IsProperty ExceptionDateTimes where
     -- @
     ExceptionDateTimesDates ds -> typedPropertyTypeB ds
 
--- | Visit the time zone of exception date-times, which become floating when
--- the visit gives no time zone.
-traverseExceptionDateTimesTimeZone ::
-  (Applicative f) =>
-  (TimeZoneIdentifierParam -> f (Maybe TimeZoneIdentifierParam)) ->
-  ExceptionDateTimes ->
-  f ExceptionDateTimes
-traverseExceptionDateTimesTimeZone visit = \case
-  ExceptionDateTimes dts -> ExceptionDateTimes <$> traverseDateTimesTimeZone visit dts
-  ExceptionDateTimesDates ds -> pure $ ExceptionDateTimesDates ds
+-- | The time zone that an EXDATE is in, if any
+exceptionDateTimesTimeZoneIdentifierParams :: ExceptionDateTimes -> Set TimeZoneIdentifierParam
+exceptionDateTimesTimeZoneIdentifierParams = \case
+  ExceptionDateTimes dts -> dateTimesTimeZoneIdentifierParams dts
+  ExceptionDateTimesDates _ -> S.empty
 
 -- | Recurrence Date-Times
 --
@@ -6639,17 +6608,12 @@ instance IsProperty RecurrenceDateTimes where
     RecurrenceDateTimesDates ds -> typedPropertyTypeB ds
     RecurrenceDateTimesPeriods ps -> insertParam ValueDataTypePeriod $ propertyTypeNESetB ps
 
--- | Visit the time zone of recurrence date-times, which become floating when
--- the visit gives no time zone.
-traverseRecurrenceDateTimesTimeZone ::
-  (Applicative f) =>
-  (TimeZoneIdentifierParam -> f (Maybe TimeZoneIdentifierParam)) ->
-  RecurrenceDateTimes ->
-  f RecurrenceDateTimes
-traverseRecurrenceDateTimesTimeZone visit = \case
-  RecurrenceDateTimes dts -> RecurrenceDateTimes <$> traverseDateTimesTimeZone visit dts
-  RecurrenceDateTimesDates ds -> pure $ RecurrenceDateTimesDates ds
-  RecurrenceDateTimesPeriods ps -> RecurrenceDateTimesPeriods . NES.fromList <$> traversePeriodsTimeZone visit (NES.toList ps)
+-- | The time zone that an RDATE is in, if any
+recurrenceDateTimesTimeZoneIdentifierParams :: RecurrenceDateTimes -> Set TimeZoneIdentifierParam
+recurrenceDateTimesTimeZoneIdentifierParams = \case
+  RecurrenceDateTimes dts -> dateTimesTimeZoneIdentifierParams dts
+  RecurrenceDateTimesDates _ -> S.empty
+  RecurrenceDateTimesPeriods periods -> foldMap periodTimeZoneIdentifierParams periods
 
 -- | Recurrence Rule
 --
@@ -7160,11 +7124,8 @@ instance IsProperty Trigger where
       -- time alarm trigger).
       -- @
       Just ValueDataTypeDateTime -> do
-        let relatedName = parameterName (Proxy :: Proxy AlarmTriggerRelationship)
-        forM_ (M.lookup relatedName (contentLineValueParams clv)) $
-          mapM_ $
-            emitFixableError . PropertyFixableErrorPropertyType . PropertyTypeFixableErrorParameterOmitted relatedName
-        conformMapAll PropertyParseErrorPropertyType PropertyFixableErrorPropertyType id $ TriggerDateTime <$> dateTimeUTCP clv
+        withoutRelated <- infallible $ omitAlarmTriggerRelationship clv
+        conformMapAll PropertyParseErrorPropertyType PropertyFixableErrorPropertyType id $ TriggerDateTime <$> dateTimeUTCP withoutRelated
       Just ValueDataTypeDuration -> parseDurationTrigger
       Just _ -> unfixableError $ PropertyParseErrorValueMismatch "TRIGGER" mValue (Just ValueDataTypeDuration) [ValueDataTypeDateTime]
       -- [section 3.8.6.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.6.3)
@@ -7189,6 +7150,17 @@ instance IsProperty Trigger where
       insertParamWithDefault defaultAlarmTriggerRelationship relationship $
         propertyTypeB duration
     TriggerDateTime date -> typedPropertyTypeB (DateTimeUTC date)
+
+-- | Leave out the RELATED parameter of a trigger at an absolute time, which has
+-- nothing to relate to.
+omitAlarmTriggerRelationship :: ContentLineValue -> Conform Void PropertyFixableError Void ContentLineValue
+omitAlarmTriggerRelationship clv = do
+  let name = parameterName (Proxy :: Proxy AlarmTriggerRelationship)
+  let params = contentLineValueParams clv
+  forM_ (M.lookup name params) $
+    mapM_ $
+      emitFixableError . PropertyFixableErrorPropertyType . PropertyTypeFixableErrorParameterOmitted name
+  pure clv {contentLineValueParams = M.delete name params}
 
 -- [section 3.8.7](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.7)
 --
@@ -7743,14 +7715,8 @@ instance IsProperty RequestStatus where
         requestStatusCode <- case parseRequestStatusCode code of
           Nothing -> unfixableError $ PropertyParseErrorUnReadableStatusCode t
           Just c -> pure c
-        let textP = conformMapAll PropertyParseErrorPropertyType PropertyFixableErrorPropertyType id . parseText
-        requestStatusDescription <- textP description
-        requestStatusExceptionData <- case exceptionData of
-          [] -> pure Nothing
-          [d] -> Just <$> textP d
-          _ -> do
-            emitFixableError $ PropertyFixableErrorRequestStatusUnescapedSemicolon $ T.intercalate ";" exceptionData
-            Just . T.intercalate ";" <$> mapM textP exceptionData
+        requestStatusDescription <- infallible $ conformMapAll id PropertyFixableErrorPropertyType id $ parseText description
+        requestStatusExceptionData <- infallible $ joinExceptionData exceptionData
         requestStatusLanguage <- propertyParamP clv
         pure RequestStatus {..}
       _ -> unfixableError $ PropertyParseErrorUnReadableStatusCode t
@@ -7787,6 +7753,16 @@ instance IsProperty RequestStatus where
       mkSimpleContentLineValue $
         T.intercalate ";" $
           map escapeText (renderRequestStatusCode requestStatusCode : requestStatusDescription : maybeToList requestStatusExceptionData)
+
+-- | Join the parts of the exception data, which has semicolons that should have
+-- been escaped if there is more than one part.
+joinExceptionData :: [Text] -> Conform Void PropertyFixableError Void (Maybe Text)
+joinExceptionData parts = do
+  when (length parts > 1) $
+    emitFixableError $
+      PropertyFixableErrorRequestStatusUnescapedSemicolon (T.intercalate ";" parts)
+  texts <- conformMapAll id PropertyFixableErrorPropertyType id $ mapM parseText parts
+  pure $ if null texts then Nothing else Just (T.intercalate ";" texts)
 
 -- | @statcode = 1*DIGIT 1*2("." 1*DIGIT)@
 data RequestStatusCode = RequestStatusCode

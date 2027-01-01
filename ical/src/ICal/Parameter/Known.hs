@@ -21,6 +21,7 @@ import Data.Proxy
 import Data.Void
 import ICal.ContentLine
 import ICal.Parameter
+import ICal.Repair
 
 -- | Omit the occurrences of a parameter that do not parse, unless none of them
 -- does.
@@ -131,7 +132,7 @@ singleParameterP ::
 singleParameterP proxy =
   ( parameterName proxy,
     \values -> do
-      mParameter <- conformMapAll absurd id id (singleValueP values) >>= omittableParameterP
+      mParameter <- infallible (singleValueP values) >>= omittableParameterP
       pure $ (\parameter -> parameterB (parameter :: param) :| []) <$> mParameter
   )
 

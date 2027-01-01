@@ -208,12 +208,10 @@ spec = do
     it "is false for a period in a time zone" $
       isUTCPeriod (PeriodZoned "America/New_York" (LocalPeriodStartEnd localStart localEnd)) `shouldBe` False
 
-  describe "traversePeriodsTimeZone" $ do
-    let zoned tzid = PeriodZoned tzid (LocalPeriodStartEnd localStart localEnd)
-    let otherZoned tzid = PeriodZoned tzid (LocalPeriodStartDuration localStart fiveAndAHalfHours)
-    it "visits the time zone that periods share only once" $
-      traversePeriodsTimeZone (\tzid -> ([tzid] :: [TimeZoneIdentifierParam], Just "B")) (zoned "A" :| [otherZoned "A"])
-        `shouldBe` (["A"], zoned "B" :| [otherZoned "B"])
-    it "visits no time zone of periods without one" $
-      traversePeriodsTimeZone (\tzid -> ([tzid] :: [TimeZoneIdentifierParam], Just "B")) (ex1 :| [PeriodFloating (LocalPeriodStartEnd localStart localEnd)])
-        `shouldBe` ([], ex1 :| [PeriodFloating (LocalPeriodStartEnd localStart localEnd)])
+  describe "periodTimeZoneIdentifierParams" $ do
+    it "gives the time zone of a period in one" $
+      periodTimeZoneIdentifierParams (PeriodZoned "A" (LocalPeriodStartEnd localStart localEnd)) `shouldBe` ["A"]
+    it "gives nothing for a floating period" $
+      periodTimeZoneIdentifierParams (PeriodFloating (LocalPeriodStartEnd localStart localEnd)) `shouldBe` []
+    it "gives nothing for a period in UTC" $
+      periodTimeZoneIdentifierParams ex1 `shouldBe` []

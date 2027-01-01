@@ -81,10 +81,6 @@ spec = do
       byMonthDayExpand 2021 MonthFebruary 5 [ByMonthDay (-1)] `shouldBe` [28]
     it "counts from the end of the month in a leap year" $
       byMonthDayExpand 2020 MonthFebruary 5 [ByMonthDay (-1)] `shouldBe` [29]
-  describe "byEveryWeekDayWeek" $
-    it "ignores the numbers of the week days" $
-      byEveryWeekDayWeek [ByDayEvery Time.Tuesday, ByDaySpecific 2 Time.Wednesday, ByDaySpecific 3 Time.Friday]
-        `shouldBe` Just [Time.Tuesday, Time.Wednesday, Time.Friday]
   describe "daysOfMonth" $
     it "indexes every day of the month" $ do
       let days = daysOfMonth 2021 02
