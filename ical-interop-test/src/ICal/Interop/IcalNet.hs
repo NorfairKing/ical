@@ -261,18 +261,30 @@ icalNetExclusions =
           . everywhere withOneCalendarAddressPerParameter
           . withOneDisplayAndFeature
       ),
-    -- Ical.Net refuses an RDATE with periods in different time zones, and takes
-    -- UTC for one.
+    -- Ical.Net refuses an RDATE or EXDATE with values in different time zones,
+    -- and takes UTC for one.
     --
     -- [section 3.8.5.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.2)
     --
     -- @
     -- rdate      = "RDATE" rdtparam ":" rdtval *("," rdtval) CRLF
     -- @
+    --
+    -- [section 3.8.5.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.1)
+    --
+    -- @
+    -- exdate     = "EXDATE" exdtparam ":" exdtval *("," exdtval) CRLF
+    -- @
     exclusion
-      "floating periods and periods in UTC in one RDATE"
-      (rejects (inEvent ["RDATE;VALUE=PERIOD:20200102T100000/PT1H,20200103T100000Z/PT1H"]) :| [])
-      (everywhere withPeriodsOfOneFormPerRDate),
+      "floating values and values in UTC in one RDATE or EXDATE"
+      ( rejects (inEvent ["RDATE;VALUE=PERIOD:20200102T100000/PT1H,20200103T100000Z/PT1H"])
+          :| [ rejects (inEvent ["RDATE:20200102T100000,20200103T100000Z"]),
+               rejects (inEvent ["EXDATE:20200102T100000,20200103T100000Z"])
+             ]
+      )
+      ( everywhere withOneFormPerRDate
+          . everywhere withOneFormPerExDate
+      ),
     -- Ical.Net compares the start and the end of a period in an RDATE, for which
     -- it needs the time zone, but it only knows those of its own database and
     -- not those that the calendar defines.

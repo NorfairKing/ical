@@ -1040,11 +1040,15 @@ omitRecurrenceDateTimesNotLocal recurrenceDateTimes = do
 
 isObservanceRecurrenceDateTimes :: RecurrenceDateTimes -> Bool
 isObservanceRecurrenceDateTimes = \case
-  RecurrenceDateTimes (DateTimesFloating _) -> True
-  RecurrenceDateTimes (DateTimesUTC _) -> False
-  RecurrenceDateTimes (DateTimesZoned _ _) -> False
+  RecurrenceDateTimes dateTimes -> all isFloatingDateTime (unDateTimes dateTimes)
   RecurrenceDateTimesDates _ -> False
   RecurrenceDateTimesPeriods _ -> False
+
+isFloatingDateTime :: DateTime -> Bool
+isFloatingDateTime = \case
+  DateTimeFloating _ -> True
+  DateTimeUTC _ -> False
+  DateTimeZoned _ _ -> False
 
 -- [section 3.6.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.5)
 --

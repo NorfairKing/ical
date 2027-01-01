@@ -12,7 +12,6 @@ import Data.GenValidity.Text
 import Data.Int
 import Data.Proxy
 import Data.Set (Set)
-import qualified Data.Set as S
 import Data.Text (Text)
 import qualified Data.Text as T
 import Data.Time (Day, fromGregorian)
@@ -283,14 +282,6 @@ spec = do
     it "does not parse a year with a sign" $
       runConformLenient (parseTimeStr "%Y%m%d" "-20200102" :: Conform PropertyTypeParseError PropertyTypeFixableError Void Day)
         `shouldBe` Left (PropertyTypeParseErrorTimeStr "%Y%m%d" "-20200102")
-
-  describe "parseTimesSetText" $ do
-    it "parses an empty text as an empty set" $
-      runConformStrict (parseTimesSetText "%Y%m%d" "" :: Conform PropertyTypeParseError PropertyTypeFixableError Void (Set Day))
-        `shouldBe` Right S.empty
-    it "parses every time in the text" $
-      runConformStrict (parseTimesSetText "%Y%m%d" "20200103,20200102" :: Conform PropertyTypeParseError PropertyTypeFixableError Void (Set Day))
-        `shouldBe` Right (S.fromList [fromGregorian 2020 1 2, fromGregorian 2020 1 3])
 
   describe "displayException" $
     it "renders every PropertyTypeParseError the same way as before" $

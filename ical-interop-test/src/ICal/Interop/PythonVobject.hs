@@ -484,10 +484,7 @@ oneValuePerExDate = \case
   ExceptionDateTimesDates ds -> map (ExceptionDateTimesDates . NES.singleton) (NE.toList (NES.toList ds))
 
 oneDateTimeEach :: DateTimes -> [DateTimes]
-oneDateTimeEach = \case
-  DateTimesFloating lts -> map (DateTimesFloating . NES.singleton) (NE.toList (NES.toList lts))
-  DateTimesUTC us -> map (DateTimesUTC . NES.singleton) (NE.toList (NES.toList us))
-  DateTimesZoned tzid lts -> map (DateTimesZoned tzid . NES.singleton) (NE.toList (NES.toList lts))
+oneDateTimeEach = map (DateTimes . NES.singleton) . NE.toList . NES.toList . unDateTimes
 
 isReadAsTextAttachment :: Attachment -> Bool
 isReadAsTextAttachment attachment = case attachment of

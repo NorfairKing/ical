@@ -12,6 +12,7 @@ module ICal.PropertyType.DateTime
   ( DateTime (..),
     dateTimeDate,
     dateTimeTimeZoneIdentifierParams,
+    dateTimeTimeZone,
     parseDateTimeFloating,
     parseDateTimeUTC,
     renderDateTimeUTC,
@@ -32,6 +33,7 @@ where
 
 import Conformance
 import Control.DeepSeq
+import Data.Maybe (maybeToList)
 import Data.Proxy
 import Data.Set (Set)
 import qualified Data.Set as S
@@ -373,7 +375,10 @@ dateTimeZonedFormatStr = "%0Y%m%dT%H%M%S"
 
 -- | The time zone that this is in, if any
 dateTimeTimeZoneIdentifierParams :: DateTime -> Set TimeZoneIdentifierParam
-dateTimeTimeZoneIdentifierParams = \case
-  DateTimeFloating _ -> S.empty
-  DateTimeUTC _ -> S.empty
-  DateTimeZoned tzid _ -> S.singleton tzid
+dateTimeTimeZoneIdentifierParams = S.fromList . maybeToList . dateTimeTimeZone
+
+dateTimeTimeZone :: DateTime -> Maybe TimeZoneIdentifierParam
+dateTimeTimeZone = \case
+  DateTimeFloating _ -> Nothing
+  DateTimeUTC _ -> Nothing
+  DateTimeZoned tzid _ -> Just tzid

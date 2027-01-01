@@ -22,10 +22,7 @@ module ICal.PropertyType.Class
     propertyTypeSetP,
     propertyTypeNonEmptyP,
     propertyTypeNESetP,
-    parseTimesSetText,
     propertyTypeParameterP,
-    parseTimesNESetText,
-    parseTimesListText,
     parseTimeStr,
     ignoreSurroundingWhitespace,
 
@@ -962,19 +959,3 @@ ignoreSurroundingWhitespace t = do
   let stripped = T.strip t
   when (stripped /= t) $ emitFixableError $ PropertyTypeFixableErrorWhitespaceAroundValue t
   pure stripped
-
-parseTimesListText :: (Time.ParseTime t) => String -> Text -> Conform PropertyTypeParseError PropertyTypeFixableError void [t]
-parseTimesListText formatStr t =
-  if T.null t
-    then pure []
-    else
-      let texts = T.splitOn "," t
-       in mapM (parseTimeStr formatStr . T.unpack) texts
-
-parseTimesSetText :: (Ord t, Time.ParseTime t) => String -> Text -> Conform PropertyTypeParseError PropertyTypeFixableError void (Set t)
-parseTimesSetText formatStr t = S.fromList <$> parseTimesListText formatStr t
-
-parseTimesNESetText :: (Ord t, Time.ParseTime t) => String -> Text -> Conform PropertyTypeParseError PropertyTypeFixableError void (NESet t)
-parseTimesNESetText formatStr t = do
-  times <- parseTimesListText formatStr t
-  maybe (unfixableError PropertyTypeParseErrorEmptyList) (pure . NES.fromList) (NE.nonEmpty times)

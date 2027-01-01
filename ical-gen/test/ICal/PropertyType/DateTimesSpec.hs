@@ -6,13 +6,13 @@
 module ICal.PropertyType.DateTimesSpec (spec) where
 
 import Conformance
+import Control.Monad
 import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.Map.Strict as M
-import Data.Set.NonEmpty (NESet)
 import qualified Data.Set.NonEmpty as NES
 import Data.Time (fromGregorian)
-import Data.Void
 import ICal.ContentLine
+import ICal.Parameter
 import ICal.PropertyType.Class
 import ICal.PropertyType.DateTime
 import ICal.PropertyType.DateTimes
@@ -43,25 +43,77 @@ spec = do
         { contentLineValueParams = M.singleton "TZID" (pure (pure "America/New_York")),
           contentLineValueRaw = "20200101T000000,20200102T000000Z"
         }
-      (PropertyTypeParseErrorTimeStr "%0Y%m%dT%H%M%SZ" "20200101T000000")
+      (PropertyTypeParseErrorTimeStr "%0Y%m%dT%H%M%S" "20200102T000000Z")
     -- [check:tag PropertyTypeParseErrorEmptyList] Make sure that this still reaches the error.
     propertyTypeRefusesSpec @DateTimes (mkSimpleContentLineValue "") PropertyTypeParseErrorEmptyList
 
-  describe "parseDateTimesUTC" $ do
-    it "refuses an empty list" $
-      runConformStrict (parseDateTimesUTC "" :: Conform PropertyTypeParseError PropertyTypeFixableError Void (NESet WholeUTCTime))
-        `shouldBe` Left (Left PropertyTypeParseErrorEmptyList)
+    let localTime = WholeLocalTime (fromGregorian 2020 01 01) (WholeTimeOfDay 0 0 0)
+    let utcTime = WholeUTCTime (fromGregorian 2020 01 01) 0
+    it "parses a floating date-time and one in UTC in one list, in any order" $
+      forM_ ["20200101T000000,20200101T000000Z", "20200101T000000Z,20200101T000000"] $ \raw ->
+        runConformStrict (dateTimesP (mkSimpleContentLineValue raw))
+          `shouldBe` Right (DateTimes (NES.fromList (DateTimeFloating localTime :| [DateTimeUTC utcTime])))
+    it "renders a floating date-time and one in UTC in one list" $
+      dateTimesB (DateTimes (NES.fromList (DateTimeFloating localTime :| [DateTimeUTC utcTime])))
+        `shouldBe` mkSimpleContentLineValue "20200101T000000,20200101T000000Z"
+    it "is not valid with date-times in two time zones" $
+      shouldBeInvalid (DateTimes (NES.fromList (DateTimeZoned "A" localTime :| [DateTimeZoned "B" localTime])))
+    it "is not valid with a TZID for only some of the date-times" $ do
+      shouldBeInvalid (DateTimes (NES.fromList (DateTimeZoned "A" localTime :| [DateTimeUTC utcTime])))
+      shouldBeInvalid (DateTimes (NES.fromList (DateTimeZoned "A" localTime :| [DateTimeFloating localTime])))
     it "repairs only the values with a second 60 that is not a leap second, when parsing leniently" $
-      runConformLenient (parseDateTimesUTC "20200101T120060Z,20200101T235960Z,20200102T000000Z" :: Conform PropertyTypeParseError PropertyTypeFixableError Void (NESet WholeUTCTime))
+      runConformLenient (dateTimesP (mkSimpleContentLineValue "20200101T120060Z,20200101T235960Z,20200102T000000Z,20200102T000000"))
         `shouldBe` Right
-          ( NES.fromList
-              ( WholeUTCTime (fromGregorian 2020 01 01) 43259
-                  :| [ WholeUTCTime (fromGregorian 2020 01 01) 86400,
-                       WholeUTCTime (fromGregorian 2020 01 02) 0
-                     ]
+          ( DateTimes
+              ( NES.fromList
+                  ( DateTimeUTC (WholeUTCTime (fromGregorian 2020 01 01) 43259)
+                      :| [ DateTimeUTC (WholeUTCTime (fromGregorian 2020 01 01) 86400),
+                           DateTimeUTC (WholeUTCTime (fromGregorian 2020 01 02) 0),
+                           DateTimeFloating (WholeLocalTime (fromGregorian 2020 01 02) (WholeTimeOfDay 0 0 0))
+                         ]
+                  )
               ),
             Notes
               { notesFixableErrors = [PropertyTypeFixableErrorNotLeapSecond "20200101T120060Z"],
+                notesWarnings = []
+              }
+          )
+    it "applies a TZID that occurs twice to the whole list" $
+      runConformStrict
+        ( dateTimesP
+            ContentLineValue
+              { contentLineValueParams = M.singleton "TZID" (pure "A" :| [pure "A"]),
+                contentLineValueRaw = "20200101T000000,20200101T000001"
+              }
+        )
+        `shouldBe` Right (DateTimes (NES.fromList (DateTimeZoned "A" localTime :| [DateTimeZoned "A" (WholeLocalTime (fromGregorian 2020 01 01) (WholeTimeOfDay 0 0 1))])))
+    it "reports a TZID that contradicts itself once for the whole list" $
+      runConformLenient
+        ( dateTimesP
+            ContentLineValue
+              { contentLineValueParams = M.singleton "TZID" (pure "A" :| [pure "B"]),
+                contentLineValueRaw = "20200101T000000,20200101T000001"
+              }
+        )
+        `shouldBe` Right
+          ( DateTimes (NES.fromList (DateTimeZoned "B" localTime :| [DateTimeZoned "B" (WholeLocalTime (fromGregorian 2020 01 01) (WholeTimeOfDay 0 0 1))])),
+            Notes
+              { notesFixableErrors = [PropertyTypeFixableErrorParameter (ParameterParseFixableErrorConflictingOccurrences "TZID" (pure "A" :| [pure "B"]))],
+                notesWarnings = []
+              }
+          )
+    it "omits the TZID of a list in UTC once, when parsing leniently" $
+      runConformLenient
+        ( dateTimesP
+            ContentLineValue
+              { contentLineValueParams = M.singleton "TZID" (pure (pure "America/New_York")),
+                contentLineValueRaw = "20200101T000000Z,20200101T000001Z"
+              }
+        )
+        `shouldBe` Right
+          ( DateTimes (NES.fromList (DateTimeUTC utcTime :| [DateTimeUTC (WholeUTCTime (fromGregorian 2020 01 01) 1)])),
+            Notes
+              { notesFixableErrors = [PropertyTypeFixableErrorParameterOmitted "TZID" (pure "America/New_York")],
                 notesWarnings = []
               }
           )

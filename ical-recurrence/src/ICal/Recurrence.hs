@@ -60,7 +60,6 @@ import qualified Data.Set.NonEmpty as NES
 import qualified Data.Time as Time
 import Data.Void
 import ICal
-import ICal.PropertyType.DateTimes as DateTimes
 import ICal.Recurrence.RecurrenceRule
 import ICal.Recurrence.Types
 
@@ -1126,7 +1125,7 @@ recurRecurrenceDateTimes component dateTimeStart endOrDuration recurrenceDateTim
             RecurrenceDateTimes dateTimes ->
               mapM
                 (withNewStart . DateTimeStartDateTime)
-                (NE.toList (NES.toList (DateTimes.toSet dateTimes)))
+                (NE.toList (NES.toList (unDateTimes dateTimes)))
             RecurrenceDateTimesPeriods periods ->
               pure $
                 map
@@ -1278,7 +1277,7 @@ removeExceptionInstants exceptionSet occurrences
 
 exceptionInstants :: ExceptionDateTimes -> R [Timestamp]
 exceptionInstants = \case
-  ExceptionDateTimes dateTimes -> catMaybes <$> mapM tryResolveDateTime (NE.toList (NES.toList (DateTimes.toSet dateTimes)))
+  ExceptionDateTimes dateTimes -> catMaybes <$> mapM tryResolveDateTime (NE.toList (NES.toList (unDateTimes dateTimes)))
   ExceptionDateTimesDates dates -> pure $ map resolveDate $ NE.toList (NES.toList dates)
 
 -- | Resolve a 'DateTimeStart' to an instant if the time zone it names is known
@@ -1317,7 +1316,7 @@ removeExceptionDatetimes exception occurrences = case exception of
   ExceptionDateTimes dateTimes -> do
     excludedStarts <-
       S.fromList
-        <$> mapM (interpretDateTimeStart . DateTimeStartDateTime) (NE.toList (NES.toList (DateTimes.toSet dateTimes)))
+        <$> mapM (interpretDateTimeStart . DateTimeStartDateTime) (NE.toList (NES.toList (unDateTimes dateTimes)))
     fmap S.fromList $
       flip filterM (S.toList occurrences) $ \occurrence -> do
         mStart <- mapM interpretDateTimeStart (occurrenceStart occurrence)
@@ -1847,17 +1846,19 @@ observanceOccurrences limit Observance {..} = do
 
   pure $ S.fromList $ mapMaybe go $ S.toList occurrences
 
--- | Put the UTC EXDATE of an observance in the local time of its onsets.
+-- | Put the UTC values of an EXDATE of an observance in the local time of its
+-- onsets.
 --
 -- The onsets are floating, so only a floating exception can name one.
 localiseObservanceException :: TimeZoneOffsetFrom -> ExceptionDateTimes -> ExceptionDateTimes
 localiseObservanceException offsetFrom exception = case exception of
-  ExceptionDateTimes (DateTimesUTC uts) ->
-    ExceptionDateTimes $
-      DateTimesFloating $
-        NES.map (utcOffsetUTCToLocalTime (unTimeZoneOffsetFrom offsetFrom)) uts
-  ExceptionDateTimes (DateTimesFloating _) -> exception
-  ExceptionDateTimes (DateTimesZoned _ _) -> exception
+  ExceptionDateTimes dateTimes ->
+    let localise :: DateTime -> DateTime
+        localise dateTime = case dateTime of
+          DateTimeUTC utcTime -> DateTimeFloating (utcOffsetUTCToLocalTime (unTimeZoneOffsetFrom offsetFrom) utcTime)
+          DateTimeFloating _ -> dateTime
+          DateTimeZoned _ _ -> dateTime
+     in ExceptionDateTimes (DateTimes (NES.map localise (unDateTimes dateTimes)))
   ExceptionDateTimesDates _ -> exception
 
 -- | Put the UTC UNTIL of an observance's rule in the local time of its onsets.

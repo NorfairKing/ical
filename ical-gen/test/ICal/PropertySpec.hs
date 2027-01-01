@@ -2354,7 +2354,7 @@ spec = do
         `shouldBe` Left (HaltedBecauseOfStrictness (PropertyFixableErrorPropertyType (PropertyTypeFixableErrorNotLeapSecond "20200102T120060Z")))
     propertyFixesSpec
       "EXDATE;TZID=Europe/Brussels:20200101T120060Z,20200101T120100Z"
-      (ExceptionDateTimes (DateTimesUTC (NES.fromList (WholeUTCTime (fromGregorian 2020 01 01) 43259 :| [WholeUTCTime (fromGregorian 2020 01 01) 43260]))))
+      (ExceptionDateTimes (DateTimes (NES.map DateTimeUTC $ NES.fromList (WholeUTCTime (fromGregorian 2020 01 01) 43259 :| [WholeUTCTime (fromGregorian 2020 01 01) 43260]))))
       ( PropertyFixableErrorPropertyType (PropertyTypeFixableErrorParameterOmitted "TZID" ("Europe/Brussels" :| []))
           :| [PropertyFixableErrorPropertyType (PropertyTypeFixableErrorNotLeapSecond "20200101T120060Z")]
       )
@@ -2401,18 +2401,19 @@ spec = do
     -- @
     let val =
           ExceptionDateTimes
-            ( DateTimesUTC
-                ( NES.fromList
-                    [ wholeLocalTimeToUTC
-                        utc
-                        (WholeLocalTime (fromGregorian 1996 4 2) (WholeTimeOfDay 01 00 00)),
-                      wholeLocalTimeToUTC
-                        utc
-                        (WholeLocalTime (fromGregorian 1996 4 3) (WholeTimeOfDay 01 00 00)),
-                      wholeLocalTimeToUTC
-                        utc
-                        (WholeLocalTime (fromGregorian 1996 4 4) (WholeTimeOfDay 01 00 00))
-                    ]
+            ( DateTimes
+                ( NES.map DateTimeUTC $
+                    NES.fromList
+                      [ wholeLocalTimeToUTC
+                          utc
+                          (WholeLocalTime (fromGregorian 1996 4 2) (WholeTimeOfDay 01 00 00)),
+                        wholeLocalTimeToUTC
+                          utc
+                          (WholeLocalTime (fromGregorian 1996 4 3) (WholeTimeOfDay 01 00 00)),
+                        wholeLocalTimeToUTC
+                          utc
+                          (WholeLocalTime (fromGregorian 1996 4 4) (WholeTimeOfDay 01 00 00))
+                      ]
                 )
             )
     propertyExampleSpec
@@ -2421,6 +2422,9 @@ spec = do
     propertyParseExampleSpec
       "EXDATE;VALUE=DATE-TIME:19960402T010000Z,19960403T010000Z,19960404T010000Z"
       val
+    propertyExampleSpec
+      "EXDATE:19970715T083000,19970714T123000Z"
+      (ExceptionDateTimes (DateTimes (NES.fromList [DateTimeFloating (WholeLocalTime (fromGregorian 1997 7 15) (WholeTimeOfDay 08 30 00)), DateTimeUTC (WholeUTCTime (fromGregorian 1997 7 14) 45000)])))
 
   describe "RecurrenceDateTimes" $ do
     genValidSpec @RecurrenceDateTimes
@@ -2493,12 +2497,13 @@ spec = do
     --     RDATE:19970714T123000Z
     let ex1 =
           RecurrenceDateTimes $
-            DateTimesUTC
-              ( NES.fromList
-                  [ wholeLocalTimeToUTC
-                      utc
-                      (WholeLocalTime (fromGregorian 1997 7 14) (WholeTimeOfDay 12 30 00))
-                  ]
+            DateTimes
+              ( NES.map DateTimeUTC $
+                  NES.fromList
+                    [ wholeLocalTimeToUTC
+                        utc
+                        (WholeLocalTime (fromGregorian 1997 7 14) (WholeTimeOfDay 12 30 00))
+                    ]
               )
     propertyExampleSpec
       "RDATE:19970714T123000Z"
@@ -2509,10 +2514,10 @@ spec = do
     --     RDATE;TZID=America/New_York:19970714T083000
     let ex2 =
           RecurrenceDateTimes $
-            DateTimesZoned
-              "America/New_York"
-              ( NES.fromList
-                  [WholeLocalTime (fromGregorian 1997 7 14) (WholeTimeOfDay 08 30 00)]
+            DateTimes
+              ( NES.map (DateTimeZoned "America/New_York") $
+                  NES.fromList
+                    [WholeLocalTime (fromGregorian 1997 7 14) (WholeTimeOfDay 08 30 00)]
               )
 
     propertyExampleSpec
@@ -2521,6 +2526,9 @@ spec = do
     propertyParseExampleSpec
       "RDATE;VALUE=DATE-TIME;TZID=America/New_York:19970714T083000"
       ex2
+    propertyExampleSpec
+      "RDATE:19970715T083000,19970714T123000Z"
+      (RecurrenceDateTimes (DateTimes (NES.fromList [DateTimeFloating (WholeLocalTime (fromGregorian 1997 7 15) (WholeTimeOfDay 08 30 00)), DateTimeUTC (WholeUTCTime (fromGregorian 1997 7 14) 45000)])))
 
     --     RDATE;VALUE=PERIOD:19960403T020000Z/19960403T040000Z,
     --      19960404T010000Z/PT3H

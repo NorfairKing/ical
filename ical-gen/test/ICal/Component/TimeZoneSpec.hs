@@ -6,6 +6,7 @@ module ICal.Component.TimeZoneSpec (spec) where
 
 import Conformance.TestUtils
 import qualified Data.ByteString as SB
+import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.Map.Strict as M
 import qualified Data.Set as S
 import qualified Data.Set.NonEmpty as NES
@@ -33,9 +34,26 @@ spec = do
           { observanceRecurrenceDateTimes =
               S.singleton $
                 RecurrenceDateTimes $
-                  DateTimesUTC $
+                  DateTimes $
                     NES.singleton $
-                      WholeUTCTime (fromGregorian 1987 10 25) 21600
+                      DateTimeUTC $
+                        WholeUTCTime (fromGregorian 1987 10 25) 21600
+          }
+    it "is not valid with an RDATE with both a local time and a time in UTC" $
+      shouldBeInvalid $
+        ( makeObservance
+            (WholeLocalTime (fromGregorian 1967 10 29) (WholeTimeOfDay 2 0 0))
+            (TimeZoneOffsetFrom (UTCOffset (-14400)))
+            (TimeZoneOffsetTo (UTCOffset (-18000)))
+        )
+          { observanceRecurrenceDateTimes =
+              S.singleton $
+                RecurrenceDateTimes $
+                  DateTimes $
+                    NES.fromList
+                      ( DateTimeFloating (WholeLocalTime (fromGregorian 1987 10 25) (WholeTimeOfDay 2 0 0))
+                          :| [DateTimeUTC (WholeUTCTime (fromGregorian 1988 10 30) 21600)]
+                      )
           }
 
   describe "Standard" $ do
@@ -225,7 +243,7 @@ spec = do
                              TimeZoneObservanceDaylight $
                                Daylight $
                                  (makeObservance (WholeLocalTime (fromGregorian 1974 01 06) (WholeTimeOfDay 02 00 00)) (TimeZoneOffsetFrom (UTCOffset (-18000))) (TimeZoneOffsetTo (UTCOffset (-14400))))
-                                   { observanceRecurrenceDateTimes = S.singleton (RecurrenceDateTimes (DateTimesFloating (NES.singleton (WholeLocalTime (fromGregorian 1975 02 23) (WholeTimeOfDay 02 00 00))))),
+                                   { observanceRecurrenceDateTimes = S.singleton (RecurrenceDateTimes (DateTimes (NES.singleton (DateTimeFloating (WholeLocalTime (fromGregorian 1975 02 23) (WholeTimeOfDay 02 00 00)))))),
                                      observanceTimeZoneName = S.singleton "EDT"
                                    },
                              TimeZoneObservanceDaylight $

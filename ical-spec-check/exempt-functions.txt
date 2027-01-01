@@ -22,9 +22,6 @@ ICal.PropertyType.Class propertyTypeNESetP: Works for every value type, whose in
 ICal.PropertyType.Class propertyTypeNESetB: Works for every value type, whose instance quotes the grammar.
 ICal.PropertyType.Class propertyTypeParameterP: Only wraps the errors of a parameter's parser.
 ICal.PropertyType.Class parseTimeStr: Works for every format string, whose user quotes the grammar.
-ICal.PropertyType.Class parseTimesListText: Works for every format string, whose user quotes the grammar.
-ICal.PropertyType.Class parseTimesSetText: Works for every format string, whose user quotes the grammar.
-ICal.PropertyType.Class parseTimesNESetText: Works for every format string, whose user quotes the grammar.
 ICal.PropertyType.Binary renderBase64Error: Renders an error message.
 ICal.PropertyType.RecurrenceRule setP: Works for every list in a recurrence rule, whose instance quotes the grammar.
 ICal.PropertyType.RecurrenceRule setB: Works for every list in a recurrence rule, whose instance quotes the grammar.

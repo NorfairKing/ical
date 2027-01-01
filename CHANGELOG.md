@@ -147,8 +147,7 @@
   required `DTSTAMP`.
   An `OtherProperty` with a `DATE` is not valid with a `TZID` parameter.
   `withoutTimeZoneIdentifierP` omits the `TZID` of such a value.
-  `endsInUTCDesignator` tells whether a value is in UTC, and `parseDateTimesUTC`
-  parses a list of date-times that are.
+  `endsInUTCDesignator` tells whether a value is in UTC.
 * Strict parsing of a date-time in UTC with a second 60 that is not a leap second,
   as in `DTSTART:20200102T120060Z`, gives that as the reason,
   `PropertyTypeFixableErrorNotLeapSecond`, and no longer that it could not parse
@@ -427,10 +426,21 @@
   from `PropertyTypeParseErrorEmptyList`.
   `makeFreeBusyIntervals` takes a `NonEmpty UTCPeriod`.
   `propertyTypeNonEmptyP`, `propertyTypeNonEmptyB`, `propertyTypeNESetP`,
-  `propertyTypeNESetB`, `parseTimesNESetText` and `viaPropertyTypeNonEmptyP`
-  parse and render these lists.
+  `propertyTypeNESetB` and `viaPropertyTypeNonEmptyP` parse and render these
+  lists.
   `NESet` has a `Validity` instance, and `NESet Date` has an `IsPropertyType`
   instance.
+* **Breaking:** an `RDATE` or `EXDATE` can have both floating date-times and
+  date-times in UTC, as in `RDATE:19970714T123000Z,19970715T083000`, because
+  RFC 5545 sections 3.8.5.1 and 3.8.5.2 do not forbid it.
+  Before, strict parsing refused it, and lenient parsing omitted the property.
+  `DateTimes` now holds an `NESet DateTime`, which is valid only if its
+  date-times have the same `TZID`, or all have none.
+  `unDateTimes` replaces `toSet` in `ICal.PropertyType.DateTimes`, which is
+  gone.
+  `dateTimeTimeZone` gives the `TZID` of a `DateTime`.
+  `parseTimesListText` and `parseTimesSetText` are gone, because nothing used
+  them any more.
 
 * The `FREEBUSY` properties of a `VFREEBUSY` render in ascending order of start
   time and then end time, as RFC 5545 section 3.8.2.6 recommends.

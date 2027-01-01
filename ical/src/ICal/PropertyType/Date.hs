@@ -156,7 +156,7 @@ withoutTimeZoneIdentifierP clv = do
   forM_ (M.lookup name params) $ mapM_ $ emitFixableError . PropertyTypeFixableErrorParameterOmitted name
   pure clv {contentLineValueParams = M.delete name params}
 
--- | Whether a time, or the last one of a list, says that it is in UTC.
+-- | Whether a time says that it is in UTC.
 --
 -- [section 3.3.12](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.12)
 --

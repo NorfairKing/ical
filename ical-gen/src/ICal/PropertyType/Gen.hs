@@ -20,7 +20,7 @@ import qualified Data.Set.NonEmpty as NES
 import Data.Time (utc)
 import GHC.Stack
 import ICal.ContentLine
-import ICal.Parameter ()
+import ICal.Parameter (TimeZoneIdentifierParam)
 import ICal.Parameter.Gen ()
 import ICal.PropertyType
 import ICal.PropertyType.CalAddress.Gen ()
@@ -82,8 +82,14 @@ instance GenValid DateTime where
         : (uncurry DateTimeZoned <$> shrinkValid (tzid, lt))
 
 instance GenValid DateTimes where
-  genValid = genValidStructurallyWithoutExtraChecking
-  shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
+  genValid = oneof [genUnzonedDateTimes, genValid >>= genZonedDateTimes]
+
+-- | Floating date-times, date-times in UTC, or both.
+genUnzonedDateTimes :: Gen DateTimes
+genUnzonedDateTimes = DateTimes . NES.fromList <$> genNonEmptyOf (oneof [DateTimeFloating <$> genValid, DateTimeUTC <$> genValid])
+
+genZonedDateTimes :: TimeZoneIdentifierParam -> Gen DateTimes
+genZonedDateTimes tzid = DateTimes . NES.map (DateTimeZoned tzid) <$> genValid
 
 instance GenValid Period where
   genValid = genValidStructurallyWithoutExtraChecking

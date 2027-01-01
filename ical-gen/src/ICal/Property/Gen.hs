@@ -494,13 +494,12 @@ genDateTimeBeside timeZone timeZones =
             [(7, DateTimeZoned <$> genTimeZone <*> genValid) | genTimeZone <- genReferringToOneOf others]
           ]
 
+-- | Date-times that can be in one property, because they share their TZID.
 genDateTimesIn :: [TimeZoneIdentifier] -> Gen DateTimes
 genDateTimesIn timeZones =
   oneof $
-    concat
-      [ [DateTimesFloating <$> genValid, DateTimesUTC <$> genValid],
-        [DateTimesZoned <$> genTimeZone <*> genValid | genTimeZone <- genReferringToOneOf timeZones]
-      ]
+    genUnzonedDateTimes
+      : [genTimeZone >>= genZonedDateTimes | genTimeZone <- genReferringToOneOf timeZones]
 
 genTimeIn :: [TimeZoneIdentifier] -> Gen Time
 genTimeIn timeZones =

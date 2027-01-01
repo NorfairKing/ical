@@ -80,8 +80,8 @@ spec = do
 
   describe "endsInUTCDesignator" $
     it "looks at the last value, in any case, without the whitespace after it" $ do
-      map endsInUTCDesignator ["20200101T000000Z", "000000z", "000000Z ", "000000,000000Z"] `shouldBe` [True, True, True, True]
-      map endsInUTCDesignator ["20200101T000000", "Z000000", "000000Z,000000", ""] `shouldBe` [False, False, False, False]
+      map endsInUTCDesignator ["20200101T000000Z", "000000z", "000000Z "] `shouldBe` [True, True, True]
+      map endsInUTCDesignator ["20200101T000000", "Z000000", ""] `shouldBe` [False, False, False]
 
   describe "diffDates" $
     it "counts the days from the second date to the first" $

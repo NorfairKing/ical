@@ -17,6 +17,12 @@ extra-source-files:
     test_resources/calendar/error/this-and-future-floating-of-utc.ics
     test_resources/calendar/error/this-and-future-value-type.error
     test_resources/calendar/error/this-and-future-value-type.ics
+    test_resources/calendar/exdate-mixed-zoned-event.ics
+    test_resources/calendar/exdate-mixed-zoned-event.occ
+    test_resources/calendar/exdate-mixed-zoned-event.res
+    test_resources/calendar/exdate-mixed.ics
+    test_resources/calendar/exdate-mixed.occ
+    test_resources/calendar/exdate-mixed.res
     test_resources/calendar/exdate-other-timezone.ics
     test_resources/calendar/exdate-other-timezone.occ
     test_resources/calendar/exdate-other-timezone.res
@@ -36,6 +42,9 @@ extra-source-files:
     test_resources/calendar/negative-year-day-of-week-number.ics
     test_resources/calendar/negative-year-day-of-week-number.occ
     test_resources/calendar/negative-year-day-of-week-number.res
+    test_resources/calendar/observance-exdate-mixed.ics
+    test_resources/calendar/observance-exdate-mixed.occ
+    test_resources/calendar/observance-exdate-mixed.res
     test_resources/calendar/observance-exdate.ics
     test_resources/calendar/observance-exdate.occ
     test_resources/calendar/observance-exdate.res
@@ -45,6 +54,15 @@ extra-source-files:
     test_resources/calendar/rdate-floating-period-exdate.ics
     test_resources/calendar/rdate-floating-period-exdate.occ
     test_resources/calendar/rdate-floating-period-exdate.res
+    test_resources/calendar/rdate-mixed-duration.ics
+    test_resources/calendar/rdate-mixed-duration.occ
+    test_resources/calendar/rdate-mixed-duration.res
+    test_resources/calendar/rdate-mixed-zoned-event.ics
+    test_resources/calendar/rdate-mixed-zoned-event.occ
+    test_resources/calendar/rdate-mixed-zoned-event.res
+    test_resources/calendar/rdate-mixed.ics
+    test_resources/calendar/rdate-mixed.occ
+    test_resources/calendar/rdate-mixed.res
     test_resources/calendar/rdate-period-floating.ics
     test_resources/calendar/rdate-period-floating.occ
     test_resources/calendar/rdate-period-floating.res
@@ -81,6 +99,9 @@ extra-source-files:
     test_resources/calendar/this-and-future-all-day-longer.ics
     test_resources/calendar/this-and-future-all-day-longer.occ
     test_resources/calendar/this-and-future-all-day-longer.res
+    test_resources/calendar/this-and-future-all-day-mixed-rdate.ics
+    test_resources/calendar/this-and-future-all-day-mixed-rdate.occ
+    test_resources/calendar/this-and-future-all-day-mixed-rdate.res
     test_resources/calendar/this-and-future-all-day-moved.ics
     test_resources/calendar/this-and-future-all-day-moved.occ
     test_resources/calendar/this-and-future-all-day-moved.res

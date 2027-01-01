@@ -590,7 +590,7 @@ genObservanceIn timeZones = do
   observanceRecurrenceRules <- genSetOf genObservanceRecurrenceRule
   observanceComment <- genValid
   observanceExceptionDateTimes <- genSetOf $ genExceptionDateTimesIn timeZones
-  observanceRecurrenceDateTimes <- genSetOf (RecurrenceDateTimes . DateTimesFloating . NES.fromList <$> genNonEmptyOf genValid)
+  observanceRecurrenceDateTimes <- genSetOf (RecurrenceDateTimes . DateTimes . NES.map DateTimeFloating <$> genValid)
   observanceTimeZoneName <- genValid
   observanceRelatedTos <- genValid
   observanceConcepts <- genValid

@@ -38,7 +38,8 @@ module ICal.Interop.Avoid
     withGeographicPositionsBetween,
     withDurationNumbersAtMost,
     withPeriodsEndingBeforeYear10000,
-    withPeriodsOfOneFormPerRDate,
+    withOneFormPerRDate,
+    withOneFormPerExDate,
     replacedURICharacters,
     replacementFragment,
     withoutSeparatorsInXMLReference,
@@ -194,9 +195,13 @@ mapObservanceExceptions change =
 -- | For implementations that drop the TZID of an EXDATE in an observance.
 withFloatingObservanceException :: ExceptionDateTimes -> ExceptionDateTimes
 withFloatingObservanceException = \case
-  ExceptionDateTimes (DateTimesZoned _ localTimes) -> ExceptionDateTimes (DateTimesFloating localTimes)
-  ExceptionDateTimes (DateTimesFloating localTimes) -> ExceptionDateTimes (DateTimesFloating localTimes)
-  ExceptionDateTimes (DateTimesUTC utcTimes) -> ExceptionDateTimes (DateTimesUTC utcTimes)
+  ExceptionDateTimes dateTimes ->
+    let withoutTimeZone :: DateTime -> DateTime
+        withoutTimeZone = \case
+          DateTimeZoned _ localTime -> DateTimeFloating localTime
+          DateTimeFloating localTime -> DateTimeFloating localTime
+          DateTimeUTC utcTime -> DateTimeUTC utcTime
+     in ExceptionDateTimes (DateTimes (NES.map withoutTimeZone (unDateTimes dateTimes)))
   ExceptionDateTimesDates dates -> ExceptionDateTimesDates dates
 
 -- | Bounds INTERVAL and COUNT, for implementations that hold them in a bounded
@@ -535,24 +540,50 @@ withLocalPeriodEndingBeforeYear10000 = \case
           then LocalPeriodStartDuration start duration
           else LocalPeriodStartEnd start lastSecond
 
--- | Splits an RDATE that has both floating periods and periods in UTC, for
--- implementations that give all periods of an RDATE the same time zone.
+-- | Splits an RDATE that has both floating values and values in UTC, for
+-- implementations that give all values of an RDATE the same time zone.
 --
 -- [RFC 5545 section 3.8.5.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.2)
 --
 -- @
 -- rdate      = "RDATE" rdtparam ":" rdtval *("," rdtval) CRLF
 -- @
-withPeriodsOfOneFormPerRDate :: Set RecurrenceDateTimes -> Set RecurrenceDateTimes
-withPeriodsOfOneFormPerRDate =
+withOneFormPerRDate :: Set RecurrenceDateTimes -> Set RecurrenceDateTimes
+withOneFormPerRDate =
   let ofOneForm :: RecurrenceDateTimes -> [RecurrenceDateTimes]
       ofOneForm = \case
-        RecurrenceDateTimes dateTimes -> [RecurrenceDateTimes dateTimes]
+        RecurrenceDateTimes dateTimes -> map RecurrenceDateTimes (dateTimesOfOneForm dateTimes)
         RecurrenceDateTimesDates dates -> [RecurrenceDateTimesDates dates]
         RecurrenceDateTimesPeriods periods ->
           let (inUTC, inLocalTime) = S.partition isUTCPeriod (NES.toSet periods)
            in map RecurrenceDateTimesPeriods (mapMaybe NES.nonEmptySet [inUTC, inLocalTime])
    in S.fromList . concatMap ofOneForm . S.toList
+
+-- | Splits an EXDATE that has both floating date-times and date-times in UTC,
+-- for implementations that give all values of an EXDATE the same time zone.
+--
+-- [RFC 5545 section 3.8.5.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.1)
+--
+-- @
+-- exdate     = "EXDATE" exdtparam ":" exdtval *("," exdtval) CRLF
+-- @
+withOneFormPerExDate :: Set ExceptionDateTimes -> Set ExceptionDateTimes
+withOneFormPerExDate =
+  let ofOneForm :: ExceptionDateTimes -> [ExceptionDateTimes]
+      ofOneForm = \case
+        ExceptionDateTimes dateTimes -> map ExceptionDateTimes (dateTimesOfOneForm dateTimes)
+        ExceptionDateTimesDates dates -> [ExceptionDateTimesDates dates]
+   in S.fromList . concatMap ofOneForm . S.toList
+
+dateTimesOfOneForm :: DateTimes -> [DateTimes]
+dateTimesOfOneForm dateTimes =
+  let isUTC :: DateTime -> Bool
+      isUTC = \case
+        DateTimeUTC _ -> True
+        DateTimeFloating _ -> False
+        DateTimeZoned _ _ -> False
+      (inUTC, inLocalTime) = S.partition isUTC (NES.toSet (unDateTimes dateTimes))
+   in map DateTimes (mapMaybe NES.nonEmptySet [inUTC, inLocalTime])
 
 -- | The fragment of a URI that replaces this one, which has one if this one
 -- does, because an XML reference needs an anchor.

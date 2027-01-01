@@ -375,6 +375,9 @@ extra-source-files:
     test_resources/calendar/fixable/observance-rdate-date.fixed
     test_resources/calendar/fixable/observance-rdate-date.fixes
     test_resources/calendar/fixable/observance-rdate-date.ics
+    test_resources/calendar/fixable/observance-rdate-mixed.fixed
+    test_resources/calendar/fixable/observance-rdate-mixed.fixes
+    test_resources/calendar/fixable/observance-rdate-mixed.ics
     test_resources/calendar/fixable/observance-rdate-period.fixed
     test_resources/calendar/fixable/observance-rdate-period.fixes
     test_resources/calendar/fixable/observance-rdate-period.ics
@@ -752,6 +755,8 @@ extra-source-files:
     test_resources/calendar/valid/example.rendered
     test_resources/calendar/valid/exception.ics
     test_resources/calendar/valid/exception.rendered
+    test_resources/calendar/valid/exdate-mixed.ics
+    test_resources/calendar/valid/exdate-mixed.rendered
     test_resources/calendar/valid/extension-parameter-list-and-repeat.ics
     test_resources/calendar/valid/extension-parameter-list-and-repeat.rendered
     test_resources/calendar/valid/freebusy-order-end.ics
@@ -776,6 +781,8 @@ extra-source-files:
     test_resources/calendar/valid/one-recurrence-invalid.rendered
     test_resources/calendar/valid/other-property-period-local.ics
     test_resources/calendar/valid/other-property-period-local.rendered
+    test_resources/calendar/valid/rdate-mixed.ics
+    test_resources/calendar/valid/rdate-mixed.rendered
     test_resources/calendar/valid/rdate-period-floating.ics
     test_resources/calendar/valid/rdate-period-floating.rendered
     test_resources/calendar/valid/rdate-period-mixed.ics

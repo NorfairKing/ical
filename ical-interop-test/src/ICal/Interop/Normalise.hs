@@ -207,10 +207,7 @@ normaliseRecurrenceDateTimes =
     . S.toList
 
 splitDateTimes :: DateTimes -> [DateTimes]
-splitDateTimes = \case
-  DateTimesFloating lts -> map (DateTimesFloating . NES.singleton) (NE.toList (NES.toList lts))
-  DateTimesUTC uts -> map (DateTimesUTC . NES.singleton) (NE.toList (NES.toList uts))
-  DateTimesZoned tzid lts -> map (DateTimesZoned tzid . NES.singleton) (NE.toList (NES.toList lts))
+splitDateTimes = map (DateTimes . NES.singleton) . NE.toList . NES.toList . unDateTimes
 
 -- | [section 3.3.9](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.9)
 --

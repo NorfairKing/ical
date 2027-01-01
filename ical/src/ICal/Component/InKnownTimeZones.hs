@@ -224,13 +224,19 @@ dateTimeInKnownTimeZonesP timeZoneIdentifiers dateTime = case dateTime of
     isKnown <- timeZoneIsKnownP timeZoneIdentifiers tzid
     pure $ if isKnown then dateTime else DateTimeFloating lt
 
+-- | Make the date-times of one property floating, which share their time zone,
+-- so this reports that only once.
 dateTimesInKnownTimeZonesP :: [TimeZoneIdentifier] -> DateTimes -> Conform Void CalendarParseFixableError Void DateTimes
-dateTimesInKnownTimeZonesP timeZoneIdentifiers dateTimes = case dateTimes of
-  DateTimesFloating _ -> pure dateTimes
-  DateTimesUTC _ -> pure dateTimes
-  DateTimesZoned tzid lts -> do
+dateTimesInKnownTimeZonesP timeZoneIdentifiers dateTimes = case dateTimeTimeZone (NES.findMin (unDateTimes dateTimes)) of
+  Nothing -> pure dateTimes
+  Just tzid -> do
     isKnown <- timeZoneIsKnownP timeZoneIdentifiers tzid
-    pure $ if isKnown then dateTimes else DateTimesFloating lts
+    let floatingDateTime :: DateTime -> DateTime
+        floatingDateTime dateTime = case dateTime of
+          DateTimeFloating _ -> dateTime
+          DateTimeUTC _ -> dateTime
+          DateTimeZoned _ localTime -> DateTimeFloating localTime
+    pure $ if isKnown then dateTimes else DateTimes (NES.map floatingDateTime (unDateTimes dateTimes))
 
 -- | Make the periods of one property floating, which share their time zone, so
 -- this reports that only once.

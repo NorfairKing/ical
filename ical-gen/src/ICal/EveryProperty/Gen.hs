@@ -458,7 +458,7 @@ genFullObservance tzid = do
   observanceRecurrenceRules <- S.singleton <$> (genValid >>= genFullRecurrenceRule (DateTimeStartDateTime (DateTimeFloating observanceDateTimeStart)) . UntilDateTimeUTC)
   observanceComment <- S.singleton <$> genFullComment
   observanceExceptionDateTimes <- genFullExceptionDateTimes tzid
-  observanceRecurrenceDateTimes <- S.singleton . RecurrenceDateTimes . DateTimesFloating <$> genLocalTimes
+  observanceRecurrenceDateTimes <- S.singleton . RecurrenceDateTimes . DateTimes . NES.map DateTimeFloating <$> genLocalTimes
   observanceTimeZoneName <- S.singleton <$> genFullTimeZoneName
   observanceRelatedTos <- genFullRelatedTos
   observanceConcepts <- S.singleton <$> genValid
@@ -749,10 +749,14 @@ genFullLocalPeriods = do
 genFullDateTimes :: TimeZoneIdentifierParam -> Gen [DateTimes]
 genFullDateTimes tzid = do
   let _ = \case
-        DateTimesFloating _ -> ()
-        DateTimesUTC _ -> ()
-        DateTimesZoned _ _ -> ()
-  sequence [DateTimesFloating <$> genLocalTimes, DateTimesUTC <$> genValid, DateTimesZoned tzid <$> genLocalTimes]
+        DateTimeFloating _ -> ()
+        DateTimeUTC _ -> ()
+        DateTimeZoned _ _ -> ()
+  sequence
+    [ DateTimes . NES.map DateTimeFloating <$> genLocalTimes,
+      DateTimes . NES.map DateTimeUTC <$> genValid,
+      DateTimes . NES.map (DateTimeZoned tzid) <$> genLocalTimes
+    ]
 
 genLocalTimes :: Gen (NESet WholeLocalTime)
 genLocalTimes = NES.fromList <$> genNonEmptyOf genLocalTime

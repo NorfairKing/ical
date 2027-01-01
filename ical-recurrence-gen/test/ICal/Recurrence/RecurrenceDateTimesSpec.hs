@@ -35,7 +35,7 @@ spec = do
     exampleSpec
       Nothing
       Nothing
-      [RecurrenceDateTimes (DateTimesUTC $ NES.fromList [wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 1997 07 14) (WholeTimeOfDay 23 00 00))])]
+      [RecurrenceDateTimes (DateTimes $ NES.map DateTimeUTC $ NES.fromList [wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 1997 07 14) (WholeTimeOfDay 23 00 00))])]
       [ Occurrence
           { occurrenceComponent = (),
             occurrenceStart =
@@ -52,7 +52,7 @@ spec = do
     exampleSpec
       Nothing
       Nothing
-      [RecurrenceDateTimes (DateTimesZoned "America/New_York" $ NES.fromList [WholeLocalTime (fromGregorian 1997 07 14) (WholeTimeOfDay 08 30 00)])]
+      [RecurrenceDateTimes (DateTimes $ NES.map (DateTimeZoned "America/New_York") $ NES.fromList [WholeLocalTime (fromGregorian 1997 07 14) (WholeTimeOfDay 08 30 00)])]
       [ Occurrence
           { occurrenceComponent = (),
             occurrenceStart =
@@ -278,7 +278,7 @@ spec = do
     exampleSpec
       (Just (DateTimeStartDateTime (DateTimeFloating (WholeLocalTime (fromGregorian 1974 01 06) (WholeTimeOfDay 02 00 00)))))
       Nothing
-      [RecurrenceDateTimes (DateTimesFloating $ NES.fromList [WholeLocalTime (fromGregorian 1975 02 23) (WholeTimeOfDay 02 00 00)])]
+      [RecurrenceDateTimes (DateTimes $ NES.map DateTimeFloating $ NES.fromList [WholeLocalTime (fromGregorian 1975 02 23) (WholeTimeOfDay 02 00 00)])]
       [ Occurrence
           { occurrenceComponent = (),
             occurrenceStart = Just (DateTimeStartDateTime (DateTimeFloating (WholeLocalTime (fromGregorian 1975 02 23) (WholeTimeOfDay 02 00 00)))),

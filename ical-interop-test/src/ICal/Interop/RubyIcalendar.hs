@@ -174,9 +174,7 @@ rubyIcalendarExclusions =
           :| [ timesOut (withTimeZone yearlyObservances ["DTSTART:19960918T143000Z", "RDATE;TZID=Test:99990101T120000"])
              ]
       )
-      ( everywhere zonedDateTimeBefore2100
-          . everywhere zonedDateTimesBefore2100
-      ),
+      (everywhere zonedDateTimeBefore2100),
     -- The gem renders a duration of hours and seconds without minutes.
     exclusion
       "hours and seconds without minutes"
@@ -318,12 +316,6 @@ zonedDateTimeBefore2100 = \case
   DateTimeZoned tzid localTime -> DateTimeZoned tzid (withDays (min lastDayBefore2100) localTime)
   DateTimeFloating localTime -> DateTimeFloating localTime
   DateTimeUTC utcTime -> DateTimeUTC utcTime
-
-zonedDateTimesBefore2100 :: DateTimes -> DateTimes
-zonedDateTimesBefore2100 = \case
-  DateTimesZoned tzid localTimes -> DateTimesZoned tzid (withDays (min lastDayBefore2100) localTimes)
-  DateTimesFloating localTimes -> DateTimesFloating localTimes
-  DateTimesUTC utcTimes -> DateTimesUTC utcTimes
 
 lastDayBefore2100 :: Time.Day
 lastDayBefore2100 = Time.fromGregorian 2099 12 31

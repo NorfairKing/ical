@@ -1,9 +1,8 @@
 {-# LANGUAGE DeriveGeneric #-}
 {-# LANGUAGE DerivingVia #-}
 {-# LANGUAGE FlexibleInstances #-}
-{-# LANGUAGE LambdaCase #-}
+{-# LANGUAGE NamedFieldPuns #-}
 {-# LANGUAGE OverloadedStrings #-}
-{-# LANGUAGE RecordWildCards #-}
 {-# LANGUAGE ScopedTypeVariables #-}
 {-# LANGUAGE TypeFamilies #-}
 {-# OPTIONS_GHC -fno-warn-orphans #-}
@@ -12,8 +11,6 @@ module ICal.PropertyType.DateTimes
   ( DateTimes (..),
     dateTimesB,
     dateTimesP,
-    parseDateTimesUTC,
-    toSet,
     dateTimesTimeZoneIdentifierParams,
   )
 where
@@ -23,10 +20,8 @@ import Control.DeepSeq
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.Proxy
 import Data.Set (Set)
-import qualified Data.Set as S
 import Data.Set.NonEmpty (NESet)
 import qualified Data.Set.NonEmpty as NES
-import Data.Text (Text)
 import qualified Data.Text as T
 import Data.Validity
 import Data.Validity.Text ()
@@ -39,15 +34,43 @@ import ICal.PropertyType.Class
 import ICal.PropertyType.Date
 import ICal.PropertyType.DateTime
 import ICal.Repair
-import ICal.WholeTime
 
-data DateTimes
-  = DateTimesFloating !(NESet WholeLocalTime)
-  | DateTimesUTC !(NESet WholeUTCTime)
-  | DateTimesZoned !TimeZoneIdentifierParam !(NESet WholeLocalTime)
+-- | The date-times of one EXDATE or RDATE
+--
+-- A list can have both floating date-times and date-times in UTC.
+--
+-- [section 3.8.5.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.1)
+--
+-- @
+-- exdate     = "EXDATE" exdtparam ":" exdtval *("," exdtval) CRLF
+-- [...]
+-- exdtval    = date-time / date
+-- ;Value MUST match value type
+-- @
+newtype DateTimes = DateTimes {unDateTimes :: NESet DateTime}
   deriving (Show, Eq, Ord, Generic)
 
-instance Validity DateTimes
+instance Validity DateTimes where
+  validate = validateDateTimes
+
+-- | The TZID of a property applies to all of its values.
+--
+-- [section 3.2.19](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.19)
+--
+-- @
+-- The "TZID" property parameter MUST NOT be applied to DATE
+-- properties and DATE-TIME or TIME properties whose time values are
+-- specified in UTC.
+-- @
+{-# ANN validateDateTimes ("DisableMutations" :: String) #-}
+validateDateTimes :: DateTimes -> Validation
+validateDateTimes dateTimes =
+  mconcat
+    [ genericValidate dateTimes,
+      let dateTime :| others = NES.toList (unDateTimes dateTimes)
+       in declare "The date-times have the same TZID, or all have none" $
+            all ((== dateTimeTimeZone dateTime) . dateTimeTimeZone) others
+    ]
 
 instance NFData DateTimes
 
@@ -72,8 +95,10 @@ instance IsPropertyType DateTimes where
 --                            ;value definitions
 -- @
 --
--- A value that ends in "Z" is in UTC, so a TZID on it is omitted, as a fixable
--- error.
+-- The TZID applies to the whole list.
+-- If all values are in UTC, then it is omitted, as a fixable error.
+-- If only some of them are, then it can neither apply to nor be left out of the
+-- list, so that is refused.
 --
 -- [section 3.2.19](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.19)
 --
@@ -83,27 +108,19 @@ instance IsPropertyType DateTimes where
 -- specified in UTC.
 -- @
 dateTimesP :: ContentLineValue -> Conform PropertyTypeParseError PropertyTypeFixableError Void DateTimes
-dateTimesP clv@ContentLineValue {..}
-  | endsInUTCDesignator contentLineValueRaw = do
-      _ <- infallible $ withoutTimeZoneIdentifierP clv
-      DateTimesUTC <$> parseDateTimesUTC contentLineValueRaw
-  | otherwise = case lookupParam contentLineValueParams of
-      Nothing -> DateTimesFloating . NES.map floorLocalTime <$> parseTimesNESetText dateTimeFloatingFormatStr contentLineValueRaw
-      Just conformTzid ->
-        DateTimesZoned
-          <$> propertyTypeParameterP conformTzid
-          <*> (NES.map floorLocalTime <$> parseTimesNESetText dateTimeZonedFormatStr contentLineValueRaw)
-
--- [section 3.8.5.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.1)
---
--- @
--- exdate     = "EXDATE" exdtparam ":" exdtval *("," exdtval) CRLF
--- @
-parseDateTimesUTC :: Text -> Conform PropertyTypeParseError PropertyTypeFixableError void (NESet WholeUTCTime)
-parseDateTimesUTC t =
-  case T.splitOn "," t of
-    value : values | not (T.null t) -> NES.fromList <$> mapM parseDateTimeUTC (value :| values)
-    _ -> unfixableError PropertyTypeParseErrorEmptyList
+dateTimesP clv = case T.splitOn "," (contentLineValueRaw clv) of
+  value : otherValues | not (T.null (contentLineValueRaw clv)) -> do
+    let values = value :| otherValues
+    ContentLineValue {contentLineValueParams} <-
+      if all endsInUTCDesignator values
+        then infallible $ withoutTimeZoneIdentifierP clv
+        else pure clv
+    DateTimes . NES.fromList <$> case lookupParam contentLineValueParams of
+      Nothing -> mapM (dateTimeP . mkSimpleContentLineValue) values
+      Just conformTzid -> do
+        tzid <- propertyTypeParameterP conformTzid
+        mapM (fmap (DateTimeZoned tzid) . parseDateTimeFloating) values
+  _ -> unfixableError PropertyTypeParseErrorEmptyList
 
 -- [section 3.8.5.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.1)
 --
@@ -121,17 +138,8 @@ parseDateTimesUTC t =
 --                            ;value definitions
 -- @
 dateTimesB :: DateTimes -> ContentLineValue
-dateTimesB = propertyTypeNESetB . toSet
+dateTimesB = propertyTypeNESetB . unDateTimes
 
-toSet :: DateTimes -> NESet DateTime
-toSet = \case
-  DateTimesFloating lts -> NES.map DateTimeFloating lts
-  DateTimesUTC us -> NES.map DateTimeUTC us
-  DateTimesZoned tzid lts -> NES.map (DateTimeZoned tzid) lts
-
--- | The time zone that this is in, if any
+-- | The time zone that these are in, if any
 dateTimesTimeZoneIdentifierParams :: DateTimes -> Set TimeZoneIdentifierParam
-dateTimesTimeZoneIdentifierParams = \case
-  DateTimesFloating _ -> S.empty
-  DateTimesUTC _ -> S.empty
-  DateTimesZoned tzid _ -> S.singleton tzid
+dateTimesTimeZoneIdentifierParams = foldMap dateTimeTimeZoneIdentifierParams . unDateTimes
