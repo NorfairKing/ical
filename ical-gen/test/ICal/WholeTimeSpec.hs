@@ -3,6 +3,7 @@
 module ICal.WholeTimeSpec (spec) where
 
 import qualified Data.Time as Time
+import ICal.Number (integerToNominalDiffTime)
 import ICal.WholeTime
 import ICal.WholeTime.Gen ()
 import Test.QuickCheck (choose, forAll)
@@ -70,6 +71,11 @@ spec = do
     it "crosses into the next day" $
       addSecondsToLocalTime 2 (WholeLocalTime (Time.fromGregorian 2020 02 28) (WholeTimeOfDay 23 59 59))
         `shouldBe` WholeLocalTime (Time.fromGregorian 2020 02 29) (WholeTimeOfDay 0 0 1)
+    it "does the same as Data.Time" $
+      forAllValid $ \localTime ->
+        forAllValid $ \seconds ->
+          addSecondsToLocalTime seconds localTime
+            `shouldBe` floorLocalTime (Time.addLocalTime (integerToNominalDiffTime seconds) (toLocalTime localTime))
   describe "diffLocalTimeSeconds" $
     it "is the number of seconds that were added" $
       forAllValid $ \localTime ->
@@ -113,6 +119,14 @@ spec = do
       wholeUTCToLocalTime (Time.hoursToTimeZone 2) (WholeUTCTime (Time.fromGregorian 2020 12 31) 82801)
         `shouldBe` WholeLocalTime (Time.fromGregorian 2021 01 01) (WholeTimeOfDay 1 0 1)
   describe "wholeLocalTimeToUTC" $ do
+    it "does the same as Data.Time for any second but 60" $
+      forAll (choose (-1439, 1439)) $ \minutes ->
+        forAllValid $ \day ->
+          forAll ((\timeOfDay second -> timeOfDay {wholeTimeOfDaySecond = second}) <$> genValid <*> choose (0, 59)) $ \timeOfDay -> do
+            let timeZone = Time.minutesToTimeZone minutes
+            let localTime = WholeLocalTime day timeOfDay
+            wholeLocalTimeToUTC timeZone localTime
+              `shouldBe` floorUTCTime (Time.localTimeToUTC timeZone (toLocalTime localTime))
     it "keeps a leap second, which is not at the end of the day in every time zone" $
       wholeLocalTimeToUTC (Time.hoursToTimeZone 1) (WholeLocalTime (Time.fromGregorian 2017 01 01) (WholeTimeOfDay 0 59 60))
         `shouldBe` WholeUTCTime (Time.fromGregorian 2016 12 31) 86400

@@ -162,8 +162,30 @@ floorLocalTime Time.LocalTime {..} =
 
 -- | This can leave the years that four digits can write.
 addSecondsToLocalTime :: Integer -> WholeLocalTime -> WholeLocalTime
-addSecondsToLocalTime seconds =
-  floorLocalTime . Time.addLocalTime (integerToNominalDiffTime seconds) . toLocalTime
+addSecondsToLocalTime seconds localTime =
+  let timeOfDay = wholeLocalTimeTimeOfDay localTime
+      (days, second) = (timeOfDaySeconds timeOfDay + seconds) `divMod` 86400
+   in WholeLocalTime
+        { wholeLocalTimeDay = Time.addDays days (wholeLocalTimeDay localTime),
+          wholeLocalTimeTimeOfDay = secondsTimeOfDay second
+        }
+
+-- | The number of seconds since midnight
+timeOfDaySeconds :: WholeTimeOfDay -> Integer
+timeOfDaySeconds WholeTimeOfDay {..} =
+  (toInteger wholeTimeOfDayHour * 60 + toInteger wholeTimeOfDayMinute) * 60 + toInteger wholeTimeOfDaySecond
+
+-- | The time of day at a number of seconds since midnight, without a leap
+-- second
+secondsTimeOfDay :: Integer -> WholeTimeOfDay
+secondsTimeOfDay seconds =
+  let (minutes, second) = seconds `divMod` 60
+      (hour, minute) = minutes `divMod` 60
+   in WholeTimeOfDay
+        { wholeTimeOfDayHour = integerToWord8Clamped hour,
+          wholeTimeOfDayMinute = integerToWord8Clamped minute,
+          wholeTimeOfDaySecond = integerToWord8Clamped second
+        }
 
 -- | The number of seconds from the second time to the first.
 diffLocalTimeSeconds :: WholeLocalTime -> WholeLocalTime -> Integer
@@ -236,14 +258,19 @@ wholeUTCToLocalTime timeZone = floorLocalTime . Time.utcToLocalTime timeZone . t
 -- @
 wholeLocalTimeToUTC :: Time.TimeZone -> WholeLocalTime -> WholeUTCTime
 wholeLocalTimeToUTC timeZone WholeLocalTime {..} =
-  let (extraDays, timeOfDay) = Time.localToUTCTimeOfDay timeZone (toTimeOfDay wholeLocalTimeTimeOfDay)
-      shiftedTimeOfDay = floorTimeOfDay timeOfDay
+  let localMinutes = toInteger (wholeTimeOfDayHour wholeLocalTimeTimeOfDay) * 60 + toInteger (wholeTimeOfDayMinute wholeLocalTimeTimeOfDay)
+      (extraDays, minuteOfDay) = (localMinutes - toInteger (Time.timeZoneMinutes timeZone)) `divMod` 1440
+      (hour, minute) = minuteOfDay `divMod` 60
+      shiftedTimeOfDay =
+        wholeLocalTimeTimeOfDay
+          { wholeTimeOfDayHour = integerToWord8Clamped hour,
+            wholeTimeOfDayMinute = integerToWord8Clamped minute
+          }
       timeOfDayOfInstant =
         if validationIsValid (validateUTCTimeOfDay shiftedTimeOfDay)
           then shiftedTimeOfDay
           else shiftedTimeOfDay {wholeTimeOfDaySecond = 59}
-   in floorUTCTime
-        Time.UTCTime
-          { Time.utctDay = Time.addDays extraDays wholeLocalTimeDay,
-            Time.utctDayTime = Time.timeOfDayToTime (toTimeOfDay timeOfDayOfInstant)
-          }
+   in WholeUTCTime
+        { wholeUTCTimeDay = Time.addDays extraDays wholeLocalTimeDay,
+          wholeUTCTimeSecondOfDay = integerToWord32Clamped (timeOfDaySeconds timeOfDayOfInstant)
+        }
