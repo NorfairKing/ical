@@ -11,6 +11,7 @@ import Control.Monad
 import qualified Data.ByteString as SB
 import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as M
+import Data.Maybe
 import Data.Set (Set)
 import qualified Data.Set as S
 import Data.Text (Text)
@@ -117,6 +118,38 @@ spec = do
               near <- shouldRecur (recurRecurrenceRuleLocalTimes nearLimit start rule)
               far <- shouldRecur (recurRecurrenceRuleLocalTimes farLimit start rule)
               S.filter belowNearLimit far `shouldBe` S.filter belowNearLimit near
+  describe "eventRecurring" $ do
+    let event = makeEvent (UID "test") (DateTimeStamp (WholeUTCTime (fromGregorian 2020 01 01) 0))
+    it "gives an event on a date without an end a duration of one day" $
+      -- [section 3.6.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.1)
+      --
+      -- @
+      -- For cases where a "VEVENT" calendar component
+      -- specifies a "DTSTART" property with a DATE value type but no
+      -- "DTEND" nor "DURATION" property, the event's duration is taken to
+      -- be one day.
+      -- @
+      forAllValid $ \date ->
+        recurringEnd (eventRecurring event {eventDateTimeStart = Just (DateTimeStartDate date)})
+          `shouldBe` Just (Right (DurationDate (DurDate SignPositive 1 0 0 0)))
+    it "ends an event at a time without an end when it starts" $
+      -- [section 3.6.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.1)
+      --
+      -- @
+      -- For cases where a "VEVENT" calendar component
+      -- specifies a "DTSTART" property with a DATE-TIME value type but no
+      -- "DTEND" property, the event ends on the same calendar date and
+      -- time of day specified by the "DTSTART" property.
+      -- @
+      forAllValid $ \dateTime ->
+        recurringEnd (eventRecurring event {eventDateTimeStart = Just (DateTimeStartDateTime dateTime)})
+          `shouldBe` Just (Left (RecurrenceEndDateTime dateTime))
+    it "gives an event without a start and without an end no end" $
+      recurringEnd (eventRecurring event) `shouldBe` Nothing
+    it "gives every valid event with a start an end" $
+      forAllValid $ \anyEvent ->
+        when (isJust (eventDateTimeStart anyEvent)) $
+          isJust (recurringEnd (eventRecurring anyEvent)) `shouldBe` True
   describe "expandRecurring" $ do
     -- A time zone without any transitions, so that the only thing that
     -- matters about it is its offset from UTC.
@@ -1264,7 +1297,7 @@ spec = do
               ),
               ( "no end where there was one",
                 [hour, [named, "DTSTART:20220311T160000Z"]],
-                Nothing
+                Just (inApril 15 16 0)
               ),
               ( "the length of the series for an instance with its own length",
                 [ ["DTSTART:20220310T140000Z", "DTEND:20220310T150000Z", "RDATE;VALUE=PERIOD:20220311T140000Z/PT2H", period],
@@ -1399,9 +1432,11 @@ spec = do
           day = fromGregorian 2026 01
       let unmatched :: DateTimeStart -> [RecurrenceFixableError]
           unmatched named = [RecurrenceFixableErrorIdentifierUnmatched (UID "test") named]
+      let inUTC :: Int -> WholeTimeOfDay -> DateTime
+          inUTC dayOfMonth timeOfDay =
+            DateTimeUTC $ wholeLocalTimeToUTC utc $ WholeLocalTime (day dayOfMonth) timeOfDay
       let utcStart :: Int -> WholeTimeOfDay -> DateTimeStart
-          utcStart dayOfMonth timeOfDay =
-            DateTimeStartDateTime $ DateTimeUTC $ wholeLocalTimeToUTC utc $ WholeLocalTime (day dayOfMonth) timeOfDay
+          utcStart dayOfMonth = DateTimeStartDateTime . inUTC dayOfMonth
       let calendarInZone :: Text -> [[Text]] -> Text
           calendarInZone offset events =
             T.intercalate "\r\n" $
@@ -1440,18 +1475,18 @@ spec = do
             ( S.fromList
                 [ Occurrence
                     { occurrenceComponent = Just "Series",
-                      occurrenceStart = Just $ utcStart 1 (WholeTimeOfDay 10 0 0),
-                      occurrenceEnd = Nothing
+                      occurrenceStart = Just $ DateTimeStartDateTime $ inUTC 1 (WholeTimeOfDay 10 0 0),
+                      occurrenceEnd = Just $ Left $ RecurrenceEndDateTime $ inUTC 1 (WholeTimeOfDay 10 0 0)
                     },
                   Occurrence
                     { occurrenceComponent = Just "Series",
-                      occurrenceStart = Just $ utcStart 2 (WholeTimeOfDay 10 0 0),
-                      occurrenceEnd = Nothing
+                      occurrenceStart = Just $ DateTimeStartDateTime $ inUTC 2 (WholeTimeOfDay 10 0 0),
+                      occurrenceEnd = Just $ Left $ RecurrenceEndDateTime $ inUTC 2 (WholeTimeOfDay 10 0 0)
                     },
                   Occurrence
                     { occurrenceComponent = Just "Override",
-                      occurrenceStart = Just $ utcStart 2 (WholeTimeOfDay 12 0 0),
-                      occurrenceEnd = Nothing
+                      occurrenceStart = Just $ DateTimeStartDateTime $ inUTC 2 (WholeTimeOfDay 12 0 0),
+                      occurrenceEnd = Just $ Left $ RecurrenceEndDateTime $ inUTC 2 (WholeTimeOfDay 12 0 0)
                     }
                 ]
             )
@@ -1523,30 +1558,30 @@ spec = do
                 [ ["UID:test", "DTSTART:20260101T100000Z", "RRULE:FREQ=DAILY;COUNT=20", "RDATE:20260114T150000Z,20260116T150000Z", "SUMMARY:Series"],
                   ["UID:test", T.concat ["RECURRENCE-ID;RANGE=THISANDFUTURE:", named], "DTSTART:20260115T120000Z", "SUMMARY:Moved"]
                 ]
-        let occurrence :: Summary -> DateTimeStart -> Occurrence (Maybe Summary)
+        let occurrence :: Summary -> DateTime -> Occurrence (Maybe Summary)
             occurrence summary start =
               Occurrence
                 { occurrenceComponent = Just summary,
-                  occurrenceStart = Just start,
-                  occurrenceEnd = Nothing
+                  occurrenceStart = Just $ DateTimeStartDateTime start,
+                  occurrenceEnd = Just $ Left $ RecurrenceEndDateTime start
                 }
         summariesOf (day 1) (calendar "20260114T150000Z")
           `shouldReturn` M.singleton
             (UID "test")
             ( S.fromList
-                [ occurrence "Series" $ utcStart 1 (WholeTimeOfDay 10 0 0),
-                  occurrence "Moved" $ utcStart 15 (WholeTimeOfDay 12 0 0),
-                  occurrence "Moved" $ utcStart 17 (WholeTimeOfDay 12 0 0)
+                [ occurrence "Series" $ inUTC 1 (WholeTimeOfDay 10 0 0),
+                  occurrence "Moved" $ inUTC 15 (WholeTimeOfDay 12 0 0),
+                  occurrence "Moved" $ inUTC 17 (WholeTimeOfDay 12 0 0)
                 ]
             )
         summariesOf (day 1) (calendar "20260115T100000Z")
           `shouldReturn` M.singleton
             (UID "test")
             ( S.fromList
-                [ occurrence "Series" $ utcStart 1 (WholeTimeOfDay 10 0 0),
-                  occurrence "Series" $ utcStart 14 (WholeTimeOfDay 15 0 0),
-                  occurrence "Moved" $ utcStart 15 (WholeTimeOfDay 12 0 0),
-                  occurrence "Moved" $ utcStart 16 (WholeTimeOfDay 17 0 0)
+                [ occurrence "Series" $ inUTC 1 (WholeTimeOfDay 10 0 0),
+                  occurrence "Series" $ inUTC 14 (WholeTimeOfDay 15 0 0),
+                  occurrence "Moved" $ inUTC 15 (WholeTimeOfDay 12 0 0),
+                  occurrence "Moved" $ inUTC 16 (WholeTimeOfDay 17 0 0)
                 ]
             )
       it "reports an override without a series, whatever the limit" $ do
@@ -1606,13 +1641,16 @@ spec = do
           inUTC day timeOfDay = DateTimeUTC $ wholeLocalTimeToUTC utc $ WholeLocalTime day timeOfDay
       let inZone :: TimeZoneIdentifierParam -> Day -> WholeTimeOfDay -> DateTime
           inZone tzid day timeOfDay = DateTimeZoned tzid $ WholeLocalTime day timeOfDay
-      let occurrence :: DateTime -> Maybe DateTime -> Occurrence ()
-          occurrence start mEnd =
+      let occurrence :: DateTime -> DateTime -> Occurrence ()
+          occurrence start end =
             Occurrence
               { occurrenceComponent = (),
                 occurrenceStart = Just $ DateTimeStartDateTime start,
-                occurrenceEnd = Left . RecurrenceEndDateTime <$> mEnd
+                occurrenceEnd = Just $ Left $ RecurrenceEndDateTime end
               }
+      -- An event at a time without a DTEND or DURATION ends when it starts.
+      let occurrenceWithoutEnd :: DateTime -> Occurrence ()
+          occurrenceWithoutEnd start = occurrence start start
       it "replaces an instance on the day of the limit that an override names in a time zone with a transition on the next day" $
         forM_ [28, 29] $ \lastDay ->
           context (show lastDay) $
@@ -1624,7 +1662,7 @@ spec = do
                   ]
               )
               `shouldReturn` S.fromList
-                [ occurrence (inZone "America/Bogota" (fromGregorian 2026 03 dayOfMonth) (WholeTimeOfDay hour 30 0)) Nothing
+                [ occurrenceWithoutEnd (inZone "America/Bogota" (fromGregorian 2026 03 dayOfMonth) (WholeTimeOfDay hour 30 0))
                 | dayOfMonth <- [20 .. lastDay],
                   let hour = if dayOfMonth == 28 then 22 else 21
                 ]
@@ -1640,8 +1678,8 @@ spec = do
                   ]
               )
               `shouldReturn` S.fromList
-                [ occurrence (inUTC (fromGregorian 2026 01 01) (WholeTimeOfDay 10 0 0)) Nothing,
-                  occurrence (inUTC (fromGregorian 2026 07 01) (WholeTimeOfDay 15 0 0)) Nothing
+                [ occurrenceWithoutEnd (inUTC (fromGregorian 2026 01 01) (WholeTimeOfDay 10 0 0)),
+                  occurrenceWithoutEnd (inUTC (fromGregorian 2026 07 01) (WholeTimeOfDay 15 0 0))
                 ]
       it "excludes an RDATE after the limit that an EXDATE names in another time zone" $
         forM_ limits $ \lim ->
@@ -1649,7 +1687,7 @@ spec = do
             occurrencesOf
               lim
               (calendarWith [["DTSTART:20260101T100000Z", "RDATE:20260701T100000Z", "EXDATE;TZID=Europe/Zurich:20260701T120000"]])
-              `shouldReturn` S.singleton (occurrence (inUTC (fromGregorian 2026 01 01) (WholeTimeOfDay 10 0 0)) Nothing)
+              `shouldReturn` S.singleton (occurrenceWithoutEnd (inUTC (fromGregorian 2026 01 01) (WholeTimeOfDay 10 0 0)))
       it "ends an instance that spans a transition after the limit after its exact duration" $
         -- The clock goes from 02:00 to 03:00 on the 29th.
         forM_ [28, 29] $ \limitDay ->
@@ -1666,10 +1704,10 @@ spec = do
               `shouldReturn` S.fromList
                 [ occurrence
                     (inZone "Europe/Zurich" (fromGregorian 2026 03 27) (WholeTimeOfDay 23 0 0))
-                    (Just (inZone "Europe/Zurich" (fromGregorian 2026 03 28) (WholeTimeOfDay 5 0 0))),
+                    (inZone "Europe/Zurich" (fromGregorian 2026 03 28) (WholeTimeOfDay 5 0 0)),
                   occurrence
                     (inZone "Europe/Zurich" (fromGregorian 2026 03 28) (WholeTimeOfDay 23 0 0))
-                    (Just (inZone "Europe/Zurich" (fromGregorian 2026 03 29) (WholeTimeOfDay 6 0 0)))
+                    (inZone "Europe/Zurich" (fromGregorian 2026 03 29) (WholeTimeOfDay 6 0 0))
                 ]
       it "reschedules an RDATE after the limit by a THISANDFUTURE override in another time zone" $
         -- The override moves the instance at 10:00 in UTC two hours later.
@@ -1683,9 +1721,9 @@ spec = do
                   ]
               )
               `shouldReturn` S.fromList
-                [ occurrence (inUTC (fromGregorian 2026 01 01) (WholeTimeOfDay 10 0 0)) Nothing,
-                  occurrence (inZone "Europe/Zurich" (fromGregorian 2026 07 01) (WholeTimeOfDay 14 0 0)) Nothing,
-                  occurrence (inUTC (fromGregorian 2026 08 01) (WholeTimeOfDay 12 0 0)) Nothing
+                [ occurrenceWithoutEnd (inUTC (fromGregorian 2026 01 01) (WholeTimeOfDay 10 0 0)),
+                  occurrenceWithoutEnd (inZone "Europe/Zurich" (fromGregorian 2026 07 01) (WholeTimeOfDay 14 0 0)),
+                  occurrenceWithoutEnd (inUTC (fromGregorian 2026 08 01) (WholeTimeOfDay 12 0 0))
                 ]
       it "generates every instance up to the limit for an UNTIL long after it" $
         -- 23:30 on the 29th is after the transition on that day.
@@ -1693,14 +1731,14 @@ spec = do
           (fromGregorian 2026 03 29)
           (calendarWith [["DTSTART;TZID=Europe/Zurich:20260327T233000", "RRULE:FREQ=DAILY;UNTIL=99991231T235959Z"]])
           `shouldReturn` S.fromList
-            [ occurrence (inZone "Europe/Zurich" (fromGregorian 2026 03 dayOfMonth) (WholeTimeOfDay 23 30 0)) Nothing
+            [ occurrenceWithoutEnd (inZone "Europe/Zurich" (fromGregorian 2026 03 dayOfMonth) (WholeTimeOfDay 23 30 0))
             | dayOfMonth <- [27 .. 29]
             ]
       it "excludes an RDATE thousands of years after the limit that an EXDATE names in another time zone" $
         occurrencesOf
           (fromGregorian 2026 02 01)
           (calendarWith [["DTSTART:20260101T100000Z", "RDATE:99980701T100000Z", "EXDATE;TZID=Europe/Zurich:99980701T120000"]])
-          `shouldReturn` S.singleton (occurrence (inUTC (fromGregorian 2026 01 01) (WholeTimeOfDay 10 0 0)) Nothing)
+          `shouldReturn` S.singleton (occurrenceWithoutEnd (inUTC (fromGregorian 2026 01 01) (WholeTimeOfDay 10 0 0)))
       it "ends an instance of thousands of years after an exact time or a number of local days" $ do
         let manyDays = 100000000000
         let start = fromGregorian 2026 07 01
@@ -1747,7 +1785,7 @@ spec = do
                   resolveOccurrence $
                     occurrence
                       (inZone "Europe/Zurich" (fromGregorian 2026 07 01) (WholeTimeOfDay 12 0 0))
-                      (Just (inZone "Europe/Zurich" (fromGregorian 2026 11 01) (WholeTimeOfDay 12 0 0)))
+                      (inZone "Europe/Zurich" (fromGregorian 2026 11 01) (WholeTimeOfDay 12 0 0))
               )
               `shouldReturn` Resolved
                 { resolvedComponent = (),
@@ -2054,13 +2092,20 @@ spec = do
       let end = RecurrenceEndDateTime (DateTimeUTC (WholeUTCTime (fromGregorian 2020 01 02) 36000))
       runConformLenient (runRWithoutZones (computeNewEnd start end start))
         `shouldBe` Left (RecurrenceErrorStartEndMismatch start end)
-  describe "dateTimeExactDuration" $
+  describe "dateTimeExactDuration" $ do
+    it "gives no seconds from any date-time to itself, without its time zone" $
+      forAllValid $ \dateTime ->
+        shouldConformStrict (runRWithoutZones (dateTimeExactDuration dateTime dateTime)) `shouldReturn` 0
     -- [check:tag RecurrenceErrorExactDurationMismatch] Make sure that this still reaches the error.
     it "refuses a floating time beside a UTC time" $ do
       let start = DateTimeUTC (WholeUTCTime (fromGregorian 2020 01 01) 36000)
       let end = DateTimeFloating (WholeLocalTime (fromGregorian 2020 01 01) (WholeTimeOfDay 11 0 0))
       runConformLenient (runRWithoutZones (dateTimeExactDuration start end))
         `shouldBe` Left (RecurrenceErrorExactDurationMismatch start end)
+  describe "addExactDuration" $
+    it "leaves any date-time as it is written when there are no seconds to move by" $
+      forAllValid $ \dateTime ->
+        shouldConformStrict (runRWithoutZones (addExactDuration 0 dateTime)) `shouldReturn` dateTime
   describe "resolveLocalTimeR" $
     -- [check:tag RecurrenceErrorTimeZoneNotFound] Make sure that this still reaches the error.
     it "refuses a time zone that is not in the context" $

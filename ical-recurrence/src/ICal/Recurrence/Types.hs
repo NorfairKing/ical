@@ -136,6 +136,10 @@ recurrenceEndDateTimeEnd = \case
 data Occurrence component = Occurrence
   { occurrenceComponent :: !component,
     occurrenceStart :: !(Maybe DateTimeStart),
+    -- | An instance of a VEVENT with a start always has an end.
+    -- That end can be the start itself, which a DTEND cannot say.
+    --
+    -- An instance of a VTODO or VJOURNAL need not have one.
     occurrenceEnd :: !(Maybe (Either RecurrenceEnd Duration))
   }
   deriving (Show, Eq, Ord, Generic, Functor)

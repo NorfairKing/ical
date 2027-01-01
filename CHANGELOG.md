@@ -716,6 +716,17 @@
   the same number of days and keep their time of day. Before, this failed with
   `RecurrenceErrorThisAndFutureMismatch`, also if such an instance was earlier
   than the override.
+* An instance of a `VEVENT` with a `DTSTART` but without a `DTEND` or `DURATION` has
+  the end that RFC 5545 section 3.6.1 gives it, instead of none: one day after a
+  date, and the start itself for a date-time. An `RDATE` with a time in a series of
+  whole days lasts a nominal day too. A `RANGE=THISANDFUTURE` override without an
+  end gives the later instances that duration if it is another one than before.
+  This changes `occurrenceEnd` and `resolvedEnd`, and `eventEndOrDuration` computes
+  it. A `VTODO` or `VJOURNAL` still has no such end.
+* A `RANGE=THISANDFUTURE` override that does not move its instance leaves the starts
+  of the later instances as they are written. Before, a start that its time zone
+  skips, such as 02:30, became 03:30, which is the same instant, and a floating
+  second 60 became the next second.
 * Breaking: `rescheduleThisAndFuture` also takes the instances that the override
   names, as they were before the override.
 * The days and weeks of a duration are nominal when its start has a `TZID`, as RFC

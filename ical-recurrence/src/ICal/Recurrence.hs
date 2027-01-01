@@ -701,7 +701,7 @@ eventRecurring event =
       recurringSequenceNumber = eventSequenceNumber event,
       recurringRecurrenceIdentifier = eventRecurrenceIdentifier event,
       recurringStart = eventDateTimeStart event,
-      recurringEnd = first dateTimeEndRecurrenceEnd <$> eventDateTimeEndDuration event,
+      recurringEnd = eventEndOrDuration event,
       recurringRecurrence =
         Recurrence
           { recurrenceExceptionDateTimes = eventExceptionDateTimes event,
@@ -709,6 +709,44 @@ eventRecurring event =
             recurrenceRecurrenceRules = eventRecurrenceRules event
           }
     }
+
+-- | When a VEVENT ends
+--
+-- A VEVENT with a start always has an end, also without a DTEND or DURATION.
+--
+-- [section 3.6.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.1)
+--
+-- @
+-- For cases where a "VEVENT" calendar component
+-- specifies a "DTSTART" property with a DATE value type but no
+-- "DTEND" nor "DURATION" property, the event's duration is taken to
+-- be one day.  For cases where a "VEVENT" calendar component
+-- specifies a "DTSTART" property with a DATE-TIME value type but no
+-- "DTEND" property, the event ends on the same calendar date and
+-- time of day specified by the "DTSTART" property.
+-- @
+--
+-- The spec has no such rule for a VTODO or a VJOURNAL.
+--
+-- The one day is a duration, so for an instance with a time, from an RDATE, it
+-- is a nominal day.
+eventEndOrDuration :: Event -> Maybe (Either RecurrenceEnd Duration)
+eventEndOrDuration event = case eventDateTimeEndDuration event of
+  Just endOrDuration -> Just $ first dateTimeEndRecurrenceEnd endOrDuration
+  Nothing -> case eventDateTimeStart event of
+    Nothing -> Nothing
+    Just (DateTimeStartDate _) ->
+      Just $
+        Right $
+          DurationDate
+            DurDate
+              { durDateSign = SignPositive,
+                durDateDay = 1,
+                durDateHour = 0,
+                durDateMinute = 0,
+                durDateSecond = 0
+              }
+    Just (DateTimeStartDateTime dateTime) -> Just $ Left $ RecurrenceEndDateTime dateTime
 
 -- | The recurrence-relevant properties of a VTODO
 todoRecurring :: Todo -> Recurring Todo
@@ -1419,12 +1457,15 @@ computeNewEnd originalStart end newStart =
 dateExactDuration :: Date -> Date -> Integer
 dateExactDuration = flip diffDates
 
--- Compute the exact duration difference between two 'DateTime's
+-- | Compute the exact duration difference between two 'DateTime's
+--
+-- This does not need the time zone of a date-time to compare it with itself.
 dateTimeExactDuration :: DateTime -> DateTime -> R Integer
 dateTimeExactDuration start end =
   let mismatch :: R Integer
       mismatch = unfixableErrorR $ RecurrenceErrorExactDurationMismatch start end
    in case (start, end) of
+        _ | start == end -> pure 0
         (DateTimeFloating lt1, DateTimeFloating lt2) ->
           -- Assuming the same timezone
           pure $ diffLocalTimeSeconds lt2 lt1
@@ -1438,14 +1479,20 @@ dateTimeExactDuration start end =
           ut1 <- resolveLocalTimeR tzid1 lt1
           dateTimeExactDuration (DateTimeUTC ut1) end
 
+-- | Move a date-time by a number of seconds
+--
+-- Without any seconds to move by, the date-time stays as it is written.
+-- That does not need its time zone, and keeps a leap second.
 addExactDuration :: Integer -> DateTime -> R DateTime
-addExactDuration seconds = \case
-  DateTimeFloating lt -> pure $ DateTimeFloating $ addSecondsToLocalTime seconds lt
-  DateTimeUTC ut -> pure $ DateTimeUTC $ addSecondsToUTCTime seconds ut
-  DateTimeZoned tzid lt -> do
-    ut <- resolveLocalTimeR tzid lt
-    lt' <- unresolveUTCTimeR tzid (addSecondsToUTCTime seconds ut)
-    pure $ DateTimeZoned tzid lt'
+addExactDuration = \case
+  0 -> pure
+  seconds -> \case
+    DateTimeFloating lt -> pure $ DateTimeFloating $ addSecondsToLocalTime seconds lt
+    DateTimeUTC ut -> pure $ DateTimeUTC $ addSecondsToUTCTime seconds ut
+    DateTimeZoned tzid lt -> do
+      ut <- resolveLocalTimeR tzid lt
+      lt' <- unresolveUTCTimeR tzid (addSecondsToUTCTime seconds ut)
+      pure $ DateTimeZoned tzid lt'
 
 resolveOccurrence :: Occurrence component -> R (Resolved component)
 resolveOccurrence Occurrence {..} = do

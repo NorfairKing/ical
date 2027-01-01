@@ -42,6 +42,12 @@ extra-source-files:
     test_resources/calendar/negative-year-day-of-week-number.ics
     test_resources/calendar/negative-year-day-of-week-number.occ
     test_resources/calendar/negative-year-day-of-week-number.res
+    test_resources/calendar/no-end-all-day.ics
+    test_resources/calendar/no-end-all-day.occ
+    test_resources/calendar/no-end-all-day.res
+    test_resources/calendar/no-end.ics
+    test_resources/calendar/no-end.occ
+    test_resources/calendar/no-end.res
     test_resources/calendar/observance-exdate-mixed.ics
     test_resources/calendar/observance-exdate-mixed.occ
     test_resources/calendar/observance-exdate-mixed.res
@@ -105,6 +111,12 @@ extra-source-files:
     test_resources/calendar/this-and-future-all-day-moved.ics
     test_resources/calendar/this-and-future-all-day-moved.occ
     test_resources/calendar/this-and-future-all-day-moved.res
+    test_resources/calendar/this-and-future-all-day-no-end-shorter.ics
+    test_resources/calendar/this-and-future-all-day-no-end-shorter.occ
+    test_resources/calendar/this-and-future-all-day-no-end-shorter.res
+    test_resources/calendar/this-and-future-all-day-no-end.ics
+    test_resources/calendar/this-and-future-all-day-no-end.occ
+    test_resources/calendar/this-and-future-all-day-no-end.res
     test_resources/calendar/this-and-future-all-day-unmoved.ics
     test_resources/calendar/this-and-future-all-day-unmoved.occ
     test_resources/calendar/this-and-future-all-day-unmoved.res
@@ -129,6 +141,9 @@ extra-source-files:
     test_resources/calendar/this-and-future-moved.ics
     test_resources/calendar/this-and-future-moved.occ
     test_resources/calendar/this-and-future-moved.res
+    test_resources/calendar/this-and-future-no-end.ics
+    test_resources/calendar/this-and-future-no-end.occ
+    test_resources/calendar/this-and-future-no-end.res
     test_resources/calendar/this-and-future-other-timezone.ics
     test_resources/calendar/this-and-future-other-timezone.occ
     test_resources/calendar/this-and-future-other-timezone.res
@@ -138,6 +153,9 @@ extra-source-files:
     test_resources/calendar/this-and-future-utc-zoned-event.ics
     test_resources/calendar/this-and-future-utc-zoned-event.occ
     test_resources/calendar/this-and-future-utc-zoned-event.res
+    test_resources/calendar/todos/no-end.ics
+    test_resources/calendar/todos/no-end.occ
+    test_resources/calendar/todos/no-end.res
     test_resources/calendar/todos/override.ics
     test_resources/calendar/todos/override.occ
     test_resources/calendar/todos/override.res
@@ -287,6 +305,8 @@ extra-source-files:
     test_resources/event/rdate-date-of-date-time.occ
     test_resources/event/rdate-date-of-short-date-time.ics
     test_resources/event/rdate-date-of-short-date-time.occ
+    test_resources/event/rdate-date-of-unknown-timezone.ics
+    test_resources/event/rdate-date-of-unknown-timezone.occ
     test_resources/event/rdate-date-time-of-date.ics
     test_resources/event/rdate-date-time-of-date.occ
     test_resources/event/rdate-date.ics
