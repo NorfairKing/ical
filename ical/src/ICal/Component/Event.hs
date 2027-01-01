@@ -24,9 +24,11 @@ import Conformance
 import Control.DeepSeq
 import Control.Monad
 import Data.Bitraversable (bitraverse)
+import Data.Functor.Identity (Identity (..))
 import Data.List.NonEmpty (NonEmpty)
 import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as M
+import Data.Maybe (catMaybes)
 import Data.Proxy
 import Data.Set (Set)
 import qualified Data.Set as S
@@ -37,7 +39,7 @@ import GHC.Generics (Generic)
 import ICal.Component.Alarm
 import ICal.Component.Class
 import ICal.ContentLine (ContentLineName)
-import ICal.Parameter (TimeZoneIdentifierParam)
+import ICal.Parameter (AlarmTriggerRelationship (..), TimeZoneIdentifierParam)
 import ICal.Property
 import ICal.Property.Other (OtherProperty)
 import ICal.PropertyType
@@ -421,6 +423,7 @@ validateEvent e@Event {..} =
       validateMDateTimeStartEndForm eventDateTimeStart (eventDateTimeEndDuration >>= either (Just . dateTimeEndToEither) (const Nothing)),
       validateMDateTimeStartEndLater eventDateTimeStart (eventDateTimeEndDuration >>= either (Just . dateTimeEndToEither) (const Nothing)),
       foldMap (foldMap validateDurationProperty) eventDateTimeEndDuration,
+      validateAlarmAnchors (alarmAnchors eventDateTimeStart eventDateTimeEndDuration) eventAlarms,
       validateOtherProperties eventOtherProperties
     ]
 
@@ -557,7 +560,57 @@ vEventP timeZones Component {..} = do
   eventLinks <- setOfPropertiesP componentProperties
   eventReferenceIdentifiers <- setOfPropertiesP componentProperties
   eventOtherProperties <- otherPropertiesP eventPropertyNames componentProperties
-  omitEventEndNotLater emitFixableError Event {..}
+  event@Event {eventDateTimeEndDuration = keptEndOrDuration} <- omitEventEndNotLater emitFixableError Event {..}
+
+  -- Leaving out the end can take away what an alarm is relative to.
+  -- The calendar can still do that after this, because it makes the date-times
+  -- without a VTIMEZONE floating, and only then the end may turn out not to be
+  -- later than the start.
+  -- So this looks at the start and the end as they will be in the calendar.
+  let inCalendar :: TimeZoneIdentifierParam -> Identity (Maybe TimeZoneIdentifierParam)
+      inCalendar = Identity . knownTimeZone timeZones
+  let mStart :: Maybe DateTimeStart
+      mStart = runIdentity $ traverse (traverseDateTimeStartTimeZone inCalendar) eventDateTimeStart
+  let mEndOrDuration :: Maybe (Either DateTimeEnd Duration)
+      mEndOrDuration = runIdentity $ traverse (bitraverse (traverseDateTimeEndTimeZone inCalendar) pure) keptEndOrDuration
+  let mLaterEndOrDuration :: Maybe (Either DateTimeEnd Duration)
+      mLaterEndOrDuration = case (mStart, mEndOrDuration) of
+        (Just start, Just (Left end)) | not (endIsLaterThanStart start (dateTimeEndToEither end)) -> Nothing
+        _ -> mEndOrDuration
+  let anchors :: Set AlarmTriggerRelationship
+      anchors = alarmAnchors mStart mLaterEndOrDuration
+  -- An event with only a DTSTART does have a moment at which it ends, so an alarm
+  -- relative to that end can say the same relative to the start.
+  --
+  -- [section 3.6.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.1)
+  --
+  -- @
+  -- For cases where a "VEVENT" calendar component
+  -- specifies a "DTSTART" property with a DATE value type but no
+  -- "DTEND" nor "DURATION" property, the event's duration is taken to
+  -- be one day.  For cases where a "VEVENT" calendar component
+  -- specifies a "DTSTART" property with a DATE-TIME value type but no
+  -- "DTEND" property, the event ends on the same calendar date and
+  -- time of day specified by the "DTSTART" property.
+  -- @
+  let fixAlarm :: Alarm -> CP (Maybe Alarm)
+      fixAlarm alarm = case alarmTrigger alarm of
+        TriggerDateTime _ -> pure (Just alarm)
+        TriggerDuration relationship duration
+          | S.member relationship anchors -> pure (Just alarm)
+          | otherwise -> case eventDateTimeStart of
+              -- With a start, the only thing that can be missing is the end.
+              Just start -> do
+                let fixed = TriggerDuration AlarmTriggerRelationshipStart $ case start of
+                      DateTimeStartDate _ -> addOneDay duration
+                      DateTimeStartDateTime _ -> duration
+                emitFixableError $ CalendarParseFixableErrorTriggerWithoutEndRelatedToStart start (alarmTrigger alarm) fixed
+                pure $ Just alarm {alarmTrigger = fixed}
+              Nothing -> do
+                emitFixableError $ CalendarParseFixableErrorAlarmWithoutAnchorOmitted (alarmTrigger alarm)
+                pure Nothing
+  alarms <- catMaybes <$> traverse fixAlarm eventAlarms
+  pure event {eventAlarms = alarms}
 
 -- | Leave out a DTEND that is not later than the DTSTART, and report it
 omitEventEndNotLater :: (Applicative f) => (CalendarParseFixableError -> f ()) -> Event -> f Event

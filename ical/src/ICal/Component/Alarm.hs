@@ -16,6 +16,8 @@ module ICal.Component.Alarm
     makeEmailAlarm,
     alarmPropertyNames,
     traverseAlarmTimeZones,
+    alarmAnchors,
+    validateAlarmAnchors,
   )
 where
 
@@ -35,7 +37,7 @@ import Data.Validity.Time ()
 import GHC.Generics (Generic)
 import ICal.Component.Class
 import ICal.ContentLine (ContentLineName)
-import ICal.Parameter (TimeZoneIdentifierParam)
+import ICal.Parameter (AlarmTriggerRelationship (..), TimeZoneIdentifierParam)
 import ICal.Property
 import ICal.Property.Other (OtherProperty)
 import ICal.PropertyType
@@ -716,3 +718,51 @@ traverseAlarmTimeZones visit alarm =
   let Alarm _ _ _ _ _ _ _ _ _ _ _ _ = undefined
    in (\others -> alarm {alarmOtherProperties = others})
         <$> traverseOtherPropertiesTimeZones visit (alarmOtherProperties alarm)
+
+-- | What the alarms of an event or a to-do can be relative to, given its start
+-- and its end or duration
+--
+-- [section 3.8.6.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.6.3)
+--
+-- @
+-- If the trigger is set relative to START, then the "DTSTART"
+-- property MUST be present in the associated "VEVENT" or "VTODO"
+-- calendar component.  If an alarm is specified for an event with
+-- the trigger set relative to the END, then the "DTEND" property or
+-- the "DTSTART" and "DURATION " properties MUST be present in the
+-- associated "VEVENT" calendar component.  If the alarm is specified
+-- for a to-do with a trigger set relative to the END, then either
+-- the "DUE" property or the "DTSTART" and "DURATION " properties
+-- MUST be present in the associated "VTODO" calendar component.
+-- @
+--
+-- RFC 10051 lets a to-do have a DURATION without a DTSTART, but it does not
+-- change this, so such a to-do has no end that an alarm can be relative to.
+--
+-- [RFC 10051 section 11.1](https://datatracker.ietf.org/doc/html/rfc10051#section-11.1)
+--
+-- @
+-- Note: This allows a "VTODO" calendar component to only have a
+-- "DURATION" property.
+-- @
+alarmAnchors :: Maybe DateTimeStart -> Maybe (Either end Duration) -> Set AlarmTriggerRelationship
+alarmAnchors mStart mEndOrDuration =
+  let hasEnd :: Bool
+      hasEnd = case mEndOrDuration of
+        Nothing -> False
+        Just (Left _) -> True
+        Just (Right _) -> isJust mStart
+   in S.fromList $
+        concat
+          [ [AlarmTriggerRelationshipStart | isJust mStart],
+            [AlarmTriggerRelationshipEnd | hasEnd]
+          ]
+
+{-# ANN validateAlarmAnchors ("DisableMutations" :: String) #-}
+validateAlarmAnchors :: Set AlarmTriggerRelationship -> [Alarm] -> Validation
+validateAlarmAnchors anchors alarms =
+  decorateList alarms $ \alarm ->
+    declare "The component has what the trigger is relative to" $
+      case alarmTrigger alarm of
+        TriggerDuration relationship _ -> S.member relationship anchors
+        TriggerDateTime _ -> True

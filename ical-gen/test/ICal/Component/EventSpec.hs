@@ -90,6 +90,31 @@ spec = do
               shouldBeValid parsed
               eventDateTimeStart parsed `shouldBe` eventDateTimeStart event
 
+    -- [section 3.8.6.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.6.3)
+    --
+    -- @
+    -- If the trigger is set relative to START, then the "DTSTART"
+    -- property MUST be present in the associated "VEVENT" or "VTODO"
+    -- calendar component.
+    -- @
+    it "refuses exactly the alarms without the start or end that they are relative to, when parsing strictly" $
+      forAllValid $ \uid ->
+        forAllValid $ \stamp ->
+          -- A valid event has a start and an end that fit together.
+          forAllValid $ \other ->
+            forAllValid $ \triggers -> do
+              let event =
+                    (makeEvent uid stamp)
+                      { eventDateTimeStart = eventDateTimeStart other,
+                        eventDateTimeEndDuration = eventDateTimeEndDuration other,
+                        eventAlarms = map makeAudioAlarm triggers
+                      }
+              case runConformStrict (parseComponentFromText @Event (renderComponentText event)) of
+                Left _ -> shouldBeInvalid event
+                Right parsed -> do
+                  shouldBeValid parsed
+                  parsed `shouldBe` event
+
     -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
     --
     -- @

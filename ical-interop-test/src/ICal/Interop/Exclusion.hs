@@ -35,7 +35,7 @@ import Data.List.NonEmpty (NonEmpty (..))
 import Data.Text (Text)
 import qualified Data.Text as T
 import ICal
-import ICal.Component.Gen (withDistinctLanguages)
+import ICal.Component.Gen (withDistinctLanguages, withFittingAlarms)
 import ICal.Interop.Everywhere
 import qualified Network.URI as Network
 
@@ -122,11 +122,12 @@ rendersUnstably = ExclusionExample SymptomRendersUnstably
 -- not valid without one.
 -- One that changes date-times can move an end to its start, which is not valid
 -- either.
+-- Without that end, an alarm that is relative to it does not fit any more.
 avoidAll :: [Exclusion] -> Calendar -> Calendar
 avoidAll exclusions = endsAfterStarts . everywhere withAnchor . withDistinctLanguages . foldr ((.) . exclusionAvoid) id exclusions
 
 endsAfterStarts :: Calendar -> Calendar
-endsAfterStarts = runIdentity . omitCalendarEndsNotLater (const (pure ()))
+endsAfterStarts = withFittingAlarms . runIdentity . omitCalendarEndsNotLater (const (pure ()))
 
 withAnchor :: XMLReference -> XMLReference
 withAnchor (XMLReference uri) =

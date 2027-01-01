@@ -15,6 +15,7 @@ import Data.Time (fromGregorian)
 import ICal
 import ICal.Component.Gen
 import Path
+import Test.QuickCheck (checkCoverage, cover, forAll)
 import Test.Syd
 import Test.Syd.Validity
 
@@ -39,6 +40,16 @@ spec = do
               Right parsed -> do
                 shouldBeValid parsed
                 parsed `shouldBe` alarm
+
+  describe "genTriggerFor" $
+    it "generates absolute triggers, and relative ones for each anchor" $
+      checkCoverage $
+        forAll (genTriggerFor (S.fromList [AlarmTriggerRelationshipStart, AlarmTriggerRelationshipEnd])) $ \trigger ->
+          let (absolute, toStart, toEnd) = case trigger of
+                TriggerDateTime _ -> (True, False, False)
+                TriggerDuration AlarmTriggerRelationshipStart _ -> (False, True, False)
+                TriggerDuration AlarmTriggerRelationshipEnd _ -> (False, False, True)
+           in cover 20 absolute "absolute" $ cover 20 toStart "relative to the start" $ cover 20 toEnd "relative to the end" True
 
   describe "makeAudioAlarm" $ do
     it "has only a trigger" $

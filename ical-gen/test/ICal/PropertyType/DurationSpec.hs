@@ -6,12 +6,14 @@
 module ICal.PropertyType.DurationSpec (spec) where
 
 import Conformance
-import Control.Monad (forM_)
+import Conformance.TestUtils
+import Control.Monad (forM_, when)
 import Data.Either (isLeft)
 import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.List.NonEmpty as NE
 import qualified Data.Set as S
 import Data.Text (Text)
+import qualified Data.Text as T
 import Data.Time (NominalDiffTime)
 import ICal.ContentLine
 import ICal.PropertyType.Class
@@ -254,6 +256,56 @@ spec = do
               }
         )
         `shouldBe` (-1209600)
+  describe "addOneDay" $ do
+    let examples :: [(Text, Text)]
+        examples =
+          [ ("PT24H", "P1DT24H"),
+            ("PT1H", "P1DT1H"),
+            ("P1DT1H2M3S", "P2DT1H2M3S"),
+            ("P1W", "P8D"),
+            ("-P1W", "-P6D"),
+            ("-P2DT1H", "-P1DT1H"),
+            ("-P1DT25H2M3S", "-PT25H2M3S"),
+            ("-P1D", "PT0H"),
+            ("-P0D", "P1D"),
+            ("-PT0S", "P1D"),
+            ("-P0W", "P1D"),
+            ("-P0DT15M", "PT23H45M"),
+            ("-PT15M", "PT23H45M"),
+            ("-PT1H2M3S", "PT22H57M57S"),
+            ("-PT48H", "-PT24H")
+          ]
+    forM_ examples $ \(input, output) ->
+      it (unwords ["turns", T.unpack input, "into", T.unpack output]) $ do
+        duration <- shouldConformStrict $ parseDuration input
+        renderDuration (addOneDay duration) `shouldBe` output
+    it "produces valid durations" $
+      producesValid addOneDay
+    it "adds 24 hours to any duration" $
+      forAllValid $ \duration ->
+        let expected = durationSeconds duration + secondsPerDay
+         in -- A longer duration may not fit in the number of hours.
+            when (abs expected `quot` 3600 <= toInteger (maxBound :: Word)) $
+              durationSeconds (addOneDay duration) `shouldBe` expected
+
+  describe "oneDayCountsAs24Hours" $ do
+    let examples :: [(Text, Bool)]
+        examples =
+          [ ("-PT15M", True),
+            ("-PT48H", True),
+            ("-P0DT15M", True),
+            ("-P1DT15M", False),
+            ("-P1D", False),
+            ("-P1W", False),
+            ("-PT0S", False),
+            ("PT15M", False),
+            ("P0DT15M", False)
+          ]
+    forM_ examples $ \(text, expected) ->
+      it (unwords ["is", show expected, "for", T.unpack text]) $ do
+        duration <- shouldConformStrict $ parseDuration text
+        oneDayCountsAs24Hours duration `shouldBe` expected
+
   describe "nominalDiffTimeDuration" $ do
     it "produces valid" $
       producesValid

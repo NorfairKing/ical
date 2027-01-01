@@ -515,6 +515,18 @@
   `PropertyParseErrorDurationNotPositive`, and lenient parsing omits it as a
   fixable error, along with the `REPEAT` that an alarm cannot have without it.
   A `TRIGGER` and a `GAP` can still be zero or negative.
+* **Breaking:** An `Event` or `Todo` is valid only when it has the start or the
+  end that the `TRIGGER`s of its alarms are relative to, as RFC 5545 section
+  3.8.6.3 requires.
+  Strict parsing refuses other ones. Lenient parsing makes a `TRIGGER` with
+  `RELATED=END` in an event with only a `DTSTART` relative to the start, reporting
+  `CalendarParseFixableErrorTriggerWithoutEndRelatedToStart`.
+  When that `DTSTART` is a date, it adds the day that the event lasts.
+  It makes a `TRIGGER` relative to the start of a to-do with a `DUE` but no
+  `DTSTART` relative to the end, which is a guess, reporting
+  `CalendarParseFixableErrorTriggerWithoutStartRelatedToDueGuess`.
+  It omits any other such alarm, reporting
+  `CalendarParseFixableErrorAlarmWithoutAnchorOmitted`.
 * A `RecurrenceRule` with a `BYWEEKNO` is valid only if its `BYDAY` has no
   numbers, as RFC 5545 section 3.3.10 requires.
 * Names of components are case-insensitive, as in the grammar of RFC 5545, so

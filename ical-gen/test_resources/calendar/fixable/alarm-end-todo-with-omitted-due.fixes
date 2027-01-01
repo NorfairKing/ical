@@ -1,0 +1,2 @@
+The ContentLineName {unContentLineName = "DUE"} was not later than the DTSTART, so it was omitted: DateTimeStartDateTime (DateTimeUTC (WholeUTCTime {wholeUTCTimeDay = 2020-01-02, wholeUTCTimeSecondOfDay = 36000})) Right (DateTimeUTC (WholeUTCTime {wholeUTCTimeDay = 2020-01-02, wholeUTCTimeSecondOfDay = 36000}))
+The start or end that a TRIGGER is relative to was missing, so the alarm was omitted: TriggerDuration AlarmTriggerRelationshipEnd (DurationTime (DurTime {durTimeSign = SignNegative, durTimeHour = 0, durTimeMinute = 15, durTimeSecond = 0}))

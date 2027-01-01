@@ -1,0 +1,6 @@
+A TRIGGER relative to the start of a to-do needs a DTSTART, but there was none.
+It became relative to the DUE instead, which is a guess:
+DateTimeDueDateTime (DateTimeUTC (WholeUTCTime {wholeUTCTimeDay = 2020-01-02, wholeUTCTimeSecondOfDay = 0}))
+TriggerDuration AlarmTriggerRelationshipStart (DurationTime (DurTime {durTimeSign = SignNegative, durTimeHour = 0, durTimeMinute = 15, durTimeSecond = 0}))
+TriggerDuration AlarmTriggerRelationshipEnd (DurationTime (DurTime {durTimeSign = SignNegative, durTimeHour = 0, durTimeMinute = 15, durTimeSecond = 0}))
+

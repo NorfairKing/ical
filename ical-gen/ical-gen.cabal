@@ -82,9 +82,72 @@ extra-source-files:
     test_resources/calendar/fixable/alarm-duration-without-repeat.fixed
     test_resources/calendar/fixable/alarm-duration-without-repeat.fixes
     test_resources/calendar/fixable/alarm-duration-without-repeat.ics
+    test_resources/calendar/fixable/alarm-end-event-with-date-start.fixed
+    test_resources/calendar/fixable/alarm-end-event-with-date-start.fixes
+    test_resources/calendar/fixable/alarm-end-event-with-date-start.ics
+    test_resources/calendar/fixable/alarm-end-event-with-duration.fixed
+    test_resources/calendar/fixable/alarm-end-event-with-duration.fixes
+    test_resources/calendar/fixable/alarm-end-event-with-duration.ics
+    test_resources/calendar/fixable/alarm-end-event-with-omitted-date-end.fixed
+    test_resources/calendar/fixable/alarm-end-event-with-omitted-date-end.fixes
+    test_resources/calendar/fixable/alarm-end-event-with-omitted-date-end.ics
+    test_resources/calendar/fixable/alarm-end-event-with-omitted-end-in-other-case.fixed
+    test_resources/calendar/fixable/alarm-end-event-with-omitted-end-in-other-case.fixes
+    test_resources/calendar/fixable/alarm-end-event-with-omitted-end-in-other-case.ics
+    test_resources/calendar/fixable/alarm-end-event-with-omitted-end-without-vtimezone.fixed
+    test_resources/calendar/fixable/alarm-end-event-with-omitted-end-without-vtimezone.fixes
+    test_resources/calendar/fixable/alarm-end-event-with-omitted-end-without-vtimezone.ics
+    test_resources/calendar/fixable/alarm-end-event-with-omitted-end.fixed
+    test_resources/calendar/fixable/alarm-end-event-with-omitted-end.fixes
+    test_resources/calendar/fixable/alarm-end-event-with-omitted-end.ics
+    test_resources/calendar/fixable/alarm-end-event-with-omitted-utc-end-without-vtimezone-and-duration.fixed
+    test_resources/calendar/fixable/alarm-end-event-with-omitted-utc-end-without-vtimezone-and-duration.fixes
+    test_resources/calendar/fixable/alarm-end-event-with-omitted-utc-end-without-vtimezone-and-duration.ics
+    test_resources/calendar/fixable/alarm-end-event-with-omitted-utc-end-without-vtimezone.fixed
+    test_resources/calendar/fixable/alarm-end-event-with-omitted-utc-end-without-vtimezone.fixes
+    test_resources/calendar/fixable/alarm-end-event-with-omitted-utc-end-without-vtimezone.ics
+    test_resources/calendar/fixable/alarm-end-event-with-start.fixed
+    test_resources/calendar/fixable/alarm-end-event-with-start.fixes
+    test_resources/calendar/fixable/alarm-end-event-with-start.ics
+    test_resources/calendar/fixable/alarm-end-todo-between-other-alarms.fixed
+    test_resources/calendar/fixable/alarm-end-todo-between-other-alarms.fixes
+    test_resources/calendar/fixable/alarm-end-todo-between-other-alarms.ics
+    test_resources/calendar/fixable/alarm-end-todo-with-duration.fixed
+    test_resources/calendar/fixable/alarm-end-todo-with-duration.fixes
+    test_resources/calendar/fixable/alarm-end-todo-with-duration.ics
+    test_resources/calendar/fixable/alarm-end-todo-with-omitted-due-in-other-case.fixed
+    test_resources/calendar/fixable/alarm-end-todo-with-omitted-due-in-other-case.fixes
+    test_resources/calendar/fixable/alarm-end-todo-with-omitted-due-in-other-case.ics
+    test_resources/calendar/fixable/alarm-end-todo-with-omitted-due-without-vtimezone.fixed
+    test_resources/calendar/fixable/alarm-end-todo-with-omitted-due-without-vtimezone.fixes
+    test_resources/calendar/fixable/alarm-end-todo-with-omitted-due-without-vtimezone.ics
+    test_resources/calendar/fixable/alarm-end-todo-with-omitted-due.fixed
+    test_resources/calendar/fixable/alarm-end-todo-with-omitted-due.fixes
+    test_resources/calendar/fixable/alarm-end-todo-with-omitted-due.ics
+    test_resources/calendar/fixable/alarm-end-todo-with-omitted-utc-due-without-vtimezone.fixed
+    test_resources/calendar/fixable/alarm-end-todo-with-omitted-utc-due-without-vtimezone.fixes
+    test_resources/calendar/fixable/alarm-end-todo-with-omitted-utc-due-without-vtimezone.ics
+    test_resources/calendar/fixable/alarm-end-todo-with-start.fixed
+    test_resources/calendar/fixable/alarm-end-todo-with-start.fixes
+    test_resources/calendar/fixable/alarm-end-todo-with-start.ics
     test_resources/calendar/fixable/alarm-repeat-without-duration.fixed
     test_resources/calendar/fixable/alarm-repeat-without-duration.fixes
     test_resources/calendar/fixable/alarm-repeat-without-duration.ics
+    test_resources/calendar/fixable/alarm-start-event-with-end.fixed
+    test_resources/calendar/fixable/alarm-start-event-with-end.fixes
+    test_resources/calendar/fixable/alarm-start-event-with-end.ics
+    test_resources/calendar/fixable/alarm-start-event-without-start.fixed
+    test_resources/calendar/fixable/alarm-start-event-without-start.fixes
+    test_resources/calendar/fixable/alarm-start-event-without-start.ics
+    test_resources/calendar/fixable/alarm-start-todo-with-due.fixed
+    test_resources/calendar/fixable/alarm-start-todo-with-due.fixes
+    test_resources/calendar/fixable/alarm-start-todo-with-due.ics
+    test_resources/calendar/fixable/alarm-start-todo-with-duration.fixed
+    test_resources/calendar/fixable/alarm-start-todo-with-duration.fixes
+    test_resources/calendar/fixable/alarm-start-todo-with-duration.ics
+    test_resources/calendar/fixable/alarm-start-todo-without-start.fixed
+    test_resources/calendar/fixable/alarm-start-todo-without-start.fixes
+    test_resources/calendar/fixable/alarm-start-todo-without-start.ics
     test_resources/calendar/fixable/completed-floating.fixed
     test_resources/calendar/fixable/completed-floating.fixes
     test_resources/calendar/fixable/completed-floating.ics
@@ -598,6 +661,20 @@ extra-source-files:
     test_resources/calendar/fixable/wrong-value-type.fixed
     test_resources/calendar/fixable/wrong-value-type.fixes
     test_resources/calendar/fixable/wrong-value-type.ics
+    test_resources/calendar/valid/alarm-absolute-todo-without-start.ics
+    test_resources/calendar/valid/alarm-absolute-todo-without-start.rendered
+    test_resources/calendar/valid/alarm-end-event-with-end-in-another-time-zone.ics
+    test_resources/calendar/valid/alarm-end-event-with-end-in-another-time-zone.rendered
+    test_resources/calendar/valid/alarm-end-event-with-end.ics
+    test_resources/calendar/valid/alarm-end-event-with-end.rendered
+    test_resources/calendar/valid/alarm-end-event-with-start-and-duration.ics
+    test_resources/calendar/valid/alarm-end-event-with-start-and-duration.rendered
+    test_resources/calendar/valid/alarm-end-todo-with-due.ics
+    test_resources/calendar/valid/alarm-end-todo-with-due.rendered
+    test_resources/calendar/valid/alarm-end-todo-with-end-in-another-time-zone.ics
+    test_resources/calendar/valid/alarm-end-todo-with-end-in-another-time-zone.rendered
+    test_resources/calendar/valid/alarm-end-todo-with-start-and-duration.ics
+    test_resources/calendar/valid/alarm-end-todo-with-start-and-duration.rendered
     test_resources/calendar/valid/attendee-email-and-language.ics
     test_resources/calendar/valid/attendee-email-and-language.rendered
     test_resources/calendar/valid/boolean-in-any-case.ics

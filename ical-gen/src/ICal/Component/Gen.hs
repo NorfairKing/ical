@@ -28,6 +28,7 @@ import qualified Data.List.NonEmpty as NE
 import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as M
 import Data.Maybe (catMaybes)
+import Data.Set (Set)
 import qualified Data.Set as S
 import qualified Data.Set.NonEmpty as NES
 import Data.Text (Text)
@@ -224,9 +225,20 @@ withTimeZonesFor generated = do
     Just identifiers -> M.fromList . zip referred <$> vectorOf (length referred) (elements (NE.toList identifiers) >>= genReferringVariant)
   -- Two time zones can become the same one, whose date-times can be compared.
   pure $
-    runIdentity $
+    withFittingAlarms . runIdentity $
       traverseCalendarTimeZones (\tzid -> Identity (M.lookup tzid chosen)) calendar
         >>= omitCalendarEndsNotLater (const (pure ()))
+
+-- | Keep only the alarms that fit the start and the end of their component,
+-- after a change to those.
+withFittingAlarms :: Calendar -> Calendar
+withFittingAlarms calendar =
+  let fits :: Set AlarmTriggerRelationship -> Alarm -> Bool
+      fits anchors alarm = validationIsValid $ validateAlarmAnchors anchors [alarm]
+   in calendar
+        { calendarEvents = map (\event -> event {eventAlarms = filter (fits (eventAlarmAnchors event)) (eventAlarms event)}) (calendarEvents calendar),
+          calendarTodos = map (\todo -> todo {todoAlarms = filter (fits (todoAlarmAnchors todo)) (todoAlarms todo)}) (calendarTodos calendar)
+        }
 
 -- | A TZID parameter value that refers to a VTIMEZONE with the given TZID.
 -- Unquoted values refer to it whatever their case, and quoted ones may quote
@@ -285,53 +297,65 @@ fixObservanceUntilCount rrule =
 
 instance GenValid Event where
   shrinkValid = shrinkValidFieldByField
-  genValid = genWithSubcomponents genValid $ \eventAlarms -> do
-    eventDateTimeStamp <- genValid
-    eventUID <- genValid
-    eventDateTimeStart <- genValid
-    eventClassification <- genValid
-    eventCreated <- genValid
-    eventDescription <- genValid
-    eventGeographicPosition <- genValid
-    eventLastModified <- genValid
-    eventLocation <- genValid
-    eventOrganizer <- genValid
-    eventPriority <- genValid
-    eventSequenceNumber <- genValid
-    eventStatus <- genValid
-    eventSummary <- genValid
-    eventTransparency <- genValid
-    eventURL <- genValid
-    eventRecurrenceIdentifier <- genValid
-    eventRecurrenceRules <- case eventDateTimeStart of
-      Nothing -> pure S.empty
-      Just dtstart -> genSetOf $ genValid >>= fixUntilCount dtstart
+  genValid = do
+    (propertiesSize, alarmsSize) <- sized genSplit
+    withoutAlarms <- resize propertiesSize genEventWithoutAlarms
+    alarms <- resize alarmsSize $ genListOf $ genAlarmFor $ eventAlarmAnchors withoutAlarms
+    pure withoutAlarms {eventAlarms = alarms}
 
-    eventDateTimeEndDuration <- case eventDateTimeStart of
-      Nothing -> genEndOrDuration
-      Just dtstart ->
-        genEndOrDuration `suchThatMap` \case
-          Nothing -> Just Nothing
-          Just (Left end) -> Just . Left . dateTimeEndFromEither . withEndFormOf dtstart <$> fixEndValueType dtstart (dateTimeEndToEither end)
-          Just (Right duration) -> Just (Just (Right duration))
-    eventAttachments <- genValid
-    eventAttendees <- genValid
-    eventCategories <- genValid
-    eventComments <- genValid
-    eventContacts <- genValid
-    eventExceptionDateTimes <- genValid
-    eventRequestStatuses <- genValid
-    eventRelatedTos <- genValid
-    eventResources <- genValid
-    eventRecurrenceDateTimes <- genValid
-    eventColor <- genValid
-    eventConferences <- genValid
-    eventImages <- genValid
-    eventConcepts <- genValid
-    eventLinks <- genValid
-    eventReferenceIdentifiers <- genValid
-    eventOtherProperties <- genOtherProperties
-    pure $ runIdentity $ omitEventEndNotLater (const (pure ())) Event {..}
+-- | What the alarms of an event can be relative to
+eventAlarmAnchors :: Event -> Set AlarmTriggerRelationship
+eventAlarmAnchors event = alarmAnchors (eventDateTimeStart event) (eventDateTimeEndDuration event)
+
+genEventWithoutAlarms :: Gen Event
+genEventWithoutAlarms = do
+  eventDateTimeStamp <- genValid
+  eventUID <- genValid
+  eventDateTimeStart <- genValid
+  eventClassification <- genValid
+  eventCreated <- genValid
+  eventDescription <- genValid
+  eventGeographicPosition <- genValid
+  eventLastModified <- genValid
+  eventLocation <- genValid
+  eventOrganizer <- genValid
+  eventPriority <- genValid
+  eventSequenceNumber <- genValid
+  eventStatus <- genValid
+  eventSummary <- genValid
+  eventTransparency <- genValid
+  eventURL <- genValid
+  eventRecurrenceIdentifier <- genValid
+  eventRecurrenceRules <- case eventDateTimeStart of
+    Nothing -> pure S.empty
+    Just dtstart -> genSetOf $ genValid >>= fixUntilCount dtstart
+
+  eventDateTimeEndDuration <- case eventDateTimeStart of
+    Nothing -> genEndOrDuration
+    Just dtstart ->
+      genEndOrDuration `suchThatMap` \case
+        Nothing -> Just Nothing
+        Just (Left end) -> Just . Left . dateTimeEndFromEither . withEndFormOf dtstart <$> fixEndValueType dtstart (dateTimeEndToEither end)
+        Just (Right duration) -> Just (Just (Right duration))
+  eventAttachments <- genValid
+  eventAttendees <- genValid
+  eventCategories <- genValid
+  eventComments <- genValid
+  eventContacts <- genValid
+  eventExceptionDateTimes <- genValid
+  eventRequestStatuses <- genValid
+  eventRelatedTos <- genValid
+  eventResources <- genValid
+  eventRecurrenceDateTimes <- genValid
+  eventColor <- genValid
+  eventConferences <- genValid
+  eventImages <- genValid
+  eventConcepts <- genValid
+  eventLinks <- genValid
+  eventReferenceIdentifiers <- genValid
+  eventOtherProperties <- genOtherProperties
+  let eventAlarms = []
+  pure $ runIdentity $ omitEventEndNotLater (const (pure ())) Event {..}
 
 -- | The end or the DURATION of an event or a to-do, if any
 genEndOrDuration :: (GenValid end) => Gen (Maybe (Either end Duration))
@@ -358,58 +382,70 @@ withEndFormOf start = \case
 
 instance GenValid Todo where
   shrinkValid = shrinkValidFieldByField
-  genValid = genWithSubcomponents genValid $ \todoAlarms -> do
-    todoDateTimeStamp <- genValid
-    todoUID <- genValid
+  genValid = do
+    (propertiesSize, alarmsSize) <- sized genSplit
+    withoutAlarms <- resize propertiesSize genTodoWithoutAlarms
+    alarms <- resize alarmsSize $ genListOf $ genAlarmFor $ todoAlarmAnchors withoutAlarms
+    pure withoutAlarms {todoAlarms = alarms}
 
-    todoClassification <- genValid
-    todoCompleted <- genValid
-    todoCreated <- genValid
-    todoDescription <- genValid
-    todoDateTimeStart <- genValid
-    todoGeographicPosition <- genValid
-    todoLastModified <- genValid
-    todoLocation <- genValid
-    todoOrganizer <- genValid
-    todoPercentComplete <- genValid
-    todoPriority <- genValid
-    todoRecurrenceIdentifier <- genValid
-    todoSequenceNumber <- genValid
-    todoStatus <- genValid
-    todoSummary <- genValid
-    todoURL <- genValid
+-- | What the alarms of a to-do can be relative to
+todoAlarmAnchors :: Todo -> Set AlarmTriggerRelationship
+todoAlarmAnchors todo = alarmAnchors (todoDateTimeStart todo) (todoDateTimeDueDuration todo)
 
-    todoRecurrenceRules <- case todoDateTimeStart of
-      Nothing -> pure S.empty
-      Just dtstart -> genSetOf $ genValid >>= fixUntilCount dtstart
+genTodoWithoutAlarms :: Gen Todo
+genTodoWithoutAlarms = do
+  todoDateTimeStamp <- genValid
+  todoUID <- genValid
 
-    todoDateTimeDueDuration <- case todoDateTimeStart of
-      Nothing -> genEndOrDuration
-      Just dtstart ->
-        genEndOrDuration `suchThatMap` \case
-          Nothing -> Just Nothing
-          Just (Left due) -> Just . Left . dateTimeDueFromEither . withEndFormOf dtstart <$> fixEndValueType dtstart (dateTimeDueToEither due)
-          Just (Right duration) -> Just (Just (Right duration))
+  todoClassification <- genValid
+  todoCompleted <- genValid
+  todoCreated <- genValid
+  todoDescription <- genValid
+  todoDateTimeStart <- genValid
+  todoGeographicPosition <- genValid
+  todoLastModified <- genValid
+  todoLocation <- genValid
+  todoOrganizer <- genValid
+  todoPercentComplete <- genValid
+  todoPriority <- genValid
+  todoRecurrenceIdentifier <- genValid
+  todoSequenceNumber <- genValid
+  todoStatus <- genValid
+  todoSummary <- genValid
+  todoURL <- genValid
 
-    todoAttachments <- genValid
-    todoAttendees <- genValid
-    todoCategories <- genValid
-    todoComments <- genValid
-    todoContacts <- genValid
-    todoExceptionDateTimes <- genValid
-    todoRequestStatusses <- genValid
-    todoRelatedTos <- genValid
-    todoResources <- genValid
-    todoRecurrenceDateTimes <- genValid
-    todoColor <- genValid
-    todoConferences <- genValid
-    todoImages <- genValid
-    todoConcepts <- genValid
-    todoLinks <- genValid
-    todoReferenceIdentifiers <- genValid
-    todoOtherProperties <- genOtherProperties
+  todoRecurrenceRules <- case todoDateTimeStart of
+    Nothing -> pure S.empty
+    Just dtstart -> genSetOf $ genValid >>= fixUntilCount dtstart
 
-    pure $ runIdentity $ omitTodoDueNotLater (const (pure ())) Todo {..}
+  todoDateTimeDueDuration <- case todoDateTimeStart of
+    Nothing -> genEndOrDuration
+    Just dtstart ->
+      genEndOrDuration `suchThatMap` \case
+        Nothing -> Just Nothing
+        Just (Left due) -> Just . Left . dateTimeDueFromEither . withEndFormOf dtstart <$> fixEndValueType dtstart (dateTimeDueToEither due)
+        Just (Right duration) -> Just (Just (Right duration))
+
+  todoAttachments <- genValid
+  todoAttendees <- genValid
+  todoCategories <- genValid
+  todoComments <- genValid
+  todoContacts <- genValid
+  todoExceptionDateTimes <- genValid
+  todoRequestStatusses <- genValid
+  todoRelatedTos <- genValid
+  todoResources <- genValid
+  todoRecurrenceDateTimes <- genValid
+  todoColor <- genValid
+  todoConferences <- genValid
+  todoImages <- genValid
+  todoConcepts <- genValid
+  todoLinks <- genValid
+  todoReferenceIdentifiers <- genValid
+  todoOtherProperties <- genOtherProperties
+
+  let todoAlarms = []
+  pure $ runIdentity $ omitTodoDueNotLater (const (pure ())) Todo {..}
 
 instance GenValid Journal where
   shrinkValid = shrinkValidFieldByField
@@ -454,6 +490,19 @@ instance GenValid Journal where
 instance GenValid FreeBusy where
   shrinkValid = shrinkValidFieldByField
   genValid = runIdentity . omitFreeBusyEndNotLater (const (pure ())) <$> genValidStructurallyWithoutExtraChecking
+
+-- | An alarm whose trigger is absolute, or relative to one of these
+genAlarmFor :: Set AlarmTriggerRelationship -> Gen Alarm
+genAlarmFor anchors = do
+  alarm <- genValid
+  trigger <- genTriggerFor anchors
+  pure alarm {alarmTrigger = trigger}
+
+genTriggerFor :: Set AlarmTriggerRelationship -> Gen Trigger
+genTriggerFor anchors =
+  oneof $
+    (TriggerDateTime <$> genValid)
+      : [TriggerDuration relationship <$> genValid | relationship <- S.toList anchors]
 
 instance GenValid Alarm where
   shrinkValid = shrinkValidFieldByField

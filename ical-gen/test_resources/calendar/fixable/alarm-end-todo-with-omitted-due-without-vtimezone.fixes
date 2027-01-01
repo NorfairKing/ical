@@ -1,0 +1,4 @@
+The start or end that a TRIGGER is relative to was missing, so the alarm was omitted: TriggerDuration AlarmTriggerRelationshipEnd (DurationTime (DurTime {durTimeSign = SignNegative, durTimeHour = 0, durTimeMinute = 15, durTimeSecond = 0}))
+There was no VTIMEZONE for a TZID, so its date-times became floating: ParamValueUnquoted "One"
+There was no VTIMEZONE for a TZID, so its date-times became floating: ParamValueUnquoted "Two"
+The ContentLineName {unContentLineName = "DUE"} was not later than the DTSTART, so it was omitted: DateTimeStartDateTime (DateTimeFloating (WholeLocalTime {wholeLocalTimeDay = 2020-01-02, wholeLocalTimeTimeOfDay = WholeTimeOfDay {wholeTimeOfDayHour = 10, wholeTimeOfDayMinute = 0, wholeTimeOfDaySecond = 0}})) Right (DateTimeFloating (WholeLocalTime {wholeLocalTimeDay = 2020-01-02, wholeLocalTimeTimeOfDay = WholeTimeOfDay {wholeTimeOfDayHour = 9, wholeTimeOfDayMinute = 0, wholeTimeOfDaySecond = 0}}))

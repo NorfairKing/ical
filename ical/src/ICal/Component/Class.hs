@@ -58,6 +58,7 @@ module ICal.Component.Class
     fixRecurrenceRules,
     fixUntil,
     CalendarTimeZones (..),
+    knownTimeZone,
     latestUTCTime,
     fixDateTimeEnd,
     fixDateTimeDue,
@@ -642,6 +643,37 @@ data CalendarParseFixableError
     CalendarParseFixableErrorAlarmRepeatWithoutDurationOmitted !Repeat
   | -- | A DURATION in an alarm without the REPEAT it needs, which is omitted
     CalendarParseFixableErrorAlarmDurationWithoutRepeatOmitted !Duration
+  | -- | A trigger relative to the end of an event that has only a DTSTART, which
+    -- became relative to the start
+    --
+    -- [section 3.6.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.1)
+    --
+    -- @
+    -- For cases where a "VEVENT" calendar component
+    -- specifies a "DTSTART" property with a DATE value type but no
+    -- "DTEND" nor "DURATION" property, the event's duration is taken to
+    -- be one day.  For cases where a "VEVENT" calendar component
+    -- specifies a "DTSTART" property with a DATE-TIME value type but no
+    -- "DTEND" property, the event ends on the same calendar date and
+    -- time of day specified by the "DTSTART" property.
+    -- @
+    CalendarParseFixableErrorTriggerWithoutEndRelatedToStart
+      !DateTimeStart
+      -- | The trigger before the fix
+      !Trigger
+      -- | The trigger after the fix
+      !Trigger
+  | -- | A trigger relative to the start of a to-do that has a DUE but no
+    -- DTSTART, which became relative to the end
+    CalendarParseFixableErrorTriggerWithoutStartRelatedToDueGuess
+      !DateTimeDue
+      -- | The trigger before the fix
+      !Trigger
+      -- | The trigger after the fix
+      !Trigger
+  | -- | A trigger relative to a start or an end that the component does not have,
+    -- whose alarm is omitted
+    CalendarParseFixableErrorAlarmWithoutAnchorOmitted !Trigger
   | -- | Content lines after the end of the component, which are omitted
     CalendarParseFixableErrorTrailingContentLinesOmitted !(NonEmpty ContentLine)
   | -- | A TZID without a VTIMEZONE in the calendar, whose date-times became
@@ -807,6 +839,34 @@ instance Exception CalendarParseFixableError where
     -- [check:ref CalendarParseFixableErrorAlarmDurationWithoutRepeatOmitted]
     CalendarParseFixableErrorAlarmDurationWithoutRepeatOmitted d ->
       unwords ["An alarm had a DURATION without a REPEAT, so the DURATION was omitted:", show @Duration d]
+    -- [check:ref CalendarParseFixableErrorTriggerWithoutEndRelatedToStart]
+    CalendarParseFixableErrorTriggerWithoutEndRelatedToStart start old new ->
+      let caveat = case (start, old) of
+            (DateTimeStartDate _, TriggerDuration _ duration) ->
+              ["The event lasts one day, which was added as 24 hours, so the alarm goes off at another time of day if the clocks change on that day." | oneDayCountsAs24Hours duration]
+            (DateTimeStartDate _, TriggerDateTime _) -> []
+            (DateTimeStartDateTime _, _) -> []
+       in unlines $
+            concat
+              [ ["A TRIGGER relative to the end of an event needs a DTEND or a DURATION, but there was none, so it became relative to the DTSTART:"],
+                caveat,
+                [ show @DateTimeStart start,
+                  show @Trigger old,
+                  show @Trigger new
+                ]
+              ]
+    -- [check:ref CalendarParseFixableErrorTriggerWithoutStartRelatedToDueGuess]
+    CalendarParseFixableErrorTriggerWithoutStartRelatedToDueGuess due old new ->
+      unlines
+        [ "A TRIGGER relative to the start of a to-do needs a DTSTART, but there was none.",
+          "It became relative to the DUE instead, which is a guess:",
+          show @DateTimeDue due,
+          show @Trigger old,
+          show @Trigger new
+        ]
+    -- [check:ref CalendarParseFixableErrorAlarmWithoutAnchorOmitted]
+    CalendarParseFixableErrorAlarmWithoutAnchorOmitted trigger ->
+      unwords ["The start or end that a TRIGGER is relative to was missing, so the alarm was omitted:", show @Trigger trigger]
     -- [check:ref CalendarParseFixableErrorTrailingContentLinesOmitted]
     CalendarParseFixableErrorTrailingContentLinesOmitted cls ->
       unwords ["There were content lines after the end of the component, so they were omitted:", show @(NonEmpty ContentLine) cls]
@@ -1206,6 +1266,13 @@ lookupTimeZoneOffsets tzid = \case
       [] -> TimeZoneOffsetsMissing
       found -> TimeZoneOffsets (concatMap snd found)
 
+-- | Nothing if the calendar has no VTIMEZONE for this time zone, which makes its
+-- date-times floating
+knownTimeZone :: CalendarTimeZones -> TimeZoneIdentifierParam -> Maybe TimeZoneIdentifierParam
+knownTimeZone timeZones tzid = case lookupTimeZoneOffsets tzid timeZones of
+  TimeZoneOffsetsMissing -> Nothing
+  TimeZoneOffsets _ -> Just tzid
+
 -- It turns out that certain ical providers such as Google Calendar may output invalid
 -- ICal that we still have to be able to deal with somehow.
 -- For example, on 2022-06-26, google outputted an event with these properties:
@@ -1499,9 +1566,7 @@ fixEndForm timeZones name start end =
   let dateTimeStart :: DateTimeStart
       dateTimeStart = DateTimeStartDateTime start
       hasTimeZone :: TimeZoneIdentifierParam -> Bool
-      hasTimeZone tzid = case lookupTimeZoneOffsets tzid timeZones of
-        TimeZoneOffsetsMissing -> False
-        TimeZoneOffsets _ -> True
+      hasTimeZone = isJust . knownTimeZone timeZones
       keep :: CP (Maybe DateTime)
       keep = pure (Just end)
       replaceWith ::

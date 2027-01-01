@@ -1,0 +1,1 @@
+The start or end that a TRIGGER is relative to was missing, so the alarm was omitted: TriggerDuration AlarmTriggerRelationshipEnd (DurationTime (DurTime {durTimeSign = SignNegative, durTimeHour = 0, durTimeMinute = 10, durTimeSecond = 0}))

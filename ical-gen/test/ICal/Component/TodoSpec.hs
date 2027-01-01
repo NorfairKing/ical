@@ -84,6 +84,31 @@ spec = do
               shouldBeValid parsed
               todoDateTimeStart parsed `shouldBe` todoDateTimeStart todo
 
+    -- [section 3.8.6.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.6.3)
+    --
+    -- @
+    -- If the trigger is set relative to START, then the "DTSTART"
+    -- property MUST be present in the associated "VEVENT" or "VTODO"
+    -- calendar component.
+    -- @
+    it "refuses exactly the alarms without the start or end that they are relative to, when parsing strictly" $
+      forAllValid $ \uid ->
+        forAllValid $ \stamp ->
+          -- A valid todo has a start and an end that fit together.
+          forAllValid $ \other ->
+            forAllValid $ \triggers -> do
+              let todo =
+                    (makeTodo uid stamp)
+                      { todoDateTimeStart = todoDateTimeStart other,
+                        todoDateTimeDueDuration = todoDateTimeDueDuration other,
+                        todoAlarms = map makeAudioAlarm triggers
+                      }
+              case runConformStrict (parseComponentFromText @Todo (renderComponentText todo)) of
+                Left _ -> shouldBeInvalid todo
+                Right parsed -> do
+                  shouldBeValid parsed
+                  parsed `shouldBe` todo
+
     -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
     --
     -- @
@@ -170,6 +195,7 @@ spec = do
             T.concat
               [ "BEGIN:VTODO\r\n",
                 "DTSTAMP:19970610T172345Z\r\n",
+                "DTSTART:19970701T090000Z\r\n",
                 "UID:alarm@example.com\r\n",
                 "BEGIN:VALARM\r\n",
                 "ACTION:DISPLAY\r\n",

@@ -1027,6 +1027,30 @@ spec = do
             ( [relfile|alarm-duration-without-repeat.ics|],
               [ICalParseFixableErrorCalendar (CalendarParseFixableErrorAlarmDurationWithoutRepeatOmitted (DurationTime (DurTime SignPositive 0 15 0)))]
             ),
+            -- [check:tag CalendarParseFixableErrorTriggerWithoutEndRelatedToStart] Make sure that this still reaches the error.
+            ( [relfile|alarm-end-event-with-date-start.ics|],
+              [ ICalParseFixableErrorCalendar
+                  ( CalendarParseFixableErrorTriggerWithoutEndRelatedToStart
+                      (DateTimeStartDate (Date (fromGregorian 2020 1 2)))
+                      (TriggerDuration AlarmTriggerRelationshipEnd (DurationTime (DurTime SignNegative 0 15 0)))
+                      (TriggerDuration AlarmTriggerRelationshipStart (DurationTime (DurTime SignPositive 23 45 0)))
+                  )
+              ]
+            ),
+            -- [check:tag CalendarParseFixableErrorTriggerWithoutStartRelatedToDueGuess] Make sure that this still reaches the error.
+            ( [relfile|alarm-start-todo-with-due.ics|],
+              [ ICalParseFixableErrorCalendar
+                  ( CalendarParseFixableErrorTriggerWithoutStartRelatedToDueGuess
+                      (DateTimeDueDateTime (DateTimeUTC (WholeUTCTime (fromGregorian 2020 1 2) 0)))
+                      (TriggerDuration AlarmTriggerRelationshipStart (DurationTime (DurTime SignNegative 0 15 0)))
+                      (TriggerDuration AlarmTriggerRelationshipEnd (DurationTime (DurTime SignNegative 0 15 0)))
+                  )
+              ]
+            ),
+            -- [check:tag CalendarParseFixableErrorAlarmWithoutAnchorOmitted] Make sure that this still reaches the error.
+            ( [relfile|alarm-end-todo-with-duration.ics|],
+              [ICalParseFixableErrorCalendar (CalendarParseFixableErrorAlarmWithoutAnchorOmitted (TriggerDuration AlarmTriggerRelationshipEnd (DurationTime (DurTime SignNegative 0 15 0))))]
+            ),
             -- [check:tag CalendarParseFixableErrorTimeZoneIdentifierWithoutTimeZone] Make sure that this still reaches the error.
             ([relfile|tzid-without-vtimezone-range.ics|], [ICalParseFixableErrorCalendar (CalendarParseFixableErrorTimeZoneIdentifierWithoutTimeZone "Nowhere")]),
             -- [check:tag CalendarParseFixableErrorDuplicateTimeZoneOmitted] Make sure that this still reaches the error.

@@ -10,6 +10,8 @@ module ICal.PropertyType.Duration
     secondsPerDay,
     nominalDiffTimeDuration,
     durationOneDay,
+    addOneDay,
+    oneDayCountsAs24Hours,
     parseDuration,
     renderDuration,
     Sign (..),
@@ -158,6 +160,80 @@ durationOneDay =
         durDateMinute = 0,
         durDateSecond = 0
       }
+
+-- | Add a day to the days of a duration, and leave its time as it is
+--
+-- A day is not always as long as 24 hours are, so the two are not the same.
+--
+-- [section 3.3.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.6)
+--
+-- @
+-- The format can
+-- represent nominal durations (weeks and days) and accurate
+-- durations (hours, minutes, and seconds).
+-- @
+addOneDay :: Duration -> Duration
+addOneDay duration
+  | oneDayCountsAs24Hours duration = accurateDuration (durationSeconds duration + secondsPerDay)
+  | otherwise = case duration of
+      DurationDate durDate -> addOneDayToDate durDate
+      DurationTime DurTime {..} ->
+        addOneDayToDate
+          DurDate
+            { -- A negative time counts the day as 24 hours, so it does not get here.
+              durDateSign = SignPositive,
+              durDateDay = 0,
+              durDateHour = durTimeHour,
+              durDateMinute = durTimeMinute,
+              durDateSecond = durTimeSecond
+            }
+      DurationWeek DurWeek {..} ->
+        addOneDayToDate
+          DurDate
+            { durDateSign = durWeekSign,
+              durDateDay = integerToWordClamped (toInteger durWeekWeek * 7),
+              durDateHour = 0,
+              durDateMinute = 0,
+              durDateSecond = 0
+            }
+
+-- | Whether adding a day to this duration takes counting it as 24 hours
+--
+-- One sign applies to all of a duration, so a day forward and a time backward do
+-- not fit in one.
+--
+-- [section 3.3.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.6)
+--
+-- @
+-- dur-value  = (["+"] / "-") "P" (dur-date / dur-time / dur-week)
+-- @
+oneDayCountsAs24Hours :: Duration -> Bool
+oneDayCountsAs24Hours duration = case duration of
+  DurationDate durDate -> durDateDay durDate == 0 && durationSeconds duration < 0
+  DurationTime _ -> durationSeconds duration < 0
+  DurationWeek _ -> False
+
+addOneDayToDate :: DurDate -> Duration
+addOneDayToDate durDate = case durDateSign durDate of
+  SignPositive -> DurationDate durDate {durDateDay = integerToWordClamped (toInteger (durDateDay durDate) + 1)}
+  SignNegative -> case durDateDay durDate of
+    -- Without days, only a duration of nothing at all gets here.
+    0 -> durationOneDay
+    1 -> accurateDuration (durDateSeconds durDate + secondsPerDay)
+    days -> DurationDate durDate {durDateDay = days - 1}
+
+-- | A number of seconds as hours, minutes and seconds, without any days
+accurateDuration :: Integer -> Duration
+accurateDuration totalSeconds =
+  let (totalMinutes, seconds) = abs totalSeconds `quotRem` 60
+      (hours, minutes) = totalMinutes `quotRem` 60
+   in DurationTime
+        DurTime
+          { durTimeSign = if totalSeconds < 0 then SignNegative else SignPositive,
+            durTimeHour = integerToWordClamped hours,
+            durTimeMinute = integerToWordClamped minutes,
+            durTimeSecond = integerToWordClamped seconds
+          }
 
 nominalDiffTimeDuration :: Time.NominalDiffTime -> Duration
 nominalDiffTimeDuration ndt =

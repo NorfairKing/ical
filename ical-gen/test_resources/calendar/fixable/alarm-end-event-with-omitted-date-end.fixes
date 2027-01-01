@@ -1,0 +1,6 @@
+The ContentLineName {unContentLineName = "DTEND"} was not later than the DTSTART, so it was omitted: DateTimeStartDate (Date {unDate = 2020-03-28}) Left (Date {unDate = 2020-03-28})
+A TRIGGER relative to the end of an event needs a DTEND or a DURATION, but there was none, so it became relative to the DTSTART:
+DateTimeStartDate (Date {unDate = 2020-03-28})
+TriggerDuration AlarmTriggerRelationshipEnd (DurationTime (DurTime {durTimeSign = SignPositive, durTimeHour = 24, durTimeMinute = 0, durTimeSecond = 0}))
+TriggerDuration AlarmTriggerRelationshipStart (DurationDate (DurDate {durDateSign = SignPositive, durDateDay = 1, durDateHour = 24, durDateMinute = 0, durDateSecond = 0}))
+

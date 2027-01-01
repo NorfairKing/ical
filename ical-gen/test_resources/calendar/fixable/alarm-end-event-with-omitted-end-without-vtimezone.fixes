@@ -1,0 +1,8 @@
+A TRIGGER relative to the end of an event needs a DTEND or a DURATION, but there was none, so it became relative to the DTSTART:
+DateTimeStartDateTime (DateTimeZoned (ParamValueUnquoted "One") (WholeLocalTime {wholeLocalTimeDay = 2020-01-02, wholeLocalTimeTimeOfDay = WholeTimeOfDay {wholeTimeOfDayHour = 10, wholeTimeOfDayMinute = 0, wholeTimeOfDaySecond = 0}}))
+TriggerDuration AlarmTriggerRelationshipEnd (DurationTime (DurTime {durTimeSign = SignNegative, durTimeHour = 0, durTimeMinute = 15, durTimeSecond = 0}))
+TriggerDuration AlarmTriggerRelationshipStart (DurationTime (DurTime {durTimeSign = SignNegative, durTimeHour = 0, durTimeMinute = 15, durTimeSecond = 0}))
+
+There was no VTIMEZONE for a TZID, so its date-times became floating: ParamValueUnquoted "One"
+There was no VTIMEZONE for a TZID, so its date-times became floating: ParamValueUnquoted "Two"
+The ContentLineName {unContentLineName = "DTEND"} was not later than the DTSTART, so it was omitted: DateTimeStartDateTime (DateTimeFloating (WholeLocalTime {wholeLocalTimeDay = 2020-01-02, wholeLocalTimeTimeOfDay = WholeTimeOfDay {wholeTimeOfDayHour = 10, wholeTimeOfDayMinute = 0, wholeTimeOfDaySecond = 0}})) Right (DateTimeFloating (WholeLocalTime {wholeLocalTimeDay = 2020-01-02, wholeLocalTimeTimeOfDay = WholeTimeOfDay {wholeTimeOfDayHour = 9, wholeTimeOfDayMinute = 0, wholeTimeOfDaySecond = 0}}))

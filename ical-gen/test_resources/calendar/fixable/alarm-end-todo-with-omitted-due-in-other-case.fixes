@@ -1,0 +1,8 @@
+The ContentLineName {unContentLineName = "DUE"} had a TZID without a VTIMEZONE, so its time zone is unknown.
+It was read in the time zone of the DTSTART, which is a guess:
+DateTimeStartDateTime (DateTimeZoned (ParamValueUnquoted "One") (WholeLocalTime {wholeLocalTimeDay = 2020-01-02, wholeLocalTimeTimeOfDay = WholeTimeOfDay {wholeTimeOfDayHour = 10, wholeTimeOfDayMinute = 0, wholeTimeOfDaySecond = 0}}))
+DateTimeZoned (ParamValueQuoted "one") (WholeLocalTime {wholeLocalTimeDay = 2020-01-02, wholeLocalTimeTimeOfDay = WholeTimeOfDay {wholeTimeOfDayHour = 9, wholeTimeOfDayMinute = 0, wholeTimeOfDaySecond = 0}})
+DateTimeZoned (ParamValueUnquoted "One") (WholeLocalTime {wholeLocalTimeDay = 2020-01-02, wholeLocalTimeTimeOfDay = WholeTimeOfDay {wholeTimeOfDayHour = 9, wholeTimeOfDayMinute = 0, wholeTimeOfDaySecond = 0}})
+
+The ContentLineName {unContentLineName = "DUE"} was not later than the DTSTART, so it was omitted: DateTimeStartDateTime (DateTimeZoned (ParamValueUnquoted "One") (WholeLocalTime {wholeLocalTimeDay = 2020-01-02, wholeLocalTimeTimeOfDay = WholeTimeOfDay {wholeTimeOfDayHour = 10, wholeTimeOfDayMinute = 0, wholeTimeOfDaySecond = 0}})) Right (DateTimeZoned (ParamValueUnquoted "One") (WholeLocalTime {wholeLocalTimeDay = 2020-01-02, wholeLocalTimeTimeOfDay = WholeTimeOfDay {wholeTimeOfDayHour = 9, wholeTimeOfDayMinute = 0, wholeTimeOfDaySecond = 0}}))
+The start or end that a TRIGGER is relative to was missing, so the alarm was omitted: TriggerDuration AlarmTriggerRelationshipEnd (DurationTime (DurTime {durTimeSign = SignNegative, durTimeHour = 0, durTimeMinute = 15, durTimeSecond = 0}))

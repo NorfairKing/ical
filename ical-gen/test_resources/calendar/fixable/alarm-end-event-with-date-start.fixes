@@ -1,0 +1,6 @@
+A TRIGGER relative to the end of an event needs a DTEND or a DURATION, but there was none, so it became relative to the DTSTART:
+The event lasts one day, which was added as 24 hours, so the alarm goes off at another time of day if the clocks change on that day.
+DateTimeStartDate (Date {unDate = 2020-01-02})
+TriggerDuration AlarmTriggerRelationshipEnd (DurationTime (DurTime {durTimeSign = SignNegative, durTimeHour = 0, durTimeMinute = 15, durTimeSecond = 0}))
+TriggerDuration AlarmTriggerRelationshipStart (DurationTime (DurTime {durTimeSign = SignPositive, durTimeHour = 23, durTimeMinute = 45, durTimeSecond = 0}))
+
