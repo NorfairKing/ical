@@ -606,6 +606,10 @@
   as 2024-12-30 instead of 2024-12-31.
 * `BYWEEKNO=-53` selects nothing in a year of 52 weeks, instead of the last week of
   the year before.
+* A yearly rule with a `BYWEEKNO` counts its years by the year that the week of
+  the `DTSTART` belongs to, which can be the year before or after its calendar
+  year. Before, such a rule missed instances around New Year, and with an
+  `INTERVAL` it could recur in the wrong years.
 * `Timestamp`, `RecurrenceError`, `ResolutionCtx` and `UnresolutionCtx` hold
   the `WholeLocalTime` and `WholeUTCTime` of ical 0.4.0.0.
 * **Breaking:** A `Recurring` or `Occurrence` is valid only if its `Duration` is

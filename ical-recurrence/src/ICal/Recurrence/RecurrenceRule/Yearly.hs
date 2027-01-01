@@ -43,7 +43,7 @@ yearlyDateTimeRecurrence
   byMinutes
   bySeconds
   bySetPoss = do
-    year <- yearlyYearRecurrence limit (wholeLocalTimeDay start) interval
+    year <- yearlyYearRecurrence limit (wholeLocalTimeDay start) interval weekStart byWeekNos
     -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
     --
     -- @
@@ -86,16 +86,34 @@ yearlyDateTimeRecurrence
     guard (next < WholeLocalTime (addDays 1 limit) wholeMidnight) -- Don't go beyond the limit
     pure next
 
+-- | The years that the rule recurs in: calendar years, or years of whole weeks
+-- if the rule selects weeks by their number.
+--
+-- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+--
+-- @
+-- This corresponds to weeks according to week
+-- numbering as defined in [ISO.8601.2004].
+-- @
+--
+-- A day around New Year can be in a week of the previous or the next year.
+-- Counting from its calendar year would then skip the rest of its week, or
+-- apply the INTERVAL to the wrong years.
 yearlyYearRecurrence ::
   Day ->
   Day ->
   Interval ->
+  WeekStart ->
+  Set ByWeekNo ->
   [Integer]
-yearlyYearRecurrence limit d_ (Interval interval) = do
-  let (year_, _, _) = toGregorian d_
-  let (limitYear, _, _) = toGregorian limit
+yearlyYearRecurrence limit d_ (Interval interval) weekStart byWeekNos = do
+  let yearOf :: Day -> Integer
+      yearOf d =
+        if S.null byWeekNos
+          then let (year, _, _) = toGregorian d in year
+          else let (year, _, _) = toWeekDateWithStart weekStart d in year
   takeEvery interval $
-    takeWhile (<= limitYear) [year_ ..]
+    takeWhile (<= yearOf limit) [yearOf d_ ..]
 
 yearlyDayCandidate ::
   Day ->

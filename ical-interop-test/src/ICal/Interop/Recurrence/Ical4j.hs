@@ -55,16 +55,6 @@ ical4jExclusions =
           )
       ),
     exclusion
-      "an INTERVAL of years with weeks"
-      (changes (inEvent ["DTSTART:20010101T000000Z", "RRULE:FREQ=YEARLY;INTERVAL=2;BYDAY=MO,TU,WE,TH,FR,SA,SU;BYWEEKNO=1;WKST=TU"]) :| [])
-      ( everywhere
-          ( \rule ->
-              if S.null (recurrenceRuleByWeekNo rule)
-                then rule
-                else rule {recurrenceRuleInterval = Interval 1}
-          )
-      ),
-    exclusion
       "weeks with other limits"
       (changes (inEvent ["DTSTART:20010101T000000Z", "RRULE:FREQ=YEARLY;BYDAY=MO,TU,WE,TH,FR,SA,SU;BYMONTHDAY=1;BYWEEKNO=2"]) :| [])
       (everywhere withoutLimitsOnWeekNumbers),

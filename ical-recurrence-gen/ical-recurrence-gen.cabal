@@ -77,6 +77,12 @@ extra-source-files:
     test_resources/calendar/this-and-future-utc-zoned-event.res
     test_resources/calendar/todos/override.ics
     test_resources/calendar/todos/override.occ
+    test_resources/calendar/week-number-of-next-year.ics
+    test_resources/calendar/week-number-of-next-year.occ
+    test_resources/calendar/week-number-of-next-year.res
+    test_resources/calendar/week-number-of-previous-year.ics
+    test_resources/calendar/week-number-of-previous-year.occ
+    test_resources/calendar/week-number-of-previous-year.res
     test_resources/calendar/zoned-border.ics
     test_resources/calendar/zoned-border.occ
     test_resources/calendar/zoned-border.res

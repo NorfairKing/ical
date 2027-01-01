@@ -6,13 +6,16 @@ import Conformance.TestUtils
 import Control.Monad
 import Data.GenValidity.Time ()
 import Data.Maybe
-import Data.Time (DayOfWeek (..), fromGregorian)
+import qualified Data.Set as S
+import Data.Time (DayOfWeek (..), addDays, fromGregorian)
 import ICal.PropertyType.RecurrenceRule
 import ICal.Recurrence (runRWithoutZones)
 import ICal.Recurrence.RecurrenceRule
+import ICal.Recurrence.RecurrenceRule.WeekDate (toWeekDateWithStart)
 import ICal.Recurrence.RecurrenceRule.Yearly
 import ICal.Recurrence.TestUtils
 import ICal.WholeTime
+import Test.QuickCheck
 import Test.Syd
 import Test.Syd.Validity
 
@@ -509,6 +512,93 @@ spec = do
                          l (d 2020 07 15) wholeMidnight,
                          l (d 2021 07 15) wholeMidnight
                        ]
+    specify "ByWeekNo selects in the week that the limit is in, also when that is the first week of the next year" $
+      -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+      --
+      -- @
+      -- Week number one of the calendar year
+      -- is the first week that contains at least four (4) days in that
+      -- calendar year.
+      -- @
+      --
+      -- The 30th of December 2024 is in week 1 of 2025.
+      let limit = d 2024 12 31
+          rule =
+            (makeRecurrenceRule FrequencyYearly)
+              { recurrenceRuleByWeekNo = [ByWeekNo 1],
+                recurrenceRuleByDay = [ByDayEvery Monday]
+              }
+          start = l (d 2024 01 01) wholeMidnight
+       in shouldRecur (recurRecurrenceRuleLocalTimes limit start rule)
+            `shouldReturn` [ start,
+                             l (d 2024 12 30) wholeMidnight
+                           ]
+    specify "ByWeekNo counts the interval from the year that the week of DTSTART belongs to, which depends on the week start" $ do
+      -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+      --
+      -- @
+      -- The WKST rule part specifies the day on which the workweek starts.
+      -- Valid values are MO, TU, WE, TH, FR, SA, and SU.  This is
+      -- significant when a WEEKLY "RRULE" has an interval greater than 1,
+      -- and a BYDAY rule part is specified.  This is also significant when
+      -- in a YEARLY "RRULE" when a BYWEEKNO rule part is specified.
+      -- @
+      --
+      -- The 1st of January 2015 is a Thursday.
+      -- It is in week 1 of 2015 when weeks start on Monday, but in week 53 of
+      -- 2014 when they start on Sunday.
+      let limit = d 2018 12 31
+      let start = l (d 2015 01 01) wholeMidnight
+      let rule weekStart =
+            (makeRecurrenceRule FrequencyYearly)
+              { recurrenceRuleInterval = Interval 2,
+                recurrenceRuleByWeekNo = [ByWeekNo 1, ByWeekNo 53],
+                recurrenceRuleByDay = [ByDayEvery Thursday],
+                recurrenceRuleWeekStart = WeekStart weekStart
+              }
+      shouldRecur (recurRecurrenceRuleLocalTimes limit start (rule Monday))
+        `shouldReturn` [ start,
+                         l (d 2015 12 31) wholeMidnight,
+                         l (d 2017 01 05) wholeMidnight
+                       ]
+      shouldRecur (recurRecurrenceRuleLocalTimes limit start (rule Sunday))
+        `shouldReturn` [ start,
+                         l (d 2016 01 07) wholeMidnight,
+                         l (d 2018 01 04) wholeMidnight
+                       ]
+    specify "ByWeekNo selects exactly the days of such weeks, in the years that the interval selects" $
+      -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+      --
+      -- @
+      -- This corresponds to weeks according to week
+      -- numbering as defined in [ISO.8601.2004].
+      -- @
+      --
+      -- Only the days around New Year can be in a week of another year, so an
+      -- arbitrary day would hardly ever be interesting.
+      forAllValid $ \weekStart ->
+        forAll (elements [1, 2, 52, 53]) $ \weekNo ->
+          forAll (choose (1, 4)) $ \interval ->
+            forAll (addDays <$> choose (-7, 7) <*> (d <$> choose (2000, 2030) <*> pure 1 <*> pure 1)) $ \startDay ->
+              forAll (addDays <$> choose (-7, 7) <*> (d <$> choose (2031, 2040) <*> pure 1 <*> pure 1)) $ \limit ->
+                let rule =
+                      (makeRecurrenceRule FrequencyYearly)
+                        { recurrenceRuleInterval = Interval interval,
+                          recurrenceRuleByWeekNo = [ByWeekNo weekNo],
+                          recurrenceRuleByDay = S.fromList (map ByDayEvery [Monday .. Sunday]),
+                          recurrenceRuleWeekStart = weekStart
+                        }
+                    (startYear, _, _) = toWeekDateWithStart weekStart startDay
+                    isSelected day =
+                      let (year, week, _) = toWeekDateWithStart weekStart day
+                       in toInteger week == toInteger weekNo
+                            && S.member year (S.fromList [startYear, startYear + toInteger interval .. year])
+                 in shouldRecur (recurRecurrenceRuleLocalTimes limit (l startDay wholeMidnight) rule)
+                      `shouldReturn` S.fromList
+                        [ l day wholeMidnight
+                        | day <- [startDay .. limit],
+                          day == startDay || isSelected day
+                        ]
     specify "ByWeekNo with a numeric ByDay does not expand to every day of the week" $ do
       -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
       --
