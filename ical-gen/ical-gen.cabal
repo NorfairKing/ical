@@ -868,6 +868,7 @@ library
   exposed-modules:
       ICal.Component.Gen
       ICal.ContentLine.Gen
+      ICal.EveryProperty.Gen
       ICal.Gen
       ICal.Parameter.Gen
       ICal.Property.Gen
@@ -923,6 +924,7 @@ test-suite ical-test
       ICal.Component.TodoSpec
       ICal.ComponentSpec
       ICal.ContentLineSpec
+      ICal.EveryProperty.GenSpec
       ICal.NumberSpec
       ICal.ParameterSpec
       ICal.PropertySpec

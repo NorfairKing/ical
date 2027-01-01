@@ -539,6 +539,7 @@ spec = do
     --     DUE:19980430T000000Z
     -- @
     propertyExampleSpec "DUE:19980430T000000Z" (DateTimeDueDateTime (DateTimeUTC (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 1998 04 30) (WholeTimeOfDay 00 00 00)))))
+    propertyParseExampleSpec "DUE;VALUE=DATE-TIME:19980430T000000Z" (DateTimeDueDateTime (DateTimeUTC (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 1998 04 30) (WholeTimeOfDay 00 00 00)))))
 
   describe "DateTimeStart" $ do
     genValidSpec @DateTimeStart
@@ -2435,6 +2436,20 @@ spec = do
     -- @
     propertyExampleSpec
       "TRIGGER:-PT15M"
+      ( TriggerDuration
+          AlarmTriggerRelationshipStart
+          ( DurationTime
+              ( DurTime
+                  { durTimeSign = SignNegative,
+                    durTimeHour = 0,
+                    durTimeMinute = 15,
+                    durTimeSecond = 0
+                  }
+              )
+          )
+      )
+    propertyParseExampleSpec
+      "TRIGGER;VALUE=DURATION:-PT15M"
       ( TriggerDuration
           AlarmTriggerRelationshipStart
           ( DurationTime
