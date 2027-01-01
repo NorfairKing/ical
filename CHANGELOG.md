@@ -656,6 +656,11 @@
 * A `RANGE=THISANDFUTURE` override that does not modify the duration of its instance
   leaves the durations of the later instances as they are, so an `RDATE` with a
   `PERIOD` keeps its own. Before, they all got the duration of the override.
+* A `RANGE=THISANDFUTURE` override that moves a whole day to another one also
+  reschedules the later instances that have a time, from an `RDATE`. They move by
+  the same number of days and keep their time of day. Before, this failed with
+  `RecurrenceErrorThisAndFutureMismatch`, also if such an instance was earlier
+  than the override.
 * Breaking: `rescheduleThisAndFuture` also takes the instances that the override
   names, as they were before the override.
 * The days and weeks of a duration are nominal when its start has a `TZID`, as RFC

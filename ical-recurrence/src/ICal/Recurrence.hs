@@ -235,8 +235,10 @@ overrideOccurrences limit uid series overriding seriesOccurrences = do
           )
           overriding
   rescheduled <-
-    forM notOverridden $ \(mKey, occurrence) ->
-      case mKey >>= (`M.lookupLE` thisAndFuture) of
+    forM notOverridden $ \(mKey, occurrence) -> do
+      let mKeyAndStart = (,) <$> mKey <*> occurrenceStart occurrence
+      mCovering <- join <$> mapM (uncurry (lastOverrideUpTo thisAndFuture)) mKeyAndStart
+      case mCovering of
         Nothing -> pure occurrence
         Just (key, (named, override)) -> do
           -- A named instance after the limit is not expanded, but every
@@ -244,6 +246,52 @@ overrideOccurrences limit uid series overriding seriesOccurrences = do
           let namedOriginals = M.findWithDefault (map recurringOccurrence series) key originals
           rescheduleThisAndFuture namedOriginals named override occurrence
   pure $ S.fromList rescheduled <> S.fromList (map (recurringOccurrence . snd) (M.elems overriding))
+
+-- | The last override that names an instance at or before a given one
+--
+-- [section 3.8.4.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4.4)
+--
+-- @
+-- Subsequent instances are determined by their "RECURRENCE-ID" value
+-- and not their current scheduled start time.
+-- @
+--
+-- An RDATE can give a series of whole days an instance with a time.
+-- The keys sort every day before every time, so for such an instance this goes
+-- by the day that it is written on.
+-- An instance with a time on the named day itself is not before that day, so it
+-- is covered.
+--
+-- @
+-- This property MUST have the same
+-- value type as the "DTSTART" property contained within the
+-- recurring component.
+-- @
+--
+-- So the overrides of one series name either only days or only times.
+-- Only components that are not from one parsed calendar can have both, and then
+-- the ones of times go first.
+lastOverrideUpTo ::
+  -- | The overrides, by the instance that they name
+  Map InstanceKey override ->
+  InstanceKey ->
+  -- | The start that the key is of
+  DateTimeStart ->
+  R (Maybe (InstanceKey, override))
+lastOverrideUpTo overrides key start = case M.lookupLE key overrides of
+  Just (InstanceKeyMoment (TimestampDay _), _) -> do
+    day <- dateTimeStartDay <$> interpretDateTimeStart start
+    pure $ M.lookupLE (InstanceKeyMoment (TimestampDay day)) overrides
+  mOverride -> pure mOverride
+
+-- | The day that a start is written on
+dateTimeStartDay :: DateTimeStart -> Time.Day
+dateTimeStartDay = \case
+  DateTimeStartDate date -> unDate date
+  DateTimeStartDateTime dateTime -> case dateTime of
+    DateTimeFloating localTime -> wholeLocalTimeDay localTime
+    DateTimeUTC utcTime -> wholeUTCTimeDay utcTime
+    DateTimeZoned _ localTime -> wholeLocalTimeDay localTime
 
 -- | Reschedule an instance that a RANGE=THISANDFUTURE override covers
 --
@@ -395,14 +443,16 @@ occurrenceSeconds occurrence = do
 -- subsequent instances are also rescheduled 2 hours later.
 -- @
 --
--- The difference is exact rather than nominal, which is what keeps a zoned
--- instance on the same wall clock across a daylight saving change: two hours
--- exactly after 09:00 is 11:00 in whichever offset that day is in, because
--- 'addExactDuration' resolves and unresolves through the time zone.
+-- The difference between two times is exact rather than nominal, which is what
+-- keeps a zoned instance on the same wall clock across a daylight saving change:
+-- two hours exactly after 09:00 is 11:00 in whichever offset that day is in,
+-- because 'addExactDuration' resolves and unresolves through the time zone.
 --
--- All three of these have to share a value type.
--- The RECURRENCE-ID and the instances have that of the DTSTART of the series,
--- but an override may move a timed instance to a whole day, or the other way
+-- The difference between two dates is a number of days.
+-- An RDATE can give a series of whole days an instance with a time, and that
+-- moves by the same number of days.
+--
+-- An override may also move a timed instance to a whole day, or the other way
 -- around, and then there is no difference to reschedule the other instances by.
 shiftDateTimeStart ::
   -- | The instance the override names
@@ -415,10 +465,55 @@ shiftDateTimeStart ::
 shiftDateTimeStart named overrideStart start = case (named, overrideStart, start) of
   (DateTimeStartDate namedDate, DateTimeStartDate overrideDate, DateTimeStartDate startDate) ->
     pure $ DateTimeStartDate $ dateAddDays (dateExactDuration namedDate overrideDate) startDate
+  (DateTimeStartDate namedDate, DateTimeStartDate overrideDate, DateTimeStartDateTime startDateTime) ->
+    DateTimeStartDateTime <$> addCalendarDays (dateExactDuration namedDate overrideDate) startDateTime
   (DateTimeStartDateTime namedDateTime, DateTimeStartDateTime overrideDateTime, DateTimeStartDateTime startDateTime) -> do
     exactDuration <- dateTimeExactDuration namedDateTime overrideDateTime
     DateTimeStartDateTime <$> addExactDuration exactDuration startDateTime
   _ -> unfixableErrorR $ RecurrenceErrorThisAndFutureMismatch named overrideStart start
+
+-- | Move a date-time by whole days, and keep its time of day
+--
+-- [section 3.3.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.6)
+--
+-- @
+-- The duration of a week or a day depends on its position in the
+-- calendar.
+-- @
+--
+-- So across a change of the UTC offset, this is not a multiple of 24 hours.
+--
+-- The time of day is the one that a clock shows at the date-time.
+-- That is not the one that is written if the time zone skips that.
+--
+-- [section 3.3.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.5)
+--
+-- @
+-- If the local time described does not occur (when
+-- changing from standard to daylight time), the DATE-TIME value is
+-- interpreted using the UTC offset before the gap in local times.
+-- @
+--
+-- Another day need not have a leap second, so it gets the second 59 instead.
+--
+-- Without any days to move by, the date-time stays as it is written.
+addCalendarDays :: Integer -> DateTime -> R DateTime
+addCalendarDays 0 dateTime = pure dateTime
+addCalendarDays days dateTime = do
+  interpret <- localTimeInterpretation (DateTimeStartDateTime dateTime)
+  let moveLocalTime :: WholeLocalTime -> WholeLocalTime
+      moveLocalTime written =
+        let localTime = interpret written
+         in localTime {wholeLocalTimeDay = Time.addDays days (wholeLocalTimeDay localTime)}
+  pure $ case dateTime of
+    DateTimeFloating localTime -> DateTimeFloating $ moveLocalTime localTime
+    DateTimeUTC utcTime ->
+      DateTimeUTC
+        WholeUTCTime
+          { wholeUTCTimeDay = Time.addDays days (wholeUTCTimeDay utcTime),
+            wholeUTCTimeSecondOfDay = min 86399 (wholeUTCTimeSecondOfDay utcTime)
+          }
+    DateTimeZoned tzid localTime -> DateTimeZoned tzid $ moveLocalTime localTime
 
 -- | What tells the instances of a recurrence set apart
 --

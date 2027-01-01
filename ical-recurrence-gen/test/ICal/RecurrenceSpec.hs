@@ -1963,13 +1963,72 @@ spec = do
               }
       runConformLenient (runRWithoutZones (rescheduleThisAndFuture [original 2] (dateTimeStart 2) override (original 3)))
         `shouldBe` Left (RecurrenceErrorStartEndMismatch (dateTimeStart 2) end)
-  describe "shiftDateTimeStart" $
+  describe "lastOverrideUpTo" $ do
+    let dayKey = InstanceKeyMoment . TimestampDay . fromGregorian 2020 01
+    let utcTime = WholeUTCTime . fromGregorian 2020 01
+    let utcKey day = InstanceKeyMoment . TimestampUTCTime . utcTime day
+    let utcStart day = DateTimeStartDateTime . DateTimeUTC . utcTime day
+    let floatingStart day = DateTimeStartDateTime $ DateTimeFloating $ WholeLocalTime (fromGregorian 2020 01 day) (WholeTimeOfDay 10 0 0)
+    let ofDays = M.fromList [(dayKey 2, "second" :: String), (dayKey 4, "fourth")]
+    it "finds the last override of a day for an instance in UTC" $ do
+      shouldConformStrict (runRWithoutZones (fmap snd <$> lastOverrideUpTo ofDays (utcKey 1 36000) (utcStart 1 36000))) `shouldReturn` Nothing
+      shouldConformStrict (runRWithoutZones (fmap snd <$> lastOverrideUpTo ofDays (utcKey 3 36000) (utcStart 3 36000))) `shouldReturn` Just "second"
+      shouldConformStrict (runRWithoutZones (fmap snd <$> lastOverrideUpTo ofDays (utcKey 5 36000) (utcStart 5 36000))) `shouldReturn` Just "fourth"
+    it "finds the last override of a day for a floating instance" $ do
+      shouldConformStrict (runRWithoutZones (fmap snd <$> lastOverrideUpTo ofDays (InstanceKeyAsWritten (floatingStart 1)) (floatingStart 1))) `shouldReturn` Nothing
+      shouldConformStrict (runRWithoutZones (fmap snd <$> lastOverrideUpTo ofDays (InstanceKeyAsWritten (floatingStart 3)) (floatingStart 3))) `shouldReturn` Just "second"
+    it "finds the override of a day for an instance at the start of that day" $
+      shouldConformStrict (runRWithoutZones (fmap snd <$> lastOverrideUpTo ofDays (utcKey 2 0) (utcStart 2 0))) `shouldReturn` Just "second"
+    it "finds the last override of a day for an instance of a whole day" $
+      shouldConformStrict (runRWithoutZones (fmap snd <$> lastOverrideUpTo ofDays (dayKey 3) (DateTimeStartDate (Date (fromGregorian 2020 01 03))))) `shouldReturn` Just "second"
+    it "finds the last override of a time by the time" $ do
+      let ofTimes = M.fromList [(utcKey 2 36000, "second" :: String), (utcKey 4 36000, "fourth")]
+      shouldConformStrict (runRWithoutZones (fmap snd <$> lastOverrideUpTo ofTimes (utcKey 4 35999) (utcStart 4 35999))) `shouldReturn` Just "second"
+      shouldConformStrict (runRWithoutZones (fmap snd <$> lastOverrideUpTo ofTimes (utcKey 4 36000) (utcStart 4 36000))) `shouldReturn` Just "fourth"
+  describe "shiftDateTimeStart" $ do
+    it "moves any date-time by the days between two dates" $
+      forAllValid $ \named ->
+        forAll (choose (-1000, 1000)) $ \days ->
+          forAllValid $ \dateTime -> do
+            shifted <-
+              shouldConformStrict $
+                runRWithoutZones $
+                  shiftDateTimeStart
+                    (DateTimeStartDate named)
+                    (DateTimeStartDate (dateAddDays days named))
+                    (DateTimeStartDateTime dateTime)
+            moved <- shouldConformStrict $ runRWithoutZones $ addCalendarDays days dateTime
+            shifted `shouldBe` DateTimeStartDateTime moved
     -- [check:tag RecurrenceErrorThisAndFutureMismatch] Make sure that this still reaches the error.
     it "refuses starts of different value types" $ do
       let date = DateTimeStartDate (Date (fromGregorian 2020 01 05))
       let dateTime day = DateTimeStartDateTime (DateTimeUTC (WholeUTCTime (fromGregorian 2020 01 day) 36000))
       runConformLenient (runRWithoutZones (shiftDateTimeStart (dateTime 2) date (dateTime 3)))
         `shouldBe` Left (RecurrenceErrorThisAndFutureMismatch (dateTime 2) date (dateTime 3))
+      runConformLenient (runRWithoutZones (shiftDateTimeStart date (dateTime 2) (dateTime 6)))
+        `shouldBe` Left (RecurrenceErrorThisAndFutureMismatch date (dateTime 2) (dateTime 6))
+  describe "addCalendarDays" $ do
+    let localTime d hour minute = WholeLocalTime (fromGregorian 2007 03 d) . WholeTimeOfDay hour minute
+    it "keeps the time of day, in either direction" $ do
+      shouldConformStrict (runRWithoutZones (addCalendarDays 2 (DateTimeFloating (localTime 10 10 30 15)))) `shouldReturn` DateTimeFloating (localTime 12 10 30 15)
+      shouldConformStrict (runRWithoutZones (addCalendarDays (-2) (DateTimeUTC (WholeUTCTime (fromGregorian 2007 03 10) 36000))))
+        `shouldReturn` DateTimeUTC (WholeUTCTime (fromGregorian 2007 03 08) 36000)
+    it "gives the other day no leap second" $ do
+      shouldConformStrict (runRWithoutZones (addCalendarDays 1 (DateTimeFloating (localTime 10 23 59 60)))) `shouldReturn` DateTimeFloating (localTime 11 23 59 59)
+      shouldConformStrict (runRWithoutZones (addCalendarDays 1 (DateTimeUTC (WholeUTCTime (fromGregorian 2007 03 10) 86400))))
+        `shouldReturn` DateTimeUTC (WholeUTCTime (fromGregorian 2007 03 11) 86399)
+    it "leaves a date-time as it is written when there are no days to move by" $ do
+      let leapSecond = DateTimeUTC (WholeUTCTime (fromGregorian 2007 03 10) 86400)
+      shouldConformStrict (runRWithoutZones (addCalendarDays 0 leapSecond)) `shouldReturn` leapSecond
+    it "counts from the local time that a skipped one refers to" $ do
+      calendar <- do
+        contents <- TE.decodeUtf8 <$> SB.readFile "test_resources/calendar/this-and-future-all-day-moved.ics"
+        shouldConform $ parseVCalendar contents
+      moved <-
+        shouldConform $
+          runCalendarR limit calendar $
+            addCalendarDays 1 (DateTimeZoned "America/New_York" (localTime 11 2 30 0))
+      moved `shouldBe` DateTimeZoned "America/New_York" (localTime 12 3 30 0)
   describe "recurRecurrenceRules" $ do
     let start = DateTimeStartDate (Date (fromGregorian 2020 01 01))
     -- [check:tag RecurrenceFixableErrorMultipleRecurrenceRules] Make sure that this still reaches the error.

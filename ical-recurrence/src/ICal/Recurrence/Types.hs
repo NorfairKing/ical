@@ -174,7 +174,10 @@ instance Validity Timestamp
 data RecurrenceError
   = RecurrenceErrorStartEndMismatch !DateTimeStart !RecurrenceEnd
   | -- | A RANGE=THISANDFUTURE override, the instance it names, and an instance
-    -- it covers that do not all have the same value type
+    -- it covers, of which the value types give no difference to reschedule by
+    --
+    -- There is such a difference between two dates, also for an instance with a
+    -- time, and between two date-times for another date-time.
     RecurrenceErrorThisAndFutureMismatch !DateTimeStart !DateTimeStart !DateTimeStart
   | RecurrenceErrorExactDurationMismatch !DateTime !DateTime
   | RecurrenceErrorTimeZoneNotFound !TimeZoneIdentifierParam

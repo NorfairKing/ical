@@ -75,6 +75,18 @@ extra-source-files:
     test_resources/calendar/recurrence-id-zoned-period.ics
     test_resources/calendar/recurrence-id-zoned-period.occ
     test_resources/calendar/recurrence-id-zoned-period.res
+    test_resources/calendar/this-and-future-all-day-longer-duration.ics
+    test_resources/calendar/this-and-future-all-day-longer-duration.occ
+    test_resources/calendar/this-and-future-all-day-longer-duration.res
+    test_resources/calendar/this-and-future-all-day-longer.ics
+    test_resources/calendar/this-and-future-all-day-longer.occ
+    test_resources/calendar/this-and-future-all-day-longer.res
+    test_resources/calendar/this-and-future-all-day-moved.ics
+    test_resources/calendar/this-and-future-all-day-moved.occ
+    test_resources/calendar/this-and-future-all-day-moved.res
+    test_resources/calendar/this-and-future-all-day-unmoved.ics
+    test_resources/calendar/this-and-future-all-day-unmoved.occ
+    test_resources/calendar/this-and-future-all-day-unmoved.res
     test_resources/calendar/this-and-future-duration.ics
     test_resources/calendar/this-and-future-duration.occ
     test_resources/calendar/this-and-future-duration.res
