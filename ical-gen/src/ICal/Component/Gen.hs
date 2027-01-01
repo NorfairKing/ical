@@ -510,7 +510,11 @@ instance GenValid Alarm where
     alarmAction <- genValid
     alarmTrigger <- genValid
     alarmRepeatDuration <- genMaybe $ (,) <$> genValid <*> genPositiveDuration
-    alarmAttachments <- genValid
+    alarmAttachments <- case alarmAction of
+      ActionAudio -> maybe S.empty S.singleton <$> genValid
+      ActionDisplay -> genValid
+      ActionEmail -> genValid
+      ActionOther _ -> genValid
     alarmRelatedTos <- genValid
     alarmConcepts <- genValid
     alarmLinks <- genValid

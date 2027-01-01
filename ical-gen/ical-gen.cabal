@@ -148,6 +148,12 @@ extra-source-files:
     test_resources/calendar/fixable/alarm-start-todo-without-start.fixed
     test_resources/calendar/fixable/alarm-start-todo-without-start.fixes
     test_resources/calendar/fixable/alarm-start-todo-without-start.ics
+    test_resources/calendar/fixable/audio-alarm-attachment-copies.fixed
+    test_resources/calendar/fixable/audio-alarm-attachment-copies.fixes
+    test_resources/calendar/fixable/audio-alarm-attachment-copies.ics
+    test_resources/calendar/fixable/audio-alarm-attachments.fixed
+    test_resources/calendar/fixable/audio-alarm-attachments.fixes
+    test_resources/calendar/fixable/audio-alarm-attachments.ics
     test_resources/calendar/fixable/completed-floating.fixed
     test_resources/calendar/fixable/completed-floating.fixes
     test_resources/calendar/fixable/completed-floating.ics

@@ -6,6 +6,7 @@ module ICal.Component.AlarmSpec (spec) where
 
 import Conformance
 import Conformance.TestUtils
+import Control.Monad
 import qualified Data.ByteString as SB
 import qualified Data.Map.Strict as M
 import qualified Data.Set as S
@@ -24,6 +25,16 @@ spec = do
   describe "Alarm" $ do
     genValidSpec @Alarm
     componentSpec @Alarm
+    it "is not valid with action AUDIO and more than one attachment" $
+      forAllValid $ \alarm ->
+        forAllValid $ \attachment1 ->
+          forAllValid $ \attachment2 ->
+            when (attachment1 /= attachment2) $
+              shouldBeInvalid $
+                alarm
+                  { alarmAction = ActionAudio,
+                    alarmAttachments = S.fromList [attachment1, attachment2]
+                  }
 
     -- [section 3.8.2.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.5)
     --

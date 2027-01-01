@@ -2,6 +2,7 @@
 {-# LANGUAGE DeriveGeneric #-}
 {-# LANGUAGE DerivingVia #-}
 {-# LANGUAGE FlexibleInstances #-}
+{-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE RecordWildCards #-}
 {-# LANGUAGE ScopedTypeVariables #-}
@@ -378,7 +379,7 @@ validateAlarm alarm@Alarm {..} =
         --                ;
         --                )
         -- @
-        ActionAudio -> mempty
+        ActionAudio -> declare "Has at most one attachment" $ S.size alarmAttachments <= 1
         -- [section 3.6.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.6)
         --
         -- @
@@ -524,7 +525,25 @@ vAlarmP Component {..} = do
   when (alarmAction == ActionEmail && S.null alarmAttendees) $ unfixableError $ CalendarParseErrorAlarm AlarmParseErrorMissingAttendees
 
   -- ATTACH
-  alarmAttachments <- setOfPropertiesP componentProperties
+  --
+  -- [section 3.6.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.6)
+  --
+  -- @
+  -- When the action is "AUDIO", the alarm can also include one and
+  -- only one "ATTACH" property,
+  -- @
+  --
+  -- Exact copies count too, so look for them before they collapse in a set.
+  alarmAttachments <- case alarmAction of
+    ActionAudio ->
+      listOfPropertiesP componentProperties >>= \case
+        [] -> pure S.empty
+        attachment : omittedAttachments -> do
+          forM_ omittedAttachments $ emitFixableError . CalendarParseFixableErrorAudioAlarmAttachmentOmitted
+          pure $ S.singleton attachment
+    ActionDisplay -> setOfPropertiesP componentProperties
+    ActionEmail -> setOfPropertiesP componentProperties
+    ActionOther _ -> setOfPropertiesP componentProperties
 
   alarmRelatedTos <- setOfPropertiesP componentProperties
   alarmConcepts <- setOfPropertiesP componentProperties

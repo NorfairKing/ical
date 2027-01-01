@@ -450,6 +450,8 @@
   - Content lines after the end of a component, such as a second calendar
     given to `parseVCalendar`, are omitted. Strict parsing used to drop them
     silently.
+  - All but the first `ATTACH` of an `AUDIO` alarm are omitted, exact copies too.
+    An `Alarm` with more than one is no longer valid, which is a breaking change.
 
 * A `PERCENT-COMPLETE` that does not fit its representation is refused with
   `PropertyParseErrorIntegerOutOfRange`. `PERCENT-COMPLETE:300` used to read

@@ -1,0 +1,1 @@
+An AUDIO alarm must not have more than one ATTACH, so all but the first were omitted. This one was omitted: AttachmentURI Nothing (URI {unURI = http://example.com/b.aud})

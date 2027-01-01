@@ -1067,6 +1067,10 @@ spec = do
             ( [relfile|alarm-end-todo-with-duration.ics|],
               [ICalParseFixableErrorCalendar (CalendarParseFixableErrorAlarmWithoutAnchorOmitted (TriggerDuration AlarmTriggerRelationshipEnd (DurationTime (DurTime SignNegative 0 15 0))))]
             ),
+            -- [check:tag CalendarParseFixableErrorAudioAlarmAttachmentOmitted] Make sure that this still reaches the error.
+            ( [relfile|audio-alarm-attachments.ics|],
+              [ICalParseFixableErrorCalendar (CalendarParseFixableErrorAudioAlarmAttachmentOmitted (AttachmentURI Nothing "http://example.com/a.aud"))]
+            ),
             -- [check:tag CalendarParseFixableErrorTimeZoneIdentifierWithoutTimeZone] Make sure that this still reaches the error.
             ([relfile|tzid-without-vtimezone-range.ics|], [ICalParseFixableErrorCalendar (CalendarParseFixableErrorTimeZoneIdentifierWithoutTimeZone "Nowhere")]),
             -- [check:tag CalendarParseFixableErrorDuplicateTimeZoneOmitted] Make sure that this still reaches the error.
