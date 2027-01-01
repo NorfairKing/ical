@@ -504,6 +504,12 @@ extra-source-files:
     test_resources/calendar/fixable/trailing-white-space-without-crlf.fixed
     test_resources/calendar/fixable/trailing-white-space-without-crlf.fixes
     test_resources/calendar/fixable/trailing-white-space-without-crlf.ics
+    test_resources/calendar/fixable/tzid-on-date.fixed
+    test_resources/calendar/fixable/tzid-on-date.fixes
+    test_resources/calendar/fixable/tzid-on-date.ics
+    test_resources/calendar/fixable/tzid-on-dates-and-utc.fixed
+    test_resources/calendar/fixable/tzid-on-dates-and-utc.fixes
+    test_resources/calendar/fixable/tzid-on-dates-and-utc.ics
     test_resources/calendar/fixable/tzid-without-vtimezone-dtend-before-start.fixed
     test_resources/calendar/fixable/tzid-without-vtimezone-dtend-before-start.fixes
     test_resources/calendar/fixable/tzid-without-vtimezone-dtend-before-start.ics

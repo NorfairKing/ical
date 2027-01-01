@@ -32,6 +32,7 @@ import GHC.Generics (Generic)
 import ICal.ContentLine
 import ICal.Parameter
 import ICal.PropertyType.Class
+import ICal.PropertyType.Date (endsInUTCDesignator, withoutTimeZoneIdentifierP)
 import ICal.WholeTime
 
 -- | Time
@@ -211,17 +212,28 @@ instance IsPropertyType Time where
 --
 -- time-utc     = "Z"
 -- @
+--
+-- A value that ends in "Z" is in UTC, so a TZID on it is omitted, as a fixable
+-- error.
+--
+-- [section 3.2.19](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.19)
+--
+-- @
+-- The "TZID" property parameter MUST NOT be applied to DATE
+-- properties and DATE-TIME or TIME properties whose time values are
+-- specified in UTC.
+-- @
 timeP :: ContentLineValue -> Conform PropertyTypeParseError PropertyTypeFixableError Void Time
-timeP ContentLineValue {..} = do
-  let s = T.unpack contentLineValueRaw
-  case lookupParam contentLineValueParams of
-    Nothing ->
-      (TimeFloating <$> parseTimeOfDay timeFloatingFormatStr s)
-        `altConform` (TimeUTC <$> parseTimeOfDayUTC s)
-    Just conformTzid ->
-      TimeZoned
-        <$> propertyTypeParameterP conformTzid
-        <*> parseTimeOfDay timeZonedFormatStr s
+timeP clv@ContentLineValue {..}
+  | endsInUTCDesignator contentLineValueRaw = do
+      _ <- conformMapAll absurd id id $ withoutTimeZoneIdentifierP clv
+      TimeUTC <$> parseTimeOfDayUTC (T.unpack contentLineValueRaw)
+  | otherwise = case lookupParam contentLineValueParams of
+      Nothing -> TimeFloating <$> parseTimeOfDay timeFloatingFormatStr (T.unpack contentLineValueRaw)
+      Just conformTzid ->
+        TimeZoned
+          <$> propertyTypeParameterP conformTzid
+          <*> parseTimeOfDay timeZonedFormatStr (T.unpack contentLineValueRaw)
 
 -- [section 3.3.12](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.12)
 --

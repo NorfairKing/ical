@@ -28,6 +28,7 @@ import GHC.Generics (Generic)
 import ICal.ContentLine
 import ICal.Parameter
 import ICal.PropertyType.Class
+import ICal.PropertyType.Date
 import ICal.PropertyType.DateTime
 import ICal.PropertyType.Duration
 import ICal.WholeTime
@@ -236,9 +237,10 @@ instance IsPropertyType UTCPeriod where
   -- ; of time.
   -- @
   propertyTypeP clv = do
-    (startStr, endStr) <- splitPeriod (contentLineValueRaw clv)
+    t <- contentLineValueRaw <$> conformMapAll absurd id id (withoutTimeZoneIdentifierP clv)
+    (startStr, endStr) <- splitPeriod t
     start <- parseDateTimeUTC startStr
-    parseUTCPeriodFrom (contentLineValueRaw clv) start endStr
+    parseUTCPeriodFrom t start endStr
 
   -- [section 3.3.9](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.9)
   --
@@ -352,41 +354,17 @@ withPeriodsTimeZoneP ::
   NonEmpty Period ->
   Conform PropertyTypeParseError PropertyTypeFixableError Void (NonEmpty Period)
 withPeriodsTimeZoneP clv periods = do
-  let tzidName = parameterName (Proxy :: Proxy TimeZoneIdentifierParam)
-  let params = contentLineValueParams clv
-  case (M.lookup tzidName params, lookupParam params) of
-    (Just values, Just conformTzid)
-      | all isUTCPeriod periods -> conformMapAll absurd id id $ omitTimeZoneOfUTCPeriodsP values periods
+  case lookupParam (contentLineValueParams clv) of
+    Nothing -> pure periods
+    Just conformTzid
+      | all isUTCPeriod periods -> do
+          _ <- conformMapAll absurd id id $ withoutTimeZoneIdentifierP clv
+          pure periods
       | otherwise -> case traverse floatingPeriod periods of
           Nothing -> unfixableError $ PropertyTypeParseErrorUnparseablePeriod (contentLineValueRaw clv)
           Just localPeriods -> do
             tzid <- propertyTypeParameterP conformTzid
             pure $ NE.map (PeriodZoned tzid) localPeriods
-    _ -> pure periods
-
--- | Omit the TZID of periods that are all in UTC, as a fixable error.
---
--- [section 3.8.5.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.2)
---
--- @
--- rdate      = "RDATE" rdtparam ":" rdtval *("," rdtval) CRLF
--- @
---
--- [section 3.2.19](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.19)
---
--- @
--- The "TZID" property parameter MUST NOT be applied to DATE
--- properties and DATE-TIME or TIME properties whose time values are
--- specified in UTC.
--- @
-omitTimeZoneOfUTCPeriodsP ::
-  NonEmpty ParamValue ->
-  NonEmpty Period ->
-  Conform Void PropertyTypeFixableError Void (NonEmpty Period)
-omitTimeZoneOfUTCPeriodsP values periods = do
-  let tzidName = parameterName (Proxy :: Proxy TimeZoneIdentifierParam)
-  emitFixableError $ PropertyTypeFixableErrorParameterOmitted tzidName values
-  pure periods
 
 floatingPeriod :: Period -> Maybe LocalPeriod
 floatingPeriod = \case

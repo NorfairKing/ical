@@ -136,6 +136,23 @@
   because RFC 5545 section 3.8.6.3 allows it only on a duration.
   Strict parsing refuses it, and lenient parsing omits it, reporting
   `PropertyTypeFixableErrorParameterOmitted`. Before, parsing ignored it.
+* A `TZID` parameter on a `DATE` or on a time in UTC, as in
+  `DTSTART;VALUE=DATE;TZID=America/New_York:20200101`, is a fixable error in
+  every property, because RFC 5545 section 3.2.19 does not allow it.
+  Strict parsing refuses it, and lenient parsing omits the `TZID`, reporting
+  `PropertyTypeFixableErrorParameterOmitted`. Before, most parsers ignored it.
+  A date-time or time that ends in `Z` but has a `TZID`, as in
+  `DTSTART;TZID=America/New_York:20200101T000000Z`, now parses leniently, in UTC.
+  Before, lenient parsing omitted the property, or failed when that was the
+  required `DTSTAMP`.
+  An `OtherProperty` with a `DATE` is not valid with a `TZID` parameter.
+  `withoutTimeZoneIdentifierP` omits the `TZID` of such a value.
+  `endsInUTCDesignator` tells whether a value is in UTC, and `parseDateTimesUTC`
+  parses a list of date-times that are.
+* Strict parsing of a date-time in UTC with a second 60 that is not a leap second,
+  as in `DTSTART:20200102T120060Z`, gives that as the reason,
+  `PropertyTypeFixableErrorNotLeapSecond`, and no longer that it could not parse
+  the time. `UNTIL` still gives the other reason.
 * `Version` follows the `vervalue` grammar: an optional minimum and a maximum
   `VersionIdentifier`. Parsing an empty `VERSION`, or one with more than two
   versions, fails with `PropertyParseErrorUnReadableVersion`.

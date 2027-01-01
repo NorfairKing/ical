@@ -25,6 +25,12 @@ spec = do
   describe "DateTime" $ do
     genValidSpec @DateTime
     propertyTypeSpec @DateTime
+    propertyTypeRefusesSpec @DateTime
+      ContentLineValue
+        { contentLineValueParams = M.singleton "TZID" (pure "America/New_York"),
+          contentLineValueRaw = "20200101"
+        }
+      (PropertyTypeParseErrorTimeStr "%0Y%m%dT%H%M%S" "20200101")
     -- [section 3.3.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.4)
     --
     -- @

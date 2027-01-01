@@ -29,6 +29,21 @@ spec = do
   genValidSpec @UTCPeriod
   propertyTypeSpec @UTCPeriod
   propertyTypeRefusesSpec @UTCPeriod (mkSimpleContentLineValue "19970101T180000Z") (PropertyTypeParseErrorUnparseablePeriod "19970101T180000Z")
+  it "omits the TZID of a period in UTC that is parsed on its own, when parsing leniently" $ do
+    let withTimeZone =
+          ContentLineValue
+            { contentLineValueParams = M.singleton "TZID" ("America/New_York" :| []),
+              contentLineValueRaw = "19970101T180000Z/PT1H"
+            }
+    let start = WholeUTCTime (fromGregorian 1997 01 01) 64800
+    let oneHour = DurationTime (DurTime SignPositive 1 0 0)
+    let notes =
+          Notes
+            { notesFixableErrors = [PropertyTypeFixableErrorParameterOmitted "TZID" ("America/New_York" :| [])],
+              notesWarnings = []
+            }
+    runConformLenient (propertyTypeP withTimeZone) `shouldBe` Right (UTCPeriodStartDuration start oneHour, notes)
+    runConformLenient (propertyTypeP withTimeZone) `shouldBe` Right (PeriodUTC (UTCPeriodStartDuration start oneHour), notes)
   genValidSpec @LocalPeriod
   describe "a start that is not before the end" $ do
     propertyTypeRefusesSpec @Period (mkSimpleContentLineValue "19970101T180000Z/19970101T180000Z") (PropertyTypeParseErrorUnparseablePeriod "19970101T180000Z/19970101T180000Z")

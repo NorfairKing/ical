@@ -1,10 +1,12 @@
 {-# LANGUAGE AllowAmbiguousTypes #-}
+{-# LANGUAGE RecordWildCards #-}
 {-# LANGUAGE ScopedTypeVariables #-}
 {-# OPTIONS_GHC -fno-warn-orphans #-}
 
 module ICal.Property.Gen where
 
 import Conformance
+import Control.Monad (when)
 import qualified Data.CaseInsensitive as CI
 import qualified Data.Char as Char
 import Data.GenValidity
@@ -16,6 +18,7 @@ import qualified Data.List.NonEmpty as NE
 import Data.Proxy (Proxy (..))
 import qualified Data.Set as S
 import qualified Data.Text as T
+import Data.Void (Void)
 import GHC.Stack
 import ICal.ContentLine
 import ICal.ContentLine.Gen (genNameChar, genNonEmptyTextBy, genValueChar)
@@ -23,6 +26,7 @@ import ICal.Parameter
 import ICal.Parameter.Gen ()
 import ICal.Property
 import ICal.Property.Other
+import ICal.PropertyType
 import ICal.PropertyType.Gen
 import ICal.PropertyType.RecurrenceRule.Gen ()
 import ICal.Shrink.Gen
@@ -381,6 +385,51 @@ propertySpec = withFrozenCallStack $ do
           Right actual ->
             expectationFailure $
               unlines ["Should have refused this value but parsed it into:", ppShow (actual :: a)]
+
+  it "refuses a TZID on a DATE or a UTC time when parsing strictly, and omits it when parsing leniently" $
+    forAllValid $ \a ->
+      forAllValid $ \timeZone -> do
+        let ContentLine name value = propertyContentLineB (a :: a)
+        let withTimeZone = ContentLine name (insertParam (timeZone :: TimeZoneIdentifierParam) value)
+        let fixableError =
+              PropertyFixableErrorPropertyType $
+                PropertyTypeFixableErrorParameterOmitted
+                  (parameterName (Proxy :: Proxy TimeZoneIdentifierParam))
+                  (parameterB timeZone :| [])
+        when (hasDateOrUTCTime value) $
+          context (show withTimeZone) $ do
+            runConform (propertyContentLineP withTimeZone :: Conform PropertyParseError PropertyFixableError Void a)
+              `shouldBe` Left (HaltedBecauseOfStrictness fixableError)
+            runConformLenient (propertyContentLineP withTimeZone)
+              `shouldBe` Right
+                ( a,
+                  Notes
+                    { notesFixableErrors = [fixableError],
+                      notesWarnings = []
+                    }
+                )
+
+-- | Whether the value is a DATE or a time in UTC, or a list of only those.
+--
+-- Without a VALUE parameter, this goes by the form of the value, so that it does
+-- not need to know the default value type of each property.
+-- A generated TEXT practically never has that form.
+hasDateOrUTCTime :: ContentLineValue -> Bool
+hasDateOrUTCTime ContentLineValue {..} =
+  let starts = map (mkSimpleContentLineValue . T.takeWhile (/= '/')) (T.splitOn (T.pack ",") contentLineValueRaw)
+      areUTCDateTimes = flip all starts $ \start -> case runConformStrict (dateTimeP start) of
+        Right (DateTimeUTC _) -> True
+        _ -> False
+      areUTCTimes = flip all starts $ \start -> case runConformStrict (timeP start) of
+        Right (TimeUTC _) -> True
+        _ -> False
+   in case runConformStrict (optionalParam contentLineValueParams) of
+        Right (Just ValueDataTypeDate) -> True
+        Right (Just ValueDataTypeDateTime) -> areUTCDateTimes
+        Right (Just ValueDataTypePeriod) -> areUTCDateTimes
+        Right (Just ValueDataTypeTime) -> areUTCTimes
+        Right Nothing -> areUTCDateTimes
+        _ -> False
 
 instance GenValid OtherPropertyValue where
   genValid =

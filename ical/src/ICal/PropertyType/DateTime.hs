@@ -247,17 +247,26 @@ dateTimeDate =
 -- We follow the grammar in all values, and render capital letters.
 -- Issue: https://github.com/NorfairKing/ical/issues/240
 -- Erratum: not submitted yet
+--
+-- A value that ends in "Z" is in UTC, so a TZID on it is omitted, as a fixable
+-- error.
+--
+-- [section 3.2.19](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.19)
+--
+-- @
+-- The "TZID" property parameter MUST NOT be applied to DATE
+-- properties and DATE-TIME or TIME properties whose time values are
+-- specified in UTC.
+-- @
 dateTimeP :: ContentLineValue -> Conform PropertyTypeParseError PropertyTypeFixableError Void DateTime
-dateTimeP clv@ContentLineValue {..} = do
-  let s = T.unpack contentLineValueRaw
-  case lookupParam contentLineValueParams of
-    Nothing ->
-      (DateTimeUTC <$> dateTimeUTCP clv)
-        `altConform` (DateTimeFloating <$> dateTimeFloatingP clv)
-    Just conformTzid ->
-      DateTimeZoned
-        <$> propertyTypeParameterP conformTzid
-        <*> (floorLocalTime <$> parseTimeStr dateTimeZonedFormatStr s)
+dateTimeP clv@ContentLineValue {..}
+  | endsInUTCDesignator contentLineValueRaw = DateTimeUTC <$> dateTimeUTCP clv
+  | otherwise = case lookupParam contentLineValueParams of
+      Nothing -> DateTimeFloating <$> dateTimeFloatingP clv
+      Just conformTzid ->
+        DateTimeZoned
+          <$> propertyTypeParameterP conformTzid
+          <*> (floorLocalTime <$> parseTimeStr dateTimeZonedFormatStr (T.unpack contentLineValueRaw))
 
 -- [section 3.3.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.5)
 --
@@ -275,7 +284,7 @@ dateTimeFloatingP = parseDateTimeFloating . contentLineValueRaw
 --                            ;value definitions
 -- @
 dateTimeUTCP :: ContentLineValue -> Conform PropertyTypeParseError PropertyTypeFixableError Void WholeUTCTime
-dateTimeUTCP = parseDateTimeUTC . contentLineValueRaw
+dateTimeUTCP clv = conformMapAll absurd id id (withoutTimeZoneIdentifierP clv) >>= parseDateTimeUTC . contentLineValueRaw
 
 -- [section 3.3.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.5)
 --

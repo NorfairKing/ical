@@ -12,6 +12,8 @@ module ICal.PropertyType.Date
     renderDate,
     dateB,
     dateP,
+    withoutTimeZoneIdentifierP,
+    endsInUTCDesignator,
 
     -- * Computation
     dateAddDays,
@@ -24,6 +26,8 @@ where
 
 import Conformance
 import Control.DeepSeq
+import Control.Monad (forM_)
+import qualified Data.Map.Strict as M
 import Data.Proxy
 import Data.Set.NonEmpty (NESet)
 import Data.Text (Text)
@@ -98,7 +102,14 @@ instance IsPropertyType Date where
 
 instance IsPropertyType (NESet Date) where
   propertyTypeValueType Proxy = ValueDataTypeDate
-  propertyTypeP = propertyTypeNESetP
+
+  -- [section 3.8.5.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.1)
+  --
+  -- @
+  -- exdate     = "EXDATE" exdtparam ":" exdtval *("," exdtval) CRLF
+  -- @
+  propertyTypeP clv = conformMapAll absurd id id (withoutTimeZoneIdentifierP clv) >>= propertyTypeNESetP
+
   propertyTypeB = propertyTypeNESetB
 
 diffDates :: Date -> Date -> Integer
@@ -113,7 +124,46 @@ dateAddDays diff (Date a) = Date $ Time.addDays diff a
 -- date               = date-value
 -- @
 dateP :: ContentLineValue -> Conform PropertyTypeParseError PropertyTypeFixableError Void Date
-dateP = parseDate . contentLineValueRaw
+dateP clv = conformMapAll absurd id id (withoutTimeZoneIdentifierP clv) >>= parseDate . contentLineValueRaw
+
+-- | Omit the TZID of a DATE or of a time in UTC, as a fixable error.
+--
+-- [section 3.2.19](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.19)
+--
+-- @
+-- tzidparam  = "TZID" "=" [tzidprefix] paramtext
+-- [...]
+-- The "TZID" property parameter MUST NOT be applied to DATE
+-- properties and DATE-TIME or TIME properties whose time values are
+-- specified in UTC.
+-- @
+--
+-- [Erratum 5505](https://www.rfc-editor.org/errata/eid5505)
+--
+-- @
+-- It should say:
+--
+--        tzidparam  = "TZID" "=" [tzidprefix] param-value
+-- @
+--
+-- A parser of a list of values must use this on the whole list, so that the
+-- parser of each value does not report the same TZID again.
+withoutTimeZoneIdentifierP :: ContentLineValue -> Conform Void PropertyTypeFixableError Void ContentLineValue
+withoutTimeZoneIdentifierP clv = do
+  let name = parameterName (Proxy :: Proxy TimeZoneIdentifierParam)
+  let params = contentLineValueParams clv
+  forM_ (M.lookup name params) $ emitFixableError . PropertyTypeFixableErrorParameterOmitted name
+  pure clv {contentLineValueParams = M.delete name params}
+
+-- | Whether a time, or the last one of a list, says that it is in UTC.
+--
+-- [section 3.3.12](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.12)
+--
+-- @
+-- time-utc     = "Z"
+-- @
+endsInUTCDesignator :: Text -> Bool
+endsInUTCDesignator = T.isSuffixOf "Z" . asciiToUpper . T.stripEnd
 
 -- [section 3.3.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.4)
 --

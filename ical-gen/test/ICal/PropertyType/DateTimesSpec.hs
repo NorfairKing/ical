@@ -7,6 +7,7 @@ module ICal.PropertyType.DateTimesSpec (spec) where
 
 import Conformance
 import Data.List.NonEmpty (NonEmpty (..))
+import qualified Data.Map.Strict as M
 import Data.Set.NonEmpty (NESet)
 import qualified Data.Set.NonEmpty as NES
 import Data.Time (fromGregorian)
@@ -25,6 +26,24 @@ spec = do
   describe "DateTimes" $ do
     genValidSpec @DateTimes
     propertyTypeSpec @DateTimes
+    propertyTypeRefusesSpec @DateTimes
+      ContentLineValue
+        { contentLineValueParams = M.singleton "TZID" (pure "America/New_York"),
+          contentLineValueRaw = "20200101"
+        }
+      (PropertyTypeParseErrorTimeStr "%0Y%m%dT%H%M%S" "20200101")
+    propertyTypeRefusesSpec @DateTimes
+      ContentLineValue
+        { contentLineValueParams = M.singleton "TZID" (pure "America/New_York"),
+          contentLineValueRaw = "20200101T000000Z,20200102T000000"
+        }
+      (PropertyTypeParseErrorTimeStr "%0Y%m%dT%H%M%S" "20200101T000000Z")
+    propertyTypeRefusesSpec @DateTimes
+      ContentLineValue
+        { contentLineValueParams = M.singleton "TZID" (pure "America/New_York"),
+          contentLineValueRaw = "20200101T000000,20200102T000000Z"
+        }
+      (PropertyTypeParseErrorTimeStr "%0Y%m%dT%H%M%SZ" "20200101T000000")
     -- [check:tag PropertyTypeParseErrorEmptyList] Make sure that this still reaches the error.
     propertyTypeRefusesSpec @DateTimes (mkSimpleContentLineValue "") PropertyTypeParseErrorEmptyList
 

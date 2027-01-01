@@ -432,7 +432,7 @@ valueTypeParameterNames = \case
   ValueDataTypePeriod -> S.singleton (parameterName (Proxy :: Proxy TimeZoneIdentifierParam))
   ValueDataTypeBoolean -> S.empty
   ValueDataTypeCalendarAddress -> S.empty
-  ValueDataTypeDate -> S.empty
+  ValueDataTypeDate -> S.singleton (parameterName (Proxy :: Proxy TimeZoneIdentifierParam))
   ValueDataTypeDuration -> S.empty
   ValueDataTypeFloat -> S.empty
   ValueDataTypeInteger -> S.empty

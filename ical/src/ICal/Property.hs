@@ -359,19 +359,14 @@ wrapDateTimeOrDateP ::
   (date -> property) ->
   (ContentLineValue -> Conform PropertyParseError PropertyFixableError Void property)
 wrapDateTimeOrDateP fromDateTime fromDate clv = do
-  let params = contentLineValueParams clv
-  let valueName = parameterName (Proxy :: Proxy ValueDataType)
-  let timeZoneName = parameterName (Proxy :: Proxy TimeZoneIdentifierParam)
-  let withoutParams = clv {contentLineValueParams = M.delete valueName (M.delete timeZoneName params)}
-  case runConformStrict (propertyTypeP withoutParams) of
+  case runConformStrict (propertyTypeP (mkSimpleContentLineValue (contentLineValueRaw clv))) of
     Left _ -> wrapPropertyTypeP fromDateTime clv
     Right date -> do
       emitFixableError $
         PropertyFixableErrorDateWithoutValueDataType
           (propertyName (Proxy :: Proxy property))
           (contentLineValueRaw clv)
-      forM_ (M.lookup timeZoneName params) $
-        emitFixableError . PropertyFixableErrorPropertyType . PropertyTypeFixableErrorParameterOmitted timeZoneName
+      _ <- conformMapAll absurd PropertyFixableErrorPropertyType id $ withoutTimeZoneIdentifierP clv
       pure (fromDate date)
 
 -- | Parse a property that can only have this value type, with a parser that does
@@ -3592,9 +3587,11 @@ instance IsProperty FreeBusyIntervals where
   -- fbvalue    = period *("," period)
   -- ;Time value MUST be in the UTC time format.
   -- @
-  propertyP clv = flip viaPropertyTypeNonEmptyP clv $ \freeBusyIntervals -> do
-    freeBusyIntervalsType <- propertyParamWithDefaultP defaultFreeBusyTimeType clv
-    pure FreeBusyIntervals {..}
+  propertyP clv = do
+    utcValue <- conformMapAll absurd PropertyFixableErrorPropertyType id $ withoutTimeZoneIdentifierP clv
+    flip viaPropertyTypeNonEmptyP utcValue $ \freeBusyIntervals -> do
+      freeBusyIntervalsType <- propertyParamWithDefaultP defaultFreeBusyTimeType clv
+      pure FreeBusyIntervals {..}
 
   -- [section 3.8.2.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.6)
   --

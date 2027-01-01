@@ -7,7 +7,7 @@ src/test/resources/samples/invalid/13-MoonPhase.ics: rejected: ICalParseErrorUnf
 src/test/resources/samples/invalid/CalendarDataFile.ics: rejected: ICalParseErrorContentLine "1:1:\n |\n1 | <empty line>\n | ^\nunexpected end of input\nexpecting '-', digit, or letter\n"
 src/test/resources/samples/invalid/OZMovies.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorCalendar (CalendarParseFixableErrorUnparsablePropertyOmitted (ContentLine {contentLineName = ContentLineName {unContentLineName = "SUMMARY"}, contentLin
 src/test/resources/samples/invalid/bhav23-2.ics: rejected: ICalParseErrorContentLine "1:1:\n |\n1 | <empty line>\n | ^\nunexpected end of input\nexpecting '-', digit, or letter\n"
-src/test/resources/samples/invalid/boeing.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorProperty (PropertyParseErrorPropertyType (PropertyTypeParseErrorTimeStr "%0Y%m%dT%H%M%S" "2006717T080000Z")))
+src/test/resources/samples/invalid/boeing.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorProperty (PropertyParseErrorPropertyType (PropertyTypeParseErrorTimeStr "%0Y%m%dT%H%M%SZ" "2006717T080000Z")))
 src/test/resources/samples/invalid/core.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "DTSTAMP"}))
 src/test/resources/samples/invalid/eli_courtwright.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorCalendar (CalendarParseFixableErrorMissingProductIdentifier (ProductIdentifier {unProductIdentifier = "-//CompanyThatOutputsInvalidIcal/AppThatOutputsIn
 src/test/resources/samples/invalid/eli_test.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorCalendar (CalendarParseFixableErrorMissingProductIdentifier (ProductIdentifier {unProductIdentifier = "-//CompanyThatOutputsInvalidIcal/AppThatOutputsIn
@@ -54,7 +54,7 @@ src/test/resources/samples/valid/friday13-NOT.ics: rejected: ICalParseErrorCalen
 src/test/resources/samples/valid/friday13.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "DTSTAMP"}))
 src/test/resources/samples/valid/google_aus_holidays.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorCalendar (CalendarParseFixableErrorUnparsablePropertyOmitted (ContentLine {contentLineName = ContentLineName {unContentLineName = "DTSTART"}, contentLin
 src/test/resources/samples/valid/incoming.ics: rejected: ICalParseErrorContentLine "1:1:\n |\n1 | <empty line>\n | ^\nunexpected end of input\nexpecting '-', digit, or letter\n"
-src/test/resources/samples/valid/japan_west.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorCalendar (CalendarParseFixableErrorUnparsablePropertyOmitted (ContentLine {contentLineName = ContentLineName {unContentLineName = "DESCRIPTION"}, conten
+src/test/resources/samples/valid/japan_west.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorCalendar (CalendarParseFixableErrorUnparsablePropertyOmitted (ContentLine {contentLineName = ContentLineName {unContentLineName = "DTSTART"}, contentLin
 src/test/resources/samples/valid/mansour.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "DTSTAMP"}))
 src/test/resources/samples/valid/maritz.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorAlarm AlarmParseErrorMissingAttendees)
 src/test/resources/samples/valid/miked.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "DTSTAMP"}))

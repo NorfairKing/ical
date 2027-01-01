@@ -34,6 +34,7 @@ import GHC.Generics (Generic)
 import ICal.ContentLine
 import ICal.Parameter
 import ICal.PropertyType.Class
+import ICal.PropertyType.Date
 import ICal.PropertyType.DateTime
 import ICal.WholeTime
 
@@ -67,16 +68,28 @@ instance IsPropertyType DateTimes where
 -- date-time  = date "T" time ;As specified in the DATE and TIME
 --                            ;value definitions
 -- @
+--
+-- A value that ends in "Z" is in UTC, so a TZID on it is omitted, as a fixable
+-- error.
+--
+-- [section 3.2.19](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.19)
+--
+-- @
+-- The "TZID" property parameter MUST NOT be applied to DATE
+-- properties and DATE-TIME or TIME properties whose time values are
+-- specified in UTC.
+-- @
 dateTimesP :: ContentLineValue -> Conform PropertyTypeParseError PropertyTypeFixableError Void DateTimes
-dateTimesP ContentLineValue {..} =
-  case lookupParam contentLineValueParams of
-    Nothing ->
-      (DateTimesUTC <$> parseDateTimesUTC contentLineValueRaw)
-        `altConform` (DateTimesFloating . NES.map floorLocalTime <$> parseTimesNESetText dateTimeFloatingFormatStr contentLineValueRaw)
-    Just conformTzid ->
-      DateTimesZoned
-        <$> propertyTypeParameterP conformTzid
-        <*> (NES.map floorLocalTime <$> parseTimesNESetText dateTimeZonedFormatStr contentLineValueRaw)
+dateTimesP clv@ContentLineValue {..}
+  | endsInUTCDesignator contentLineValueRaw = do
+      _ <- conformMapAll absurd id id $ withoutTimeZoneIdentifierP clv
+      DateTimesUTC <$> parseDateTimesUTC contentLineValueRaw
+  | otherwise = case lookupParam contentLineValueParams of
+      Nothing -> DateTimesFloating . NES.map floorLocalTime <$> parseTimesNESetText dateTimeFloatingFormatStr contentLineValueRaw
+      Just conformTzid ->
+        DateTimesZoned
+          <$> propertyTypeParameterP conformTzid
+          <*> (NES.map floorLocalTime <$> parseTimesNESetText dateTimeZonedFormatStr contentLineValueRaw)
 
 -- [section 3.8.5.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.1)
 --

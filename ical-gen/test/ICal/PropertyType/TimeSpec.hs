@@ -25,6 +25,12 @@ spec = do
       shouldBeValid (TimeUTC (WholeTimeOfDay 23 59 60))
     it "is invalid with a second 60 in UTC that is not a leap second" $
       shouldBeInvalid (TimeUTC (WholeTimeOfDay 12 0 60))
+    propertyTypeRefusesSpec @Time
+      ContentLineValue
+        { contentLineValueParams = M.singleton "TZID" (pure "America/New_York"),
+          contentLineValueRaw = "noon"
+        }
+      (PropertyTypeParseErrorTimeStr "%H%M%S" "noon")
 
   describe "timeP" $ do
     -- [section 3.3.12](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.12)

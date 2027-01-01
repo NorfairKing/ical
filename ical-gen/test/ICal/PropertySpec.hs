@@ -9,7 +9,7 @@ module ICal.PropertySpec (spec) where
 import Conformance
 import Conformance.TestUtils (shouldConformStrict)
 import Control.Exception (displayException)
-import Control.Monad (forM_)
+import Control.Monad (forM_, when)
 import Data.GenValidity.Text
 import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.Map.Strict as M
@@ -544,6 +544,9 @@ spec = do
   describe "DateTimeStart" $ do
     genValidSpec @DateTimeStart
     propertySpec @DateTimeStart
+    it "gives the reason for refusing a second 60 in UTC that is not a leap second" $
+      runConform (propertyContentLineP "DTSTART:20200102T120060Z" :: Conform PropertyParseError PropertyFixableError Void DateTimeStart)
+        `shouldBe` Left (HaltedBecauseOfStrictness (PropertyFixableErrorPropertyType (PropertyTypeFixableErrorNotLeapSecond "20200102T120060Z")))
     -- [check:tag PropertyFixableErrorDateWithoutValueDataType] Make sure that this still reaches the error.
     -- [section 3.2.20](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.20)
     --
@@ -788,6 +791,12 @@ spec = do
       "CREATED;VALUE=\"DATE-TIME\":20200101T000000Z"
       (Created (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 2020 01 01) (WholeTimeOfDay 00 00 00))))
       (PropertyFixableErrorPropertyType (PropertyTypeFixableErrorParameter (ParameterParseFixableErrorQuotedValue "VALUE" "DATE-TIME")) :| [])
+    propertyFixesSpec
+      "CREATED;VALUE=TEXT;TZID=America/New_York:20200101T000000Z"
+      (Created (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 2020 01 01) (WholeTimeOfDay 00 00 00))))
+      ( PropertyFixableErrorWrongValueDataType "CREATED" ("TEXT" :| []) ValueDataTypeDateTime
+          :| [PropertyFixableErrorPropertyType (PropertyTypeFixableErrorParameterOmitted "TZID" ("America/New_York" :| []))]
+      )
     propertyRefusesSpec @Created "CREATED;VALUE=DATE:20200101" (PropertyParseErrorPropertyType (PropertyTypeParseErrorUnexpectedValueType ValueDataTypeDate ValueDataTypeDateTime))
     -- [section 3.8.7.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.7.1)
     --
@@ -1719,6 +1728,9 @@ spec = do
     propertyRefusesSpec @FreeBusyIntervals
       "FREEBUSY:19970308T160000/PT1H"
       (PropertyParseErrorPropertyType (PropertyTypeParseErrorTimeStr "%0Y%m%dT%H%M%SZ" "19970308T160000"))
+    it "gives the reason for refusing a second 60 at the end of a period in UTC" $
+      runConform (propertyContentLineP "FREEBUSY:20200102T100000Z/20200102T120060Z" :: Conform PropertyParseError PropertyFixableError Void FreeBusyIntervals)
+        `shouldBe` Left (HaltedBecauseOfStrictness (PropertyFixableErrorPropertyType (PropertyTypeFixableErrorNotLeapSecond "20200102T120060Z")))
 
   describe "Transparency" $ do
     genValidSpec @Transparency
@@ -2147,6 +2159,15 @@ spec = do
   describe "ExceptionDateTimes" $ do
     genValidSpec @ExceptionDateTimes
     propertySpec @ExceptionDateTimes
+    it "gives the reason for refusing a second 60 in UTC that is not a leap second" $
+      runConform (propertyContentLineP "EXDATE:20200102T120060Z" :: Conform PropertyParseError PropertyFixableError Void ExceptionDateTimes)
+        `shouldBe` Left (HaltedBecauseOfStrictness (PropertyFixableErrorPropertyType (PropertyTypeFixableErrorNotLeapSecond "20200102T120060Z")))
+    propertyFixesSpec
+      "EXDATE;TZID=Europe/Brussels:20200101T120060Z,20200101T120100Z"
+      (ExceptionDateTimes (DateTimesUTC (NES.fromList (WholeUTCTime (fromGregorian 2020 01 01) 43259 :| [WholeUTCTime (fromGregorian 2020 01 01) 43260]))))
+      ( PropertyFixableErrorPropertyType (PropertyTypeFixableErrorParameterOmitted "TZID" ("Europe/Brussels" :| []))
+          :| [PropertyFixableErrorPropertyType (PropertyTypeFixableErrorNotLeapSecond "20200101T120060Z")]
+      )
     -- [section 3.2.20](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.20)
     --
     -- @
@@ -2333,6 +2354,10 @@ spec = do
     propertyExampleSpec
       "RDATE;VALUE=PERIOD:19960403T020000Z/19960403T040000Z,19960404T010000Z/PT3H"
       ex3
+
+    it "gives the reason for refusing a second 60 at the end of a period in UTC" $
+      runConform (propertyContentLineP "RDATE;VALUE=PERIOD:20200102T100000Z/20200102T120060Z" :: Conform PropertyParseError PropertyFixableError Void RecurrenceDateTimes)
+        `shouldBe` Left (HaltedBecauseOfStrictness (PropertyFixableErrorPropertyType (PropertyTypeFixableErrorNotLeapSecond "20200102T120060Z")))
 
     describe "periods in local time" $ do
       let explicit = LocalPeriodStartEnd (WholeLocalTime (fromGregorian 1996 04 03) (WholeTimeOfDay 02 00 00)) (WholeLocalTime (fromGregorian 1996 04 03) (WholeTimeOfDay 04 00 00))
@@ -3441,6 +3466,52 @@ spec = do
           { otherPropertyValue = OtherPropertyValueTime (TimeUTC (WholeTimeOfDay 1 2 3)),
             otherPropertyParameters = M.singleton "TZID" (ParamValueUnquoted "A" :| [])
           }
+    it "is not valid with a TZID parameter on a date" $
+      shouldBeInvalid
+        OtherProperty
+          { otherPropertyValue = OtherPropertyValueDate (Date (fromGregorian 2000 1 1)),
+            otherPropertyParameters = M.singleton "TZID" (ParamValueUnquoted "A" :| [])
+          }
+    it "refuses a TZID on a DATE or a UTC time when parsing strictly, and omits it when parsing leniently" $
+      forAllValid $ \otherProperty ->
+        forAllValid $ \timeZone -> do
+          let value = otherPropertyB otherProperty
+          let withTimeZone = insertParam (timeZone :: TimeZoneIdentifierParam) value
+          let fixableError = PropertyTypeFixableErrorParameterOmitted "TZID" (parameterB timeZone :| [])
+          when (hasDateOrUTCTime value) $
+            context (show withTimeZone) $ do
+              runConform (otherPropertyP withTimeZone) `shouldBe` Left (HaltedBecauseOfStrictness fixableError)
+              runConformLenient (otherPropertyP withTimeZone)
+                `shouldBe` Right
+                  ( otherProperty,
+                    Notes
+                      { notesFixableErrors = [fixableError],
+                        notesWarnings = []
+                      }
+                  )
+    it "omits the TZID of a UTC time and repairs its second 60, when parsing leniently" $ do
+      let otherProperty =
+            OtherProperty
+              { otherPropertyValue = OtherPropertyValueTime (TimeUTC (WholeTimeOfDay 12 00 59)),
+                otherPropertyParameters = M.empty
+              }
+      shouldBeValid otherProperty
+      let value =
+            ContentLineValue
+              { contentLineValueParams = M.fromList [("VALUE", "TIME" :| []), ("TZID", "Europe/Brussels" :| [])],
+                contentLineValueRaw = "120060Z"
+              }
+      runConformLenient (otherPropertyP value)
+        `shouldBe` Right
+          ( otherProperty,
+            Notes
+              { notesFixableErrors =
+                  [ PropertyTypeFixableErrorParameterOmitted "TZID" ("Europe/Brussels" :| []),
+                    PropertyTypeFixableErrorNotLeapSecond "120060Z"
+                  ],
+                notesWarnings = []
+              }
+          )
     describe "a UTC period with a TZID parameter" $ do
       let withTimeZoneIdentifier =
             ContentLineValue
