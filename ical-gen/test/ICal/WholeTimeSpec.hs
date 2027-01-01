@@ -40,6 +40,17 @@ spec = do
     it "clamps parts that do not fit" $ do
       floorTimeOfDay (Time.TimeOfDay 300 300 300) `shouldBe` WholeTimeOfDay 255 255 255
       floorTimeOfDay (Time.TimeOfDay (-1) (-1) (-1)) `shouldBe` WholeTimeOfDay 0 0 0
+  describe "validateUTCTimeOfDay" $ do
+    it "accepts every second but 60" $
+      forAllValid $ \timeOfDay ->
+        forAll (choose (0, 59)) $ \second ->
+          validationIsValid (validateUTCTimeOfDay timeOfDay {wholeTimeOfDaySecond = second}) `shouldBe` True
+    it "accepts a leap second at the end of the day" $
+      validationIsValid (validateUTCTimeOfDay (WholeTimeOfDay 23 59 60)) `shouldBe` True
+    it "refuses any other second 60" $ do
+      validationIsValid (validateUTCTimeOfDay (WholeTimeOfDay 12 0 60)) `shouldBe` False
+      validationIsValid (validateUTCTimeOfDay (WholeTimeOfDay 23 58 60)) `shouldBe` False
+      validationIsValid (validateUTCTimeOfDay (WholeTimeOfDay 22 59 60)) `shouldBe` False
   describe "WholeLocalTime" $ do
     genValidSpec @WholeLocalTime
     it "is invalid before the year 0" $
@@ -101,7 +112,13 @@ spec = do
     it "adds the offset of the time zone" $
       wholeUTCToLocalTime (Time.hoursToTimeZone 2) (WholeUTCTime (Time.fromGregorian 2020 12 31) 82801)
         `shouldBe` WholeLocalTime (Time.fromGregorian 2021 01 01) (WholeTimeOfDay 1 0 1)
-  describe "wholeLocalTimeToUTC" $
+  describe "wholeLocalTimeToUTC" $ do
+    it "keeps a leap second, which is not at the end of the day in every time zone" $
+      wholeLocalTimeToUTC (Time.hoursToTimeZone 1) (WholeLocalTime (Time.fromGregorian 2017 01 01) (WholeTimeOfDay 0 59 60))
+        `shouldBe` WholeUTCTime (Time.fromGregorian 2016 12 31) 86400
+    it "gives the instant of the second 59 for a second 60 that is not a leap second in UTC" $
+      wholeLocalTimeToUTC (Time.hoursToTimeZone 1) (WholeLocalTime (Time.fromGregorian 2016 12 31) (WholeTimeOfDay 23 59 60))
+        `shouldBe` WholeUTCTime (Time.fromGregorian 2016 12 31) 82799
     it "roundtrips with wholeUTCToLocalTime" $
       forAll (choose (-1439, 1439)) $ \minutes ->
         forAllValid $ \localTime -> do

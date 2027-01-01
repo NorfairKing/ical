@@ -799,6 +799,20 @@ spec = do
                   )
               ]
             ),
+            -- [check:tag PropertyTypeFixableErrorNotLeapSecond] Make sure that this still reaches the error.
+            ( [relfile|second-60-in-utc.ics|],
+              map
+                (ICalParseFixableErrorCalendar . CalendarParseFixableErrorProperty . PropertyFixableErrorPropertyType . PropertyTypeFixableErrorNotLeapSecond)
+                [ "20200101T120060Z",
+                  "20200101T120060Z",
+                  "20200110T120060Z",
+                  "20200101T120060Z",
+                  "20200102T120060Z",
+                  "20200102T130060Z",
+                  "20200101T120060Z",
+                  "120060Z"
+                ]
+            ),
             -- [check:tag PropertyTypeFixableErrorRecurrenceRulePartUnknown] Make sure that this still reaches the error.
             ( [relfile|unknown-rule-part.ics|],
               [ ICalParseFixableErrorCalendar

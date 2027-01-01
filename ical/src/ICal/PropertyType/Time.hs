@@ -176,7 +176,19 @@ data Time
     TimeZoned !TimeZoneIdentifierParam !WholeTimeOfDay
   deriving (Show, Eq, Ord, Generic)
 
-instance Validity Time
+instance Validity Time where
+  validate = validateTime
+
+{-# ANN validateTime ("DisableMutations" :: String) #-}
+validateTime :: Time -> Validation
+validateTime time =
+  mconcat
+    [ genericValidate time,
+      case time of
+        TimeFloating _ -> valid
+        TimeUTC timeOfDay -> validateUTCTimeOfDay timeOfDay
+        TimeZoned _ _ -> valid
+    ]
 
 instance NFData Time
 
@@ -205,7 +217,7 @@ timeP ContentLineValue {..} = do
   case lookupParam contentLineValueParams of
     Nothing ->
       (TimeFloating <$> parseTimeOfDay timeFloatingFormatStr s)
-        `altConform` (TimeUTC <$> parseTimeOfDay timeUTCFormatStr s)
+        `altConform` (TimeUTC <$> parseTimeOfDayUTC s)
     Just conformTzid ->
       TimeZoned
         <$> propertyTypeParameterP conformTzid
@@ -234,6 +246,36 @@ timeB =
       insertParam tzidParam $
         mkSimpleContentLineValue $
           renderTimeOfDay timeZonedFormatStr tod
+
+-- [section 3.3.12](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.12)
+--
+-- @
+-- time         = time-hour time-minute time-second [time-utc]
+--
+-- time-hour    = 2DIGIT        ;00-23
+--
+-- time-minute  = 2DIGIT        ;00-59
+--
+-- time-second  = 2DIGIT        ;00-60
+-- ;The "60" value is used to account for positive "leap" seconds.
+--
+-- time-utc     = "Z"
+-- @
+--
+-- [section 3.3.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.5)
+--
+-- @
+-- Implementations that do not support leap seconds SHOULD interpret
+-- the second 60 as equivalent to the second 59.
+-- @
+parseTimeOfDayUTC :: String -> Conform PropertyTypeParseError PropertyTypeFixableError void WholeTimeOfDay
+parseTimeOfDayUTC s = do
+  timeOfDay <- parseTimeOfDay timeUTCFormatStr s
+  if validationIsValid (validateUTCTimeOfDay timeOfDay)
+    then pure timeOfDay
+    else do
+      emitFixableError $ PropertyTypeFixableErrorNotLeapSecond (T.pack s)
+      pure timeOfDay {wholeTimeOfDaySecond = 59}
 
 -- [section 3.3.12](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.12)
 --

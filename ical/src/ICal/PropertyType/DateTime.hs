@@ -341,8 +341,26 @@ dateTimeFloatingFormatStr = "%0Y%m%dT%H%M%S"
 -- date-time  = date "T" time ;As specified in the DATE and TIME
 --                            ;value definitions
 -- @
+--
+-- [section 3.3.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.5)
+--
+-- @
+-- Implementations that do not support leap seconds SHOULD interpret
+-- the second 60 as equivalent to the second 59.
+-- @
+--
+-- This does not parse into a 'Time.UTCTime', because that moves a second 60
+-- that is not a leap second to the next minute.
 parseDateTimeUTC :: Text -> Conform PropertyTypeParseError PropertyTypeFixableError void WholeUTCTime
-parseDateTimeUTC = fmap floorUTCTime . parseTimeStr dateTimeUTCFormatStr . T.unpack
+parseDateTimeUTC t = do
+  localTime <- floorLocalTime <$> parseTimeStr dateTimeUTCFormatStr (T.unpack t)
+  let timeOfDay = wholeLocalTimeTimeOfDay localTime
+  wholeLocalTimeToUTC Time.utc
+    <$> if validationIsValid (validateUTCTimeOfDay timeOfDay)
+      then pure localTime
+      else do
+        emitFixableError $ PropertyTypeFixableErrorNotLeapSecond t
+        pure localTime {wholeLocalTimeTimeOfDay = timeOfDay {wholeTimeOfDaySecond = 59}}
 
 -- [section 3.3.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.5)
 --

@@ -148,6 +148,9 @@ extra-source-files:
     test_resources/calendar/fixable/dtend-zoned-with-floating-start.fixed
     test_resources/calendar/fixable/dtend-zoned-with-floating-start.fixes
     test_resources/calendar/fixable/dtend-zoned-with-floating-start.ics
+    test_resources/calendar/fixable/dtstamp-floating-second-60.fixed
+    test_resources/calendar/fixable/dtstamp-floating-second-60.fixes
+    test_resources/calendar/fixable/dtstamp-floating-second-60.ics
     test_resources/calendar/fixable/dtstamp-floating.fixed
     test_resources/calendar/fixable/dtstamp-floating.fixes
     test_resources/calendar/fixable/dtstamp-floating.ics
@@ -400,6 +403,9 @@ extra-source-files:
     test_resources/calendar/fixable/seattle.fixed
     test_resources/calendar/fixable/seattle.fixes
     test_resources/calendar/fixable/seattle.ics
+    test_resources/calendar/fixable/second-60-in-utc.fixed
+    test_resources/calendar/fixable/second-60-in-utc.fixes
+    test_resources/calendar/fixable/second-60-in-utc.ics
     test_resources/calendar/fixable/sent-by-not-a-uri.fixed
     test_resources/calendar/fixable/sent-by-not-a-uri.fixes
     test_resources/calendar/fixable/sent-by-not-a-uri.ics

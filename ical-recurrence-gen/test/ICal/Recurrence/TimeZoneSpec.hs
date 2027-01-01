@@ -42,13 +42,12 @@ spec = do
                     lt >= start
                       && utcOffsetLocalTimeToUTC toOffset lt
                         < utcOffsetLocalTimeToUTC fromOffset start
-              -- Whether 'time' keeps a leap second across a round trip depends
-              -- on both the time of day and the offset: at 23:59:60 with a zero
-              -- offset it survives, and everywhere else it normalises into the
-              -- following minute.  That is a property of splitting an instant
-              -- into a wall clock rather than anything about time zones, so it
-              -- is out of scope here.  The cases below pin what actually
-              -- happens to one.
+              -- Whether a second 60 survives a round trip depends on both the
+              -- time of day and the offset: it does where it is 23:59:60 in
+              -- UTC, and everywhere else it is read as the second 59.
+              -- That is a property of leap seconds rather than anything about
+              -- time zones, so it is out of scope here.
+              -- The cases below pin what actually happens to one.
               when (not inTransitionGap && wholeTimeOfDaySecond (wholeLocalTimeTimeOfDay lt) < 60) $ do
                 actual <- shouldConform $ do
                   resolved <- resolveLocalTime tz lt
@@ -268,12 +267,12 @@ spec = do
     it "survives at the end of the day in UTC at a non-zero offset" $
       roundTrip (UTCOffset 3600) (WholeLocalTime day (WholeTimeOfDay 00 59 60))
         `shouldReturn` WholeLocalTime day (WholeTimeOfDay 00 59 60)
-    it "normalises into the following minute earlier in the day" $
+    it "is read as the second 59 earlier in the day" $
       roundTrip (UTCOffset 0) (WholeLocalTime day (WholeTimeOfDay 00 00 60))
-        `shouldReturn` WholeLocalTime day (WholeTimeOfDay 00 01 00)
-    it "normalises at the end of the day at a non-zero offset" $
+        `shouldReturn` WholeLocalTime day (WholeTimeOfDay 00 00 59)
+    it "is read as the second 59 at the end of the day at a non-zero offset" $
       roundTrip (UTCOffset 3600) (WholeLocalTime day (WholeTimeOfDay 23 59 60))
-        `shouldReturn` WholeLocalTime (Time.addDays 1 day) wholeMidnight
+        `shouldReturn` WholeLocalTime day (WholeTimeOfDay 23 59 59)
 
   describe "unresolveDateTime" $ do
     describe "an onset at an offset with seconds" $ do

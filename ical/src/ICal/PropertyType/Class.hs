@@ -297,6 +297,16 @@ data PropertyTypeFixableError
     PropertyTypeFixableErrorUndefinedEscape !Text
   | -- | A text with a comma or a semicolon without a backslash, which is kept
     PropertyTypeFixableErrorUnescapedSeparator !Text
+  | -- | A time in UTC with a second 60 that is not a leap second, which was read
+    -- as the second 59
+    --
+    -- [section 3.3.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.5)
+    --
+    -- @
+    -- A time value MUST only specify the second 60 when specifying a
+    -- positive leap second.
+    -- @
+    PropertyTypeFixableErrorNotLeapSecond !Text
   deriving (Show, Eq, Ord)
 
 instance Exception PropertyTypeFixableError where
@@ -311,6 +321,8 @@ instance Exception PropertyTypeFixableError where
     PropertyTypeFixableErrorUndefinedEscape t -> unwords ["The text has a backslash that does not start an escape that TEXT defines:", show @Text t]
     -- [check:ref PropertyTypeFixableErrorUnescapedSeparator]
     PropertyTypeFixableErrorUnescapedSeparator t -> unwords ["The text has a comma or a semicolon that is not escaped, but should have been:", show @Text t]
+    -- [check:ref PropertyTypeFixableErrorNotLeapSecond]
+    PropertyTypeFixableErrorNotLeapSecond t -> unwords ["The time in UTC has the second 60, but is not a leap second, because those are at 23:59:60, so it was read as the second 59:", show @Text t]
     -- [check:ref PropertyTypeFixableErrorXMLReferenceUnencodedBrackets]
     PropertyTypeFixableErrorXMLReferenceUnencodedBrackets t -> unwords ["The square brackets in the fragment of an XML-REFERENCE were not percent-encoded, but should have been:", show @Text t]
     -- [check:ref PropertyTypeFixableErrorRecurrenceRuleHasBothUntilAndCount]

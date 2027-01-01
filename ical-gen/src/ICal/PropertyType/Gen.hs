@@ -49,16 +49,22 @@ instance GenValid Date where
   shrinkValid = fmap Date . shrinkDay . unDate
 
 instance GenValid Time where
-  genValid = genValidStructurallyWithoutExtraChecking
-  shrinkValid = \case
-    TimeFloating tod -> TimeFloating <$> shrinkValid tod
-    TimeUTC tod ->
-      TimeFloating tod
-        : (TimeUTC <$> shrinkValid tod)
-    TimeZoned tzid tod ->
-      TimeFloating tod
-        : TimeUTC tod
-        : (uncurry TimeZoned <$> shrinkValid (tzid, tod))
+  genValid =
+    oneof
+      [ TimeFloating <$> genValid,
+        TimeUTC <$> genValid `suchThat` (validationIsValid . validateUTCTimeOfDay),
+        TimeZoned <$> genValid <*> genValid
+      ]
+  shrinkValid =
+    filter isValid . \case
+      TimeFloating tod -> TimeFloating <$> shrinkValid tod
+      TimeUTC tod ->
+        TimeFloating tod
+          : (TimeUTC <$> shrinkValid tod)
+      TimeZoned tzid tod ->
+        TimeFloating tod
+          : TimeUTC tod
+          : (uncurry TimeZoned <$> shrinkValid (tzid, tod))
 
 instance GenValid DateTime where
   genValid = genValidStructurallyWithoutExtraChecking

@@ -17,6 +17,7 @@ module ICal.WholeTime
     wholeMidnight,
     toTimeOfDay,
     floorTimeOfDay,
+    validateUTCTimeOfDay,
 
     -- * Local time
     WholeLocalTime (..),
@@ -107,6 +108,22 @@ floorTimeOfDay Time.TimeOfDay {..} =
       wholeTimeOfDayMinute = intToWord8Clamped todMin,
       wholeTimeOfDaySecond = integerToWord8Clamped (floor todSec)
     }
+
+-- | A time of day that UTC can have.
+--
+-- A positive leap second is the last second of a day in UTC, so the second can
+-- only be 60 there.
+--
+-- [section 3.3.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.5)
+--
+-- @
+-- A time value MUST only specify the second 60 when specifying a
+-- positive leap second.
+-- @
+validateUTCTimeOfDay :: WholeTimeOfDay -> Validation
+validateUTCTimeOfDay timeOfDay =
+  declare "The second is at most 59, or this is the leap second 23:59:60" $
+    wholeTimeOfDaySecond timeOfDay <= 59 || timeOfDay == WholeTimeOfDay 23 59 60
 
 -- | A local date and time, without a fraction of a second.
 data WholeLocalTime = WholeLocalTime
@@ -205,5 +222,28 @@ diffUTCTimeSeconds end start =
 wholeUTCToLocalTime :: Time.TimeZone -> WholeUTCTime -> WholeLocalTime
 wholeUTCToLocalTime timeZone = floorLocalTime . Time.utcToLocalTime timeZone . toUTCTime
 
+-- | The instant of a local time
+--
+-- The second 60 is valid in any local time, but UTC only has an instant for it
+-- where it can have a leap second.
+-- Everywhere else, this gives the instant of the second 59.
+--
+-- [section 3.3.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.5)
+--
+-- @
+-- Implementations that do not support leap seconds SHOULD interpret
+-- the second 60 as equivalent to the second 59.
+-- @
 wholeLocalTimeToUTC :: Time.TimeZone -> WholeLocalTime -> WholeUTCTime
-wholeLocalTimeToUTC timeZone = floorUTCTime . Time.localTimeToUTC timeZone . toLocalTime
+wholeLocalTimeToUTC timeZone WholeLocalTime {..} =
+  let (extraDays, timeOfDay) = Time.localToUTCTimeOfDay timeZone (toTimeOfDay wholeLocalTimeTimeOfDay)
+      shiftedTimeOfDay = floorTimeOfDay timeOfDay
+      timeOfDayOfInstant =
+        if validationIsValid (validateUTCTimeOfDay shiftedTimeOfDay)
+          then shiftedTimeOfDay
+          else shiftedTimeOfDay {wholeTimeOfDaySecond = 59}
+   in floorUTCTime
+        Time.UTCTime
+          { Time.utctDay = Time.addDays extraDays wholeLocalTimeDay,
+            Time.utctDayTime = Time.timeOfDayToTime (toTimeOfDay timeOfDayOfInstant)
+          }

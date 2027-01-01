@@ -2,6 +2,7 @@
 {-# LANGUAGE DerivingVia #-}
 {-# LANGUAGE FlexibleInstances #-}
 {-# LANGUAGE LambdaCase #-}
+{-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE RecordWildCards #-}
 {-# LANGUAGE ScopedTypeVariables #-}
 {-# LANGUAGE TypeFamilies #-}
@@ -11,6 +12,7 @@ module ICal.PropertyType.DateTimes
   ( DateTimes (..),
     dateTimesB,
     dateTimesP,
+    parseDateTimesUTC,
     toSet,
     traverseDateTimesTimeZone,
   )
@@ -18,9 +20,12 @@ where
 
 import Conformance
 import Control.DeepSeq
+import Data.List.NonEmpty (NonEmpty (..))
 import Data.Proxy
 import Data.Set.NonEmpty (NESet)
 import qualified Data.Set.NonEmpty as NES
+import Data.Text (Text)
+import qualified Data.Text as T
 import Data.Validity
 import Data.Validity.Text ()
 import Data.Validity.Time ()
@@ -66,12 +71,23 @@ dateTimesP :: ContentLineValue -> Conform PropertyTypeParseError PropertyTypeFix
 dateTimesP ContentLineValue {..} =
   case lookupParam contentLineValueParams of
     Nothing ->
-      (DateTimesUTC . NES.map floorUTCTime <$> parseTimesNESetText dateTimeUTCFormatStr contentLineValueRaw)
+      (DateTimesUTC <$> parseDateTimesUTC contentLineValueRaw)
         `altConform` (DateTimesFloating . NES.map floorLocalTime <$> parseTimesNESetText dateTimeFloatingFormatStr contentLineValueRaw)
     Just conformTzid ->
       DateTimesZoned
         <$> propertyTypeParameterP conformTzid
         <*> (NES.map floorLocalTime <$> parseTimesNESetText dateTimeZonedFormatStr contentLineValueRaw)
+
+-- [section 3.8.5.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.1)
+--
+-- @
+-- exdate     = "EXDATE" exdtparam ":" exdtval *("," exdtval) CRLF
+-- @
+parseDateTimesUTC :: Text -> Conform PropertyTypeParseError PropertyTypeFixableError void (NESet WholeUTCTime)
+parseDateTimesUTC t =
+  case T.splitOn "," t of
+    value : values | not (T.null t) -> NES.fromList <$> mapM parseDateTimeUTC (value :| values)
+    _ -> unfixableError PropertyTypeParseErrorEmptyList
 
 -- [section 3.8.5.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.1)
 --

@@ -37,4 +37,4 @@ instance GenValid WholeLocalTime where
   genValid = WholeLocalTime <$> genDay <*> genValid
 
 instance GenValid WholeUTCTime where
-  genValid = wholeLocalTimeToUTC Time.utc <$> genValid
+  genValid = WholeUTCTime <$> genDay <*> choose (0, 86400)

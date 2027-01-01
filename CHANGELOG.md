@@ -16,6 +16,15 @@
   They also replace `utcOffsetTimeZone`, which is gone, because a `TimeZone`
   from `Data.Time` cannot hold the seconds of an offset.
   They keep a leap second when the offset is a whole number of minutes.
+* A second 60 in UTC is only valid at 23:59:60, where UTC has its leap seconds.
+  A time such as `20200101T120060Z` used to become `20200101T120100Z` silently.
+  Strict parsing refuses it, and lenient parsing reads it as the second 59, as
+  RFC 5545 section 3.3.5 recommends, reporting
+  `PropertyTypeFixableErrorNotLeapSecond`.
+  This is a breaking change: a `TimeUTC` with any other second 60 is not valid,
+  and `wholeLocalTimeToUTC` and `utcOffsetLocalTimeToUTC` give the second 59
+  instead of the next minute.
+  `validateUTCTimeOfDay` checks a time of day in UTC.
 * `durationSeconds` computes the length of a `Duration` as an `Integer`.
   `durDateSeconds`, `durTimeSeconds` and `durWeekSeconds` replace the functions
   that computed a `NominalDiffTime`.

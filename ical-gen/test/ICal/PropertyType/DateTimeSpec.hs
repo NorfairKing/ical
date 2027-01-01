@@ -41,6 +41,28 @@ spec = do
       (dateTimeDate inUTC, dateTimeDate inNewYork)
         `shouldBe` (Date (fromGregorian 2024 1 1), Date (fromGregorian 2023 12 31))
 
+  describe "parseDateTimeUTC" $ do
+    -- A time value MUST only specify the second 60 when specifying a
+    -- positive leap second.
+    it "refuses a second 60 that is not a leap second, when parsing strictly" $
+      runConformStrict (parseDateTimeUTC "20200101T120060Z" :: Conform PropertyTypeParseError PropertyTypeFixableError Void WholeUTCTime)
+        `shouldBe` Left
+          ( Right
+              Notes
+                { notesFixableErrors = [PropertyTypeFixableErrorNotLeapSecond "20200101T120060Z"],
+                  notesWarnings = []
+                }
+          )
+    it "reads a second 60 that is not a leap second as the second 59, when parsing leniently" $
+      runConformLenient (parseDateTimeUTC "20200101T120060Z" :: Conform PropertyTypeParseError PropertyTypeFixableError Void WholeUTCTime)
+        `shouldBe` Right
+          ( wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 2020 01 01) (WholeTimeOfDay 12 00 59)),
+            Notes
+              { notesFixableErrors = [PropertyTypeFixableErrorNotLeapSecond "20200101T120060Z"],
+                notesWarnings = []
+              }
+          )
+
   describe "dateTimeP" $ do
     propertyTypeParseExampleSpec
       ( ContentLineValue
@@ -61,6 +83,10 @@ spec = do
     propertyTypeExampleSpec
       (mkSimpleContentLineValue "19980118T230000")
       (DateTimeFloating $ WholeLocalTime (fromGregorian 1998 01 18) (WholeTimeOfDay 23 00 00))
+
+    propertyTypeExampleSpec
+      (mkSimpleContentLineValue "20200101T120060")
+      (DateTimeFloating $ WholeLocalTime (fromGregorian 2020 01 01) (WholeTimeOfDay 12 00 60))
 
     propertyTypeParseExampleSpec
       ( ContentLineValue

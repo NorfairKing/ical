@@ -9,6 +9,7 @@ module ICal.PropertyType.TimeSpec (spec) where
 import Conformance
 import qualified Data.Map.Strict as M
 import ICal.ContentLine
+import ICal.PropertyType.Class
 import ICal.PropertyType.Gen
 import ICal.PropertyType.Time
 import ICal.WholeTime
@@ -20,6 +21,10 @@ spec = do
   describe "Time" $ do
     genValidSpec @Time
     propertyTypeSpec @Time
+    it "is valid with a leap second in UTC" $
+      shouldBeValid (TimeUTC (WholeTimeOfDay 23 59 60))
+    it "is invalid with a second 60 in UTC that is not a leap second" $
+      shouldBeInvalid (TimeUTC (WholeTimeOfDay 12 0 60))
 
   describe "timeP" $ do
     -- [section 3.3.12](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.12)
@@ -66,6 +71,34 @@ spec = do
           }
       )
       (TimeZoned "America/New_York" (WholeTimeOfDay 08 30 00))
+
+    propertyTypeExampleSpec
+      (mkSimpleContentLineValue "235960Z")
+      (TimeUTC $ WholeTimeOfDay 23 59 60)
+    propertyTypeExampleSpec
+      (mkSimpleContentLineValue "120060")
+      (TimeFloating $ WholeTimeOfDay 12 00 60)
+
+    -- The seconds value of
+    -- 60 MUST only be used to account for positive "leap" seconds.
+    it "refuses a second 60 in UTC that is not a leap second, when parsing strictly" $
+      runConformStrict (timeP (mkSimpleContentLineValue "120060Z"))
+        `shouldBe` Left
+          ( Right
+              Notes
+                { notesFixableErrors = [PropertyTypeFixableErrorNotLeapSecond "120060Z"],
+                  notesWarnings = []
+                }
+          )
+    it "reads a second 60 in UTC that is not a leap second as the second 59, when parsing leniently" $
+      runConformLenient (timeP (mkSimpleContentLineValue "120060Z"))
+        `shouldBe` Right
+          ( TimeUTC (WholeTimeOfDay 12 00 59),
+            Notes
+              { notesFixableErrors = [PropertyTypeFixableErrorNotLeapSecond "120060Z"],
+                notesWarnings = []
+              }
+          )
 
     -- [section 3.3.12](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.12)
     --
