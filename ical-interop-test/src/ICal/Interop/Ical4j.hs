@@ -446,4 +446,4 @@ overOtherPropertyParameter proxy change otherProperty =
         case runConformStrict (traverse parameterP values) of
           Left _ -> values
           Right parameters -> NE.map parameterB (change (parameters :: NonEmpty param))
-   in otherProperty {otherPropertyParameters = M.adjust changeValues (parameterName proxy) (otherPropertyParameters otherProperty)}
+   in otherProperty {otherPropertyParameters = M.adjust (NE.map changeValues) (parameterName proxy) (otherPropertyParameters otherProperty)}

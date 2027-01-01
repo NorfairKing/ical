@@ -1,0 +1,11 @@
+BEGIN:VCALENDAR
+PRODID:Example
+VERSION:2.0
+BEGIN:VEVENT
+UID:a
+DTSTAMP:20200101T000000Z
+DTSTART:20200101T100000Z
+X-OWNER;SENT-BY="http://example.com/a";SENT-BY="mailto:b@example.com":x
+X-OTHER;SENT-BY="http://example.com/a";SENT-BY="http://example.com/b":x
+END:VEVENT
+END:VCALENDAR

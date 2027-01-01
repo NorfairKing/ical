@@ -25,6 +25,7 @@ library
       ICal.Number
       ICal.Parameter
       ICal.Parameter.Class
+      ICal.Parameter.Known
       ICal.Parameter.ValueDataType
       ICal.Property
       ICal.Property.Other

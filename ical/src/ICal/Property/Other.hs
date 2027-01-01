@@ -26,14 +26,13 @@ where
 
 import Conformance
 import Control.DeepSeq
-import Control.Monad (unless)
 import Data.Either (isRight)
 import Data.Int (Int32)
 import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.List.NonEmpty as NE
 import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as M
-import Data.Maybe (fromMaybe)
+import Data.Maybe (catMaybes, fromMaybe)
 import Data.Proxy
 import Data.Set (Set)
 import qualified Data.Set as S
@@ -44,6 +43,7 @@ import Data.Void
 import GHC.Generics (Generic)
 import ICal.ContentLine
 import ICal.Parameter
+import ICal.Parameter.Known
 import ICal.Property (UID (..))
 import ICal.PropertyType
 
@@ -52,7 +52,15 @@ data OtherProperty = OtherProperty
   { otherPropertyValue :: !OtherPropertyValue,
     -- | The parameters other than those that the value takes, such as VALUE,
     -- or the TZID of a date-time.
-    otherPropertyParameters :: !(Map ParamName (NonEmpty ParamValue))
+    --
+    -- Any of them can occur more than once, also one that ical knows.
+    --
+    -- [section 3.8.8.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.8.2)
+    --
+    -- @
+    -- x-prop = x-name *(";" icalparameter) ":" value CRLF
+    -- @
+    otherPropertyParameters :: !(Map ParamName (NonEmpty (NonEmpty ParamValue)))
   }
   deriving (Show, Eq, Ord, Generic)
 
@@ -70,7 +78,7 @@ validateOtherProperty otherProperty@OtherProperty {..} =
         S.disjoint (M.keysSet otherPropertyParameters) (valueTypeParameterNames (otherPropertyValueType otherPropertyValue)),
       declare "The parameters do not include VALUE" $
         M.notMember (parameterName (Proxy :: Proxy ValueDataType)) otherPropertyParameters,
-      decorateList (M.toList otherPropertyParameters) $ \(name, values) ->
+      decorateList (paramList otherPropertyParameters) $ \(name, values) ->
         declare "A parameter that ical knows has values that its grammar allows" $
           maybe True (\parser -> isRight (runConformStrict (parser values))) (M.lookup name knownParameterParsers)
     ]
@@ -210,122 +218,27 @@ otherPropertyP clv = do
           (valueTypeParameterNames (otherPropertyValueType otherPropertyValue))
   otherPropertyParameters <-
     conformMapAll PropertyTypeParseErrorParameter PropertyTypeFixableErrorParameter id $
-      M.traverseMaybeWithKey knownParameterFixP (M.withoutKeys (contentLineValueParams clv) taken)
+      M.traverseMaybeWithKey knownParameterOccurrencesFixP (M.withoutKeys (contentLineValueParams clv) taken)
   pure OtherProperty {..}
 
--- | Keep the values of a parameter as they are written if they are valid, and
--- otherwise fix them by the grammar of the parameter, if ical knows it.
--- That can omit the parameter.
+-- | Fix each occurrence of a parameter on its own.
 --
--- [section 3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1)
+-- The result is nothing when that omits every occurrence.
+--
+-- [section 3.8.8.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.8.2)
 --
 -- @
--- ; Each property defines the specific ABNF for the parameters
--- ; allowed on the property.  Refer to specific properties for
--- ; precise parameter ABNF.
--- [...]
--- param-value   = paramtext / quoted-string
+-- x-prop = x-name *(";" icalparameter) ":" value CRLF
 -- @
-knownParameterFixP ::
+knownParameterOccurrencesFixP ::
   ParamName ->
-  NonEmpty ParamValue ->
-  Conform ParameterParseError ParameterParseFixableError Void (Maybe (NonEmpty ParamValue))
-knownParameterFixP name values =
-  case M.lookup name knownParameterParsers of
-    Nothing -> pure (Just values)
-    Just parser -> case runConformStrict (parser values) of
-      Right _ -> pure (Just values)
-      Left _ -> parser values
-
--- | The parsers of the parameters that 'ICal.Parameter' has a type for, each of
--- which gives back the values that it parsed, rendered again, or nothing when
--- it omits the parameter.
--- A parameter means the same on any property.
---
--- [check:tag KnownParameters] Keep this in sync with the parameters in
--- ICal.Parameter and with the generator of the parameters of an
--- OtherProperty.
-knownParameterParsers ::
-  Map
-    ParamName
-    (NonEmpty ParamValue -> Conform ParameterParseError ParameterParseFixableError Void (Maybe (NonEmpty ParamValue)))
-knownParameterParsers =
-  M.fromList
-    [ singleParameterP (Proxy :: Proxy AlternateTextRepresentation),
-      singleParameterP (Proxy :: Proxy CommonName),
-      singleParameterP (Proxy :: Proxy CalendarUserType),
-      listParameterP (Proxy :: Proxy Delegator),
-      listParameterP (Proxy :: Proxy Delegatee),
-      singleParameterP (Proxy :: Proxy DirectoryEntryReference),
-      singleParameterP (Proxy :: Proxy Encoding),
-      singleParameterP (Proxy :: Proxy FormatType),
-      singleParameterP (Proxy :: Proxy FreeBusyTimeType),
-      singleParameterP (Proxy :: Proxy Language),
-      listParameterP (Proxy :: Proxy Membership),
-      singleParameterP (Proxy :: Proxy ParticipationStatus),
-      singleParameterP (Proxy :: Proxy RecurrenceIdentifierRange),
-      singleParameterP (Proxy :: Proxy AlarmTriggerRelationship),
-      singleParameterP (Proxy :: Proxy RelationshipType),
-      singleParameterP (Proxy :: Proxy ParticipationRole),
-      singleParameterP (Proxy :: Proxy RSVPExpectation),
-      singleParameterP (Proxy :: Proxy SentBy),
-      singleParameterP (Proxy :: Proxy TimeZoneIdentifierParam),
-      listParameterP (Proxy :: Proxy Display),
-      singleParameterP (Proxy :: Proxy Email),
-      listParameterP (Proxy :: Proxy Feature),
-      singleParameterP (Proxy :: Proxy Label),
-      listParameterP (Proxy :: Proxy LinkRelation),
-      singleParameterP (Proxy :: Proxy Gap)
-    ]
-
--- [section 3.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2)
---
--- @
--- icalparameter = altrepparam       ; Alternate text representation
--- [...]
--- other-param   = (iana-param / x-param)
---
--- iana-param  = iana-token "=" param-value *("," param-value)
--- ; Some other IANA-registered iCalendar parameter.
---
--- x-param     = x-name "=" param-value *("," param-value)
--- ; A non-standard, experimental parameter.
--- @
-singleParameterP ::
-  forall param.
-  (IsParameter param) =>
-  Proxy param ->
-  (ParamName, NonEmpty ParamValue -> Conform ParameterParseError ParameterParseFixableError Void (Maybe (NonEmpty ParamValue)))
-singleParameterP proxy =
-  ( parameterName proxy,
-    \values@(value :| rest) -> do
-      unless (null rest) $ emitFixableError $ ParameterParseFixableErrorMultipleParametersFound values
-      mParameter <- omittableParameterP value
-      pure $ (\parameter -> parameterB (parameter :: param) :| []) <$> mParameter
-  )
-
--- [section 3.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2)
---
--- @
--- icalparameter = altrepparam       ; Alternate text representation
--- [...]
--- other-param   = (iana-param / x-param)
---
--- iana-param  = iana-token "=" param-value *("," param-value)
--- ; Some other IANA-registered iCalendar parameter.
---
--- x-param     = x-name "=" param-value *("," param-value)
--- ; A non-standard, experimental parameter.
--- @
-listParameterP ::
-  forall param.
-  (IsParameter param) =>
-  Proxy param ->
-  (ParamName, NonEmpty ParamValue -> Conform ParameterParseError ParameterParseFixableError Void (Maybe (NonEmpty ParamValue)))
-listParameterP proxy =
-  ( parameterName proxy,
-    fmap Just . traverse (\value -> parameterB <$> (parameterP value :: Conform ParameterParseError ParameterParseFixableError Void param))
-  )
+  NonEmpty (NonEmpty ParamValue) ->
+  Conform ParameterParseError ParameterParseFixableError Void (Maybe (NonEmpty (NonEmpty ParamValue)))
+knownParameterOccurrencesFixP name occurrences = do
+  parsable <-
+    conformMapAll absurd id id $
+      occurrencesInsteadOfListP name occurrences >>= withoutUnparsableOccurrencesP name
+  NE.nonEmpty . catMaybes <$> traverse (knownParameterFixP name) (NE.toList parsable)
 
 -- [section 3.8.8.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.8.1)
 --
@@ -391,7 +304,7 @@ otherPropertyValueB = \case
   OtherPropertyValueXMLReference v -> typedPropertyTypeB v
   OtherPropertyValueOther valueType raw ->
     ContentLineValue
-      { contentLineValueParams = M.singleton (parameterName (Proxy :: Proxy ValueDataType)) (pure valueType),
+      { contentLineValueParams = M.singleton (parameterName (Proxy :: Proxy ValueDataType)) (pure (pure valueType)),
         contentLineValueRaw = raw
       }
 

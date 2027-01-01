@@ -28,6 +28,7 @@ import qualified Data.Char as Char
 import Data.Int
 import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.List.NonEmpty as NE
+import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as M
 import Data.Maybe
 import Data.Proxy
@@ -48,6 +49,7 @@ import GHC.Generics (Generic)
 import ICal.ContentLine
 import ICal.Number
 import ICal.Parameter
+import ICal.Parameter.Known
 import ICal.PropertyType
 import ICal.WholeTime
 
@@ -138,7 +140,7 @@ data PropertyFixableError
     PropertyFixableErrorMissingValueDataType !ContentLineName !ValueDataType
   | -- | A VALUE parameter that gives another value type than the property can
     -- have, which is ignored because the value parses without it
-    PropertyFixableErrorWrongValueDataType !ContentLineName !(NonEmpty ParamValue) !ValueDataType
+    PropertyFixableErrorWrongValueDataType !ContentLineName !(NonEmpty (NonEmpty ParamValue)) !ValueDataType
   | -- | A value that is a DATE, or a list of them, without the VALUE parameter
     -- that says so, which is read as a DATE
     PropertyFixableErrorDateWithoutValueDataType !ContentLineName !Text
@@ -160,6 +162,33 @@ data PropertyFixableError
   | -- | A parameter that an ATTENDEE must not have in a VALARM or a VFREEBUSY,
     -- which is omitted
     PropertyFixableErrorParticipationParameterOmitted !ParamName !(NonEmpty ParamValue)
+  | -- | A parameter that occurs more than once although the property allows it at
+    -- most once, of which only the last occurrence is kept
+    --
+    -- [section 3.8.2.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.3)
+    --
+    -- @
+    -- ; The following are OPTIONAL,
+    -- ; but MUST NOT occur more than once.
+    -- ;
+    -- (";" "VALUE" "=" ("DATE-TIME" / "DATE")) /
+    -- (";" tzidparam) /
+    -- @
+    PropertyFixableErrorDuplicateParameter !ParamName
+  | -- | A parameter with a list of values that occurs more than once although the
+    -- property allows it at most once, of which the lists are combined
+    --
+    -- The values of each occurrence are as they were written.
+    --
+    -- [section 3.8.4.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4.1)
+    --
+    -- @
+    -- ; The following are OPTIONAL,
+    -- ; but MUST NOT occur more than once.
+    -- ;
+    -- (";" cutypeparam) / (";" memberparam) /
+    -- @
+    PropertyFixableErrorListParameterRepeated !ParamName !(NonEmpty (NonEmpty ParamValue))
   deriving (Show, Eq, Ord)
 
 instance Exception PropertyFixableError where
@@ -179,8 +208,8 @@ instance Exception PropertyFixableError where
     PropertyFixableErrorMissingValueDataType name valueDataType ->
       unwords ["The property", show @ContentLineName name, "must have a VALUE parameter, but does not, so its value type was assumed to be", show @ValueDataType valueDataType]
     -- [check:ref PropertyFixableErrorWrongValueDataType]
-    PropertyFixableErrorWrongValueDataType name values expected ->
-      unwords ["The VALUE parameter of", show @ContentLineName name, "gives a value type that the property cannot have, so it was ignored and the value was read as", concat [show @ValueDataType expected, ":"], show @(NonEmpty ParamValue) values]
+    PropertyFixableErrorWrongValueDataType name occurrences expected ->
+      unwords ["The VALUE parameter of", show @ContentLineName name, "gives a value type that the property cannot have, so it was ignored and the value was read as", concat [show @ValueDataType expected, ":"], show @(NonEmpty (NonEmpty ParamValue)) occurrences]
     -- [check:ref PropertyFixableErrorDateWithoutValueDataType]
     PropertyFixableErrorDateWithoutValueDataType name t ->
       unwords ["The value of", show @ContentLineName name, "is a DATE, but it has no VALUE parameter that says so, so it was read as a DATE:", show @Text t]
@@ -196,6 +225,12 @@ instance Exception PropertyFixableError where
     -- [check:ref PropertyFixableErrorParticipationParameterOmitted]
     PropertyFixableErrorParticipationParameterOmitted name values ->
       unwords ["A parameter that an ATTENDEE must not have in a VALARM or a VFREEBUSY was omitted:", show @ParamName name, show @(NonEmpty ParamValue) values]
+    -- [check:ref PropertyFixableErrorDuplicateParameter]
+    PropertyFixableErrorDuplicateParameter n ->
+      unwords ["The parameter occurs more than once, so only its last occurrence was kept:", show @Text (CI.original (unParamName n))]
+    -- [check:ref PropertyFixableErrorListParameterRepeated]
+    PropertyFixableErrorListParameterRepeated name occurrences ->
+      unwords ["The parameter occurs more than once, so its lists of values were combined:", show @Text (CI.original (unParamName name)), show @[[ParamValue]] (map NE.toList (NE.toList occurrences))]
 
 -- | Calendar Properties
 --
@@ -253,8 +288,219 @@ propertyContentLineP ::
 propertyContentLineP ContentLine {..} =
   let name = propertyName (Proxy :: Proxy property)
    in if contentLineName == name
-        then propertyP contentLineValue
+        then conformMapAll absurd id id (parameterOccurrencesP name contentLineValue) >>= propertyP
         else unfixableError $ PropertyParseErrorMismatchedPropertyName name contentLineName
+
+-- | Read the parameters of a property as its grammar lets them occur.
+--
+-- The result has one occurrence of each parameter that the property allows at
+-- most once, and one value in each occurrence of a parameter that is repeated
+-- instead of having a list of values.
+--
+-- [section 3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1)
+--
+-- @
+-- param         = param-name "=" param-value *("," param-value)
+-- ; Each property defines the specific ABNF for the parameters
+-- ; allowed on the property.  Refer to specific properties for
+-- ; precise parameter ABNF.
+-- @
+parameterOccurrencesP ::
+  ContentLineName ->
+  ContentLineValue ->
+  Conform Void PropertyFixableError Void ContentLineValue
+parameterOccurrencesP name clv = do
+  params <-
+    conformMapAll id (PropertyFixableErrorPropertyType . PropertyTypeFixableErrorParameter) id $
+      M.traverseWithKey occurrencesInsteadOfListP (contentLineValueParams clv)
+  let valueTypes = maybe [] (concatMap NE.toList) $ M.lookup (parameterName (Proxy :: Proxy ValueDataType)) params
+  let isBinary = paramValueCI (parameterB ValueDataTypeBinary) `elem` map paramValueCI valueTypes
+  let limited =
+        S.unions
+          [ parametersAtMostOnce name,
+            if isBinary then parametersAtMostOnceWithBinary name else S.empty
+          ]
+  parsable <-
+    conformMapAll id (PropertyFixableErrorPropertyType . PropertyTypeFixableErrorParameter) id $
+      M.traverseWithKey withoutUnparsableOccurrencesP $
+        M.restrictKeys params limited
+  single <-
+    M.traverseWithKey
+      ( \paramName occurrences ->
+          pure
+            <$> if S.member paramName listParameterNames
+              then combinedOccurrencesP paramName occurrences
+              else lastOccurrenceP paramName occurrences
+      )
+      (M.filter ((> 1) . length) parsable)
+  pure clv {contentLineValueParams = M.unions [single, parsable, params]}
+
+-- | Keep only the last occurrence of a parameter that can only occur once.
+--
+-- [section 3.8.1.12](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.12)
+--
+-- @
+-- summparam  = *(
+-- [...]
+-- ; The following are OPTIONAL,
+-- ; but MUST NOT occur more than once.
+-- ;
+-- (";" altrepparam) / (";" languageparam) /
+-- ;
+-- ; The following is OPTIONAL,
+-- ; and MAY occur more than once.
+-- ;
+-- (";" other-param)
+-- @
+lastOccurrenceP ::
+  ParamName ->
+  NonEmpty (NonEmpty ParamValue) ->
+  Conform Void PropertyFixableError Void (NonEmpty ParamValue)
+lastOccurrenceP name occurrences = do
+  emitFixableError $ PropertyFixableErrorDuplicateParameter name
+  pure $ NE.last occurrences
+
+-- | Combine the lists of values of a parameter that can only occur once, in
+-- order.
+--
+-- [section 3.8.4.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4.1)
+--
+-- @
+-- attparam   = *(
+-- [...]
+-- ; The following are OPTIONAL,
+-- ; but MUST NOT occur more than once.
+-- ;
+-- (";" cutypeparam) / (";" memberparam) /
+-- @
+combinedOccurrencesP ::
+  ParamName ->
+  NonEmpty (NonEmpty ParamValue) ->
+  Conform Void PropertyFixableError Void (NonEmpty ParamValue)
+combinedOccurrencesP name occurrences = do
+  emitFixableError $ PropertyFixableErrorListParameterRepeated name occurrences
+  pure $ sconcat occurrences
+
+-- | The parameters whose grammar has a list of values
+--
+-- [section 3.2.11](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.11)
+--
+-- @
+-- memberparam        = "MEMBER" "=" DQUOTE cal-address DQUOTE
+--                      *("," DQUOTE cal-address DQUOTE)
+-- @
+--
+-- [check:ref KnownParameters]
+listParameterNames :: Set ParamName
+listParameterNames =
+  S.fromList
+    [ parameterName (Proxy :: Proxy Delegatee),
+      parameterName (Proxy :: Proxy Delegator),
+      parameterName (Proxy :: Proxy Display),
+      parameterName (Proxy :: Proxy Feature),
+      parameterName (Proxy :: Proxy Membership)
+    ]
+
+-- | The parameters that the grammar of a property names, and allows at most once
+--
+-- Any other parameter is an @other-param@, which may occur more than once.
+-- That includes a parameter that RFC 5545 defines, on a property whose grammar
+-- does not name it.
+--
+-- [section 3.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2)
+--
+-- @
+-- other-param   = (iana-param / x-param)
+--
+-- iana-param  = iana-token "=" param-value *("," param-value)
+-- ; Some other IANA-registered iCalendar parameter.
+-- @
+--
+-- What only the grammar of a BINARY value names is in
+-- 'parametersAtMostOnceWithBinary' instead.
+--
+-- LINK can have more than one LINKREL.
+-- Its other parameters follow the erratum, as they do in 'Link'.
+--
+-- [Erratum 8156](https://www.rfc-editor.org/errata/eid8156)
+--
+-- @
+-- 1*(";" linkrelparam)
+-- [";" fmttypeparam]
+-- [";" labelparam]
+-- [";" languageparam]
+-- @
+--
+-- [check:ref KnownPropertyNames]
+parametersAtMostOnce :: ContentLineName -> Set ParamName
+parametersAtMostOnce =
+  let limits :: Map ContentLineName (Set ParamName)
+      limits =
+        M.map S.fromList . M.fromList $
+          [ ("ATTACH", ["FMTTYPE"]),
+            ("ATTENDEE", ["CN", "CUTYPE", "DELEGATED-FROM", "DELEGATED-TO", "DIR", "LANGUAGE", "MEMBER", "PARTSTAT", "ROLE", "RSVP", "SENT-BY"]),
+            ("CATEGORIES", ["LANGUAGE"]),
+            ("COMMENT", ["ALTREP", "LANGUAGE"]),
+            ("CONFERENCE", ["FEATURE", "LABEL", "LANGUAGE", "VALUE"]),
+            ("CONTACT", ["ALTREP", "LANGUAGE"]),
+            ("DESCRIPTION", ["ALTREP", "LANGUAGE"]),
+            ("DTEND", ["TZID", "VALUE"]),
+            ("DTSTART", ["TZID", "VALUE"]),
+            ("DUE", ["TZID", "VALUE"]),
+            ("EXDATE", ["TZID", "VALUE"]),
+            ("FREEBUSY", ["FBTYPE"]),
+            ("IMAGE", ["ALTREP", "DISPLAY", "FMTTYPE", "VALUE"]),
+            ("LINK", ["FMTTYPE", "LABEL", "LANGUAGE", "VALUE"]),
+            ("LOCATION", ["ALTREP", "LANGUAGE"]),
+            ("NAME", ["ALTREP", "LANGUAGE"]),
+            ("ORGANIZER", ["CN", "DIR", "LANGUAGE", "SENT-BY"]),
+            ("RDATE", ["TZID", "VALUE"]),
+            ("RECURRENCE-ID", ["RANGE", "TZID", "VALUE"]),
+            ("REFRESH-INTERVAL", ["VALUE"]),
+            ("RELATED-TO", ["GAP", "RELTYPE", "VALUE"]),
+            ("REQUEST-STATUS", ["LANGUAGE"]),
+            ("RESOURCES", ["ALTREP", "LANGUAGE"]),
+            ("SUMMARY", ["ALTREP", "LANGUAGE"]),
+            ("TRIGGER", ["RELATED", "VALUE"]),
+            ("TZNAME", ["LANGUAGE"])
+          ]
+   in \name -> M.findWithDefault S.empty name limits
+
+-- | The parameters that the grammar of a property has only once with a BINARY
+-- value, on top of 'parametersAtMostOnce'
+--
+-- With a URI, each of them is an @other-param@.
+--
+-- [section 3.8.1.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.1)
+--
+-- @
+-- attach     = "ATTACH" attachparam ( ":" uri ) /
+--              (
+--                ";" "ENCODING" "=" "BASE64"
+--                ";" "VALUE" "=" "BINARY"
+--                ":" binary
+--              )
+--              CRLF
+-- @
+--
+-- [RFC 7986 section 5.10](https://datatracker.ietf.org/doc/html/rfc7986#section-5.10)
+--
+-- @
+-- (
+--   ";" "VALUE" "=" "URI"
+--   ":" uri
+-- ) /
+-- (
+--   ";" "ENCODING" "=" "BASE64"
+--   ";" "VALUE" "=" "BINARY"
+--   ":" binary
+-- )
+-- @
+parametersAtMostOnceWithBinary :: ContentLineName -> Set ParamName
+parametersAtMostOnceWithBinary = \case
+  "ATTACH" -> S.fromList ["ENCODING", "VALUE"]
+  "IMAGE" -> S.singleton "ENCODING"
+  _ -> S.empty
 
 -- [section 3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1)
 --
@@ -393,10 +639,10 @@ ignoringWrongValueTypeP ::
   (ContentLineValue -> Conform PropertyParseError PropertyFixableError Void property)
 ignoringWrongValueTypeP expected parser clv = do
   let valueTypeP = conformMapAll PropertyParseErrorPropertyType PropertyFixableErrorPropertyType id $ propertyTypeValueTypeP expected clv
-  let mValues = M.lookup (parameterName (Proxy :: Proxy ValueDataType)) (contentLineValueParams clv)
-  case (mValues, runConformLenient valueTypeP, runConformLenient (parser clv)) of
-    (Just values, Left _, Right _) ->
-      emitFixableError $ PropertyFixableErrorWrongValueDataType (propertyName (Proxy :: Proxy property)) values expected
+  let mOccurrences = M.lookup (parameterName (Proxy :: Proxy ValueDataType)) (contentLineValueParams clv)
+  case (mOccurrences, runConformLenient valueTypeP, runConformLenient (parser clv)) of
+    (Just occurrences, Left _, Right _) ->
+      emitFixableError $ PropertyFixableErrorWrongValueDataType (propertyName (Proxy :: Proxy property)) occurrences expected
     _ -> valueTypeP
   parser clv
 
@@ -525,7 +771,7 @@ delimiterP ::
   (Text -> property) ->
   (ContentLineValue -> Conform PropertyParseError PropertyFixableError Void property)
 delimiterP func clv = do
-  forM_ (M.toList (contentLineValueParams clv)) $ \(name, values) ->
+  forM_ (paramList (contentLineValueParams clv)) $ \(name, values) ->
     emitFixableError $ PropertyFixableErrorDelimiterParameterOmitted (propertyName (Proxy :: Proxy property)) name values
   wrapPropertyTypeP func clv {contentLineValueParams = M.empty}
 
@@ -4014,17 +4260,9 @@ timeZoneIdentifierParamRefersTo (TimeZoneIdentifierParam pv) (TimeZoneIdentifier
 -- cannot have two whose identifiers differ only in case.
 -- So a quoted value and an unquoted one refer to the same VTIMEZONE when they
 -- differ only in case, if they refer to any.
---
--- The order of the arguments does not matter, so swapping them is an equivalent
--- mutant.
-{-# ANN timeZoneIdentifierParamsReferToSame ("DisableMutation: TupleSwap" :: String) #-}
 timeZoneIdentifierParamsReferToSame :: TimeZoneIdentifierParam -> TimeZoneIdentifierParam -> Bool
 timeZoneIdentifierParamsReferToSame (TimeZoneIdentifierParam pv1) (TimeZoneIdentifierParam pv2) =
-  case (pv1, pv2) of
-    (ParamValueQuoted q1, ParamValueQuoted q2) -> q1 == q2
-    (ParamValueQuoted q, ParamValueUnquoted ci) -> CI.mk q == ci
-    (ParamValueUnquoted ci, ParamValueQuoted q) -> ci == CI.mk q
-    (ParamValueUnquoted ci1, ParamValueUnquoted ci2) -> ci1 == ci2
+  paramValuesEquivalent pv1 pv2
 
 -- | Timezone Name
 --
@@ -4510,7 +4748,10 @@ data Attendee = Attendee
     -- Purpose:  To specify an email address that is used to identify or
     --    contact an organizer or attendee.
     -- @
-    attendeeEmail :: !(Maybe Email)
+    --
+    -- No grammar limits how often it occurs, so this has every occurrence, in
+    -- order.
+    attendeeEmails :: ![Email]
   }
   deriving (Show, Eq, Ord, Generic)
 
@@ -4541,7 +4782,7 @@ instance IsProperty Attendee where
     attendeeParticipationRole <- propertyParamWithDefaultP defaultParticipationRole clv
     attendeeRSVPExpectation <- propertyParamWithDefaultP defaultRSVPExpectation clv
     attendeeSentBy <- propertyParamP clv
-    attendeeEmail <- propertyParamP clv
+    attendeeEmails <- propertyParamListP clv
     pure Attendee {..}
 
   -- [section 3.8.4.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4.1)
@@ -4564,7 +4805,7 @@ instance IsProperty Attendee where
       . insertParamWithDefault defaultParticipationRole attendeeParticipationRole
       . insertParamWithDefault defaultRSVPExpectation attendeeRSVPExpectation
       . insertMParam attendeeSentBy
-      . insertMParam attendeeEmail
+      . insertParamRepeatedly attendeeEmails
       $ propertyTypeB attendeeCalAddress
 
 makeAttendee :: CalAddress -> Attendee
@@ -4582,7 +4823,7 @@ makeAttendee calAddress =
       attendeeParticipationRole = defaultParticipationRole,
       attendeeRSVPExpectation = defaultRSVPExpectation,
       attendeeSentBy = Nothing,
-      attendeeEmail = Nothing
+      attendeeEmails = []
     }
 
 -- | An 'Attendee' of a "VALARM" or a "VFREEBUSY"
@@ -4615,7 +4856,10 @@ data BareAttendee = BareAttendee
     -- Description:  This property parameter MAY be specified on "ORGANIZER"
     --    or "ATTENDEE" properties.
     -- @
-    bareAttendeeEmail :: !(Maybe Email)
+    --
+    -- No grammar limits how often it occurs, so this has every occurrence, in
+    -- order.
+    bareAttendeeEmails :: ![Email]
   }
   deriving (Show, Eq, Ord, Generic)
 
@@ -4635,10 +4879,11 @@ instance IsProperty BareAttendee where
   -- [...]
   -- @
   propertyP clv = flip viaPropertyTypeP clv $ \bareAttendeeCalAddress -> do
-    forM_ (M.toList (M.restrictKeys (contentLineValueParams clv) participationParameterNames)) $ \(name, values) ->
-      emitFixableError $ PropertyFixableErrorParticipationParameterOmitted name values
+    forM_ (M.toList (M.restrictKeys (contentLineValueParams clv) participationParameterNames)) $ \(name, occurrences) ->
+      forM_ occurrences $
+        emitFixableError . PropertyFixableErrorParticipationParameterOmitted name
     bareAttendeeLanguage <- propertyParamP clv
-    bareAttendeeEmail <- propertyParamP clv
+    bareAttendeeEmails <- propertyParamListP clv
     pure BareAttendee {..}
 
   -- [section 3.8.4.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4.1)
@@ -4651,7 +4896,7 @@ instance IsProperty BareAttendee where
   -- @
   propertyB BareAttendee {..} =
     insertMParam bareAttendeeLanguage
-      . insertMParam bareAttendeeEmail
+      . insertParamRepeatedly bareAttendeeEmails
       $ propertyTypeB bareAttendeeCalAddress
 
 -- | The parameters that an "ATTENDEE" may only have in a "VEVENT", a "VTODO"
@@ -4693,7 +4938,7 @@ makeBareAttendee calAddress =
   BareAttendee
     { bareAttendeeCalAddress = calAddress,
       bareAttendeeLanguage = Nothing,
-      bareAttendeeEmail = Nothing
+      bareAttendeeEmails = []
     }
 
 -- | Contact
@@ -4933,7 +5178,10 @@ data Organizer = Organizer
     -- Purpose:  To specify an email address that is used to identify or
     --    contact an organizer or attendee.
     -- @
-    organizerEmail :: !(Maybe Email)
+    --
+    -- No grammar limits how often it occurs, so this has every occurrence, in
+    -- order.
+    organizerEmails :: ![Email]
   }
   deriving (Show, Eq, Ord, Generic)
 
@@ -4958,7 +5206,7 @@ instance IsProperty Organizer where
     organizerDirectoryEntryReference <- propertyParamP clv
     organizerLanguage <- propertyParamP clv
     organizerSentBy <- propertyParamP clv
-    organizerEmail <- propertyParamP clv
+    organizerEmails <- propertyParamListP clv
     pure Organizer {..}
 
   -- [section 3.8.4.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4.3)
@@ -4975,7 +5223,7 @@ instance IsProperty Organizer where
       . insertMParam organizerDirectoryEntryReference
       . insertMParam organizerLanguage
       . insertMParam organizerSentBy
-      . insertMParam organizerEmail
+      . insertParamRepeatedly organizerEmails
       $ propertyTypeB organizerCalAddress
 
 makeOrganizer :: CalAddress -> Organizer
@@ -4986,7 +5234,7 @@ makeOrganizer calAddress =
       organizerDirectoryEntryReference = Nothing,
       organizerLanguage = Nothing,
       organizerSentBy = Nothing,
-      organizerEmail = Nothing
+      organizerEmails = []
     }
 
 -- |
@@ -6914,7 +7162,8 @@ instance IsProperty Trigger where
       Just ValueDataTypeDateTime -> do
         let relatedName = parameterName (Proxy :: Proxy AlarmTriggerRelationship)
         forM_ (M.lookup relatedName (contentLineValueParams clv)) $
-          emitFixableError . PropertyFixableErrorPropertyType . PropertyTypeFixableErrorParameterOmitted relatedName
+          mapM_ $
+            emitFixableError . PropertyFixableErrorPropertyType . PropertyTypeFixableErrorParameterOmitted relatedName
         conformMapAll PropertyParseErrorPropertyType PropertyFixableErrorPropertyType id $ TriggerDateTime <$> dateTimeUTCP clv
       Just ValueDataTypeDuration -> parseDurationTrigger
       Just _ -> unfixableError $ PropertyParseErrorValueMismatch "TRIGGER" mValue (Just ValueDataTypeDuration) [ValueDataTypeDateTime]
@@ -8861,7 +9110,7 @@ instance IsProperty Link where
   --                     ; and the order is not significant.
   -- @
   propertyB Link {..} =
-    insertParamNE linkRelations $
+    insertParamRepeatedly (NE.toList linkRelations) $
       insertMParam linkFormatType $
         insertMParam linkLabel $
           insertMParam linkLanguage $

@@ -26,6 +26,8 @@ module ICal.Interop.Avoid
     roundToMicro,
     withoutBackslashes,
     withOneValuePerOtherParameter,
+    withOneOccurrencePerOtherParameter,
+    withOneEmailPerCalendarUser,
     withoutBackslashesBeforeSeparators,
     xNamedOtherProperties,
     xNamed,
@@ -53,7 +55,6 @@ import qualified Data.List.NonEmpty as NE
 import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as M
 import Data.Maybe (fromMaybe, mapMaybe)
-import Data.Proxy (Proxy (..))
 import Data.Set (Set)
 import qualified Data.Set as S
 import qualified Data.Set.NonEmpty as NES
@@ -315,7 +316,22 @@ withoutBackslashes = \case
 -- no field for, for implementations that take its values as one.
 withOneValuePerOtherParameter :: Calendar -> Calendar
 withOneValuePerOtherParameter =
-  everywhere (M.map (\(value :| _) -> value :| []) :: Map ParamName (NonEmpty ParamValue) -> Map ParamName (NonEmpty ParamValue))
+  everywhere (M.map (NE.map (\(value :| _) -> value :| [])) :: Map ParamName (NonEmpty (NonEmpty ParamValue)) -> Map ParamName (NonEmpty (NonEmpty ParamValue)))
+
+-- | Keeps only the first occurrence of each parameter of a property that ical
+-- has no field for, for implementations that do not keep a repeated parameter as
+-- it is.
+withOneOccurrencePerOtherParameter :: Calendar -> Calendar
+withOneOccurrencePerOtherParameter =
+  everywhere (M.map (\(occurrence :| _) -> occurrence :| []) :: Map ParamName (NonEmpty (NonEmpty ParamValue)) -> Map ParamName (NonEmpty (NonEmpty ParamValue)))
+
+-- | Keeps only the first EMAIL of every ATTENDEE and ORGANIZER, for
+-- implementations that drop or merge the occurrences of a repeated parameter.
+withOneEmailPerCalendarUser :: Calendar -> Calendar
+withOneEmailPerCalendarUser =
+  everywhere (\attendee -> attendee {attendeeEmails = take 1 (attendeeEmails attendee)})
+    . everywhere (\attendee -> attendee {bareAttendeeEmails = take 1 (bareAttendeeEmails attendee)})
+    . everywhere (\organizer -> organizer {organizerEmails = take 1 (organizerEmails organizer)})
 
 -- | Keeps only the first value of DELEGATED-FROM, DELEGATED-TO and MEMBER,
 -- for implementations that break a list of quoted values.
@@ -593,7 +609,4 @@ withoutLinkTargets isAvoided =
 -- | For implementations that do not keep a repeated LINKREL as it is.
 withOneLinkRelation :: Calendar -> Calendar
 withOneLinkRelation =
-  let onlyFirst :: NonEmpty a -> NonEmpty a
-      onlyFirst = pure . NE.head
-   in everywhere (\link -> link {linkRelations = onlyFirst (linkRelations link)})
-        . everywhere (\p -> p {otherPropertyParameters = M.adjust onlyFirst (parameterName (Proxy :: Proxy LinkRelation)) (otherPropertyParameters p)})
+  everywhere (\link -> link {linkRelations = pure (NE.head (linkRelations link))})

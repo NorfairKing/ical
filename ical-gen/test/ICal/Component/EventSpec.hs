@@ -489,7 +489,7 @@ spec = do
                   ( "X-ABC-MMSUBJ",
                     OtherProperty
                       { otherPropertyValue = OtherPropertyValueURI "http://www.example.org/mysubj.au",
-                        otherPropertyParameters = M.singleton "FMTTYPE" ("audio/basic" :| [])
+                        otherPropertyParameters = M.singleton "FMTTYPE" (("audio/basic" :| []) :| [])
                       }
                       :| []
                   )

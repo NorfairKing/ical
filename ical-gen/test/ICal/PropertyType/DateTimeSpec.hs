@@ -27,7 +27,7 @@ spec = do
     propertyTypeSpec @DateTime
     propertyTypeRefusesSpec @DateTime
       ContentLineValue
-        { contentLineValueParams = M.singleton "TZID" (pure "America/New_York"),
+        { contentLineValueParams = M.singleton "TZID" (pure (pure "America/New_York")),
           contentLineValueRaw = "20200101"
         }
       (PropertyTypeParseErrorTimeStr "%0Y%m%dT%H%M%S" "20200101")
@@ -73,7 +73,7 @@ spec = do
     propertyTypeParseExampleSpec
       ( ContentLineValue
           { contentLineValueRaw = "19980118T230000",
-            contentLineValueParams = M.singleton "VALUE" ["DATE-TIME"]
+            contentLineValueParams = M.singleton "VALUE" [["DATE-TIME"]]
           }
       )
       (DateTimeFloating $ WholeLocalTime (fromGregorian 1998 01 18) (WholeTimeOfDay 23 00 00))
@@ -97,7 +97,7 @@ spec = do
     propertyTypeParseExampleSpec
       ( ContentLineValue
           { contentLineValueRaw = "19980119T070000Z",
-            contentLineValueParams = M.singleton "VALUE" ["DATE-TIME"]
+            contentLineValueParams = M.singleton "VALUE" [["DATE-TIME"]]
           }
       )
       (DateTimeUTC $ wholeLocalTimeToUTC utc $ WholeLocalTime (fromGregorian 1998 01 19) (WholeTimeOfDay 07 00 00))
@@ -128,7 +128,7 @@ spec = do
       (DateTimeUTC $ wholeLocalTimeToUTC utc $ WholeLocalTime (fromGregorian 1998 01 19) (WholeTimeOfDay 07 00 00))
     propertyTypeParseExampleSpec
       ( ContentLineValue
-          { contentLineValueParams = M.singleton "TZID" ["America/New_York"],
+          { contentLineValueParams = M.singleton "TZID" [["America/New_York"]],
             contentLineValueRaw = "19980119t020000"
           }
       )
@@ -137,7 +137,7 @@ spec = do
     propertyTypeParseExampleSpec
       ( ContentLineValue
           { contentLineValueRaw = "19970714T133000",
-            contentLineValueParams = M.singleton "VALUE" ["DATE-TIME"]
+            contentLineValueParams = M.singleton "VALUE" [["DATE-TIME"]]
           }
       )
       (DateTimeFloating $ WholeLocalTime (fromGregorian 1997 07 14) (WholeTimeOfDay 13 30 00))
@@ -149,7 +149,7 @@ spec = do
     propertyTypeParseExampleSpec
       ( ContentLineValue
           { contentLineValueRaw = "19970714T173000Z",
-            contentLineValueParams = M.singleton "VALUE" ["DATE-TIME"]
+            contentLineValueParams = M.singleton "VALUE" [["DATE-TIME"]]
           }
       )
       (DateTimeUTC $ wholeLocalTimeToUTC utc $ WholeLocalTime (fromGregorian 1997 07 14) (WholeTimeOfDay 17 30 00))
@@ -162,8 +162,8 @@ spec = do
       ( ContentLineValue
           { contentLineValueParams =
               M.fromList
-                [ ("TZID", ["America/New_York"]),
-                  ("VALUE", ["DATE-TIME"])
+                [ ("TZID", [["America/New_York"]]),
+                  ("VALUE", [["DATE-TIME"]])
                 ],
             contentLineValueRaw = "19980119T020000"
           }
@@ -180,7 +180,7 @@ spec = do
     -- @
     propertyTypeExampleSpec
       ( ContentLineValue
-          { contentLineValueParams = M.singleton "TZID" ["America/New_York"],
+          { contentLineValueParams = M.singleton "TZID" [["America/New_York"]],
             contentLineValueRaw = "19980119T020000"
           }
       )
@@ -214,6 +214,6 @@ spec = do
       let clv =
             ContentLineValue
               { contentLineValueRaw = "19970714T173000Z",
-                contentLineValueParams = M.singleton "VALUE" ["DATE"]
+                contentLineValueParams = M.singleton "VALUE" [["DATE"]]
               }
        in runConformStrict (typedPropertyTypeP clv :: Conform PropertyTypeParseError PropertyTypeFixableError Void DateTime) `shouldSatisfy` isLeft

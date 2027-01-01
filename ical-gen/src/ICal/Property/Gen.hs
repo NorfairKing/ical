@@ -489,7 +489,7 @@ instance GenValid OtherProperty where
 -- | A parameter with a type of its own, with values that its grammar allows.
 --
 -- [check:ref KnownParameters]
-genKnownParameter :: Gen (ParamName, NonEmpty ParamValue)
+genKnownParameter :: Gen (ParamName, NonEmpty (NonEmpty ParamValue))
 genKnownParameter =
   oneof
     [ genSingleParameter (Proxy :: Proxy AlternateTextRepresentation),
@@ -515,12 +515,12 @@ genKnownParameter =
       genSingleParameter (Proxy :: Proxy Email),
       genListParameter (Proxy :: Proxy Feature),
       genSingleParameter (Proxy :: Proxy Label),
-      genListParameter (Proxy :: Proxy LinkRelation),
+      genSingleParameter (Proxy :: Proxy LinkRelation),
       genSingleParameter (Proxy :: Proxy Gap)
     ]
 
-genSingleParameter :: forall param. (IsParameter param, GenValid param) => Proxy param -> Gen (ParamName, NonEmpty ParamValue)
-genSingleParameter proxy = (\parameter -> (parameterName proxy, parameterB (parameter :: param) :| [])) <$> genValid
+genSingleParameter :: forall param. (IsParameter param, GenValid param) => Proxy param -> Gen (ParamName, NonEmpty (NonEmpty ParamValue))
+genSingleParameter proxy = (\parameters -> (parameterName proxy, NE.map (pure . parameterB) (parameters :: NonEmpty param))) <$> genValid
 
-genListParameter :: forall param. (IsParameter param, GenValid param) => Proxy param -> Gen (ParamName, NonEmpty ParamValue)
-genListParameter proxy = (\parameters -> (parameterName proxy, NE.map parameterB (parameters :: NonEmpty param))) <$> genValid
+genListParameter :: forall param. (IsParameter param, GenValid param) => Proxy param -> Gen (ParamName, NonEmpty (NonEmpty ParamValue))
+genListParameter proxy = (\occurrences -> (parameterName proxy, NE.map (NE.map parameterB) (occurrences :: NonEmpty (NonEmpty param)))) <$> genValid

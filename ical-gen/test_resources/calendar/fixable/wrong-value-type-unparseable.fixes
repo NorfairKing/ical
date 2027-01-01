@@ -1,16 +1,16 @@
-Property omitted because it did not parse: ContentLine {contentLineName = ContentLineName {unContentLineName = "CREATED"}, contentLineValue = ContentLineValue {contentLineValueParams = fromList [(ParamName {unParamName = "VALUE"},ParamValueUnquoted "DATE" :| [])], contentLineValueRaw = "20200101"}} Unexpected value type.
+Property omitted because it did not parse: ContentLine {contentLineName = ContentLineName {unContentLineName = "CREATED"}, contentLineValue = ContentLineValue {contentLineValueParams = fromList [(ParamName {unParamName = "VALUE"},(ParamValueUnquoted "DATE" :| []) :| [])], contentLineValueRaw = "20200101"}} Unexpected value type.
 actual:    ValueDataTypeDate
 expected:  ValueDataTypeDateTime
 
-Property omitted because it did not parse: ContentLine {contentLineName = ContentLineName {unContentLineName = "LAST-MODIFIED"}, contentLineValue = ContentLineValue {contentLineValueParams = fromList [(ParamName {unParamName = "VALUE"},ParamValueUnquoted "TEXT" :| [])], contentLineValueRaw = "yesterday"}} Unexpected value type.
+Property omitted because it did not parse: ContentLine {contentLineName = ContentLineName {unContentLineName = "LAST-MODIFIED"}, contentLineValue = ContentLineValue {contentLineValueParams = fromList [(ParamName {unParamName = "VALUE"},(ParamValueUnquoted "TEXT" :| []) :| [])], contentLineValueRaw = "yesterday"}} Unexpected value type.
 actual:    ValueDataTypeText
 expected:  ValueDataTypeDateTime
 
-Property omitted because it did not parse: ContentLine {contentLineName = ContentLineName {unContentLineName = "REQUEST-STATUS"}, contentLineValue = ContentLineValue {contentLineValueParams = fromList [(ParamName {unParamName = "VALUE"},ParamValueUnquoted "INTEGER" :| [])], contentLineValueRaw = "2"}} Unexpected value type.
+Property omitted because it did not parse: ContentLine {contentLineName = ContentLineName {unContentLineName = "REQUEST-STATUS"}, contentLineValue = ContentLineValue {contentLineValueParams = fromList [(ParamName {unParamName = "VALUE"},(ParamValueUnquoted "INTEGER" :| []) :| [])], contentLineValueRaw = "2"}} Unexpected value type.
 actual:    ValueDataTypeInteger
 expected:  ValueDataTypeText
 
-Property omitted because it did not parse: ContentLine {contentLineName = ContentLineName {unContentLineName = "COMPLETED"}, contentLineValue = ContentLineValue {contentLineValueParams = fromList [(ParamName {unParamName = "VALUE"},ParamValueUnquoted "DATE" :| [])], contentLineValueRaw = "20200101"}} Unexpected value type.
+Property omitted because it did not parse: ContentLine {contentLineName = ContentLineName {unContentLineName = "COMPLETED"}, contentLineValue = ContentLineValue {contentLineValueParams = fromList [(ParamName {unParamName = "VALUE"},(ParamValueUnquoted "DATE" :| []) :| [])], contentLineValueRaw = "20200101"}} Unexpected value type.
 actual:    ValueDataTypeDate
 expected:  ValueDataTypeDateTime
 

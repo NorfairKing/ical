@@ -251,8 +251,8 @@ libicalExclusions =
             ( \p ->
                 p
                   { otherPropertyParameters =
-                      M.adjust (NE.map (withoutPrefixOf displayValues)) (parameterName (Proxy :: Proxy Display))
-                        . M.adjust (NE.map (withoutPrefixOf featureValues)) (parameterName (Proxy :: Proxy Feature))
+                      M.adjust (NE.map (NE.map (withoutPrefixOf displayValues))) (parameterName (Proxy :: Proxy Display))
+                        . M.adjust (NE.map (NE.map (withoutPrefixOf featureValues))) (parameterName (Proxy :: Proxy Feature))
                         $ otherPropertyParameters p
                   }
             )

@@ -15,6 +15,7 @@ import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.Map.Strict as M
 import qualified Data.Set as S
 import qualified Data.Set.NonEmpty as NES
+import Data.Text (Text)
 import qualified Data.Text as T
 import Data.Time
 import Data.Void
@@ -46,6 +47,12 @@ spec = do
       "BEGIN;VALUE=TEXT:VEVENT"
       (Begin "VEVENT")
       (PropertyFixableErrorDelimiterParameterOmitted "BEGIN" "VALUE" ("TEXT" :| []) :| [])
+    propertyFixesSpec
+      "BEGIN;X-A=b;X-A=c:VEVENT"
+      (Begin "VEVENT")
+      ( PropertyFixableErrorDelimiterParameterOmitted "BEGIN" "X-A" ("b" :| [])
+          :| [PropertyFixableErrorDelimiterParameterOmitted "BEGIN" "X-A" ("c" :| [])]
+      )
 
   describe "End" $ do
     propertyExampleSpec "END:VEVENT" (End "VEVENT")
@@ -199,6 +206,36 @@ spec = do
       (AttachmentURI (Just (FormatType (RegName "text") (RegName "plain"))) "https://example.com/a.txt")
     -- [check:tag PropertyParseErrorValueMismatch] Make sure that this still reaches the error.
     propertyRefusesSpec @Attachment "ATTACH;VALUE=TEXT:foo" (PropertyParseErrorValueMismatch "ATTACH" (Just ValueDataTypeText) (Just ValueDataTypeURI) [ValueDataTypeBinary])
+    -- Only the grammar of a BINARY value names VALUE and ENCODING, which has each
+    -- of them once.
+    --
+    -- [section 3.8.1.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.1)
+    --
+    -- @
+    -- attach     = "ATTACH" attachparam ( ":" uri ) /
+    --              (
+    --                ";" "ENCODING" "=" "BASE64"
+    --                ";" "VALUE" "=" "BINARY"
+    --                ":" binary
+    --              )
+    --              CRLF
+    -- @
+    propertyFixesSpec
+      "ATTACH;ENCODING=BASE64;ENCODING=BASE64;VALUE=BINARY:YQ=="
+      (AttachmentBinary Nothing (Binary "a"))
+      [PropertyFixableErrorDuplicateParameter "ENCODING"]
+    propertyFixesSpec
+      "ATTACH;FMTTYPE=text/html;FMTTYPE=text/plain;ENCODING=BASE64;VALUE=BINARY:YQ=="
+      (AttachmentBinary (Just (FormatType (RegName "text") (RegName "plain"))) (Binary "a"))
+      [PropertyFixableErrorDuplicateParameter "FMTTYPE"]
+    propertyFixesSpec
+      "ATTACH;ENCODING=BASE64;VALUE=BINARY;VALUE=binary:YQ=="
+      (AttachmentBinary Nothing (Binary "a"))
+      [PropertyFixableErrorDuplicateParameter "VALUE"]
+    propertyFixesSpec
+      "ATTACH;VALUE=BINARY;VALUE=URI:https://example.com/a"
+      (AttachmentURI Nothing "https://example.com/a")
+      [PropertyFixableErrorDuplicateParameter "VALUE"]
     -- From [Erratum 5602](https://www.rfc-editor.org/errata/eid5602):
     --
     -- @
@@ -455,7 +492,7 @@ spec = do
     propertyFixesSpec
       "COMPLETED;VALUE=TEXT:20200101T000000Z"
       (DateTimeCompleted (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 2020 01 01) (WholeTimeOfDay 00 00 00))))
-      (PropertyFixableErrorWrongValueDataType "COMPLETED" ("TEXT" :| []) ValueDataTypeDateTime :| [])
+      (PropertyFixableErrorWrongValueDataType "COMPLETED" (("TEXT" :| []) :| []) ValueDataTypeDateTime :| [])
 
     -- [section 3.8.2.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.1)
     --
@@ -472,11 +509,11 @@ spec = do
     propertyFixesSpec
       "DTSTAMP;VALUE=TEXT:20200101T000000Z"
       (DateTimeStamp (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 2020 01 01) (WholeTimeOfDay 00 00 00))))
-      (PropertyFixableErrorWrongValueDataType "DTSTAMP" ("TEXT" :| []) ValueDataTypeDateTime :| [])
+      (PropertyFixableErrorWrongValueDataType "DTSTAMP" (("TEXT" :| []) :| []) ValueDataTypeDateTime :| [])
     propertyFixesSpec
       "DTSTAMP;VALUE=DATE;TZID=Europe/Zurich:20200101T120000"
       (DateTimeStamp (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 2020 01 01) (WholeTimeOfDay 12 00 00))))
-      ( PropertyFixableErrorWrongValueDataType "DTSTAMP" ("DATE" :| []) ValueDataTypeDateTime
+      ( PropertyFixableErrorWrongValueDataType "DTSTAMP" (("DATE" :| []) :| []) ValueDataTypeDateTime
           :| [PropertyFixableErrorDateTimeNotUTC (DateTimeZoned "Europe/Zurich" (WholeLocalTime (fromGregorian 2020 01 01) (WholeTimeOfDay 12 00 00)))]
       )
     propertyParseExampleSpec
@@ -774,19 +811,34 @@ spec = do
     propertyFixesSpec
       "CREATED;VALUE=TEXT:20200101T000000Z"
       (Created (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 2020 01 01) (WholeTimeOfDay 00 00 00))))
-      (PropertyFixableErrorWrongValueDataType "CREATED" ("TEXT" :| []) ValueDataTypeDateTime :| [])
+      (PropertyFixableErrorWrongValueDataType "CREATED" (("TEXT" :| []) :| []) ValueDataTypeDateTime :| [])
     propertyFixesSpec
       "CREATED;VALUE=TEXT,URI:20200101T000000Z"
       (Created (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 2020 01 01) (WholeTimeOfDay 00 00 00))))
-      (PropertyFixableErrorWrongValueDataType "CREATED" ("TEXT" :| ["URI"]) ValueDataTypeDateTime :| [])
+      (PropertyFixableErrorWrongValueDataType "CREATED" (("TEXT" :| ["URI"]) :| []) ValueDataTypeDateTime :| [])
+    propertyParseExampleSpec
+      "CREATED;VALUE=DATE-TIME;VALUE=DATE-TIME:20200101T000000Z"
+      (Created (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 2020 01 01) (WholeTimeOfDay 00 00 00))))
+    propertyFixesSpec
+      "CREATED;VALUE=TEXT;VALUE=DATE-TIME:20200101T000000Z"
+      (Created (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 2020 01 01) (WholeTimeOfDay 00 00 00))))
+      (PropertyFixableErrorPropertyType (PropertyTypeFixableErrorParameter (ParameterParseFixableErrorConflictingOccurrences "VALUE" [["TEXT"], ["DATE-TIME"]])) :| [])
+    propertyFixesSpec
+      "CREATED;VALUE=DATE-TIME;VALUE=TEXT:20200101T000000Z"
+      (Created (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 2020 01 01) (WholeTimeOfDay 00 00 00))))
+      (PropertyFixableErrorWrongValueDataType "CREATED" [["DATE-TIME"], ["TEXT"]] ValueDataTypeDateTime :| [])
+    propertyFixesSpec
+      "CREATED;VALUE=TEXT;VALUE=TEXT:20200101T000000Z"
+      (Created (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 2020 01 01) (WholeTimeOfDay 00 00 00))))
+      (PropertyFixableErrorWrongValueDataType "CREATED" [["TEXT"], ["TEXT"]] ValueDataTypeDateTime :| [])
     propertyFixesSpec
       "CREATED;VALUE=\"TEXT\":20200101T000000Z"
       (Created (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 2020 01 01) (WholeTimeOfDay 00 00 00))))
-      (PropertyFixableErrorWrongValueDataType "CREATED" (ParamValueQuoted "TEXT" :| []) ValueDataTypeDateTime :| [])
+      (PropertyFixableErrorWrongValueDataType "CREATED" ((ParamValueQuoted "TEXT" :| []) :| []) ValueDataTypeDateTime :| [])
     propertyFixesSpec
       "CREATED;VALUE=\"a b\":20200101T000000Z"
       (Created (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 2020 01 01) (WholeTimeOfDay 00 00 00))))
-      (PropertyFixableErrorWrongValueDataType "CREATED" (ParamValueQuoted "a b" :| []) ValueDataTypeDateTime :| [])
+      (PropertyFixableErrorWrongValueDataType "CREATED" ((ParamValueQuoted "a b" :| []) :| []) ValueDataTypeDateTime :| [])
     propertyFixesSpec
       "CREATED;VALUE=\"DATE-TIME\":20200101T000000Z"
       (Created (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 2020 01 01) (WholeTimeOfDay 00 00 00))))
@@ -794,7 +846,7 @@ spec = do
     propertyFixesSpec
       "CREATED;VALUE=TEXT;TZID=America/New_York:20200101T000000Z"
       (Created (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 2020 01 01) (WholeTimeOfDay 00 00 00))))
-      ( PropertyFixableErrorWrongValueDataType "CREATED" ("TEXT" :| []) ValueDataTypeDateTime
+      ( PropertyFixableErrorWrongValueDataType "CREATED" (("TEXT" :| []) :| []) ValueDataTypeDateTime
           :| [PropertyFixableErrorPropertyType (PropertyTypeFixableErrorParameterOmitted "TZID" ("America/New_York" :| []))]
       )
     propertyRefusesSpec @Created "CREATED;VALUE=DATE:20200101" (PropertyParseErrorPropertyType (PropertyTypeParseErrorUnexpectedValueType ValueDataTypeDate ValueDataTypeDateTime))
@@ -812,6 +864,28 @@ spec = do
   describe "Summary" $ do
     genValidSpec @Summary
     propertySpec @Summary
+    -- [section 3.8.1.12](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.12)
+    --
+    -- @
+    -- ; The following are OPTIONAL,
+    -- ; but MUST NOT occur more than once.
+    -- ;
+    -- (";" altrepparam) / (";" languageparam) /
+    -- ;
+    -- ; The following is OPTIONAL,
+    -- ; and MAY occur more than once.
+    -- ;
+    -- (";" other-param)
+    -- @
+    propertyFixesSpec
+      "SUMMARY;LANGUAGE=en;LANGUAGE=en;LANGUAGE=de;ALTREP=\"https://example.com/a\";ALTREP=\"https://example.com/b\":hi"
+      ( (makeSummary "hi")
+          { summaryAlternateTextRepresentation = Just "https://example.com/b",
+            summaryLanguage = Just "de"
+          }
+      )
+      [PropertyFixableErrorDuplicateParameter "ALTREP", PropertyFixableErrorDuplicateParameter "LANGUAGE"]
+    propertyParseExampleSpec "SUMMARY;X-A=1;X-A=2;CUTYPE=ROOM;CUTYPE=GROUP;VALUE=TEXT;VALUE=TEXT:hi" (makeSummary "hi")
     propertyRefusesSpec @Summary "SUMMARY;VALUE=URI:foo" (PropertyParseErrorPropertyType (PropertyTypeParseErrorUnexpectedValueType ValueDataTypeURI ValueDataTypeText))
     -- [section 3.8.1.12](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.12)
     --
@@ -981,7 +1055,7 @@ spec = do
     propertyFixesSpec
       "LAST-MODIFIED;VALUE=TEXT:20200101T000000Z"
       (LastModified (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 2020 01 01) (WholeTimeOfDay 00 00 00))))
-      (PropertyFixableErrorWrongValueDataType "LAST-MODIFIED" ("TEXT" :| []) ValueDataTypeDateTime :| [])
+      (PropertyFixableErrorWrongValueDataType "LAST-MODIFIED" (("TEXT" :| []) :| []) ValueDataTypeDateTime :| [])
     -- From the spec:
     -- [section 3.8.7.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.7.3)
     --
@@ -2000,7 +2074,21 @@ spec = do
       "ATTENDEE;CN=Cyrus Daboo;EMAIL=cyrus@example.com:mailto:opaque-token-1234@example.com"
       ( (makeAttendee "mailto:opaque-token-1234@example.com")
           { attendeeCommonName = Just "Cyrus Daboo",
-            attendeeEmail = Just "cyrus@example.com"
+            attendeeEmails = ["cyrus@example.com"]
+          }
+      )
+
+    -- No grammar limits how often EMAIL occurs, but each has one value.
+    --
+    -- [RFC 7986 section 6.2](https://datatracker.ietf.org/doc/html/rfc7986#section-6.2)
+    --
+    -- @
+    -- emailparam = "EMAIL" "=" param-value
+    -- @
+    propertyExampleSpec
+      "ATTENDEE;EMAIL=b@example.com;EMAIL=a@example.com;EMAIL=b@example.com:mailto:c@example.com"
+      ( (makeAttendee "mailto:c@example.com")
+          { attendeeEmails = ["b@example.com", "a@example.com", "b@example.com"]
           }
       )
 
@@ -2051,6 +2139,105 @@ spec = do
           }
       )
 
+    -- Each of these has a list of values, so repeating one loses none of them.
+    --
+    -- [section 3.2.11](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.11)
+    --
+    -- @
+    -- memberparam        = "MEMBER" "=" DQUOTE cal-address DQUOTE
+    --                      *("," DQUOTE cal-address DQUOTE)
+    -- @
+    propertyFixesSpec
+      "ATTENDEE;MEMBER=\"mailto:b@example.com\",\"mailto:a@example.com\";MEMBER=\"mailto:c@example.com\";MEMBER=\"mailto:a@example.com\":mailto:d@example.com"
+      ( (makeAttendee "mailto:d@example.com")
+          { attendeeMemberships = [Membership "mailto:b@example.com", Membership "mailto:a@example.com", Membership "mailto:c@example.com", Membership "mailto:a@example.com"]
+          }
+      )
+      ( PropertyFixableErrorListParameterRepeated
+          "MEMBER"
+          [ [ParamValueQuoted "mailto:b@example.com", ParamValueQuoted "mailto:a@example.com"],
+            [ParamValueQuoted "mailto:c@example.com"],
+            [ParamValueQuoted "mailto:a@example.com"]
+          ]
+          :| []
+      )
+    propertyFixesSpec
+      "ATTENDEE;DELEGATED-TO=\"mailto:a@example.com\";DELEGATED-TO=\"mailto:b@example.com\";DELEGATED-FROM=\"mailto:c@example.com\";DELEGATED-FROM=\"mailto:d@example.com\":mailto:e@example.com"
+      ( (makeAttendee "mailto:e@example.com")
+          { attendeeDelegators = [Delegator "mailto:c@example.com", Delegator "mailto:d@example.com"],
+            attendeeDelegatees = [Delegatee "mailto:a@example.com", Delegatee "mailto:b@example.com"]
+          }
+      )
+      ( PropertyFixableErrorListParameterRepeated "DELEGATED-FROM" [[ParamValueQuoted "mailto:c@example.com"], [ParamValueQuoted "mailto:d@example.com"]]
+          :| [PropertyFixableErrorListParameterRepeated "DELEGATED-TO" [[ParamValueQuoted "mailto:a@example.com"], [ParamValueQuoted "mailto:b@example.com"]]]
+      )
+    -- An occurrence that does not parse does not cost the property the others.
+    propertyFixesSpec
+      "ATTENDEE;MEMBER=foo;MEMBER=\"mailto:a@example.com\":mailto:c@example.com"
+      ( (makeAttendee "mailto:c@example.com")
+          { attendeeMemberships = [Membership "mailto:a@example.com"]
+          }
+      )
+      (PropertyFixableErrorPropertyType (PropertyTypeFixableErrorParameter (ParameterParseFixableErrorUnparsableOccurrenceOmitted "MEMBER" ["foo"] (ParameterParseErrorUnquotedParameterFound "foo"))) :| [])
+    propertyFixesSpec
+      "ATTENDEE;MEMBER=\"mailto:a@example.com\";MEMBER=foo:mailto:c@example.com"
+      ( (makeAttendee "mailto:c@example.com")
+          { attendeeMemberships = [Membership "mailto:a@example.com"]
+          }
+      )
+      (PropertyFixableErrorPropertyType (PropertyTypeFixableErrorParameter (ParameterParseFixableErrorUnparsableOccurrenceOmitted "MEMBER" ["foo"] (ParameterParseErrorUnquotedParameterFound "foo"))) :| [])
+    propertyFixesSpec
+      "ATTENDEE;MEMBER=\"mailto:a@example.com\";MEMBER=foo;MEMBER=\"mailto:b@example.com\":mailto:c@example.com"
+      ( (makeAttendee "mailto:c@example.com")
+          { attendeeMemberships = [Membership "mailto:a@example.com", Membership "mailto:b@example.com"]
+          }
+      )
+      ( PropertyFixableErrorPropertyType (PropertyTypeFixableErrorParameter (ParameterParseFixableErrorUnparsableOccurrenceOmitted "MEMBER" ["foo"] (ParameterParseErrorUnquotedParameterFound "foo")))
+          :| [PropertyFixableErrorListParameterRepeated "MEMBER" [[ParamValueQuoted "mailto:a@example.com"], [ParamValueQuoted "mailto:b@example.com"]]]
+      )
+    propertyFixesSpec
+      "ATTENDEE;DELEGATED-TO=;DELEGATED-TO=\"mailto:a@example.com\":mailto:c@example.com"
+      ( (makeAttendee "mailto:c@example.com")
+          { attendeeDelegatees = [Delegatee "mailto:a@example.com"]
+          }
+      )
+      (PropertyFixableErrorPropertyType (PropertyTypeFixableErrorParameter (ParameterParseFixableErrorUnparsableOccurrenceOmitted "DELEGATED-TO" [""] (ParameterParseErrorUnquotedParameterFound ""))) :| [])
+    propertyFixesSpec
+      "ATTENDEE;DELEGATED-TO=\"mailto:a@example.com\";DELEGATED-TO=:mailto:c@example.com"
+      ( (makeAttendee "mailto:c@example.com")
+          { attendeeDelegatees = [Delegatee "mailto:a@example.com"]
+          }
+      )
+      (PropertyFixableErrorPropertyType (PropertyTypeFixableErrorParameter (ParameterParseFixableErrorUnparsableOccurrenceOmitted "DELEGATED-TO" [""] (ParameterParseErrorUnquotedParameterFound ""))) :| [])
+    propertyFixesSpec
+      "ATTENDEE;RSVP=maybe;RSVP=TRUE:mailto:c@example.com"
+      ( (makeAttendee "mailto:c@example.com")
+          { attendeeRSVPExpectation = RSVPExpectationTrue
+          }
+      )
+      (PropertyFixableErrorPropertyType (PropertyTypeFixableErrorParameter (ParameterParseFixableErrorUnparsableOccurrenceOmitted "RSVP" ["maybe"] (ParameterParseErrorUnknownRSVPExpectation "maybe"))) :| [])
+    propertyFixesSpec
+      "ATTENDEE;RSVP=TRUE;RSVP=maybe:mailto:c@example.com"
+      ( (makeAttendee "mailto:c@example.com")
+          { attendeeRSVPExpectation = RSVPExpectationTrue
+          }
+      )
+      (PropertyFixableErrorPropertyType (PropertyTypeFixableErrorParameter (ParameterParseFixableErrorUnparsableOccurrenceOmitted "RSVP" ["maybe"] (ParameterParseErrorUnknownRSVPExpectation "maybe"))) :| [])
+    -- An EMAIL has one value, and can be repeated instead.
+    --
+    -- [RFC 7986 section 6.2](https://datatracker.ietf.org/doc/html/rfc7986#section-6.2)
+    --
+    -- @
+    -- emailparam = "EMAIL" "=" param-value
+    -- @
+    propertyFixesSpec
+      "ATTENDEE;EMAIL=a@example.com,b@example.com;EMAIL=c@example.com:mailto:d@example.com"
+      ( (makeAttendee "mailto:d@example.com")
+          { attendeeEmails = ["a@example.com", "b@example.com", "c@example.com"]
+          }
+      )
+      (PropertyFixableErrorPropertyType (PropertyTypeFixableErrorParameter (ParameterParseFixableErrorListInsteadOfOccurrences "EMAIL" ["a@example.com", "b@example.com"])) :| [])
+
   describe "BareAttendee" $ do
     genValidSpec @BareAttendee
     propertySpec @BareAttendee
@@ -2062,7 +2249,13 @@ spec = do
       "ATTENDEE;EMAIL=a@example.com;LANGUAGE=en:mailto:a@example.org"
       ( (makeBareAttendee "mailto:a@example.org")
           { bareAttendeeLanguage = Just "en",
-            bareAttendeeEmail = Just "a@example.com"
+            bareAttendeeEmails = ["a@example.com"]
+          }
+      )
+    propertyExampleSpec
+      "ATTENDEE;EMAIL=b@example.com;EMAIL=a@example.com;EMAIL=b@example.com:mailto:c@example.com"
+      ( (makeBareAttendee "mailto:c@example.com")
+          { bareAttendeeEmails = ["b@example.com", "a@example.com", "b@example.com"]
           }
       )
 
@@ -2071,6 +2264,12 @@ spec = do
       "ATTENDEE;ROLE=CHAIR:mailto:a@example.com"
       (makeBareAttendee "mailto:a@example.com")
       (PropertyFixableErrorParticipationParameterOmitted "ROLE" ("CHAIR" :| []) :| [])
+    propertyFixesSpec
+      "ATTENDEE;ROLE=CHAIR;ROLE=NON-PARTICIPANT:mailto:a@example.com"
+      (makeBareAttendee "mailto:a@example.com")
+      ( PropertyFixableErrorDuplicateParameter "ROLE"
+          :| [PropertyFixableErrorParticipationParameterOmitted "ROLE" ("NON-PARTICIPANT" :| [])]
+      )
 
     -- Every one of these parameters is reported on its own, also when it has
     -- its default value or a value that its grammar does not allow.
@@ -2079,7 +2278,7 @@ spec = do
       "ATTENDEE;CN=a;CUTYPE=INDIVIDUAL;DELEGATED-FROM=b;DELEGATED-TO=c;DIR=d;EMAIL=e;LANGUAGE=en;MEMBER=f,g;PARTSTAT=NEEDS-ACTION;ROLE=REQ-PARTICIPANT;RSVP=FALSE;SENT-BY=h:mailto:a@example.com"
       ( (makeBareAttendee "mailto:a@example.com")
           { bareAttendeeLanguage = Just "en",
-            bareAttendeeEmail = Just "e"
+            bareAttendeeEmails = ["e"]
           }
       )
       ( PropertyFixableErrorParticipationParameterOmitted "CN" ("a" :| [])
@@ -2601,6 +2800,12 @@ spec = do
       (TriggerDateTime (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 1998 01 01) (WholeTimeOfDay 05 00 00))))
       (PropertyFixableErrorPropertyType (PropertyTypeFixableErrorParameterOmitted "RELATED" (ParamValueUnquoted "END" :| [])) :| [])
     propertyFixesSpec
+      "TRIGGER;VALUE=DATE-TIME;RELATED=START;RELATED=END:19980101T050000Z"
+      (TriggerDateTime (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 1998 01 01) (WholeTimeOfDay 05 00 00))))
+      ( PropertyFixableErrorDuplicateParameter "RELATED"
+          :| [PropertyFixableErrorPropertyType (PropertyTypeFixableErrorParameterOmitted "RELATED" (ParamValueUnquoted "END" :| []))]
+      )
+    propertyFixesSpec
       "TRIGGER;VALUE=DATE-TIME;RELATED=MIDDLE:19980101T050000Z"
       (TriggerDateTime (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 1998 01 01) (WholeTimeOfDay 05 00 00))))
       (PropertyFixableErrorPropertyType (PropertyTypeFixableErrorParameterOmitted "RELATED" (ParamValueUnquoted "MIDDLE" :| [])) :| [])
@@ -2637,7 +2842,7 @@ spec = do
     propertyFixesSpec
       "REQUEST-STATUS;VALUE=INTEGER:2.0;Success"
       (makeRequestStatus (RequestStatusCode (RequestStatusLevel "2") (RequestStatusLevel "0") Nothing) "Success")
-      (PropertyFixableErrorWrongValueDataType "REQUEST-STATUS" ("INTEGER" :| []) ValueDataTypeText :| [])
+      (PropertyFixableErrorWrongValueDataType "REQUEST-STATUS" (("INTEGER" :| []) :| []) ValueDataTypeText :| [])
     propertyRefusesSpec @RequestStatus "REQUEST-STATUS;VALUE=INTEGER:2" (PropertyParseErrorPropertyType (PropertyTypeParseErrorUnexpectedValueType ValueDataTypeInteger ValueDataTypeText))
     -- [check:tag PropertyParseErrorUnReadableStatusCode] Make sure that this still reaches the error.
     propertyRefusesSpec @RequestStatus "REQUEST-STATUS:success;Success" (PropertyParseErrorUnReadableStatusCode "success;Success")
@@ -2761,8 +2966,75 @@ spec = do
   describe "Image" $ do
     genValidSpec @Image
     propertySpec @Image
+    -- [RFC 7986 section 6.1](https://datatracker.ietf.org/doc/html/rfc7986#section-6.1)
+    --
+    -- @
+    -- displayparam = "DISPLAY" "=" displayval *("," displayval)
+    -- @
+    propertyFixesSpec
+      "IMAGE;VALUE=URI;DISPLAY=THUMBNAIL;DISPLAY=GRAPHIC:https://example.com/a.png"
+      Image
+        { imageContents = Left "https://example.com/a.png",
+          imageFormatType = Nothing,
+          imageAlternateTextRepresentation = Nothing,
+          imageDisplay = DisplayThumbnail :| [DisplayGraphic]
+        }
+      (PropertyFixableErrorListParameterRepeated "DISPLAY" [["THUMBNAIL"], ["GRAPHIC"]] :| [])
+    propertyFixesSpec
+      "IMAGE;VALUE=URI;DISPLAY=;DISPLAY=GRAPHIC:https://example.com/a.png"
+      Image
+        { imageContents = Left "https://example.com/a.png",
+          imageFormatType = Nothing,
+          imageAlternateTextRepresentation = Nothing,
+          imageDisplay = [DisplayGraphic]
+        }
+      (PropertyFixableErrorPropertyType (PropertyTypeFixableErrorParameter (ParameterParseFixableErrorUnparsableOccurrenceOmitted "DISPLAY" [""] (ParameterParseErrorInvalidValue ""))) :| [])
+    propertyFixesSpec
+      "IMAGE;VALUE=URI;DISPLAY=GRAPHIC;DISPLAY=\"A B\":https://example.com/a.png"
+      Image
+        { imageContents = Left "https://example.com/a.png",
+          imageFormatType = Nothing,
+          imageAlternateTextRepresentation = Nothing,
+          imageDisplay = [DisplayGraphic]
+        }
+      (PropertyFixableErrorPropertyType (PropertyTypeFixableErrorParameter (ParameterParseFixableErrorUnparsableOccurrenceOmitted "DISPLAY" [ParamValueQuoted "A B"] (ParameterParseErrorInvalidValue "A B"))) :| [])
     propertyRefusesSpec @Image "IMAGE;VALUE=TEXT:foo" (PropertyParseErrorValueMismatch "IMAGE" (Just ValueDataTypeText) Nothing [ValueDataTypeURI, ValueDataTypeBinary])
     propertyRefusesSpec @Image "IMAGE:https://example.com/a.png" (PropertyParseErrorValueMismatch "IMAGE" Nothing Nothing [ValueDataTypeURI, ValueDataTypeBinary])
+
+    -- Both alternatives of the grammar have VALUE once, but only the one for a
+    -- BINARY value names ENCODING.
+    --
+    -- [RFC 7986 section 5.10](https://datatracker.ietf.org/doc/html/rfc7986#section-5.10)
+    --
+    -- @
+    -- (
+    --   ";" "VALUE" "=" "URI"
+    --   ":" uri
+    -- ) /
+    -- (
+    --   ";" "ENCODING" "=" "BASE64"
+    --   ";" "VALUE" "=" "BINARY"
+    --   ":" binary
+    -- )
+    -- @
+    propertyFixesSpec
+      "IMAGE;VALUE=URI;VALUE=URI:https://example.com/a.png"
+      Image
+        { imageContents = Left "https://example.com/a.png",
+          imageFormatType = Nothing,
+          imageAlternateTextRepresentation = Nothing,
+          imageDisplay = [DisplayBadge]
+        }
+      [PropertyFixableErrorDuplicateParameter "VALUE"]
+    propertyFixesSpec
+      "IMAGE;ENCODING=BASE64;ENCODING=BASE64;VALUE=BINARY:YQ=="
+      Image
+        { imageContents = Right (Binary "a"),
+          imageFormatType = Nothing,
+          imageAlternateTextRepresentation = Nothing,
+          imageDisplay = [DisplayBadge]
+        }
+      [PropertyFixableErrorDuplicateParameter "ENCODING"]
 
     -- [RFC 7986 section 5.10](https://datatracker.ietf.org/doc/html/rfc7986#section-5.10)
     --
@@ -2961,6 +3233,32 @@ spec = do
   describe "Conference" $ do
     genValidSpec @Conference
     propertySpec @Conference
+    -- [RFC 7986 section 6.3](https://datatracker.ietf.org/doc/html/rfc7986#section-6.3)
+    --
+    -- @
+    -- featureparam = "FEATURE" "=" featuretext *("," featuretext)
+    -- @
+    propertyFixesSpec
+      "CONFERENCE;VALUE=URI;FEATURE=VIDEO;FEATURE=AUDIO,CHAT:https://example.com/chat"
+      ( (makeConference "https://example.com/chat")
+          { conferenceFeatures = [FeatureVideo, FeatureAudio, FeatureChat]
+          }
+      )
+      (PropertyFixableErrorListParameterRepeated "FEATURE" [["VIDEO"], ["AUDIO", "CHAT"]] :| [])
+    propertyFixesSpec
+      "CONFERENCE;VALUE=URI;FEATURE=;FEATURE=VIDEO:https://example.com/chat"
+      ( (makeConference "https://example.com/chat")
+          { conferenceFeatures = [FeatureVideo]
+          }
+      )
+      (PropertyFixableErrorPropertyType (PropertyTypeFixableErrorParameter (ParameterParseFixableErrorUnparsableOccurrenceOmitted "FEATURE" [""] (ParameterParseErrorInvalidValue ""))) :| [])
+    propertyFixesSpec
+      "CONFERENCE;VALUE=URI;FEATURE=VIDEO;FEATURE=\"A B\":https://example.com/chat"
+      ( (makeConference "https://example.com/chat")
+          { conferenceFeatures = [FeatureVideo]
+          }
+      )
+      (PropertyFixableErrorPropertyType (PropertyTypeFixableErrorParameter (ParameterParseFixableErrorUnparsableOccurrenceOmitted "FEATURE" [ParamValueQuoted "A B"] (ParameterParseErrorInvalidValue "A B"))) :| [])
 
     -- [RFC 7986 section 3](https://datatracker.ietf.org/doc/html/rfc7986#section-3)
     --
@@ -3165,6 +3463,18 @@ spec = do
   describe "Link" $ do
     genValidSpec @Link
     propertySpec @Link
+    -- [RFC 9253 section 8.2](https://datatracker.ietf.org/doc/html/rfc9253#section-8.2)
+    --
+    -- @
+    -- 1*(";" linkrelparam)
+    -- @
+    propertyFixesSpec
+      "LINK;LINKREL=about,related;VALUE=UID:a"
+      ( (makeLink (LinkRelationToken "about") (LinkTargetUID (UID "a")))
+          { linkRelations = LinkRelationToken "about" :| [LinkRelationToken "related"]
+          }
+      )
+      (PropertyFixableErrorPropertyType (PropertyTypeFixableErrorParameter (ParameterParseFixableErrorListInsteadOfOccurrences "LINKREL" ["about", "related"])) :| [])
 
     -- [section 8.2 of RFC 9253](https://datatracker.ietf.org/doc/html/rfc9253#section-8.2)
     --
@@ -3332,12 +3642,12 @@ spec = do
               otherPropertyValueType value `shouldBe` valueType
     let typedContentLineValue valueType raw =
           ContentLineValue
-            { contentLineValueParams = M.singleton "VALUE" (ParamValueUnquoted valueType :| []),
+            { contentLineValueParams = M.singleton "VALUE" ((ParamValueUnquoted valueType :| []) :| []),
               contentLineValueRaw = raw
             }
     otherPropertyExampleSpec
       ContentLineValue
-        { contentLineValueParams = M.fromList [("VALUE", ParamValueUnquoted "BINARY" :| []), ("ENCODING", ParamValueUnquoted "BASE64" :| [])],
+        { contentLineValueParams = M.fromList [("VALUE", (ParamValueUnquoted "BINARY" :| []) :| []), ("ENCODING", (ParamValueUnquoted "BASE64" :| []) :| [])],
           contentLineValueRaw = "YQ=="
         }
       ValueDataTypeBinary
@@ -3432,13 +3742,162 @@ spec = do
       shouldBeInvalid
         OtherProperty
           { otherPropertyValue = OtherPropertyValueText "x",
-            otherPropertyParameters = M.singleton "RSVP" (ParamValueUnquoted "a" :| [])
+            otherPropertyParameters = M.singleton "RSVP" ((ParamValueUnquoted "a" :| []) :| [])
           }
+    -- [section 3.8.8.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.8.2)
+    --
+    -- @
+    -- x-prop = x-name *(";" icalparameter) ":" value CRLF
+    -- @
+    it "is valid with a parameter that RFC 5545 defines more than once" $
+      shouldBeValid
+        OtherProperty
+          { otherPropertyValue = OtherPropertyValueText "x",
+            otherPropertyParameters = M.singleton "RSVP" ((ParamValueUnquoted "TRUE" :| []) :| [ParamValueUnquoted "FALSE" :| []])
+          }
+    it "is not valid when only one of the occurrences of a parameter is outside of its grammar" $
+      shouldBeInvalid
+        OtherProperty
+          { otherPropertyValue = OtherPropertyValueText "x",
+            otherPropertyParameters = M.singleton "RSVP" ((ParamValueUnquoted "TRUE" :| []) :| [ParamValueUnquoted "a" :| []])
+          }
+    -- [RFC 7986 section 6.2](https://datatracker.ietf.org/doc/html/rfc7986#section-6.2)
+    --
+    -- @
+    -- emailparam = "EMAIL" "=" param-value
+    -- @
+    it "reads a list of EMAILs as separate occurrences" $ do
+      let value =
+            ContentLineValue
+              { contentLineValueParams = M.singleton "EMAIL" [["a", "b"], ["c"]],
+                contentLineValueRaw = "x"
+              }
+      runConformLenient (otherPropertyP value)
+        `shouldBe` Right
+          ( OtherProperty
+              { otherPropertyValue = OtherPropertyValueText "x",
+                otherPropertyParameters = M.singleton "EMAIL" [["a"], ["b"], ["c"]]
+              },
+            Notes
+              { notesFixableErrors = [PropertyTypeFixableErrorParameter (ParameterParseFixableErrorListInsteadOfOccurrences "EMAIL" ["a", "b"])],
+                notesWarnings = []
+              }
+          )
+    -- [section 3.2.19](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.19)
+    --
+    -- @
+    -- Purpose:  To specify the identifier for the time zone definition for
+    --    a time component in the property value.
+    -- @
+    describe "a date-time with more than one TZID" $ do
+      let withTimeZones :: NonEmpty (NonEmpty ParamValue) -> ContentLineValue
+          withTimeZones timeZones =
+            ContentLineValue
+              { contentLineValueParams = M.fromList [("VALUE", [["DATE-TIME"]]), ("TZID", timeZones)],
+                contentLineValueRaw = "20000101T000000"
+              }
+      let inTimeZone :: ParamValue -> OtherProperty
+          inTimeZone timeZone =
+            OtherProperty
+              { otherPropertyValue = OtherPropertyValueDateTime (DateTimeZoned (TimeZoneIdentifierParam timeZone) (WholeLocalTime (fromGregorian 2000 1 1) wholeMidnight)),
+                otherPropertyParameters = M.empty
+              }
+      it "parses strictly when they agree" $
+        runConformStrict (otherPropertyP (withTimeZones [[ParamValueQuoted "A"], [ParamValueUnquoted "a"]]))
+          `shouldBe` Right (inTimeZone (ParamValueUnquoted "a"))
+      it "is read with the last one when they do not agree, as a fixable error" $ do
+        let timeZones = [[ParamValueUnquoted "A"], [ParamValueUnquoted "B"]]
+        runConformLenient (otherPropertyP (withTimeZones timeZones))
+          `shouldBe` Right
+            ( inTimeZone (ParamValueUnquoted "B"),
+              Notes
+                { notesFixableErrors = [PropertyTypeFixableErrorParameter (ParameterParseFixableErrorConflictingOccurrences "TZID" timeZones)],
+                  notesWarnings = []
+                }
+            )
+      it "does not depend on the order in whether they agree" $ do
+        let upper = [ParamValueQuoted "A"]
+        let either' = [ParamValueUnquoted "a"]
+        let lower = [ParamValueQuoted "a"]
+        let orders =
+              [ [upper, either', lower],
+                [upper, lower, either'],
+                [either', upper, lower],
+                [either', lower, upper],
+                [lower, upper, either'],
+                [lower, either', upper]
+              ]
+        forM_ (orders :: [NonEmpty (NonEmpty ParamValue)]) $ \timeZones ->
+          fmap (notesFixableErrors . snd) (runConformLenient (otherPropertyP (withTimeZones timeZones)))
+            `shouldBe` Right [PropertyTypeFixableErrorParameter (ParameterParseFixableErrorConflictingOccurrences "TZID" timeZones)]
+      it "does not take an occurrence with fewer values to agree" $ do
+        let timeZones = [[ParamValueUnquoted "A"], [ParamValueUnquoted "A", ParamValueUnquoted "B"]]
+        runConformLenient (otherPropertyP (withTimeZones timeZones))
+          `shouldBe` Right
+            ( inTimeZone (ParamValueUnquoted "A"),
+              Notes
+                { notesFixableErrors =
+                    [ PropertyTypeFixableErrorParameter (ParameterParseFixableErrorConflictingOccurrences "TZID" timeZones),
+                      PropertyTypeFixableErrorParameter (ParameterParseFixableErrorMultipleParametersFound [ParamValueUnquoted "A", ParamValueUnquoted "B"])
+                    ],
+                  notesWarnings = []
+                }
+            )
+    -- [section 3.2.19](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.19)
+    --
+    -- @
+    -- The "TZID" property parameter MUST NOT be applied to DATE
+    -- properties and DATE-TIME or TIME properties whose time values are
+    -- specified in UTC.
+    -- @
+    describe "a period with more than one TZID" $ do
+      let withTimeZones :: NonEmpty (NonEmpty ParamValue) -> Text -> ContentLineValue
+          withTimeZones timeZones raw =
+            ContentLineValue
+              { contentLineValueParams = M.fromList [("VALUE", [["PERIOD"]]), ("TZID", timeZones)],
+                contentLineValueRaw = raw
+              }
+      let withoutOtherParameters :: Period -> OtherProperty
+          withoutOtherParameters period =
+            OtherProperty
+              { otherPropertyValue = OtherPropertyValuePeriod period,
+                otherPropertyParameters = M.empty
+              }
+      let inLocalTime :: ParamValue -> OtherProperty
+          inLocalTime timeZone =
+            withoutOtherParameters $
+              PeriodZoned (TimeZoneIdentifierParam timeZone) $
+                LocalPeriodStartDuration (WholeLocalTime (fromGregorian 2000 1 1) wholeMidnight) (DurationWeek (DurWeek SignPositive 1))
+      it "parses strictly in local time when they agree" $
+        runConformStrict (otherPropertyP (withTimeZones [[ParamValueQuoted "A"], [ParamValueUnquoted "a"]] "20000101T000000/P1W"))
+          `shouldBe` Right (inLocalTime (ParamValueUnquoted "a"))
+      it "is read in local time with the last one when they do not agree, as a fixable error" $ do
+        let timeZones = [[ParamValueUnquoted "A"], [ParamValueUnquoted "B"]]
+        runConformLenient (otherPropertyP (withTimeZones timeZones "20000101T000000/P1W"))
+          `shouldBe` Right
+            ( inLocalTime (ParamValueUnquoted "B"),
+              Notes
+                { notesFixableErrors = [PropertyTypeFixableErrorParameter (ParameterParseFixableErrorConflictingOccurrences "TZID" timeZones)],
+                  notesWarnings = []
+                }
+            )
+      it "omits each of them in UTC, as a fixable error" $
+        runConformLenient (otherPropertyP (withTimeZones [[ParamValueUnquoted "A"], [ParamValueUnquoted "B"]] "20000101T000000Z/P1W"))
+          `shouldBe` Right
+            ( withoutOtherParameters $ PeriodUTC $ UTCPeriodStartDuration (WholeUTCTime (fromGregorian 2000 1 1) 0) (DurationWeek (DurWeek SignPositive 1)),
+              Notes
+                { notesFixableErrors =
+                    [ PropertyTypeFixableErrorParameterOmitted "TZID" [ParamValueUnquoted "A"],
+                      PropertyTypeFixableErrorParameterOmitted "TZID" [ParamValueUnquoted "B"]
+                    ],
+                  notesWarnings = []
+                }
+            )
     it "is not valid with two values of a parameter that RFC 5545 gives one value" $
       shouldBeInvalid
         OtherProperty
           { otherPropertyValue = OtherPropertyValueText "x",
-            otherPropertyParameters = M.singleton "RSVP" (ParamValueUnquoted "TRUE" :| [ParamValueUnquoted "FALSE"])
+            otherPropertyParameters = M.singleton "RSVP" ((ParamValueUnquoted "TRUE" :| [ParamValueUnquoted "FALSE"]) :| [])
           }
     -- [section 3.2.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.4)
     --
@@ -3450,7 +3909,7 @@ spec = do
       shouldBeValid
         OtherProperty
           { otherPropertyValue = OtherPropertyValueText "x",
-            otherPropertyParameters = M.singleton "DELEGATED-FROM" (ParamValueQuoted "mailto:a@example.com" :| [ParamValueQuoted "mailto:b@example.com"])
+            otherPropertyParameters = M.singleton "DELEGATED-FROM" ((ParamValueQuoted "mailto:a@example.com" :| [ParamValueQuoted "mailto:b@example.com"]) :| [])
           }
     it "refuses a parameter that RFC 5545 defines, with a value outside of its grammar, even when parsing leniently" $
       fmap
@@ -3458,25 +3917,34 @@ spec = do
         ( runConformLenient $
             otherPropertyP
               ContentLineValue
-                { contentLineValueParams = M.singleton "RSVP" (ParamValueUnquoted "a" :| []),
+                { contentLineValueParams = M.singleton "RSVP" ((ParamValueUnquoted "a" :| []) :| []),
                   contentLineValueRaw = "x"
                 }
         )
         `shouldBe` Left (PropertyTypeParseErrorParameter (ParameterParseErrorUnknownRSVPExpectation (ParamValueUnquoted "a")))
+    it "says which value it cannot parse when none of the occurrences of a parameter parses" $
+      runConformStrict
+        ( otherPropertyP
+            ContentLineValue
+              { contentLineValueParams = M.singleton "RSVP" [[ParamValueUnquoted "a"], [ParamValueUnquoted "b"]],
+                contentLineValueRaw = "x"
+              }
+        )
+        `shouldBe` Left (Left (PropertyTypeParseErrorParameter (ParameterParseErrorUnknownRSVPExpectation (ParamValueUnquoted "a"))))
     it "unquotes a quoted PARTSTAT when parsing leniently" $
       fmap
         fst
         ( runConformLenient $
             otherPropertyP
               ContentLineValue
-                { contentLineValueParams = M.singleton "PARTSTAT" (ParamValueQuoted "ACCEPTED" :| []),
+                { contentLineValueParams = M.singleton "PARTSTAT" ((ParamValueQuoted "ACCEPTED" :| []) :| []),
                   contentLineValueRaw = "x"
                 }
         )
         `shouldBe` Right
           OtherProperty
             { otherPropertyValue = OtherPropertyValueText "x",
-              otherPropertyParameters = M.singleton "PARTSTAT" (ParamValueUnquoted "ACCEPTED" :| [])
+              otherPropertyParameters = M.singleton "PARTSTAT" ((ParamValueUnquoted "ACCEPTED" :| []) :| [])
             }
     -- [section 3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1)
     --
@@ -3491,19 +3959,19 @@ spec = do
       shouldBeInvalid
         OtherProperty
           { otherPropertyValue = OtherPropertyValueDateTime (DateTimeFloating (WholeLocalTime (fromGregorian 2000 1 1) wholeMidnight)),
-            otherPropertyParameters = M.singleton "TZID" (ParamValueUnquoted "A" :| [])
+            otherPropertyParameters = M.singleton "TZID" ((ParamValueUnquoted "A" :| []) :| [])
           }
     it "is not valid with a TZID parameter on a UTC time" $
       shouldBeInvalid
         OtherProperty
           { otherPropertyValue = OtherPropertyValueTime (TimeUTC (WholeTimeOfDay 1 2 3)),
-            otherPropertyParameters = M.singleton "TZID" (ParamValueUnquoted "A" :| [])
+            otherPropertyParameters = M.singleton "TZID" ((ParamValueUnquoted "A" :| []) :| [])
           }
     it "is not valid with a TZID parameter on a date" $
       shouldBeInvalid
         OtherProperty
           { otherPropertyValue = OtherPropertyValueDate (Date (fromGregorian 2000 1 1)),
-            otherPropertyParameters = M.singleton "TZID" (ParamValueUnquoted "A" :| [])
+            otherPropertyParameters = M.singleton "TZID" ((ParamValueUnquoted "A" :| []) :| [])
           }
     it "refuses a TZID on a DATE or a UTC time when parsing strictly, and omits it when parsing leniently" $
       forAllValid $ \otherProperty ->
@@ -3531,7 +3999,7 @@ spec = do
       shouldBeValid otherProperty
       let value =
             ContentLineValue
-              { contentLineValueParams = M.fromList [("VALUE", "TIME" :| []), ("TZID", "Europe/Brussels" :| [])],
+              { contentLineValueParams = M.fromList [("VALUE", ("TIME" :| []) :| []), ("TZID", ("Europe/Brussels" :| []) :| [])],
                 contentLineValueRaw = "120060Z"
               }
       runConformLenient (otherPropertyP value)
@@ -3548,12 +4016,12 @@ spec = do
     describe "a UTC period with a TZID parameter" $ do
       let withTimeZoneIdentifier =
             ContentLineValue
-              { contentLineValueParams = M.fromList [("VALUE", ParamValueUnquoted "PERIOD" :| []), ("TZID", ParamValueUnquoted "A" :| [])],
+              { contentLineValueParams = M.fromList [("VALUE", (ParamValueUnquoted "PERIOD" :| []) :| []), ("TZID", (ParamValueUnquoted "A" :| []) :| [])],
                 contentLineValueRaw = "19970101T180000Z/PT1H"
               }
       let withoutTimeZoneIdentifier =
             ContentLineValue
-              { contentLineValueParams = M.fromList [("VALUE", ParamValueUnquoted "PERIOD" :| [])],
+              { contentLineValueParams = M.fromList [("VALUE", (ParamValueUnquoted "PERIOD" :| []) :| [])],
                 contentLineValueRaw = "19970101T180000Z/PT1H"
               }
       it "is refused, when parsing strictly" $

@@ -38,6 +38,30 @@ goIcalExclusions =
       "more than one LINKREL"
       (rendersInvalid (inEvent ["LINK;LINKREL=\"https://example.com/a\";LINKREL=\"https://example.com/b\";VALUE=URI:https://example.com/c"]) :| [])
       withOneLinkRelation,
+    -- go-ical renders a repeated parameter as one with a list of values,
+    -- but the two are not the same.
+    --
+    -- [RFC 5545 section 3.8.8.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.8.2)
+    --
+    -- @
+    -- x-prop = x-name *(";" icalparameter) ":" value CRLF
+    -- @
+    exclusion
+      "repeated parameters of unknown properties"
+      (changes (inEvent ["X-A;X-P=a;X-P=b:c"]) :| [])
+      withOneOccurrencePerOtherParameter,
+    -- go-ical merges the occurrences of a repeated EMAIL into a list,
+    -- but each has one value.
+    --
+    -- [RFC 7986 section 6.2](https://datatracker.ietf.org/doc/html/rfc7986#section-6.2)
+    --
+    -- @
+    -- emailparam = "EMAIL" "=" param-value
+    -- @
+    exclusion
+      "more than one EMAIL"
+      (rendersInvalid (inEvent ["ATTENDEE;EMAIL=a@example.com;EMAIL=b@example.com:mailto:c@example.com"]) :| [rendersInvalid (inEvent ["ORGANIZER;EMAIL=a@example.com;EMAIL=b@example.com:mailto:c@example.com"])])
+      withOneEmailPerCalendarUser,
     -- go-ical refuses to render a VEVENT with more than one RRULE, but
     -- RFC 5545 section 3.6.1 only says that RRULE SHOULD NOT occur more than
     -- once.

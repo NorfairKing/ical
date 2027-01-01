@@ -152,7 +152,7 @@ withoutTimeZoneIdentifierP :: ContentLineValue -> Conform Void PropertyTypeFixab
 withoutTimeZoneIdentifierP clv = do
   let name = parameterName (Proxy :: Proxy TimeZoneIdentifierParam)
   let params = contentLineValueParams clv
-  forM_ (M.lookup name params) $ emitFixableError . PropertyTypeFixableErrorParameterOmitted name
+  forM_ (M.lookup name params) $ mapM_ $ emitFixableError . PropertyTypeFixableErrorParameterOmitted name
   pure clv {contentLineValueParams = M.delete name params}
 
 -- | Whether a time, or the last one of a list, says that it is in UTC.

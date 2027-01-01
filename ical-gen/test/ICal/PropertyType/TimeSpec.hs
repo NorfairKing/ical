@@ -27,7 +27,7 @@ spec = do
       shouldBeInvalid (TimeUTC (WholeTimeOfDay 12 0 60))
     propertyTypeRefusesSpec @Time
       ContentLineValue
-        { contentLineValueParams = M.singleton "TZID" (pure "America/New_York"),
+        { contentLineValueParams = M.singleton "TZID" (pure (pure "America/New_York")),
           contentLineValueRaw = "noon"
         }
       (PropertyTypeParseErrorTimeStr "%H%M%S" "noon")
@@ -81,7 +81,7 @@ spec = do
       (TimeUTC $ WholeTimeOfDay 13 30 00)
     propertyTypeExampleSpec
       ( ContentLineValue
-          { contentLineValueParams = M.singleton "TZID" ["America/New_York"],
+          { contentLineValueParams = M.singleton "TZID" [["America/New_York"]],
             contentLineValueRaw = "083000"
           }
       )

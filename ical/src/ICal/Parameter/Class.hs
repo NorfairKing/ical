@@ -110,6 +110,42 @@ data ParameterParseFixableError
   = ParameterParseFixableErrorMultipleParametersFound !(NonEmpty ParamValue)
   | ParameterParseFixableErrorQuotedValue !ParamName !Text
   | ParameterParseFixableErrorNotMailtoURIOmitted !ParamName !Text
+  | -- | A parameter that occurs more than once with different values, where the
+    -- property can only have one, which is read as the last of them
+    --
+    -- [section 3.2.20](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.20)
+    --
+    -- @
+    -- The
+    -- property values MUST be of a single value type.
+    -- @
+    ParameterParseFixableErrorConflictingOccurrences !ParamName !(NonEmpty (NonEmpty ParamValue))
+  | -- | An occurrence of a repeated parameter that does not parse, which is
+    -- omitted because another occurrence does
+    ParameterParseFixableErrorUnparsableOccurrenceOmitted !ParamName !(NonEmpty ParamValue) !ParameterParseError
+  | -- | A list of values for a parameter that is repeated instead, whose values
+    -- are all kept
+    --
+    -- [section 3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1)
+    --
+    -- @
+    -- param         = param-name "=" param-value *("," param-value)
+    -- ; Each property defines the specific ABNF for the parameters
+    -- ; allowed on the property.
+    -- @
+    --
+    -- [RFC 9253 section 8.2](https://datatracker.ietf.org/doc/html/rfc9253#section-8.2)
+    --
+    -- @
+    -- 1*(";" linkrelparam)
+    -- @
+    --
+    -- [RFC 7986 section 6.2](https://datatracker.ietf.org/doc/html/rfc7986#section-6.2)
+    --
+    -- @
+    -- emailparam = "EMAIL" "=" param-value
+    -- @
+    ParameterParseFixableErrorListInsteadOfOccurrences !ParamName !(NonEmpty ParamValue)
   deriving (Show, Eq, Ord)
 
 instance Exception ParameterParseFixableError where
@@ -139,6 +175,18 @@ instance Exception ParameterParseFixableError where
           "value:",
           show @Text value
         ]
+    -- [check:ref ParameterParseFixableErrorConflictingOccurrences]
+    ParameterParseFixableErrorConflictingOccurrences name occurrences ->
+      unwords ["The parameter occurs more than once with different values, so only its last occurrence was kept:", show @ParamName name, show @(NonEmpty (NonEmpty ParamValue)) occurrences]
+    -- [check:ref ParameterParseFixableErrorUnparsableOccurrenceOmitted]
+    ParameterParseFixableErrorUnparsableOccurrenceOmitted name values err ->
+      unlines
+        [ unwords ["An occurrence of a repeated parameter does not parse, so it was omitted:", show @ParamName name, show @(NonEmpty ParamValue) values],
+          displayException err
+        ]
+    -- [check:ref ParameterParseFixableErrorListInsteadOfOccurrences]
+    ParameterParseFixableErrorListInsteadOfOccurrences name values ->
+      unwords ["The parameter allows only one value for each time that it occurs, so its values were read as separate occurrences:", show @Text (CI.original (unParamName name)), show @[ParamValue] (NE.toList values)]
 
 -- | Parses a parameter whose value the grammar restricts more than
 -- @param-value@ does, by requiring the parsed parameter to be valid.
@@ -219,25 +267,146 @@ class IsParameter param where
 lookupParam ::
   forall param.
   (IsParameter param) =>
-  Map ParamName (NonEmpty ParamValue) ->
+  Map ParamName (NonEmpty (NonEmpty ParamValue)) ->
   Maybe (Conform ParameterParseError ParameterParseFixableError Void param)
 lookupParam m = do
   let name = parameterName (Proxy :: Proxy param)
-  ne@(paramValue :| rest) <- M.lookup name m
-  pure $ do
-    when (not (null rest)) $ emitFixableError $ ParameterParseFixableErrorMultipleParametersFound ne
-    parameterP paramValue
+  occurrences <- M.lookup name m
+  pure $ NE.last <$> (conformMapAll absurd id id (agreeingOccurrencesP name occurrences) >>= traverse parameterP)
+
+-- | Read a list of values as separate occurrences, for a parameter that is
+-- repeated instead.
+--
+-- [RFC 9253 section 6.1](https://datatracker.ietf.org/doc/html/rfc9253#section-6.1)
+--
+-- @
+-- linkrelparam = "LINKREL" "="
+--                 (DQUOTE uri DQUOTE
+--                / iana-token)   ; Other IANA registered type
+-- @
+--
+-- [RFC 7986 section 6.2](https://datatracker.ietf.org/doc/html/rfc7986#section-6.2)
+--
+-- @
+-- emailparam = "EMAIL" "=" param-value
+-- @
+occurrencesInsteadOfListP ::
+  ParamName ->
+  NonEmpty (NonEmpty ParamValue) ->
+  Conform Void ParameterParseFixableError Void (NonEmpty (NonEmpty ParamValue))
+occurrencesInsteadOfListP name occurrences =
+  if isRepeatedInsteadOfList name
+    then do
+      forM_ occurrences $ \values ->
+        unless (null (NE.tail values)) $
+          emitFixableError $
+            ParameterParseFixableErrorListInsteadOfOccurrences name values
+      pure $ NE.map pure $ sconcat occurrences
+    else pure occurrences
+
+-- | Whether a parameter is given several values by repeating it, instead of by
+-- a list of values.
+--
+-- [RFC 9253 section 8.2](https://datatracker.ietf.org/doc/html/rfc9253#section-8.2)
+--
+-- @
+-- 1*(";" linkrelparam)
+-- @
+--
+-- [RFC 9253 section 6.1](https://datatracker.ietf.org/doc/html/rfc9253#section-6.1)
+--
+-- @
+-- linkrelparam = "LINKREL" "="
+--                 (DQUOTE uri DQUOTE
+--                / iana-token)   ; Other IANA registered type
+-- @
+--
+-- No grammar limits how often EMAIL occurs either.
+--
+-- [RFC 7986 section 6.2](https://datatracker.ietf.org/doc/html/rfc7986#section-6.2)
+--
+-- @
+-- emailparam = "EMAIL" "=" param-value
+-- @
+isRepeatedInsteadOfList :: ParamName -> Bool
+isRepeatedInsteadOfList = (`elem` ["EMAIL", "LINKREL"])
+
+-- | The value of each occurrence to parse, for a parameter that a property can
+-- only have one value of.
+--
+-- Every occurrence has to parse when they agree, and only the last one counts
+-- when they do not.
+--
+-- Nothing forbids that the parameter occurs more than once in general, so that
+-- is only a mistake when the occurrences contradict each other.
+--
+-- [section 3.8.8.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.8.2)
+--
+-- @
+-- x-prop = x-name *(";" icalparameter) ":" value CRLF
+-- @
+agreeingOccurrencesP ::
+  ParamName ->
+  NonEmpty (NonEmpty ParamValue) ->
+  Conform Void ParameterParseFixableError Void (NonEmpty ParamValue)
+agreeingOccurrencesP name occurrences =
+  if occurrencesAgree occurrences
+    then traverse singleValueP occurrences
+    else do
+      emitFixableError $ ParameterParseFixableErrorConflictingOccurrences name occurrences
+      pure <$> singleValueP (NE.last occurrences)
+
+-- | Whether all occurrences of a parameter have equivalent values, in the same
+-- order.
+--
+-- Every occurrence has to agree with every other one.
+-- A value without quotes agrees with quoted ones that do not agree with each
+-- other, so the one to compare them all with takes quoted values where there are
+-- any.
+--
+-- Two values that agree are equivalent whichever comes first, so no test can
+-- tell when they are switched.
+{-# ANN occurrencesAgree ("DisableMutation: SwitchFunctionArguments" :: String) #-}
+occurrencesAgree :: NonEmpty (NonEmpty ParamValue) -> Bool
+occurrencesAgree occurrences =
+  let preferQuoted :: ParamValue -> ParamValue -> ParamValue
+      preferQuoted value1 value2 = case value1 of
+        ParamValueQuoted _ -> value1
+        ParamValueUnquoted _ -> value2
+      strictest :: NonEmpty ParamValue
+      strictest = foldr (NE.zipWith preferQuoted) (NE.last occurrences) occurrences
+      agrees :: NonEmpty ParamValue -> Bool
+      agrees occurrence =
+        length occurrence == length strictest
+          && and (NE.zipWith paramValuesEquivalent occurrence strictest)
+   in all agrees occurrences
+
+-- | The value of one occurrence of a parameter that has one value.
+--
+-- [section 3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1)
+--
+-- @
+-- param         = param-name "=" param-value *("," param-value)
+-- ; Each property defines the specific ABNF for the parameters
+-- ; allowed on the property.  Refer to specific properties for
+-- ; precise parameter ABNF.
+-- @
+singleValueP ::
+  NonEmpty ParamValue ->
+  Conform Void ParameterParseFixableError Void ParamValue
+singleValueP values@(value :| rest) = do
+  unless (null rest) $ emitFixableError $ ParameterParseFixableErrorMultipleParametersFound values
+  pure value
 
 optionalParam ::
   forall param.
   (IsParameter param) =>
-  Map ParamName (NonEmpty ParamValue) ->
+  Map ParamName (NonEmpty (NonEmpty ParamValue)) ->
   Conform ParameterParseError ParameterParseFixableError Void (Maybe param)
 optionalParam m = do
   let name = parameterName (Proxy :: Proxy param)
-  fmap join $ forM (M.lookup name m) $ \ne@(paramValue :| rest) -> do
-    when (not (null rest)) $ emitFixableError $ ParameterParseFixableErrorMultipleParametersFound ne
-    omittableParameterP paramValue
+  fmap join $ forM (M.lookup name m) $ \occurrences ->
+    NE.last <$> (conformMapAll absurd id id (agreeingOccurrencesP name occurrences) >>= traverse omittableParameterP)
 
 -- | Parse the value of an optional parameter, or omit the parameter as a
 -- fixable error if its value must be a mailto URI, but is another URI or no URI
@@ -264,31 +433,33 @@ omittableParameterP value =
           pure Nothing
         _ -> Just <$> parsed
 
+-- | The values of all occurrences of a parameter
 listParam ::
   forall param.
   (IsParameter param) =>
-  Map ParamName (NonEmpty ParamValue) ->
+  Map ParamName (NonEmpty (NonEmpty ParamValue)) ->
   Conform ParameterParseError ParameterParseFixableError Void [param]
 listParam m = do
   let name = parameterName (Proxy :: Proxy param)
-  let paramValues = maybe [] NE.toList (M.lookup name m)
+  let paramValues = maybe [] (concatMap NE.toList) (M.lookup name m)
   mapM parameterP paramValues
 
 insertParam :: forall param. (IsParameter param) => param -> ContentLineValue -> ContentLineValue
-insertParam param clv =
-  clv
-    { contentLineValueParams =
-        M.insert (parameterName (Proxy :: Proxy param)) (parameterB param :| []) (contentLineValueParams clv)
-    }
+insertParam param = insertParamNE (param :| [])
 
 insertMParam :: forall param. (IsParameter param) => Maybe param -> ContentLineValue -> ContentLineValue
 insertMParam = maybe id insertParam
 
+-- | Insert one occurrence of a parameter, with a list of values
 insertParamNE :: forall param. (IsParameter param) => NonEmpty param -> ContentLineValue -> ContentLineValue
-insertParamNE params clv =
+insertParamNE params = insertParamOccurrences (params :| [])
+
+-- | Insert a parameter, with the values of each of its occurrences
+insertParamOccurrences :: forall param. (IsParameter param) => NonEmpty (NonEmpty param) -> ContentLineValue -> ContentLineValue
+insertParamOccurrences occurrences clv =
   clv
     { contentLineValueParams =
-        M.insert (parameterName (Proxy :: Proxy param)) (NE.map parameterB params) (contentLineValueParams clv)
+        M.insert (parameterName (Proxy :: Proxy param)) (NE.map (NE.map parameterB) occurrences) (contentLineValueParams clv)
     }
 
 insertParamList :: forall param. (IsParameter param) => [param] -> ContentLineValue -> ContentLineValue
@@ -296,6 +467,13 @@ insertParamList params clv =
   case NE.nonEmpty params of
     Nothing -> clv
     Just paramsNE -> insertParamNE paramsNE clv
+
+-- | Insert one occurrence of a parameter for each value
+insertParamRepeatedly :: forall param. (IsParameter param) => [param] -> ContentLineValue -> ContentLineValue
+insertParamRepeatedly params clv =
+  case NE.nonEmpty params of
+    Nothing -> clv
+    Just paramsNE -> insertParamOccurrences (NE.map pure paramsNE) clv
 
 insertParamWithDefault ::
   forall param.

@@ -27,6 +27,22 @@ spec = do
           map (show @ContentLineName) $
             S.toList knownPropertyNames
 
+  -- The .txt file is what to compare with the grammars in the RFCs.
+  describe "parametersAtMostOnce" $
+    it "limits the same parameters of each property as before" $
+      pureGoldenStringFile "test_resources/parameters-at-most-once.txt" $
+        unlines $
+          concat
+            [ map
+                (\name -> unwords (show (unContentLineName name) : map (show . unParamName) (S.toList (parametersAtMostOnce name))))
+                (S.toList knownPropertyNames),
+              [ unwords (show (unContentLineName name) : "with a BINARY value:" : map (show . unParamName) (S.toList binaryLimits))
+              | name <- S.toList knownPropertyNames,
+                let binaryLimits = parametersAtMostOnceWithBinary name,
+                not (S.null binaryLimits)
+              ]
+            ]
+
   describe "parseGeneralComponent" $
     -- [check:tag CalendarParseErrorGeneralComponent] Make sure that this still reaches the error.
     -- [check:tag ComponentParseErrorMissingBegin] Make sure that this still reaches the error.
@@ -62,7 +78,7 @@ spec = do
     it "says why it omits a property whose value does not fit its value type" $ do
       let value =
             ContentLineValue
-              { contentLineValueParams = M.singleton "VALUE" (ParamValueUnquoted "DATE" :| []),
+              { contentLineValueParams = M.singleton "VALUE" ((ParamValueUnquoted "DATE" :| []) :| []),
                 contentLineValueRaw = "a"
               }
       runConformLenient (otherPropertiesP S.empty (M.singleton "X-A" (value :| [])))

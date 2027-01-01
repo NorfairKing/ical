@@ -1,0 +1,11 @@
+BEGIN:VCALENDAR
+PRODID:Example
+VERSION:2.0
+BEGIN:VEVENT
+UID:a
+DTSTAMP:20200101T000000Z
+DTSTART:20200101T100000Z
+ATTENDEE;EMAIL=a@example.com,b@example.com;EMAIL=c@example.com:mailto:d@example.com
+ORGANIZER;EMAIL=a@example.com,b@example.com:mailto:e@example.com
+END:VEVENT
+END:VCALENDAR

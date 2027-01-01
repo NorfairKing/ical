@@ -749,11 +749,50 @@ spec = do
             ([relfile|non-ascii-name.ics|], [ICalParseFixableErrorContentLine (ContentLineFixableErrorNonAsciiPropertyName "X-\196RGER")]),
             -- [check:tag ContentLineFixableErrorNonAsciiParameterName] Make sure that this still reaches the error.
             ([relfile|non-ascii-parameter-name.ics|], [ICalParseFixableErrorContentLine (ContentLineFixableErrorNonAsciiParameterName "X-\196RGER")]),
-            -- [check:tag ContentLineFixableErrorDuplicateParameter] Make sure that this still reaches the error.
-            ([relfile|duplicate-parameter.ics|], [ICalParseFixableErrorContentLine (ContentLineFixableErrorDuplicateParameter "LANGUAGE")]),
-            -- [check:tag ContentLineFixableErrorParameterValueList] Make sure that this still reaches the error.
+            -- [check:tag PropertyFixableErrorDuplicateParameter] Make sure that this still reaches the error.
+            ([relfile|duplicate-parameter.ics|], [ICalParseFixableErrorCalendar (CalendarParseFixableErrorProperty (PropertyFixableErrorDuplicateParameter "LANGUAGE"))]),
+            -- [check:tag ParameterParseFixableErrorConflictingOccurrences] Make sure that this still reaches the error.
+            ( [relfile|conflicting-value-types.ics|],
+              [ ICalParseFixableErrorCalendar
+                  ( CalendarParseFixableErrorProperty
+                      ( PropertyFixableErrorPropertyType
+                          ( PropertyTypeFixableErrorParameter
+                              ( ParameterParseFixableErrorConflictingOccurrences
+                                  "VALUE"
+                                  ((ParamValueUnquoted "DATE" :| []) :| [ParamValueUnquoted "TEXT" :| []])
+                              )
+                          )
+                      )
+                  )
+              ]
+            ),
+            -- [check:tag PropertyFixableErrorListParameterRepeated] Make sure that this still reaches the error.
+            ( [relfile|repeated-list-parameter.ics|],
+              map
+                (ICalParseFixableErrorCalendar . CalendarParseFixableErrorProperty)
+                [ PropertyFixableErrorListParameterRepeated "MEMBER" ((ParamValueQuoted "mailto:a@example.com" :| []) :| [ParamValueQuoted "mailto:b@example.com" :| []]),
+                  PropertyFixableErrorListParameterRepeated "FEATURE" ((ParamValueUnquoted "AUDIO" :| []) :| [ParamValueUnquoted "VIDEO" :| []]),
+                  PropertyFixableErrorListParameterRepeated "DISPLAY" ((ParamValueUnquoted "BADGE" :| []) :| [ParamValueUnquoted "THUMBNAIL" :| []])
+                ]
+            ),
+            -- [check:tag ParameterParseFixableErrorListInsteadOfOccurrences] Make sure that this still reaches the error.
             ( [relfile|link-relation-list.ics|],
-              [ICalParseFixableErrorContentLine (ContentLineFixableErrorParameterValueList "LINKREL" (ParamValueUnquoted "about" :| [ParamValueUnquoted "related"]))]
+              [ ICalParseFixableErrorCalendar
+                  ( CalendarParseFixableErrorProperty
+                      ( PropertyFixableErrorPropertyType
+                          (PropertyTypeFixableErrorParameter (ParameterParseFixableErrorListInsteadOfOccurrences "LINKREL" (ParamValueUnquoted "about" :| [ParamValueUnquoted "related"])))
+                      )
+                  )
+              ]
+            ),
+            -- [check:tag ParameterParseFixableErrorUnparsableOccurrenceOmitted] Make sure that this still reaches the error.
+            ( [relfile|unreadable-parameter-occurrence.ics|],
+              map
+                (ICalParseFixableErrorCalendar . CalendarParseFixableErrorProperty . PropertyFixableErrorPropertyType . PropertyTypeFixableErrorParameter)
+                [ ParameterParseFixableErrorUnparsableOccurrenceOmitted "RSVP" (ParamValueUnquoted "maybe" :| []) (ParameterParseErrorUnknownRSVPExpectation (ParamValueUnquoted "maybe")),
+                  ParameterParseFixableErrorUnparsableOccurrenceOmitted "RSVP" (ParamValueUnquoted "maybe" :| []) (ParameterParseErrorUnknownRSVPExpectation (ParamValueUnquoted "maybe")),
+                  ParameterParseFixableErrorUnparsableOccurrenceOmitted "ALTREP" (ParamValueUnquoted "foo" :| []) (ParameterParseErrorUnquotedParameterFound "foo")
+                ]
             ),
             -- [check:tag PropertyTypeFixableErrorParameter] Make sure that this still reaches the error.
             -- [check:tag ParameterParseFixableErrorMultipleParametersFound] Make sure that this still reaches the error.
@@ -1503,7 +1542,7 @@ spec = do
                        "X-A"
                        ( OtherProperty
                            { otherPropertyValue = OtherPropertyValueDate (Date (fromGregorian 2000 1 1)),
-                             otherPropertyParameters = M.singleton "X-B" (ParamValueUnquoted "c" :| [])
+                             otherPropertyParameters = M.singleton "X-B" ((ParamValueUnquoted "c" :| []) :| [])
                            }
                            :| []
                        )

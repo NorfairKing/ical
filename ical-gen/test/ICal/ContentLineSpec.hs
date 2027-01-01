@@ -45,13 +45,45 @@ spec = do
         let rendered = escapeParamValue t
         context (show rendered) $ unescapeParamValue rendered `shouldBe` t
 
+  describe "paramValuesEquivalent" $ do
+    -- [section 3.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2)
+    --
+    -- @
+    -- Property parameter values that are not in quoted-strings are case-
+    -- insensitive.
+    -- @
+    it "ignores the case of values unless both are quoted" $ do
+      paramValuesEquivalent (ParamValueUnquoted "a") (ParamValueUnquoted "A") `shouldBe` True
+      paramValuesEquivalent (ParamValueUnquoted "a") (ParamValueQuoted "A") `shouldBe` True
+      paramValuesEquivalent (ParamValueQuoted "a") (ParamValueUnquoted "A") `shouldBe` True
+      paramValuesEquivalent (ParamValueQuoted "a") (ParamValueQuoted "A") `shouldBe` False
+    it "tells different values apart" $ do
+      paramValuesEquivalent (ParamValueUnquoted "a") (ParamValueUnquoted "b") `shouldBe` False
+      paramValuesEquivalent (ParamValueUnquoted "a") (ParamValueQuoted "b") `shouldBe` False
+      paramValuesEquivalent (ParamValueQuoted "a") (ParamValueUnquoted "b") `shouldBe` False
+    it "holds for a value and itself" $
+      forAllValid $ \value ->
+        paramValuesEquivalent value value `shouldBe` True
+
   describe "paramMap" $ do
-    it "keeps the values of all occurrences of a LINKREL, in order" $
-      paramMap [("LINKREL", ["a"]), ("LINKREL", ["b", "c"]), ("X-A", ["x"]), ("LINKREL", ["d"])]
-        `shouldBe` [("LINKREL", ["a", "b", "c", "d"]), ("X-A", ["x"])]
-    it "keeps the last occurrence of any other parameter" $
-      paramMap [("X-A", ["a"]), ("X-A", ["b"]), ("X-A", ["c", "d"])]
-        `shouldBe` [("X-A", ["c", "d"])]
+    -- [section 3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1)
+    --
+    -- @
+    -- contentline   = name *(";" param ) ":" value CRLF
+    -- [...]
+    -- param         = param-name "=" param-value *("," param-value)
+    -- @
+    it "keeps the occurrences of a parameter apart, in order" $
+      paramMap [("X-A", ["a"]), ("X-B", ["x"]), ("X-A", ["b", "c"]), ("X-A", ["d"])]
+        `shouldBe` [("X-A", [["a"], ["b", "c"], ["d"]]), ("X-B", [["x"]])]
+    it "is the inverse of paramList" $
+      forAllValid $ \params ->
+        paramMap (paramList params) `shouldBe` params
+
+  describe "paramList" $
+    it "lists each occurrence of a parameter on its own" $
+      paramList [("X-A", [["a"], ["b", "c"]]), ("X-B", [["x"]])]
+        `shouldBe` [("X-A", ["a"]), ("X-A", ["b", "c"]), ("X-B", ["x"])]
 
   -- [section 3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1)
   --
@@ -188,8 +220,8 @@ spec = do
                     ContentLineValue
                       { contentLineValueParams =
                           M.fromList
-                            [ ("RSVP", ["TRUE"]),
-                              ("ROLE", ["REQ-PARTICIPANT"])
+                            [ ("RSVP", [["TRUE"]]),
+                              ("ROLE", [["REQ-PARTICIPANT"]])
                             ],
                         contentLineValueRaw = "mailto:jsmith@example.com"
                       }
@@ -200,7 +232,7 @@ spec = do
                 { contentLineName = "RDATE",
                   contentLineValue =
                     ContentLineValue
-                      { contentLineValueParams = M.fromList [("VALUE", ["DATE"])],
+                      { contentLineValueParams = M.fromList [("VALUE", [["DATE"]])],
                         contentLineValueRaw = "19970304,19970504,19970704,19970904"
                       }
                 },
@@ -248,9 +280,9 @@ spec = do
                     ContentLineValue
                       { contentLineValueParams =
                           M.fromList
-                            [ ("FMTTYPE", ["text/plain"]),
-                              ("ENCODING", ["BASE64"]),
-                              ("VALUE", ["BINARY"])
+                            [ ("FMTTYPE", [["text/plain"]]),
+                              ("ENCODING", [["BASE64"]]),
+                              ("VALUE", [["BINARY"]])
                             ],
                         contentLineValueRaw = "VGhlIHF1aWNrIGJyb3duIGZveCBqdW1wcyBvdmVyIHRoZSBsYXp5IGRvZy4="
                       }
@@ -270,7 +302,7 @@ spec = do
                       { contentLineValueParams =
                           M.fromList
                             [ ( "ALTREP",
-                                ["cid:part1.0001@example.org"]
+                                [["cid:part1.0001@example.org"]]
                               )
                             ],
                         contentLineValueRaw = "The Fall'98 Wild Wizards Conference - - Las Vegas\\, NV\\, USA"
@@ -293,7 +325,7 @@ spec = do
                     ContentLineValue
                       { contentLineValueParams =
                           M.fromList
-                            [ ("TZID", [ParamValueUnquoted "America/New_York"])
+                            [ ("TZID", [[ParamValueUnquoted "America/New_York"]])
                             ],
                         contentLineValueRaw = "19970105T083000"
                       }
@@ -348,7 +380,7 @@ spec = do
                     ContentLineValue
                       { contentLineValueParams =
                           M.fromList
-                            [ ("X-ADDRESS", [ParamValueQuoted "Pittsburgh Pirates\n115 Federal St\nPittsburgh, PA 15212"])
+                            [ ("X-ADDRESS", [[ParamValueQuoted "Pittsburgh Pirates\n115 Federal St\nPittsburgh, PA 15212"]])
                             ],
                         contentLineValueRaw = "geo:40.446816\\,-80.00566"
                       }

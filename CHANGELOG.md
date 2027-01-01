@@ -190,6 +190,40 @@
   Parsing fixes what the parser of that parameter can fix, such as a quoted
   `PARTSTAT`, and refuses the property otherwise.
   `Time` and `FloatingPoint` have `Ord` instances.
+* A parameter can occur more than once where its property allows that, such as
+  `X-FOO;X-A=1;X-A=2:hi`, which is not the same as `X-FOO;X-A=1,2:hi`.
+  Strict parsing used to refuse it, and lenient parsing only kept the last
+  occurrence.
+  This is a breaking change: `contentLineValueParams` and
+  `otherPropertyParameters` are a
+  `Map ParamName (NonEmpty (NonEmpty ParamValue))`, with the values of each
+  occurrence, and so are the arguments of `lookupParam`, `optionalParam` and
+  `listParam`.
+  `paramMap` groups a list of parameters into such a map, `paramList` does the
+  opposite, and `insertParamOccurrences` inserts a parameter that is repeated.
+  `insertParamRepeatedly` does so for a parameter with one value per occurrence.
+  - On a property that ical knows, `parametersAtMostOnce` lists the parameters
+    that its grammar allows at most once. Repeating one is the fixable error
+    `PropertyFixableErrorDuplicateParameter`, which replaces
+    `ContentLineFixableErrorDuplicateParameter`.
+    Its last occurrence is kept, except for a parameter with a list of values:
+    `DELEGATED-FROM`, `DELEGATED-TO`, `DISPLAY`, `FEATURE` and `MEMBER`.
+    The lists of those are combined, as the fixable error
+    `PropertyFixableErrorListParameterRepeated`.
+    `parametersAtMostOnceWithBinary` has those that the grammar only limits with
+    a `BINARY` value.
+  - On any other property, every parameter can occur more than once, also one
+    that ical knows, such as `LANGUAGE`.
+  - Where ical needs a single value, such as the `VALUE` of any property,
+    occurrences that agree are read as one.
+    Reading the last one when they do not agree is the fixable error
+    `ParameterParseFixableErrorConflictingOccurrences`.
+    `paramValuesEquivalent` compares them.
+  - When an occurrence of a repeated parameter does not parse, but another one
+    does, lenient parsing omits only that occurrence, as the fixable error
+    `ParameterParseFixableErrorUnparsableOccurrenceOmitted`.
+    On a property that ical knows, this is for the parameters that it allows at
+    most once, and comes before keeping the last one or combining the lists.
 
 * A `Calendar` is valid only with a `VTIMEZONE` for every `TZID` parameter
   value in it, as RFC 5545 requires. Parsing a date-time whose `TZID` has no
@@ -408,13 +442,17 @@
   within a property keep their order.
 
 * The `EMAIL` parameter of RFC 7986 is supported on `ATTENDEE` and `ORGANIZER`,
-  as `attendeeEmail` and `organizerEmail`.
+  as `attendeeEmails` and `organizerEmails`.
+  Those are lists, because no grammar limits how often it can occur.
+  Parsing reads a comma-separated list in one `EMAIL` as several, as the fixable
+  error `ParameterParseFixableErrorListInsteadOfOccurrences`.
 * **Breaking:** `alarmAttendees` and `freebusyAttendees` hold a `BareAttendee`
   instead of an `Attendee`, and `makeEmailAlarm` takes one.
-  It has only an address, a `LANGUAGE` and an `EMAIL`, because RFC 5545 section
-  3.8.4.1 does not allow `CN`, `ROLE`, `PARTSTAT`, `RSVP`, `CUTYPE`, `MEMBER`,
-  `DELEGATED-TO`, `DELEGATED-FROM`, `SENT-BY` and `DIR` on an `ATTENDEE` in a
-  `VALARM` or a `VFREEBUSY`.
+  It has only an address, a `LANGUAGE` and any number of `EMAIL`s, as
+  `bareAttendeeEmails`, because RFC 5545 section 3.8.4.1 does not allow `CN`,
+  `ROLE`, `PARTSTAT`, `RSVP`, `CUTYPE`, `MEMBER`, `DELEGATED-TO`,
+  `DELEGATED-FROM`, `SENT-BY` and `DIR` on an `ATTENDEE` in a `VALARM` or a
+  `VFREEBUSY`.
   Strict parsing refuses them there. Lenient parsing omits them and keeps the
   `ATTENDEE`, reporting `PropertyFixableErrorParticipationParameterOmitted` for
   each of them.
@@ -474,7 +512,7 @@
     `linkRelations`.
     A `LINK` can have more than one `LINKREL`. Parsing reads a comma-separated
     list in one `LINKREL` as several, as the fixable error
-    `ContentLineFixableErrorParameterValueList`.
+    `ParameterParseFixableErrorListInsteadOfOccurrences`.
   - The relationship types `FINISHTOSTART`, `FINISHTOFINISH`, `STARTTOFINISH`,
     `STARTTOSTART`, `FIRST`, `NEXT`, `DEPENDS-ON`, `REFID` and `CONCEPT`.
   - The value types `UID` and `XML-REFERENCE`, the latter as `XMLReference`, a

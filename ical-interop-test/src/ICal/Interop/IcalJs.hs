@@ -39,6 +39,30 @@ icalJsExclusions =
       "more than one LINKREL"
       (changes (inEvent ["LINK;LINKREL=\"https://example.com/a\";LINKREL=\"https://example.com/b\";VALUE=URI:https://example.com/c"]) :| [])
       withOneLinkRelation,
+    -- ical.js keeps only the last occurrence of a parameter that is repeated,
+    -- but the grammar allows more than one.
+    --
+    -- [RFC 5545 section 3.8.8.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.8.2)
+    --
+    -- @
+    -- x-prop = x-name *(";" icalparameter) ":" value CRLF
+    -- @
+    exclusion
+      "repeated parameters of unknown properties"
+      (changes (inEvent ["X-A;X-P=a;X-P=b:c"]) :| [])
+      withOneOccurrencePerOtherParameter,
+    -- ical.js keeps only the last occurrence of a repeated EMAIL, but no
+    -- grammar limits how often it occurs.
+    --
+    -- [RFC 7986 section 6.2](https://datatracker.ietf.org/doc/html/rfc7986#section-6.2)
+    --
+    -- @
+    -- emailparam = "EMAIL" "=" param-value
+    -- @
+    exclusion
+      "more than one EMAIL"
+      (changes (inEvent ["ATTENDEE;EMAIL=a@example.com;EMAIL=b@example.com:mailto:c@example.com"]) :| [changes (inEvent ["ORGANIZER;EMAIL=a@example.com;EMAIL=b@example.com:mailto:c@example.com"])])
+      withOneEmailPerCalendarUser,
     -- ical.js drops the VALUE parameter of a RELATED-TO with a TEXT, which
     -- makes its value a UID.
     exclusion

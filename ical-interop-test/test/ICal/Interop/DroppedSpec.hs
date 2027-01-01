@@ -63,7 +63,7 @@ spec = describe "withoutDroppedOtherProperties" $ do
                 }
                 :| []
             )
-    let given = (makeCalendar (ProductIdentifier "p")) {calendarOtherProperties = property (M.singleton "X-P" (ParamValueUnquoted "b" :| []))}
+    let given = (makeCalendar (ProductIdentifier "p")) {calendarOtherProperties = property (M.singleton "X-P" ((ParamValueUnquoted "b" :| []) :| []))}
     let rendered = (makeCalendar (ProductIdentifier "p")) {calendarOtherProperties = property M.empty}
     withoutDroppedOtherProperties (NE.singleton rendered) given `shouldBe` rendered
   it "pairs a property whose parameters were dropped with the one that kept most of them" $ do
@@ -72,8 +72,8 @@ spec = describe "withoutDroppedOtherProperties" $ do
             { otherPropertyParameters = params,
               otherPropertyValue = OtherPropertyValueText "a"
             }
-    let p = M.singleton "X-P" (ParamValueUnquoted "b" :| [])
-    let q = M.singleton "X-Q" (ParamValueUnquoted "c" :| [])
+    let p = M.singleton "X-P" ((ParamValueUnquoted "b" :| []) :| [])
+    let q = M.singleton "X-Q" ((ParamValueUnquoted "c" :| []) :| [])
     let given = (makeCalendar (ProductIdentifier "p")) {calendarOtherProperties = M.singleton "X-A" (value (M.union p q) :| [value M.empty])}
     let rendered = (makeCalendar (ProductIdentifier "p")) {calendarOtherProperties = M.singleton "X-A" (value p :| [value M.empty])}
     withoutDroppedOtherProperties (NE.singleton rendered) given `shouldBe` rendered

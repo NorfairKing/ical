@@ -17,7 +17,7 @@ import Data.Maybe (fromMaybe)
 import qualified Data.Text as T
 import ICal
 import ICal.Interop (Implementation (..))
-import ICal.Interop.Avoid (mapOtherPropertyUnknownValue, replacedURICharacters, withFloatsBetween, withGeographicPositionsBetween, withOneLinkRelation, withoutSeparatorsInXMLReference, xNamed)
+import ICal.Interop.Avoid (mapOtherPropertyUnknownValue, replacedURICharacters, withFloatsBetween, withGeographicPositionsBetween, withOneEmailPerCalendarUser, withOneLinkRelation, withOneOccurrencePerOtherParameter, withoutSeparatorsInXMLReference, xNamed)
 import ICal.Interop.Everywhere
 import ICal.Interop.Exclusion
 import Numeric (showEFloat)
@@ -46,6 +46,30 @@ sabreVObjectExclusions =
       "more than one LINKREL"
       (rendersInvalid (inEvent ["LINK;LINKREL=\"https://example.com/a\";LINKREL=\"https://example.com/b\";VALUE=URI:https://example.com/c"]) :| [])
       withOneLinkRelation,
+    -- sabre/vobject renders a repeated parameter as one with a list of values,
+    -- but the two are not the same.
+    --
+    -- [RFC 5545 section 3.8.8.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.8.2)
+    --
+    -- @
+    -- x-prop = x-name *(";" icalparameter) ":" value CRLF
+    -- @
+    exclusion
+      "repeated parameters of unknown properties"
+      (changes (inEvent ["X-A;X-P=a;X-P=b:c"]) :| [])
+      withOneOccurrencePerOtherParameter,
+    -- sabre/vobject merges the occurrences of a repeated EMAIL into a list,
+    -- but each has one value.
+    --
+    -- [RFC 7986 section 6.2](https://datatracker.ietf.org/doc/html/rfc7986#section-6.2)
+    --
+    -- @
+    -- emailparam = "EMAIL" "=" param-value
+    -- @
+    exclusion
+      "more than one EMAIL"
+      (rendersInvalid (inEvent ["ATTENDEE;EMAIL=a@example.com;EMAIL=b@example.com:mailto:c@example.com"]) :| [rendersInvalid (inEvent ["ORGANIZER;EMAIL=a@example.com;EMAIL=b@example.com:mailto:c@example.com"])])
+      withOneEmailPerCalendarUser,
     -- sabre/vobject renders a float as PHP converts it to a string: with 14
     -- significant digits, and with an exponent from 1e14 on and below 1e-4,
     -- which the grammar of FLOAT does not allow.
@@ -75,7 +99,7 @@ sabreVObjectExclusions =
              ]
       )
       ( everywhere (\(RegName name) -> RegName (CI.map withoutPlusOrCaret name))
-          . everywhere (M.mapWithKey formatTypeWithoutPlusOrCaret)
+          . everywhere (M.mapWithKey (NE.map . formatTypeWithoutPlusOrCaret))
       ),
     -- sabre/vobject escapes the commas in URI values as if they were TEXT, and
     -- the semicolons in CAL-ADDRESS values too.
@@ -121,7 +145,7 @@ sabreVObjectExclusions =
                changes (inEvent ["ATTENDEE;MEMBER=\"mailto:a@example.com\",\"mailto:a@example.com\",\"mailto:b@example.com\":mailto:c@example.com"])
              ]
       )
-      ( everywhere (fmap sabreParameterValues :: Map ParamName (NonEmpty ParamValue) -> Map ParamName (NonEmpty ParamValue))
+      ( everywhere (fmap (NE.map sabreParameterValues) :: Map ParamName (NonEmpty (NonEmpty ParamValue)) -> Map ParamName (NonEmpty (NonEmpty ParamValue)))
           . everywhere (withoutLeadingRepeats :: NonEmpty Display -> NonEmpty Display)
           . everywhere (withoutLeadingRepeatsInList :: [Feature] -> [Feature])
           . everywhere (withoutLeadingRepeatsInList :: [Delegator] -> [Delegator])

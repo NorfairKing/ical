@@ -21,7 +21,7 @@ spec = do
     -- [check:tag PropertyTypeParseErrorParameter] Make sure that this still reaches the error.
     propertyTypeRefusesSpec @Binary
       ( ContentLineValue
-          { contentLineValueParams = M.singleton "ENCODING" (pure "7BIT"),
+          { contentLineValueParams = M.singleton "ENCODING" (pure (pure "7BIT")),
             contentLineValueRaw = "Zm9v"
           }
       )

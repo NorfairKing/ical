@@ -165,6 +165,9 @@ extra-source-files:
     test_resources/calendar/fixable/conference-without-value.fixed
     test_resources/calendar/fixable/conference-without-value.fixes
     test_resources/calendar/fixable/conference-without-value.ics
+    test_resources/calendar/fixable/conflicting-value-types.fixed
+    test_resources/calendar/fixable/conflicting-value-types.fixes
+    test_resources/calendar/fixable/conflicting-value-types.ics
     test_resources/calendar/fixable/control-character-in-parameter.fixed
     test_resources/calendar/fixable/control-character-in-parameter.fixes
     test_resources/calendar/fixable/control-character-in-parameter.ics
@@ -258,6 +261,9 @@ extra-source-files:
     test_resources/calendar/fixable/duplicate-timezones.fixed
     test_resources/calendar/fixable/duplicate-timezones.fixes
     test_resources/calendar/fixable/duplicate-timezones.ics
+    test_resources/calendar/fixable/email-list.fixed
+    test_resources/calendar/fixable/email-list.fixes
+    test_resources/calendar/fixable/email-list.ics
     test_resources/calendar/fixable/empty-exdate-date.fixed
     test_resources/calendar/fixable/empty-exdate-date.fixes
     test_resources/calendar/fixable/empty-exdate-date.ics
@@ -456,12 +462,18 @@ extra-source-files:
     test_resources/calendar/fixable/relative-url.fixed
     test_resources/calendar/fixable/relative-url.fixes
     test_resources/calendar/fixable/relative-url.ics
+    test_resources/calendar/fixable/repeated-list-parameter.fixed
+    test_resources/calendar/fixable/repeated-list-parameter.fixes
+    test_resources/calendar/fixable/repeated-list-parameter.ics
     test_resources/calendar/fixable/repeated-list-rule-part.fixed
     test_resources/calendar/fixable/repeated-list-rule-part.fixes
     test_resources/calendar/fixable/repeated-list-rule-part.ics
     test_resources/calendar/fixable/repeated-rule-part.fixed
     test_resources/calendar/fixable/repeated-rule-part.fixes
     test_resources/calendar/fixable/repeated-rule-part.ics
+    test_resources/calendar/fixable/repeated-sent-by.fixed
+    test_resources/calendar/fixable/repeated-sent-by.fixes
+    test_resources/calendar/fixable/repeated-sent-by.ics
     test_resources/calendar/fixable/request-status-code-not-numeric.fixed
     test_resources/calendar/fixable/request-status-code-not-numeric.fixes
     test_resources/calendar/fixable/request-status-code-not-numeric.ics
@@ -603,6 +615,9 @@ extra-source-files:
     test_resources/calendar/fixable/unknown-rule-part.fixed
     test_resources/calendar/fixable/unknown-rule-part.fixes
     test_resources/calendar/fixable/unknown-rule-part.ics
+    test_resources/calendar/fixable/unreadable-parameter-occurrence.fixed
+    test_resources/calendar/fixable/unreadable-parameter-occurrence.fixes
+    test_resources/calendar/fixable/unreadable-parameter-occurrence.ics
     test_resources/calendar/fixable/until-and-count.fixed
     test_resources/calendar/fixable/until-and-count.fixes
     test_resources/calendar/fixable/until-and-count.ics
@@ -737,6 +752,8 @@ extra-source-files:
     test_resources/calendar/valid/example.rendered
     test_resources/calendar/valid/exception.ics
     test_resources/calendar/valid/exception.rendered
+    test_resources/calendar/valid/extension-parameter-list-and-repeat.ics
+    test_resources/calendar/valid/extension-parameter-list-and-repeat.rendered
     test_resources/calendar/valid/freebusy-order-end.ics
     test_resources/calendar/valid/freebusy-order-end.rendered
     test_resources/calendar/valid/freebusy-order-start.ics
@@ -773,6 +790,22 @@ extra-source-files:
     test_resources/calendar/valid/recurrence-id-before-series.rendered
     test_resources/calendar/valid/recurrence-id-moved-to-whole-day.ics
     test_resources/calendar/valid/recurrence-id-moved-to-whole-day.rendered
+    test_resources/calendar/valid/repeated-email-on-bare-attendee.ics
+    test_resources/calendar/valid/repeated-email-on-bare-attendee.rendered
+    test_resources/calendar/valid/repeated-email.ics
+    test_resources/calendar/valid/repeated-email.rendered
+    test_resources/calendar/valid/repeated-extension-parameter-on-summary.ics
+    test_resources/calendar/valid/repeated-extension-parameter-on-summary.rendered
+    test_resources/calendar/valid/repeated-extension-parameter.ics
+    test_resources/calendar/valid/repeated-extension-parameter.rendered
+    test_resources/calendar/valid/repeated-known-parameter-on-unknown-property.ics
+    test_resources/calendar/valid/repeated-known-parameter-on-unknown-property.rendered
+    test_resources/calendar/valid/repeated-parameter-of-a-uri-value.ics
+    test_resources/calendar/valid/repeated-parameter-of-a-uri-value.rendered
+    test_resources/calendar/valid/repeated-parameter-that-the-property-does-not-name.ics
+    test_resources/calendar/valid/repeated-parameter-that-the-property-does-not-name.rendered
+    test_resources/calendar/valid/repeated-value-type.ics
+    test_resources/calendar/valid/repeated-value-type.rendered
     test_resources/calendar/valid/resources-altrep.ics
     test_resources/calendar/valid/resources-altrep.rendered
     test_resources/calendar/valid/rfc-7986.ics
@@ -846,6 +879,7 @@ extra-source-files:
     test_resources/journal/spec-3.6.3-1
     test_resources/known-parameters.txt
     test_resources/known-property-names.txt
+    test_resources/parameters-at-most-once.txt
     test_resources/rendered/alarm/spec-3.6.6-1
     test_resources/rendered/alarm/spec-3.6.6-2
     test_resources/rendered/alarm/spec-3.6.6-3

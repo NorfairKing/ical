@@ -32,7 +32,7 @@ spec = do
   it "omits the TZID of a period in UTC that is parsed on its own, when parsing leniently" $ do
     let withTimeZone =
           ContentLineValue
-            { contentLineValueParams = M.singleton "TZID" ("America/New_York" :| []),
+            { contentLineValueParams = M.singleton "TZID" (("America/New_York" :| []) :| []),
               contentLineValueRaw = "19970101T180000Z/PT1H"
             }
     let start = WholeUTCTime (fromGregorian 1997 01 01) 64800
@@ -132,7 +132,7 @@ spec = do
     ex1
   propertyTypeParseExampleSpec
     ( ContentLineValue
-        { contentLineValueParams = M.singleton "VALUE" ["PERIOD"],
+        { contentLineValueParams = M.singleton "VALUE" [["PERIOD"]],
           contentLineValueRaw = "19970101T180000Z/19970102T070000Z"
         }
     )
@@ -156,7 +156,7 @@ spec = do
     ex2
   propertyTypeParseExampleSpec
     ( ContentLineValue
-        { contentLineValueParams = M.singleton "VALUE" ["PERIOD"],
+        { contentLineValueParams = M.singleton "VALUE" [["PERIOD"]],
           contentLineValueRaw = "19970101T180000Z/PT5H30M"
         }
     )

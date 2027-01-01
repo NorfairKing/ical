@@ -1,0 +1,18 @@
+A parameter was omitted because its value must be a mailto URI, but is not.
+parameter:
+ParamName {unParamName = "SENT-BY"}
+value:
+"http://example.com/a"
+
+A parameter was omitted because its value must be a mailto URI, but is not.
+parameter:
+ParamName {unParamName = "SENT-BY"}
+value:
+"http://example.com/b"
+
+A parameter was omitted because its value must be a mailto URI, but is not.
+parameter:
+ParamName {unParamName = "SENT-BY"}
+value:
+"http://example.com/a"
+

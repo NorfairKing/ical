@@ -1,1 +1,1 @@
-The VALUE parameter of ContentLineName {unContentLineName = "DTSTAMP"} gives a value type that the property cannot have, so it was ignored and the value was read as ValueDataTypeDateTime: ParamValueUnquoted "DATE" :| []
+The VALUE parameter of ContentLineName {unContentLineName = "DTSTAMP"} gives a value type that the property cannot have, so it was ignored and the value was read as ValueDataTypeDateTime: (ParamValueUnquoted "DATE" :| []) :| []

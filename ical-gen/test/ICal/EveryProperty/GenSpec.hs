@@ -3,8 +3,10 @@
 module ICal.EveryProperty.GenSpec (spec) where
 
 import Conformance.TestUtils
+import Control.Monad (forM_)
 import qualified Data.DList as DList
 import Data.List ((\\))
+import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.Map.Strict as M
 import qualified Data.Set as S
 import qualified Data.Text as T
@@ -43,6 +45,21 @@ spec = do
           let expected = M.insert "X-OTHER" (S.singleton "X-PARAMETER") $ M.delete "CALSCALE" specifiedParameters
           -- Only the properties that differ, because there are many.
           (M.toList expected \\ M.toList rendered, M.toList rendered \\ M.toList expected) `shouldBe` ([], [])
+
+      it "repeats exactly the parameters that it can hold more than once" $
+        forAllBlind genFullCalendar $ \calendar -> do
+          let contentLines = DList.toList $ uncurry renderGeneralComponent $ namedComponentB calendar
+          let repeatedOnLine contentLine =
+                S.fromList
+                  [ (contentLineName contentLine, name)
+                  | (name, _ :| _ : _) <- M.toList $ contentLineValueParams $ contentLineValue contentLine
+                  ]
+          let expected = S.fromList [("ATTENDEE", "EMAIL"), ("LINK", "LINKREL"), ("ORGANIZER", "EMAIL"), ("X-OTHER", "X-PARAMETER")]
+          -- Different types can render to the same property, so every line has to
+          -- repeat them.
+          forM_ contentLines $ \contentLine ->
+            context (show contentLine) $
+              repeatedOnLine contentLine `shouldBe` S.filter ((== contentLineName contentLine) . fst) expected
 
       it "parses strictly to the same calendar after rendering" $
         forAllBlind genFullCalendar $ \calendar -> do

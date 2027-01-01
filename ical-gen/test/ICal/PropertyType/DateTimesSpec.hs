@@ -28,19 +28,19 @@ spec = do
     propertyTypeSpec @DateTimes
     propertyTypeRefusesSpec @DateTimes
       ContentLineValue
-        { contentLineValueParams = M.singleton "TZID" (pure "America/New_York"),
+        { contentLineValueParams = M.singleton "TZID" (pure (pure "America/New_York")),
           contentLineValueRaw = "20200101"
         }
       (PropertyTypeParseErrorTimeStr "%0Y%m%dT%H%M%S" "20200101")
     propertyTypeRefusesSpec @DateTimes
       ContentLineValue
-        { contentLineValueParams = M.singleton "TZID" (pure "America/New_York"),
+        { contentLineValueParams = M.singleton "TZID" (pure (pure "America/New_York")),
           contentLineValueRaw = "20200101T000000Z,20200102T000000"
         }
       (PropertyTypeParseErrorTimeStr "%0Y%m%dT%H%M%S" "20200101T000000Z")
     propertyTypeRefusesSpec @DateTimes
       ContentLineValue
-        { contentLineValueParams = M.singleton "TZID" (pure "America/New_York"),
+        { contentLineValueParams = M.singleton "TZID" (pure (pure "America/New_York")),
           contentLineValueRaw = "20200101T000000,20200102T000000Z"
         }
       (PropertyTypeParseErrorTimeStr "%0Y%m%dT%H%M%SZ" "20200101T000000")

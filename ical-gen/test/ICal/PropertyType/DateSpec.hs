@@ -62,7 +62,7 @@ spec = do
     propertyTypeParseExampleSpec
       ( ContentLineValue
           { contentLineValueRaw = "19970714",
-            contentLineValueParams = M.singleton "VALUE" ["DATE"]
+            contentLineValueParams = M.singleton "VALUE" [["DATE"]]
           }
       )
       (Date (fromGregorian 1997 07 14))
@@ -71,7 +71,7 @@ spec = do
         ( typedPropertyTypeP
             ( ContentLineValue
                 { contentLineValueRaw = "19970714",
-                  contentLineValueParams = M.singleton "VALUE" ["DATE-TIME"]
+                  contentLineValueParams = M.singleton "VALUE" [["DATE-TIME"]]
                 }
             ) ::
             Conform PropertyTypeParseError PropertyTypeFixableError Void Date

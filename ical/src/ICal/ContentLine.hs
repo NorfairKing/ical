@@ -21,6 +21,7 @@ module ICal.ContentLine
     ParamValue (..),
     paramValueCI,
     ciToParamValue,
+    paramValuesEquivalent,
     haveToQuoteText,
     escapeParamValue,
     unescapeParamValue,
@@ -31,6 +32,7 @@ module ICal.ContentLine
     contentLineNameP,
     contentLineValueP,
     paramMap,
+    paramList,
     paramNameP,
     paramValueP,
 
@@ -127,7 +129,19 @@ mkSimpleContentLine name value =
     }
 
 data ContentLineValue = ContentLineValue
-  { contentLineValueParams :: !(Map ParamName (NonEmpty ParamValue)),
+  { -- | The occurrences of each parameter, in order, with the values of each
+    --
+    -- A parameter can occur more than once, which is not the same as one
+    -- occurrence with a list of values.
+    --
+    -- [section 3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1)
+    --
+    -- @
+    -- contentline   = name *(";" param ) ":" value CRLF
+    -- [...]
+    -- param         = param-name "=" param-value *("," param-value)
+    -- @
+    contentLineValueParams :: !(Map ParamName (NonEmpty (NonEmpty ParamValue))),
     contentLineValueRaw :: !Text
   }
   deriving stock (Show, Read, Eq, Ord, Generic)
@@ -297,6 +311,29 @@ ciToParamValue c =
         then ParamValueQuoted t
         else ParamValueUnquoted c
 
+-- | Whether two values of a parameter mean the same.
+--
+-- [section 3.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2)
+--
+-- @
+-- Property parameter values that are not in quoted-strings are case-
+-- insensitive.
+-- @
+--
+-- A value in quotes and one without them mean the same when they differ only in
+-- case.
+--
+-- The order of the arguments does not matter, so swapping them is an equivalent
+-- mutant.
+{-# ANN paramValuesEquivalent ("DisableMutation: TupleSwap" :: String) #-}
+paramValuesEquivalent :: ParamValue -> ParamValue -> Bool
+paramValuesEquivalent pv1 pv2 =
+  case (pv1, pv2) of
+    (ParamValueQuoted q1, ParamValueQuoted q2) -> q1 == q2
+    (ParamValueQuoted q, ParamValueUnquoted ci) -> CI.mk q == ci
+    (ParamValueUnquoted ci, ParamValueQuoted q) -> ci == CI.mk q
+    (ParamValueUnquoted ci1, ParamValueUnquoted ci2) -> ci1 == ci2
+
 -- [section 3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1)
 --
 -- @
@@ -344,16 +381,6 @@ parseContentLineFromUnfoldedLine (UnfoldedLine t) = parse contentLineP "" t
 -- CONTROL       = %x00-08 / %x0A-1F / %x7F
 -- ; All the controls except HTAB
 -- @
---
--- [section 3.8.2.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.3)
---
--- @
--- ; The following are OPTIONAL,
--- ; but MUST NOT occur more than once.
--- ;
--- (";" "VALUE" "=" ("DATE-TIME" / "DATE")) /
--- (";" tzidparam) /
--- @
 data ContentLineFixableError
   = -- | Control characters, which are removed before parsing
     --
@@ -389,36 +416,6 @@ data ContentLineFixableError
     -- param-name    = iana-token / x-name
     -- @
     ContentLineFixableErrorNonAsciiParameterName !Text
-  | -- | A parameter that occurs more than once, of which only the last
-    -- occurrence is kept
-    --
-    -- [section 3.8.2.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.3)
-    --
-    -- @
-    -- ; The following are OPTIONAL,
-    -- ; but MUST NOT occur more than once.
-    -- ;
-    -- (";" "VALUE" "=" ("DATE-TIME" / "DATE")) /
-    -- (";" tzidparam) /
-    -- @
-    ContentLineFixableErrorDuplicateParameter !ParamName
-  | -- | A list of values for a parameter that is repeated instead, whose values
-    -- are all kept
-    --
-    -- [RFC 9253 section 6.1](https://datatracker.ietf.org/doc/html/rfc9253#section-6.1)
-    --
-    -- @
-    -- linkrelparam = "LINKREL" "="
-    --                 (DQUOTE uri DQUOTE
-    --                / iana-token)   ; Other IANA registered type
-    -- @
-    --
-    -- [RFC 9253 section 8.2](https://datatracker.ietf.org/doc/html/rfc9253#section-8.2)
-    --
-    -- @
-    -- 1*(";" linkrelparam)
-    -- @
-    ContentLineFixableErrorParameterValueList !ParamName !(NonEmpty ParamValue)
   deriving (Show, Eq)
 
 instance Exception ContentLineFixableError where
@@ -432,19 +429,14 @@ instance Exception ContentLineFixableError where
     -- [check:ref ContentLineFixableErrorNonAsciiParameterName]
     ContentLineFixableErrorNonAsciiParameterName n ->
       unwords ["The parameter name contains letters outside of ASCII, so the parameter was omitted:", show @Text n]
-    -- [check:ref ContentLineFixableErrorDuplicateParameter]
-    ContentLineFixableErrorDuplicateParameter n ->
-      unwords ["The parameter occurs more than once, so only its last occurrence was kept:", show @Text (CI.original (unParamName n))]
-    -- [check:ref ContentLineFixableErrorParameterValueList]
-    ContentLineFixableErrorParameterValueList n values ->
-      unwords ["The parameter allows only one value for each time that it occurs, so its values were read as separate occurrences:", show @Text (CI.original (unParamName n)), show @[ParamValue] (NE.toList values)]
 
 -- | Parse a content line, with a fixable error for each way in which it breaks
 -- the grammar but can be read anyway.
 --
--- The ALPHA of the grammar is ASCII only, and the property definitions say
--- of each parameter that it MUST NOT occur more than once, except for the
--- repeatable ones.
+-- The ALPHA of the grammar is ASCII only.
+--
+-- How often a parameter may occur depends on the property, so parsing the
+-- property checks that.
 --
 -- No part of a content line can hold a CONTROL character other than HTAB.
 --
@@ -464,16 +456,6 @@ instance Exception ContentLineFixableError where
 -- CONTROL       = %x00-08 / %x0A-1F / %x7F
 -- ; All the controls except HTAB
 -- @
---
--- [section 3.8.2.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.3)
---
--- @
--- ; The following are OPTIONAL,
--- ; but MUST NOT occur more than once.
--- ;
--- (";" "VALUE" "=" ("DATE-TIME" / "DATE")) /
--- (";" tzidparam) /
--- @
 conformContentLineFromUnfoldedLine ::
   UnfoldedLine ->
   Conform String ContentLineFixableError Void (Maybe ContentLine)
@@ -489,13 +471,6 @@ conformContentLineFromUnfoldedLine (UnfoldedLine t) = do
   let (params, nonAsciiParams) = partition (isAsciiName . unParamName . fst) allParams
   forM_ nonAsciiParams $ \(n, _) ->
     emitFixableError $ ContentLineFixableErrorNonAsciiParameterName (CI.original (unParamName n))
-  let counts = M.fromListWith (+) (map (\(n, _) -> (n, 1 :: Int)) params)
-  forM_ (M.keys (M.filter (> 1) counts)) $ \n ->
-    unless (isRepeatableParameter n) $ emitFixableError $ ContentLineFixableErrorDuplicateParameter n
-  forM_ params $ \(n, values) ->
-    when (isRepeatableParameter n && length values > 1) $
-      emitFixableError $
-        ContentLineFixableErrorParameterValueList n values
   if isAsciiName (unContentLineName name)
     then
       pure $
@@ -589,35 +564,21 @@ contentLineValueP = do
   let contentLineValueParams = paramMap params
   pure ContentLineValue {..}
 
--- | The last occurrence of each parameter, or the values of all occurrences for
--- a repeatable one
+-- | Group the parameters of a content line by name
 --
--- This goes from the last occurrence to the first, because adding values to
+-- This keeps the order of the occurrences of a parameter, but not the order of
+-- parameters with different names.
+--
+-- It goes from the last occurrence to the first, because adding occurrences to
 -- the end of a growing list would take quadratic time.
-paramMap :: [(ParamName, NonEmpty ParamValue)] -> Map ParamName (NonEmpty ParamValue)
-paramMap =
-  let combine :: ParamName -> NonEmpty ParamValue -> NonEmpty ParamValue -> NonEmpty ParamValue
-      combine name earlier later = if isRepeatableParameter name then earlier <> later else later
-   in foldr (uncurry (M.insertWithKey combine)) M.empty
+paramMap :: [(ParamName, NonEmpty ParamValue)] -> Map ParamName (NonEmpty (NonEmpty ParamValue))
+paramMap = foldr (\(name, values) -> M.insertWith (<>) name (values :| [])) M.empty
 
--- | Whether a parameter is given several values by repeating it, instead of by
--- a list of values.
+-- | The parameters of a content line, each occurrence on its own
 --
--- [RFC 9253 section 8.2](https://datatracker.ietf.org/doc/html/rfc9253#section-8.2)
---
--- @
--- 1*(";" linkrelparam)
--- @
---
--- [RFC 9253 section 6.1](https://datatracker.ietf.org/doc/html/rfc9253#section-6.1)
---
--- @
--- linkrelparam = "LINKREL" "="
---                 (DQUOTE uri DQUOTE
---                / iana-token)   ; Other IANA registered type
--- @
-isRepeatableParameter :: ParamName -> Bool
-isRepeatableParameter = (== "LINKREL")
+-- This is the inverse of 'paramMap', for parameters in the order of their names.
+paramList :: Map ParamName (NonEmpty (NonEmpty ParamValue)) -> [(ParamName, NonEmpty ParamValue)]
+paramList = concatMap (\(name, occurrences) -> map ((,) name) (NE.toList occurrences)) . M.toList
 
 -- | The parts of a content line, with its parameters in the order they are in
 --
@@ -882,7 +843,7 @@ contentLineB ContentLine {..} =
 contentLineValueB :: ContentLineValue -> Text.Builder
 contentLineValueB ContentLineValue {..} =
   mconcat
-    [ contentLineParamsB contentLineValueParams,
+    [ contentLineParamsB (paramList contentLineValueParams),
       LTB.singleton ':',
       LTB.fromText contentLineValueRaw
     ]
@@ -935,14 +896,8 @@ contentLineNameB = LTB.fromText . CI.original . unContentLineName
 -- ; longer than 75 octets SHOULD be folded according to
 -- ; the folding procedure described above.
 -- @
-contentLineParamsB :: Map ParamName (NonEmpty ParamValue) -> Text.Builder
-contentLineParamsB = foldMap go . M.toList
-  where
-    go :: (ParamName, NonEmpty ParamValue) -> Text.Builder
-    go (key, values) =
-      if isRepeatableParameter key
-        then foldMap (paramB key . pure) values
-        else paramB key values
+contentLineParamsB :: [(ParamName, NonEmpty ParamValue)] -> Text.Builder
+contentLineParamsB = foldMap (uncurry paramB)
 
 -- [section 3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1)
 --

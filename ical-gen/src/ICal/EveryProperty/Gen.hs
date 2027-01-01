@@ -8,6 +8,7 @@
 -- The undefined pattern in each generator makes a new field of the type a
 -- compile error there, and the case expression does that for a new constructor.
 -- The values are never ones that rendering leaves out, such as defaults.
+-- A parameter that can occur more than once always does.
 -- They also follow some of the rules of the specifications that ical does not
 -- check yet.
 module ICal.EveryProperty.Gen where
@@ -154,7 +155,7 @@ genFullOtherProperties :: Gen (Map ContentLineName (NonEmpty OtherProperty))
 genFullOtherProperties = do
   let OtherProperty _ _ = undefined
   text <- genValid `suchThat` (isValid . OtherPropertyValueText)
-  values <- genValid
+  values <- genRepeated
   pure $ M.singleton "X-OTHER" (OtherProperty (OtherPropertyValueText text) (M.singleton "X-PARAMETER" values) :| [])
 
 genFullCalendar :: Gen Calendar
@@ -272,6 +273,10 @@ genLocalTime = WholeLocalTime <$> genDay <*> (WholeTimeOfDay <$> choose (0, 23) 
 -- @
 genUID :: Gen UID
 genUID = UID . T.pack <$> vectorOf 32 (elements "0123456789abcdef")
+
+-- | The values of a parameter that occurs more than once
+genRepeated :: (GenValid a) => Gen (NonEmpty a)
+genRepeated = (:|) <$> genValid <*> (NE.toList <$> genValid)
 
 genToken :: Gen Text
 genToken = genNonEmptyTextBy genNameChar
@@ -645,7 +650,7 @@ genFullAttendee = do
   attendeeParticipationRole <- genValid `suchThat` (/= defaultParticipationRole)
   attendeeRSVPExpectation <- genValid `suchThat` (/= defaultRSVPExpectation)
   attendeeSentBy <- Just <$> genValid
-  attendeeEmail <- Just <$> genValid
+  attendeeEmails <- NE.toList <$> genRepeated
   pure Attendee {..}
 
 -- | An attendee with a mailto URI, which an alarm that sends an email needs
@@ -662,7 +667,7 @@ genFullAttendee = do
 genFullBareAttendee :: Gen BareAttendee
 genFullBareAttendee = do
   let BareAttendee _ _ _ = undefined
-  BareAttendee . unSentBy <$> genValid <*> (Just <$> genValid) <*> (Just <$> genValid)
+  BareAttendee . unSentBy <$> genValid <*> (Just <$> genValid) <*> (NE.toList <$> genRepeated)
 
 genFullOrganizer :: Gen Organizer
 genFullOrganizer = do
@@ -672,7 +677,7 @@ genFullOrganizer = do
   organizerDirectoryEntryReference <- Just <$> genValid
   organizerLanguage <- Just <$> genValid
   organizerSentBy <- Just <$> genValid
-  organizerEmail <- Just <$> genValid
+  organizerEmails <- NE.toList <$> genRepeated
   pure Organizer {..}
 
 -- | The recurrence identifier of the instance that starts then
@@ -787,4 +792,4 @@ genFullLinks = do
 genFullLink :: LinkTarget -> Gen Link
 genFullLink target = do
   let Link _ _ _ _ _ = undefined
-  Link target <$> genValid <*> (Just <$> genFullFormatType) <*> (Just <$> genValid) <*> (Just <$> genValid)
+  Link target <$> genRepeated <*> (Just <$> genFullFormatType) <*> (Just <$> genValid) <*> (Just <$> genValid)
