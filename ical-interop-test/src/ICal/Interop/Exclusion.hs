@@ -29,15 +29,11 @@ module ICal.Interop.Exclusion
   )
 where
 
-import Data.Functor.Identity (runIdentity)
 import Data.List (inits, tails)
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.Text (Text)
 import qualified Data.Text as T
 import ICal
-import ICal.Component.Gen (withDistinctLanguages, withFittingAlarms)
-import ICal.Interop.Everywhere
-import qualified Network.URI as Network
 
 -- | A bug that an implementation has, or a limit, and what keeps the
 -- generated calendars clear of it.
@@ -116,22 +112,10 @@ rendersUnstably = ExclusionExample SymptomRendersUnstably
 
 -- | Applies the last exclusion first.
 --
--- An exclusion that changes parameter values can give two names or
--- descriptions the same language, which only one of them can keep.
--- One that changes URIs can take away the anchor of an XML-REFERENCE, which is
--- not valid without one.
--- One that changes date-times can move an end to its start, which is not valid
--- either.
--- Without that end, an alarm that is relative to it does not fit any more.
+-- The result can be invalid, for example when an exclusion changes two
+-- languages into the same one, or moves an end to its start.
 avoidAll :: [Exclusion] -> Calendar -> Calendar
-avoidAll exclusions = endsAfterStarts . everywhere withAnchor . withDistinctLanguages . foldr ((.) . exclusionAvoid) id exclusions
-
-endsAfterStarts :: Calendar -> Calendar
-endsAfterStarts = withFittingAlarms . runIdentity . omitCalendarEndsNotLater (const (pure ()))
-
-withAnchor :: XMLReference -> XMLReference
-withAnchor (XMLReference uri) =
-  XMLReference (if hasAnchor uri then uri else URI ((unURI uri) {Network.uriFragment = "#a"}))
+avoidAll = foldr ((.) . exclusionAvoid) id
 
 -- | Each exclusion with all of the others.
 eachWithoutIt :: [Exclusion] -> [(Exclusion, [Exclusion])]

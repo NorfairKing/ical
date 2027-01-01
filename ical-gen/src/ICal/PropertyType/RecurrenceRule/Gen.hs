@@ -131,74 +131,77 @@ instance GenValid BySetPos where
 
 instance GenValid RecurrenceRule where
   shrinkValid = shrinkValidFieldByField
-  genValid = do
-    recurrenceRuleFrequency <- genValid
-    recurrenceRuleInterval <- genValid
-    recurrenceRuleUntilCount <- genValid
-    recurrenceRuleBySecond <- genByPart genValid
-    recurrenceRuleByMinute <- genByPart genValid
-    recurrenceRuleByHour <- genByPart genValid
-    recurrenceRuleByDay <-
-      genByPart $
-        case recurrenceRuleFrequency of
-          FrequencyMonthly -> genValid
-          -- Half of these have no numbers, so that they can go with BYWEEKNO.
-          FrequencyYearly -> oneof [genValid, genSetOf (ByDayEvery <$> genValid)]
-          FrequencySecondly -> genSetOf (ByDayEvery <$> genValid)
-          FrequencyMinutely -> genSetOf (ByDayEvery <$> genValid)
-          FrequencyHourly -> genSetOf (ByDayEvery <$> genValid)
-          FrequencyDaily -> genSetOf (ByDayEvery <$> genValid)
-          FrequencyWeekly -> genSetOf (ByDayEvery <$> genValid)
-    recurrenceRuleByMonthDay <- case recurrenceRuleFrequency of
-      FrequencyWeekly -> pure S.empty
-      FrequencySecondly -> genByPart genValid
-      FrequencyMinutely -> genByPart genValid
-      FrequencyHourly -> genByPart genValid
-      FrequencyDaily -> genByPart genValid
-      FrequencyMonthly -> genByPart genValid
-      FrequencyYearly -> genByPart genValid
-    recurrenceRuleByYearDay <- case recurrenceRuleFrequency of
-      FrequencyDaily -> pure S.empty
-      FrequencyWeekly -> pure S.empty
-      FrequencyMonthly -> pure S.empty
-      FrequencySecondly -> genByPart genValid
-      FrequencyMinutely -> genByPart genValid
-      FrequencyHourly -> genByPart genValid
-      FrequencyYearly -> genByPart genValid
-    recurrenceRuleByWeekNo <- case recurrenceRuleFrequency of
-      FrequencyYearly ->
-        let isNumeric :: ByDay -> Bool
-            isNumeric = \case
-              ByDayEvery _ -> False
-              ByDaySpecific _ _ -> True
-         in if any isNumeric recurrenceRuleByDay
-              then pure S.empty
-              else genByPart genValid
-      FrequencySecondly -> pure S.empty
-      FrequencyMinutely -> pure S.empty
-      FrequencyHourly -> pure S.empty
-      FrequencyDaily -> pure S.empty
-      FrequencyWeekly -> pure S.empty
-      FrequencyMonthly -> pure S.empty
-    recurrenceRuleByMonth <- genByPart genValid
-    recurrenceRuleWeekStart <- genValid
-    recurrenceRuleBySetPos <-
-      let anyOtherBySpecified =
-            any
-              not
-              [ S.null recurrenceRuleBySecond,
-                S.null recurrenceRuleByMinute,
-                S.null recurrenceRuleByHour,
-                S.null recurrenceRuleByDay,
-                S.null recurrenceRuleByMonthDay,
-                S.null recurrenceRuleByYearDay,
-                S.null recurrenceRuleByWeekNo,
-                S.null recurrenceRuleByMonth
-              ]
-       in if anyOtherBySpecified
-            then genByPart genValid
-            else pure S.empty
-    pure RecurrenceRule {..}
+  genValid = genValid >>= genRecurrenceRuleWith
+
+-- | A rule that ends like this, if it ends
+genRecurrenceRuleWith :: Maybe (Either Until Count) -> Gen RecurrenceRule
+genRecurrenceRuleWith recurrenceRuleUntilCount = do
+  recurrenceRuleFrequency <- genValid
+  recurrenceRuleInterval <- genValid
+  recurrenceRuleBySecond <- genByPart genValid
+  recurrenceRuleByMinute <- genByPart genValid
+  recurrenceRuleByHour <- genByPart genValid
+  recurrenceRuleByDay <-
+    genByPart $
+      case recurrenceRuleFrequency of
+        FrequencyMonthly -> genValid
+        -- Half of these have no numbers, so that they can go with BYWEEKNO.
+        FrequencyYearly -> oneof [genValid, genSetOf (ByDayEvery <$> genValid)]
+        FrequencySecondly -> genSetOf (ByDayEvery <$> genValid)
+        FrequencyMinutely -> genSetOf (ByDayEvery <$> genValid)
+        FrequencyHourly -> genSetOf (ByDayEvery <$> genValid)
+        FrequencyDaily -> genSetOf (ByDayEvery <$> genValid)
+        FrequencyWeekly -> genSetOf (ByDayEvery <$> genValid)
+  recurrenceRuleByMonthDay <- case recurrenceRuleFrequency of
+    FrequencyWeekly -> pure S.empty
+    FrequencySecondly -> genByPart genValid
+    FrequencyMinutely -> genByPart genValid
+    FrequencyHourly -> genByPart genValid
+    FrequencyDaily -> genByPart genValid
+    FrequencyMonthly -> genByPart genValid
+    FrequencyYearly -> genByPart genValid
+  recurrenceRuleByYearDay <- case recurrenceRuleFrequency of
+    FrequencyDaily -> pure S.empty
+    FrequencyWeekly -> pure S.empty
+    FrequencyMonthly -> pure S.empty
+    FrequencySecondly -> genByPart genValid
+    FrequencyMinutely -> genByPart genValid
+    FrequencyHourly -> genByPart genValid
+    FrequencyYearly -> genByPart genValid
+  recurrenceRuleByWeekNo <- case recurrenceRuleFrequency of
+    FrequencyYearly ->
+      let isNumeric :: ByDay -> Bool
+          isNumeric = \case
+            ByDayEvery _ -> False
+            ByDaySpecific _ _ -> True
+       in if any isNumeric recurrenceRuleByDay
+            then pure S.empty
+            else genByPart genValid
+    FrequencySecondly -> pure S.empty
+    FrequencyMinutely -> pure S.empty
+    FrequencyHourly -> pure S.empty
+    FrequencyDaily -> pure S.empty
+    FrequencyWeekly -> pure S.empty
+    FrequencyMonthly -> pure S.empty
+  recurrenceRuleByMonth <- genByPart genValid
+  recurrenceRuleWeekStart <- genValid
+  recurrenceRuleBySetPos <-
+    let anyOtherBySpecified =
+          any
+            not
+            [ S.null recurrenceRuleBySecond,
+              S.null recurrenceRuleByMinute,
+              S.null recurrenceRuleByHour,
+              S.null recurrenceRuleByDay,
+              S.null recurrenceRuleByMonthDay,
+              S.null recurrenceRuleByYearDay,
+              S.null recurrenceRuleByWeekNo,
+              S.null recurrenceRuleByMonth
+            ]
+     in if anyOtherBySpecified
+          then genByPart genValid
+          else pure S.empty
+  pure RecurrenceRule {..}
 
 -- | Most recurrence rules have few BY parts, so leave each one out more often
 -- than not.

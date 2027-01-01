@@ -41,6 +41,25 @@ pythonDateutilExclusions =
       "weeks without days"
       (changes (inEvent ["DTSTART:20010101T000000Z", "RRULE:FREQ=YEARLY;BYWEEKNO=20"]) :| [])
       (everywhere withDaysOfWeekNumbers),
+    -- dateutil looks for the 32nd Friday of a month beyond the end of its
+    -- table of days.
+    -- The grammar allows numbers up to 53 whatever the frequency.
+    --
+    -- [RFC 5545 section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+    --
+    -- @
+    --     ordwk       = 1*2DIGIT       ;1 to 53
+    -- @
+    --
+    -- This has to come before the exclusion that writes out the months, because
+    -- the last exclusion applies first, and with months a number counts within
+    -- a month.
+    exclusion
+      "days with a number that no month has"
+      ( rejects (inEvent ["DTSTART:20010101T000000Z", "RRULE:FREQ=MONTHLY;BYDAY=1MO,32FR"])
+          :| [rejects (inEvent ["DTSTART;VALUE=DATE:19531104", "RRULE:FREQ=YEARLY;BYDAY=44WE;BYMONTHDAY=4"])]
+      )
+      (everywhere withByDayNumbersInMonth),
     -- dateutil takes every month.
     --
     -- [RFC 5545 section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
@@ -91,19 +110,6 @@ pythonDateutilExclusions =
                     else rule {recurrenceRuleByDay = withoutNumber}
           )
       ),
-    -- dateutil looks for the 32nd Friday of a month beyond the end of its
-    -- table of days.
-    -- The grammar allows numbers up to 53 whatever the frequency.
-    --
-    -- [RFC 5545 section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
-    --
-    -- @
-    --     ordwk       = 1*2DIGIT       ;1 to 53
-    -- @
-    exclusion
-      "days with a number that no month has"
-      (rejects (inEvent ["DTSTART:20010101T000000Z", "RRULE:FREQ=MONTHLY;BYDAY=1MO,32FR"]) :| [])
-      (everywhere withByDayNumbersInMonth),
     -- dateutil starts the first week of a weekly rule at the DTSTART, so it
     -- counts the positions from there.
     --

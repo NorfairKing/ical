@@ -10,7 +10,9 @@ import Conformance
 import Conformance.TestUtils
 import Control.Exception (displayException)
 import qualified Data.DList as DList
+import Data.List (tails)
 import qualified Data.Map.Strict as M
+import Data.Maybe (isJust, isNothing)
 import qualified Data.Set as S
 import qualified Data.Text as T
 import Data.Time (fromGregorian)
@@ -18,11 +20,12 @@ import ICal.Component
 import ICal.Component.Gen
 import ICal.ContentLine (ParamValue (..))
 import ICal.ContentLine.Gen
-import ICal.Parameter (Language (..), TimeZoneIdentifierParam (..))
-import ICal.Property (DateTimeStamp (..), DateTimeStart (..), Description (..), Name (..), ProductIdentifier (..), TimeZoneIdentifier (..), UID (..), makeDescription, makeName, timeZoneIdentifierParamRefersTo, timeZoneIdentifierParamsReferToSame)
+import ICal.Parameter (AlarmTriggerRelationship (..), Language (..), TimeZoneIdentifierParam (..))
+import ICal.Property (DateTimeEnd (..), DateTimeStamp (..), DateTimeStart (..), Description (..), Name (..), ProductIdentifier (..), RecurrenceIdentifier (..), TimeZoneIdentifier (..), Trigger (..), UID (..), makeDescription, makeName, timeZoneIdentifierParamRefersTo, timeZoneIdentifierParamsReferToSame)
+import ICal.Property.Gen
 import ICal.PropertyType (Date (..), DateTime (..), Frequency (..), RecurrenceRule (..), UTCOffset (..), Until (..), makeRecurrenceRule, utcOffsetLocalTimeToUTC)
 import ICal.WholeTime (WholeLocalTime (..), WholeTimeOfDay (..), WholeUTCTime (..), wholeMidnight)
-import Test.QuickCheck (checkCoverage, choose, cover, forAll)
+import Test.QuickCheck (checkCoverage, choose, cover, forAll, resize)
 import Test.Syd
 import Test.Syd.Validity
 
@@ -42,6 +45,46 @@ spec = do
 
   describe "Calendar" $ do
     genValidSpec @Calendar
+    it "is often generated with components that depend on each other" $
+      checkCoverage $
+        forAll (resize 30 genValid) $ \calendar -> do
+          let tzids = S.toList (calendarTimeZoneIdentifierParams calendar)
+          let variants = [() | (tzid1 : others) <- tails tzids, tzid2 <- others, timeZoneIdentifierParamsReferToSame tzid1 tzid2]
+          let events = calendarEvents calendar
+          let overridesOfSeries =
+                [ ()
+                | override <- events,
+                  isJust (eventRecurrenceIdentifier override),
+                  series <- events,
+                  isNothing (eventRecurrenceIdentifier series),
+                  eventUID series == eventUID override
+                ]
+          let endsBesideZonedStart =
+                [ (startZone, end)
+                | event <- events,
+                  Just (DateTimeStartDateTime (DateTimeZoned startZone _)) <- [eventDateTimeStart event],
+                  Just (Left (DateTimeEndDateTime end)) <- [eventDateTimeEndDuration event]
+                ]
+          let endsInUTC = [() | (_, DateTimeUTC _) <- endsBesideZonedStart]
+          let endsInAnotherTimeZone =
+                [ ()
+                | (startZone, DateTimeZoned endZone _) <- endsBesideZonedStart,
+                  not (timeZoneIdentifierParamsReferToSame startZone endZone)
+                ]
+          let relationships =
+                [ relationship
+                | event <- events,
+                  alarm <- eventAlarms event,
+                  TriggerDuration relationship _ <- [alarmTrigger alarm]
+                ]
+          cover 30 (isJust (calendarMethod calendar)) "a METHOD" $
+            cover 5 (not (null variants)) "two ways to refer to one time zone" $
+              cover 5 (not (null overridesOfSeries)) "an override of a series" $
+                cover 0.2 (not (null endsInUTC)) "an end in UTC beside a start in a time zone" $
+                  cover 0.2 (not (null endsInAnotherTimeZone)) "an end in another time zone than the start" $
+                    cover 10 (AlarmTriggerRelationshipStart `elem` relationships) "an alarm relative to the start" $
+                      cover 5 (AlarmTriggerRelationshipEnd `elem` relationships) "an alarm relative to the end" $
+                        shouldBeValid calendar
     componentSpec @Calendar
     it "makes the RECURRENCE-ID of a event match its series, when parsing leniently" $
       forAllValid $ \uid ->
@@ -94,6 +137,25 @@ spec = do
                 shouldBeValid parsed
                 reparsed <- shouldConformStrict (componentP (componentB parsed) :: Conform CalendarParseError CalendarParseFixableError CalendarParseWarning Calendar)
                 reparsed `shouldBe` parsed
+    it "gives the second of two series with the same UID a new one when an override is between them" $ do
+      let startOn day = Just (DateTimeStartDate (Date (fromGregorian 2020 01 day)))
+      let event = makeEvent (UID "0") (DateTimeStamp (WholeUTCTime (fromGregorian 2020 01 01) 0))
+      let first = event {eventDateTimeStart = startOn 1}
+      let override =
+            event
+              { eventDateTimeStart = startOn 2,
+                eventRecurrenceIdentifier = Just (RecurrenceIdentifierDate Nothing (Date (fromGregorian 2020 01 01)))
+              }
+      let second = event {eventDateTimeStart = startOn 3}
+      let calendar = (makeCalendar (ProductIdentifier "Example")) {calendarEvents = [first, override, second]}
+      runConformLenient (componentP (componentB calendar))
+        `shouldBe` Right
+          ( calendar {calendarEvents = [first, override, second {eventUID = UID "0-2"}]},
+            Notes
+              { notesFixableErrors = [CalendarParseFixableErrorDuplicateUIDReplaced (UID "0") (UID "0-2")],
+                notesWarnings = []
+              }
+          )
 
     it "keeps the last instance when the VTIMEZONE of a DTSTART is missing, whichever offset it had" $
       forAll (choose (negate (12 * 3600), 14 * 3600)) $ \offset -> do

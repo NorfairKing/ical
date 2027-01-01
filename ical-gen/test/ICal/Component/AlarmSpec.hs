@@ -15,6 +15,7 @@ import qualified Data.Text.Encoding as TE
 import Data.Time (fromGregorian)
 import ICal
 import ICal.Component.Gen
+import ICal.Property.Gen
 import Path
 import Test.QuickCheck (checkCoverage, cover, forAll)
 import Test.Syd

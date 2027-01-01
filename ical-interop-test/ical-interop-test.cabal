@@ -110,6 +110,7 @@ test-suite ical-interop-test
       ICal.Interop.ExampleCalendarsSpec
       ICal.Interop.LibicalSpec
       ICal.Interop.NormaliseSpec
+      ICal.Interop.Recurrence.GenSpec
       ICal.Interop.RepairSpec
       ICal.Interop.RustIcalendarSpec
       ICal.InteropSpec

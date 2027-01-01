@@ -29,7 +29,6 @@ import Data.Text (Text)
 import qualified Data.Text as T
 import Data.Time (DayOfWeek (..))
 import ICal
-import ICal.Component.Gen
 import ICal.ContentLine.Gen (genNameChar, genNonEmptyTextBy)
 import ICal.Parameter.Gen ()
 import ICal.Property.Gen ()
@@ -304,7 +303,7 @@ genFullEvent tzid start endOrDuration = do
   eventTransparency <- genValid `suchThat` (/= defaultTransparency)
   eventURL <- Just <$> genValid
   let eventRecurrenceIdentifier = Just $ fullRecurrenceIdentifier start
-  eventRecurrenceRules <- S.singleton <$> genFullRecurrenceRule start
+  eventRecurrenceRules <- S.singleton <$> (genFullUntilFor start >>= genFullRecurrenceRule start)
   let eventDateTimeEndDuration = Just $ either (Left . dateTimeEndFromEither) Right endOrDuration
   eventAttachments <- genFullAttachments
   eventAttendees <- S.singleton <$> genFullAttendee
@@ -350,7 +349,7 @@ genFullTodo tzid start dueOrDuration = do
   todoStatus <- Just <$> genValid
   todoSummary <- Just <$> genFullSummary
   todoURL <- Just <$> genValid
-  todoRecurrenceRules <- S.singleton <$> genFullRecurrenceRule start
+  todoRecurrenceRules <- S.singleton <$> (genFullUntilFor start >>= genFullRecurrenceRule start)
   let todoDateTimeDueDuration = Just $ either (Left . dateTimeDueFromEither) Right dueOrDuration
   todoAttachments <- genFullAttachments
   todoAttendees <- S.singleton <$> genFullAttendee
@@ -387,7 +386,7 @@ genFullJournal tzid start = do
   journalStatus <- Just <$> genValid
   journalSummary <- Just <$> genFullSummary
   journalURL <- Just <$> genValid
-  journalRecurrenceRules <- S.singleton <$> genFullRecurrenceRule start
+  journalRecurrenceRules <- S.singleton <$> (genFullUntilFor start >>= genFullRecurrenceRule start)
   journalAttachments <- genFullAttachments
   journalAttendees <- S.singleton <$> genFullAttendee
   journalCategories <- S.singleton <$> genFullCategories
@@ -456,7 +455,7 @@ genFullObservance tzid = do
   observanceDateTimeStart <- genLocalTime
   observanceTimeZoneOffsetTo <- genValid
   observanceTimeZoneOffsetFrom <- genValid
-  observanceRecurrenceRules <- S.singleton <$> (genFullRecurrenceRule (DateTimeStartDateTime (DateTimeFloating observanceDateTimeStart)) >>= fixObservanceUntilCount)
+  observanceRecurrenceRules <- S.singleton <$> (genValid >>= genFullRecurrenceRule (DateTimeStartDateTime (DateTimeFloating observanceDateTimeStart)) . UntilDateTimeUTC)
   observanceComment <- S.singleton <$> genFullComment
   observanceExceptionDateTimes <- genFullExceptionDateTimes tzid
   observanceRecurrenceDateTimes <- S.singleton . RecurrenceDateTimes . DateTimesFloating <$> genLocalTimes
@@ -599,17 +598,12 @@ genFullGeographicPosition = do
 -- The BYSECOND, BYMINUTE and BYHOUR rule parts MUST NOT be specified
 -- when the associated "DTSTART" property has a DATE value type.
 -- @
-genFullRecurrenceRule :: DateTimeStart -> Gen RecurrenceRule
-genFullRecurrenceRule start = do
+genFullRecurrenceRule :: DateTimeStart -> Until -> Gen RecurrenceRule
+genFullRecurrenceRule start until' = do
   let RecurrenceRule _ _ _ _ _ _ _ _ _ _ _ _ _ = undefined
   let recurrenceRuleFrequency = FrequencyYearly
   recurrenceRuleInterval <- genValid `suchThat` (/= Interval 1)
-  untilForStart <- case start of
-    DateTimeStartDate _ -> UntilDate <$> genValid
-    DateTimeStartDateTime (DateTimeFloating _) -> UntilDateTimeFloating <$> genLocalTime
-    DateTimeStartDateTime (DateTimeUTC _) -> UntilDateTimeUTC <$> genValid
-    DateTimeStartDateTime (DateTimeZoned _ _) -> UntilDateTimeUTC <$> genValid
-  recurrenceRuleUntilCount <- Just <$> oneof [pure (Left untilForStart), Right <$> genValid]
+  recurrenceRuleUntilCount <- Just <$> oneof [pure (Left until'), Right <$> genValid]
   (recurrenceRuleBySecond, recurrenceRuleByMinute, recurrenceRuleByHour) <- case start of
     DateTimeStartDate _ -> pure (S.empty, S.empty, S.empty)
     DateTimeStartDateTime _ -> (,,) . S.singleton <$> genValid <*> (S.singleton <$> genValid) <*> (S.singleton <$> genValid)
@@ -621,6 +615,13 @@ genFullRecurrenceRule start = do
   recurrenceRuleWeekStart <- genValid `suchThat` (/= WeekStart Monday)
   recurrenceRuleBySetPos <- S.singleton <$> genValid
   pure RecurrenceRule {..}
+
+genFullUntilFor :: DateTimeStart -> Gen Until
+genFullUntilFor = \case
+  DateTimeStartDate _ -> UntilDate <$> genValid
+  DateTimeStartDateTime (DateTimeFloating _) -> UntilDateTimeFloating <$> genLocalTime
+  DateTimeStartDateTime (DateTimeUTC _) -> UntilDateTimeUTC <$> genValid
+  DateTimeStartDateTime (DateTimeZoned _ _) -> UntilDateTimeUTC <$> genValid
 
 genFullFreeBusyIntervals :: Gen FreeBusyIntervals
 genFullFreeBusyIntervals = do

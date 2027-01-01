@@ -14,10 +14,7 @@ import Control.Arrow (left)
 import Control.Exception
 import Control.Monad
 import qualified Data.ByteString as SB
-import qualified Data.CaseInsensitive as CI
-import Data.Containers.ListUtils (nubOrdOn)
 import qualified Data.DList as DList
-import Data.Functor.Identity (Identity (..))
 import Data.GenValidity
 import Data.GenValidity.CaseInsensitive ()
 import Data.GenValidity.Containers
@@ -34,14 +31,13 @@ import qualified Data.Set.NonEmpty as NES
 import Data.Text (Text)
 import qualified Data.Text as T
 import qualified Data.Text.Encoding as TE
-import Data.Time (utc)
 import Data.Void
 import ICal
 import ICal.ContentLine.Gen ()
-import ICal.Property.Gen ()
+import ICal.Property.Gen
 import ICal.PropertyType.Duration.Gen (genPositiveDuration)
 import ICal.PropertyType.Gen ()
-import ICal.PropertyType.RecurrenceRule.Gen ()
+import ICal.PropertyType.RecurrenceRule.Gen (genRecurrenceRuleWith)
 import ICal.Shrink.Gen
 import Path
 import Test.QuickCheck
@@ -60,31 +56,35 @@ instance GenValid Component where
     componentSubcomponents <- resize c genValid
     pure Component {..}
 
--- | Generate a component from its subcomponents, with the size divided between
--- those and the properties of the component itself.
---
--- Giving both of them the whole size would make a component much larger than
--- the size asks for, and more so with each level of nesting.
-genWithSubcomponents :: Gen subcomponents -> (subcomponents -> Gen component) -> Gen component
-genWithSubcomponents genSubcomponents genFromSubcomponents = do
-  (propertiesSize, subcomponentsSize) <- sized genSplit
-  subcomponents <- resize subcomponentsSize genSubcomponents
-  resize propertiesSize $ genFromSubcomponents subcomponents
-
 instance GenValid Calendar where
   shrinkValid = shrinkValidFieldByField
-  genValid = do
-    (propertiesSize, subcomponentsSize) <- sized genSplit
-    withoutComponents <- resize propertiesSize genCalendarWithoutComponents
-    resize subcomponentsSize $ genCalendarComponents withoutComponents
 
--- | Only the properties of a calendar, which is not valid without a component.
-genCalendarWithoutComponents :: Gen Calendar
-genCalendarWithoutComponents = do
+  genValid = do
+    (propertiesSize, componentsSize) <- sized genSplit
+    resize componentsSize genComponentSizes >>= resize propertiesSize . genCalendarOf
+
+-- | A calendar with components of these sizes, of which there must be at least
+-- one
+--
+-- This goes in the order in which the parts depend on each other: first the
+-- time zones that everything else refers to, and the METHOD that decides what
+-- an event needs.
+genCalendarOf :: ComponentSizes -> Gen Calendar
+genCalendarOf ComponentSizes {..} = do
+  calendarMethod <- genValid
+  calendarTimeZones <- genTimeZones componentSizesTimeZones
+  let timeZones = map timeZoneId calendarTimeZones
+  events <- genEntriesIn timeZones (eventStartRequirement calendarMethod) componentSizesEvents
+  calendarEvents <- forM events $ \(size, entry) -> resize size $ genEventOf timeZones entry
+  todos <- genEntriesIn timeZones StartRequirementOptional componentSizesTodos
+  calendarTodos <- forM todos $ \(size, entry) -> resize size $ genTodoOf timeZones entry
+  journals <- genEntriesIn timeZones StartRequirementOptional componentSizesJournals
+  calendarJournals <- forM journals $ \(size, entry) -> resize size $ genJournalOf timeZones entry
+  freeBusyUIDs <- genDistinctUIDs componentSizesFreeBusys
+  calendarFreeBusys <- forM (zip componentSizesFreeBusys freeBusyUIDs) $ \(size, uid) -> resize size $ genFreeBusyOf timeZones uid
   calendarProductIdentifier <- genValid
   calendarVersion <- genValid
   calendarCalendarScale <- genValid
-  calendarMethod <- genValid
   calendarTimeZoneIdentifier <- genValid
   calendarUID <- genValid
   calendarLastModified <- genValid
@@ -92,60 +92,60 @@ genCalendarWithoutComponents = do
   calendarRefreshInterval <- genValid
   calendarSource <- genValid
   calendarColor <- genValid
-  calendarNames <- genValid
-  calendarDescriptions <- genValid
+  calendarNames <- genNames
+  calendarDescriptions <- genDescriptions
   calendarCategories <- genValid
   calendarImages <- genValid
-  calendarOtherProperties <- genOtherProperties
-  let calendarEvents = []
-  let calendarTodos = []
-  let calendarJournals = []
-  let calendarFreeBusys = []
-  let calendarTimeZones = []
-  pure $ withDistinctLanguages Calendar {..}
+  calendarOtherProperties <- genOtherPropertiesIn timeZones
+  pure Calendar {..}
 
--- | Give components to a calendar without any, so that it becomes valid.
-genCalendarComponents :: Calendar -> Gen Calendar
-genCalendarComponents withoutComponents = do
+-- | The size of each of the components of a calendar, of which there is at
+-- least one
+data ComponentSizes = ComponentSizes
+  { componentSizesEvents :: ![Int],
+    componentSizesTodos :: ![Int],
+    componentSizesJournals :: ![Int],
+    componentSizesFreeBusys :: ![Int],
+    componentSizesTimeZones :: ![Int]
+  }
+
+noComponentSizes :: ComponentSizes
+noComponentSizes =
+  ComponentSizes
+    { componentSizesEvents = [],
+      componentSizesTodos = [],
+      componentSizesJournals = [],
+      componentSizesFreeBusys = [],
+      componentSizesTimeZones = []
+    }
+
+-- | Divide the size between the components.
+--
+-- Giving each of them the whole size would make a calendar much larger than
+-- the size asks for.
+genComponentSizes :: Gen ComponentSizes
+genComponentSizes = do
   (a, b, c, d, e) <- sized genSplit5
-  events <- resize a $ genListOf $ genEventFor $ calendarMethod withoutComponents
-  todos <- resize b genValid
-  journals <- resize c genValid
-  freeBusys <- resize d genValid
-  timeZones <- resize e genValid
-  let calendar =
-        withoutComponents
-          { calendarEvents = events,
-            calendarTodos = todos,
-            calendarJournals = journals,
-            calendarFreeBusys = freeBusys,
-            calendarTimeZones = timeZones
-          }
-  withMatchingRecurrenceIdentifiers . withUniqueUIDs <$> (withComponent calendar >>= withTimeZonesFor)
+  componentSizesEvents <- arbPartition a
+  componentSizesTodos <- arbPartition b
+  componentSizesJournals <- arbPartition c
+  componentSizesFreeBusys <- arbPartition d
+  -- A time zone is what makes many of the interesting cases possible, so there
+  -- is usually one, even if there is no size left for it.
+  componentSizesTimeZones <- arbPartition e >>= \sizes -> if null sizes then elements [[], [0], [0, 0], [0, 0]] else pure sizes
+  let sizes = ComponentSizes {..}
+  if all null [componentSizesEvents, componentSizesTodos, componentSizesJournals, componentSizesFreeBusys, componentSizesTimeZones]
+    then
+      elements
+        [ noComponentSizes {componentSizesEvents = [0]},
+          noComponentSizes {componentSizesTodos = [0]},
+          noComponentSizes {componentSizesJournals = [0]},
+          noComponentSizes {componentSizesFreeBusys = [0]},
+          noComponentSizes {componentSizesTimeZones = [0]}
+        ]
+    else pure sizes
 
--- | An event that may occur in a calendar with this METHOD, if any.
-genEventFor :: Maybe Method -> Gen Event
-genEventFor mMethod = genValid `suchThat` methodAllowsEvent mMethod
-
--- | Make the UIDs in a calendar unique.
-withUniqueUIDs :: Calendar -> Calendar
-withUniqueUIDs = runIdentity . replaceDuplicateUIDs (\_ _ -> Identity ())
-
--- | Make every recurrence identifier in a calendar match its series.
---
--- [section 3.8.4.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4.4)
---
--- @
--- This property MUST have the same
--- value type as the "DTSTART" property contained within the
--- recurring component.
--- @
-withMatchingRecurrenceIdentifiers :: Calendar -> Calendar
-withMatchingRecurrenceIdentifiers =
-  runIdentity . traverseCalendarRecurrenceIdentifiers (\seriesStart -> Identity . matchRecurrenceIdentifier seriesStart)
-
--- | Make a calendar valid with respect to RFC 7986 sections 5.1 and 5.2, by
--- keeping one name and one description per language.
+-- | Names in different languages
 --
 -- [RFC 7986 section 5.1](https://datatracker.ietf.org/doc/html/rfc7986#section-5.1)
 --
@@ -154,6 +154,22 @@ withMatchingRecurrenceIdentifiers =
 --    iCalendar object.  However, each property MUST represent the name
 --    of the calendar in a different language.
 -- @
+genNames :: Gen [Name]
+genNames = do
+  sizes <- sized arbPartition
+  languages <- genDistinctLanguages sizes
+  forM (zip sizes languages) $ \(size, language) -> resize size $ genNameIn language
+
+genNameIn :: Maybe Language -> Gen Name
+genNameIn nameLanguage =
+  let genAny :: Gen Name
+      genAny = do
+        nameContents <- genValid
+        nameAlternateTextRepresentation <- genValid
+        pure Name {..}
+   in genAny `suchThat` isValid
+
+-- | Descriptions in different languages
 --
 -- [RFC 7986 section 5.2](https://datatracker.ietf.org/doc/html/rfc7986#section-5.2)
 --
@@ -162,47 +178,50 @@ withMatchingRecurrenceIdentifiers =
 --    iCalendar object.  However, each property MUST represent the
 --    description of the calendar in a different language.
 -- @
-withDistinctLanguages :: Calendar -> Calendar
-withDistinctLanguages calendar =
-  calendar
-    { calendarNames = nubOrdOn (fmap languageTag . nameLanguage) (calendarNames calendar),
-      calendarDescriptions = nubOrdOn (fmap languageTag . descriptionLanguage) (calendarDescriptions calendar)
-    }
+genDescriptions :: Gen [Description]
+genDescriptions = do
+  sizes <- sized arbPartition
+  languages <- genDistinctLanguages sizes
+  forM (zip sizes languages) $ \(size, language) -> resize size $ genDescriptionIn language
 
--- | Give a calendar a component if it has none.
---
--- [section 3.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6)
---
--- @
---     component  = 1*(eventc / todoc / journalc / freebusyc /
---                  timezonec / iana-comp / x-comp)
--- @
-withComponent :: Calendar -> Gen Calendar
-withComponent calendar =
-  if calendarHasComponents calendar
-    then pure calendar
-    else
-      oneof
-        [ (\event -> calendar {calendarEvents = [event]}) <$> genEventFor (calendarMethod calendar),
-          (\todo -> calendar {calendarTodos = [todo]}) <$> genValid,
-          (\journal -> calendar {calendarJournals = [journal]}) <$> genValid,
-          (\freeBusy -> calendar {calendarFreeBusys = [freeBusy]}) <$> genValid,
-          (\timeZone -> calendar {calendarTimeZones = [timeZone]}) <$> genValid
-        ]
+genDescriptionIn :: Maybe Language -> Gen Description
+genDescriptionIn descriptionLanguage =
+  let genAny :: Gen Description
+      genAny = do
+        descriptionContents <- genValid
+        descriptionAlternateTextRepresentation <- genValid
+        pure Description {..}
+   in genAny `suchThat` isValid
 
--- | Make a calendar valid with respect to RFC 5545 sections 3.6.5 and 3.8.3.1,
--- by keeping one VTIMEZONE per TZID and pointing each TZID at one of them, the
--- way a calendar is written: time zones first, then what refers to them.
--- A calendar that refers to a time zone but has no VTIMEZONE gets some first.
--- A TZID parameter may differ in case or quoting from the TZID it refers to.
+-- | A language of each of these sizes, or none, and all of them different
+genDistinctLanguages :: [Int] -> Gen [Maybe Language]
+genDistinctLanguages =
+  let genAnother :: [Maybe Language] -> Int -> Gen [Maybe Language]
+      genAnother earlier size = do
+        language <- resize size $ genValid `suchThat` ((`notElem` map (fmap languageTag) earlier) . fmap languageTag)
+        pure (language : earlier)
+   in foldM genAnother []
+
+-- | A UID of each of these sizes, all different
 --
--- [RFC 5545 section 3.6.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.5)
+-- [section 3.8.4.7](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4.7)
 --
 -- @
--- An individual "VTIMEZONE" calendar component MUST be specified for
--- each unique "TZID" parameter value specified in the iCalendar
--- object.
+-- The "UID" itself MUST be a globally unique identifier.
 -- @
+genDistinctUIDs :: [Int] -> Gen [UID]
+genDistinctUIDs =
+  let genAnother :: [UID] -> Int -> Gen [UID]
+      genAnother earlier size = do
+        uid <- resize size $ genUIDExcept earlier
+        pure (uid : earlier)
+   in foldM genAnother []
+
+genUIDExcept :: [UID] -> Gen UID
+genUIDExcept taken = genValid `suchThat` (`notElem` taken)
+
+-- | A TZID of each of these sizes, such that no TZID parameter value refers to
+-- two of them
 --
 -- [RFC 5545 section 3.8.3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.3.1)
 --
@@ -211,356 +230,388 @@ withComponent calendar =
 --    identifies the "VTIMEZONE" calendar component in the scope of an
 --    iCalendar object.
 -- @
-withTimeZonesFor :: Calendar -> Gen Calendar
-withTimeZonesFor generated = do
-  timeZones <-
-    if null (calendarTimeZones generated) && not (S.null (calendarTimeZoneIdentifierParams generated))
-      then NE.toList <$> genValid
-      else pure (calendarTimeZones generated)
-  let calendar = generated {calendarTimeZones = nubOrdOn (tzidParam . timeZoneId) timeZones}
-  let referred = S.toList (calendarTimeZoneIdentifierParams calendar)
-  let timeZoneIdentifiers = map timeZoneId (calendarTimeZones calendar)
-  chosen <- case NE.nonEmpty timeZoneIdentifiers of
-    Nothing -> pure M.empty
-    Just identifiers -> M.fromList . zip referred <$> vectorOf (length referred) (elements (NE.toList identifiers) >>= genReferringVariant)
-  -- Two time zones can become the same one, whose date-times can be compared.
-  pure $
-    withFittingAlarms . runIdentity $
-      traverseCalendarTimeZones (\tzid -> Identity (M.lookup tzid chosen)) calendar
-        >>= omitCalendarEndsNotLater (const (pure ()))
+genDistinctTimeZoneIdentifiers :: [Int] -> Gen [TimeZoneIdentifier]
+genDistinctTimeZoneIdentifiers =
+  let genAnother :: [TimeZoneIdentifier] -> Int -> Gen [TimeZoneIdentifier]
+      genAnother earlier size = do
+        identifier <- resize size $ genValid `suchThat` ((`notElem` map tzidParam earlier) . tzidParam)
+        pure (identifier : earlier)
+   in foldM genAnother []
 
--- | Keep only the alarms that fit the start and the end of their component,
--- after a change to those.
-withFittingAlarms :: Calendar -> Calendar
-withFittingAlarms calendar =
-  let fits :: Set AlarmTriggerRelationship -> Alarm -> Bool
-      fits anchors alarm = validationIsValid $ validateAlarmAnchors anchors [alarm]
-   in calendar
-        { calendarEvents = map (\event -> event {eventAlarms = filter (fits (eventAlarmAnchors event)) (eventAlarms event)}) (calendarEvents calendar),
-          calendarTodos = map (\todo -> todo {todoAlarms = filter (fits (todoAlarmAnchors todo)) (todoAlarms todo)}) (calendarTodos calendar)
-        }
+-- | The time zones of a calendar, one of each of these sizes, whose date-times
+-- refer only to each other
+--
+-- [RFC 5545 section 3.6.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.5)
+--
+-- @
+-- An individual "VTIMEZONE" calendar component MUST be specified for
+-- each unique "TZID" parameter value specified in the iCalendar
+-- object.
+-- @
+genTimeZones :: [Int] -> Gen [TimeZone]
+genTimeZones sizes = do
+  timeZones <- genDistinctTimeZoneIdentifiers sizes
+  forM (zip sizes timeZones) $ \(size, identifier) -> resize size $ genTimeZoneOf timeZones identifier
 
--- | A TZID parameter value that refers to a VTIMEZONE with the given TZID.
--- Unquoted values refer to it whatever their case, and quoted ones may quote
--- it needlessly.
-genReferringVariant :: TimeZoneIdentifier -> Gen TimeZoneIdentifierParam
-genReferringVariant identifier = do
-  changeCase <- elements [id, T.toUpper, T.toLower]
-  let candidates =
-        [ TimeZoneIdentifierParam (ParamValueUnquoted (CI.mk (changeCase (unTimeZoneIdentifier identifier)))),
-          TimeZoneIdentifierParam (ParamValueQuoted (unTimeZoneIdentifier identifier))
+-- | What sets an event, a to-do or a journal apart from the others in its
+-- calendar: a component of a series, or an override of one of its instances
+data CalendarEntry = CalendarEntry
+  { calendarEntryUID :: !UID,
+    calendarEntryDateTimeStart :: !(Maybe DateTimeStart),
+    calendarEntryRecurrenceIdentifier :: !(Maybe RecurrenceIdentifier)
+  }
+
+data StartRequirement
+  = StartRequirementRequired
+  | StartRequirementOptional
+
+-- | Whether an event in a calendar with this METHOD, if any, needs a DTSTART
+--
+-- [section 3.6.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.1)
+--
+-- @
+--                ; The following is REQUIRED if the component
+--                ; appears in an iCalendar object that doesn't
+--                ; specify the "METHOD" property; otherwise, it
+--                ; is OPTIONAL; in any case, it MUST NOT occur
+--                ; more than once.
+--                ;
+--                dtstart /
+-- @
+eventStartRequirement :: Maybe Method -> StartRequirement
+eventStartRequirement = \case
+  Nothing -> StartRequirementRequired
+  Just _ -> StartRequirementOptional
+
+-- | An entry of each of these sizes, with its size, that can go together in a
+-- calendar
+--
+-- The UIDs of the series are all different, and the overrides of a series have
+-- a RECURRENCE-ID that fits its DTSTART.
+-- An override can also have a UID that no series has.
+genEntriesIn :: [TimeZoneIdentifier] -> StartRequirement -> [Int] -> Gen [(Int, CalendarEntry)]
+genEntriesIn timeZones requirement sizes =
+  let genAnother :: [(Int, CalendarEntry)] -> Int -> Gen [(Int, CalendarEntry)]
+      genAnother earlier size = do
+        let entries = map snd earlier
+        let genWithNewUID = genUIDExcept (map calendarEntryUID entries) >>= genEntryIn timeZones requirement
+        entry <-
+          resize size $
+            frequency $
+              (2, genWithNewUID)
+                : [(1, elements entries >>= genOverrideIn timeZones requirement entries . calendarEntryUID) | not (null entries)]
+        pure ((size, entry) : earlier)
+   in foldM genAnother [] sizes >>= shuffle
+
+genEntryIn :: [TimeZoneIdentifier] -> StartRequirement -> UID -> Gen CalendarEntry
+genEntryIn timeZones requirement calendarEntryUID = do
+  calendarEntryDateTimeStart <- genEntryStartIn timeZones requirement
+  calendarEntryRecurrenceIdentifier <- genMaybe $ genRecurrenceIdentifierIn timeZones
+  pure CalendarEntry {..}
+
+-- | An override with this UID, which fits the series among these entries if
+-- that is there
+genOverrideIn :: [TimeZoneIdentifier] -> StartRequirement -> [CalendarEntry] -> UID -> Gen CalendarEntry
+genOverrideIn timeZones requirement entries calendarEntryUID = do
+  let seriesStarts =
+        [ start
+        | CalendarEntry uid (Just start) Nothing <- entries,
+          uid == calendarEntryUID
         ]
-  elements $ tzidParam identifier : filter (\param -> isValid param && timeZoneIdentifierParamRefersTo param identifier) candidates
+  calendarEntryDateTimeStart <- genEntryStartIn timeZones requirement
+  calendarEntryRecurrenceIdentifier <-
+    Just <$> case seriesStarts of
+      [] -> genRecurrenceIdentifierIn timeZones
+      start : _ -> genRecurrenceIdentifierFor timeZones start
+  pure CalendarEntry {..}
 
-fixUntilCount :: DateTimeStart -> RecurrenceRule -> Gen RecurrenceRule
-fixUntilCount dateTimeStart rrule =
-  case recurrenceRuleUntilCount rrule of
-    Just (Left u) ->
-      let updateUntil u' = rrule {recurrenceRuleUntilCount = Just $ Left u'}
-       in case dateTimeStart of
-            DateTimeStartDate _ -> case u of
-              UntilDate _ -> pure rrule
-              UntilDateTimeFloating _ -> updateUntil . UntilDate <$> genValid
-              UntilDateTimeUTC _ -> updateUntil . UntilDate <$> genValid
-            DateTimeStartDateTime dt -> case (dt, u) of
-              (DateTimeFloating _, UntilDate _) ->
-                updateUntil . UntilDateTimeFloating <$> genValid
-              (DateTimeFloating _, UntilDateTimeUTC _) ->
-                updateUntil . UntilDateTimeFloating <$> genValid
-              (DateTimeUTC _, UntilDate _) -> do
-                ut <- genValid
-                pure $ updateUntil $ UntilDateTimeUTC ut
-              (DateTimeZoned _ _, UntilDate _) -> do
-                ut <- genValid
-                pure $ updateUntil $ UntilDateTimeUTC ut
-              (DateTimeUTC _, UntilDateTimeFloating _) -> do
-                ut <- genValid
-                pure $ updateUntil $ UntilDateTimeUTC ut
-              (DateTimeZoned _ _, UntilDateTimeFloating _) -> do
-                ut <- genValid
-                pure $ updateUntil $ UntilDateTimeUTC ut
-              _ -> pure rrule
-    _ -> pure rrule
-
-fixObservanceUntilCount :: RecurrenceRule -> Gen RecurrenceRule
-fixObservanceUntilCount rrule =
-  let withUTCUntil :: Gen RecurrenceRule
-      withUTCUntil = do
-        ut <- genValid
-        pure $ rrule {recurrenceRuleUntilCount = Just $ Left $ UntilDateTimeUTC ut}
-   in case recurrenceRuleUntilCount rrule of
-        Just (Left (UntilDateTimeUTC _)) -> pure rrule
-        Just (Left (UntilDateTimeFloating _)) -> withUTCUntil
-        Just (Left (UntilDate _)) -> withUTCUntil
-        Just (Right _) -> pure rrule
-        Nothing -> pure rrule
+genEntryStartIn :: [TimeZoneIdentifier] -> StartRequirement -> Gen (Maybe DateTimeStart)
+genEntryStartIn timeZones = \case
+  StartRequirementRequired -> Just <$> genDateTimeStartIn timeZones
+  StartRequirementOptional -> genMaybe $ genDateTimeStartIn timeZones
 
 instance GenValid Event where
   shrinkValid = shrinkValidFieldByField
   genValid = do
-    (propertiesSize, alarmsSize) <- sized genSplit
-    withoutAlarms <- resize propertiesSize genEventWithoutAlarms
-    alarms <- resize alarmsSize $ genListOf $ genAlarmFor $ eventAlarmAnchors withoutAlarms
-    pure withoutAlarms {eventAlarms = alarms}
+    timeZones <- NE.toList <$> genValid
+    genValid >>= genEntryIn timeZones StartRequirementOptional >>= genEventOf timeZones
 
--- | What the alarms of an event can be relative to
-eventAlarmAnchors :: Event -> Set AlarmTriggerRelationship
-eventAlarmAnchors event = alarmAnchors (eventDateTimeStart event) (eventDateTimeEndDuration event)
+-- | An event in one of these time zones
+genEventOf :: [TimeZoneIdentifier] -> CalendarEntry -> Gen Event
+genEventOf timeZones CalendarEntry {..} = do
+  (propertiesSize, alarmsSize) <- sized genSplit
+  let eventUID = calendarEntryUID
+  let eventDateTimeStart = calendarEntryDateTimeStart
+  let eventRecurrenceIdentifier = calendarEntryRecurrenceIdentifier
+  eventDateTimeEndDuration <- fmap (left dateTimeEndFromEither) <$> resize propertiesSize (genEndOrDurationFor timeZones eventDateTimeStart)
+  eventAlarms <- resize alarmsSize $ genListOf $ genAlarmIn timeZones $ alarmAnchors eventDateTimeStart eventDateTimeEndDuration
+  resize propertiesSize $ do
+    eventDateTimeStamp <- genValid
+    eventClassification <- genValid
+    eventCreated <- genValid
+    eventDescription <- genValid
+    eventGeographicPosition <- genValid
+    eventLastModified <- genValid
+    eventLocation <- genValid
+    eventOrganizer <- genValid
+    eventPriority <- genValid
+    eventSequenceNumber <- genValid
+    eventStatus <- genValid
+    eventSummary <- genValid
+    eventTransparency <- genValid
+    eventURL <- genValid
+    eventRecurrenceRules <- genRecurrenceRulesBeside eventDateTimeStart
+    eventAttachments <- genValid
+    eventAttendees <- genValid
+    eventCategories <- genValid
+    eventComments <- genValid
+    eventContacts <- genValid
+    eventExceptionDateTimes <- genSetOf $ genExceptionDateTimesIn timeZones
+    eventRequestStatuses <- genValid
+    eventRelatedTos <- genValid
+    eventResources <- genValid
+    eventRecurrenceDateTimes <- genSetOf $ genRecurrenceDateTimesIn timeZones
+    eventColor <- genValid
+    eventConferences <- genValid
+    eventImages <- genValid
+    eventConcepts <- genValid
+    eventLinks <- genValid
+    eventReferenceIdentifiers <- genValid
+    eventOtherProperties <- genOtherPropertiesIn timeZones
+    pure Event {..}
 
-genEventWithoutAlarms :: Gen Event
-genEventWithoutAlarms = do
-  eventDateTimeStamp <- genValid
-  eventUID <- genValid
-  eventDateTimeStart <- genValid
-  eventClassification <- genValid
-  eventCreated <- genValid
-  eventDescription <- genValid
-  eventGeographicPosition <- genValid
-  eventLastModified <- genValid
-  eventLocation <- genValid
-  eventOrganizer <- genValid
-  eventPriority <- genValid
-  eventSequenceNumber <- genValid
-  eventStatus <- genValid
-  eventSummary <- genValid
-  eventTransparency <- genValid
-  eventURL <- genValid
-  eventRecurrenceIdentifier <- genValid
-  eventRecurrenceRules <- case eventDateTimeStart of
-    Nothing -> pure S.empty
-    Just dtstart -> genSetOf $ genValid >>= fixUntilCount dtstart
+-- | The end or the DURATION, if any, of an event or a to-do with this DTSTART
+genEndOrDurationFor :: [TimeZoneIdentifier] -> Maybe DateTimeStart -> Gen (Maybe (Either (Either Date DateTime) Duration))
+genEndOrDurationFor timeZones mStart =
+  join
+    <$> genMaybe
+      ( oneof
+          [ fmap Left <$> maybe (Just <$> genDateOrDateTimeIn timeZones) (genEndFor timeZones) mStart,
+            Just . Right <$> genPositiveDuration
+          ]
+      )
 
-  eventDateTimeEndDuration <- case eventDateTimeStart of
-    Nothing -> genEndOrDuration
-    Just dtstart ->
-      genEndOrDuration `suchThatMap` \case
-        Nothing -> Just Nothing
-        Just (Left end) -> Just . Left . dateTimeEndFromEither . withEndFormOf dtstart <$> fixEndValueType dtstart (dateTimeEndToEither end)
-        Just (Right duration) -> Just (Just (Right duration))
-  eventAttachments <- genValid
-  eventAttendees <- genValid
-  eventCategories <- genValid
-  eventComments <- genValid
-  eventContacts <- genValid
-  eventExceptionDateTimes <- genValid
-  eventRequestStatuses <- genValid
-  eventRelatedTos <- genValid
-  eventResources <- genValid
-  eventRecurrenceDateTimes <- genValid
-  eventColor <- genValid
-  eventConferences <- genValid
-  eventImages <- genValid
-  eventConcepts <- genValid
-  eventLinks <- genValid
-  eventReferenceIdentifiers <- genValid
-  eventOtherProperties <- genOtherProperties
-  let eventAlarms = []
-  pure $ runIdentity $ omitEventEndNotLater (const (pure ())) Event {..}
-
--- | The end or the DURATION of an event or a to-do, if any
-genEndOrDuration :: (GenValid end) => Gen (Maybe (Either end Duration))
-genEndOrDuration = genMaybe $ oneof [Left <$> genValid, Right <$> genPositiveDuration]
-
--- | Make an end floating exactly when its start is.
-withEndFormOf :: DateTimeStart -> Either Date DateTime -> Either Date DateTime
-withEndFormOf start = \case
-  Left date -> Left date
-  Right end -> Right $ case start of
-    DateTimeStartDate _ -> end
-    DateTimeStartDateTime (DateTimeFloating _) -> case end of
-      DateTimeFloating _ -> end
-      DateTimeUTC ut -> DateTimeFloating (wholeUTCToLocalTime utc ut)
-      DateTimeZoned _ lt -> DateTimeFloating lt
-    DateTimeStartDateTime (DateTimeUTC _) -> case end of
-      DateTimeFloating lt -> DateTimeUTC (wholeLocalTimeToUTC utc lt)
-      DateTimeUTC _ -> end
-      DateTimeZoned _ _ -> end
-    DateTimeStartDateTime (DateTimeZoned tzid _) -> case end of
-      DateTimeFloating lt -> DateTimeZoned tzid lt
-      DateTimeUTC _ -> end
-      DateTimeZoned _ _ -> end
+-- | An end that fits this DTSTART, of which there may be none, because nothing
+-- is later than the last date-time that we can write
+--
+-- [section 3.8.2.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.2)
+--
+-- @
+-- The value type
+-- of this property MUST be the same as the "DTSTART" property, and
+-- its value MUST be later in time than the value of the "DTSTART"
+-- property.  Furthermore, this property MUST be specified as a date
+-- with local time if and only if the "DTSTART" property is also
+-- specified as a date with local time.
+-- @
+genEndFor :: [TimeZoneIdentifier] -> DateTimeStart -> Gen (Maybe (Either Date DateTime))
+genEndFor timeZones start =
+  let genEnd :: Gen (Either Date DateTime)
+      genEnd = case start of
+        DateTimeStartDate _ -> Left <$> genValid
+        DateTimeStartDateTime (DateTimeFloating _) -> Right . DateTimeFloating <$> genValid
+        DateTimeStartDateTime (DateTimeUTC _) -> Right <$> genDateTimeNotFloatingIn timeZones
+        DateTimeStartDateTime (DateTimeZoned timeZone _) -> Right <$> genDateTimeBeside timeZone timeZones
+   in genEnd `suchThatMaybe` endIsLaterThanStart start
 
 instance GenValid Todo where
   shrinkValid = shrinkValidFieldByField
   genValid = do
-    (propertiesSize, alarmsSize) <- sized genSplit
-    withoutAlarms <- resize propertiesSize genTodoWithoutAlarms
-    alarms <- resize alarmsSize $ genListOf $ genAlarmFor $ todoAlarmAnchors withoutAlarms
-    pure withoutAlarms {todoAlarms = alarms}
+    timeZones <- NE.toList <$> genValid
+    genValid >>= genEntryIn timeZones StartRequirementOptional >>= genTodoOf timeZones
 
--- | What the alarms of a to-do can be relative to
-todoAlarmAnchors :: Todo -> Set AlarmTriggerRelationship
-todoAlarmAnchors todo = alarmAnchors (todoDateTimeStart todo) (todoDateTimeDueDuration todo)
-
-genTodoWithoutAlarms :: Gen Todo
-genTodoWithoutAlarms = do
-  todoDateTimeStamp <- genValid
-  todoUID <- genValid
-
-  todoClassification <- genValid
-  todoCompleted <- genValid
-  todoCreated <- genValid
-  todoDescription <- genValid
-  todoDateTimeStart <- genValid
-  todoGeographicPosition <- genValid
-  todoLastModified <- genValid
-  todoLocation <- genValid
-  todoOrganizer <- genValid
-  todoPercentComplete <- genValid
-  todoPriority <- genValid
-  todoRecurrenceIdentifier <- genValid
-  todoSequenceNumber <- genValid
-  todoStatus <- genValid
-  todoSummary <- genValid
-  todoURL <- genValid
-
-  todoRecurrenceRules <- case todoDateTimeStart of
-    Nothing -> pure S.empty
-    Just dtstart -> genSetOf $ genValid >>= fixUntilCount dtstart
-
-  todoDateTimeDueDuration <- case todoDateTimeStart of
-    Nothing -> genEndOrDuration
-    Just dtstart ->
-      genEndOrDuration `suchThatMap` \case
-        Nothing -> Just Nothing
-        Just (Left due) -> Just . Left . dateTimeDueFromEither . withEndFormOf dtstart <$> fixEndValueType dtstart (dateTimeDueToEither due)
-        Just (Right duration) -> Just (Just (Right duration))
-
-  todoAttachments <- genValid
-  todoAttendees <- genValid
-  todoCategories <- genValid
-  todoComments <- genValid
-  todoContacts <- genValid
-  todoExceptionDateTimes <- genValid
-  todoRequestStatusses <- genValid
-  todoRelatedTos <- genValid
-  todoResources <- genValid
-  todoRecurrenceDateTimes <- genValid
-  todoColor <- genValid
-  todoConferences <- genValid
-  todoImages <- genValid
-  todoConcepts <- genValid
-  todoLinks <- genValid
-  todoReferenceIdentifiers <- genValid
-  todoOtherProperties <- genOtherProperties
-
-  let todoAlarms = []
-  pure $ runIdentity $ omitTodoDueNotLater (const (pure ())) Todo {..}
+-- | A to-do in one of these time zones
+genTodoOf :: [TimeZoneIdentifier] -> CalendarEntry -> Gen Todo
+genTodoOf timeZones CalendarEntry {..} = do
+  (propertiesSize, alarmsSize) <- sized genSplit
+  let todoUID = calendarEntryUID
+  let todoDateTimeStart = calendarEntryDateTimeStart
+  let todoRecurrenceIdentifier = calendarEntryRecurrenceIdentifier
+  todoDateTimeDueDuration <- fmap (left dateTimeDueFromEither) <$> resize propertiesSize (genEndOrDurationFor timeZones todoDateTimeStart)
+  todoAlarms <- resize alarmsSize $ genListOf $ genAlarmIn timeZones $ alarmAnchors todoDateTimeStart todoDateTimeDueDuration
+  resize propertiesSize $ do
+    todoDateTimeStamp <- genValid
+    todoClassification <- genValid
+    todoCompleted <- genValid
+    todoCreated <- genValid
+    todoDescription <- genValid
+    todoGeographicPosition <- genValid
+    todoLastModified <- genValid
+    todoLocation <- genValid
+    todoOrganizer <- genValid
+    todoPercentComplete <- genValid
+    todoPriority <- genValid
+    todoSequenceNumber <- genValid
+    todoStatus <- genValid
+    todoSummary <- genValid
+    todoURL <- genValid
+    todoRecurrenceRules <- genRecurrenceRulesBeside todoDateTimeStart
+    todoAttachments <- genValid
+    todoAttendees <- genValid
+    todoCategories <- genValid
+    todoComments <- genValid
+    todoContacts <- genValid
+    todoExceptionDateTimes <- genSetOf $ genExceptionDateTimesIn timeZones
+    todoRequestStatusses <- genValid
+    todoRelatedTos <- genValid
+    todoResources <- genValid
+    todoRecurrenceDateTimes <- genSetOf $ genRecurrenceDateTimesIn timeZones
+    todoColor <- genValid
+    todoConferences <- genValid
+    todoImages <- genValid
+    todoConcepts <- genValid
+    todoLinks <- genValid
+    todoReferenceIdentifiers <- genValid
+    todoOtherProperties <- genOtherPropertiesIn timeZones
+    pure Todo {..}
 
 instance GenValid Journal where
   shrinkValid = shrinkValidFieldByField
   genValid = do
-    journalDateTimeStamp <- genValid
-    journalUID <- genValid
+    timeZones <- NE.toList <$> genValid
+    genValid >>= genEntryIn timeZones StartRequirementOptional >>= genJournalOf timeZones
 
-    journalClassification <- genValid
-    journalCreated <- genValid
-    journalDateTimeStart <- genValid
-    journalLastModified <- genValid
-    journalOrganizer <- genValid
-    journalRecurrenceIdentifier <- genValid
-    journalSequenceNumber <- genValid
-    journalStatus <- genValid
-    journalSummary <- genValid
-    journalURL <- genValid
-
-    journalRecurrenceRules <- case journalDateTimeStart of
-      Nothing -> pure S.empty
-      Just dtstart -> genSetOf $ genValid >>= fixUntilCount dtstart
-
-    journalAttachments <- genValid
-    journalAttendees <- genValid
-    journalCategories <- genValid
-    journalComments <- genValid
-    journalContacts <- genValid
-    journalDescriptions <- genValid
-    journalExceptionDateTimes <- genValid
-    journalRelatedTos <- genValid
-    journalRecurrenceDateTimes <- genValid
-    journalRequestStatusses <- genValid
-    journalColor <- genValid
-    journalImages <- genValid
-    journalConcepts <- genValid
-    journalLinks <- genValid
-    journalReferenceIdentifiers <- genValid
-    journalOtherProperties <- genOtherProperties
-
-    pure Journal {..}
+-- | A journal in one of these time zones
+genJournalOf :: [TimeZoneIdentifier] -> CalendarEntry -> Gen Journal
+genJournalOf timeZones CalendarEntry {..} = do
+  let journalUID = calendarEntryUID
+  let journalDateTimeStart = calendarEntryDateTimeStart
+  let journalRecurrenceIdentifier = calendarEntryRecurrenceIdentifier
+  journalDateTimeStamp <- genValid
+  journalClassification <- genValid
+  journalCreated <- genValid
+  journalLastModified <- genValid
+  journalOrganizer <- genValid
+  journalSequenceNumber <- genValid
+  journalStatus <- genValid
+  journalSummary <- genValid
+  journalURL <- genValid
+  journalRecurrenceRules <- genRecurrenceRulesBeside journalDateTimeStart
+  journalAttachments <- genValid
+  journalAttendees <- genValid
+  journalCategories <- genValid
+  journalComments <- genValid
+  journalContacts <- genValid
+  journalDescriptions <- genValid
+  journalExceptionDateTimes <- genSetOf $ genExceptionDateTimesIn timeZones
+  journalRelatedTos <- genValid
+  journalRecurrenceDateTimes <- genSetOf $ genRecurrenceDateTimesIn timeZones
+  journalRequestStatusses <- genValid
+  journalColor <- genValid
+  journalImages <- genValid
+  journalConcepts <- genValid
+  journalLinks <- genValid
+  journalReferenceIdentifiers <- genValid
+  journalOtherProperties <- genOtherPropertiesIn timeZones
+  pure Journal {..}
 
 instance GenValid FreeBusy where
   shrinkValid = shrinkValidFieldByField
-  genValid = runIdentity . omitFreeBusyEndNotLater (const (pure ())) <$> genValidStructurallyWithoutExtraChecking
+  genValid = do
+    timeZones <- NE.toList <$> genValid
+    genValid >>= genFreeBusyOf timeZones
 
--- | An alarm whose trigger is absolute, or relative to one of these
-genAlarmFor :: Set AlarmTriggerRelationship -> Gen Alarm
-genAlarmFor anchors = do
-  alarm <- genValid
-  trigger <- genTriggerFor anchors
-  pure alarm {alarmTrigger = trigger}
-
-genTriggerFor :: Set AlarmTriggerRelationship -> Gen Trigger
-genTriggerFor anchors =
-  oneof $
-    (TriggerDateTime <$> genValid)
-      : [TriggerDuration relationship <$> genValid | relationship <- S.toList anchors]
+-- | A free/busy component in one of these time zones
+genFreeBusyOf :: [TimeZoneIdentifier] -> UID -> Gen FreeBusy
+genFreeBusyOf timeZones freebusyUID = do
+  freebusyDateTimeStamp <- genValid
+  freebusyContact <- genValid
+  freebusyDateTimeStart <- genMaybe $ genDateTimeStartIn timeZones
+  let genEnd = genDateOrDateTimeIn timeZones
+  mEnd <- genMaybe $ maybe (Just <$> genEnd) (suchThatMaybe genEnd . endIsLaterThanStart) freebusyDateTimeStart
+  let freebusyDateTimeEnd = dateTimeEndFromEither <$> join mEnd
+  freebusyOrganizer <- genValid
+  freebusyURL <- genValid
+  freebusyAttendees <- genValid
+  freebusyComments <- genValid
+  freebusyFreeBusyIntervals <- genValid
+  freebusyRequestStatuses <- genValid
+  freebusyRelatedTos <- genValid
+  freebusyConcepts <- genValid
+  freebusyLinks <- genValid
+  freebusyReferenceIdentifiers <- genValid
+  freebusyOtherProperties <- genOtherPropertiesIn timeZones
+  pure FreeBusy {..}
 
 instance GenValid Alarm where
   shrinkValid = shrinkValidFieldByField
   genValid = do
-    alarmAction <- genValid
-    alarmTrigger <- genValid
-    alarmRepeatDuration <- genMaybe $ (,) <$> genValid <*> genPositiveDuration
-    alarmAttachments <- case alarmAction of
-      ActionAudio -> maybe S.empty S.singleton <$> genValid
-      ActionDisplay -> genValid
-      ActionEmail -> genValid
-      ActionOther _ -> genValid
-    alarmRelatedTos <- genValid
-    alarmConcepts <- genValid
-    alarmLinks <- genValid
-    alarmReferenceIdentifiers <- genValid
-    alarmOtherProperties <- genOtherProperties
-    case alarmAction of
-      ActionAudio -> do
-        alarmDescription <- genValid
-        alarmSummary <- genValid
-        alarmAttendees <- genValid
-        pure Alarm {..}
-      ActionDisplay -> do
-        alarmDescription <- Just <$> genValid
-        alarmSummary <- genValid
-        alarmAttendees <- genValid
-        pure Alarm {..}
-      ActionEmail -> do
-        alarmDescription <- Just <$> genValid
-        alarmSummary <- Just <$> genValid
-        alarmAttendees <- S.insert <$> genValid <*> genValid
-        pure Alarm {..}
-      ActionOther _ -> do
-        alarmDescription <- genValid
-        alarmSummary <- genValid
-        alarmAttendees <- genValid
-        pure Alarm {..}
+    timeZones <- NE.toList <$> genValid
+    genAlarmIn timeZones $ S.fromList [AlarmTriggerRelationshipStart, AlarmTriggerRelationshipEnd]
+
+-- | An alarm in a component that has these for a trigger to be relative to
+genAlarmIn :: [TimeZoneIdentifier] -> Set AlarmTriggerRelationship -> Gen Alarm
+genAlarmIn timeZones anchors = do
+  alarmAction <- genValid
+  alarmTrigger <- genTriggerFor anchors
+  alarmRepeatDuration <- genMaybe $ (,) <$> genValid <*> genPositiveDuration
+  alarmAttachments <- case alarmAction of
+    ActionAudio -> maybe S.empty S.singleton <$> genValid
+    ActionDisplay -> genValid
+    ActionEmail -> genValid
+    ActionOther _ -> genValid
+  alarmRelatedTos <- genValid
+  alarmConcepts <- genValid
+  alarmLinks <- genValid
+  alarmReferenceIdentifiers <- genValid
+  alarmOtherProperties <- genOtherPropertiesIn timeZones
+  case alarmAction of
+    ActionAudio -> do
+      alarmDescription <- genValid
+      alarmSummary <- genValid
+      alarmAttendees <- genValid
+      pure Alarm {..}
+    ActionDisplay -> do
+      alarmDescription <- Just <$> genValid
+      alarmSummary <- genValid
+      alarmAttendees <- genValid
+      pure Alarm {..}
+    ActionEmail -> do
+      alarmDescription <- Just <$> genValid
+      alarmSummary <- Just <$> genValid
+      alarmAttendees <- S.insert <$> genValid <*> genValid
+      pure Alarm {..}
+    ActionOther _ -> do
+      alarmDescription <- genValid
+      alarmSummary <- genValid
+      alarmAttendees <- genValid
+      pure Alarm {..}
 
 instance GenValid Observance where
   shrinkValid = shrinkValidFieldByField
-  genValid = do
-    observanceDateTimeStart <- genValid
-    observanceTimeZoneOffsetTo <- genValid
-    observanceTimeZoneOffsetFrom <- genValid
-    observanceRecurrenceRules <- genSetOf $ genValid >>= fixObservanceUntilCount
+  genValid = genValid >>= genObservanceIn . NE.toList
 
-    observanceComment <- genValid
-    observanceExceptionDateTimes <- genValid
-    observanceRecurrenceDateTimes <- genSetOf (RecurrenceDateTimes . DateTimesFloating . NES.fromList <$> genNonEmptyOf genValid)
-    observanceTimeZoneName <- genValid
-    observanceRelatedTos <- genValid
-    observanceConcepts <- genValid
-    observanceLinks <- genValid
-    observanceReferenceIdentifiers <- genValid
-    observanceOtherProperties <- genOtherProperties
+-- | An observance in the definition of one of these time zones
+genObservanceIn :: [TimeZoneIdentifier] -> Gen Observance
+genObservanceIn timeZones = do
+  observanceDateTimeStart <- genValid
+  observanceTimeZoneOffsetTo <- genValid
+  observanceTimeZoneOffsetFrom <- genValid
+  observanceRecurrenceRules <- genSetOf genObservanceRecurrenceRule
+  observanceComment <- genValid
+  observanceExceptionDateTimes <- genSetOf $ genExceptionDateTimesIn timeZones
+  observanceRecurrenceDateTimes <- genSetOf (RecurrenceDateTimes . DateTimesFloating . NES.fromList <$> genNonEmptyOf genValid)
+  observanceTimeZoneName <- genValid
+  observanceRelatedTos <- genValid
+  observanceConcepts <- genValid
+  observanceLinks <- genValid
+  observanceReferenceIdentifiers <- genValid
+  observanceOtherProperties <- genOtherPropertiesIn timeZones
+  pure Observance {..}
 
-    pure Observance {..}
+-- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+--
+-- @
+-- In the
+-- case of the "STANDARD" and "DAYLIGHT" sub-components the UNTIL
+-- rule part MUST always be specified as a date with UTC time.
+-- @
+genObservanceRecurrenceRule :: Gen RecurrenceRule
+genObservanceRecurrenceRule = genMaybe (oneof [Left . UntilDateTimeUTC <$> genValid, Right <$> genValid]) >>= genRecurrenceRuleWith
+
+genTimeZoneObservanceIn :: [TimeZoneIdentifier] -> Gen TimeZoneObservance
+genTimeZoneObservanceIn timeZones =
+  elements [TimeZoneObservanceStandard . Standard, TimeZoneObservanceDaylight . Daylight] <*> genObservanceIn timeZones
 
 instance GenValid TimeZoneObservance where
   genValid = genValidStructurallyWithoutExtraChecking
@@ -580,15 +631,23 @@ instance GenValid Daylight where
 
 instance GenValid TimeZone where
   shrinkValid = shrinkValidFieldByField
-  genValid = genWithSubcomponents (S.fromList . NE.toList <$> genValid) $ \timeZoneObservances -> do
-    timeZoneId <- genValid
+  genValid = do
+    timeZones <- genValid
+    genValid >>= genTimeZoneOf (NE.toList timeZones)
+
+-- | The time zone with this TZID, whose date-times are in one of these
+genTimeZoneOf :: [TimeZoneIdentifier] -> TimeZoneIdentifier -> Gen TimeZone
+genTimeZoneOf timeZones timeZoneId = do
+  (propertiesSize, observancesSize) <- sized genSplit
+  timeZoneObservances <- resize observancesSize $ S.fromList . NE.toList <$> genNonEmptyOf (genTimeZoneObservanceIn timeZones)
+  resize propertiesSize $ do
     timeZoneLastModified <- genValid
     timeZoneURL <- genValid
     timeZoneRelatedTos <- genValid
     timeZoneConcepts <- genValid
     timeZoneLinks <- genValid
     timeZoneReferenceIdentifiers <- genValid
-    timeZoneOtherProperties <- genOtherProperties
+    timeZoneOtherProperties <- genOtherPropertiesIn timeZones
     pure TimeZone {..}
 
 componentScenarioDir ::
@@ -771,9 +830,15 @@ breakPropertyMap donor properties = do
       (1, malformed)
     ]
 
-genOtherProperties :: Gen (Map ContentLineName (NonEmpty OtherProperty))
-genOtherProperties =
+genOtherPropertiesIn :: [TimeZoneIdentifier] -> Gen (Map ContentLineName (NonEmpty OtherProperty))
+genOtherPropertiesIn timeZones =
   oneof
     [ pure M.empty,
-      genValid `suchThat` (validationIsValid . validateOtherProperties)
+      genMapOf
+        ( do
+            (nameSize, propertiesSize) <- sized genSplit
+            name <- resize nameSize $ genValid `suchThat` (`S.notMember` knownPropertyNames)
+            properties <- resize propertiesSize $ genNonEmptyOf $ genOtherPropertyIn timeZones
+            pure (name, properties)
+        )
     ]

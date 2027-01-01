@@ -15,7 +15,8 @@ module ICal.Interop.Recurrence.Gen
   ( genRecurringCalendar,
     shrinkRecurringCalendar,
     expansionLimit,
-    synchronise,
+    recurringStarts,
+    fitsStart,
   )
 where
 
@@ -38,15 +39,16 @@ genRecurringCalendar = do
 
 shrinkRecurringCalendar :: Calendar -> [Calendar]
 shrinkRecurringCalendar calendar =
-  [ recurringCalendar start' rule'
+  [ shrunk
   | (start, rule) <- recurringStarts calendar,
     (start', rule') <-
       concat
-        [ [(shrunk, fitToStart shrunk rule) | shrunk <- shrinkStart start],
-          [(start, fitToStart start shrunk) | shrunk <- shrinkValid rule]
+        [ [(start', rule) | start' <- shrinkStart start],
+          [(start, rule') | rule' <- shrinkValid rule]
         ],
-    (start', rule') /= (start, rule),
-    isValid rule'
+    fitsStart start' rule',
+    let shrunk = recurringCalendar start' rule',
+    isValid shrunk
   ]
 
 recurringCalendar :: DateTimeStart -> RecurrenceRule -> Calendar
@@ -139,28 +141,71 @@ shrinkDay day =
 genTimeOfDay :: Gen WholeTimeOfDay
 genTimeOfDay = WholeTimeOfDay <$> choose (0, 23) <*> choose (0, 59) <*> choose (0, 59)
 
+-- | A rule for which the RFC defines what it means for this start: each rule
+-- part that selects something also selects the start.
+--
+-- [section 3.8.5.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.3)
+--
+-- @
+-- The "DTSTART" property value SHOULD be synchronized
+-- with the recurrence rule, if specified.  The recurrence set
+-- generated with a "DTSTART" property value not synchronized with
+-- the recurrence rule is undefined.
+-- @
 genRule :: DateTimeStart -> Gen RecurrenceRule
 genRule start = do
-  rule <- genValid
-  interval <- genInterval (recurrenceRuleFrequency rule)
-  bySecond <- genFew (recurrenceRuleBySecond rule)
-  byMinute <- genFew (recurrenceRuleByMinute rule)
-  byHour <- genFew (recurrenceRuleByHour rule)
-  byDay <- genFew (recurrenceRuleByDay rule)
-  byMonthDay <- genFew (recurrenceRuleByMonthDay rule)
-  byYearDay <- genFew (recurrenceRuleByYearDay rule)
-  byWeekNo <- genFew (recurrenceRuleByWeekNo rule)
-  byMonth <- genFew (recurrenceRuleByMonth rule)
-  bySetPos <-
-    if S.null (recurrenceRuleBySetPos rule)
+  let WholeLocalTime day timeOfDay = startLocalTime start
+  let (_, monthNumber, dayOfMonth) = toGregorian day
+  let (_, dayOfYear) = toOrdinalDate day
+  ruleFrequency <- genFrequency start
+  interval <- genInterval ruleFrequency
+  -- [RFC 5545 section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+  --
+  -- @
+  -- The BYSECOND, BYMINUTE and BYHOUR rule parts MUST NOT be specified
+  -- when the associated "DTSTART" property has a DATE value type.
+  -- @
+  (bySecond, byMinute, byHour) <- case start of
+    DateTimeStartDate _ -> pure (S.empty, S.empty, S.empty)
+    DateTimeStartDateTime _ ->
+      (,,)
+        <$> genByPartWith (BySecond (fromIntegral (wholeTimeOfDaySecond timeOfDay)))
+        <*> genByPartWith (ByMinute (fromIntegral (wholeTimeOfDayMinute timeOfDay)))
+        <*> genByPartWith (ByHour (fromIntegral (wholeTimeOfDayHour timeOfDay)))
+  byMonth <- maybe (pure S.empty) (genByPartWith . ByMonth) (monthNoToMonth monthNumber)
+  byMonthDay <-
+    if ruleFrequency == FrequencyWeekly
       then pure S.empty
-      else do
-        size <- choose (1, 2)
-        S.fromList <$> vectorOf size (oneof [BySetPos <$> choose (1, 5), BySetPos <$> choose (-5, -1), genValid])
-  let limited =
-        rule
+      else genByPartWith (ByMonthDay dayOfMonth)
+  byYearDay <-
+    if ruleFrequency `elem` [FrequencyDaily, FrequencyWeekly, FrequencyMonthly]
+      then pure S.empty
+      else genByPartWith (ByYearDay dayOfYear)
+  byDay <- genByPart $ do
+    others <- genFewByDay ruleFrequency
+    pure (S.insert (byDayOf ruleFrequency byMonth others day) others)
+  byWeekNo <-
+    if ruleFrequency == FrequencyYearly && not (any isNumericByDay byDay)
+      then genByPart genFew
+      else pure S.empty
+  let selectsNothing =
+        and
+          [ S.null bySecond,
+            S.null byMinute,
+            S.null byHour,
+            S.null byDay,
+            S.null byMonthDay,
+            S.null byYearDay,
+            S.null byWeekNo,
+            S.null byMonth
+          ]
+  bySetPos <-
+    if selectsNothing
+      then pure S.empty
+      else genByPart (genPositions ruleFrequency)
+  let withoutEnd =
+        (makeRecurrenceRule ruleFrequency)
           { recurrenceRuleInterval = interval,
-            recurrenceRuleUntilCount = Nothing,
             recurrenceRuleBySecond = bySecond,
             recurrenceRuleByMinute = byMinute,
             recurrenceRuleByHour = byHour,
@@ -171,13 +216,73 @@ genRule start = do
             recurrenceRuleByMonth = byMonth,
             recurrenceRuleBySetPos = bySetPos
           }
+  weekStart <- genValid
+  -- A COUNT also counts a start that the other rule parts do not select, which
+  -- is what positions and week numbers can lead to.
+  let countIsDefined = S.null bySetPos && S.null byWeekNo
   untilCount <-
-    oneof
-      [ pure Nothing,
-        Just . Right . Count <$> choose (0, 20),
-        Just . Left <$> genUntil start limited
+    oneof $
+      concat
+        [ [pure Nothing, Just . Left <$> genUntil start withoutEnd],
+          [Just . Right . Count <$> choose (0, 20) | countIsDefined]
+        ]
+  pure
+    withoutEnd
+      { recurrenceRuleWeekStart = weekStart,
+        recurrenceRuleUntilCount = untilCount
+      }
+
+-- | A frequency of less than a day makes no sense for a date.
+genFrequency :: DateTimeStart -> Gen Frequency
+genFrequency = \case
+  DateTimeStartDate _ ->
+    frequency
+      [ (1, pure FrequencyDaily),
+        (1, pure FrequencyWeekly),
+        (1, pure FrequencyMonthly),
+        (4, pure FrequencyYearly)
       ]
-  pure $ fitToStart start limited {recurrenceRuleUntilCount = untilCount}
+  DateTimeStartDateTime _ -> genValid
+
+-- | Most rules have few BY parts.
+genByPart :: Gen (Set a) -> Gen (Set a)
+genByPart gen = frequency [(3, pure S.empty), (1, gen)]
+
+-- | Nothing, or this and a few others
+genByPartWith :: (Ord a, GenValid a) => a -> Gen (Set a)
+genByPartWith value = genByPart (S.insert value <$> genFew)
+
+genFew :: (Ord a, GenValid a) => Gen (Set a)
+genFew = do
+  size <- choose (1, 2)
+  S.fromList <$> vectorOf size genValid
+
+-- | Days of the week, with numbers only for the frequencies that allow those
+genFewByDay :: Frequency -> Gen (Set ByDay)
+genFewByDay ruleFrequency =
+  let genEvery :: Gen (Set ByDay)
+      genEvery = S.map ByDayEvery <$> genFew
+   in case ruleFrequency of
+        FrequencyMonthly -> genFew
+        FrequencyYearly -> oneof [genFew, genEvery]
+        FrequencySecondly -> genEvery
+        FrequencyMinutely -> genEvery
+        FrequencyHourly -> genEvery
+        FrequencyDaily -> genEvery
+        FrequencyWeekly -> genEvery
+
+-- | Positions that select something, because implementations can take very long
+-- to find out that a secondly rule selects nothing.
+--
+-- The set of instances of one second has only one position.
+genPositions :: Frequency -> Gen (Set BySetPos)
+genPositions ruleFrequency = do
+  size <- choose (1, 2)
+  positions <- S.fromList <$> vectorOf size (oneof [BySetPos <$> choose (1, 5), BySetPos <$> choose (-5, -1), genValid])
+  pure $
+    if ruleFrequency == FrequencySecondly
+      then S.insert (BySetPos 1) positions
+      else positions
 
 -- | Larger intervals for the frequencies that would otherwise give too many
 -- instances.
@@ -191,12 +296,6 @@ genInterval =
     FrequencyWeekly -> choose (1, 5)
     FrequencyMonthly -> choose (1, 14)
     FrequencyYearly -> choose (1, 5)
-
-genFew :: Set a -> Gen (Set a)
-genFew set = do
-  size <- choose (1, 2)
-  offset <- choose (0, max 0 (S.size set - size))
-  pure (S.take size (S.drop offset set))
 
 -- | An UNTIL of the value type that the start needs, often at the time of day
 -- of the start, because that is where an inclusive bound differs from an
@@ -213,7 +312,8 @@ genUntil start rule = do
     DateTimeStartDateTime (DateTimeUTC utcTime) -> UntilDateTimeUTC . wholeLocalTimeToUTC utc <$> at (wholeUTCToLocalTime utc utcTime)
     DateTimeStartDateTime (DateTimeZoned _ localTime) -> UntilDateTimeUTC . wholeLocalTimeToUTC utc <$> at localTime
 
--- | Make a rule one for which the RFC defines what it means for this start.
+-- | Whether the RFC defines what a rule means for this start: each rule part
+-- that selects something also selects the start.
 --
 -- [section 3.8.5.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.3)
 --
@@ -223,119 +323,69 @@ genUntil start rule = do
 -- generated with a "DTSTART" property value not synchronized with
 -- the recurrence rule is undefined.
 -- @
-fitToStart :: DateTimeStart -> RecurrenceRule -> RecurrenceRule
-fitToStart start =
-  synchronise (startLocalTime start) . withSecondlyPosition . withoutUnsynchronisedCount . case start of
-    -- [RFC 5545 section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
-    --
-    -- @
-    -- The BYSECOND, BYMINUTE and BYHOUR rule parts MUST NOT be specified
-    -- when the associated "DTSTART" property has a DATE value type.
-    -- @
-    --
-    -- A frequency of less than a day makes no more sense for a date.
-    DateTimeStartDate _ -> \ruleForTimes ->
-      let yearly =
-            ruleForTimes
-              { recurrenceRuleFrequency = FrequencyYearly,
-                recurrenceRuleInterval = Interval 1
-              }
-          rule = case recurrenceRuleFrequency ruleForTimes of
-            FrequencySecondly -> yearly
-            FrequencyMinutely -> yearly
-            FrequencyHourly -> yearly
-            FrequencyDaily -> ruleForTimes
-            FrequencyWeekly -> ruleForTimes
-            FrequencyMonthly -> ruleForTimes
-            FrequencyYearly -> ruleForTimes
-       in rule
-            { recurrenceRuleBySecond = S.empty,
-              recurrenceRuleByMinute = S.empty,
-              recurrenceRuleByHour = S.empty,
-              recurrenceRuleBySetPos =
-                if all
-                  not
-                  [ S.null (recurrenceRuleByDay rule),
-                    S.null (recurrenceRuleByMonthDay rule),
-                    S.null (recurrenceRuleByYearDay rule),
-                    S.null (recurrenceRuleByWeekNo rule),
-                    S.null (recurrenceRuleByMonth rule)
-                  ]
-                  then recurrenceRuleBySetPos rule
-                  else S.empty
-            }
-    DateTimeStartDateTime _ -> id
-
--- | Positions that select something, because implementations can take very long
--- to find out that a secondly rule selects nothing.
 --
--- The set of instances of one second has only one position.
-withSecondlyPosition :: RecurrenceRule -> RecurrenceRule
-withSecondlyPosition rule =
-  if recurrenceRuleFrequency rule == FrequencySecondly && not (S.null (recurrenceRuleBySetPos rule))
-    then rule {recurrenceRuleBySetPos = S.insert (BySetPos 1) (recurrenceRuleBySetPos rule)}
-    else rule
-
--- | A COUNT also counts a DTSTART that the other rule parts do not match, but
--- the RFC does not define the recurrence set then, and 'synchronise' cannot
--- make BYSETPOS and BYWEEKNO match it.
---
--- [section 3.8.5.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.3)
---
--- @
--- The "DTSTART" property value SHOULD be synchronized
--- with the recurrence rule, if specified.  The recurrence set
--- generated with a "DTSTART" property value not synchronized with
--- the recurrence rule is undefined.
--- @
-withoutUnsynchronisedCount :: RecurrenceRule -> RecurrenceRule
-withoutUnsynchronisedCount rule =
-  case recurrenceRuleUntilCount rule of
-    Just (Right _) ->
-      if S.null (recurrenceRuleBySetPos rule) && S.null (recurrenceRuleByWeekNo rule)
-        then rule
-        else rule {recurrenceRuleUntilCount = Nothing}
-    Just (Left _) -> rule
-    Nothing -> rule
-
--- | Add the start to each rule part that selects something, except BYSETPOS and
--- BYWEEKNO.
---
--- [RFC 5545 section 3.8.5.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.3)
---
--- @
--- The "DTSTART" property value SHOULD be synchronized
--- with the recurrence rule, if specified.  The recurrence set
--- generated with a "DTSTART" property value not synchronized with
--- the recurrence rule is undefined.
--- @
-synchronise :: WholeLocalTime -> RecurrenceRule -> RecurrenceRule
-synchronise (WholeLocalTime day timeOfDay) rule =
-  let (_, month, dayOfMonth) = toGregorian day
+-- This does not look at whether positions and week numbers select the start.
+-- They only matter for a COUNT, which would also count a start that they do not
+-- select.
+fitsStart :: DateTimeStart -> RecurrenceRule -> Bool
+fitsStart start rule =
+  let WholeLocalTime day timeOfDay = startLocalTime start
+      (_, monthNumber, dayOfMonth) = toGregorian day
       (_, dayOfYear) = toOrdinalDate day
-      adding :: (Ord a) => a -> Set a -> Set a
-      adding value values = if S.null values then values else S.insert value values
-   in rule
-        { recurrenceRuleBySecond = adding (BySecond (fromIntegral (wholeTimeOfDaySecond timeOfDay))) (recurrenceRuleBySecond rule),
-          recurrenceRuleByMinute = adding (ByMinute (fromIntegral (wholeTimeOfDayMinute timeOfDay))) (recurrenceRuleByMinute rule),
-          recurrenceRuleByHour = adding (ByHour (fromIntegral (wholeTimeOfDayHour timeOfDay))) (recurrenceRuleByHour rule),
-          recurrenceRuleByDay = adding (byDayOf rule day) (recurrenceRuleByDay rule),
-          recurrenceRuleByMonthDay = adding (ByMonthDay dayOfMonth) (recurrenceRuleByMonthDay rule),
-          recurrenceRuleByYearDay = adding (ByYearDay dayOfYear) (recurrenceRuleByYearDay rule),
-          recurrenceRuleByMonth = maybe id (adding . ByMonth) (monthNoToMonth month) (recurrenceRuleByMonth rule)
-        }
+      ruleFrequency = recurrenceRuleFrequency rule
+      byDay = recurrenceRuleByDay rule
+      selects :: (Ord a) => a -> Set a -> Bool
+      selects value values = S.null values || S.member value values
+      timeFits :: Bool
+      timeFits = case start of
+        -- [RFC 5545 section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+        --
+        -- @
+        -- The BYSECOND, BYMINUTE and BYHOUR rule parts MUST NOT be specified
+        -- when the associated "DTSTART" property has a DATE value type.
+        -- @
+        --
+        -- A frequency of less than a day makes no more sense for a date.
+        DateTimeStartDate _ ->
+          and
+            [ ruleFrequency `notElem` [FrequencySecondly, FrequencyMinutely, FrequencyHourly],
+              S.null (recurrenceRuleBySecond rule),
+              S.null (recurrenceRuleByMinute rule),
+              S.null (recurrenceRuleByHour rule)
+            ]
+        DateTimeStartDateTime _ ->
+          selects (BySecond (fromIntegral (wholeTimeOfDaySecond timeOfDay))) (recurrenceRuleBySecond rule)
+            && selects (ByMinute (fromIntegral (wholeTimeOfDayMinute timeOfDay))) (recurrenceRuleByMinute rule)
+            && selects (ByHour (fromIntegral (wholeTimeOfDayHour timeOfDay))) (recurrenceRuleByHour rule)
+      countIsDefined :: Bool
+      countIsDefined = case recurrenceRuleUntilCount rule of
+        Just (Right _) -> S.null (recurrenceRuleBySetPos rule) && S.null (recurrenceRuleByWeekNo rule)
+        Just (Left _) -> True
+        Nothing -> True
+   in and
+        [ timeFits,
+          countIsDefined,
+          S.null byDay || S.member (byDayOf ruleFrequency (recurrenceRuleByMonth rule) byDay day) byDay,
+          selects (ByMonthDay dayOfMonth) (recurrenceRuleByMonthDay rule),
+          selects (ByYearDay dayOfYear) (recurrenceRuleByYearDay rule),
+          maybe True (\month -> selects (ByMonth month) (recurrenceRuleByMonth rule)) (monthNoToMonth monthNumber),
+          -- Implementations can take very long to find out that a secondly rule
+          -- selects nothing, and the set of instances of one second has only one
+          -- position.
+          ruleFrequency /= FrequencySecondly || selects (BySetPos 1) (recurrenceRuleBySetPos rule)
+        ]
 
 -- | The BYDAY that selects this day, with a number if all of the others have
 -- one, because the number is what is interesting about those.
-byDayOf :: RecurrenceRule -> Day -> ByDay
-byDayOf rule day =
+byDayOf :: Frequency -> Set ByMonth -> Set ByDay -> Day -> ByDay
+byDayOf ruleFrequency byMonth others day =
   let (_, _, dayOfMonth) = toGregorian day
       (_, dayOfYear) = toOrdinalDate day
       dayInPeriod =
-        if recurrenceRuleFrequency rule == FrequencyMonthly || not (S.null (recurrenceRuleByMonth rule))
+        if ruleFrequency == FrequencyMonthly || not (S.null byMonth)
           then dayOfMonth
           else dayOfYear
-   in if all isNumericByDay (recurrenceRuleByDay rule)
+   in if all isNumericByDay others
         then ByDaySpecific ((dayInPeriod - 1) `div` 7 + 1) (dayOfWeek day)
         else ByDayEvery (dayOfWeek day)
 

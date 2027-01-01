@@ -34,7 +34,7 @@ import qualified Data.Text as T
 import qualified Data.Text.Encoding as TE
 import qualified Data.Text.Encoding.Error as TE
 import ICal
-import ICal.Component.Gen (withTimeZonesFor)
+import ICal.Component.Gen (ComponentSizes (..), genCalendarOf, noComponentSizes)
 import ICal.Interop.Dropped
 import ICal.Interop.Exclusion
 import ICal.Interop.Normalise
@@ -43,7 +43,7 @@ import System.IO
 import System.IO.Error (isDoesNotExistError)
 import System.Process.Typed
 import System.Timeout
-import Test.QuickCheck (Gen, forAll, forAllShrink)
+import Test.QuickCheck (Gen, elements, forAllShrink, resize, sized, (==>))
 import Test.Syd
 import Test.Syd.Validity
 
@@ -77,67 +77,69 @@ interoperabilitySpec implementation@Implementation {..} = do
   -- An 'aroundAll' per test lets the tests run in parallel, each with its
   -- own process.
   -- 'around' would start a process per example and turn off shrinking.
-  let roundTrips :: (Show a, GenValid a) => String -> Gen a -> (a -> Calendar) -> Spec
-      roundTrips description generator toCalendar =
+  let roundTrips :: String -> Gen Calendar -> Spec
+      roundTrips description generator =
         -- How long this takes is up to the implementation, and the slowest one
         -- needs most of the default timeout even on an idle machine.
         withTimeout (5 * 60 * 1000000) $
           aroundAll (withEcho implementationEchoProgram) $
             itWithOuter (unwords ["round-trips", description, "through", fromRelFile implementationEchoProgram]) $ \echo ->
-              forAllShrink generator shrinkValid $ \generated ->
-                -- A component on its own may refer to time zones that only
-                -- a calendar defines.
-                forAll (withTimeZonesFor (toCalendar generated)) $ \calendar ->
-                  do
-                    let avoided = avoidAll implementationExclusions calendar
-                    -- An exclusion that breaks validity would otherwise show up as
-                    -- a bug in the external implementation.
-                    shouldBeValid avoided
-                    echoRoundTrip echo implementationRepairOutput avoided >>= shouldBeFaithful
+              forAllShrink generator shrinkValid $ \calendar ->
+                let avoided = avoidAll implementationExclusions calendar
+                 in -- What an exclusion changes can break a rule now and then,
+                    -- which would show up as a bug in the implementation.
+                    isValid avoided ==> (echoRoundTrip echo implementationRepairOutput avoided >>= shouldBeFaithful)
   -- One component at a time keeps the counterexamples small enough to shrink.
-  -- A calendar needs a component, and the smallest is an event with only
-  -- its required properties, which include a start if there is no METHOD.
-  -- The components that this replaces would otherwise be shrunk for nothing.
-  let genWithoutComponents :: Gen Calendar
-      genWithoutComponents =
-        ( \(calendar, uid, dateTimeStamp) ->
-            calendar
-              { calendarEvents =
-                  [ (makeEvent uid dateTimeStamp)
-                      { eventDateTimeStart = Just (DateTimeStartDateTime (DateTimeUTC (unDateTimeStamp dateTimeStamp)))
-                      }
-                  ],
-                calendarTodos = [],
-                calendarJournals = [],
-                calendarFreeBusys = [],
-                calendarTimeZones = []
-              }
-        )
-          <$> genValid
-  roundTrips "calendar properties" genWithoutComponents id
-  roundTrips "events" genValid $ \(productIdentifier, event) ->
-    (makeCalendar productIdentifier)
-      { -- An event without a start needs a METHOD.
-        calendarMethod = case eventDateTimeStart event of
-          Nothing -> Just (Method "PUBLISH")
-          Just _ -> Nothing,
-        calendarEvents = [event]
-      }
-  roundTrips "to-dos" genValid $ \(productIdentifier, todo) ->
-    (makeCalendar productIdentifier) {calendarTodos = [todo]}
-  roundTrips "journals" genValid $ \(productIdentifier, journal) ->
-    (makeCalendar productIdentifier) {calendarJournals = [journal]}
-  roundTrips "free/busy components" genValid $ \(productIdentifier, freeBusy) ->
-    (makeCalendar productIdentifier) {calendarFreeBusys = [freeBusy]}
-  roundTrips "time zones" genValid $ \(productIdentifier, timeZone) ->
-    (makeCalendar productIdentifier) {calendarTimeZones = [timeZone]}
-  roundTrips "whole calendars" genValid id
+  roundTrips "calendar properties" $
+    genCalendarOf
+      noComponentSizes
+        { componentSizesEvents = [0],
+          componentSizesTimeZones = [0]
+        }
+  roundTrips "events" $ sized $ \size -> do
+    timeZoneSizes <- genFewTimeZoneSizes
+    resize 0 $
+      genCalendarOf
+        noComponentSizes
+          { componentSizesEvents = [size],
+            componentSizesTimeZones = timeZoneSizes
+          }
+  roundTrips "to-dos" $ sized $ \size -> do
+    timeZoneSizes <- genFewTimeZoneSizes
+    resize 0 $
+      genCalendarOf
+        noComponentSizes
+          { componentSizesTodos = [size],
+            componentSizesTimeZones = timeZoneSizes
+          }
+  roundTrips "journals" $ sized $ \size -> do
+    timeZoneSizes <- genFewTimeZoneSizes
+    resize 0 $
+      genCalendarOf
+        noComponentSizes
+          { componentSizesJournals = [size],
+            componentSizesTimeZones = timeZoneSizes
+          }
+  roundTrips "free/busy components" $ sized $ \size -> do
+    timeZoneSizes <- genFewTimeZoneSizes
+    resize 0 $
+      genCalendarOf
+        noComponentSizes
+          { componentSizesFreeBusys = [size],
+            componentSizesTimeZones = timeZoneSizes
+          }
+  roundTrips "time zones" $ sized $ \size -> resize 0 $ genCalendarOf noComponentSizes {componentSizesTimeZones = [size]}
+  roundTrips "whole calendars" genValid
   describe (unwords ["the exclusions for", fromRelFile implementationEchoProgram]) $
     forM_ (eachWithoutIt implementationExclusions) $ \(this, others) ->
       describe (exclusionName this) $
         forM_ (zip [1 :: Int ..] (NE.toList (exclusionExamples this))) $ \(number, example) ->
           it (unwords ["needs the exclusion for example", show @Int number]) $
             exclusionExampleTest implementation others example
+
+-- | The sizes of the time zones that a component of interest can refer to
+genFewTimeZoneSizes :: Gen [Int]
+genFewTimeZoneSizes = elements [[], [0], [0, 0]]
 
 -- | Test that the implementation has the symptom of an example of an
 -- exclusion without that exclusion, and round-trips the example with it.

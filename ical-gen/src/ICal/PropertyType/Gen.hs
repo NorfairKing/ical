@@ -52,7 +52,7 @@ instance GenValid Time where
   genValid =
     oneof
       [ TimeFloating <$> genValid,
-        TimeUTC <$> genValid `suchThat` (validationIsValid . validateUTCTimeOfDay),
+        genUTCTime,
         TimeZoned <$> genValid <*> genValid
       ]
   shrinkValid =
@@ -65,6 +65,9 @@ instance GenValid Time where
         TimeFloating tod
           : TimeUTC tod
           : (uncurry TimeZoned <$> shrinkValid (tzid, tod))
+
+genUTCTime :: Gen Time
+genUTCTime = TimeUTC <$> genValid `suchThat` (validationIsValid . validateUTCTimeOfDay)
 
 instance GenValid DateTime where
   genValid = genValidStructurallyWithoutExtraChecking
@@ -90,18 +93,6 @@ instance GenValid Period where
     PeriodZoned tzid period ->
       PeriodFloating period
         : (uncurry PeriodZoned <$> shrinkValid (tzid, period))
-
--- | Periods that can be in one property, because they share their TZID.
-genPeriods :: Gen (NESet Period)
-genPeriods =
-  let withoutTimeZone :: Gen Period
-      withoutTimeZone = oneof [PeriodFloating <$> genValid, PeriodUTC <$> genValid]
-   in oneof
-        [ NES.fromList <$> genNonEmptyOf withoutTimeZone,
-          do
-            tzid <- genValid
-            NES.map (PeriodZoned tzid) <$> genValid
-        ]
 
 instance GenValid UTCPeriod where
   genValid =

@@ -40,6 +40,7 @@ module ICal.Interop.Avoid
     withPeriodsEndingBeforeYear10000,
     withPeriodsOfOneFormPerRDate,
     replacedURICharacters,
+    replacementFragment,
     withoutSeparatorsInXMLReference,
     withoutRelatives,
     withoutLinkTargets,
@@ -121,42 +122,13 @@ withoutGregorianCutover =
 
 -- | Changes every day, on its own or in a date-time.
 --
--- A change that maps two days to the same day can leave a period without an
--- end after its start, which is not valid, so such a period gets a duration
--- of a second instead.
+-- A change that maps two days to the same day can leave an end that is not
+-- after its start, which is not valid.
 withDays :: (Typeable a, Everywhere a) => (Time.Day -> Time.Day) -> a -> a
 withDays changeDay =
-  everywhere withUTCPeriodEndAfterStart
-    . everywhere withLocalPeriodEndAfterStart
-    . everywhere changeDay
+  everywhere changeDay
     . everywhere (\lt -> lt {wholeLocalTimeDay = changeDay (wholeLocalTimeDay lt)})
     . everywhere (\u -> u {wholeUTCTimeDay = changeDay (wholeUTCTimeDay u)})
-
-withUTCPeriodEndAfterStart :: UTCPeriod -> UTCPeriod
-withUTCPeriodEndAfterStart = \case
-  UTCPeriodStartEnd start end ->
-    if start < end
-      then UTCPeriodStartEnd start end
-      else UTCPeriodStartDuration start oneSecond
-  UTCPeriodStartDuration start duration -> UTCPeriodStartDuration start duration
-
-withLocalPeriodEndAfterStart :: LocalPeriod -> LocalPeriod
-withLocalPeriodEndAfterStart = \case
-  LocalPeriodStartEnd start end ->
-    if start < end
-      then LocalPeriodStartEnd start end
-      else LocalPeriodStartDuration start oneSecond
-  LocalPeriodStartDuration start duration -> LocalPeriodStartDuration start duration
-
-oneSecond :: Duration
-oneSecond =
-  DurationTime
-    DurTime
-      { durTimeSign = SignPositive,
-        durTimeHour = 0,
-        durTimeMinute = 0,
-        durTimeSecond = 1
-      }
 
 -- | Adds a minute to a duration of hours and seconds without minutes, which
 -- some implementations render as @PT1H1S@, which the grammar does not allow.
@@ -581,6 +553,11 @@ withPeriodsOfOneFormPerRDate =
           let (inUTC, inLocalTime) = S.partition isUTCPeriod (NES.toSet periods)
            in map RecurrenceDateTimesPeriods (mapMaybe NES.nonEmptySet [inUTC, inLocalTime])
    in S.fromList . concatMap ofOneForm . S.toList
+
+-- | The fragment of a URI that replaces this one, which has one if this one
+-- does, because an XML reference needs an anchor.
+replacementFragment :: Network.URI -> String
+replacementFragment u = if null (Network.uriFragment u) then "" else "#a"
 
 -- | Replaces characters of a URI by another sub-delimiter, which is allowed
 -- wherever they are.

@@ -371,7 +371,8 @@ dotnetAcceptedURI u =
         then
           Network.nullURI
             { Network.uriScheme = "mailto:",
-              Network.uriPath = "icalnet@example.com"
+              Network.uriPath = "icalnet@example.com",
+              Network.uriFragment = replacementFragment u
             }
         else u
 

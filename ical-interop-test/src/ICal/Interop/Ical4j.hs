@@ -428,7 +428,8 @@ javaAcceptedURI u =
         then
           Network.nullURI
             { Network.uriScheme = "mailto:",
-              Network.uriPath = "ical4j@example.com"
+              Network.uriPath = "ical4j@example.com",
+              Network.uriFragment = replacementFragment u
             }
         else u
 

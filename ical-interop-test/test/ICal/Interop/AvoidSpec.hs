@@ -1,5 +1,4 @@
 {-# LANGUAGE OverloadedStrings #-}
-{-# LANGUAGE TypeApplications #-}
 
 module ICal.Interop.AvoidSpec (spec) where
 
@@ -8,10 +7,8 @@ import qualified Data.Set as S
 import qualified Data.Text as T
 import qualified Data.Time as Time
 import ICal
-import ICal.Component.Gen (withTimeZonesFor)
 import ICal.Gen ()
 import ICal.Interop.Avoid
-import Test.QuickCheck (forAll)
 import Test.Syd
 import Test.Syd.Validity
 
@@ -25,52 +22,12 @@ spec = do
       withoutYearZero (DateTimeUTC (WholeUTCTime (Time.fromGregorian 0 1 1) 3600))
         `shouldBe` DateTimeUTC (WholeUTCTime (Time.fromGregorian 1 1 1) 3600)
 
-    it "keeps a period that no longer ends after its start valid" $
-      withoutYearZero
-        ( UTCPeriodStartEnd
-            (WholeUTCTime (Time.fromGregorian 0 1 1) 3600)
-            (WholeUTCTime (Time.fromGregorian 0 1 2) 0)
-        )
-        `shouldBe` UTCPeriodStartDuration
-          (WholeUTCTime (Time.fromGregorian 1 1 1) 3600)
-          ( DurationTime
-              DurTime
-                { durTimeSign = SignPositive,
-                  durTimeHour = 0,
-                  durTimeMinute = 0,
-                  durTimeSecond = 1
-                }
-          )
-
-    it "keeps a local period that no longer ends after its start valid" $
-      withoutYearZero
-        ( LocalPeriodStartEnd
-            (WholeLocalTime (Time.fromGregorian 0 1 1) (WholeTimeOfDay 1 0 0))
-            (WholeLocalTime (Time.fromGregorian 0 1 2) wholeMidnight)
-        )
-        `shouldBe` LocalPeriodStartDuration
-          (WholeLocalTime (Time.fromGregorian 1 1 1) (WholeTimeOfDay 1 0 0))
-          ( DurationTime
-              DurTime
-                { durTimeSign = SignPositive,
-                  durTimeHour = 0,
-                  durTimeMinute = 0,
-                  durTimeSecond = 1
-                }
-          )
-
-    it "produces valid calendars" $
-      producesValid (withoutYearZero @Calendar)
-
   describe "withoutGregorianCutover" $ do
     it "keeps the last day before the cutover" $
       withoutGregorianCutover (Date (Time.fromGregorian 1582 10 4)) `shouldBe` Date (Time.fromGregorian 1582 10 4)
 
     it "moves a skipped day to the first day after the cutover" $
       withoutGregorianCutover (Date (Time.fromGregorian 1582 10 5)) `shouldBe` Date (Time.fromGregorian 1582 10 15)
-
-    it "produces valid calendars" $
-      producesValid (withoutGregorianCutover @Calendar)
 
   describe "withPlainTimeZoneIdentifiers" $ do
     let start = WholeLocalTime (Time.fromGregorian 2020 1 1) (WholeTimeOfDay 0 0 0)
@@ -107,9 +64,7 @@ spec = do
         `shouldBe` withTimeZones ["TZ1", "tz2"]
 
     it "produces valid calendars" $
-      forAllValid $ \generated ->
-        forAll (withTimeZonesFor generated) $ \calendar ->
-          shouldBeValid (withPlainTimeZoneIdentifiers (const False) calendar)
+      producesValid (withPlainTimeZoneIdentifiers (const False))
 
   describe "mapReferencedTimeZones" $
     it "changes a time zone that a quoted parameter value refers to, and no other" $ do

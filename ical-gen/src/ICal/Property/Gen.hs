@@ -1,4 +1,5 @@
 {-# LANGUAGE AllowAmbiguousTypes #-}
+{-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE RecordWildCards #-}
 {-# LANGUAGE ScopedTypeVariables #-}
 {-# OPTIONS_GHC -fno-warn-orphans #-}
@@ -11,12 +12,16 @@ import qualified Data.CaseInsensitive as CI
 import qualified Data.Char as Char
 import Data.GenValidity
 import Data.GenValidity.CaseInsensitive ()
-import Data.GenValidity.Containers (genMapOf)
+import Data.GenValidity.Containers (genMapOf, genSetOf)
 import Data.GenValidity.Text (genTextBy)
+import Data.List (partition)
 import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.List.NonEmpty as NE
 import Data.Proxy (Proxy (..))
+import Data.Set (Set)
 import qualified Data.Set as S
+import Data.Set.NonEmpty (NESet)
+import qualified Data.Set.NonEmpty as NES
 import qualified Data.Text as T
 import Data.Void (Void)
 import GHC.Stack
@@ -28,7 +33,7 @@ import ICal.Property
 import ICal.Property.Other
 import ICal.PropertyType
 import ICal.PropertyType.Gen
-import ICal.PropertyType.RecurrenceRule.Gen ()
+import ICal.PropertyType.RecurrenceRule.Gen (genRecurrenceRuleWith)
 import ICal.Shrink.Gen
 import ICal.UnfoldedLine
 import Test.QuickCheck
@@ -232,12 +237,7 @@ instance GenValid ExceptionDateTimes where
   shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
 
 instance GenValid RecurrenceDateTimes where
-  genValid =
-    oneof
-      [ RecurrenceDateTimes <$> genValid,
-        RecurrenceDateTimesDates <$> genValid,
-        RecurrenceDateTimesPeriods <$> genPeriods
-      ]
+  genValid = genValid >>= genRecurrenceDateTimesIn . NE.toList
 
 instance GenValid Action
 
@@ -265,10 +265,18 @@ instance GenValid RequestStatusLevel where
 
 instance GenValid Image where
   genValid = do
-    image <- genValidStructurallyWithoutExtraChecking
-    typeName <- RegName . CI.mk . T.pack <$> traverse (\c -> elements [c, Char.toUpper c]) "image"
-    pure image {imageFormatType = (\formatType -> formatType {formatTypeName = typeName}) <$> imageFormatType image}
+    imageContents <- genValid
+    imageFormatType <- genMaybe genImageFormatType
+    imageAlternateTextRepresentation <- genValid
+    imageDisplay <- genValid
+    pure Image {..}
   shrinkValid = shrinkValidFieldByField
+
+genImageFormatType :: Gen FormatType
+genImageFormatType = do
+  formatTypeName <- RegName . CI.mk . T.pack <$> traverse (\c -> elements [c, Char.toUpper c]) "image"
+  formatTypeSubtypeName <- genValid
+  pure FormatType {..}
 
 propertyRenderExampleSpec ::
   ( Show property,
@@ -439,52 +447,225 @@ hasDateOrUTCTime ContentLineValue {..} =
         Right Nothing -> areUTCDateTimes
         _ -> False
 
-instance GenValid OtherPropertyValue where
-  genValid =
-    oneof
-      [ OtherPropertyValueBinary <$> genValid,
-        OtherPropertyValueBoolean <$> genValid,
-        OtherPropertyValueCalendarAddress <$> genValid,
-        OtherPropertyValueDate <$> genValid,
-        OtherPropertyValueDateTime <$> genValid,
-        OtherPropertyValueDuration <$> genValid,
-        OtherPropertyValueFloat <$> genValid,
-        OtherPropertyValueInteger <$> genValid,
-        OtherPropertyValuePeriod <$> genValid,
-        OtherPropertyValueRecur <$> genValid,
-        (OtherPropertyValueText <$> genValid) `suchThat` isValid,
-        OtherPropertyValueTime <$> genValid,
-        OtherPropertyValueURI <$> genValid,
-        OtherPropertyValueUTCOffset <$> genValid,
-        OtherPropertyValueUID <$> genValid,
-        OtherPropertyValueXMLReference <$> genValid,
-        ( OtherPropertyValueOther . ParamValueUnquoted . CI.mk
-            <$> genNonEmptyTextBy genNameChar
-            <*> genTextBy genValueChar
-        )
-          `suchThat` isValid
+-- | A TZID parameter value that refers to a VTIMEZONE with the given TZID.
+-- Unquoted values refer to it whatever their case, and quoted ones may quote
+-- it needlessly.
+genReferringVariant :: TimeZoneIdentifier -> Gen TimeZoneIdentifierParam
+genReferringVariant identifier = do
+  changeCase <- elements [id, T.toUpper, T.toLower]
+  let candidates =
+        [ TimeZoneIdentifierParam (ParamValueUnquoted (CI.mk (changeCase (unTimeZoneIdentifier identifier)))),
+          TimeZoneIdentifierParam (ParamValueQuoted (unTimeZoneIdentifier identifier))
+        ]
+  elements $ tzidParam identifier : filter (\param -> isValid param && timeZoneIdentifierParamRefersTo param identifier) candidates
+
+-- | The ways to generate a TZID parameter value that refers to one of these:
+-- there is one, unless there are no time zones.
+genReferringToOneOf :: [TimeZoneIdentifier] -> [Gen TimeZoneIdentifierParam]
+genReferringToOneOf timeZones = [elements timeZones >>= genReferringVariant | not (null timeZones)]
+
+-- | A date-time that is floating, in UTC, or in one of these time zones
+genDateTimeIn :: [TimeZoneIdentifier] -> Gen DateTime
+genDateTimeIn timeZones =
+  frequency
+    [ (1, DateTimeFloating <$> genValid),
+      (2, genDateTimeNotFloatingIn timeZones)
+    ]
+
+genDateTimeNotFloatingIn :: [TimeZoneIdentifier] -> Gen DateTime
+genDateTimeNotFloatingIn timeZones =
+  oneof $
+    (DateTimeUTC <$> genValid)
+      : [DateTimeZoned <$> genTimeZone <*> genValid | genTimeZone <- genReferringToOneOf timeZones]
+
+-- | A date-time beside one in this time zone, which is often in it too, because
+-- only then can the two be compared without the definition of the time zone.
+--
+-- It is often in another one of these time zones as well, because comparing the
+-- two needs both definitions then.
+genDateTimeBeside :: TimeZoneIdentifierParam -> [TimeZoneIdentifier] -> Gen DateTime
+genDateTimeBeside timeZone timeZones =
+  let (same, others) = partition (timeZoneIdentifierParamRefersTo timeZone) timeZones
+   in frequency $
+        concat
+          [ [ (4, DateTimeZoned <$> oneof (pure timeZone : genReferringToOneOf same) <*> genValid),
+              (3, DateTimeUTC <$> genValid)
+            ],
+            [(7, DateTimeZoned <$> genTimeZone <*> genValid) | genTimeZone <- genReferringToOneOf others]
+          ]
+
+genDateTimesIn :: [TimeZoneIdentifier] -> Gen DateTimes
+genDateTimesIn timeZones =
+  oneof $
+    concat
+      [ [DateTimesFloating <$> genValid, DateTimesUTC <$> genValid],
+        [DateTimesZoned <$> genTimeZone <*> genValid | genTimeZone <- genReferringToOneOf timeZones]
       ]
+
+genTimeIn :: [TimeZoneIdentifier] -> Gen Time
+genTimeIn timeZones =
+  oneof $
+    concat
+      [ [TimeFloating <$> genValid, genUTCTime],
+        [TimeZoned <$> genTimeZone <*> genValid | genTimeZone <- genReferringToOneOf timeZones]
+      ]
+
+genDateOrDateTimeIn :: [TimeZoneIdentifier] -> Gen (Either Date DateTime)
+genDateOrDateTimeIn timeZones = oneof [Left <$> genValid, Right <$> genDateTimeIn timeZones]
+
+genDateTimeStartIn :: [TimeZoneIdentifier] -> Gen DateTimeStart
+genDateTimeStartIn timeZones = either DateTimeStartDate DateTimeStartDateTime <$> genDateOrDateTimeIn timeZones
+
+-- | The UNTIL that a rule beside this DTSTART can have
+--
+-- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+--
+-- @
+-- The value of the UNTIL rule part MUST have the same
+-- value type as the "DTSTART" property.  Furthermore, if the
+-- "DTSTART" property is specified as a date with local time, then
+-- the UNTIL rule part MUST also be specified as a date with local
+-- time.  If the "DTSTART" property is specified as a date with UTC
+-- time or a date with local time and time zone reference, then the
+-- UNTIL rule part MUST be specified as a date with UTC time.
+-- @
+genUntilFor :: DateTimeStart -> Gen Until
+genUntilFor = \case
+  DateTimeStartDate _ -> UntilDate <$> genValid
+  DateTimeStartDateTime (DateTimeFloating _) -> UntilDateTimeFloating <$> genValid
+  DateTimeStartDateTime (DateTimeUTC _) -> UntilDateTimeUTC <$> genValid
+  DateTimeStartDateTime (DateTimeZoned _ _) -> UntilDateTimeUTC <$> genValid
+
+-- | Rules that go with a DTSTART, of which there are none without one
+--
+-- [section 3.8.2.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.4)
+--
+-- @
+-- This property is
+-- REQUIRED in all types of recurring calendar components that
+-- specify the "RRULE" property.
+-- @
+genRecurrenceRulesBeside :: Maybe DateTimeStart -> Gen (Set RecurrenceRule)
+genRecurrenceRulesBeside = \case
+  Nothing -> pure S.empty
+  Just start -> genSetOf (genMaybe (oneof [Left <$> genUntilFor start, Right <$> genValid]) >>= genRecurrenceRuleWith)
+
+genRecurrenceIdentifierIn :: [TimeZoneIdentifier] -> Gen RecurrenceIdentifier
+genRecurrenceIdentifierIn timeZones =
+  genDateOrDateTimeIn timeZones >>= \case
+    Left date -> (`RecurrenceIdentifierDate` date) <$> genValid
+    Right dateTime -> (`RecurrenceIdentifierDateTime` dateTime) <$> genValid
+
+-- | The RECURRENCE-ID of an instance of a series with this DTSTART
+--
+-- [section 3.8.4.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4.4)
+--
+-- @
+-- This property MUST have the same
+-- value type as the "DTSTART" property contained within the
+-- recurring component.  Furthermore, this property MUST be specified
+-- as a date with local time if and only if the "DTSTART" property
+-- contained within the recurring component is specified as a date
+-- with local time.
+-- @
+genRecurrenceIdentifierFor :: [TimeZoneIdentifier] -> DateTimeStart -> Gen RecurrenceIdentifier
+genRecurrenceIdentifierFor timeZones = \case
+  DateTimeStartDate _ -> RecurrenceIdentifierDate <$> genValid <*> genValid
+  DateTimeStartDateTime (DateTimeFloating _) -> RecurrenceIdentifierDateTime <$> genValid <*> (DateTimeFloating <$> genValid)
+  DateTimeStartDateTime (DateTimeUTC _) -> RecurrenceIdentifierDateTime <$> genValid <*> genDateTimeNotFloatingIn timeZones
+  DateTimeStartDateTime (DateTimeZoned timeZone _) -> RecurrenceIdentifierDateTime <$> genValid <*> genDateTimeBeside timeZone timeZones
+
+genExceptionDateTimesIn :: [TimeZoneIdentifier] -> Gen ExceptionDateTimes
+genExceptionDateTimesIn timeZones =
+  oneof
+    [ ExceptionDateTimes <$> genDateTimesIn timeZones,
+      ExceptionDateTimesDates <$> genValid
+    ]
+
+genRecurrenceDateTimesIn :: [TimeZoneIdentifier] -> Gen RecurrenceDateTimes
+genRecurrenceDateTimesIn timeZones =
+  oneof
+    [ RecurrenceDateTimes <$> genDateTimesIn timeZones,
+      RecurrenceDateTimesDates <$> genValid,
+      RecurrenceDateTimesPeriods <$> genPeriodsIn timeZones
+    ]
+
+-- | Periods that can be in one property, because they share their TZID.
+genPeriodsIn :: [TimeZoneIdentifier] -> Gen (NESet Period)
+genPeriodsIn timeZones =
+  oneof $
+    (NES.fromList <$> genNonEmptyOf (oneof [PeriodFloating <$> genValid, PeriodUTC <$> genValid]))
+      : [ NES.map . PeriodZoned <$> genTimeZone <*> genValid
+        | genTimeZone <- genReferringToOneOf timeZones
+        ]
+
+genPeriodIn :: [TimeZoneIdentifier] -> Gen Period
+genPeriodIn timeZones =
+  oneof $
+    concat
+      [ [PeriodFloating <$> genValid, PeriodUTC <$> genValid],
+        [PeriodZoned <$> genTimeZone <*> genValid | genTimeZone <- genReferringToOneOf timeZones]
+      ]
+
+-- | The trigger of an alarm in a component that has these to be relative to
+genTriggerFor :: Set AlarmTriggerRelationship -> Gen Trigger
+genTriggerFor anchors =
+  frequency $
+    (2, TriggerDateTime <$> genValid)
+      : [(3, TriggerDuration relationship <$> genValid) | relationship <- S.toList anchors]
+
+instance GenValid OtherPropertyValue where
+  genValid = genValid >>= genOtherPropertyValueIn . NE.toList
+
+genOtherPropertyValueIn :: [TimeZoneIdentifier] -> Gen OtherPropertyValue
+genOtherPropertyValueIn timeZones =
+  oneof
+    [ OtherPropertyValueBinary <$> genValid,
+      OtherPropertyValueBoolean <$> genValid,
+      OtherPropertyValueCalendarAddress <$> genValid,
+      OtherPropertyValueDate <$> genValid,
+      OtherPropertyValueDateTime <$> genDateTimeIn timeZones,
+      OtherPropertyValueDuration <$> genValid,
+      OtherPropertyValueFloat <$> genValid,
+      OtherPropertyValueInteger <$> genValid,
+      OtherPropertyValuePeriod <$> genPeriodIn timeZones,
+      OtherPropertyValueRecur <$> genValid,
+      (OtherPropertyValueText <$> genValid) `suchThat` isValid,
+      OtherPropertyValueTime <$> genTimeIn timeZones,
+      OtherPropertyValueURI <$> genValid,
+      OtherPropertyValueUTCOffset <$> genValid,
+      OtherPropertyValueUID <$> genValid,
+      OtherPropertyValueXMLReference <$> genValid,
+      ( OtherPropertyValueOther . ParamValueUnquoted . CI.mk
+          <$> genNonEmptyTextBy genNameChar
+          <*> genTextBy genValueChar
+      )
+        `suchThat` isValid
+    ]
 
 instance GenValid OtherProperty where
   shrinkValid = shrinkValidFieldByField
-  genValid = do
-    value <- genValid
-    -- A random name is almost never one of the parameters whose values
-    -- validity restricts.
-    parameters <-
-      genMapOf (oneof [(,) <$> genValid <*> genValid, genKnownParameter])
-        `suchThat` ( \candidate ->
-                       isValid
-                         OtherProperty
-                           { otherPropertyValue = value,
-                             otherPropertyParameters = candidate
-                           }
-                   )
-    pure
-      OtherProperty
-        { otherPropertyValue = value,
-          otherPropertyParameters = parameters
-        }
+  genValid = genValid >>= genOtherPropertyIn . NE.toList
+
+genOtherPropertyIn :: [TimeZoneIdentifier] -> Gen OtherProperty
+genOtherPropertyIn timeZones = do
+  value <- genOtherPropertyValueIn timeZones
+  -- A random name is almost never one of the parameters whose values
+  -- validity restricts.
+  parameters <-
+    genMapOf (oneof [(,) <$> genValid <*> genValid, genKnownParameter])
+      `suchThat` ( \candidate ->
+                     isValid
+                       OtherProperty
+                         { otherPropertyValue = value,
+                           otherPropertyParameters = candidate
+                         }
+                 )
+  pure
+    OtherProperty
+      { otherPropertyValue = value,
+        otherPropertyParameters = parameters
+      }
 
 -- | A parameter with a type of its own, with values that its grammar allows.
 --
