@@ -740,6 +740,9 @@
   could get the duration of the component.
 * **Breaking:** `recurRecurrenceDateTimes` leaves out the periods of an `RDATE`.
   `recurRecurrencePeriods` gives the instances of those.
+* An `RDATE` with a date gives a component at a time with a `DURATION` in hours an
+  instance of whole days, rounded up, as it already did with a `DTEND` or `DUE`.
+  Before, an hour became no days at all, and `P1DT1H` became one day.
 * A recurring component may have a `DTSTART` with a `TZID` and an end in UTC, or the
   other way around, and a `RANGE=THISANDFUTURE` override may do so too. This used to
   fail with `RecurrenceErrorExactDurationMismatch`.

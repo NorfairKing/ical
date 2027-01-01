@@ -1679,6 +1679,8 @@ dateTimeDueBesideStartP timeZones mStart due =
 --
 -- An end that gets the value type of its start still includes the time that it
 -- included.
+--
+-- [check:ref PartOfDayRoundsUp]
 endBesideStartP :: CalendarTimeZones -> ContentLineName -> Maybe DateTimeStart -> Either Date DateTime -> Conform CalendarParseError CalendarParseFixableError Void (Maybe (Either Date DateTime))
 endBesideStartP timeZones name mStart end = case mStart of
   Nothing -> pure (Just end)
@@ -1826,6 +1828,8 @@ omitDurationBesideEnd name mEnd mDuration = case (mEnd, mDuration) of
 -- dur-time   = "T" (dur-hour / dur-minute / dur-second)
 -- dur-week   = 1*DIGIT "W"
 -- @
+--
+-- [check:ref PartOfDayRoundsUp]
 durationBesideStartP ::
   Maybe DateTimeStart ->
   -- | The properties of the component, which the DURATION was parsed from

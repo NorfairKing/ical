@@ -57,6 +57,9 @@ extra-source-files:
     test_resources/calendar/rdate-date-of-no-duration.ics
     test_resources/calendar/rdate-date-of-no-duration.occ
     test_resources/calendar/rdate-date-of-no-duration.res
+    test_resources/calendar/rdate-date-with-duration.ics
+    test_resources/calendar/rdate-date-with-duration.occ
+    test_resources/calendar/rdate-date-with-duration.res
     test_resources/calendar/rdate-floating-period-exdate.ics
     test_resources/calendar/rdate-floating-period-exdate.occ
     test_resources/calendar/rdate-floating-period-exdate.res
@@ -168,6 +171,9 @@ extra-source-files:
     test_resources/calendar/todos/override.ics
     test_resources/calendar/todos/override.occ
     test_resources/calendar/todos/override.res
+    test_resources/calendar/todos/rdate-date-with-duration.ics
+    test_resources/calendar/todos/rdate-date-with-duration.occ
+    test_resources/calendar/todos/rdate-date-with-duration.res
     test_resources/calendar/todos/zoned-duration.ics
     test_resources/calendar/todos/zoned-duration.occ
     test_resources/calendar/todos/zoned-duration.res

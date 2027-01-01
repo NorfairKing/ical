@@ -453,6 +453,54 @@ spec = do
             [ utcAt 2020 01 01 0,
               Just $ TimestampDay $ fromGregorian 2020 01 02
             ]
+      -- [section 3.8.2.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.5)
+      --
+      -- @
+      -- When the "DURATION" property relates to a
+      -- "DTSTART" property that is specified as a DATE value, then the
+      -- "DURATION" property MUST be specified as a "dur-day" or "dur-week"
+      -- value.
+      -- @
+      describe "a date-valued instance of an event at a time with a DURATION" $ do
+        let days :: Word -> Duration
+            days count =
+              DurationDate
+                DurDate
+                  { durDateSign = SignPositive,
+                    durDateDay = count,
+                    durDateHour = 0,
+                    durDateMinute = 0,
+                    durDateSecond = 0
+                  }
+        let examples :: [(Text, Duration)]
+            examples =
+              [ ("PT1S", days 1),
+                ("PT1H", days 1),
+                ("PT24H", days 1),
+                ("PT86401S", days 2),
+                ("P1D", days 1),
+                ("P1DT1H", days 2),
+                ("P2DT24H", days 3),
+                ( "P2W",
+                  DurationWeek
+                    DurWeek
+                      { durWeekSign = SignPositive,
+                        durWeekWeek = 2
+                      }
+                ),
+                ("P18446744073709551615DT1H", days maxBound)
+              ]
+        forM_ examples $ \(written, expected) ->
+          it (unwords ["lasts whole days for", T.unpack written]) $ do
+            occurrences <- occurrencesOf limit (calendarWith [] ["DTSTART:20200101T100000Z", T.append "DURATION:" written, "RDATE;VALUE=DATE:20200105"])
+            let start = DateTimeStartDate $ Date $ fromGregorian 2020 01 05
+            S.filter ((== Just start) . occurrenceStart) occurrences
+              `shouldBe` S.singleton
+                Occurrence
+                  { occurrenceComponent = (),
+                    occurrenceStart = Just start,
+                    occurrenceEnd = Just $ Right expected
+                  }
       it "adds a date-time-valued instance to an all-day event that has a DTEND" $
         -- The mirror of the case above.  computeNewEnd has the same gap in its
         -- all-day arm, so this fails the same way.

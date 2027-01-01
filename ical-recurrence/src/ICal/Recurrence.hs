@@ -61,6 +61,7 @@ import qualified Data.Set.NonEmpty as NES
 import qualified Data.Time as Time
 import Data.Void
 import ICal
+import ICal.Number
 import ICal.Recurrence.RecurrenceRule
 import ICal.Recurrence.Types
 
@@ -1423,7 +1424,9 @@ resolveEndOrDurationDate ::
   R (Maybe (Either RecurrenceEnd Duration))
 resolveEndOrDurationDate originalStart mEndOrDuration newStart = case mEndOrDuration of
   Nothing -> pure Nothing
-  Just (Right duration) -> pure $ Just (Right duration)
+  Just (Right duration) -> pure $ Just $ Right $ case newStart of
+    DateTimeStartDateTime _ -> duration
+    DateTimeStartDate _ -> durationOnDate duration
   Just (Left end) -> do
     -- [section 3.8.5.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.3)
     --
@@ -1444,6 +1447,38 @@ resolveEndOrDurationDate originalStart mEndOrDuration newStart = case mEndOrDura
     -- @
     newEnd <- computeNewEnd originalStart end newStart
     pure $ Just $ Left newEnd
+
+-- | The duration of an instance on a date, from the positive one of its component
+--
+-- An RDATE can give a component at a time an instance on a date, and a date
+-- cannot last a part of a day.
+--
+-- [section 3.8.2.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.5)
+--
+-- @
+-- When the "DURATION" property relates to a
+-- "DTSTART" property that is specified as a DATE value, then the
+-- "DURATION" property MUST be specified as a "dur-day" or "dur-week"
+-- value.
+-- @
+--
+-- So this rounds up to whole days.
+-- A number of days that does not fit becomes the largest one that does.
+--
+-- [check:tag PartOfDayRoundsUp] Keep rounding a part of a day up to a whole one,
+-- both here and for an end, and both while parsing and while recurring.
+durationOnDate :: Duration -> Duration
+durationOnDate duration
+  | durationIsWholeDays duration = duration
+  | otherwise =
+      DurationDate
+        DurDate
+          { durDateSign = SignPositive,
+            durDateDay = integerToWordClamped $ negate $ negate (durationSeconds duration) `div` secondsPerDay,
+            durDateHour = 0,
+            durDateMinute = 0,
+            durDateSecond = 0
+          }
 
 computeNewEnd :: DateTimeStart -> RecurrenceEnd -> DateTimeStart -> R RecurrenceEnd
 computeNewEnd originalStart end newStart =
@@ -1475,6 +1510,7 @@ computeNewEnd originalStart end newStart =
         -- An all-day instance of a timed event.  A DATE-valued DTEND is
         -- exclusive and cannot name a part of a day, so round the duration up
         -- to whole days, and never down to none.
+        -- [check:ref PartOfDayRoundsUp]
         DateTimeStartDate newDate -> do
           exactDuration <- dateTimeExactDuration startDateTime endDateTime
           let days = max 1 $ negate $ negate exactDuration `div` secondsPerDay
