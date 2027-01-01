@@ -64,60 +64,6 @@ spec = do
     -- [Section 3.8.5.2.  Recurrence Date-Times](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.2)
     --
     -- @
-    -- RDATE;VALUE=PERIOD:19960403T020000Z/19960403T040000Z,
-    --  19960404T010000Z/PT3H
-    -- @
-    exampleSpec
-      Nothing
-      Nothing
-      [ RecurrenceDateTimesPeriods . NES.fromList $
-          [ PeriodUTC $
-              UTCPeriodStartEnd
-                (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 1996 04 03) (WholeTimeOfDay 02 00 00)))
-                (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 1996 04 03) (WholeTimeOfDay 04 00 00))),
-            PeriodUTC $
-              UTCPeriodStartDuration
-                (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 1996 04 04) (WholeTimeOfDay 01 00 00)))
-                ( DurationTime
-                    ( DurTime
-                        { durTimeSign = SignPositive,
-                          durTimeHour = 3,
-                          durTimeMinute = 0,
-                          durTimeSecond = 0
-                        }
-                    )
-                )
-          ]
-      ]
-      [ Occurrence
-          { occurrenceComponent = (),
-            occurrenceStart =
-              Just (DateTimeStartDateTime (DateTimeUTC (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 1996 04 03) (WholeTimeOfDay 02 00 00))))),
-            occurrenceEnd = Just (Left (RecurrenceEndDateTime (DateTimeUTC (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 1996 04 03) (WholeTimeOfDay 04 00 00))))))
-          },
-        Occurrence
-          { occurrenceComponent = (),
-            occurrenceStart =
-              Just (DateTimeStartDateTime (DateTimeUTC (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 1996 04 04) (WholeTimeOfDay 01 00 00))))),
-            occurrenceEnd =
-              Just
-                ( Right
-                    ( DurationTime
-                        ( DurTime
-                            { durTimeSign = SignPositive,
-                              durTimeHour = 3,
-                              durTimeMinute = 0,
-                              durTimeSecond = 0
-                            }
-                        )
-                    )
-                )
-          }
-      ]
-
-    -- [Section 3.8.5.2.  Recurrence Date-Times](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.2)
-    --
-    -- @
     -- RDATE;VALUE=DATE:19970101,19970120,19970217,19970421
     --  19970526,19970704,19970901,19971014,19971128,19971129,19971225
     -- @
@@ -285,3 +231,57 @@ spec = do
             occurrenceEnd = Nothing
           }
       ]
+  describe "recurRecurrencePeriods" $
+    it "gives the instances of the example in the spec" $
+      -- [Section 3.8.5.2.  Recurrence Date-Times](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.2)
+      --
+      -- @
+      -- RDATE;VALUE=PERIOD:19960403T020000Z/19960403T040000Z,
+      --  19960404T010000Z/PT3H
+      -- @
+      recurRecurrencePeriods
+        ()
+        [ RecurrenceDateTimesPeriods . NES.fromList $
+            [ PeriodUTC $
+                UTCPeriodStartEnd
+                  (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 1996 04 03) (WholeTimeOfDay 02 00 00)))
+                  (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 1996 04 03) (WholeTimeOfDay 04 00 00))),
+              PeriodUTC $
+                UTCPeriodStartDuration
+                  (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 1996 04 04) (WholeTimeOfDay 01 00 00)))
+                  ( DurationTime
+                      ( DurTime
+                          { durTimeSign = SignPositive,
+                            durTimeHour = 3,
+                            durTimeMinute = 0,
+                            durTimeSecond = 0
+                          }
+                      )
+                  )
+            ]
+        ]
+        `shouldBe` [ Occurrence
+                       { occurrenceComponent = (),
+                         occurrenceStart =
+                           Just (DateTimeStartDateTime (DateTimeUTC (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 1996 04 03) (WholeTimeOfDay 02 00 00))))),
+                         occurrenceEnd = Just (Left (RecurrenceEndDateTime (DateTimeUTC (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 1996 04 03) (WholeTimeOfDay 04 00 00))))))
+                       },
+                     Occurrence
+                       { occurrenceComponent = (),
+                         occurrenceStart =
+                           Just (DateTimeStartDateTime (DateTimeUTC (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 1996 04 04) (WholeTimeOfDay 01 00 00))))),
+                         occurrenceEnd =
+                           Just
+                             ( Right
+                                 ( DurationTime
+                                     ( DurTime
+                                         { durTimeSign = SignPositive,
+                                           durTimeHour = 3,
+                                           durTimeMinute = 0,
+                                           durTimeSecond = 0
+                                         }
+                                     )
+                                 )
+                             )
+                       }
+                   ]

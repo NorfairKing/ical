@@ -735,6 +735,11 @@
 * An `RDATE` in UTC or in another time zone that repeats an instance of the series
   no longer gives that instance twice, and a `RANGE=THISANDFUTURE` override also
   reschedules such an `RDATE` when it is later.
+* An `RDATE` with a `PERIOD` sets the duration of its instance, as RFC 5545 section
+  5 requires, also if a plain `RDATE` has the same start. Before, the instance
+  could get the duration of the component.
+* **Breaking:** `recurRecurrenceDateTimes` leaves out the periods of an `RDATE`.
+  `recurRecurrencePeriods` gives the instances of those.
 * A recurring component may have a `DTSTART` with a `TZID` and an end in UTC, or the
   other way around, and a `RANGE=THISANDFUTURE` override may do so too. This used to
   fail with `RecurrenceErrorExactDurationMismatch`.

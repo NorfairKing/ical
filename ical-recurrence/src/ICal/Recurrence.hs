@@ -883,7 +883,8 @@ expandRecurrence limit Recurrence {..} startOccurrence =
     Just startDateTime -> do
       let endOrDuration = occurrenceEnd startOccurrence
       let component = occurrenceComponent startOccurrence
-      occurrencesFromRecurrenceDateTimes <- recurRecurrenceDateTimes component startDateTime endOrDuration recurrenceRecurrenceDateTimes
+      occurrencesFromPlainDateTimes <- recurRecurrenceDateTimes component startDateTime endOrDuration recurrenceRecurrenceDateTimes
+      let occurrencesFromPeriods = recurRecurrencePeriods component recurrenceRecurrenceDateTimes
       occurrencesFromRecurrenceRules <- recurRecurrenceRules component limit startDateTime endOrDuration recurrenceRecurrenceRules
       -- [section 3.8.5.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.1)
       --
@@ -928,10 +929,11 @@ expandRecurrence limit Recurrence {..} startOccurrence =
       -- changed, so it is meant to collide with the instance the rule
       -- generates.
       --
-      -- Which one survives is settled by the quote above.  An RDATE that
-      -- names the same start as the rule is the one carrying the modified
-      -- duration, so it wins.  DTSTART beats the rule as well, because its
-      -- end is stated outright while the rule's is derived from it.
+      -- Which one survives is settled by the quotes above.  A period is the
+      -- one carrying the modified duration, so it wins over everything else,
+      -- also over an RDATE that only names the same start.  DTSTART beats the
+      -- rule as well, because its end is stated outright while the rule's is
+      -- derived from it.
       --
       -- 'M.fromList' keeps the last value for a key, so these are listed
       -- in increasing order of precedence.
@@ -940,7 +942,8 @@ expandRecurrence limit Recurrence {..} startOccurrence =
           ( concat
               [ S.toList occurrencesFromRecurrenceRules,
                 [startOccurrence],
-                S.toList occurrencesFromRecurrenceDateTimes
+                S.toList occurrencesFromPlainDateTimes,
+                S.toList occurrencesFromPeriods
               ]
           )
           $ \occurrence -> do
@@ -1171,11 +1174,14 @@ localiseUntil start recurrenceRule = case (start, recurrenceRuleUntilCount recur
          in recurrenceRule {recurrenceRuleUntilCount = Just (Left (UntilDateTimeFloating slackLocalTime))}
   _ -> pure recurrenceRule
 
--- | Compute the occurrences that the recurrence date times imply
+-- | Compute the occurrences that the recurrence date times without a period imply
 --
 -- These are enumerated by the calendar rather than generated from a rule, so
 -- there are finitely many of them and there is no limit to bound them by.  See
 -- 'expandRecurrence'.
+--
+-- The periods are left to 'recurRecurrencePeriods', because they say themselves
+-- how long their instances last.
 recurRecurrenceDateTimes ::
   (Ord component) =>
   component ->
@@ -1203,18 +1209,29 @@ recurRecurrenceDateTimes component dateTimeStart endOrDuration recurrenceDateTim
               mapM
                 (withNewStart . DateTimeStartDateTime)
                 (NE.toList (NES.toList (unDateTimes dateTimes)))
-            RecurrenceDateTimesPeriods periods ->
-              pure $
-                map
-                  ( \period ->
-                      let (start, endOrDurationOfPeriod) = periodStartAndEnd period
-                       in Occurrence
-                            { occurrenceComponent = component,
-                              occurrenceStart = Just $ DateTimeStartDateTime start,
-                              occurrenceEnd = Just (first RecurrenceEndDateTime endOrDurationOfPeriod)
-                            }
-                  )
-                  (NE.toList (NES.toList periods))
+            RecurrenceDateTimesPeriods _ -> pure []
+
+-- | Compute the occurrences that the periods among the recurrence date times
+-- imply
+recurRecurrencePeriods ::
+  (Ord component) =>
+  component ->
+  Set RecurrenceDateTimes ->
+  Set (Occurrence component)
+recurRecurrencePeriods component =
+  foldMap $ \case
+    RecurrenceDateTimesDates _ -> S.empty
+    RecurrenceDateTimes _ -> S.empty
+    RecurrenceDateTimesPeriods periods -> S.map (periodOccurrence component) (NES.toSet periods)
+
+periodOccurrence :: component -> Period -> Occurrence component
+periodOccurrence component period =
+  let (start, endOrDuration) = periodStartAndEnd period
+   in Occurrence
+        { occurrenceComponent = component,
+          occurrenceStart = Just $ DateTimeStartDateTime start,
+          occurrenceEnd = Just $ first RecurrenceEndDateTime endOrDuration
+        }
 
 -- | The start, and the end or duration, of a period as date-times.
 periodStartAndEnd :: Period -> (DateTime, Either DateTime Duration)

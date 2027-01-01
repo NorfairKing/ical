@@ -379,6 +379,68 @@ spec = do
                   occurrenceEnd = Just $ Left $ RecurrenceEndDateTime $ DateTimeUTC $ WholeUTCTime (fromGregorian 2020 01 03) 3600
                 }
             ]
+      -- [section 5](https://datatracker.ietf.org/doc/html/rfc5545#section-5)
+      --
+      -- @
+      -- If the "RDATE" property is
+      --     specified as a PERIOD value the duration of the recurrence
+      --     instance will be the one specified by the "RDATE" property, and
+      --     not the duration of the recurrence instance defined by the
+      --     "DTSTART" property.
+      -- @
+      describe "an instance that both a plain RDATE and a PERIOD give" $ do
+        let inUTC :: DayOfMonth -> DateTime
+            inUTC day = DateTimeUTC $ WholeUTCTime (fromGregorian 2020 01 day) (15 * 3600)
+        let inPlusOne :: DayOfMonth -> DateTime
+            inPlusOne day = DateTimeZoned "Test/PlusOne" $ WholeLocalTime (fromGregorian 2020 01 day) (WholeTimeOfDay 16 0 0)
+        let lasting :: Word -> DateTime -> Occurrence ()
+            lasting hours start =
+              Occurrence
+                { occurrenceComponent = (),
+                  occurrenceStart = Just $ DateTimeStartDateTime start,
+                  occurrenceEnd =
+                    Just $
+                      Right $
+                        DurationTime
+                          DurTime
+                            { durTimeSign = SignPositive,
+                              durTimeHour = hours,
+                              durTimeMinute = 0,
+                              durTimeSecond = 0
+                            }
+                }
+        let examples :: [(String, [Text], [Occurrence ()])]
+            examples =
+              [ ( "a shorter PERIOD",
+                  ["DTSTART:20200101T150000Z", "RDATE:20200102T150000Z", "RDATE;VALUE=PERIOD:20200102T150000Z/PT3H"],
+                  [lasting 5 (inUTC 1), lasting 3 (inUTC 2)]
+                ),
+                ( "a longer PERIOD",
+                  ["DTSTART:20200101T150000Z", "RDATE:20200102T150000Z", "RDATE;VALUE=PERIOD:20200102T150000Z/PT7H"],
+                  [lasting 5 (inUTC 1), lasting 7 (inUTC 2)]
+                ),
+                ( "a PERIOD in a time zone",
+                  ["DTSTART;TZID=Test/PlusOne:20200101T160000", "RDATE;TZID=Test/PlusOne:20200102T160000", "RDATE;VALUE=PERIOD;TZID=Test/PlusOne:20200102T160000/PT3H"],
+                  [lasting 5 (inPlusOne 1), lasting 3 (inPlusOne 2)]
+                ),
+                ( "a PERIOD in UTC beside a plain RDATE in a time zone",
+                  ["DTSTART:20200101T150000Z", "RDATE;TZID=Test/PlusOne:20200102T160000", "RDATE;VALUE=PERIOD:20200102T150000Z/PT7H"],
+                  [lasting 5 (inUTC 1), lasting 7 (inUTC 2)]
+                ),
+                ( "a PERIOD at the DTSTART",
+                  ["DTSTART:20200101T150000Z", "RDATE:20200101T150000Z", "RDATE;VALUE=PERIOD:20200101T150000Z/PT3H"],
+                  [lasting 3 (inUTC 1)]
+                ),
+                -- Which of two periods with the same start wins is our own choice.
+                ( "the last of two PERIODs in the order of their type",
+                  ["DTSTART:20200101T150000Z", "RDATE:20200102T150000Z", "RDATE;VALUE=PERIOD:20200102T150000Z/PT3H,20200102T150000Z/PT4H"],
+                  [lasting 5 (inUTC 1), lasting 4 (inUTC 2)]
+                )
+              ]
+        forM_ examples $ \(description, properties, expected) ->
+          it (unwords ["has the duration of", description]) $
+            occurrencesOf limit (calendarWith plusOne ("DURATION:PT5H" : properties))
+              `shouldReturn` S.fromList expected
       it "adds a date-valued instance to an event that has a DTEND" $
         -- [section 3.8.5.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.2)
         --
