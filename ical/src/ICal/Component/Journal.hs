@@ -146,6 +146,12 @@ data Journal = Journal
     --                ;
     --                class / created / dtstart /
     -- @
+    --
+    -- Needs an erratum: The prose about DTSTART leaves out VJOURNAL, but the
+    -- grammar of a VJOURNAL has it.
+    -- We follow the grammar.
+    -- Issue: https://github.com/NorfairKing/ical/issues/237
+    -- Erratum: not submitted yet
     journalClassification :: !Classification,
     journalCreated :: !(Maybe Created),
     journalDateTimeStart :: !(Maybe DateTimeStart),

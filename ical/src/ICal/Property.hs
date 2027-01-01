@@ -981,8 +981,11 @@ instance IsProperty Version where
   propertyP clv = do
     conformMapAll PropertyParseErrorPropertyType PropertyFixableErrorPropertyType id $
       propertyTypeValueTypeP ValueDataTypeText clv
-    -- The value type is TEXT, in which a semicolon is escaped, but the grammar
-    -- has one that is not, so both forms separate two versions.
+    -- Needs an erratum: The value type is TEXT, in which a semicolon is
+    -- escaped, but the grammar separates two versions with one that is not.
+    -- We follow the grammar when rendering, and read both forms.
+    -- Issue: https://github.com/NorfairKing/ical/issues/234
+    -- Erratum: not submitted yet
     --
     -- [section 3.3.11](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.11)
     --
@@ -1239,6 +1242,13 @@ instance IsProperty Attachment where
   -- attachparam = *(
   -- [...]
   -- @
+  --
+  -- Needs an erratum: Going by the precedence in ABNF, the grammar gives a URI
+  -- no line end, and binary data no property name.
+  -- We follow what its layout and the examples mean instead, with the parameters
+  -- in any order.
+  -- Issue: https://github.com/NorfairKing/ical/issues/236
+  -- Erratum: not submitted yet
   propertyP clv = do
     mValue <- propertyParamP clv
     mFormatType <- propertyParamP clv
@@ -4472,9 +4482,11 @@ makeAttendee calAddress =
 -- That does not include "LANGUAGE", which the RFC only mentions after this,
 -- nor "EMAIL", which a later specification added without this restriction.
 --
--- The specifications of iTIP and of scheduling in CalDAV have examples of a
--- "VFREEBUSY" that break this rule.
+-- Needs an erratum: The specifications of iTIP and of scheduling in CalDAV have
+-- examples of a "VFREEBUSY" that break this rule.
 -- We follow the rule, because neither of them says that it lifts it.
+-- Issue: https://github.com/NorfairKing/ical/issues/185
+-- Erratum: not submitted yet
 data BareAttendee = BareAttendee
   { bareAttendeeCalAddress :: !CalAddress,
     bareAttendeeLanguage :: !(Maybe Language),
@@ -5378,6 +5390,13 @@ instance IsProperty RelatedTo where
   --              [";" gapparam]
   --              *(";" other-param)
   -- @
+  --
+  -- Needs an erratum: The lists of property parameters of LINK, REFID and
+  -- RELATED-TO leave out some that the grammar has, such as GAP here, and the
+  -- introduction calls LINKREL by another name.
+  -- We follow the grammar.
+  -- Issue: https://github.com/NorfairKing/ical/issues/250
+  -- Erratum: not submitted yet
   propertyP clv = do
     mValue <- propertyParamP clv
     relatedToRelationshipType <- propertyParamWithDefaultP defaultRelationshipType clv
@@ -5391,11 +5410,15 @@ instance IsProperty RelatedTo where
       -- another calendar component.
       -- @
       --
-      -- A comment in the grammar contradicts this:
-      --
       -- @
       -- text ) ; for VALUE=TEXT or default
       -- @
+      --
+      -- Needs an erratum: The prose makes UID the default value type, but a
+      -- comment in the grammar makes it TEXT.
+      -- We follow the prose.
+      -- Issue: https://github.com/NorfairKing/ical/issues/248
+      -- Erratum: not submitted yet
       --
       -- The grammar is what settles an ambiguous text, but this text is not
       -- ambiguous.
@@ -6734,6 +6757,12 @@ instance IsProperty Trigger where
   -- trigabs    = *(
   -- [...]
   -- @
+  --
+  -- Needs an erratum: The prose allows a time zone identifier, but the grammar
+  -- does not.
+  -- We follow the grammar, so we ignore a TZID and never render one.
+  -- Issue: https://github.com/NorfairKing/ical/issues/235
+  -- Erratum: not submitted yet
   propertyP clv = do
     mValue <- propertyParamP clv
     let parseDurationTrigger = do
@@ -7319,6 +7348,12 @@ instance IsProperty RequestStatus where
   -- rstatus    = "REQUEST-STATUS" rstatparam ":"
   --              statcode ";" statdesc [";" extdata] CRLF
   -- @
+  --
+  -- Needs an erratum: The prose says that the semicolons between the parts are
+  -- escaped, but in the grammar and the examples they are not.
+  -- We follow the grammar, and escape only within the parts.
+  -- Issue: https://github.com/NorfairKing/ical/issues/238
+  -- Erratum: not submitted yet
   propertyP = ignoringWrongValueTypeP ValueDataTypeText $ \clv -> do
     let t = contentLineValueRaw clv
     case splitOnSemicolons t of
@@ -7603,6 +7638,12 @@ instance IsProperty Image where
   -- imageparam = *(
   -- [...]
   -- @
+  --
+  -- Needs an erratum: The grammar has VALUE after all other parameters, but the
+  -- examples have it first.
+  -- We follow the examples, and accept the parameters in any order.
+  -- Issue: https://github.com/NorfairKing/ical/issues/245
+  -- Erratum: not submitted yet
   propertyP clv = do
     mValue <- propertyParamP clv
     imageFormatType <- propertyParamP clv
@@ -7948,6 +7989,12 @@ instance IsProperty Source where
   --
   -- sourceparam = *(";" other-param)
   -- @
+  --
+  -- Needs an erratum: The prose requires VALUE, because there is no default
+  -- value type, but the grammar does not.
+  -- We follow the prose, because the grammar is what is incomplete here.
+  -- Issue: https://github.com/NorfairKing/ical/issues/244
+  -- Erratum: not submitted yet
   propertyP = wrapPropertyTypeWithoutDefaultP Source
 
   -- [RFC 7986 section 5.8](https://datatracker.ietf.org/doc/html/rfc7986#section-5.8)
@@ -8322,6 +8369,13 @@ instance IsProperty Conference where
   -- confparam  = *(
   -- [...]
   -- @
+  --
+  -- Needs an erratum: The lists of property parameters of REFRESH-INTERVAL,
+  -- IMAGE and CONFERENCE leave out some that the grammar has, such as LANGUAGE
+  -- here.
+  -- We follow the grammar.
+  -- Issue: https://github.com/NorfairKing/ical/issues/247
+  -- Erratum: not submitted yet
   propertyP clv = do
     conferenceFeatures <- propertyParamListP clv
     conferenceLabel <- propertyParamP clv

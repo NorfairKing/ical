@@ -89,13 +89,17 @@ hasAnchor = (`notElem` ["", "#"]) . Network.uriFragment . unURI
 
 -- | Percent-encode the square brackets in the fragment of a URI.
 --
--- XPointer predicates contain them, but a fragment must not:
---
 -- [RFC 3986 section 3.5](https://datatracker.ietf.org/doc/html/rfc3986#section-3.5)
 --
 -- @
 -- fragment    = *( pchar / "/" / "?" )
 -- @
+--
+-- Needs an erratum: The example of an XML-REFERENCE has these brackets, as
+-- XPointer predicates do, but the grammar of a fragment does not allow them.
+-- We follow the grammar, so strict parsing refuses the example.
+-- Issue: https://github.com/NorfairKing/ical/issues/249
+-- Erratum: not submitted yet
 encodeFragmentBrackets :: Text -> Text
 encodeFragmentBrackets t =
   let (beforeFragment, fragment) = T.breakOn (T.pack "#") t

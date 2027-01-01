@@ -195,9 +195,6 @@ recurRecurrenceRuleLocalTimesWith interpret limit start recurrenceRule =
 
     goCount :: Count -> R (Set WholeLocalTime)
     goCount (Count c) =
-      -- The grammar allows a COUNT of zero, but the RFC does not say what it
-      -- means, and these two sentences contradict each other for it:
-      --
       -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
       --
       -- @
@@ -206,8 +203,13 @@ recurRecurrenceRuleLocalTimesWith interpret limit start recurrenceRule =
       -- counts as the first occurrence.
       -- @
       --
-      -- This is a deliberate tradeoff: we follow the second sentence, so a COUNT
-      -- of zero gives only the DTSTART, just like a COUNT of one.
+      -- Needs an erratum: The grammar allows a COUNT of zero, but the prose always
+      -- counts the DTSTART as the first occurrence.
+      -- We accept it, and give only the DTSTART, just like for a COUNT of one.
+      -- Issue: https://github.com/NorfairKing/ical/issues/255
+      -- Erratum: not submitted yet
+      --
+      -- This is a deliberate tradeoff.
       -- That is one more occurrence than the COUNT says, but giving none would
       -- make an event that has a date silently disappear.
       -- Other implementations do not agree on this: some give no occurrences,

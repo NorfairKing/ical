@@ -144,8 +144,7 @@ spec = do
     --     VERSION:2.0
     -- @
     propertyExampleSpec "VERSION:2.0" version20
-    -- The value type is TEXT, in which a semicolon is escaped, but the grammar of
-    -- the property has one that is not.
+    -- Both forms parse, see https://github.com/NorfairKing/ical/issues/234
     --
     -- [section 3.3.11](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.11)
     --
@@ -2955,8 +2954,11 @@ spec = do
     --  :https://video-chat.example.com/;group-id=1234
     -- @
     --
-    -- The SEMICOLON in front of the COLON is not in the grammar of a content
-    -- line, which has a parameter after every SEMICOLON.
+    -- Needs an erratum: The example has a SEMICOLON in front of the COLON, but in
+    -- the grammar of a content line a parameter follows every SEMICOLON.
+    -- We follow the grammar, and refuse the example as it is printed.
+    -- Issue: https://github.com/NorfairKing/ical/issues/243
+    -- Erratum: not submitted yet
     it "refuses this example as it is printed" $
       case parseContentLineFromUnfoldedLine (UnfoldedLine "CONFERENCE;VALUE=URI;FEATURE=VIDEO;LABEL=\"Web video chat, access code=76543\";:https://video-chat.example.com/;group-id=1234") of
         Left _ -> pure ()

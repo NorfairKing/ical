@@ -241,6 +241,12 @@ dateTimeDate =
 -- date-time  = date "T" time ;As specified in the DATE and TIME
 --                            ;value definitions
 -- @
+--
+-- Needs an erratum: The prose makes values case-sensitive and asks for capital
+-- letters here, but strings in the grammar match in any case.
+-- We follow the grammar in all values, and render capital letters.
+-- Issue: https://github.com/NorfairKing/ical/issues/240
+-- Erratum: not submitted yet
 dateTimeP :: ContentLineValue -> Conform PropertyTypeParseError PropertyTypeFixableError Void DateTime
 dateTimeP clv@ContentLineValue {..} = do
   let s = T.unpack contentLineValueRaw

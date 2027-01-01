@@ -172,6 +172,12 @@ renderBase64Error = \case
 --
 -- b-char = ALPHA / DIGIT / "+" / "/"
 -- @
+--
+-- Needs an erratum: The description refers to the BASE64 of MIME, which allows
+-- line breaks, but the grammar to a definition that does not.
+-- We follow the grammar.
+-- Issue: https://github.com/NorfairKing/ical/issues/242
+-- Erratum: not submitted yet
 parseBinary :: Text -> Either Base64Error Binary
 parseBinary t = bimap Base64ErrorUndecodable Binary (decodeBase64Untyped (TE.encodeUtf8 t))
 

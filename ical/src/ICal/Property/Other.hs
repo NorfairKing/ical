@@ -172,6 +172,12 @@ instance NFData OtherPropertyValue
 -- x-param     = x-name "=" param-value *("," param-value)
 -- ; A non-standard, experimental parameter.
 -- @
+--
+-- Needs an erratum: The prose allows only IANA, non-standard and language
+-- parameters on a non-standard property, but the grammar allows any.
+-- We follow the grammar, and accept any.
+-- Issue: https://github.com/NorfairKing/ical/issues/239
+-- Erratum: not submitted yet
 otherPropertyP ::
   ContentLineValue ->
   Conform PropertyTypeParseError PropertyTypeFixableError Void OtherProperty

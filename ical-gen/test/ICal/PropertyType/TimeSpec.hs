@@ -48,6 +48,15 @@ spec = do
     propertyTypeExampleSpec
       (mkSimpleContentLineValue "070000Z")
       (TimeUTC $ WholeTimeOfDay 07 00 00)
+    -- [RFC 5234 section 2.3](https://datatracker.ietf.org/doc/html/rfc5234#section-2.3)
+    --
+    -- @
+    -- ABNF strings are case insensitive and the character set for these
+    -- strings is US-ASCII.
+    -- @
+    propertyTypeParseExampleSpec
+      (mkSimpleContentLineValue "070000z")
+      (TimeUTC $ WholeTimeOfDay 07 00 00)
     -- [section 3.3.12](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.12)
     --
     -- @

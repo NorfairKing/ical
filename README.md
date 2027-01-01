@@ -80,6 +80,9 @@ documents, and `ICal.Interop.Recurrence.<Implementation>` has the exclusions.
 
 ## Implementation checklist
 
+Where a specification contradicts itself and no erratum says so yet, a comment that starts with `Needs an erratum` says what we follow, next to the code or the test that does.
+It links to the issue about the erratum, and to the erratum itself instead of "not submitted yet" once that exists.
+
 ### RFC 5545
 
 - [x] 1.  Introduction
@@ -274,6 +277,19 @@ documents, and `ICal.Interop.Recurrence.<Implementation>` has the exclusions.
 - [x] [5082 (Rejected, so there is nothing to implement)](https://www.rfc-editor.org/errata/eid5082)
 - [x] [5872 (Rejected, so there is nothing to implement)](https://www.rfc-editor.org/errata/eid5872)
 
+These still need an erratum:
+
+- [ ] [#234 (The value type of `VERSION`)](https://github.com/NorfairKing/ical/issues/234)
+- [ ] [#235 (The `TZID` parameter of `TRIGGER`)](https://github.com/NorfairKing/ical/issues/235)
+- [ ] [#236 (The grammar of `ATTACH`)](https://github.com/NorfairKing/ical/issues/236)
+- [ ] [#237 (`DTSTART` in a `VJOURNAL`)](https://github.com/NorfairKing/ical/issues/237)
+- [ ] [#238 (The value type of `REQUEST-STATUS`)](https://github.com/NorfairKing/ical/issues/238)
+- [ ] [#239 (The parameters of non-standard properties)](https://github.com/NorfairKing/ical/issues/239)
+- [ ] [#240 (The case of letters in values)](https://github.com/NorfairKing/ical/issues/240)
+- [ ] [#241 (Calendar properties after a component)](https://github.com/NorfairKing/ical/issues/241)
+- [ ] [#242 (The definition of `BASE64`)](https://github.com/NorfairKing/ical/issues/242)
+- [ ] [#255 (`COUNT=0`)](https://github.com/NorfairKing/ical/issues/255)
+
 ### RFC 6868
 
 - [x] 1. Introduction
@@ -328,6 +344,14 @@ documents, and `ICal.Interop.Recurrence.<Implementation>` has the exclusions.
 
 - [x] [5449 (Rejected, so there is nothing to implement)](https://www.rfc-editor.org/errata/eid5449)
 
+These still need an erratum:
+
+- [ ] [#243 (The example of `LABEL`)](https://github.com/NorfairKing/ical/issues/243)
+- [ ] [#244 (The `VALUE` parameter of `SOURCE`)](https://github.com/NorfairKing/ical/issues/244)
+- [ ] [#245 (The order of the parameters of `IMAGE`)](https://github.com/NorfairKing/ical/issues/245)
+- [ ] [#246 (The grammar that adds properties to components)](https://github.com/NorfairKing/ical/issues/246)
+- [ ] [#247 (The lists of property parameters)](https://github.com/NorfairKing/ical/issues/247)
+
 ### RFC 9253
 
 - [x] 1. Introduction
@@ -367,6 +391,12 @@ documents, and `ICal.Interop.Recurrence.<Implementation>` has the exclusions.
 - [x] [8156 (Only reported, but followed, because the examples and other implementations do)](https://www.rfc-editor.org/errata/eid8156)
 - [x] [8157 (Only reported. Both the original and the corrected example are accepted)](https://www.rfc-editor.org/errata/eid8157)
 
+These still need an erratum:
+
+- [ ] [#248 (The default value type of `RELATED-TO`)](https://github.com/NorfairKing/ical/issues/248)
+- [ ] [#249 (The `XML-REFERENCE` example)](https://github.com/NorfairKing/ical/issues/249)
+- [ ] [#250 (The names and lists of property parameters)](https://github.com/NorfairKing/ical/issues/250)
+
 ### [RFC 10051](https://www.rfc-editor.org/rfc/rfc10051)
 
 Only the changes to what RFC 5545 allows are implemented.
@@ -384,3 +414,13 @@ Only the changes to what RFC 5545 allows are implemented.
 - [ ] 12. New Components
    - [ ] 12.1. Status Component (Left out by parsing, as every unknown component)
 - [ ] 13. CalDAV Support for Task Mode (Not part of a data format library)
+
+### RFC 5546 and RFC 6638
+
+Not implemented, but their examples of a `VFREEBUSY` contradict RFC 5545.
+
+#### Errata ([RFC 5546](https://www.rfc-editor.org/errata/rfc5546), [RFC 6638](https://www.rfc-editor.org/errata/rfc6638))
+
+These still need an erratum:
+
+- [ ] [#185 (The busy time examples)](https://github.com/NorfairKing/ical/issues/185)

@@ -474,6 +474,14 @@ instance IsComponent Calendar where
   -- calprops =/ *(
   -- [...]
   -- @
+  --
+  -- Needs an erratum: The grammar adds the new properties as an alternative to
+  -- the others, so next to those they are only IANA properties, without limits on
+  -- how often each occurs, but the prose means that they go together.
+  -- We follow the prose, also for the properties of an event, a to-do and a
+  -- journal.
+  -- Issue: https://github.com/NorfairKing/ical/issues/246
+  -- Erratum: not submitted yet
   componentP Component {..} = do
     -- TODO implement a warning for this SHOULD:
     -- [section 3.7](https://datatracker.ietf.org/doc/html/rfc5545#section-3.7)
@@ -484,6 +492,12 @@ instance IsComponent Calendar where
     -- component.  They SHOULD be specified after the "BEGIN:VCALENDAR"
     -- delimiter string and prior to any calendar component.
     -- @
+    --
+    -- Needs an erratum: The grammar puts the calendar properties before the
+    -- components, but the prose only recommends that.
+    -- We follow the prose: we accept any order, and render the properties first.
+    -- Issue: https://github.com/NorfairKing/ical/issues/241
+    -- Erratum: not submitted yet
 
     mProductIdentifier <- optionalPropertyP componentProperties
     calendarProductIdentifier <- case mProductIdentifier of

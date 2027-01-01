@@ -108,6 +108,26 @@ spec = do
       (mkSimpleContentLineValue "19980119T070000Z")
       (DateTimeUTC $ wholeLocalTimeToUTC utc $ WholeLocalTime (fromGregorian 1998 01 19) (WholeTimeOfDay 07 00 00))
 
+    -- [RFC 5234 section 2.3](https://datatracker.ietf.org/doc/html/rfc5234#section-2.3)
+    --
+    -- @
+    -- ABNF strings are case insensitive and the character set for these
+    -- strings is US-ASCII.
+    -- @
+    propertyTypeParseExampleSpec
+      (mkSimpleContentLineValue "19980118t230000")
+      (DateTimeFloating $ WholeLocalTime (fromGregorian 1998 01 18) (WholeTimeOfDay 23 00 00))
+    propertyTypeParseExampleSpec
+      (mkSimpleContentLineValue "19980119t070000z")
+      (DateTimeUTC $ wholeLocalTimeToUTC utc $ WholeLocalTime (fromGregorian 1998 01 19) (WholeTimeOfDay 07 00 00))
+    propertyTypeParseExampleSpec
+      ( ContentLineValue
+          { contentLineValueParams = M.singleton "TZID" ["America/New_York"],
+            contentLineValueRaw = "19980119t020000"
+          }
+      )
+      (DateTimeZoned "America/New_York" (WholeLocalTime (fromGregorian 1998 01 19) (WholeTimeOfDay 02 00 00)))
+
     propertyTypeParseExampleSpec
       ( ContentLineValue
           { contentLineValueRaw = "19970714T133000",
