@@ -282,6 +282,16 @@
 * `Status` has the statuses `PENDING` and `FAILED` of a to-do, which RFC 10051
   section 11.2 adds, as `StatusPending` and `StatusFailed`.
   Parsing used to refuse both. This breaks exhaustive matches on `Status`.
+* The values of `CALSCALE`, `CLASS`, `STATUS`, `TRANSP` and `ACTION` parse in any
+  case, because RFC 5545 section 2 makes enumerated property values
+  case-insensitive, and render in upper case.
+  Before, strict parsing refused `STATUS:cancelled` and `TRANSP:transparent`, and
+  lenient parsing left them out.
+  An alarm with `ACTION:display` must now have a `DESCRIPTION`, like any other
+  `DISPLAY` alarm, and one with `ACTION:email` a `DESCRIPTION`, a `SUMMARY` and
+  an `ATTENDEE`.
+  This is a breaking change: a `ClassificationOther` or `ActionOther` with a known
+  value in any case, such as `ClassificationOther "public"`, is no longer valid.
 
 * `requestStatusCode` is a `RequestStatusCode`, which holds the levels of
   `1*DIGIT 1*2("." 1*DIGIT)`, each a `RequestStatusLevel` of the digits as

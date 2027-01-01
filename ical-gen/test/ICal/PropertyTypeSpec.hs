@@ -40,6 +40,12 @@ spec = do
       forAll (genTextBy (oneof [pure ',', genValid])) $ \t ->
         T.intercalate "," (splitOnCommas t) `shouldBe` t
 
+  describe "asciiToUpper" $ do
+    it "converts ASCII letters and nothing else" $
+      asciiToUpper "aZ-1 azAZ" `shouldBe` "AZ-1 AZAZ"
+    it "keeps letters outside of ASCII, even if their upper case is in ASCII" $
+      asciiToUpper "\383\305\233\64257" `shouldBe` "\383\305\233\64257"
+
   describe "Integer" $ do
     propertyTypeSpec @Int32
     -- [check:tag PropertyTypeParseErrorUnparseableInteger] Make sure that this still reaches the error.

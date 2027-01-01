@@ -75,6 +75,14 @@ spec = do
     -- @
     propertyExampleSpec "CALSCALE:GREGORIAN" CalendarScaleGregorian
 
+    -- [section 2](https://datatracker.ietf.org/doc/html/rfc5545#section-2)
+    --
+    -- @
+    -- All names of properties, property parameters, enumerated property
+    -- values, and property parameter values are case-insensitive.
+    -- @
+    propertyParseExampleSpec "CALSCALE:gregorian" CalendarScaleGregorian
+
   describe "Method" $ do
     genValidSpec @Method
     propertySpec @Method
@@ -700,6 +708,20 @@ spec = do
       "CLASS:TOP-SECRET"
       (ClassificationOther "TOP-SECRET")
 
+    -- [section 2](https://datatracker.ietf.org/doc/html/rfc5545#section-2)
+    --
+    -- @
+    -- All names of properties, property parameters, enumerated property
+    -- values, and property parameter values are case-insensitive.
+    -- @
+    propertyParseExampleSpec "CLASS:public" ClassificationPublic
+    propertyParseExampleSpec "CLASS:Private" ClassificationPrivate
+    propertyParseExampleSpec "CLASS:confidential" ClassificationConfidential
+    propertyExampleSpec "CLASS:x-Secret" (ClassificationOther "x-Secret")
+    it "is not valid with a known value in any case as another value" $
+      forM_ (["PUBLIC", "public", "Private", "confidential"] :: [T.Text]) $ \t ->
+        shouldBeInvalid (ClassificationOther t)
+
   describe "Organizer" $ do
     genValidSpec @Organizer
     propertySpec @Organizer
@@ -1050,6 +1072,16 @@ spec = do
     --  STATUS:DRAFT
     -- @
     propertyExampleSpec "STATUS:DRAFT" StatusDraft
+    -- [section 2](https://datatracker.ietf.org/doc/html/rfc5545#section-2)
+    --
+    -- @
+    -- All names of properties, property parameters, enumerated property
+    -- values, and property parameter values are case-insensitive.
+    -- @
+    propertyParseExampleSpec "STATUS:cancelled" StatusCancelled
+    propertyParseExampleSpec "STATUS:Needs-Action" StatusNeedsAction
+    -- Unicode case folding would make this ligature the letters "fi".
+    propertyRefusesSpec @Status "STATUS:CON\64257RMED" (PropertyParseErrorUnknownStatus "CON\64257RMED")
     -- [RFC 10051 section 11.2](https://datatracker.ietf.org/doc/html/rfc10051#section-11.2)
     --
     -- @
@@ -1705,6 +1737,15 @@ spec = do
       "TRANSP:OPAQUE"
       TransparencyOpaque
 
+    -- [section 2](https://datatracker.ietf.org/doc/html/rfc5545#section-2)
+    --
+    -- @
+    -- All names of properties, property parameters, enumerated property
+    -- values, and property parameter values are case-insensitive.
+    -- @
+    propertyParseExampleSpec "TRANSP:transparent" TransparencyTransparent
+    propertyParseExampleSpec "TRANSP:Opaque" TransparencyOpaque
+
   describe "Attendee" $ do
     genValidSpec @Attendee
     propertySpec @Attendee
@@ -2330,6 +2371,20 @@ spec = do
     propertyExampleSpec
       "ACTION:EMAIL"
       ActionEmail
+
+    -- [section 2](https://datatracker.ietf.org/doc/html/rfc5545#section-2)
+    --
+    -- @
+    -- All names of properties, property parameters, enumerated property
+    -- values, and property parameter values are case-insensitive.
+    -- @
+    propertyParseExampleSpec "ACTION:audio" ActionAudio
+    propertyParseExampleSpec "ACTION:Display" ActionDisplay
+    propertyParseExampleSpec "ACTION:email" ActionEmail
+    propertyExampleSpec "ACTION:x-Flash" (ActionOther "x-Flash")
+    it "is not valid with a known value in any case as another value" $
+      forM_ (["AUDIO", "audio", "Display", "email"] :: [T.Text]) $ \t ->
+        shouldBeInvalid (ActionOther t)
 
   describe "Repeat" $ do
     genValidSpec @Repeat

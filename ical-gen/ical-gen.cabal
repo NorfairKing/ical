@@ -13,6 +13,8 @@ extra-source-files:
     test_resources/alarm/spec-3.6.6-1
     test_resources/alarm/spec-3.6.6-2
     test_resources/alarm/spec-3.6.6-3
+    test_resources/calendar/error/alarm-display-in-lower-case-without-description.error
+    test_resources/calendar/error/alarm-display-in-lower-case-without-description.ics
     test_resources/calendar/error/alarm-display-without-description.error
     test_resources/calendar/error/alarm-display-without-description.ics
     test_resources/calendar/error/alarm-email-without-attendees.error
@@ -711,6 +713,8 @@ extra-source-files:
     test_resources/calendar/valid/durations-of-any-sign.rendered
     test_resources/calendar/valid/end-utc-beside-time-zone.ics
     test_resources/calendar/valid/end-utc-beside-time-zone.rendered
+    test_resources/calendar/valid/enumerated-values-in-any-case.ics
+    test_resources/calendar/valid/enumerated-values-in-any-case.rendered
     test_resources/calendar/valid/example.ics
     test_resources/calendar/valid/example.rendered
     test_resources/calendar/valid/exception.ics

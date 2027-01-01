@@ -649,7 +649,7 @@ instance IsProperty CalendarScale where
   -- calvalue   = "GREGORIAN"
   -- @
   propertyP = viaPropertyTypeP $ \t ->
-    case t :: Text of
+    case asciiToUpper t of
       "GREGORIAN" -> pure CalendarScaleGregorian
       _ -> unfixableError $ PropertyParseErrorUnknownCalendarScale t
 
@@ -1514,7 +1514,11 @@ validateClassification x =
   mconcat
     [ genericValidate x,
       case x of
-        ClassificationOther other -> validateTextValue other
+        ClassificationOther other ->
+          mconcat
+            [ validateTextValue other,
+              declare "The classification is not one of the known values" $ parseClassification other == x
+            ]
         ClassificationPublic -> valid
         ClassificationPrivate -> valid
         ClassificationConfidential -> valid
@@ -1559,11 +1563,11 @@ instance IsProperty Classification where
 -- ;Default is PUBLIC
 -- @
 parseClassification :: Text -> Classification
-parseClassification = \case
+parseClassification t = case asciiToUpper t of
   "PUBLIC" -> ClassificationPublic
   "PRIVATE" -> ClassificationPrivate
   "CONFIDENTIAL" -> ClassificationConfidential
-  t -> ClassificationOther t
+  _ -> ClassificationOther t
 
 -- [section 3.8.1.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.3)
 --
@@ -2743,7 +2747,7 @@ instance IsProperty Status where
 -- ;Status values for "VJOURNAL".
 -- @
 parseStatus :: Text -> Maybe Status
-parseStatus = \case
+parseStatus t = case asciiToUpper t of
   "TENTATIVE" -> pure StatusTentative
   "CONFIRMED" -> pure StatusConfirmed
   "CANCELLED" -> pure StatusCancelled
@@ -3722,7 +3726,7 @@ instance IsProperty Transparency where
 -- ;Default value is OPAQUE
 -- @
 parseTransparency :: Text -> Maybe Transparency
-parseTransparency = \case
+parseTransparency t = case asciiToUpper t of
   "TRANSPARENT" -> pure TransparencyTransparent
   "OPAQUE" -> pure TransparencyOpaque
   _ -> Nothing
@@ -6445,7 +6449,11 @@ validateAction x =
   mconcat
     [ genericValidate x,
       case x of
-        ActionOther other -> validateTextValue other
+        ActionOther other ->
+          mconcat
+            [ validateTextValue other,
+              declare "The action is not one of the known values" $ parseAction other == x
+            ]
         ActionAudio -> valid
         ActionDisplay -> valid
         ActionEmail -> valid
@@ -6487,11 +6495,11 @@ instance IsProperty Action where
 --             / iana-token / x-name
 -- @
 parseAction :: Text -> Action
-parseAction = \case
+parseAction t = case asciiToUpper t of
   "AUDIO" -> ActionAudio
   "DISPLAY" -> ActionDisplay
   "EMAIL" -> ActionEmail
-  t -> ActionOther t
+  _ -> ActionOther t
 
 -- [section 3.8.6.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.6.1)
 --
