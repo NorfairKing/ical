@@ -448,6 +448,12 @@ extra-source-files:
     test_resources/calendar/fixable/relative-url.fixed
     test_resources/calendar/fixable/relative-url.fixes
     test_resources/calendar/fixable/relative-url.ics
+    test_resources/calendar/fixable/repeated-list-rule-part.fixed
+    test_resources/calendar/fixable/repeated-list-rule-part.fixes
+    test_resources/calendar/fixable/repeated-list-rule-part.ics
+    test_resources/calendar/fixable/repeated-rule-part.fixed
+    test_resources/calendar/fixable/repeated-rule-part.fixes
+    test_resources/calendar/fixable/repeated-rule-part.ics
     test_resources/calendar/fixable/request-status-code-not-numeric.fixed
     test_resources/calendar/fixable/request-status-code-not-numeric.fixes
     test_resources/calendar/fixable/request-status-code-not-numeric.ics

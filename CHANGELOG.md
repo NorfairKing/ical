@@ -542,6 +542,18 @@
   Any other unknown part is ignored, as the fixable error
   `PropertyTypeFixableErrorRecurrenceRulePartUnknown`, and so are
   `RSCALE=GREGORIAN` and `SKIP=OMIT`, which do not change the dates.
+* A recurrence rule with a repeated part, such as `COUNT=3;COUNT=5`, is no
+  longer valid input, as RFC 5545 section 3.3.10 requires.
+  Strict parsing refuses it.
+  Lenient parsing gives other dates than before, when it kept the first part
+  without a word.
+  It now combines the values of a repeated `BY...` part, so `BYDAY=MO;BYDAY=TU`
+  becomes `BYDAY=MO,TU`, as the fixable error
+  `PropertyTypeFixableErrorRecurrenceRuleListPartRepeated`.
+  Of any other repeated part it keeps the last, so `COUNT=3;COUNT=5` becomes
+  `COUNT=5`, as the fixable error
+  `PropertyTypeFixableErrorRecurrenceRulePartRepeated`.
+  A rule of which a repeated part does not parse is omitted.
 * An integer outside the grammar, such as `SEQUENCE:0x10`, `COUNT=+1` or
   `BYHOUR=007`, is now a fixable error,
   `PropertyTypeFixableErrorIntegerNotInGrammar`, instead of being accepted.

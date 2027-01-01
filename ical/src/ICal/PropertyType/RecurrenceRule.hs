@@ -41,11 +41,11 @@ where
 import Conformance
 import Control.Applicative ((<|>))
 import Control.DeepSeq
-import Control.Monad (forM_, unless)
-import Data.Bifunctor (bimap)
+import Control.Monad (forM, forM_, unless)
 import Data.CaseInsensitive (CI (..))
 import qualified Data.CaseInsensitive as CI
 import Data.Char (isDigit)
+import qualified Data.List.NonEmpty as NE
 import Data.Maybe
 import Data.Proxy
 import Data.Set (Set)
@@ -851,24 +851,49 @@ parseRecurrenceRule t = do
   -- ABNF strings are case insensitive and the character set for these
   -- strings is US-ASCII.
   -- @
-  let tups = map (bimap T.toUpper T.toUpper) writtenTups
-  let parsePart :: forall part. (IsRecurrenceRulePart part) => Conform PropertyTypeParseError PropertyTypeFixableError Void part
-      parsePart =
-        let name = recurrenceRulePartName (Proxy :: Proxy part)
-         in case lookup name tups of
-              Nothing -> unfixableError $ PropertyTypeParseErrorRecurrenceRulePartNotFound name
-              Just val -> recurrenceRulePartP val
+  let writtenValues :: Text -> [Text]
+      writtenValues name = [value | (writtenName, value) <- writtenTups, T.toUpper writtenName == name]
 
+  -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+  --
+  -- @
+  -- Individual rule parts MUST
+  -- only be specified once.
+  -- @
+  --
+  -- The spec does not say what a repeated part means.
+  -- The values of a list can be combined, so that nothing that was written is
+  -- lost.
+  -- Of any other part only one can be kept, and that is the last one because
+  -- most other implementations keep that one too.
   let parseMPart :: forall part. (IsRecurrenceRulePart part) => Conform PropertyTypeParseError PropertyTypeFixableError Void (Maybe part)
       parseMPart =
         let name = recurrenceRulePartName (Proxy :: Proxy part)
-         in mapM recurrenceRulePartP (lookup name tups)
+         in forM (NE.nonEmpty (writtenValues name)) $ \values -> do
+              unless (null (NE.tail values)) $
+                emitFixableError $
+                  PropertyTypeFixableErrorRecurrenceRulePartRepeated name values
+              recurrenceRulePartP (T.toUpper (NE.last values))
+
+  let parsePart :: forall part. (IsRecurrenceRulePart part) => Conform PropertyTypeParseError PropertyTypeFixableError Void part
+      parsePart =
+        let name = recurrenceRulePartName (Proxy :: Proxy part)
+         in parseMPart >>= \case
+              Nothing -> unfixableError $ PropertyTypeParseErrorRecurrenceRulePartNotFound name
+              Just part -> pure part
 
   let parseDPart :: forall part. (IsRecurrenceRulePart part) => part -> Conform PropertyTypeParseError PropertyTypeFixableError Void part
       parseDPart defaultValue = fromMaybe defaultValue <$> parseMPart
 
-  let parseSetPart :: forall part. (IsRecurrenceRulePart (Set part)) => Conform PropertyTypeParseError PropertyTypeFixableError Void (Set part)
-      parseSetPart = parseDPart S.empty
+  let parseSetPart :: forall part. (Ord part, IsRecurrenceRulePart (Set part)) => Conform PropertyTypeParseError PropertyTypeFixableError Void (Set part)
+      parseSetPart = do
+        let name = recurrenceRulePartName (Proxy :: Proxy (Set part))
+        let values = writtenValues name
+        forM_ (NE.nonEmpty values) $ \neValues ->
+          unless (null (NE.tail neValues)) $
+            emitFixableError $
+              PropertyTypeFixableErrorRecurrenceRuleListPartRepeated name neValues
+        S.unions <$> mapM (recurrenceRulePartP . T.toUpper) values
 
   recurrenceRuleFrequency <- parsePart
   recurrenceRuleInterval <- parseDPart (Interval 1)

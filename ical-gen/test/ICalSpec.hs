@@ -813,6 +813,22 @@ spec = do
                   "120060Z"
                 ]
             ),
+            -- [check:tag PropertyTypeFixableErrorRecurrenceRulePartRepeated] Make sure that this still reaches the error.
+            ( [relfile|repeated-rule-part.ics|],
+              [ ICalParseFixableErrorCalendar
+                  ( CalendarParseFixableErrorProperty
+                      (PropertyFixableErrorPropertyType (PropertyTypeFixableErrorRecurrenceRulePartRepeated "COUNT" ("3" :| ["5"])))
+                  )
+              ]
+            ),
+            -- [check:tag PropertyTypeFixableErrorRecurrenceRuleListPartRepeated] Make sure that this still reaches the error.
+            ( [relfile|repeated-list-rule-part.ics|],
+              [ ICalParseFixableErrorCalendar
+                  ( CalendarParseFixableErrorProperty
+                      (PropertyFixableErrorPropertyType (PropertyTypeFixableErrorRecurrenceRuleListPartRepeated "BYDAY" ("MO" :| ["TU"])))
+                  )
+              ]
+            ),
             -- [check:tag PropertyTypeFixableErrorRecurrenceRulePartUnknown] Make sure that this still reaches the error.
             ( [relfile|unknown-rule-part.ics|],
               [ ICalParseFixableErrorCalendar

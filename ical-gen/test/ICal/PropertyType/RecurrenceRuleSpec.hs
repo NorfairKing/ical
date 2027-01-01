@@ -10,6 +10,7 @@ import Conformance
 import Conformance.TestUtils
 import Control.Exception (displayException)
 import Control.Monad (forM_)
+import Data.List.NonEmpty (NonEmpty (..))
 import Data.Set (Set)
 import Data.Text (Text)
 import qualified Data.Text as T
@@ -491,6 +492,114 @@ spec = do
               Right (rule, Notes fixes _) -> do
                 rule `shouldBe` daily
                 fixes `shouldBe` map (uncurry PropertyTypeFixableErrorRecurrenceRulePartUnknown) unknowns
+
+    -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+    --
+    -- @
+    -- Individual rule parts MUST
+    -- only be specified once.
+    -- @
+    describe "repeated rule parts" $ do
+      let repeated :: [(Text, Text, PropertyTypeFixableError)]
+          repeated =
+            [ ( "FREQ=DAILY;FREQ=WEEKLY",
+                "FREQ=WEEKLY",
+                PropertyTypeFixableErrorRecurrenceRulePartRepeated "FREQ" ("DAILY" :| ["WEEKLY"])
+              ),
+              ( "FREQ=DAILY;UNTIL=20200102;UNTIL=20200101",
+                "FREQ=DAILY;UNTIL=20200101",
+                PropertyTypeFixableErrorRecurrenceRulePartRepeated "UNTIL" ("20200102" :| ["20200101"])
+              ),
+              ( "FREQ=DAILY;COUNT=3;COUNT=5",
+                "FREQ=DAILY;COUNT=5",
+                PropertyTypeFixableErrorRecurrenceRulePartRepeated "COUNT" ("3" :| ["5"])
+              ),
+              ( "FREQ=DAILY;COUNT=5;COUNT=3",
+                "FREQ=DAILY;COUNT=3",
+                PropertyTypeFixableErrorRecurrenceRulePartRepeated "COUNT" ("5" :| ["3"])
+              ),
+              ( "FREQ=DAILY;COUNT=3;COUNT=5;COUNT=4",
+                "FREQ=DAILY;COUNT=4",
+                PropertyTypeFixableErrorRecurrenceRulePartRepeated "COUNT" ("3" :| ["5", "4"])
+              ),
+              ( "FREQ=DAILY;COUNT=3;count=5",
+                "FREQ=DAILY;COUNT=5",
+                PropertyTypeFixableErrorRecurrenceRulePartRepeated "COUNT" ("3" :| ["5"])
+              ),
+              ( "FREQ=DAILY;INTERVAL=2;INTERVAL=3",
+                "FREQ=DAILY;INTERVAL=3",
+                PropertyTypeFixableErrorRecurrenceRulePartRepeated "INTERVAL" ("2" :| ["3"])
+              ),
+              ( "FREQ=WEEKLY;WKST=MO;WKST=SU",
+                "FREQ=WEEKLY;WKST=SU",
+                PropertyTypeFixableErrorRecurrenceRulePartRepeated "WKST" ("MO" :| ["SU"])
+              ),
+              ( "FREQ=DAILY;BYSECOND=1;BYSECOND=2",
+                "FREQ=DAILY;BYSECOND=1,2",
+                PropertyTypeFixableErrorRecurrenceRuleListPartRepeated "BYSECOND" ("1" :| ["2"])
+              ),
+              ( "FREQ=DAILY;BYMINUTE=1;BYMINUTE=2",
+                "FREQ=DAILY;BYMINUTE=1,2",
+                PropertyTypeFixableErrorRecurrenceRuleListPartRepeated "BYMINUTE" ("1" :| ["2"])
+              ),
+              ( "FREQ=DAILY;BYHOUR=1;BYHOUR=2",
+                "FREQ=DAILY;BYHOUR=1,2",
+                PropertyTypeFixableErrorRecurrenceRuleListPartRepeated "BYHOUR" ("1" :| ["2"])
+              ),
+              ( "FREQ=WEEKLY;BYDAY=MO;BYDAY=TU",
+                "FREQ=WEEKLY;BYDAY=MO,TU",
+                PropertyTypeFixableErrorRecurrenceRuleListPartRepeated "BYDAY" ("MO" :| ["TU"])
+              ),
+              ( "FREQ=WEEKLY;BYDAY=MO,TU;BYDAY=TU,WE;byday=fr",
+                "FREQ=WEEKLY;BYDAY=MO,TU,WE,FR",
+                PropertyTypeFixableErrorRecurrenceRuleListPartRepeated "BYDAY" ("MO,TU" :| ["TU,WE", "fr"])
+              ),
+              ( "FREQ=WEEKLY;BYDAY=MO;BYDAY=MO",
+                "FREQ=WEEKLY;BYDAY=MO",
+                PropertyTypeFixableErrorRecurrenceRuleListPartRepeated "BYDAY" ("MO" :| ["MO"])
+              ),
+              ( "FREQ=MONTHLY;BYMONTHDAY=1;BYMONTHDAY=2",
+                "FREQ=MONTHLY;BYMONTHDAY=1,2",
+                PropertyTypeFixableErrorRecurrenceRuleListPartRepeated "BYMONTHDAY" ("1" :| ["2"])
+              ),
+              ( "FREQ=YEARLY;BYYEARDAY=1;BYYEARDAY=2",
+                "FREQ=YEARLY;BYYEARDAY=1,2",
+                PropertyTypeFixableErrorRecurrenceRuleListPartRepeated "BYYEARDAY" ("1" :| ["2"])
+              ),
+              ( "FREQ=YEARLY;BYWEEKNO=1;BYWEEKNO=2",
+                "FREQ=YEARLY;BYWEEKNO=1,2",
+                PropertyTypeFixableErrorRecurrenceRuleListPartRepeated "BYWEEKNO" ("1" :| ["2"])
+              ),
+              ( "FREQ=YEARLY;BYMONTH=1;BYMONTH=2",
+                "FREQ=YEARLY;BYMONTH=1,2",
+                PropertyTypeFixableErrorRecurrenceRuleListPartRepeated "BYMONTH" ("1" :| ["2"])
+              ),
+              ( "FREQ=MONTHLY;BYDAY=MO;BYSETPOS=1;BYSETPOS=2",
+                "FREQ=MONTHLY;BYDAY=MO;BYSETPOS=1,2",
+                PropertyTypeFixableErrorRecurrenceRuleListPartRepeated "BYSETPOS" ("1" :| ["2"])
+              )
+            ]
+      forM_ repeated $ \(input, fixed, fixableError) -> do
+        it (unwords ["refuses", T.unpack input, "strictly"]) $
+          case runConformStrict (parseRecurrenceRule input) of
+            Left _ -> pure ()
+            Right rule -> expectationFailure $ unwords ["Should have failed but parsed:", show @RecurrenceRule rule]
+        it (unwords ["reads", T.unpack input, "leniently as", T.unpack fixed]) $ do
+          expected <- shouldConformStrict $ parseRecurrenceRule fixed
+          runConformLenient (parseRecurrenceRule input)
+            `shouldBe` Right
+              ( expected,
+                Notes
+                  { notesFixableErrors = [fixableError],
+                    notesWarnings = []
+                  }
+              )
+      it "reads a rule of which every part is repeated as that rule" $
+        forAllValid $ \rule -> do
+          let rendered = renderRecurrenceRule rule
+          case runConformLenient (parseRecurrenceRule (T.intercalate ";" [rendered, rendered])) of
+            Left err -> expectationFailure $ displayException err
+            Right (actual, _) -> actual `shouldBe` rule
 
   describe "makeRecurrenceRule" $
     it "leaves out every optional rule part" $

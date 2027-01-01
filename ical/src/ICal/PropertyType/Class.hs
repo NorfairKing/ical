@@ -267,6 +267,30 @@ data PropertyTypeFixableError
     --     RECUR value type (e.g., "RRULE").
     -- @
     PropertyTypeFixableErrorRecurrenceRulePartUnknown !Text !Text
+  | -- | A recurrence rule with more than one rule part of the same name, of
+    -- which the last was kept
+    --
+    -- The rule part name and its values as they were written.
+    --
+    -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+    --
+    -- @
+    -- Individual rule parts MUST
+    -- only be specified once.
+    -- @
+    PropertyTypeFixableErrorRecurrenceRulePartRepeated !Text !(NonEmpty Text)
+  | -- | A recurrence rule with more than one rule part of the same name, of
+    -- which the lists of values were combined
+    --
+    -- The rule part name and its lists of values as they were written.
+    --
+    -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+    --
+    -- @
+    -- Individual rule parts MUST
+    -- only be specified once.
+    -- @
+    PropertyTypeFixableErrorRecurrenceRuleListPartRepeated !Text !(NonEmpty Text)
   | -- | A float outside the grammar, which was read as Haskell reads a number
     --
     -- [section 3.3.7](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.7)
@@ -337,6 +361,12 @@ instance Exception PropertyTypeFixableError where
     -- [check:ref PropertyTypeFixableErrorRecurrenceRulePartUnknown]
     PropertyTypeFixableErrorRecurrenceRulePartUnknown name t ->
       unwords ["Recurrence rule part", show @Text name, "is unknown, so it was ignored:", show @Text t]
+    -- [check:ref PropertyTypeFixableErrorRecurrenceRulePartRepeated]
+    PropertyTypeFixableErrorRecurrenceRulePartRepeated name values ->
+      unwords ["Recurrence rule part", T.unpack name, "must occur at most once, so only the last of these was kept:", show @[Text] (NE.toList values)]
+    -- [check:ref PropertyTypeFixableErrorRecurrenceRuleListPartRepeated]
+    PropertyTypeFixableErrorRecurrenceRuleListPartRepeated name values ->
+      unwords ["Recurrence rule part", T.unpack name, "must occur at most once, so these were combined:", show @[Text] (NE.toList values)]
     -- [check:ref PropertyTypeFixableErrorFloatNotInGrammar]
     PropertyTypeFixableErrorFloatNotInGrammar t ->
       unwords ["The float is not in the form that the grammar allows, so it was read as Haskell reads a number:", show @Text t]
