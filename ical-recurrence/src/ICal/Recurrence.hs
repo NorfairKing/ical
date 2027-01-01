@@ -161,12 +161,45 @@ recurGroup limit group = do
   -- @
   when (length series > 1) $ emitFixableErrorR $ RecurrenceFixableErrorMultipleSeries uid
   seriesOccurrences <- S.unions <$> mapM (expandRecurring limit) series
+  overriding <- winningOverrides uid (NE.toList group)
+  applyOverrides limit uid series overriding seriesOccurrences
+
+-- Without overrides, looking for the instances that they replace would change
+-- nothing, so no test of the result can tell whether this skips that.
+{-# ANN applyOverrides ("DisableMutation: ConstBool" :: String) #-}
+
+-- | Replace the instances of a series that overrides name, if there are any
+-- overrides
+applyOverrides ::
+  (Ord component) =>
+  Time.Day ->
+  UID ->
+  [Recurring component] ->
+  -- | The override of each instance, and how it names that instance
+  Map InstanceKey (DateTimeStart, Recurring component) ->
+  Set (Occurrence component) ->
+  R (Set (Occurrence component))
+applyOverrides limit uid series overriding seriesOccurrences =
+  if M.null overriding
+    then pure seriesOccurrences
+    else overrideOccurrences limit uid series overriding seriesOccurrences
+
+-- | Replace the instances of a series that components with a RECURRENCE-ID name
+overrideOccurrences ::
+  (Ord component) =>
+  Time.Day ->
+  UID ->
+  [Recurring component] ->
+  -- | The override of each instance, and how it names that instance
+  Map InstanceKey (DateTimeStart, Recurring component) ->
+  Set (Occurrence component) ->
+  R (Set (Occurrence component))
+overrideOccurrences limit uid series overriding seriesOccurrences = do
   keyedOccurrences <-
     forM (S.toList seriesOccurrences) $ \occurrence -> do
       mKey <- mapM instanceKey (occurrenceStart occurrence)
       pure (mKey, occurrence)
   let originals = M.fromListWith (<>) [(key, [occurrence]) | (Just key, occurrence) <- keyedOccurrences]
-  overriding <- winningOverrides uid (NE.toList group)
   -- An override that names no instance the series generates.  The spec says
   -- nothing about this, and dropping the override would lose what the calendar
   -- said, so it contributes its own instance and the calendar is reported as

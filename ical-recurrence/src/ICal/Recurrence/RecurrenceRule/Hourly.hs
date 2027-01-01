@@ -50,12 +50,8 @@ hourlyDateTimeRecurrence
   byMinutes
   bySeconds
   bySetPoss = do
-    candidate <- stepLocalTimes 3600 limit start interval
+    candidate <- stepLocalTimesOnDays (byDayLimits byMonths byYearDays byMonthDays byDays) 3600 limit start interval
     let day = wholeLocalTimeDay candidate
-    guard $ byMonthLimit byMonths day
-    guard $ byYearDayLimit byYearDays day
-    guard $ byMonthDayLimit byMonthDays day
-    guard $ byEveryWeekDayLimit byDays day
     let WholeTimeOfDay hour _ _ = wholeLocalTimeTimeOfDay candidate
     guard $ byHourLimit byHours hour
     -- The interval is one hour, so this is the set BYSETPOS selects from.

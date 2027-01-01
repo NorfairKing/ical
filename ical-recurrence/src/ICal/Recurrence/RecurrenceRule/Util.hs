@@ -95,17 +95,40 @@ byMinuteLimit = limitBy $ \m byMinute -> toInteger m == toInteger (unByMinute by
 bySecondLimit :: Set BySecond -> Word8 -> Bool
 bySecondLimit = limitBy $ \s bySecond -> toInteger s == toInteger (unBySecond bySecond)
 
--- | The local times at a fixed step from a starting one, up to a limit
+-- | The local times at a fixed step from a starting one, up to a limit, on the
+-- days that satisfy a predicate
 --
 -- The step is applied to the local time as arithmetic, without reference to any
 -- time zone, which is what a recurrence rule means: an hourly rule steps by an
 -- hour on the clock.
-stepLocalTimes :: Integer -> Time.Day -> WholeLocalTime -> Interval -> [WholeLocalTime]
-stepLocalTimes step limitDay start (Interval interval) =
-  takeWhile (< WholeLocalTime (Time.addDays 1 limitDay) wholeMidnight) $
-    map
-      (\i -> addSecondsToLocalTime (i * toInteger interval * step) start)
-      [0 ..]
+--
+-- There can be many steps in a day, so the predicate is evaluated once per day,
+-- and the steps in the rest of a day that does not satisfy it are skipped.
+stepLocalTimesOnDays :: (Time.Day -> Bool) -> Integer -> Time.Day -> WholeLocalTime -> Interval -> [WholeLocalTime]
+stepLocalTimesOnDays isOnDay step limitDay start (Interval interval) =
+  let stepSeconds = toInteger interval * step
+      go :: WholeLocalTime -> [WholeLocalTime]
+      go firstOfDay =
+        let day = wholeLocalTimeDay firstOfDay
+            secondsLeft = diffLocalTimeSeconds (WholeLocalTime (Time.addDays 1 day) wholeMidnight) firstOfDay
+            -- [allow:HsNoPartialDivision] An interval of zero is not valid, and no
+            -- step of a frequency is zero seconds.
+            stepsLeft = (secondsLeft - 1) `div` stepSeconds + 1
+            timesOfDay = map (`addSecondsToLocalTime` firstOfDay) [0, stepSeconds .. secondsLeft - 1]
+            later = go (addSecondsToLocalTime (stepsLeft * stepSeconds) firstOfDay)
+         in if day > limitDay
+              then []
+              else if isOnDay day then timesOfDay <> later else later
+   in go start
+
+-- | Whether a day is in all of the parts that limit days in a rule that recurs
+-- more often than daily
+byDayLimits :: Set ByMonth -> Set ByYearDay -> Set ByMonthDay -> Set Time.DayOfWeek -> Time.Day -> Bool
+byDayLimits byMonths byYearDays byMonthDays byDays day =
+  byMonthLimit byMonths day
+    && byYearDayLimit byYearDays day
+    && byMonthDayLimit byMonthDays day
+    && byEveryWeekDayLimit byDays day
 
 byYearDayExpand :: Integer -> Set ByYearDay -> Maybe (NonEmpty Word)
 byYearDayExpand year s = NE.nonEmpty $

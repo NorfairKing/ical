@@ -72,7 +72,7 @@ icalJsExclusions =
       ),
     exclusion
       "days of the year with other limits"
-      (rejects (inEvent ["DTSTART:20010101T000000Z", "RRULE:FREQ=SECONDLY;BYYEARDAY=1"]) :| [rejects (inEvent ["DTSTART:20010101T000000Z", "RRULE:FREQ=YEARLY;BYMONTHDAY=1;BYYEARDAY=1;BYMONTH=1"])])
+      (rejects (inEvent ["DTSTART:20010101T235900Z", "RRULE:FREQ=SECONDLY;BYYEARDAY=1"]) :| [rejects (inEvent ["DTSTART:20010101T000000Z", "RRULE:FREQ=YEARLY;BYMONTHDAY=1;BYYEARDAY=1;BYMONTH=1"])])
       ( everywhere
           ( \rule ->
               if recurrenceRuleFrequency rule == FrequencyYearly
@@ -137,7 +137,7 @@ icalJsExclusions =
     -- there is none, and may need longer than we wait if there is one.
     exclusion
       "days of the month and months in rules of seconds"
-      (timesOut (inEvent ["DTSTART:20010101T000000Z", "RRULE:FREQ=SECONDLY;BYMONTHDAY=30;BYMONTH=2"]) :| [])
+      (timesOut (inEvent ["DTSTART:20010101T235900Z", "RRULE:FREQ=SECONDLY;BYMONTHDAY=30;BYMONTH=2"]) :| [])
       ( everywhere
           ( \rule ->
               if recurrenceRuleFrequency rule == FrequencySecondly

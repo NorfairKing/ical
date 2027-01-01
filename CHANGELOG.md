@@ -582,6 +582,9 @@
 
 ## ical-recurrence 0.4.0.0
 
+* Recurring every second, minute or hour skips the days that the rule leaves out,
+  instead of looking at every step in them.
+  Finding an instance allocates about half of what it did.
 * A `RECURRENCE-ID` names an instance at the same moment, also when it is written
   in UTC or in another time zone than the `DTSTART` of the series. Before, such an
   instance stayed in the recurrence set beside its override, and the calendar was

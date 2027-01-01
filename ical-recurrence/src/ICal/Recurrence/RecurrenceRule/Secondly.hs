@@ -41,12 +41,7 @@ secondlyDateTimeRecurrence
   byMinutes
   bySeconds
   bySetPoss = do
-    candidate <- stepLocalTimes 1 limit start interval
-    let day = wholeLocalTimeDay candidate
-    guard $ byMonthLimit byMonths day
-    guard $ byYearDayLimit byYearDays day
-    guard $ byMonthDayLimit byMonthDays day
-    guard $ byEveryWeekDayLimit byDays day
+    candidate <- stepLocalTimesOnDays (byDayLimits byMonths byYearDays byMonthDays byDays) 1 limit start interval
     let WholeTimeOfDay hour minute second = wholeLocalTimeTimeOfDay candidate
     guard $ byHourLimit byHours hour
     guard $ byMinuteLimit byMinutes minute
