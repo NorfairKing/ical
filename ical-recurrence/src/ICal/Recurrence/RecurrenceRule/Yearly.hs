@@ -208,12 +208,9 @@ yearlyDayCandidate
             month <- NE.toList ms
             pure $ m' == monthToMonthNo month
         guard monthCondition
-        yearDayCondition <- case mYearDays of
-          Nothing -> pure True
-          Just yds -> do
-            yd <- NE.toList yds
-            let (_, yd') = toOrdinalDate d'
-            pure $ toInteger yd == toInteger yd'
-        guard yearDayCondition
+        -- A week can have days of the previous or the next year, so the days of
+        -- the year must be counted in the year of the day, not in that of the
+        -- week.
+        guard $ byYearDayLimit byYearDays d'
         guard $ byMonthDayLimit byMonthDays d'
         pure d'

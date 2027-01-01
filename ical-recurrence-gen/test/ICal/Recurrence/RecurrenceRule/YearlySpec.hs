@@ -3,6 +3,7 @@
 module ICal.Recurrence.RecurrenceRule.YearlySpec (spec) where
 
 import Conformance.TestUtils
+import Control.Monad
 import Data.GenValidity.Time ()
 import Data.Maybe
 import Data.Time (DayOfWeek (..), fromGregorian)
@@ -527,6 +528,37 @@ spec = do
       let start = l (d 2020 01 01) wholeMidnight
       shouldConformLenient (runRWithoutZones (recurRecurrenceRuleLocalTimes limit start rule))
         `shouldReturn` [start, l (d 2020 05 11) wholeMidnight]
+    specify "ByWeekNo counts a ByYearDay in the year of the day, also when its week belongs to another year" $ do
+      -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+      --
+      -- @
+      -- The BYYEARDAY rule part specifies a COMMA-separated list of days
+      -- of the year.  Valid values are 1 to 366 or -366 to -1.  For
+      -- example, -1 represents the last day of the year (December 31st)
+      -- and -306 represents the 306th to the last day of the year (March
+      -- 1st).
+      -- @
+      --
+      -- The first and last four days of a year are always in its first week or
+      -- in the last week of a year, so selecting those weeks must not make a
+      -- difference.
+      -- The start and the limit are far from New Year, so that it does not
+      -- matter which year their weeks belong to.
+      let limit = d 2030 06 01
+      let start = l (d 2015 06 01) wholeMidnight
+      let yearDays :: [Int]
+          yearDays = [1, 2, 3, 4, 363, 364, 365, 366, -366, -365, -364, -363, -4, -3, -2, -1]
+      forM_ ([Monday .. Sunday] :: [DayOfWeek]) $ \weekStart ->
+        forM_ yearDays $ \yearDay -> do
+          let ruleWithoutWeeks =
+                (makeRecurrenceRule FrequencyYearly)
+                  { recurrenceRuleByYearDay = [ByYearDay yearDay],
+                    recurrenceRuleWeekStart = WeekStart weekStart
+                  }
+          let ruleWithWeeks = ruleWithoutWeeks {recurrenceRuleByWeekNo = [ByWeekNo 1, ByWeekNo 52, ByWeekNo 53]}
+          expected <- shouldRecur (recurRecurrenceRuleLocalTimes limit start ruleWithoutWeeks)
+          shouldRecur (recurRecurrenceRuleLocalTimes limit start ruleWithWeeks)
+            `shouldReturn` expected
   describe "yearlyDateTimeRecurrence" $ do
     --  An unimportant limit because we don't specify any rules that have no occurrences
     let limit = d 2030 01 01

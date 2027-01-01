@@ -33,6 +33,9 @@ extra-source-files:
     test_resources/calendar/fixable/overrides-only.occ
     test_resources/calendar/journals/override.ics
     test_resources/calendar/journals/override.occ
+    test_resources/calendar/negative-year-day-of-week-number.ics
+    test_resources/calendar/negative-year-day-of-week-number.occ
+    test_resources/calendar/negative-year-day-of-week-number.res
     test_resources/calendar/observance-exdate.ics
     test_resources/calendar/observance-exdate.occ
     test_resources/calendar/observance-exdate.res

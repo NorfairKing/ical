@@ -600,6 +600,10 @@
   and `INTERVAL` and `BYSETPOS` took such days with the wrong year.
 * A `BYMONTHDAY` that selects no day of a short month, such as `-31` in February,
   no longer counts as no restriction in a yearly rule with a `BYMONTH`.
+* A `BYYEARDAY` in a yearly rule with a `BYWEEKNO` counts in the year of the day,
+  instead of the year that its week belongs to. Before, `BYWEEKNO=1;BYYEARDAY=-1`
+  missed 2019-12-31, which is in week 1 of 2020, and could give a wrong day, such
+  as 2024-12-30 instead of 2024-12-31.
 * `BYWEEKNO=-53` selects nothing in a year of 52 weeks, instead of the last week of
   the year before.
 * `Timestamp`, `RecurrenceError`, `ResolutionCtx` and `UnresolutionCtx` hold
