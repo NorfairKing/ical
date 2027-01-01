@@ -1,0 +1,8 @@
+The ContentLineName {unContentLineName = "DTEND"} was not later than the DTSTART, so it was omitted: DateTimeStartDateTime (DateTimeZoned (ParamValueUnquoted "America/New_York") (WholeLocalTime {wholeLocalTimeDay = 2020-01-01, wholeLocalTimeTimeOfDay = WholeTimeOfDay {wholeTimeOfDayHour = 10, wholeTimeOfDayMinute = 0, wholeTimeOfDaySecond = 0}})) Right (DateTimeZoned (ParamValueUnquoted "America/New_York") (WholeLocalTime {wholeLocalTimeDay = 2020-01-01, wholeLocalTimeTimeOfDay = WholeTimeOfDay {wholeTimeOfDayHour = 10, wholeTimeOfDayMinute = 0, wholeTimeOfDaySecond = 0}}))
+The ContentLineName {unContentLineName = "DTSTART"} of a VFREEBUSY must be in UTC, but is in a time zone.
+It was converted using the offset in the VTIMEZONE that makes the time window the widest, which is a guess.
+The window then contains the one that was meant, but it can also be longer:
+UTCOffset {unUTCOffset = -14400}
+DateTimeZoned (ParamValueUnquoted "America/New_York") (WholeLocalTime {wholeLocalTimeDay = 2020-01-01, wholeLocalTimeTimeOfDay = WholeTimeOfDay {wholeTimeOfDayHour = 10, wholeTimeOfDayMinute = 0, wholeTimeOfDaySecond = 0}})
+WholeUTCTime {wholeUTCTimeDay = 2020-01-01, wholeUTCTimeSecondOfDay = 50400}
+

@@ -1,0 +1,8 @@
+The ContentLineName {unContentLineName = "DTSTART"} of a VFREEBUSY must be in UTC, but is not, so it was read as if it were in UTC, which is a guess:
+Left (Date {unDate = 2020-01-01})
+WholeUTCTime {wholeUTCTimeDay = 2020-01-01, wholeUTCTimeSecondOfDay = 0}
+
+The ContentLineName {unContentLineName = "DTEND"} of a VFREEBUSY must be in UTC, but is not, so it was read as if it were in UTC, which is a guess:
+Left (Date {unDate = 2020-01-02})
+WholeUTCTime {wholeUTCTimeDay = 2020-01-02, wholeUTCTimeSecondOfDay = 0}
+

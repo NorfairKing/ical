@@ -321,12 +321,36 @@ extra-source-files:
     test_resources/calendar/fixable/free-busy-attendee-parameters.fixed
     test_resources/calendar/fixable/free-busy-attendee-parameters.fixes
     test_resources/calendar/fixable/free-busy-attendee-parameters.ics
+    test_resources/calendar/fixable/freebusy-date.fixed
+    test_resources/calendar/fixable/freebusy-date.fixes
+    test_resources/calendar/fixable/freebusy-date.ics
     test_resources/calendar/fixable/freebusy-dtend-equal-to-start.fixed
     test_resources/calendar/fixable/freebusy-dtend-equal-to-start.fixes
     test_resources/calendar/fixable/freebusy-dtend-equal-to-start.ics
+    test_resources/calendar/fixable/freebusy-floating-end.fixed
+    test_resources/calendar/fixable/freebusy-floating-end.fixes
+    test_resources/calendar/fixable/freebusy-floating-end.ics
+    test_resources/calendar/fixable/freebusy-floating-start.fixed
+    test_resources/calendar/fixable/freebusy-floating-start.fixes
+    test_resources/calendar/fixable/freebusy-floating-start.ics
+    test_resources/calendar/fixable/freebusy-floating.fixed
+    test_resources/calendar/fixable/freebusy-floating.fixes
+    test_resources/calendar/fixable/freebusy-floating.ics
     test_resources/calendar/fixable/freebusy-zero-duration.fixed
     test_resources/calendar/fixable/freebusy-zero-duration.fixes
     test_resources/calendar/fixable/freebusy-zero-duration.ics
+    test_resources/calendar/fixable/freebusy-zoned-end-equal.fixed
+    test_resources/calendar/fixable/freebusy-zoned-end-equal.fixes
+    test_resources/calendar/fixable/freebusy-zoned-end-equal.ics
+    test_resources/calendar/fixable/freebusy-zoned-end-reversed.fixed
+    test_resources/calendar/fixable/freebusy-zoned-end-reversed.fixes
+    test_resources/calendar/fixable/freebusy-zoned-end-reversed.ics
+    test_resources/calendar/fixable/freebusy-zoned-year-9999.fixed
+    test_resources/calendar/fixable/freebusy-zoned-year-9999.fixes
+    test_resources/calendar/fixable/freebusy-zoned-year-9999.ics
+    test_resources/calendar/fixable/freebusy-zoned.fixed
+    test_resources/calendar/fixable/freebusy-zoned.fixes
+    test_resources/calendar/fixable/freebusy-zoned.ics
     test_resources/calendar/fixable/geo-with-escaped-semicolon.fixed
     test_resources/calendar/fixable/geo-with-escaped-semicolon.fixes
     test_resources/calendar/fixable/geo-with-escaped-semicolon.ics

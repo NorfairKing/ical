@@ -1,0 +1,19 @@
+The ContentLineName {unContentLineName = "DTSTART"} of a VFREEBUSY must be in UTC, but is in a time zone.
+It was converted using the offset in the VTIMEZONE that makes the time window the widest, which is a guess.
+The window then contains the one that was meant, but it can also be longer:
+UTCOffset {unUTCOffset = -14400}
+DateTimeZoned (ParamValueUnquoted "America/New_York") (WholeLocalTime {wholeLocalTimeDay = 9999-12-31, wholeLocalTimeTimeOfDay = WholeTimeOfDay {wholeTimeOfDayHour = 10, wholeTimeOfDayMinute = 0, wholeTimeOfDaySecond = 0}})
+WholeUTCTime {wholeUTCTimeDay = 9999-12-31, wholeUTCTimeSecondOfDay = 50400}
+
+The ContentLineName {unContentLineName = "DTEND"} of a VFREEBUSY must be in UTC, but is in a time zone.
+It was converted using the offset in the VTIMEZONE that makes the time window the widest, which is a guess.
+The window then contains the one that was meant, but it can also be longer:
+UTCOffset {unUTCOffset = -18000}
+DateTimeZoned (ParamValueUnquoted "America/New_York") (WholeLocalTime {wholeLocalTimeDay = 9999-12-31, wholeLocalTimeTimeOfDay = WholeTimeOfDay {wholeTimeOfDayHour = 23, wholeTimeOfDayMinute = 0, wholeTimeOfDaySecond = 0}})
+WholeUTCTime {wholeUTCTimeDay = 10000-01-01, wholeUTCTimeSecondOfDay = 14400}
+
+The ContentLineName {unContentLineName = "DTEND"} of a VFREEBUSY is in a year that four digits cannot write once it is in UTC.
+It was moved to the closest time that they can write, which can make the time window shorter:
+WholeUTCTime {wholeUTCTimeDay = 10000-01-01, wholeUTCTimeSecondOfDay = 14400}
+WholeUTCTime {wholeUTCTimeDay = 9999-12-31, wholeUTCTimeSecondOfDay = 86399}
+

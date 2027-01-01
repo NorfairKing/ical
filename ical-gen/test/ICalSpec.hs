@@ -520,8 +520,8 @@ spec = do
                 [ (makeFreeBusy (UID "19970901T115957Z-76A912@example.com") (DateTimeStamp (WholeUTCTime (fromGregorian 1997 09 01) (12 * 3600))))
                     { freebusyComments = S.singleton " Note that the above two lines have been added based on erratum 4149",
                       freebusyOrganizer = Just (makeOrganizer "mailto:jsmith@example.com"),
-                      freebusyDateTimeStart = Just (DateTimeStartDateTime (DateTimeUTC (WholeUTCTime (fromGregorian 1998 03 13) (14 * 3600 + 17 * 60 + 11)))),
-                      freebusyDateTimeEnd = Just (DateTimeEndDateTime (DateTimeUTC (WholeUTCTime (fromGregorian 1998 04 10) (14 * 3600 + 17 * 60 + 11)))),
+                      freebusyDateTimeStart = Just (WholeUTCTime (fromGregorian 1998 03 13) (14 * 3600 + 17 * 60 + 11)),
+                      freebusyDateTimeEnd = Just (WholeUTCTime (fromGregorian 1998 04 10) (14 * 3600 + 17 * 60 + 11)),
                       freebusyFreeBusyIntervals =
                         S.fromList
                           [ makeFreeBusyIntervals (UTCPeriodStartEnd (WholeUTCTime (fromGregorian 1998 03 14) (23 * 3600 + 30 * 60)) (WholeUTCTime (fromGregorian 1998 03 15) (30 * 60)) :| []),
@@ -1122,6 +1122,78 @@ spec = do
             ),
             -- [check:tag CalendarParseFixableErrorTimeZoneIdentifierWithoutTimeZone] Make sure that this still reaches the error.
             ([relfile|tzid-without-vtimezone-range.ics|], [ICalParseFixableErrorCalendar (CalendarParseFixableErrorTimeZoneIdentifierWithoutTimeZone "Nowhere")]),
+            -- [check:tag CalendarParseFixableErrorFreeBusyTimeNotUTC] Make sure that this still reaches the error.
+            ( [relfile|freebusy-date.ics|],
+              [ ICalParseFixableErrorCalendar (CalendarParseFixableErrorFreeBusyTimeNotUTC "DTSTART" (Left (Date (fromGregorian 2020 01 01))) (WholeUTCTime (fromGregorian 2020 01 01) 0)),
+                ICalParseFixableErrorCalendar (CalendarParseFixableErrorFreeBusyTimeNotUTC "DTEND" (Left (Date (fromGregorian 2020 01 02))) (WholeUTCTime (fromGregorian 2020 01 02) 0))
+              ]
+            ),
+            -- [check:tag CalendarParseFixableErrorFreeBusyFloatingTimeInTimeZoneGuess] Make sure that this still reaches the error.
+            ( [relfile|freebusy-floating-end.ics|],
+              [ ICalParseFixableErrorCalendar
+                  ( CalendarParseFixableErrorFreeBusyFloatingTimeInTimeZoneGuess
+                      "DTEND"
+                      (WholeLocalTime (fromGregorian 2020 01 01) (WholeTimeOfDay 11 00 00))
+                      "America/New_York"
+                  ),
+                ICalParseFixableErrorCalendar
+                  ( CalendarParseFixableErrorFreeBusyTimeInTimeZoneGuess
+                      "DTSTART"
+                      (UTCOffset (-14400))
+                      (DateTimeZoned "America/New_York" (WholeLocalTime (fromGregorian 2020 01 01) (WholeTimeOfDay 10 00 00)))
+                      (WholeUTCTime (fromGregorian 2020 01 01) 50400)
+                  ),
+                ICalParseFixableErrorCalendar
+                  ( CalendarParseFixableErrorFreeBusyTimeInTimeZoneGuess
+                      "DTEND"
+                      (UTCOffset (-18000))
+                      (DateTimeZoned "America/New_York" (WholeLocalTime (fromGregorian 2020 01 01) (WholeTimeOfDay 11 00 00)))
+                      (WholeUTCTime (fromGregorian 2020 01 01) 57600)
+                  )
+              ]
+            ),
+            -- [check:tag CalendarParseFixableErrorFreeBusyTimeInTimeZoneGuess] Make sure that this still reaches the error.
+            ( [relfile|freebusy-zoned.ics|],
+              [ ICalParseFixableErrorCalendar
+                  ( CalendarParseFixableErrorFreeBusyTimeInTimeZoneGuess
+                      "DTSTART"
+                      (UTCOffset 7200)
+                      (DateTimeZoned "Europe/Zurich" (WholeLocalTime (fromGregorian 2020 01 01) (WholeTimeOfDay 10 00 00)))
+                      (WholeUTCTime (fromGregorian 2020 01 01) 28800)
+                  ),
+                ICalParseFixableErrorCalendar
+                  ( CalendarParseFixableErrorFreeBusyTimeInTimeZoneGuess
+                      "DTEND"
+                      (UTCOffset 3600)
+                      (DateTimeZoned "Europe/Zurich" (WholeLocalTime (fromGregorian 2020 01 01) (WholeTimeOfDay 11 00 00)))
+                      (WholeUTCTime (fromGregorian 2020 01 01) 36000)
+                  )
+              ]
+            ),
+            -- [check:tag CalendarParseFixableErrorFreeBusyTimeOutsideWritableYears] Make sure that this still reaches the error.
+            ( [relfile|freebusy-zoned-year-9999.ics|],
+              [ ICalParseFixableErrorCalendar
+                  ( CalendarParseFixableErrorFreeBusyTimeInTimeZoneGuess
+                      "DTSTART"
+                      (UTCOffset (-14400))
+                      (DateTimeZoned "America/New_York" (WholeLocalTime (fromGregorian 9999 12 31) (WholeTimeOfDay 10 00 00)))
+                      (WholeUTCTime (fromGregorian 9999 12 31) 50400)
+                  ),
+                ICalParseFixableErrorCalendar
+                  ( CalendarParseFixableErrorFreeBusyTimeInTimeZoneGuess
+                      "DTEND"
+                      (UTCOffset (-18000))
+                      (DateTimeZoned "America/New_York" (WholeLocalTime (fromGregorian 9999 12 31) (WholeTimeOfDay 23 00 00)))
+                      (WholeUTCTime (fromGregorian 10000 01 01) 14400)
+                  ),
+                ICalParseFixableErrorCalendar
+                  ( CalendarParseFixableErrorFreeBusyTimeOutsideWritableYears
+                      "DTEND"
+                      (WholeUTCTime (fromGregorian 10000 01 01) 14400)
+                      (WholeUTCTime (fromGregorian 9999 12 31) 86399)
+                  )
+              ]
+            ),
             -- [check:tag CalendarParseFixableErrorDuplicateTimeZoneOmitted] Make sure that this still reaches the error.
             ( [relfile|duplicate-timezones.ics|],
               [ ICalParseFixableErrorCalendar (CalendarParseFixableErrorDuplicateTimeZoneOmitted "a"),

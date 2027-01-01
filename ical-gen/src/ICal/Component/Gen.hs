@@ -521,10 +521,9 @@ genFreeBusyOf :: [TimeZoneIdentifier] -> UID -> Gen FreeBusy
 genFreeBusyOf timeZones freebusyUID = do
   freebusyDateTimeStamp <- genValid
   freebusyContact <- genValid
-  freebusyDateTimeStart <- genMaybe $ genDateTimeStartIn timeZones
-  let genEnd = genDateOrDateTimeIn timeZones
-  mEnd <- genMaybe $ maybe (Just <$> genEnd) (suchThatMaybe genEnd . endIsLaterThanStart) freebusyDateTimeStart
-  let freebusyDateTimeEnd = dateTimeEndFromEither <$> join mEnd
+  freebusyDateTimeStart <- genValid
+  let genEnd = maybe (Just <$> genValid) (suchThatMaybe genValid . (<)) freebusyDateTimeStart
+  freebusyDateTimeEnd <- join <$> genMaybe genEnd
   freebusyOrganizer <- genValid
   freebusyURL <- genValid
   freebusyAttendees <- genValid

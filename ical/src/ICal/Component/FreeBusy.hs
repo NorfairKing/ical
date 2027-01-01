@@ -13,15 +13,17 @@
 
 module ICal.Component.FreeBusy
   ( FreeBusy (..),
+    vFreeBusyP,
     makeFreeBusy,
     freeBusyTimeZoneIdentifierParams,
-    freeBusyEndLaterThanStartP,
+    freeBusyTimeInWritableYearsP,
     freebusyPropertyNames,
   )
 where
 
 import Conformance
 import Control.DeepSeq
+import Control.Monad (join)
 import Data.List (sortOn)
 import Data.List.NonEmpty (NonEmpty)
 import qualified Data.List.NonEmpty as NE
@@ -30,6 +32,7 @@ import qualified Data.Map.Strict as M
 import Data.Proxy
 import Data.Set (Set)
 import qualified Data.Set as S
+import qualified Data.Time as Time
 import Data.Validity
 import Data.Validity.Text ()
 import Data.Validity.Time ()
@@ -40,9 +43,9 @@ import ICal.ContentLine (ContentLineName)
 import ICal.Parameter (TimeZoneIdentifierParam)
 import ICal.Property
 import ICal.Property.Other (OtherProperty)
-import ICal.PropertyType (UTCPeriod (..), durationSeconds)
+import ICal.PropertyType
 import ICal.Repair
-import ICal.WholeTime (WholeUTCTime, addSecondsToUTCTime)
+import ICal.WholeTime
 
 -- | Free/Busy component
 --
@@ -239,8 +242,23 @@ data FreeBusy = FreeBusy
     --                organizer / url /
     -- @
     freebusyContact :: !(Maybe Contact),
-    freebusyDateTimeStart :: !(Maybe DateTimeStart),
-    freebusyDateTimeEnd :: !(Maybe DateTimeEnd),
+    -- | [section 3.8.2.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.4)
+    --
+    -- @
+    -- Within the "VFREEBUSY" calendar component, this
+    -- property defines the start date and time for the free or busy time
+    -- information.  The time MUST be specified in UTC time.
+    -- @
+    freebusyDateTimeStart :: !(Maybe WholeUTCTime),
+    -- | [section 3.8.2.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.2)
+    --
+    -- @
+    -- Within the "VFREEBUSY" calendar component, this property defines
+    -- the end date and time for the free or busy time information.  The
+    -- time MUST be specified in the UTC time format.  The value MUST be
+    -- later in time than the value of the "DTSTART" property.
+    -- @
+    freebusyDateTimeEnd :: !(Maybe WholeUTCTime),
     freebusyOrganizer :: !(Maybe Organizer),
     freebusyURL :: !(Maybe URL),
     -- [section 3.6.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.4)
@@ -307,7 +325,7 @@ validateFreeBusy :: FreeBusy -> Validation
 validateFreeBusy v@FreeBusy {..} =
   mconcat
     [ genericValidate v,
-      validateMDateTimeStartEndLater freebusyDateTimeStart (dateTimeEndToEither <$> freebusyDateTimeEnd),
+      validateMDateTimeStartEndLater (utcStart <$> freebusyDateTimeStart) (Right . DateTimeUTC <$> freebusyDateTimeEnd),
       validateOtherProperties freebusyOtherProperties
     ]
 
@@ -315,7 +333,15 @@ instance NFData FreeBusy
 
 instance IsComponent FreeBusy where
   componentName Proxy = ComponentName "VFREEBUSY"
-  componentP = vFreeBusyP
+
+  -- [section 3.6.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.4)
+  --
+  -- @
+  -- freebusyc  = "BEGIN" ":" "VFREEBUSY" CRLF
+  --              fbprop
+  --              "END" ":" "VFREEBUSY" CRLF
+  -- @
+  componentP = vFreeBusyP CalendarTimeZonesUnknown
   componentB = vFreeBusyB
 
 -- [check:tag FreeBusyPropertyNames]
@@ -353,14 +379,22 @@ freebusyPropertyNames =
 -- fbprop     = *(
 -- [...]
 -- @
-vFreeBusyP :: Component -> CP FreeBusy
-vFreeBusyP Component {..} = do
+vFreeBusyP :: CalendarTimeZones -> Component -> CP FreeBusy
+vFreeBusyP timeZones Component {..} = do
   freebusyDateTimeStamp <- requiredPropertyP componentProperties
   freebusyUID <- requiredPropertyP componentProperties
 
   freebusyContact <- optionalPropertyP componentProperties
-  freebusyDateTimeStart <- optionalPropertyP componentProperties
-  freebusyDateTimeEnd <- optionalPropertyP componentProperties
+  mWrittenStart <- optionalPropertyP componentProperties
+  mWrittenEnd <- optionalPropertyP componentProperties
+  mStart <- infallible $ mapM (freeBusyStartInTimeZoneOfEndP timeZones mWrittenEnd) mWrittenStart
+  mEnd <- infallible $ mapM (freeBusyEndInTimeZoneOfStartP timeZones mWrittenStart) mWrittenEnd
+  -- Widening the time window would make an end that is not later than the start
+  -- look like one that is, so this compares them as they were written.
+  mLaterEnd <- infallible $ join <$> mapM (dateTimeEndLaterThanStartP mStart) mEnd
+  freebusyDateTimeStart <- infallible $ mapM (freeBusyStartInUTCP timeZones) mStart
+  mUTCEnd <- infallible $ mapM (freeBusyEndInUTCP timeZones) mLaterEnd
+  freebusyDateTimeEnd <- infallible $ join <$> mapM (freeBusyEndLaterThanStartP freebusyDateTimeStart) mUTCEnd
   freebusyOrganizer <- optionalPropertyP componentProperties
   freebusyURL <- optionalPropertyP componentProperties
 
@@ -374,12 +408,114 @@ vFreeBusyP Component {..} = do
   freebusyLinks <- setOfPropertiesP componentProperties
   freebusyReferenceIdentifiers <- setOfPropertiesP componentProperties
   freebusyOtherProperties <- otherPropertiesP freebusyPropertyNames componentProperties
-  infallible $ freeBusyEndLaterThanStartP FreeBusy {..}
+  pure FreeBusy {..}
 
--- | Leave out a DTEND that is not later than the DTSTART.
+-- | Read a floating DTSTART in the time zone of the DTEND.
 --
--- This does not suffice for a calendar, where date-times still become floating
--- when there is no VTIMEZONE for their TZID.
+-- Without a known offset for that time zone, the DTSTART stays floating.
+freeBusyStartInTimeZoneOfEndP :: CalendarTimeZones -> Maybe DateTimeEnd -> DateTimeStart -> Conform Void CalendarParseFixableError Void DateTimeStart
+freeBusyStartInTimeZoneOfEndP timeZones mEnd start = case (start, mEnd) of
+  (DateTimeStartDateTime (DateTimeFloating lt), Just (DateTimeEndDateTime (DateTimeZoned tzid _)))
+    | not (S.null (timeZoneOffsets timeZones tzid)) -> do
+        emitFixableError $ CalendarParseFixableErrorFreeBusyFloatingTimeInTimeZoneGuess "DTSTART" lt tzid
+        pure $ DateTimeStartDateTime $ DateTimeZoned tzid lt
+  _ -> pure start
+
+-- | Read a floating DTEND in the time zone of the DTSTART.
+--
+-- Without a known offset for that time zone, the DTEND stays floating.
+freeBusyEndInTimeZoneOfStartP :: CalendarTimeZones -> Maybe DateTimeStart -> DateTimeEnd -> Conform Void CalendarParseFixableError Void DateTimeEnd
+freeBusyEndInTimeZoneOfStartP timeZones mStart end = case (mStart, end) of
+  (Just (DateTimeStartDateTime (DateTimeZoned tzid _)), DateTimeEndDateTime (DateTimeFloating lt))
+    | not (S.null (timeZoneOffsets timeZones tzid)) -> do
+        emitFixableError $ CalendarParseFixableErrorFreeBusyFloatingTimeInTimeZoneGuess "DTEND" lt tzid
+        pure $ DateTimeEndDateTime $ DateTimeZoned tzid lt
+  _ -> pure end
+
+-- | Read a DTSTART as a time in UTC.
+--
+-- In a time zone with more than one offset from UTC, this gives the earliest
+-- time that it can be, so that the time window leaves nothing out.
+-- The further ahead of UTC a time zone is, the earlier its local times are.
+freeBusyStartInUTCP :: CalendarTimeZones -> DateTimeStart -> Conform Void CalendarParseFixableError Void WholeUTCTime
+freeBusyStartInUTCP timeZones = \case
+  DateTimeStartDate date -> freeBusyDateInUTCP "DTSTART" date
+  DateTimeStartDateTime dateTime -> case dateTime of
+    DateTimeUTC ut -> pure ut
+    DateTimeFloating lt -> freeBusyClockTimeInUTCP "DTSTART" dateTime lt
+    DateTimeZoned tzid lt -> case S.lookupMax (timeZoneOffsets timeZones tzid) of
+      Nothing -> freeBusyClockTimeInUTCP "DTSTART" dateTime lt
+      Just offset -> freeBusyTimeAtOffsetInUTCP "DTSTART" dateTime lt offset
+
+-- | Read a DTEND as a time in UTC.
+--
+-- In a time zone with more than one offset from UTC, this gives the latest
+-- time that it can be, so that the time window leaves nothing out.
+freeBusyEndInUTCP :: CalendarTimeZones -> DateTimeEnd -> Conform Void CalendarParseFixableError Void WholeUTCTime
+freeBusyEndInUTCP timeZones = \case
+  DateTimeEndDate date -> freeBusyDateInUTCP "DTEND" date
+  DateTimeEndDateTime dateTime -> case dateTime of
+    DateTimeUTC ut -> pure ut
+    DateTimeFloating lt -> freeBusyClockTimeInUTCP "DTEND" dateTime lt
+    DateTimeZoned tzid lt -> case S.lookupMin (timeZoneOffsets timeZones tzid) of
+      Nothing -> freeBusyClockTimeInUTCP "DTEND" dateTime lt
+      Just offset -> freeBusyTimeAtOffsetInUTCP "DTEND" dateTime lt offset
+
+-- | The offsets from UTC that a time zone has, as far as they are known
+--
+-- Finding the one that applies at a time takes expanding the recurrence of the
+-- VTIMEZONE, which this library does not do.
+timeZoneOffsets :: CalendarTimeZones -> TimeZoneIdentifierParam -> Set UTCOffset
+timeZoneOffsets timeZones tzid = case lookupTimeZoneOffsets tzid timeZones of
+  TimeZoneOffsetsMissing -> S.empty
+  TimeZoneOffsets offsets -> S.fromList offsets
+
+-- | Read a date as midnight in UTC.
+freeBusyDateInUTCP :: ContentLineName -> Date -> Conform Void CalendarParseFixableError Void WholeUTCTime
+freeBusyDateInUTCP name date = do
+  let ut = WholeUTCTime (unDate date) 0
+  emitFixableError $ CalendarParseFixableErrorFreeBusyTimeNotUTC name (Left date) ut
+  pure ut
+
+-- | Read the clock time of a date-time as if it were in UTC.
+freeBusyClockTimeInUTCP :: ContentLineName -> DateTime -> WholeLocalTime -> Conform Void CalendarParseFixableError Void WholeUTCTime
+freeBusyClockTimeInUTCP name dateTime lt = do
+  let ut = wholeLocalTimeToUTC Time.utc lt
+  emitFixableError $ CalendarParseFixableErrorFreeBusyTimeNotUTC name (Right dateTime) ut
+  pure ut
+
+-- | Convert the clock time of a date-time to UTC.
+freeBusyTimeAtOffsetInUTCP :: ContentLineName -> DateTime -> WholeLocalTime -> UTCOffset -> Conform Void CalendarParseFixableError Void WholeUTCTime
+freeBusyTimeAtOffsetInUTCP name dateTime lt offset = do
+  let ut = utcOffsetLocalTimeToUTC offset lt
+  emitFixableError $ CalendarParseFixableErrorFreeBusyTimeInTimeZoneGuess name offset dateTime ut
+  freeBusyTimeInWritableYearsP name ut
+
+-- | Move a time in a year that four digits cannot write to the closest time
+-- that they can.
+freeBusyTimeInWritableYearsP :: ContentLineName -> WholeUTCTime -> Conform Void CalendarParseFixableError Void WholeUTCTime
+freeBusyTimeInWritableYearsP name ut = do
+  let moveTo :: WholeUTCTime -> Conform Void CalendarParseFixableError Void WholeUTCTime
+      moveTo closest = do
+        emitFixableError $ CalendarParseFixableErrorFreeBusyTimeOutsideWritableYears name ut closest
+        pure closest
+  let lastDay = Time.fromGregorian 9999 12 31
+  if wholeUTCTimeDay ut < firstWritableDay
+    then moveTo $ WholeUTCTime firstWritableDay 0
+    else
+      if wholeUTCTimeDay ut > lastDay
+        then moveTo $ WholeUTCTime lastDay 86399
+        else pure ut
+
+-- | The first day of the first year that four digits can write
+--
+-- A month or a day below the first one is read as the first one, so lowering
+-- either gives an equivalent mutant.
+{-# ANN firstWritableDay ("DisableMutation: IntLit" :: String) #-}
+firstWritableDay :: Time.Day
+firstWritableDay = Time.fromGregorian 0 1 1
+
+-- | Leave out an end in UTC that is not later than the start in UTC.
 --
 -- [section 3.8.2.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.2)
 --
@@ -389,12 +525,16 @@ vFreeBusyP Component {..} = do
 -- time MUST be specified in the UTC time format.  The value MUST be
 -- later in time than the value of the "DTSTART" property.
 -- @
-freeBusyEndLaterThanStartP :: FreeBusy -> Conform Void CalendarParseFixableError Void FreeBusy
-freeBusyEndLaterThanStartP freeBusy = case freebusyDateTimeEnd freeBusy of
-  Just end -> do
-    mEnd <- dateTimeEndLaterThanStartP (freebusyDateTimeStart freeBusy) end
-    pure $ freeBusy {freebusyDateTimeEnd = mEnd}
-  Nothing -> pure freeBusy
+freeBusyEndLaterThanStartP :: Maybe WholeUTCTime -> WholeUTCTime -> Conform Void CalendarParseFixableError Void (Maybe WholeUTCTime)
+freeBusyEndLaterThanStartP mStart end = case mStart of
+  Just start
+    | end <= start -> do
+        emitFixableError $ CalendarParseFixableErrorEndNotLaterOmitted "DTEND" (utcStart start) (Right (DateTimeUTC end))
+        pure Nothing
+  _ -> pure (Just end)
+
+utcStart :: WholeUTCTime -> DateTimeStart
+utcStart = DateTimeStartDateTime . DateTimeUTC
 
 -- [section 3.6.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.4)
 --
@@ -415,8 +555,8 @@ vFreeBusyB FreeBusy {..} =
           [ requiredPropertyB freebusyDateTimeStamp,
             requiredPropertyB freebusyUID,
             optionalPropertyB freebusyContact,
-            optionalPropertyB freebusyDateTimeStart,
-            optionalPropertyB freebusyDateTimeEnd,
+            optionalPropertyB (utcStart <$> freebusyDateTimeStart),
+            optionalPropertyB (DateTimeEndDateTime . DateTimeUTC <$> freebusyDateTimeEnd),
             optionalPropertyB freebusyOrganizer,
             optionalPropertyB freebusyURL,
             setOfPropertiesB freebusyAttendees,
@@ -480,8 +620,4 @@ freeBusyTimeZoneIdentifierParams freeBusy =
   -- The undefined trick makes a new field a compile error here, so that
   -- a new date-time field gets looked at too.
   let FreeBusy _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ = undefined
-   in S.unions
-        [ foldMap dateTimeStartTimeZoneIdentifierParams (freebusyDateTimeStart freeBusy),
-          foldMap dateTimeEndTimeZoneIdentifierParams (freebusyDateTimeEnd freeBusy),
-          otherPropertiesTimeZoneIdentifierParams (freebusyOtherProperties freeBusy)
-        ]
+   in otherPropertiesTimeZoneIdentifierParams (freebusyOtherProperties freeBusy)

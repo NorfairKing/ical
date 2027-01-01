@@ -61,18 +61,19 @@ import ICal.Component.Alarm hiding (omitAlarmWithoutAnchor)
 -- These only repair what a component parser has parsed, so this module does not
 -- export them again.
 import ICal.Component.Class hiding
-  ( dateTimeDueBesideStartP,
+  ( TimeZoneOffsets (..),
+    dateTimeDueBesideStartP,
     dateTimeDueLaterThanStartP,
     dateTimeEndBesideStartP,
     dateTimeEndLaterThanStartP,
     durationBesideStartP,
+    lookupTimeZoneOffsets,
     omitDurationBesideEnd,
     recurrenceRulesBesideStartP,
   )
 import ICal.Component.Event hiding (eventEndLaterThanStartP)
 import qualified ICal.Component.Event as Event
-import ICal.Component.FreeBusy hiding (freeBusyEndLaterThanStartP)
-import qualified ICal.Component.FreeBusy as FreeBusy
+import ICal.Component.FreeBusy hiding (freeBusyTimeInWritableYearsP)
 import ICal.Component.InKnownTimeZones
 import ICal.Component.Journal
 import ICal.Component.TimeZone
@@ -557,7 +558,7 @@ instance IsComponent Calendar where
     calendarEvents <- subComponentsWithP (vEventP timeZones) componentSubcomponents >>= infallible . omitEventsWithoutStart calendarMethod
     calendarTodos <- subComponentsWithP (vTodoP timeZones) componentSubcomponents
     calendarJournals <- subComponentsWithP (vJournalP timeZones) componentSubcomponents
-    calendarFreeBusys <- subComponentsP componentSubcomponents
+    calendarFreeBusys <- subComponentsWithP (vFreeBusyP timeZones) componentSubcomponents
 
     let calendar = Calendar {..}
     unless (calendarHasComponents calendar) $ unfixableError CalendarParseErrorCalendarWithoutComponents
@@ -1111,16 +1112,15 @@ calendarInKnownTimeZonesP calendar = do
 --
 -- Parsing each component already does this, but date-times that became floating
 -- since then can be compared when they could not before.
+-- A free/busy component has only times in UTC, so nothing in it became floating.
 endsLaterThanStartsP :: Calendar -> Conform Void CalendarParseFixableError Void Calendar
 endsLaterThanStartsP calendar = do
   events <- mapM Event.eventEndLaterThanStartP (calendarEvents calendar)
   todos <- mapM Todo.todoDueLaterThanStartP (calendarTodos calendar)
-  freeBusys <- mapM FreeBusy.freeBusyEndLaterThanStartP (calendarFreeBusys calendar)
   pure
     calendar
       { calendarEvents = events,
-        calendarTodos = todos,
-        calendarFreeBusys = freeBusys
+        calendarTodos = todos
       }
 
 -- Gregorian is the only calendar scale, so this never renders anything and

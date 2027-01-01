@@ -1,2 +1,8 @@
-There was no VTIMEZONE for a TZID, so its date-times became floating: ParamValueUnquoted "Nowhere"
-There was no VTIMEZONE for a TZID, so its date-times became floating: ParamValueUnquoted "Nowhere"
+The ContentLineName {unContentLineName = "DTSTART"} of a VFREEBUSY must be in UTC, but is not, so it was read as if it were in UTC, which is a guess:
+Right (DateTimeZoned (ParamValueUnquoted "Nowhere") (WholeLocalTime {wholeLocalTimeDay = 2020-01-01, wholeLocalTimeTimeOfDay = WholeTimeOfDay {wholeTimeOfDayHour = 10, wholeTimeOfDayMinute = 0, wholeTimeOfDaySecond = 0}}))
+WholeUTCTime {wholeUTCTimeDay = 2020-01-01, wholeUTCTimeSecondOfDay = 36000}
+
+The ContentLineName {unContentLineName = "DTEND"} of a VFREEBUSY must be in UTC, but is not, so it was read as if it were in UTC, which is a guess:
+Right (DateTimeZoned (ParamValueUnquoted "Nowhere") (WholeLocalTime {wholeLocalTimeDay = 2020-01-01, wholeLocalTimeTimeOfDay = WholeTimeOfDay {wholeTimeOfDayHour = 11, wholeTimeOfDayMinute = 0, wholeTimeOfDaySecond = 0}}))
+WholeUTCTime {wholeUTCTimeDay = 2020-01-01, wholeUTCTimeSecondOfDay = 39600}
+

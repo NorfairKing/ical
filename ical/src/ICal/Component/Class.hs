@@ -56,6 +56,8 @@ module ICal.Component.Class
 
     -- * Parsers that fit a property to the start of its component
     CalendarTimeZones (..),
+    TimeZoneOffsets (..),
+    lookupTimeZoneOffsets,
     recurrenceRulesBesideStartP,
     dateTimeEndBesideStartP,
     dateTimeDueBesideStartP,
@@ -568,6 +570,39 @@ data CalendarParseFixableError
       !Until
       -- New guessed 'UNTIL'
       !Until
+  | -- | The DTSTART or DTEND of a free/busy component that is not in UTC, read as
+    -- if it were
+    CalendarParseFixableErrorFreeBusyTimeNotUTC
+      !ContentLineName
+      -- Old value
+      !(Either Date DateTime)
+      -- New guessed value
+      !WholeUTCTime
+  | -- | A floating DTSTART or DTEND of a free/busy component, read in the time
+    -- zone of the other
+    CalendarParseFixableErrorFreeBusyFloatingTimeInTimeZoneGuess
+      !ContentLineName
+      !WholeLocalTime
+      -- The time zone of the other
+      !TimeZoneIdentifierParam
+  | -- | The DTSTART or DTEND of a free/busy component that is in a time zone,
+    -- converted to UTC
+    CalendarParseFixableErrorFreeBusyTimeInTimeZoneGuess
+      !ContentLineName
+      -- The offset from UTC that the value was converted with
+      !UTCOffset
+      -- Old value
+      !DateTime
+      -- New guessed value
+      !WholeUTCTime
+  | -- | The DTSTART or DTEND of a free/busy component that is in a year that four
+    -- digits cannot write once it is in UTC
+    CalendarParseFixableErrorFreeBusyTimeOutsideWritableYears
+      !ContentLineName
+      -- Old value
+      !WholeUTCTime
+      -- New value
+      !WholeUTCTime
   | CalendarParseFixableErrorMoreThanOneRequiredPropertyValue !ContentLineName !ContentLineValue !ContentLineValue ![ContentLineValue]
   | CalendarParseFixableErrorInvalidPropertyOmitted !ContentLine
   | -- | A property that did not parse, which is omitted, with the reason why
@@ -761,6 +796,39 @@ instance Exception CalendarParseFixableError where
           show @UTCOffset offset,
           show @Until until1,
           show @Until until2
+        ]
+    -- [check:ref CalendarParseFixableErrorFreeBusyTimeNotUTC]
+    CalendarParseFixableErrorFreeBusyTimeNotUTC name value ut ->
+      unlines
+        [ unwords ["The", show @ContentLineName name, "of a VFREEBUSY must be in UTC, but is not, so it was read as if it were in UTC, which is a guess:"],
+          show @(Either Date DateTime) value,
+          show @WholeUTCTime ut
+        ]
+    -- [check:ref CalendarParseFixableErrorFreeBusyFloatingTimeInTimeZoneGuess]
+    CalendarParseFixableErrorFreeBusyFloatingTimeInTimeZoneGuess name lt tzid ->
+      unlines
+        [ unwords ["The", show @ContentLineName name, "of a VFREEBUSY must be in UTC, but is floating."],
+          "The other end of the time window has a TZID, so this was read in the same time zone, which is a guess:",
+          show @WholeLocalTime lt,
+          show @TimeZoneIdentifierParam tzid
+        ]
+    -- [check:ref CalendarParseFixableErrorFreeBusyTimeInTimeZoneGuess]
+    CalendarParseFixableErrorFreeBusyTimeInTimeZoneGuess name offset dateTime ut ->
+      unlines
+        [ unwords ["The", show @ContentLineName name, "of a VFREEBUSY must be in UTC, but is in a time zone."],
+          "It was converted using the offset in the VTIMEZONE that makes the time window the widest, which is a guess.",
+          "The window then contains the one that was meant, but it can also be longer:",
+          show @UTCOffset offset,
+          show @DateTime dateTime,
+          show @WholeUTCTime ut
+        ]
+    -- [check:ref CalendarParseFixableErrorFreeBusyTimeOutsideWritableYears]
+    CalendarParseFixableErrorFreeBusyTimeOutsideWritableYears name old new ->
+      unlines
+        [ unwords ["The", show @ContentLineName name, "of a VFREEBUSY is in a year that four digits cannot write once it is in UTC."],
+          "It was moved to the closest time that they can write, which can make the time window shorter:",
+          show @WholeUTCTime old,
+          show @WholeUTCTime new
         ]
     -- [check:ref CalendarParseFixableErrorMoreThanOneRequiredPropertyValue]
     CalendarParseFixableErrorMoreThanOneRequiredPropertyValue name v1 v2 vRest ->

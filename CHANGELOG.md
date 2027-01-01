@@ -604,6 +604,26 @@
     has no `VTIMEZONE`, so the end is read in the time zone of the start.
   - `CalendarParseFixableErrorEndWithoutTimeZoneOmitted`: one of the two is in
     UTC and the other has a `TZID` without a `VTIMEZONE`, so the end is omitted.
+* **Breaking:** The `DTSTART` and `DTEND` of a `VFREEBUSY` must be in UTC, as RFC
+  5545 sections 3.8.2.4 and 3.8.2.2 require, so `freebusyDateTimeStart` and
+  `freebusyDateTimeEnd` hold a `WholeUTCTime`.
+  Strict parsing refuses any other one, and lenient parsing converts it.
+  If both are in the same time zone, an end that is not later than the start in
+  local time is omitted first, as above.
+  The new fixable errors are:
+  - `CalendarParseFixableErrorFreeBusyTimeNotUTC`: a floating time, a time with a
+    `TZID` that has no `VTIMEZONE`, or midnight of a date is read as if it were in
+    UTC.
+  - `CalendarParseFixableErrorFreeBusyTimeInTimeZoneGuess`: a time with a `TZID`
+    that has a `VTIMEZONE` is converted by the offset that makes the time window
+    the widest.
+    The window then contains the one that was meant, but can be longer.
+  - `CalendarParseFixableErrorFreeBusyFloatingTimeInTimeZoneGuess`: only one of
+    the two has such a `TZID` and the other is floating, so that one is read in
+    the same time zone.
+  - `CalendarParseFixableErrorFreeBusyTimeOutsideWritableYears`: the time is
+    outside the years 0 to 9999 once it is in UTC, so it is moved to the closest
+    time that is not.
 * **Breaking:** Only lenient parsing repairs anything, so no pure function does
   that anymore, and `ICal` no longer exports the functions that do.
   - `unEscapeText` is gone, use `parseText`, which reports what it repairs,

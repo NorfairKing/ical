@@ -412,8 +412,8 @@ genFullFreeBusy = do
   freebusyDateTimeStamp <- genValid
   freebusyUID <- genUID
   freebusyContact <- Just <$> genFullContact
-  let freebusyDateTimeStart = Just $ DateTimeStartDateTime $ DateTimeUTC start
-  let freebusyDateTimeEnd = Just $ DateTimeEndDateTime $ DateTimeUTC end
+  let freebusyDateTimeStart = Just start
+  let freebusyDateTimeEnd = Just end
   freebusyOrganizer <- Just <$> genFullOrganizer
   freebusyURL <- Just <$> genValid
   freebusyAttendees <- S.singleton <$> genFullBareAttendee

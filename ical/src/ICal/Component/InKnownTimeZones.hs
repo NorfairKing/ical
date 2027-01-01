@@ -107,15 +107,9 @@ freeBusyInKnownTimeZonesP timeZoneIdentifiers freeBusy = do
   -- The undefined trick makes a new field a compile error here, so that
   -- a new date-time field gets looked at too.
   let FreeBusy _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ = undefined
-  start <- mapM (dateTimeStartInKnownTimeZonesP timeZoneIdentifiers) (freebusyDateTimeStart freeBusy)
-  end <- mapM (dateTimeEndInKnownTimeZonesP timeZoneIdentifiers) (freebusyDateTimeEnd freeBusy)
   otherProperties <- otherPropertiesInKnownTimeZonesP timeZoneIdentifiers (freebusyOtherProperties freeBusy)
   pure
-    freeBusy
-      { freebusyDateTimeStart = start,
-        freebusyDateTimeEnd = end,
-        freebusyOtherProperties = otherProperties
-      }
+    freeBusy {freebusyOtherProperties = otherProperties}
 
 timeZoneInKnownTimeZonesP :: [TimeZoneIdentifier] -> TimeZone -> Conform Void CalendarParseFixableError Void TimeZone
 timeZoneInKnownTimeZonesP timeZoneIdentifiers timeZone = do

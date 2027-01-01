@@ -63,7 +63,15 @@ ICal.Component.Class dateTimeDueLaterThanStartP: Fits parsed properties to a sta
 ICal.Component.Class endLaterThanStartP: Fits parsed properties to a start, not text.
 ICal.Component.Event eventEndLaterThanStartP: Checks a parsed event, not text.
 ICal.Component.Todo todoDueLaterThanStartP: Checks a parsed to-do, not text.
-ICal.Component.FreeBusy freeBusyEndLaterThanStartP: Checks a parsed free/busy component, not text.
+ICal.Component.FreeBusy freeBusyStartInTimeZoneOfEndP: Fits a parsed start to the end, not text.
+ICal.Component.FreeBusy freeBusyEndInTimeZoneOfStartP: Fits a parsed end to the start, not text.
+ICal.Component.FreeBusy freeBusyStartInUTCP: Converts a parsed start, not text.
+ICal.Component.FreeBusy freeBusyEndInUTCP: Converts a parsed end, not text.
+ICal.Component.FreeBusy freeBusyDateInUTCP: Converts a parsed date, not text.
+ICal.Component.FreeBusy freeBusyClockTimeInUTCP: Converts a parsed time, not text.
+ICal.Component.FreeBusy freeBusyTimeAtOffsetInUTCP: Converts a parsed time, not text.
+ICal.Component.FreeBusy freeBusyTimeInWritableYearsP: Checks a parsed time, not text.
+ICal.Component.FreeBusy freeBusyEndLaterThanStartP: Fits a parsed end to the start, not text.
 ICal.Component.TimeZone observanceUntilP: Fits a parsed recurrence rule to its observance, not text.
 
 ICal.Component uniqueTimeZonesP: Checks parsed time zones, not text.
