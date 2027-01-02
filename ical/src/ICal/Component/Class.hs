@@ -313,7 +313,7 @@ parseGeneralComponents = go
     go = \case
       [] -> pure M.empty
       cls -> do
-        ((name, component), leftovers) <- parseGeneralComponentHelper cls
+        ((name, component), leftovers) <- parseGeneralComponentHelper [] cls
         restComponents <- go leftovers
         pure (M.insertWith (<>) name (component :| []) restComponents)
 
@@ -339,7 +339,7 @@ parseGeneralComponent ::
     CalendarParseWarning
     (ComponentName, Component)
 parseGeneralComponent cls = do
-  (component, rest) <- parseGeneralComponentHelper cls
+  (component, rest) <- parseGeneralComponentHelper [] cls
   infallible $ omitTrailingContentLines rest
   pure component
 
@@ -363,13 +363,15 @@ omitTrailingContentLines =
 --              "END" ":" x-name CRLF
 -- @
 parseGeneralComponentHelper ::
+  -- | The components around this one, innermost first
+  [ComponentName] ->
   [ContentLine] ->
   Conform
     CalendarParseError
     CalendarParseFixableError
     CalendarParseWarning
     ((ComponentName, Component), [ContentLine])
-parseGeneralComponentHelper = \case
+parseGeneralComponentHelper enclosing = \case
   [] -> unfixableError $ CalendarParseErrorGeneralComponent ComponentParseErrorMissingBegin
   (firstCL : restCLs) -> do
     Begin beginName <- delimiterContentLineP firstCL
@@ -403,7 +405,8 @@ parseGeneralComponentHelper = \case
             End name' <- delimiterContentLineP cl
             if ComponentName (CI.mk name') == name
               then do
-                warnAboutPropertiesAfterComponent name (reverse propertiesAfterSubComponent)
+                warnAboutPropertiesAfterComponent enclosing name (reverse propertiesAfterSubComponent)
+                infallible $ acceptPropertiesAfterSubcomponent enclosing name (reverse propertiesAfterSubComponent)
                 pure
                   ( ( name,
                       Component
@@ -415,7 +418,7 @@ parseGeneralComponentHelper = \case
                   )
               else unfixableError $ CalendarParseErrorGeneralComponent $ ComponentParseErrorIncorrectEnd name (ComponentName (CI.mk name'))
           "BEGIN" -> do
-            ((name', subComponent), leftovers) <- parseGeneralComponentHelper (cl : rest)
+            ((name', subComponent), leftovers) <- parseGeneralComponentHelper (name : enclosing) (cl : rest)
             go
               name
               properties
@@ -448,10 +451,101 @@ parseGeneralComponentHelper = \case
 -- the properties first.
 -- Issue: https://github.com/NorfairKing/ical/issues/241
 -- Erratum: not submitted yet
-warnAboutPropertiesAfterComponent :: ComponentName -> [ContentLineName] -> CP ()
-warnAboutPropertiesAfterComponent name propertiesAfterSubComponent =
-  when (name == ComponentName "VCALENDAR") $
+--
+-- Inside another component, what looks like a calendar is not one.
+-- A component that is not known may have any content lines.
+--
+-- [section 3.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6)
+--
+-- @
+-- iana-comp  = "BEGIN" ":" iana-token CRLF
+--              1*contentline
+--              "END" ":" iana-token CRLF
+--
+-- x-comp     = "BEGIN" ":" x-name CRLF
+--              1*contentline
+--              "END" ":" x-name CRLF
+-- @
+warnAboutPropertiesAfterComponent ::
+  -- | The components around the component, innermost first
+  [ComponentName] ->
+  ComponentName ->
+  [ContentLineName] ->
+  CP ()
+warnAboutPropertiesAfterComponent enclosing name propertiesAfterSubComponent =
+  when (name == ComponentName "VCALENDAR" && null enclosing) $
     mapM_ (emitWarning . CalendarParseWarningPropertiesAfterComponent) $
+      NE.nonEmpty propertiesAfterSubComponent
+
+-- | Accept the properties of an event or a to-do that came after a subcomponent,
+-- with a fixable error.
+--
+-- [section 3.6.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.1)
+--
+-- @
+-- eventc     = "BEGIN" ":" "VEVENT" CRLF
+--              eventprop *alarmc
+--              "END" ":" "VEVENT" CRLF
+-- @
+--
+-- [section 3.6.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.2)
+--
+-- @
+-- todoc      = "BEGIN" ":" "VTODO" CRLF
+--              todoprop *alarmc
+--              "END" ":" "VTODO" CRLF
+-- @
+--
+-- Needs an erratum: The grammar puts the properties of an event and a to-do
+-- before the alarms, but the prose can be read as allowing any order.
+-- We follow the grammar: strict parsing refuses a property after an alarm, and
+-- lenient parsing accepts it with a fixable error.
+-- Issue: https://github.com/NorfairKing/ical/issues/305
+-- Erratum: not submitted yet
+--
+-- The same goes for a subcomponent that is not an alarm, because the
+-- specifications that add those put them after the properties too.
+--
+-- [RFC 9073 section 4](https://datatracker.ietf.org/doc/html/rfc9073#section-4)
+--
+-- @
+-- eventc     = "BEGIN" ":" "VEVENT" CRLF
+--              eventprop *alarmc *participantc *locationc *resourcec
+--              "END" ":" "VEVENT" CRLF
+-- @
+--
+-- [RFC 10051 section 8](https://datatracker.ietf.org/doc/html/rfc10051#section-8)
+--
+-- @
+-- eventc     = "BEGIN" ":" "VEVENT" CRLF
+--              eventprop *alarmc *participantc *locationc
+--                  *resourcec *statusc
+--              "END" ":" "VEVENT" CRLF
+-- @
+--
+-- Inside anything but a calendar, what looks like an event or a to-do is not
+-- one, and a component that is not known may have any content lines.
+--
+-- [section 3.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6)
+--
+-- @
+-- iana-comp  = "BEGIN" ":" iana-token CRLF
+--              1*contentline
+--              "END" ":" iana-token CRLF
+--
+-- x-comp     = "BEGIN" ":" x-name CRLF
+--              1*contentline
+--              "END" ":" x-name CRLF
+-- @
+acceptPropertiesAfterSubcomponent ::
+  -- | The components around the component, innermost first
+  [ComponentName] ->
+  ComponentName ->
+  [ContentLineName] ->
+  Conform Void CalendarParseFixableError Void ()
+acceptPropertiesAfterSubcomponent enclosing name propertiesAfterSubComponent =
+  when (name `elem` [ComponentName "VEVENT", ComponentName "VTODO"] && enclosing `elem` [[], [ComponentName "VCALENDAR"]]) $
+    mapM_ (emitFixableError . CalendarParseFixableErrorPropertiesAfterSubcomponent name) $
       NE.nonEmpty propertiesAfterSubComponent
 
 data CalendarParseError
@@ -763,6 +857,9 @@ data CalendarParseFixableError
     CalendarParseFixableErrorAudioAlarmAttachmentOmitted !Attachment
   | -- | Content lines after the end of the component, which are omitted
     CalendarParseFixableErrorTrailingContentLinesOmitted !(NonEmpty ContentLine)
+  | -- | The properties that came after a subcomponent of the named component, in
+    -- that order
+    CalendarParseFixableErrorPropertiesAfterSubcomponent !ComponentName !(NonEmpty ContentLineName)
   | -- | A TZID without a VTIMEZONE in the calendar, whose date-times became
     -- floating
     CalendarParseFixableErrorTimeZoneIdentifierWithoutTimeZone !TimeZoneIdentifierParam
@@ -996,6 +1093,13 @@ instance Exception CalendarParseFixableError where
     -- [check:ref CalendarParseFixableErrorTrailingContentLinesOmitted]
     CalendarParseFixableErrorTrailingContentLinesOmitted cls ->
       unwords ["There were content lines after the end of the component, so they were omitted:", show @(NonEmpty ContentLine) cls]
+    -- [check:ref CalendarParseFixableErrorPropertiesAfterSubcomponent]
+    CalendarParseFixableErrorPropertiesAfterSubcomponent name propertyNames ->
+      unwords $
+        concat
+          [ ["Every property of a", show @Text (CI.original (unComponentName name)), "must come before its subcomponents, but these came after one:"],
+            map (show @Text . renderContentLineName) (NE.toList propertyNames)
+          ]
     -- [check:ref CalendarParseFixableErrorTimeZoneIdentifierWithoutTimeZone]
     CalendarParseFixableErrorTimeZoneIdentifierWithoutTimeZone tzid ->
       unwords ["There was no VTIMEZONE for a TZID, so its date-times became floating:", show @TimeZoneIdentifierParam tzid]

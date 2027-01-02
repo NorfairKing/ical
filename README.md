@@ -289,6 +289,7 @@ These still need an erratum:
 - [ ] [#241 (Calendar properties after a component)](https://github.com/NorfairKing/ical/issues/241)
 - [ ] [#242 (The definition of `BASE64`)](https://github.com/NorfairKing/ical/issues/242)
 - [ ] [#255 (`COUNT=0`)](https://github.com/NorfairKing/ical/issues/255)
+- [ ] [#305 (Properties after an alarm)](https://github.com/NorfairKing/ical/issues/305)
 
 ### RFC 6868
 

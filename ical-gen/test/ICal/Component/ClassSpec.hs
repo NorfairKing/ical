@@ -43,12 +43,16 @@ spec = do
               ]
             ]
 
-  describe "parseGeneralComponent" $
+  describe "parseGeneralComponent" $ do
     -- [check:tag CalendarParseErrorGeneralComponent] Make sure that this still reaches the error.
     -- [check:tag ComponentParseErrorMissingBegin] Make sure that this still reaches the error.
     it "refuses no content lines" $
       runConformLenient (parseGeneralComponent [])
         `shouldBe` Left (CalendarParseErrorGeneralComponent ComponentParseErrorMissingBegin)
+    it "reports the properties of an event after its alarm, also outside of a calendar" $ do
+      let value = mkSimpleContentLineValue
+      runConform (parseGeneralComponent [ContentLine "BEGIN" (value "VEVENT"), ContentLine "BEGIN" (value "VALARM"), ContentLine "END" (value "VALARM"), ContentLine "UID" (value "1"), ContentLine "END" (value "VEVENT")])
+        `shouldBe` Left (HaltedBecauseOfStrictness (CalendarParseFixableErrorPropertiesAfterSubcomponent (ComponentName "VEVENT") ("UID" :| [])))
 
   describe "optionalPropertyP" $
     -- [check:tag CalendarParseFixableErrorUnparsablePropertyOmitted] Make sure that this still reaches the error.

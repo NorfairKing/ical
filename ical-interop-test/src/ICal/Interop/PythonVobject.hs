@@ -137,6 +137,26 @@ vobjectExclusions =
              ]
       )
       (everywhere (\p -> p {otherPropertyParameters = M.withoutKeys (otherPropertyParameters p) (S.fromList ["TZID", "ENCODING"])})),
+    -- vobject sorts the properties and the alarms of a VEVENT or a VTODO
+    -- together by name, so a property that it does not know can come after an
+    -- alarm, but the grammar puts every property first.
+    --
+    -- [RFC 5545 section 3.6.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.1)
+    --
+    -- @
+    -- eventc     = "BEGIN" ":" "VEVENT" CRLF
+    --              eventprop *alarmc
+    --              "END" ":" "VEVENT" CRLF
+    -- @
+    exclusion
+      "properties that sort after an alarm"
+      ( rendersInvalid (inEvent ["X-A:b", "BEGIN:VALARM", "ACTION:AUDIO", "TRIGGER:-PT5M", "END:VALARM"])
+          :| [ rendersInvalid (inTodo ["DTSTART:19960918T143000Z", "X-A:b", "BEGIN:VALARM", "ACTION:AUDIO", "TRIGGER:-PT5M", "END:VALARM"])
+             ]
+      )
+      ( everywhere (\event -> if null (eventAlarms event) then event else event {eventOtherProperties = withoutPropertiesSortedAfterAlarms (eventOtherProperties event)})
+          . everywhere (\todo -> if null (todoAlarms todo) then todo else todo {todoOtherProperties = withoutPropertiesSortedAfterAlarms (todoOtherProperties todo)})
+      ),
     -- vobject keeps only the first value of the CATEGORIES of a calendar.
     exclusion
       "more than one value in the CATEGORIES of a calendar"
@@ -507,6 +527,11 @@ withoutOtherPropertiesNotReadAsText ::
   Map ContentLineName (NonEmpty OtherProperty) ->
   Map ContentLineName (NonEmpty OtherProperty)
 withoutOtherPropertiesNotReadAsText = M.mapMaybe (NE.nonEmpty . NE.filter isReadAsText)
+
+withoutPropertiesSortedAfterAlarms ::
+  Map ContentLineName (NonEmpty OtherProperty) ->
+  Map ContentLineName (NonEmpty OtherProperty)
+withoutPropertiesSortedAfterAlarms = M.filterWithKey (\name _ -> CI.foldedCase (unContentLineName name) < "valarm")
 
 isReadAsText :: OtherProperty -> Bool
 isReadAsText otherProperty =
