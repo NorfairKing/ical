@@ -921,7 +921,7 @@ parseRecurrenceRule t = do
   let parseSetPart :: forall part. (Ord part, IsRecurrenceRulePart (Set part)) => Conform PropertyTypeParseError PropertyTypeFixableError Void (Set part)
       parseSetPart = do
         let name = recurrenceRulePartName (Proxy :: Proxy (Set part))
-        let values = writtenValues name
+        values <- infallible $ catMaybes <$> mapM (leaveOutPartWithoutValues name) (writtenValues name)
         infallible $ mapM_ (reportRepeatedListPart name) (NE.nonEmpty values)
         S.unions <$> mapM (recurrenceRulePartP . T.toUpper) values
 
@@ -975,6 +975,25 @@ lastRepeatedPart name values = do
     emitFixableError $
       PropertyTypeFixableErrorRecurrenceRulePartRepeated name values
   pure (NE.last values)
+
+-- | Leave out a rule part that is a list, if it has no values.
+--
+-- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+--
+-- @
+-- byhrlist    = ( hour *("," hour) )
+-- @
+--
+-- The grammar of every list needs at least one value.
+-- A part without values most likely means that there is no such restriction,
+-- which is what a rule without the part says.
+leaveOutPartWithoutValues :: Text -> Text -> Conform Void PropertyTypeFixableError Void (Maybe Text)
+leaveOutPartWithoutValues name values =
+  if T.null values
+    then do
+      emitFixableError $ PropertyTypeFixableErrorRecurrenceRulePartWithoutValues name
+      pure Nothing
+    else pure (Just values)
 
 -- | Report a rule part that occurs more than once, and that is a list.
 --
@@ -1307,10 +1326,7 @@ setP ::
   (Text -> Conform PropertyTypeParseError PropertyTypeFixableError Void part) ->
   Text ->
   Conform PropertyTypeParseError PropertyTypeFixableError Void (Set part)
-setP parser t =
-  if T.null t
-    then pure S.empty
-    else S.fromList <$> mapM parser (T.splitOn "," t)
+setP parser t = S.fromList <$> mapM parser (T.splitOn "," t)
 
 setB :: (part -> Text) -> Set part -> Text
 setB renderer set = T.intercalate "," (map renderer (S.toList set))

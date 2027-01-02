@@ -318,6 +318,9 @@ extra-source-files:
     test_resources/calendar/fixable/folded-inside-a-character.fixed
     test_resources/calendar/fixable/folded-inside-a-character.fixes
     test_resources/calendar/fixable/folded-inside-a-character.ics
+    test_resources/calendar/fixable/forbidden-rule-part-without-values.fixed
+    test_resources/calendar/fixable/forbidden-rule-part-without-values.fixes
+    test_resources/calendar/fixable/forbidden-rule-part-without-values.ics
     test_resources/calendar/fixable/forbidden-rule-part.fixed
     test_resources/calendar/fixable/forbidden-rule-part.fixes
     test_resources/calendar/fixable/forbidden-rule-part.ics
@@ -546,6 +549,9 @@ extra-source-files:
     test_resources/calendar/fixable/rrule-without-start-todo.fixed
     test_resources/calendar/fixable/rrule-without-start-todo.fixes
     test_resources/calendar/fixable/rrule-without-start-todo.ics
+    test_resources/calendar/fixable/rule-part-without-values.fixed
+    test_resources/calendar/fixable/rule-part-without-values.fixes
+    test_resources/calendar/fixable/rule-part-without-values.ics
     test_resources/calendar/fixable/rule-time-parts-with-date-start-event.fixed
     test_resources/calendar/fixable/rule-time-parts-with-date-start-event.fixes
     test_resources/calendar/fixable/rule-time-parts-with-date-start-event.ics

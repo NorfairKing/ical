@@ -83,7 +83,7 @@ spec = do
 
   describe "BySecond" $ do
     genValidSpec @BySecond
-    recurrenceRulePartSpec @(Set BySecond)
+    recurrenceRuleListPartSpec @BySecond (PropertyTypeParseErrorUnReadableBySecond "")
     -- [check:tag PropertyTypeParseErrorUnReadableBySecond] Make sure that this still reaches the error.
     recurrenceRulePartRefusesSpec @(Set BySecond) "18446744073709551616" (PropertyTypeParseErrorUnReadableBySecond "18446744073709551616")
     recurrenceRulePartExampleSpec @(Set BySecond) "1" [BySecond 1]
@@ -97,7 +97,7 @@ spec = do
 
   describe "ByMinute" $ do
     genValidSpec @ByMinute
-    recurrenceRulePartSpec @(Set ByMinute)
+    recurrenceRuleListPartSpec @ByMinute (PropertyTypeParseErrorUnReadableByMinute "")
     -- [check:tag PropertyTypeParseErrorUnReadableByMinute] Make sure that this still reaches the error.
     recurrenceRulePartRefusesSpec @(Set ByMinute) "18446744073709551616" (PropertyTypeParseErrorUnReadableByMinute "18446744073709551616")
     recurrenceRulePartExampleSpec @(Set ByMinute) "1" [ByMinute 1]
@@ -111,8 +111,7 @@ spec = do
 
   describe "ByHour" $ do
     genValidSpec @ByHour
-    recurrenceRulePartSpec @(Set ByHour)
-    recurrenceRulePartExampleSpec @(Set ByHour) "" []
+    recurrenceRuleListPartSpec @ByHour (PropertyTypeParseErrorUnReadableByHour "")
     -- [check:tag PropertyTypeParseErrorUnReadableByHour] Make sure that this still reaches the error.
     recurrenceRulePartRefusesSpec @(Set ByHour) "18446744073709551616" (PropertyTypeParseErrorUnReadableByHour "18446744073709551616")
     recurrenceRulePartExampleSpec @(Set ByHour) "1" [ByHour 1]
@@ -126,7 +125,7 @@ spec = do
 
   describe "ByDay" $ do
     genValidSpec @ByDay
-    recurrenceRulePartSpec @(Set ByDay)
+    recurrenceRuleListPartSpec @ByDay (PropertyTypeParseErrorUnReadableByDay "")
     it "parses a positive ordinal with a sign" $ do
       actual <- shouldConformStrict $ recurrenceRulePartP "+1MO"
       actual `shouldBe` ([ByDaySpecific 1 Monday] :: Set ByDay)
@@ -186,7 +185,7 @@ spec = do
 
   describe "ByMonthDay" $ do
     genValidSpec @ByMonthDay
-    recurrenceRulePartSpec @(Set ByMonthDay)
+    recurrenceRuleListPartSpec @ByMonthDay (PropertyTypeParseErrorUnReadableByMonthDay "")
     -- [check:tag PropertyTypeParseErrorUnReadableByMonthDay] Make sure that this still reaches the error.
     recurrenceRulePartRefusesSpec @(Set ByMonthDay) "18446744073709551617" (PropertyTypeParseErrorUnReadableByMonthDay "18446744073709551617")
     recurrenceRulePartExampleSpec @(Set ByMonthDay) "1" [ByMonthDay 1]
@@ -201,7 +200,7 @@ spec = do
 
   describe "ByYearDay" $ do
     genValidSpec @ByYearDay
-    recurrenceRulePartSpec @(Set ByYearDay)
+    recurrenceRuleListPartSpec @ByYearDay (PropertyTypeParseErrorUnReadableByYearDay "")
     -- [check:tag PropertyTypeParseErrorUnReadableByYearDay] Make sure that this still reaches the error.
     recurrenceRulePartRefusesSpec @(Set ByYearDay) "18446744073709551617" (PropertyTypeParseErrorUnReadableByYearDay "18446744073709551617")
     recurrenceRulePartExampleSpec @(Set ByYearDay) "1" [ByYearDay 1]
@@ -216,7 +215,7 @@ spec = do
 
   describe "ByWeekNo" $ do
     genValidSpec @ByWeekNo
-    recurrenceRulePartSpec @(Set ByWeekNo)
+    recurrenceRuleListPartSpec @ByWeekNo (PropertyTypeParseErrorUnReadableByWeekNo "")
     -- [check:tag PropertyTypeParseErrorUnReadableByWeekNo] Make sure that this still reaches the error.
     recurrenceRulePartRefusesSpec @(Set ByWeekNo) "18446744073709551617" (PropertyTypeParseErrorUnReadableByWeekNo "18446744073709551617")
     recurrenceRulePartExampleSpec @(Set ByWeekNo) "1" [ByWeekNo 1]
@@ -233,7 +232,7 @@ spec = do
     genValidSpec @Month
   describe "ByMonth" $ do
     genValidSpec @ByMonth
-    recurrenceRulePartSpec @(Set ByMonth)
+    recurrenceRuleListPartSpec @ByMonth (PropertyTypeParseErrorUnReadableByMonth "")
     -- [check:tag PropertyTypeParseErrorUnReadableByMonth] Make sure that this still reaches the error.
     recurrenceRulePartRefusesSpec @(Set ByMonth) "18446744073709551617" (PropertyTypeParseErrorUnReadableByMonth "18446744073709551617")
     recurrenceRulePartRefusesSpec @(Set ByMonth) "13" (PropertyTypeParseErrorUnReadableByMonth "13")
@@ -245,7 +244,7 @@ spec = do
       checkCoverage $
         forAllValid $ \setPos ->
           cover 1 (abs (unBySetPos setPos) == 366) "bound" True
-    recurrenceRulePartSpec @(Set BySetPos)
+    recurrenceRuleListPartSpec @BySetPos (PropertyTypeParseErrorUnReadableBySetPos "")
     -- [check:tag PropertyTypeParseErrorUnReadableBySetPos] Make sure that this still reaches the error.
     recurrenceRulePartRefusesSpec @(Set BySetPos) "18446744073709551617" (PropertyTypeParseErrorUnReadableBySetPos "18446744073709551617")
     recurrenceRulePartExampleSpec @(Set BySetPos) "1" [BySetPos 1]
@@ -600,6 +599,63 @@ spec = do
           case runConformLenient (parseRecurrenceRule (T.intercalate ";" [rendered, rendered])) of
             Left err -> expectationFailure $ displayException err
             Right (actual, _) -> actual `shouldBe` rule
+
+    -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+    --
+    -- @
+    -- byhrlist    = ( hour *("," hour) )
+    -- @
+    describe "rule parts without values" $ do
+      let withoutValues = PropertyTypeFixableErrorRecurrenceRulePartWithoutValues
+      let leftOut :: [(Text, Text, [PropertyTypeFixableError])]
+          leftOut =
+            [ ("FREQ=YEARLY;BYSECOND=", "FREQ=YEARLY", [withoutValues "BYSECOND"]),
+              ("FREQ=YEARLY;BYMINUTE=", "FREQ=YEARLY", [withoutValues "BYMINUTE"]),
+              ("FREQ=YEARLY;BYHOUR=", "FREQ=YEARLY", [withoutValues "BYHOUR"]),
+              ("FREQ=YEARLY;BYDAY=", "FREQ=YEARLY", [withoutValues "BYDAY"]),
+              ("FREQ=YEARLY;BYMONTHDAY=", "FREQ=YEARLY", [withoutValues "BYMONTHDAY"]),
+              ("FREQ=YEARLY;BYYEARDAY=", "FREQ=YEARLY", [withoutValues "BYYEARDAY"]),
+              ("FREQ=YEARLY;BYWEEKNO=", "FREQ=YEARLY", [withoutValues "BYWEEKNO"]),
+              ("FREQ=YEARLY;BYMONTH=", "FREQ=YEARLY", [withoutValues "BYMONTH"]),
+              ("FREQ=YEARLY;BYSETPOS=", "FREQ=YEARLY", [withoutValues "BYSETPOS"]),
+              ("FREQ=DAILY;BYHOUR", "FREQ=DAILY", [withoutValues "BYHOUR"]),
+              ("FREQ=DAILY;byhour=", "FREQ=DAILY", [withoutValues "BYHOUR"]),
+              ("FREQ=WEEKLY;BYMONTHDAY=", "FREQ=WEEKLY", [withoutValues "BYMONTHDAY"]),
+              ("FREQ=YEARLY;BYWEEKNO=;BYDAY=1MO", "FREQ=YEARLY;BYDAY=1MO", [withoutValues "BYWEEKNO"]),
+              ("FREQ=WEEKLY;BYDAY=;BYDAY=MO", "FREQ=WEEKLY;BYDAY=MO", [withoutValues "BYDAY"]),
+              ("FREQ=WEEKLY;BYDAY=;BYDAY=", "FREQ=WEEKLY", [withoutValues "BYDAY", withoutValues "BYDAY"]),
+              ( "FREQ=WEEKLY;BYDAY=;BYSETPOS=1",
+                "FREQ=WEEKLY",
+                [withoutValues "BYDAY", PropertyTypeFixableErrorRecurrenceRuleLoneBySetPosIgnored "1"]
+              )
+            ]
+      forM_ leftOut $ \(input, fixed, fixableErrors) -> do
+        it (unwords ["refuses", T.unpack input, "strictly"]) $
+          case runConformStrict (parseRecurrenceRule input) of
+            Left _ -> pure ()
+            Right rule -> expectationFailure $ unwords ["Should have failed but parsed:", show @RecurrenceRule rule]
+        it (unwords ["reads", T.unpack input, "leniently as", T.unpack fixed]) $ do
+          expected <- shouldConformStrict $ parseRecurrenceRule fixed
+          runConformLenient (parseRecurrenceRule input)
+            `shouldBe` Right
+              ( expected,
+                Notes
+                  { notesFixableErrors = fixableErrors,
+                    notesWarnings = []
+                  }
+              )
+      propertyTypeRefusesSpec @RecurrenceRule
+        (mkSimpleContentLineValue "FREQ=WEEKLY;BYDAY=;BYSETPOS=2")
+        (PropertyTypeParseErrorRecurrenceRuleLoneBySetPos "2")
+      propertyTypeRefusesSpec @RecurrenceRule
+        (mkSimpleContentLineValue "FREQ=DAILY;BYHOUR=,")
+        (PropertyTypeParseErrorUnReadableByHour "")
+      propertyTypeRefusesSpec @RecurrenceRule
+        (mkSimpleContentLineValue "FREQ=WEEKLY;BYDAY=MO,")
+        (PropertyTypeParseErrorUnReadableByDay "")
+      propertyTypeRefusesSpec @RecurrenceRule
+        (mkSimpleContentLineValue "FREQ=DAILY;INTERVAL=")
+        (PropertyTypeParseErrorUnReadableInterval "")
 
     describe "forbidden combinations of rule parts" $ do
       let refused :: [(Text, PropertyTypeParseError)]
