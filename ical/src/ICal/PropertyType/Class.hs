@@ -141,6 +141,26 @@ data PropertyTypeParseError
     -- property).
     -- @
     PropertyTypeParseErrorRecurrenceRulePartUnsupported !Text !Text
+  | -- | A rule part that the frequency of the rule does not allow
+    --
+    -- The frequency, the rule part name and its value.
+    --
+    -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+    --
+    -- @
+    -- The term "N/A" means that the corresponding BYxxx rule part MUST
+    -- NOT be used with the corresponding FREQ value.
+    -- @
+    PropertyTypeParseErrorRecurrenceRulePartForbidden !Text !Text !Text
+  | -- | A BYSETPOS without any other BYxxx rule part, that selects no instances
+    --
+    -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+    --
+    -- @
+    -- It MUST only be used in conjunction with another
+    -- BYxxx rule part.
+    -- @
+    PropertyTypeParseErrorRecurrenceRuleLoneBySetPos !Text
   | PropertyTypeParseErrorUnknownFrequency !Text
   | PropertyTypeParseErrorUnReadableInterval !Text
   | PropertyTypeParseErrorUnReadableCount !Text
@@ -202,6 +222,12 @@ instance Exception PropertyTypeParseError where
     -- [check:ref PropertyTypeParseErrorRecurrenceRulePartUnsupported]
     PropertyTypeParseErrorRecurrenceRulePartUnsupported name t ->
       unwords ["Recurrence rule part", T.unpack name, "is not supported, and the rule would recur on other dates without it:", show @Text t]
+    -- [check:ref PropertyTypeParseErrorRecurrenceRulePartForbidden]
+    PropertyTypeParseErrorRecurrenceRulePartForbidden frequency name t ->
+      unwords ["Recurrence rule part", T.unpack name, "must not be used with the frequency", concat [T.unpack frequency, ","], "and the rule would recur on other dates without it:", show @Text t]
+    -- [check:ref PropertyTypeParseErrorRecurrenceRuleLoneBySetPos]
+    PropertyTypeParseErrorRecurrenceRuleLoneBySetPos t ->
+      unwords ["Recurrence rule part BYSETPOS must only be used with another BYxxx rule part, and the rule would recur on other dates without it:", show @Text t]
     -- [check:ref PropertyTypeParseErrorUnparseableFloatingPoint]
     PropertyTypeParseErrorUnparseableFloatingPoint t -> unwords ["Unparseable Floating point number", show @Text t]
     -- [check:ref PropertyTypeParseErrorUnknownFrequency]
@@ -288,6 +314,29 @@ data PropertyTypeFixableError
     -- only be specified once.
     -- @
     PropertyTypeFixableErrorRecurrenceRuleListPartRepeated !Text !(NonEmpty Text)
+  | -- | A BYDAY with numbers in a rule that does not allow them, which were
+    -- ignored
+    --
+    -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+    --
+    -- @
+    -- The BYDAY rule part MUST
+    -- NOT be specified with a numeric value when the FREQ rule part is
+    -- not set to MONTHLY or YEARLY.  Furthermore, the BYDAY rule part
+    -- MUST NOT be specified with a numeric value with the FREQ rule part
+    -- set to YEARLY when the BYWEEKNO rule part is specified.
+    -- @
+    PropertyTypeFixableErrorRecurrenceRuleByDayNumbersIgnored !Text
+  | -- | A BYSETPOS without any other BYxxx rule part, which was ignored because
+    -- it selects every instance
+    --
+    -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+    --
+    -- @
+    -- It MUST only be used in conjunction with another
+    -- BYxxx rule part.
+    -- @
+    PropertyTypeFixableErrorRecurrenceRuleLoneBySetPosIgnored !Text
   | -- | A float outside the grammar, which was read as Haskell reads a number
     --
     -- [section 3.3.7](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.7)
@@ -364,6 +413,12 @@ instance Exception PropertyTypeFixableError where
     -- [check:ref PropertyTypeFixableErrorRecurrenceRuleListPartRepeated]
     PropertyTypeFixableErrorRecurrenceRuleListPartRepeated name values ->
       unwords ["Recurrence rule part", T.unpack name, "must occur at most once, so these were combined:", show @[Text] (NE.toList values)]
+    -- [check:ref PropertyTypeFixableErrorRecurrenceRuleByDayNumbersIgnored]
+    PropertyTypeFixableErrorRecurrenceRuleByDayNumbersIgnored t ->
+      unwords ["Recurrence rule part BYDAY must only have numbers with the frequency MONTHLY, or YEARLY without a BYWEEKNO, so the numbers were ignored:", show @Text t]
+    -- [check:ref PropertyTypeFixableErrorRecurrenceRuleLoneBySetPosIgnored]
+    PropertyTypeFixableErrorRecurrenceRuleLoneBySetPosIgnored t ->
+      unwords ["Recurrence rule part BYSETPOS must only be used with another BYxxx rule part, so it was ignored, which does not change the dates:", show @Text t]
     -- [check:ref PropertyTypeFixableErrorFloatNotInGrammar]
     PropertyTypeFixableErrorFloatNotInGrammar t ->
       unwords ["The float is not in the form that the grammar allows, so it was read as Haskell reads a number:", show @Text t]

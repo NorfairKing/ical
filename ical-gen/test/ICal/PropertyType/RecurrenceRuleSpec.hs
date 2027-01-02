@@ -601,6 +601,166 @@ spec = do
             Left err -> expectationFailure $ displayException err
             Right (actual, _) -> actual `shouldBe` rule
 
+    describe "forbidden combinations of rule parts" $ do
+      let refused :: [(Text, PropertyTypeParseError)]
+          refused =
+            [ ( "FREQ=WEEKLY;BYMONTHDAY=3",
+                PropertyTypeParseErrorRecurrenceRulePartForbidden "WEEKLY" "BYMONTHDAY" "3"
+              ),
+              ( "FREQ=DAILY;BYYEARDAY=3",
+                PropertyTypeParseErrorRecurrenceRulePartForbidden "DAILY" "BYYEARDAY" "3"
+              ),
+              ( "FREQ=WEEKLY;BYYEARDAY=3",
+                PropertyTypeParseErrorRecurrenceRulePartForbidden "WEEKLY" "BYYEARDAY" "3"
+              ),
+              ( "FREQ=MONTHLY;BYYEARDAY=3",
+                PropertyTypeParseErrorRecurrenceRulePartForbidden "MONTHLY" "BYYEARDAY" "3"
+              ),
+              ( "FREQ=SECONDLY;BYWEEKNO=1",
+                PropertyTypeParseErrorRecurrenceRulePartForbidden "SECONDLY" "BYWEEKNO" "1"
+              ),
+              ( "FREQ=MINUTELY;BYWEEKNO=1",
+                PropertyTypeParseErrorRecurrenceRulePartForbidden "MINUTELY" "BYWEEKNO" "1"
+              ),
+              ( "FREQ=HOURLY;BYWEEKNO=1",
+                PropertyTypeParseErrorRecurrenceRulePartForbidden "HOURLY" "BYWEEKNO" "1"
+              ),
+              ( "FREQ=DAILY;BYWEEKNO=1",
+                PropertyTypeParseErrorRecurrenceRulePartForbidden "DAILY" "BYWEEKNO" "1"
+              ),
+              ( "FREQ=WEEKLY;BYWEEKNO=1",
+                PropertyTypeParseErrorRecurrenceRulePartForbidden "WEEKLY" "BYWEEKNO" "1"
+              ),
+              ( "FREQ=MONTHLY;BYWEEKNO=1",
+                PropertyTypeParseErrorRecurrenceRulePartForbidden "MONTHLY" "BYWEEKNO" "1"
+              ),
+              ( "FREQ=MONTHLY;FREQ=WEEKLY;BYMONTHDAY=1",
+                PropertyTypeParseErrorRecurrenceRulePartForbidden "WEEKLY" "BYMONTHDAY" "1"
+              ),
+              ( "FREQ=WEEKLY;BYMONTHDAY=3;BYYEARDAY=4",
+                PropertyTypeParseErrorRecurrenceRulePartForbidden "WEEKLY" "BYMONTHDAY" "3"
+              ),
+              ( "FREQ=DAILY;BYDAY=1MO;BYWEEKNO=1",
+                PropertyTypeParseErrorRecurrenceRulePartForbidden "DAILY" "BYWEEKNO" "1"
+              ),
+              ( "FREQ=WEEKLY;BYSETPOS=2",
+                PropertyTypeParseErrorRecurrenceRuleLoneBySetPos "2"
+              ),
+              ( "FREQ=MONTHLY;BYSETPOS=-2,3",
+                PropertyTypeParseErrorRecurrenceRuleLoneBySetPos "-2,3"
+              )
+            ]
+      -- [check:tag PropertyTypeParseErrorRecurrenceRulePartForbidden] Make sure that this still reaches the error.
+      -- [check:tag PropertyTypeParseErrorRecurrenceRuleLoneBySetPos] Make sure that this still reaches the error.
+      forM_ refused $ \(input, parseError) ->
+        propertyTypeRefusesSpec @RecurrenceRule (mkSimpleContentLineValue input) parseError
+      let repaired :: [(Text, Text, [PropertyTypeFixableError])]
+          repaired =
+            [ ( "FREQ=SECONDLY;BYDAY=1MO",
+                "FREQ=SECONDLY;BYDAY=MO",
+                [ PropertyTypeFixableErrorRecurrenceRuleByDayNumbersIgnored "1MO"
+                ]
+              ),
+              ( "FREQ=MINUTELY;BYDAY=1MO",
+                "FREQ=MINUTELY;BYDAY=MO",
+                [ PropertyTypeFixableErrorRecurrenceRuleByDayNumbersIgnored "1MO"
+                ]
+              ),
+              ( "FREQ=HOURLY;BYDAY=1MO",
+                "FREQ=HOURLY;BYDAY=MO",
+                [ PropertyTypeFixableErrorRecurrenceRuleByDayNumbersIgnored "1MO"
+                ]
+              ),
+              ( "FREQ=DAILY;BYDAY=1MO",
+                "FREQ=DAILY;BYDAY=MO",
+                [ PropertyTypeFixableErrorRecurrenceRuleByDayNumbersIgnored "1MO"
+                ]
+              ),
+              ( "FREQ=WEEKLY;BYDAY=1MO",
+                "FREQ=WEEKLY;BYDAY=MO",
+                [ PropertyTypeFixableErrorRecurrenceRuleByDayNumbersIgnored "1MO"
+                ]
+              ),
+              ( "FREQ=WEEKLY;BYDAY=TU,1MO,-1MO",
+                "FREQ=WEEKLY;BYDAY=MO,TU",
+                [ PropertyTypeFixableErrorRecurrenceRuleByDayNumbersIgnored "TU,-1MO,1MO"
+                ]
+              ),
+              ( "FREQ=YEARLY;BYWEEKNO=1;BYDAY=1MO",
+                "FREQ=YEARLY;BYWEEKNO=1;BYDAY=MO",
+                [ PropertyTypeFixableErrorRecurrenceRuleByDayNumbersIgnored "1MO"
+                ]
+              ),
+              ( "FREQ=YEARLY;BYWEEKNO=1;BYDAY=MO;BYDAY=1MO",
+                "FREQ=YEARLY;BYWEEKNO=1;BYDAY=MO",
+                [ PropertyTypeFixableErrorRecurrenceRuleListPartRepeated "BYDAY" ("MO" :| ["1MO"]),
+                  PropertyTypeFixableErrorRecurrenceRuleByDayNumbersIgnored "MO,1MO"
+                ]
+              ),
+              ( "FREQ=WEEKLY;BYSETPOS=1",
+                "FREQ=WEEKLY",
+                [ PropertyTypeFixableErrorRecurrenceRuleLoneBySetPosIgnored "1"
+                ]
+              ),
+              ( "FREQ=WEEKLY;BYSETPOS=-1",
+                "FREQ=WEEKLY",
+                [ PropertyTypeFixableErrorRecurrenceRuleLoneBySetPosIgnored "-1"
+                ]
+              ),
+              ( "FREQ=WEEKLY;BYSETPOS=1,-1",
+                "FREQ=WEEKLY",
+                [ PropertyTypeFixableErrorRecurrenceRuleLoneBySetPosIgnored "-1,1"
+                ]
+              ),
+              ( "FREQ=MONTHLY;BYSETPOS=1,2",
+                "FREQ=MONTHLY",
+                [ PropertyTypeFixableErrorRecurrenceRuleLoneBySetPosIgnored "1,2"
+                ]
+              )
+            ]
+      forM_ repaired $ \(input, fixed, fixableErrors) -> do
+        it (unwords ["refuses", T.unpack input, "strictly"]) $
+          case runConformStrict (parseRecurrenceRule input) of
+            Left _ -> pure ()
+            Right rule -> expectationFailure $ unwords ["Should have failed but parsed:", show @RecurrenceRule rule]
+        it (unwords ["reads", T.unpack input, "leniently as", T.unpack fixed]) $ do
+          expected <- shouldConformStrict $ parseRecurrenceRule fixed
+          runConformLenient (parseRecurrenceRule input)
+            `shouldBe` Right
+              ( expected,
+                Notes
+                  { notesFixableErrors = fixableErrors,
+                    notesWarnings = []
+                  }
+              )
+      describe "in any rule with another frequency and other days" $ do
+        it "parses strictly exactly when the rule is valid" $
+          forAllValid $ \rule ->
+            forAllValid $ \frequency ->
+              forAllValid $ \byDay -> do
+                let combined =
+                      rule
+                        { recurrenceRuleFrequency = frequency,
+                          recurrenceRuleByDay = byDay
+                        }
+                case runConformStrict (parseRecurrenceRule (renderRecurrenceRule combined)) of
+                  Left _ -> isValid combined `shouldBe` False
+                  Right actual -> do
+                    shouldBeValid combined
+                    actual `shouldBe` combined
+        it "parses leniently only into valid rules" $
+          forAllValid $ \rule ->
+            forAllValid $ \frequency ->
+              forAllValid $ \byDay -> do
+                let combined =
+                      rule
+                        { recurrenceRuleFrequency = frequency,
+                          recurrenceRuleByDay = byDay
+                        }
+                case runConformLenient (parseRecurrenceRule (renderRecurrenceRule combined)) of
+                  Left _ -> pure ()
+                  Right (actual, _) -> shouldBeValid actual
+
   describe "makeRecurrenceRule" $
     it "leaves out every optional rule part" $
       forAllValid $ \frequency ->

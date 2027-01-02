@@ -689,6 +689,21 @@
   `COUNT=5`, as the fixable error
   `PropertyTypeFixableErrorRecurrenceRulePartRepeated`.
   A rule of which a repeated part does not parse is omitted.
+* Strict parsing refuses a recurrence rule with rule parts that RFC 5545 section
+  3.3.10 does not allow together. Before, it parsed them into a rule that is not
+  valid.
+  Lenient parsing omits an `RRULE` with a `BYMONTHDAY`, `BYYEARDAY` or `BYWEEKNO`
+  that its `FREQ` does not allow, such as `FREQ=WEEKLY;BYMONTHDAY=3`, because it
+  would recur more often without that part:
+  `PropertyTypeParseErrorRecurrenceRulePartForbidden`.
+  Before, `ical-recurrence` ignored the part, so the event recurred every week.
+  In a `BYDAY` that may not have numbers, lenient parsing ignores the numbers, as
+  the fixable error `PropertyTypeFixableErrorRecurrenceRuleByDayNumbersIgnored`.
+  A `BYSETPOS` without any other `BY...` part is ignored if it has a 1 or a -1,
+  which selects every instance, as the fixable error
+  `PropertyTypeFixableErrorRecurrenceRuleLoneBySetPosIgnored`.
+  With only other positions, the `RRULE` is omitted:
+  `PropertyTypeParseErrorRecurrenceRuleLoneBySetPos`.
 * An integer outside the grammar, such as `SEQUENCE:0x10`, `COUNT=+1` or
   `BYHOUR=007`, is now a fixable error,
   `PropertyTypeFixableErrorIntegerNotInGrammar`, instead of being accepted.

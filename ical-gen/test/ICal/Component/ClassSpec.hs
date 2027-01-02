@@ -73,7 +73,7 @@ spec = do
                 notesWarnings = []
               }
           )
-  describe "otherPropertiesP" $
+  describe "otherPropertiesP" $ do
     -- [check:tag PropertyTypeParseErrorTimeStr] Make sure that this still reaches the error.
     it "says why it omits a property whose value does not fit its value type" $ do
       let value =
@@ -86,6 +86,16 @@ spec = do
           ( M.empty,
             Notes
               { notesFixableErrors = [CalendarParseFixableErrorUnparsablePropertyOmitted (ContentLine "X-A" value) (Left (PropertyParseErrorPropertyType (PropertyTypeParseErrorTimeStr "%0Y%m%d" "a")))],
+                notesWarnings = []
+              }
+          )
+    it "omits a property whose value parses but is not valid" $ do
+      let value = mkSimpleContentLineValue "a\DELb"
+      runConformLenient (otherPropertiesP S.empty (M.singleton "X-A" (value :| [])))
+        `shouldBe` Right
+          ( M.empty,
+            Notes
+              { notesFixableErrors = [CalendarParseFixableErrorInvalidPropertyOmitted (ContentLine "X-A" value)],
                 notesWarnings = []
               }
           )

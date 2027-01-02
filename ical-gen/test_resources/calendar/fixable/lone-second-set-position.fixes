@@ -1,0 +1,1 @@
+Property omitted because it did not parse: ContentLine {contentLineName = ContentLineName {unContentLineName = "RRULE"}, contentLineValue = ContentLineValue {contentLineValueParams = fromList [], contentLineValueRaw = "FREQ=WEEKLY;BYSETPOS=2"}} Recurrence rule part BYSETPOS must only be used with another BYxxx rule part, and the rule would recur on other dates without it: "2"

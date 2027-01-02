@@ -868,6 +868,38 @@ spec = do
                   )
               ]
             ),
+            ( [relfile|forbidden-rule-part.ics|],
+              [ ICalParseFixableErrorCalendar
+                  ( CalendarParseFixableErrorUnparsablePropertyOmitted
+                      (ContentLine "RRULE" (mkSimpleContentLineValue "FREQ=WEEKLY;BYMONTHDAY=3"))
+                      (Left (PropertyParseErrorPropertyType (PropertyTypeParseErrorRecurrenceRulePartForbidden "WEEKLY" "BYMONTHDAY" "3")))
+                  )
+              ]
+            ),
+            -- [check:tag PropertyTypeFixableErrorRecurrenceRuleByDayNumbersIgnored] Make sure that this still reaches the error.
+            ( [relfile|numbered-day-in-weekly-rule.ics|],
+              [ ICalParseFixableErrorCalendar
+                  ( CalendarParseFixableErrorProperty
+                      (PropertyFixableErrorPropertyType (PropertyTypeFixableErrorRecurrenceRuleByDayNumbersIgnored "1MO"))
+                  )
+              ]
+            ),
+            -- [check:tag PropertyTypeFixableErrorRecurrenceRuleLoneBySetPosIgnored] Make sure that this still reaches the error.
+            ( [relfile|lone-first-set-position.ics|],
+              [ ICalParseFixableErrorCalendar
+                  ( CalendarParseFixableErrorProperty
+                      (PropertyFixableErrorPropertyType (PropertyTypeFixableErrorRecurrenceRuleLoneBySetPosIgnored "1"))
+                  )
+              ]
+            ),
+            ( [relfile|lone-second-set-position.ics|],
+              [ ICalParseFixableErrorCalendar
+                  ( CalendarParseFixableErrorUnparsablePropertyOmitted
+                      (ContentLine "RRULE" (mkSimpleContentLineValue "FREQ=WEEKLY;BYSETPOS=2"))
+                      (Left (PropertyParseErrorPropertyType (PropertyTypeParseErrorRecurrenceRuleLoneBySetPos "2")))
+                  )
+              ]
+            ),
             -- [check:tag PropertyTypeFixableErrorRecurrenceRulePartUnknown] Make sure that this still reaches the error.
             ( [relfile|unknown-rule-part.ics|],
               [ ICalParseFixableErrorCalendar

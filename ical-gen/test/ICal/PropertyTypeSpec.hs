@@ -304,6 +304,8 @@ spec = do
               PropertyTypeParseErrorRecurrenceRulePartNotFound "FREQ",
               PropertyTypeParseErrorRecurrenceRulePartOutOfRange "BYHOUR" "24",
               PropertyTypeParseErrorRecurrenceRulePartUnsupported "RSCALE" "CHINESE",
+              PropertyTypeParseErrorRecurrenceRulePartForbidden "WEEKLY" "BYMONTHDAY" "3",
+              PropertyTypeParseErrorRecurrenceRuleLoneBySetPos "2",
               PropertyTypeParseErrorUnknownFrequency "FORTNIGHTLY",
               PropertyTypeParseErrorUnReadableInterval "foo",
               PropertyTypeParseErrorUnReadableCount "foo",
