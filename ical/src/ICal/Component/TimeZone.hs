@@ -34,9 +34,11 @@ import Data.List.NonEmpty (NonEmpty)
 import qualified Data.List.NonEmpty as NE
 import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as M
+import Data.Maybe (catMaybes)
 import Data.Proxy
 import Data.Set (Set)
 import qualified Data.Set as S
+import qualified Data.Set.NonEmpty as NES
 import Data.Validity
 import Data.Validity.Text ()
 import Data.Validity.Time ()
@@ -1021,7 +1023,9 @@ observanceP Component {..} = do
   observanceOtherProperties <- otherPropertiesP observancePropertyNames componentProperties
   pure Observance {..}
 
--- | Leave out every RDATE of an observance that is not in local time.
+-- | Leave out every onset in an RDATE of an observance that is not in local time.
+--
+-- This reports them as an RDATE that has only those onsets.
 --
 -- [section 3.6.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.5)
 --
@@ -1036,10 +1040,19 @@ omitRecurrenceDateTimesNotLocal ::
   Set RecurrenceDateTimes ->
   Conform Void CalendarParseFixableError Void (Set RecurrenceDateTimes)
 omitRecurrenceDateTimesNotLocal recurrenceDateTimes = do
-  let (local, notLocal) = S.partition isObservanceRecurrenceDateTimes recurrenceDateTimes
-  forM_ notLocal $ \rdate ->
-    emitFixableError $ CalendarParseFixableErrorInvalidPropertyOmitted $ propertyContentLineB rdate
-  pure local
+  let omit :: RecurrenceDateTimes -> Conform Void CalendarParseFixableError Void ()
+      omit = emitFixableError . CalendarParseFixableErrorInvalidPropertyOmitted . propertyContentLineB
+  let fromDateTimes :: Set DateTime -> Maybe RecurrenceDateTimes
+      fromDateTimes = fmap (RecurrenceDateTimes . DateTimes) . NES.nonEmptySet
+  let omitNotLocal :: RecurrenceDateTimes -> Conform Void CalendarParseFixableError Void (Maybe RecurrenceDateTimes)
+      omitNotLocal rdate = case rdate of
+        RecurrenceDateTimes dateTimes -> do
+          let (local, notLocal) = S.partition isFloatingDateTime (NES.toSet (unDateTimes dateTimes))
+          forM_ (fromDateTimes notLocal) omit
+          pure $ fromDateTimes local
+        RecurrenceDateTimesDates _ -> Nothing <$ omit rdate
+        RecurrenceDateTimesPeriods _ -> Nothing <$ omit rdate
+  S.fromList . catMaybes <$> mapM omitNotLocal (S.toList recurrenceDateTimes)
 
 isObservanceRecurrenceDateTimes :: RecurrenceDateTimes -> Bool
 isObservanceRecurrenceDateTimes = \case
