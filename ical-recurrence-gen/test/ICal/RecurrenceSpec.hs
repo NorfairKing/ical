@@ -14,6 +14,7 @@ import qualified Data.Map.Strict as M
 import Data.Maybe
 import Data.Set (Set)
 import qualified Data.Set as S
+import qualified Data.Set.NonEmpty as NES
 import Data.Text (Text)
 import qualified Data.Text as T
 import qualified Data.Text.Encoding as TE
@@ -1427,6 +1428,57 @@ spec = do
                            (UID "test")
                            (DateTimeStartDateTime (DateTimeUTC (WholeUTCTime (fromGregorian 2020 02 05) 0)))
                        ]
+    -- [check:tag RecurrenceFixableErrorNotLeapSecond] Make sure that this still reaches the error.
+    it "reports each second 60 once that is a leap second only at the offset of another part of the year" $ do
+      contents <- TE.decodeUtf8 <$> SB.readFile "test_resources/calendar/fixable/second-60-at-other-offset.ics"
+      fixableErrorsOf limit contents
+        `shouldReturn` [ RecurrenceFixableErrorNotLeapSecond
+                           (UTCOffset (-18000))
+                           (WholeLocalTime (fromGregorian 2020 01 dayOfMonth) (WholeTimeOfDay 19 59 60))
+                       | dayOfMonth <- [15, 16, 17, 20, 22, 23, 16]
+                       ]
+    it "lets a period to a second 60 that is not a leap second last one second" $ do
+      contents <- TE.decodeUtf8 <$> SB.readFile "test_resources/calendar/fixable/second-60-at-other-offset.ics"
+      calendar <- shouldConform $ parseVCalendar contents
+      let at :: Word8 -> WholeLocalTime
+          at second = WholeLocalTime (fromGregorian 2020 01 15) (WholeTimeOfDay 19 59 second)
+      let start = DateTimeStartDateTime $ DateTimeZoned "America/New_York" $ WholeLocalTime (fromGregorian 2020 01 01) wholeMidnight
+      let period = PeriodZoned "America/New_York" $ LocalPeriodStartEnd (at 59) (at 60)
+      runConformLenient (runCalendarR limit calendar (recurRecurrenceDateTimes () start Nothing (S.singleton (RecurrenceDateTimesPeriods (NES.singleton period)))))
+        `shouldBe` Right
+          ( S.singleton $
+              Occurrence
+                { occurrenceComponent = (),
+                  occurrenceStart = Just $ DateTimeStartDateTime $ DateTimeZoned "America/New_York" $ at 59,
+                  occurrenceEnd = Just $ Right $ DurationTime $ DurTime SignPositive 0 0 1
+                },
+            Notes
+              { notesFixableErrors = [RecurrenceFixableErrorNotLeapSecond (UTCOffset (-18000)) (at 60)],
+                notesWarnings = []
+              }
+          )
+    it "reports a second 60 in a DTSTART once without a DTEND" $ do
+      contents <- TE.decodeUtf8 <$> SB.readFile "test_resources/calendar/fixable/second-60-at-other-offset.ics"
+      calendar <- shouldConform $ parseVCalendar contents
+      let localTime = WholeLocalTime (fromGregorian 2020 01 15) (WholeTimeOfDay 19 59 60)
+      let event =
+            (makeEvent (UID "b") (DateTimeStamp (WholeUTCTime (fromGregorian 2020 01 01) 0)))
+              { eventDateTimeStart = Just $ DateTimeStartDateTime $ DateTimeZoned "America/New_York" localTime
+              }
+      let read59 = DateTimeZoned "America/New_York" $ interpretLeapSecond localTime
+      runConformLenient (runCalendarR limit calendar (S.toList . allOccurrences <$> recurEvents limit [event]))
+        `shouldBe` Right
+          ( [ Occurrence
+                { occurrenceComponent = event,
+                  occurrenceStart = Just $ DateTimeStartDateTime read59,
+                  occurrenceEnd = Just $ Left $ RecurrenceEndDateTime read59
+                }
+            ],
+            Notes
+              { notesFixableErrors = [RecurrenceFixableErrorNotLeapSecond (UTCOffset (-18000)) localTime],
+                notesWarnings = []
+              }
+          )
     describe "overrides around the limit" $ do
       let day :: Int -> Day
           day = fromGregorian 2026 01

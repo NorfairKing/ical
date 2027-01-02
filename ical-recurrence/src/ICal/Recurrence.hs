@@ -49,6 +49,7 @@ import Control.Applicative
 import Control.Monad
 import Control.Monad.Reader
 import Data.Bifunctor (first)
+import Data.Bitraversable (bitraverse)
 import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.List.NonEmpty as NE
 import Data.Map.Strict (Map)
@@ -62,6 +63,7 @@ import Data.Void
 import ICal
 import ICal.Recurrence.RecurrenceRule
 import ICal.Recurrence.Types
+import ICal.Repair (infallible)
 
 -- | Everything in a calendar that recurs
 --
@@ -113,7 +115,88 @@ recur ::
   Time.Day ->
   [Recurring component] ->
   R (Map UID (Set (Occurrence component)))
-recur limit = traverse (recurGroup limit) . groupByUID
+recur limit = mapM recurringAtOffsets >=> traverse (recurGroup limit) . groupByUID
+
+-- | Read each second 60 in the start, the end and the RECURRENCE-ID that is not
+-- a leap second as the second 59.
+--
+-- This comes before anything that is computed from them, so that it reports
+-- each only once.
+recurringAtOffsets :: Recurring component -> R (Recurring component)
+recurringAtOffsets (Recurring component uid sequenceNumber mRecurrenceIdentifier mStart mEnd recurrence) = do
+  newRecurrenceIdentifier <- mapM recurrenceIdentifierAtOffset mRecurrenceIdentifier
+  newStart <- mapM dateTimeStartAtOffset mStart
+  let endAtStart :: DateTimeStart -> Either RecurrenceEnd Duration
+      endAtStart = \case
+        DateTimeStartDate date -> Left $ RecurrenceEndDate date
+        DateTimeStartDateTime dateTime -> Left $ RecurrenceEndDateTime dateTime
+  -- An event without an end in the calendar ends at its start, which is reported
+  -- already.
+  newEnd <-
+    if mEnd == fmap endAtStart mStart
+      then pure $ fmap endAtStart newStart
+      else mapM (bitraverse recurrenceEndAtOffset pure) mEnd
+  pure $ Recurring component uid sequenceNumber newRecurrenceIdentifier newStart newEnd recurrence
+
+recurrenceIdentifierAtOffset :: RecurrenceIdentifier -> R RecurrenceIdentifier
+recurrenceIdentifierAtOffset = \case
+  RecurrenceIdentifierDate range date -> pure $ RecurrenceIdentifierDate range date
+  RecurrenceIdentifierDateTime range dateTime -> RecurrenceIdentifierDateTime range <$> dateTimeAtOffset dateTime
+
+dateTimeStartAtOffset :: DateTimeStart -> R DateTimeStart
+dateTimeStartAtOffset = \case
+  DateTimeStartDate date -> pure $ DateTimeStartDate date
+  DateTimeStartDateTime dateTime -> DateTimeStartDateTime <$> dateTimeAtOffset dateTime
+
+recurrenceEndAtOffset :: RecurrenceEnd -> R RecurrenceEnd
+recurrenceEndAtOffset = \case
+  RecurrenceEndDate date -> pure $ RecurrenceEndDate date
+  RecurrenceEndDateTime dateTime -> RecurrenceEndDateTime <$> dateTimeAtOffset dateTime
+
+exceptionDateTimesAtOffset :: ExceptionDateTimes -> R ExceptionDateTimes
+exceptionDateTimesAtOffset = \case
+  ExceptionDateTimesDates dates -> pure $ ExceptionDateTimesDates dates
+  ExceptionDateTimes dateTimes ->
+    ExceptionDateTimes . DateTimes . NES.fromList <$> mapM dateTimeAtOffset (NES.toList (unDateTimes dateTimes))
+
+-- | Read a second 60 that is not a leap second as the second 59.
+--
+-- This needs the offset from UTC, so it leaves a date-time as it is that is
+-- floating, or in a time zone that the calendar does not define.
+dateTimeAtOffset :: DateTime -> R DateTime
+dateTimeAtOffset dateTime = case dateTime of
+  DateTimeFloating _ -> pure dateTime
+  DateTimeUTC _ -> pure dateTime
+  DateTimeZoned tzid localTime -> do
+    mTransitions <- asks (M.lookup tzid)
+    let mOffset :: Maybe UTCOffset
+        mOffset = do
+          transitions <- mTransitions
+          chooseResolutionOffset' (resolutionCtxFor localTime transitions) localTime
+    case mOffset of
+      Nothing -> pure dateTime
+      Just offset -> DateTimeZoned tzid <$> repairR (localTimeAtOffset offset localTime)
+
+-- | Read a second 60 that is not a leap second at this offset as the second 59.
+--
+-- [section 3.3.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.5)
+--
+-- @
+-- A time value MUST only specify the second 60 when specifying a
+-- positive leap second.
+-- @
+--
+-- @
+-- Implementations that do not support leap seconds SHOULD interpret
+-- the second 60 as equivalent to the second 59.
+-- @
+localTimeAtOffset :: UTCOffset -> WholeLocalTime -> Conform Void RecurrenceFixableError Void WholeLocalTime
+localTimeAtOffset offset localTime =
+  if utcOffsetAllowsLocalTime offset localTime
+    then pure localTime
+    else do
+      emitFixableError $ RecurrenceFixableErrorNotLeapSecond offset localTime
+      pure $ interpretLeapSecond localTime
 
 -- | The components sharing one UID, gathered
 groupByUID :: [Recurring component] -> Map UID (NonEmpty (Recurring component))
@@ -908,7 +991,8 @@ expandRecurrence limit Recurrence {..} startOccurrence =
             mKey <- mapM instanceKey (occurrenceStart occurrence)
             pure (mKey, occurrence)
       let preliminarySet = S.fromList $ M.elems $ M.fromList keyedOccurrences
-      removeExceptionDatetimesSet recurrenceExceptionDateTimes preliminarySet
+      exceptionDateTimes <- mapM exceptionDateTimesAtOffset $ S.toList recurrenceExceptionDateTimes
+      removeExceptionDatetimesSet (S.fromList exceptionDateTimes) preliminarySet
 
 -- | Compute the occurrences that the recurrence rules imply
 recurRecurrenceRules ::
@@ -1153,20 +1237,26 @@ recurRecurrenceDateTimes component dateTimeStart endOrDuration recurrenceDateTim
                 (NE.toList (NES.toList dates))
             RecurrenceDateTimes dateTimes ->
               mapM
-                (withNewStart . DateTimeStartDateTime)
+                (withNewStart . DateTimeStartDateTime <=< dateTimeAtOffset)
                 (NE.toList (NES.toList (unDateTimes dateTimes)))
             RecurrenceDateTimesPeriods periods ->
-              pure $
-                map
-                  ( \period ->
-                      let (start, endOrDurationOfPeriod) = periodStartAndEnd period
-                       in Occurrence
-                            { occurrenceComponent = component,
-                              occurrenceStart = Just $ DateTimeStartDateTime start,
-                              occurrenceEnd = Just (first RecurrenceEndDateTime endOrDurationOfPeriod)
-                            }
-                  )
-                  (NE.toList (NES.toList periods))
+              forM (NE.toList (NES.toList periods)) $ \period -> do
+                let (writtenStart, writtenEndOrDuration) = periodStartAndEnd period
+                start <- dateTimeAtOffset writtenStart
+                endOrDurationAtOffset <- bitraverse dateTimeAtOffset pure writtenEndOrDuration
+                -- Only a period from a second 59 to the second 60 after it can
+                -- become empty, and it lasts a second, like when parsing.
+                let endOrDurationOfPeriod :: Either DateTime Duration
+                    endOrDurationOfPeriod =
+                      if endOrDurationAtOffset == Left start
+                        then Right $ DurationTime $ DurTime SignPositive 0 0 1
+                        else endOrDurationAtOffset
+                pure
+                  Occurrence
+                    { occurrenceComponent = component,
+                      occurrenceStart = Just $ DateTimeStartDateTime start,
+                      occurrenceEnd = Just (first RecurrenceEndDateTime endOrDurationOfPeriod)
+                    }
 
 -- | The start, and the end or duration, of a period as date-times.
 periodStartAndEnd :: Period -> (DateTime, Either DateTime Duration)
@@ -1600,26 +1690,18 @@ resolveLocalTimeR tzid localTime = do
 
 resolveLocalTime :: TimeZone -> WholeLocalTime -> Resolv WholeUTCTime
 resolveLocalTime zone localTime = do
-  mUtcTime <- tryToResolveLocalTime zone localTime
-  case mUtcTime of
+  mOffset <- chooseResolutionOffset zone localTime
+  case mOffset of
     Nothing -> unfixableError $ RecurrenceErrorFailedToResolveLocalTime zone localTime
-    Just ut -> pure ut
+    Just offset -> utcOffsetLocalTimeToUTC offset <$> infallible (localTimeAtOffset offset localTime)
 
 -- This can only fail without any offsets, so the error always holds an empty map.
 {-# ANN resolveLocalTime' ("DisableMutation: ConstConstructor" :: String) #-}
 resolveLocalTime' :: ResolutionCtx -> WholeLocalTime -> Resolv WholeUTCTime
-resolveLocalTime' offsetMap localTime = do
-  let mUtcTime = tryToResolveLocalTime' offsetMap localTime
-  case mUtcTime of
+resolveLocalTime' offsetMap localTime =
+  case chooseResolutionOffset' offsetMap localTime of
     Nothing -> unfixableError $ RecurrenceErrorFailedToResolveLocalTimeCached offsetMap localTime
-    Just ut -> pure ut
-
-tryToResolveLocalTime :: TimeZone -> WholeLocalTime -> Resolv (Maybe WholeUTCTime)
-tryToResolveLocalTime zone localTime = do
-  mOffset <- chooseResolutionOffset zone localTime
-  pure $ do
-    offset <- mOffset
-    pure $ utcOffsetLocalTimeToUTC offset localTime
+    Just offset -> utcOffsetLocalTimeToUTC offset <$> infallible (localTimeAtOffset offset localTime)
 
 tryToResolveLocalTime' :: ResolutionCtx -> WholeLocalTime -> Maybe WholeUTCTime
 tryToResolveLocalTime' offsetMap localTime =

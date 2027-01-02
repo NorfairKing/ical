@@ -766,6 +766,14 @@
   of the later instances as they are written. Before, a start that its time zone
   skips, such as 02:30, became 03:30, which is the same instant, and a floating
   second 60 became the next second.
+* Breaking: a local time with a second 60 that is not a leap second at its exact
+  offset from UTC is a fixable error, `RecurrenceFixableErrorNotLeapSecond`, and
+  reads as the second 59. Parsing a calendar cannot find such a time when another
+  offset of its time zone would make it a leap second, such as 19:59:60 in New
+  York in winter.
+  Instances that a recurrence rule generates still read such a second 60 as the
+  second 59 without an error.
+  `tryToResolveLocalTime` is gone, because nothing used it any more.
 * Breaking: `rescheduleThisAndFuture` also takes the instances that the override
   names, as they were before the override.
 * The days and weeks of a duration are nominal when its start has a `TZID`, as RFC

@@ -37,6 +37,8 @@ extra-source-files:
     test_resources/calendar/fixable/override-of-series-without-dtstart.occ
     test_resources/calendar/fixable/overrides-only.ics
     test_resources/calendar/fixable/overrides-only.occ
+    test_resources/calendar/fixable/second-60-at-other-offset.ics
+    test_resources/calendar/fixable/second-60-at-other-offset.occ
     test_resources/calendar/journals/override.ics
     test_resources/calendar/journals/override.occ
     test_resources/calendar/negative-year-day-of-week-number.ics
