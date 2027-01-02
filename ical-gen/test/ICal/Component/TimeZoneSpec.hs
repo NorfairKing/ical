@@ -4,6 +4,7 @@
 
 module ICal.Component.TimeZoneSpec (spec) where
 
+import Conformance
 import Conformance.TestUtils
 import qualified Data.ByteString as SB
 import Data.List.NonEmpty (NonEmpty (..))
@@ -15,7 +16,9 @@ import qualified Data.Text.Encoding as TE
 import Data.Time (DayOfWeek (..), fromGregorian)
 import ICal
 import ICal.Component.Gen
+import ICal.PropertyType.Gen (genLocalTimeAtOneOf)
 import Path
+import Test.QuickCheck (forAll)
 import Test.Syd
 import Test.Syd.Validity
 
@@ -55,6 +58,31 @@ spec = do
                           :| [DateTimeUTC (WholeUTCTime (fromGregorian 1988 10 30) 21600)]
                       )
           }
+
+    -- [section 3.3.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.5)
+    --
+    -- @
+    -- A time value MUST only specify the second 60 when specifying a
+    -- positive leap second.
+    -- @
+    describe "with a second 60" $ do
+      let observanceWith :: WholeLocalTime -> WholeLocalTime -> Observance
+          observanceWith start rdate =
+            (makeObservance start (TimeZoneOffsetFrom (UTCOffset (-18000))) (TimeZoneOffsetTo (UTCOffset (-14400))))
+              { observanceRecurrenceDateTimes = S.singleton (RecurrenceDateTimes (DateTimes (NES.singleton (DateTimeFloating rdate))))
+              }
+      let withoutSecond60 = WholeLocalTime (fromGregorian 2007 3 11) (WholeTimeOfDay 2 0 0)
+      let leapSecondBeforeOnset = WholeLocalTime (fromGregorian 2008 12 31) (WholeTimeOfDay 18 59 60)
+      let leapSecondAfterOnset = WholeLocalTime (fromGregorian 2008 12 31) (WholeTimeOfDay 19 59 60)
+      it "is valid if its DTSTART and RDATE are leap seconds at its TZOFFSETFROM" $
+        shouldBeValid $
+          observanceWith leapSecondBeforeOnset leapSecondBeforeOnset
+      it "is not valid if its DTSTART is only a leap second at its TZOFFSETTO" $
+        shouldBeInvalid $
+          observanceWith leapSecondAfterOnset withoutSecond60
+      it "is not valid if its RDATE is only a leap second at its TZOFFSETTO" $
+        shouldBeInvalid $
+          observanceWith withoutSecond60 leapSecondAfterOnset
 
   describe "Standard" $ do
     genValidSpec @Standard
@@ -104,6 +132,52 @@ spec = do
               ]
       standard `shouldBe` expected
 
+    describe "with a second 60" $ do
+      let standardWith :: T.Text -> T.Text -> T.Text
+          standardWith start rdate =
+            T.concat
+              [ "BEGIN:STANDARD\r\n",
+                T.concat ["DTSTART:", start, "\r\n"],
+                T.concat ["RDATE:", rdate, "\r\n"],
+                "TZOFFSETFROM:-0500\r\n",
+                "TZOFFSETTO:-0400\r\n",
+                "END:STANDARD\r\n"
+              ]
+      it "refuses a DTSTART that is not a leap second, when parsing strictly" $
+        runConformStrict (parseComponentFromText @Standard (standardWith "20070311T020060" "20080311T020000"))
+          `shouldBe` Left
+            ( Right
+                Notes
+                  { notesFixableErrors = [ICalParseFixableErrorCalendar (CalendarParseFixableErrorOnsetNotLeapSecond (TimeZoneOffsetFrom (UTCOffset (-18000))) (WholeLocalTime (fromGregorian 2007 3 11) (WholeTimeOfDay 2 0 60)))],
+                    notesWarnings = []
+                  }
+            )
+      it "refuses an RDATE that is not a leap second, when parsing strictly" $
+        runConformStrict (parseComponentFromText @Standard (standardWith "20070311T020000" "20080311T020000,20080311T020060"))
+          `shouldBe` Left
+            ( Right
+                Notes
+                  { notesFixableErrors = [ICalParseFixableErrorCalendar (CalendarParseFixableErrorOnsetNotLeapSecond (TimeZoneOffsetFrom (UTCOffset (-18000))) (WholeLocalTime (fromGregorian 2008 3 11) (WholeTimeOfDay 2 0 60)))],
+                    notesWarnings = []
+                  }
+            )
+      it "reads it as the second 59 if it is not a leap second, when parsing leniently" $ do
+        expected <- shouldConformStrict $ parseComponentFromText @Standard $ standardWith "20070311T020059" "20080311T020000,20080311T020059"
+        actual <- shouldConformLenient $ parseComponentFromText @Standard $ standardWith "20070311T020060" "20080311T020000,20080311T020060"
+        actual `shouldBe` expected
+      it "keeps it if it is a leap second at its TZOFFSETFROM" $ do
+        Standard observance <- shouldConformStrict $ parseComponentFromText $ standardWith "20081231T185960" "20120630T185960"
+        observance
+          `shouldBe` ( makeObservance
+                         (WholeLocalTime (fromGregorian 2008 12 31) (WholeTimeOfDay 18 59 60))
+                         (TimeZoneOffsetFrom (UTCOffset (-18000)))
+                         (TimeZoneOffsetTo (UTCOffset (-14400)))
+                     )
+            { observanceRecurrenceDateTimes =
+                S.singleton
+                  (RecurrenceDateTimes (DateTimes (NES.singleton (DateTimeFloating (WholeLocalTime (fromGregorian 2012 6 30) (WholeTimeOfDay 18 59 60))))))
+            }
+
   describe "Daylight" $ do
     genValidSpec @Daylight
     componentSpec @Daylight
@@ -135,9 +209,9 @@ spec = do
 
   describe "timeZoneUTCOffsets" $
     it "has the offsets before and after the onsets of every observance" $
-      forAllValid $ \start -> do
-        let standard = makeObservance start (TimeZoneOffsetFrom (UTCOffset 1172)) (TimeZoneOffsetTo (UTCOffset 3600))
-        let daylight = makeObservance start (TimeZoneOffsetFrom (UTCOffset 5400)) (TimeZoneOffsetTo (UTCOffset 7200))
+      forAll ((,) <$> genLocalTimeAtOneOf [UTCOffset 1172] <*> genLocalTimeAtOneOf [UTCOffset 5400]) $ \(standardStart, daylightStart) -> do
+        let standard = makeObservance standardStart (TimeZoneOffsetFrom (UTCOffset 1172)) (TimeZoneOffsetTo (UTCOffset 3600))
+        let daylight = makeObservance daylightStart (TimeZoneOffsetFrom (UTCOffset 5400)) (TimeZoneOffsetTo (UTCOffset 7200))
         let timeZone =
               makeTimeZone
                 (TimeZoneIdentifier "Example")

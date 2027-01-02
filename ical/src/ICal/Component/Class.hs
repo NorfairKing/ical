@@ -745,6 +745,9 @@ data CalendarParseFixableError
     -- positive leap second.
     -- @
     CalendarParseFixableErrorNotLeapSecond !TimeZoneIdentifierParam !WholeLocalTime
+  | -- | An onset of an observance with a second 60 that is not a leap second at
+    -- its TZOFFSETFROM, which was read as the second 59
+    CalendarParseFixableErrorOnsetNotLeapSecond !TimeZoneOffsetFrom !WholeLocalTime
   | -- | A period of which the end has a second 60 that is not a leap second, and
     -- is not later than the start as the second 59, and the period with a duration
     -- that replaces it
@@ -993,6 +996,13 @@ instance Exception CalendarParseFixableError where
         [ "The time has the second 60, but no offset of its time zone makes it a leap second, because those are at 23:59:60 in UTC, so it was read as the second 59:",
           show @TimeZoneIdentifierParam tzid,
           show @WholeLocalTime localTime
+        ]
+    -- [check:ref CalendarParseFixableErrorOnsetNotLeapSecond]
+    CalendarParseFixableErrorOnsetNotLeapSecond offsetFrom onset ->
+      unwords
+        [ "The onset of a STANDARD or DAYLIGHT has the second 60, but is not a leap second at its TZOFFSETFROM, because those are at 23:59:60 in UTC, so it was read as the second 59:",
+          show @TimeZoneOffsetFrom offsetFrom,
+          show @WholeLocalTime onset
         ]
     -- [check:ref CalendarParseFixableErrorPeriodEndReadAsDuration]
     CalendarParseFixableErrorPeriodEndReadAsDuration tzid old new ->

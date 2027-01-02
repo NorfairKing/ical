@@ -1137,6 +1137,16 @@ spec = do
                   ]
                 ]
             ),
+            -- [check:tag CalendarParseFixableErrorOnsetNotLeapSecond] Make sure that this still reaches the error.
+            ( [relfile|second-60-in-observance.ics|],
+              [ ICalParseFixableErrorCalendar (CalendarParseFixableErrorOnsetNotLeapSecond (TimeZoneOffsetFrom (UTCOffset (-18000))) onset)
+              | onset <-
+                  [ WholeLocalTime (fromGregorian 2007 3 11) (WholeTimeOfDay 2 0 60),
+                    WholeLocalTime (fromGregorian 2008 3 11) (WholeTimeOfDay 2 0 60),
+                    WholeLocalTime (fromGregorian 2012 6 30) (WholeTimeOfDay 19 59 60)
+                  ]
+              ]
+            ),
             -- [check:tag CalendarParseFixableErrorPeriodEndReadAsDuration] Make sure that this still reaches the error.
             ( [relfile|second-60-in-time-zone-one-second-long.ics|],
               [ ICalParseFixableErrorCalendar (CalendarParseFixableErrorNotLeapSecond "Fixed" (WholeLocalTime (fromGregorian 2020 1 1) (WholeTimeOfDay 12 0 60))),

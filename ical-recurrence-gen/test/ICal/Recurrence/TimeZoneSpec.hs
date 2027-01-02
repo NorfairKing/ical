@@ -18,6 +18,7 @@ import ICal.Component.Gen ()
 import ICal.Parameter (TimeZoneIdentifierParam)
 import ICal.Property
 import ICal.PropertyType
+import ICal.PropertyType.Gen (genLocalTimeAtOneOf)
 import ICal.Recurrence
 import ICal.Repair (infallible)
 import ICal.WholeTime
@@ -30,8 +31,8 @@ spec :: Spec
 spec = do
   it "resolves and unresolves back to any local time that the time zone has" $ do
     forAllValid $ \tzid ->
-      forAllValid $ \start ->
-        forAllValid $ \fromOffset ->
+      forAllValid $ \fromOffset ->
+        forAll (genLocalTimeAtOneOf [fromOffset]) $ \start ->
           forAllValid $ \toOffset ->
             forAllValid $ \lt -> do
               let from = TimeZoneOffsetFrom fromOffset
@@ -154,8 +155,8 @@ spec = do
 
     it "uses the offset on the right side of the onset, for any single-standard-observance timezone" $
       forAllValid $ \tzid ->
-        forAllValid $ \start ->
-          forAllValid $ \fromOffset ->
+        forAllValid $ \fromOffset ->
+          forAll (genLocalTimeAtOneOf [fromOffset]) $ \start ->
             forAllValid $ \toOffset ->
               forAllValid $ \lt -> do
                 let from = TimeZoneOffsetFrom fromOffset
@@ -178,8 +179,8 @@ spec = do
 
     it "uses the offset on the right side of the onset, for any single-daylight-observance timezone" $
       forAllValid $ \tzid ->
-        forAllValid $ \start ->
-          forAllValid $ \fromOffset ->
+        forAllValid $ \fromOffset ->
+          forAll (genLocalTimeAtOneOf [fromOffset]) $ \start ->
             forAllValid $ \toOffset ->
               forAllValid $ \lt -> do
                 let from = TimeZoneOffsetFrom fromOffset
@@ -199,6 +200,52 @@ spec = do
                         else toOffset
                 runConformLenient (resolveLocalTime tz lt)
                   `shouldBe` runConformLenient (utcOffsetLocalTimeToUTC expectedOffset <$> infallible (localTimeAtOffset expectedOffset lt))
+
+  describe "an onset at a leap second" $ do
+    let tz =
+          makeTimeZone
+            (TimeZoneIdentifier "Test/LeapSecond")
+            [ TimeZoneObservanceStandard $
+                Standard $
+                  makeObservance
+                    (WholeLocalTime (Time.fromGregorian 2008 12 31) (WholeTimeOfDay 18 59 60))
+                    (TimeZoneOffsetFrom (UTCOffset (-18000)))
+                    (TimeZoneOffsetTo (UTCOffset (-14400)))
+            ]
+    let lastDay = Time.fromGregorian 2008 12 31
+    let nextDay = Time.fromGregorian 2009 1 1
+    it "changes the local time from that leap second on" $ do
+      shouldConformStrict (unresolveUTCTime tz (WholeUTCTime lastDay 86399))
+        `shouldReturn` WholeLocalTime lastDay (WholeTimeOfDay 18 59 59)
+      shouldConformStrict (unresolveUTCTime tz (WholeUTCTime lastDay 86400))
+        `shouldReturn` WholeLocalTime lastDay (WholeTimeOfDay 19 59 60)
+      shouldConformStrict (unresolveUTCTime tz (WholeUTCTime nextDay 0))
+        `shouldReturn` WholeLocalTime lastDay (WholeTimeOfDay 20 0 0)
+    it "resolves the local times on both sides of that leap second" $ do
+      shouldConformStrict (resolveLocalTime tz (WholeLocalTime lastDay (WholeTimeOfDay 18 59 59)))
+        `shouldReturn` WholeUTCTime lastDay 86399
+      shouldConformStrict (resolveLocalTime tz (WholeLocalTime lastDay (WholeTimeOfDay 20 0 0)))
+        `shouldReturn` WholeUTCTime nextDay 0
+
+  describe "observanceOccurrences" $
+    it "excludes a repaired onset by a floating EXDATE with the same second 60" $ do
+      Standard observance <-
+        shouldConformLenient $
+          parseComponentFromText $
+            T.concat
+              [ "BEGIN:STANDARD\r\n",
+                "DTSTART:20070311T020000\r\n",
+                "RDATE:20080311T020060,20090311T020060\r\n",
+                "EXDATE:20080311T020060\r\n",
+                "TZOFFSETFROM:-0500\r\n",
+                "TZOFFSETTO:-0400\r\n",
+                "END:STANDARD\r\n"
+              ]
+      let limit = Time.fromGregorian 2010 1 1
+      shouldConformStrict (runR limit M.empty (observanceOccurrences limit observance))
+        `shouldReturn` [ WholeLocalTime (Time.fromGregorian 2007 3 11) (WholeTimeOfDay 2 0 0),
+                         WholeLocalTime (Time.fromGregorian 2009 3 11) (WholeTimeOfDay 2 0 59)
+                       ]
 
   describe "chooseResolutionOffset'" $ do
     let day = Time.fromGregorian 2023 10 29
@@ -317,8 +364,8 @@ spec = do
 
     it "uses the offset on the right side of the onset, for any single-standard-observance timezone" $ do
       forAllValid $ \tzid ->
-        forAllValid $ \start ->
-          forAllValid $ \fromOffset ->
+        forAllValid $ \fromOffset ->
+          forAll (genLocalTimeAtOneOf [fromOffset]) $ \start ->
             forAllValid $ \toOffset ->
               forAllValid $ \ut -> do
                 let from = TimeZoneOffsetFrom fromOffset
@@ -333,8 +380,8 @@ spec = do
 
     it "uses the offset on the right side of the onset, for any single-daylight-observance timezone" $ do
       forAllValid $ \tzid ->
-        forAllValid $ \start ->
-          forAllValid $ \fromOffset ->
+        forAllValid $ \fromOffset ->
+          forAll (genLocalTimeAtOneOf [fromOffset]) $ \start ->
             forAllValid $ \toOffset ->
               forAllValid $ \ut -> do
                 let from = TimeZoneOffsetFrom fromOffset

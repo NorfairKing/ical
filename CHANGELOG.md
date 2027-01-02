@@ -161,6 +161,11 @@
   because nothing tells their offset.
   `timeZoneAllowsLocalTime` and `utcOffsetAllowsLocalTime` tell whether a local
   time can be one in a time zone or at an offset.
+* An `Observance` is valid with a second 60 in its `DTSTART` or an `RDATE` only if
+  that is 23:59:60 in UTC at its `TZOFFSETFROM`.
+  This is a breaking change: strict parsing now refuses `DTSTART:20070311T020060`
+  with `TZOFFSETFROM:-0500`, and lenient parsing reads that as the second 59, as
+  the fixable error `CalendarParseFixableErrorOnsetNotLeapSecond`.
 * Strict parsing of a date-time in UTC with a second 60 that is not a leap second,
   as in `DTSTART:20200102T120060Z`, gives that as the reason,
   `PropertyTypeFixableErrorNotLeapSecond`, and no longer that it could not parse
