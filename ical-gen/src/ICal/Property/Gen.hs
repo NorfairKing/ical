@@ -367,6 +367,30 @@ propertyFixesSpec input expected fixableErrors = withFrozenCallStack $ do
               }
           )
 
+-- | Strict parsing must refuse another VALUE than this one, and lenient parsing
+-- must read the value as if the VALUE were not there, with only the fixable
+-- error that says so.
+propertyWrongValueTypeSpec ::
+  forall a.
+  (HasCallStack, Show a, Eq a, GenValid a, IsProperty a) =>
+  ValueDataType ->
+  Spec
+propertyWrongValueTypeSpec expected = withFrozenCallStack $
+  it "ignores a value type that the property cannot have, when parsing leniently" $
+    forAllValid $ \a -> do
+      let ContentLine name value = propertyContentLineB (a :: a)
+      let wrongValueType = ParamValueUnquoted (CI.mk (T.pack "X-OTHER"))
+      let mistyped = ContentLine name (insertParam (ValueDataTypeOther wrongValueType) value)
+      context (show mistyped) $
+        runConformLenient (propertyContentLineP mistyped)
+          `shouldBe` Right
+            ( a,
+              Notes
+                { notesFixableErrors = [PropertyFixableErrorWrongValueDataType name ((wrongValueType :| []) :| []) expected],
+                  notesWarnings = []
+                }
+            )
+
 propertySpec ::
   forall a.
   (HasCallStack, Show a, Eq a, GenValid a, IsProperty a) =>

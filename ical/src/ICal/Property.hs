@@ -142,6 +142,10 @@ data PropertyFixableError
   | -- | A VALUE parameter that gives another value type than the property can
     -- have, which is ignored because the value parses without it
     PropertyFixableErrorWrongValueDataType !ContentLineName !(NonEmpty (NonEmpty ParamValue)) !ValueDataType
+  | -- | A VALUE parameter with which the value of a property that can have several
+    -- value types does not parse, which is ignored because the value parses
+    -- without it
+    PropertyFixableErrorValueDataTypeIgnored !ContentLineName !(NonEmpty (NonEmpty ParamValue))
   | -- | A value that is a DATE, or a list of them, without the VALUE parameter
     -- that says so, which is read as a DATE
     PropertyFixableErrorDateWithoutValueDataType !ContentLineName !Text
@@ -211,6 +215,9 @@ instance Exception PropertyFixableError where
     -- [check:ref PropertyFixableErrorWrongValueDataType]
     PropertyFixableErrorWrongValueDataType name occurrences expected ->
       unwords ["The VALUE parameter of", show @ContentLineName name, "gives a value type that the property cannot have, so it was ignored and the value was read as", concat [show @ValueDataType expected, ":"], show @(NonEmpty (NonEmpty ParamValue)) occurrences]
+    -- [check:ref PropertyFixableErrorValueDataTypeIgnored]
+    PropertyFixableErrorValueDataTypeIgnored name occurrences ->
+      unwords ["The value of", show @ContentLineName name, "does not parse with its VALUE parameter, but it does without it, so the parameter was ignored:", show @(NonEmpty (NonEmpty ParamValue)) occurrences]
     -- [check:ref PropertyFixableErrorDateWithoutValueDataType]
     PropertyFixableErrorDateWithoutValueDataType name t ->
       unwords ["The value of", show @ContentLineName name, "is a DATE, but it has no VALUE parameter that says so, so it was read as a DATE:", show @Text t]
@@ -634,8 +641,7 @@ reportDateWithoutValueDataType name clv = do
   emitFixableError $ PropertyFixableErrorDateWithoutValueDataType name (contentLineValueRaw clv)
   void $ conformMapAll id PropertyFixableErrorPropertyType id $ withoutTimeZoneIdentifierP clv
 
--- | Parse a property that can only have this value type, with a parser that does
--- not look at its VALUE parameter.
+-- | Parse a property that can only have this value type.
 --
 -- If the VALUE parameter gives another value type, then lenient parsing ignores
 -- it, as a fixable error, but only if the value parses without it.
@@ -650,6 +656,10 @@ reportDateWithoutValueDataType name clv = do
 -- default value type is overridden by some other allowable value
 -- type, then this parameter MUST be specified.
 -- @
+--
+-- The parser may look at the VALUE parameter itself.
+-- If there is one, then the parser gets the right value type instead, so that
+-- what is wrong with it is not reported twice.
 ignoringWrongValueTypeP ::
   forall property.
   (IsProperty property) =>
@@ -658,12 +668,46 @@ ignoringWrongValueTypeP ::
   (ContentLineValue -> Conform PropertyParseError PropertyFixableError Void property)
 ignoringWrongValueTypeP expected parser clv = do
   let valueTypeP = conformMapAll PropertyParseErrorPropertyType PropertyFixableErrorPropertyType id $ propertyTypeValueTypeP expected clv
-  let mOccurrences = M.lookup (parameterName (Proxy :: Proxy ValueDataType)) (contentLineValueParams clv)
-  case (mOccurrences, runConformLenient valueTypeP, runConformLenient (parser clv)) of
+  let valueTypeName = parameterName (Proxy :: Proxy ValueDataType)
+  let params = contentLineValueParams clv
+  let withExpected = clv {contentLineValueParams = M.adjust (const ((parameterB expected :| []) :| [])) valueTypeName params}
+  case (M.lookup valueTypeName params, runConformLenient valueTypeP, runConformLenient (parser withExpected)) of
     (Just occurrences, Left _, Right _) ->
       infallible $ reportWrongValueDataType (propertyName (Proxy :: Proxy property)) expected occurrences
     _ -> valueTypeP
-  parser clv
+  parser withExpected
+
+-- | Parse a value that can have several value types, with a parser that uses the
+-- VALUE parameter to choose between them.
+--
+-- If the value does not parse with its VALUE parameter, then lenient parsing
+-- ignores the parameter, as a fixable error, but only if the value parses
+-- without it.
+-- Otherwise the error is about the value with its VALUE parameter.
+--
+-- [RFC 5545 section 3.2.20](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.20)
+--
+-- @
+-- valuetypeparam = "VALUE" "=" valuetype
+-- [...]
+-- If the property's value is the default value type, then this
+-- parameter need not be specified.  However, if the property's
+-- default value type is overridden by some other allowable value
+-- type, then this parameter MUST be specified.
+-- @
+fallingBackWithoutValueTypeP ::
+  ContentLineName ->
+  (ContentLineValue -> Conform PropertyParseError PropertyFixableError Void value) ->
+  (ContentLineValue -> Conform PropertyParseError PropertyFixableError Void value)
+fallingBackWithoutValueTypeP name parser clv = do
+  let valueTypeName = parameterName (Proxy :: Proxy ValueDataType)
+  let params = contentLineValueParams clv
+  let withoutValueType = clv {contentLineValueParams = M.delete valueTypeName params}
+  case (M.lookup valueTypeName params, runConformLenient (parser clv), runConformLenient (parser withoutValueType)) of
+    (Just occurrences, Left _, Right _) -> do
+      infallible $ reportIgnoredValueDataType name occurrences
+      parser withoutValueType
+    _ -> parser clv
 
 -- | Report that the VALUE parameter gives another value type than the one that
 -- was read.
@@ -674,6 +718,15 @@ reportWrongValueDataType ::
   Conform Void PropertyFixableError Void ()
 reportWrongValueDataType name expected occurrences =
   emitFixableError $ PropertyFixableErrorWrongValueDataType name occurrences expected
+
+-- | Report that the value does not parse with its VALUE parameter, and was read
+-- without it.
+reportIgnoredValueDataType ::
+  ContentLineName ->
+  NonEmpty (NonEmpty ParamValue) ->
+  Conform Void PropertyFixableError Void ()
+reportIgnoredValueDataType name occurrences =
+  emitFixableError $ PropertyFixableErrorValueDataTypeIgnored name occurrences
 
 -- | A date-time that the spec requires to be in UTC.
 --
@@ -931,7 +984,7 @@ instance IsProperty CalendarScale where
   --
   -- calvalue   = "GREGORIAN"
   -- @
-  propertyP = viaPropertyTypeP $ \t ->
+  propertyP = ignoringWrongValueTypeP ValueDataTypeText $ viaPropertyTypeP $ \t ->
     case asciiToUpper t of
       "GREGORIAN" -> pure CalendarScaleGregorian
       _ -> unfixableError $ PropertyParseErrorUnknownCalendarScale t
@@ -1037,7 +1090,7 @@ instance IsProperty Method where
   --
   -- metvalue   = iana-token
   -- @
-  propertyP = wrapPropertyTypeP Method
+  propertyP = ignoringWrongValueTypeP ValueDataTypeText $ wrapPropertyTypeP Method
 
   -- [section 3.7.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.7.2)
   --
@@ -1084,7 +1137,7 @@ instance IsProperty CalendarTimeZoneIdentifier where
   -- @
   -- x-prop = x-name *(";" icalparameter) ":" value CRLF
   -- @
-  propertyP = wrapPropertyTypeP CalendarTimeZoneIdentifier
+  propertyP = ignoringWrongValueTypeP ValueDataTypeText $ wrapPropertyTypeP CalendarTimeZoneIdentifier
 
   -- [section 3.8.8.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.8.2)
   --
@@ -1173,7 +1226,7 @@ instance IsProperty ProductIdentifier where
   -- ;Any text that describes the product and version
   -- ;and that is generally assured of being unique.
   -- @
-  propertyP = wrapPropertyTypeP ProductIdentifier
+  propertyP = ignoringWrongValueTypeP ValueDataTypeText $ wrapPropertyTypeP ProductIdentifier
 
   -- [section 3.7.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.7.3)
   --
@@ -1261,9 +1314,7 @@ instance IsProperty Version where
   -- maxver     = <A IANA-registered iCalendar version identifier>
   -- ;Maximum iCalendar version needed to parse the iCalendar object.
   -- @
-  propertyP clv = do
-    conformMapAll PropertyParseErrorPropertyType PropertyFixableErrorPropertyType id $
-      propertyTypeValueTypeP ValueDataTypeText clv
+  propertyP = ignoringWrongValueTypeP ValueDataTypeText $ \clv -> do
     -- Needs an erratum: The value type is TEXT, in which a semicolon is
     -- escaped, but the grammar separates two versions with one that is not.
     -- We follow the grammar when rendering, and read both forms.
@@ -1532,7 +1583,7 @@ instance IsProperty Attachment where
   -- in any order.
   -- Issue: https://github.com/NorfairKing/ical/issues/236
   -- Erratum: not submitted yet
-  propertyP clv = do
+  propertyP = fallingBackWithoutValueTypeP "ATTACH" $ \clv -> do
     mValue <- propertyParamP clv
     mFormatType <- propertyParamP clv
     case mValue of
@@ -1681,7 +1732,7 @@ instance IsProperty Categories where
   -- catparam   = *(
   -- [...]
   -- @
-  propertyP clv = flip viaPropertyTypeNonEmptyP clv $ \categories -> do
+  propertyP = ignoringWrongValueTypeP ValueDataTypeText $ \clv -> flip viaPropertyTypeNonEmptyP clv $ \categories -> do
     categoriesLanguage <- propertyParamP clv
     pure Categories {..}
 
@@ -1833,7 +1884,7 @@ instance IsProperty Classification where
   --            / x-name
   -- ;Default is PUBLIC
   -- @
-  propertyP = wrapPropertyTypeP parseClassification
+  propertyP = ignoringWrongValueTypeP ValueDataTypeText $ wrapPropertyTypeP parseClassification
 
   -- [section 3.8.1.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.3)
   --
@@ -1968,7 +2019,7 @@ instance IsProperty Comment where
   -- commparam  = *(
   -- [...]
   -- @
-  propertyP clv = do
+  propertyP = ignoringWrongValueTypeP ValueDataTypeText $ \clv -> do
     commentAlternateTextRepresentation <- propertyParamP clv
     commentLanguage <- propertyParamP clv
     wrapPropertyTypeP (\commentContents -> Comment {..}) clv
@@ -2106,7 +2157,7 @@ instance IsProperty Description where
   -- descparam   = *(
   -- [...]
   -- @
-  propertyP clv = do
+  propertyP = ignoringWrongValueTypeP ValueDataTypeText $ \clv -> do
     descriptionAlternateTextRepresentation <- propertyParamP clv
     descriptionLanguage <- propertyParamP clv
     wrapPropertyTypeP (\descriptionContents -> Description {..}) clv
@@ -2249,10 +2300,7 @@ instance IsProperty GeographicPosition where
   -- geovalue   = float ";" float
   -- ;Latitude and Longitude components
   -- @
-  propertyP clv = do
-    conformMapAll PropertyParseErrorPropertyType PropertyFixableErrorPropertyType id $
-      propertyTypeValueTypeP ValueDataTypeFloat clv
-    parseGeographicPosition (contentLineValueRaw clv)
+  propertyP = ignoringWrongValueTypeP ValueDataTypeFloat $ parseGeographicPosition . contentLineValueRaw
 
   -- [section 3.8.1.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.6)
   --
@@ -2404,7 +2452,7 @@ instance IsProperty Location where
   -- locparam   = *(
   -- [...]
   -- @
-  propertyP clv = do
+  propertyP = ignoringWrongValueTypeP ValueDataTypeText $ \clv -> do
     locationAlternateTextRepresentation <- propertyParamP clv
     locationLanguage <- propertyParamP clv
     wrapPropertyTypeP (\locationContents -> Location {..}) clv
@@ -2501,7 +2549,7 @@ instance IsProperty PercentComplete where
   --
   -- pctparam   = *(";" other-param)
   -- @
-  propertyP = narrowIntegerPropertyP (propertyName (Proxy :: Proxy PercentComplete)) PercentComplete
+  propertyP = ignoringWrongValueTypeP ValueDataTypeInteger $ narrowIntegerPropertyP (propertyName (Proxy :: Proxy PercentComplete)) PercentComplete
 
   -- [section 3.8.1.8](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.8)
   --
@@ -2614,7 +2662,7 @@ instance IsProperty Priority where
   -- priovalue   = integer       ;Must be in the range [0..9]
   --    ; All other values are reserved for future use.
   -- @
-  propertyP = viaPropertyTypeP (infallible . clampedPriority)
+  propertyP = ignoringWrongValueTypeP ValueDataTypeInteger $ viaPropertyTypeP (infallible . clampedPriority)
 
   -- [section 3.8.1.9](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.9)
   --
@@ -2748,7 +2796,7 @@ instance IsProperty Resources where
   -- resrcparam = *(
   -- [...]
   -- @
-  propertyP clv = flip viaPropertyTypeNonEmptyP clv $ \resources -> do
+  propertyP = ignoringWrongValueTypeP ValueDataTypeText $ \clv -> flip viaPropertyTypeNonEmptyP clv $ \resources -> do
     resourcesAlternateTextRepresentation <- propertyParamP clv
     resourcesLanguage <- propertyParamP clv
     pure Resources {..}
@@ -2892,7 +2940,7 @@ instance IsProperty EventStatus where
   --                 /  statvalue-todo
   --                 /  statvalue-jour)
   -- @
-  propertyP = viaPropertyTypeP $ \t -> case parseEventStatus t of
+  propertyP = ignoringWrongValueTypeP ValueDataTypeText $ viaPropertyTypeP $ \t -> case parseEventStatus t of
     Nothing -> unfixableError $ PropertyParseErrorUnknownStatus t
     Just s -> pure s
 
@@ -3054,7 +3102,7 @@ instance IsProperty TodoStatus where
   --                 /  statvalue-todo
   --                 /  statvalue-jour)
   -- @
-  propertyP = viaPropertyTypeP $ \t -> case parseTodoStatus t of
+  propertyP = ignoringWrongValueTypeP ValueDataTypeText $ viaPropertyTypeP $ \t -> case parseTodoStatus t of
     Nothing -> unfixableError $ PropertyParseErrorUnknownStatus t
     Just s -> pure s
 
@@ -3191,7 +3239,7 @@ instance IsProperty JournalStatus where
   --                 /  statvalue-todo
   --                 /  statvalue-jour)
   -- @
-  propertyP = viaPropertyTypeP $ \t -> case parseJournalStatus t of
+  propertyP = ignoringWrongValueTypeP ValueDataTypeText $ viaPropertyTypeP $ \t -> case parseJournalStatus t of
     Nothing -> unfixableError $ PropertyParseErrorUnknownStatus t
     Just s -> pure s
 
@@ -3329,7 +3377,7 @@ instance IsProperty Summary where
   -- summparam  = *(
   -- [...]
   -- @
-  propertyP clv = do
+  propertyP = ignoringWrongValueTypeP ValueDataTypeText $ \clv -> do
     summaryAlternateTextRepresentation <- propertyParamP clv
     summaryLanguage <- propertyParamP clv
     wrapPropertyTypeP (\summaryContents -> Summary {..}) clv
@@ -3520,7 +3568,7 @@ instance IsProperty DateTimeEnd where
   -- dtendval   = date-time / date
   -- ;Value MUST match value type
   -- @
-  propertyP clv = do
+  propertyP = fallingBackWithoutValueTypeP "DTEND" $ \clv -> do
     mValue <- propertyParamP clv
     case mValue of
       Just ValueDataTypeDateTime -> wrapDateTimeOrDateP DateTimeEndDateTime DateTimeEndDate clv
@@ -3653,7 +3701,7 @@ instance IsProperty DateTimeDue where
   -- dueval     = date-time / date
   -- ;Value MUST match value type
   -- @
-  propertyP clv = do
+  propertyP = fallingBackWithoutValueTypeP "DUE" $ \clv -> do
     mValue <- propertyParamP clv
     case mValue of
       Just ValueDataTypeDateTime -> wrapDateTimeOrDateP DateTimeDueDateTime DateTimeDueDate clv
@@ -3794,7 +3842,7 @@ instance IsProperty DateTimeStart where
   -- dtstval    = date-time / date
   -- ;Value MUST match value type
   -- @
-  propertyP clv = do
+  propertyP = fallingBackWithoutValueTypeP "DTSTART" $ \clv -> do
     mValue <- propertyParamP clv
     case mValue of
       Just ValueDataTypeDateTime -> wrapDateTimeOrDateP DateTimeStartDateTime DateTimeStartDate clv
@@ -3889,7 +3937,7 @@ instance IsProperty Duration where
   --
   -- durparam   = *(";" other-param)
   -- @
-  propertyP = viaPropertyTypeP $ \duration ->
+  propertyP = ignoringWrongValueTypeP ValueDataTypeDuration $ viaPropertyTypeP $ \duration ->
     if durationSeconds duration > 0
       then pure duration
       else unfixableError $ PropertyParseErrorDurationNotPositive duration
@@ -4004,7 +4052,7 @@ instance IsProperty FreeBusyIntervals where
   -- fbvalue    = period *("," period)
   -- ;Time value MUST be in the UTC time format.
   -- @
-  propertyP clv = do
+  propertyP = ignoringWrongValueTypeP ValueDataTypePeriod $ \clv -> do
     utcValue <- conformMapAll id PropertyFixableErrorPropertyType id $ infallible $ withoutTimeZoneIdentifierP clv
     flip viaPropertyTypeNonEmptyP utcValue $ \freeBusyIntervals -> do
       freeBusyIntervalsType <- propertyParamWithDefaultP defaultFreeBusyTimeType clv
@@ -4122,7 +4170,7 @@ instance IsProperty Transparency where
   --             ;Transparent on busy time searches.
   -- ;Default value is OPAQUE
   -- @
-  propertyP = viaPropertyTypeP $ \t -> case parseTransparency t of
+  propertyP = ignoringWrongValueTypeP ValueDataTypeText $ viaPropertyTypeP $ \t -> case parseTransparency t of
     Nothing -> unfixableError $ PropertyParseErrorUnknownTransparency t
     Just s -> pure s
 
@@ -4272,7 +4320,7 @@ instance IsProperty TimeZoneIdentifier where
   -- ;tzidprefix        = "/"
   -- ; Defined previously. Just listed here for reader convenience.
   -- @
-  propertyP = wrapPropertyTypeP TimeZoneIdentifier
+  propertyP = ignoringWrongValueTypeP ValueDataTypeText $ wrapPropertyTypeP TimeZoneIdentifier
 
   -- [section 3.8.3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.3.1)
   --
@@ -4394,7 +4442,7 @@ instance IsProperty TimeZoneName where
   -- tznparam   = *(
   -- [...]
   -- @
-  propertyP clv = do
+  propertyP = ignoringWrongValueTypeP ValueDataTypeText $ \clv -> do
     timeZoneNameLanguage <- propertyParamP clv
     wrapPropertyTypeP (\timeZoneNameContents -> TimeZoneName {..}) clv
 
@@ -4478,7 +4526,7 @@ instance IsProperty TimeZoneOffsetFrom where
   --
   -- frmparam   = *(";" other-param)
   -- @
-  propertyP = wrapPropertyTypeP TimeZoneOffsetFrom
+  propertyP = ignoringWrongValueTypeP ValueDataTypeUTCOffset $ wrapPropertyTypeP TimeZoneOffsetFrom
 
   -- [section 3.8.3.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.3.3)
   --
@@ -4547,7 +4595,7 @@ instance IsProperty TimeZoneOffsetTo where
   --
   -- toparam    = *(";" other-param)
   -- @
-  propertyP = wrapPropertyTypeP TimeZoneOffsetTo
+  propertyP = ignoringWrongValueTypeP ValueDataTypeUTCOffset $ wrapPropertyTypeP TimeZoneOffsetTo
 
   -- [section 3.8.3.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.3.4)
   --
@@ -4623,7 +4671,7 @@ instance IsProperty TimeZoneURL where
   --
   -- tzurlparam = *(";" other-param)
   -- @
-  propertyP = wrapPropertyTypeP TimeZoneURL
+  propertyP = ignoringWrongValueTypeP ValueDataTypeURI $ wrapPropertyTypeP TimeZoneURL
 
   -- [section 3.8.3.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.3.5)
   --
@@ -4820,7 +4868,7 @@ instance IsProperty Attendee where
   -- attparam   = *(
   -- [...]
   -- @
-  propertyP clv = flip viaPropertyTypeP clv $ \attendeeCalAddress -> do
+  propertyP = ignoringWrongValueTypeP ValueDataTypeCalendarAddress $ \clv -> flip viaPropertyTypeP clv $ \attendeeCalAddress -> do
     attendeeCommonName <- propertyParamP clv
     attendeeCalendarUserType <- fromMaybe defaultCalendarUserType <$> propertyParamP clv
     attendeeDelegators <- propertyParamListP clv
@@ -4928,7 +4976,7 @@ instance IsProperty BareAttendee where
   -- attparam   = *(
   -- [...]
   -- @
-  propertyP written = flip viaPropertyTypeP written $ \bareAttendeeCalAddress -> do
+  propertyP = ignoringWrongValueTypeP ValueDataTypeCalendarAddress $ \written -> flip viaPropertyTypeP written $ \bareAttendeeCalAddress -> do
     clv <- infallible $ omitParticipationParameters written
     bareAttendeeLanguage <- propertyParamP clv
     bareAttendeeEmails <- propertyParamListP clv
@@ -5116,7 +5164,7 @@ instance IsProperty Contact where
   -- contparam  = *(
   -- [...]
   -- @
-  propertyP clv = flip viaPropertyTypeP clv $ \contactInfo -> do
+  propertyP = ignoringWrongValueTypeP ValueDataTypeText $ \clv -> flip viaPropertyTypeP clv $ \contactInfo -> do
     contactAlternateTextRepresentation <- propertyParamP clv
     contactLanguage <- propertyParamP clv
     pure Contact {..}
@@ -5258,7 +5306,7 @@ instance IsProperty Organizer where
   -- orgparam   = *(
   -- [...]
   -- @
-  propertyP clv = flip viaPropertyTypeP clv $ \organizerCalAddress -> do
+  propertyP = ignoringWrongValueTypeP ValueDataTypeCalendarAddress $ \clv -> flip viaPropertyTypeP clv $ \organizerCalAddress -> do
     organizerCommonName <- propertyParamP clv
     organizerDirectoryEntryReference <- propertyParamP clv
     organizerLanguage <- propertyParamP clv
@@ -5439,7 +5487,7 @@ instance IsProperty RecurrenceIdentifier where
   -- ridval     = date-time / date
   -- ;Value MUST match value type
   -- @
-  propertyP clv = do
+  propertyP = fallingBackWithoutValueTypeP "RECURRENCE-ID" $ \clv -> do
     mValue <- propertyParamP clv
     mRecurrenceRangeIdentifier <- propertyParamP clv
     case mValue of
@@ -5739,48 +5787,9 @@ instance IsProperty RelatedTo where
   -- Issue: https://github.com/NorfairKing/ical/issues/250
   -- Erratum: not submitted yet
   propertyP clv = do
-    mValue <- propertyParamP clv
     relatedToRelationshipType <- propertyParamWithDefaultP defaultRelationshipType clv
     relatedToGap <- propertyParamP clv
-    relative <- case mValue of
-      -- [section 9.1 of RFC 9253](https://datatracker.ietf.org/doc/html/rfc9253#section-9.1)
-      --
-      -- @
-      -- By default or when VALUE=UID is specified, the property
-      -- value consists of the persistent, globally unique identifier of
-      -- another calendar component.
-      -- @
-      --
-      -- @
-      -- text ) ; for VALUE=TEXT or default
-      -- @
-      --
-      -- Needs an erratum: The prose makes UID the default value type, but a
-      -- comment in the grammar makes it TEXT.
-      -- We follow the prose.
-      -- Issue: https://github.com/NorfairKing/ical/issues/248
-      -- Erratum: not submitted yet
-      --
-      -- The grammar is what settles an ambiguous text, but this text is not
-      -- ambiguous.
-      --
-      -- [RFC 5545 section 1](https://datatracker.ietf.org/doc/html/rfc5545#section-1)
-      --
-      -- @
-      -- This ABNF is required for
-      -- the implementation of parsers and to serve as the definitive
-      -- reference when ambiguities or questions arise in interpreting the
-      -- descriptive prose definition of the memo.
-      -- @
-      --
-      -- With TEXT as the default, a property with neither VALUE nor RELTYPE
-      -- would be invalid, because it is a PARENT relationship and those must
-      -- have a UID, yet the examples of the RFC are written that way.
-      Nothing -> wrapPropertyTypeP RelativeUID clv
-      Just ValueDataTypeUID -> wrapPropertyTypeP RelativeUID clv
-      Just ValueDataTypeURI -> wrapPropertyTypeP RelativeURI clv
-      Just ValueDataTypeText -> wrapPropertyTypeP RelativeText clv
-      Just _ -> unfixableError $ PropertyParseErrorValueMismatch "RELATED-TO" mValue (Just ValueDataTypeUID) [ValueDataTypeURI, ValueDataTypeText]
+    relative <- fallingBackWithoutValueTypeP "RELATED-TO" relativeP clv
     relatedToRelative <-
       if isHierarchicalRelationshipType relatedToRelationshipType
         then RelativeUID <$> hierarchicalRelativeP relatedToRelationshipType relative
@@ -5829,6 +5838,60 @@ instance IsProperty RelatedTo where
           RelativeUID uid -> propertyTypeB uid
           RelativeURI uri -> typedPropertyTypeB uri
           RelativeText t -> typedPropertyTypeB t
+
+-- | What a RELATED-TO refers to, read as its VALUE parameter says
+--
+-- [RFC 9253 section 9.1](https://datatracker.ietf.org/doc/html/rfc9253#section-9.1)
+--
+-- @
+-- related    = "RELATED-TO" relparam ":"
+--                          ( text / ; for VALUE=UID
+--                            uri /  ; for VALUE=URI
+--                            text ) ; for VALUE=TEXT or default
+--              CRLF
+-- @
+relativeP :: ContentLineValue -> Conform PropertyParseError PropertyFixableError Void Relative
+relativeP clv = do
+  mValue <- propertyParamP clv
+  case mValue of
+    -- [section 9.1 of RFC 9253](https://datatracker.ietf.org/doc/html/rfc9253#section-9.1)
+    --
+    -- @
+    -- By default or when VALUE=UID is specified, the property
+    -- value consists of the persistent, globally unique identifier of
+    -- another calendar component.
+    -- @
+    --
+    -- @
+    -- text ) ; for VALUE=TEXT or default
+    -- @
+    --
+    -- Needs an erratum: The prose makes UID the default value type, but a
+    -- comment in the grammar makes it TEXT.
+    -- We follow the prose.
+    -- Issue: https://github.com/NorfairKing/ical/issues/248
+    -- Erratum: not submitted yet
+    --
+    -- The grammar is what settles an ambiguous text, but this text is not
+    -- ambiguous.
+    --
+    -- [RFC 5545 section 1](https://datatracker.ietf.org/doc/html/rfc5545#section-1)
+    --
+    -- @
+    -- This ABNF is required for
+    -- the implementation of parsers and to serve as the definitive
+    -- reference when ambiguities or questions arise in interpreting the
+    -- descriptive prose definition of the memo.
+    -- @
+    --
+    -- With TEXT as the default, a property with neither VALUE nor RELTYPE
+    -- would be invalid, because it is a PARENT relationship and those must
+    -- have a UID, yet the examples of the RFC are written that way.
+    Nothing -> wrapPropertyTypeP RelativeUID clv
+    Just ValueDataTypeUID -> wrapPropertyTypeP RelativeUID clv
+    Just ValueDataTypeURI -> wrapPropertyTypeP RelativeURI clv
+    Just ValueDataTypeText -> wrapPropertyTypeP RelativeText clv
+    Just _ -> unfixableError $ PropertyParseErrorValueMismatch "RELATED-TO" mValue (Just ValueDataTypeUID) [ValueDataTypeURI, ValueDataTypeText]
 
 -- | The UID of a relationship that allows only a UID
 --
@@ -5991,7 +6054,7 @@ instance IsProperty URL where
   --
   -- urlparam   = *(";" other-param)
   -- @
-  propertyP = wrapPropertyTypeP URL
+  propertyP = ignoringWrongValueTypeP ValueDataTypeURI $ wrapPropertyTypeP URL
 
   -- [section 3.8.4.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4.6)
   --
@@ -6164,7 +6227,7 @@ instance IsProperty UID where
   --
   -- uidparam   = *(";" other-param)
   -- @
-  propertyP = wrapPropertyTypeP UID
+  propertyP = ignoringWrongValueTypeP ValueDataTypeText $ wrapPropertyTypeP UID
 
   -- [section 3.8.4.7](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4.7)
   --
@@ -6375,7 +6438,7 @@ instance IsProperty ExceptionDateTimes where
   -- exdtval    = date-time / date
   -- ;Value MUST match value type
   -- @
-  propertyP clv = do
+  propertyP = fallingBackWithoutValueTypeP "EXDATE" $ \clv -> do
     mValue <- propertyParamP clv
     -- [section 3.8.5.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.1)
     --
@@ -6572,7 +6635,7 @@ instance IsProperty RecurrenceDateTimes where
   -- rdtval     = date-time / date / period
   -- ;Value MUST match value type
   -- @
-  propertyP clv = do
+  propertyP = fallingBackWithoutValueTypeP "RDATE" $ \clv -> do
     mValue <- propertyParamP clv
     case mValue of
       Just ValueDataTypeDateTime -> wrapDateTimeOrDateP RecurrenceDateTimes RecurrenceDateTimesDates clv
@@ -6698,7 +6761,7 @@ instance IsProperty RecurrenceRule where
   --
   -- rrulparam  = *(";" other-param)
   -- @
-  propertyP = wrapPropertyTypeP id
+  propertyP = ignoringWrongValueTypeP ValueDataTypeRecur $ wrapPropertyTypeP id
 
   -- [section 3.8.5.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.3)
   --
@@ -6842,7 +6905,7 @@ instance IsProperty Action where
   -- actionvalue = "AUDIO" / "DISPLAY" / "EMAIL"
   --             / iana-token / x-name
   -- @
-  propertyP = wrapPropertyTypeP parseAction
+  propertyP = ignoringWrongValueTypeP ValueDataTypeText $ wrapPropertyTypeP parseAction
 
   -- [section 3.8.6.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.6.1)
   --
@@ -6938,7 +7001,7 @@ instance IsProperty Repeat where
   --
   -- repparam   = *(";" other-param)
   -- @
-  propertyP = wrapPropertyTypeP Repeat
+  propertyP = ignoringWrongValueTypeP ValueDataTypeInteger $ wrapPropertyTypeP Repeat
 
   -- [section 3.8.6.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.6.2)
   --
@@ -7108,7 +7171,7 @@ instance IsProperty Trigger where
   -- We follow the grammar, so we ignore a TZID and never render one.
   -- Issue: https://github.com/NorfairKing/ical/issues/235
   -- Erratum: not submitted yet
-  propertyP clv = do
+  propertyP = fallingBackWithoutValueTypeP "TRIGGER" $ \clv -> do
     mValue <- propertyParamP clv
     let parseDurationTrigger = do
           duration <- conformMapAll PropertyParseErrorPropertyType PropertyFixableErrorPropertyType id $ propertyTypeP clv
@@ -7501,7 +7564,7 @@ instance IsProperty SequenceNumber where
   --
   -- seqparam   = *(";" other-param)
   -- @
-  propertyP = wrapPropertyTypeP SequenceNumber
+  propertyP = ignoringWrongValueTypeP ValueDataTypeInteger $ wrapPropertyTypeP SequenceNumber
 
   -- [section 3.8.7.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.7.4)
   --
@@ -8175,7 +8238,7 @@ instance IsProperty Name where
   -- nameparam  = *(
   -- [...]
   -- @
-  propertyP clv = do
+  propertyP = ignoringWrongValueTypeP ValueDataTypeText $ \clv -> do
     nameAlternateTextRepresentation <- propertyParamP clv
     nameLanguage <- propertyParamP clv
     wrapPropertyTypeP (\nameContents -> Name {..}) clv
@@ -8280,7 +8343,7 @@ instance IsProperty RefreshInterval where
   -- refreshparam = *(
   -- [...]
   -- @
-  propertyP = wrapPropertyTypeWithoutDefaultP RefreshInterval
+  propertyP = ignoringWrongValueTypeP ValueDataTypeDuration $ wrapPropertyTypeWithoutDefaultP RefreshInterval
 
   -- [RFC 7986 section 5.7](https://datatracker.ietf.org/doc/html/rfc7986#section-5.7)
   --
@@ -8353,7 +8416,7 @@ instance IsProperty Source where
   -- We follow the prose, because the grammar is what is incomplete here.
   -- Issue: https://github.com/NorfairKing/ical/issues/244
   -- Erratum: not submitted yet
-  propertyP = wrapPropertyTypeWithoutDefaultP Source
+  propertyP = ignoringWrongValueTypeP ValueDataTypeURI $ wrapPropertyTypeWithoutDefaultP Source
 
   -- [RFC 7986 section 5.8](https://datatracker.ietf.org/doc/html/rfc7986#section-5.8)
   --
@@ -8430,7 +8493,7 @@ instance IsProperty Color where
   --
   -- colorparam     = *(";" other-param)
   -- @
-  propertyP = viaPropertyTypeP $ \t -> case parseColor t of
+  propertyP = ignoringWrongValueTypeP ValueDataTypeText $ viaPropertyTypeP $ \t -> case parseColor t of
     Nothing -> unfixableError $ PropertyParseErrorUnknownColor t
     Just c -> pure c
 
@@ -8734,7 +8797,7 @@ instance IsProperty Conference where
   -- We follow the grammar.
   -- Issue: https://github.com/NorfairKing/ical/issues/247
   -- Erratum: not submitted yet
-  propertyP clv = do
+  propertyP = ignoringWrongValueTypeP ValueDataTypeURI $ \clv -> do
     conferenceFeatures <- propertyParamListP clv
     conferenceLabel <- propertyParamP clv
     conferenceLanguage <- propertyParamP clv
@@ -8830,7 +8893,7 @@ instance IsProperty Concept where
   --
   -- conceptparam = *(";" other-param)
   -- @
-  propertyP = wrapPropertyTypeP Concept
+  propertyP = ignoringWrongValueTypeP ValueDataTypeURI $ wrapPropertyTypeP Concept
 
   -- [RFC 7986 section 3](https://datatracker.ietf.org/doc/html/rfc7986#section-3)
   --
@@ -9230,7 +9293,7 @@ instance IsProperty ReferenceIdentifier where
   --
   -- refidparam      = *(";" other-param)
   -- @
-  propertyP = wrapPropertyTypeP ReferenceIdentifier
+  propertyP = ignoringWrongValueTypeP ValueDataTypeText $ wrapPropertyTypeP ReferenceIdentifier
 
   -- [RFC 9253 section 8.3](https://datatracker.ietf.org/doc/html/rfc9253#section-8.3)
   --

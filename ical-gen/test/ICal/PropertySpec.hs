@@ -19,7 +19,7 @@ import Data.Text (Text)
 import qualified Data.Text as T
 import Data.Time
 import Data.Void
-import ICal.ContentLine (ContentLine, ContentLineValue (..), ParamName, ParamValue (..), parseContentLineFromUnfoldedLine)
+import ICal.ContentLine (ContentLine, ContentLineValue (..), ParamName, ParamValue (..), mkSimpleContentLineValue, parseContentLineFromUnfoldedLine)
 import ICal.Parameter
 import ICal.Property
 import ICal.Property.Gen
@@ -68,6 +68,7 @@ spec = do
   describe "CalendarScale" $ do
     genValidSpec @CalendarScale
     propertySpec @CalendarScale
+    propertyWrongValueTypeSpec @CalendarScale ValueDataTypeText
     -- [check:tag PropertyParseErrorUnknownCalendarScale] Make sure that this still reaches the error.
     propertyRefusesSpec @CalendarScale "CALSCALE:JULIAN" (PropertyParseErrorUnknownCalendarScale "JULIAN")
     -- [check:tag PropertyParseErrorMismatchedPropertyName] Make sure that this still reaches the error.
@@ -93,6 +94,7 @@ spec = do
   describe "Method" $ do
     genValidSpec @Method
     propertySpec @Method
+    propertyWrongValueTypeSpec @Method ValueDataTypeText
     -- metvalue   = iana-token
     it "is not valid when empty" $
       shouldBeInvalid (Method "")
@@ -118,6 +120,7 @@ spec = do
   describe "CalendarTimeZoneIdentifier" $ do
     genValidSpec @CalendarTimeZoneIdentifier
     propertySpec @CalendarTimeZoneIdentifier
+    propertyWrongValueTypeSpec @CalendarTimeZoneIdentifier ValueDataTypeText
     -- The non-standard X-WR-TIMEZONE property, ubiquitous in the wild (Google
     -- Calendar, Apple, ...), declares the calendar's default display time zone.
     propertyExampleSpec "X-WR-TIMEZONE:Europe/Warsaw" (CalendarTimeZoneIdentifier "Europe/Warsaw")
@@ -125,6 +128,7 @@ spec = do
   describe "ProductIdentifier" $ do
     genValidSpec @ProductIdentifier
     propertySpec @ProductIdentifier
+    propertyWrongValueTypeSpec @ProductIdentifier ValueDataTypeText
     propertyExampleSpec "PRODID:Example" (ProductIdentifier "Example")
     propertyExampleSpec "PRODID:-//Example/ExampleCalendarClient//EN" (ProductIdentifier "-//Example/ExampleCalendarClient//EN")
     -- [section 3.7.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.7.3)
@@ -143,6 +147,7 @@ spec = do
     genValidSpec @Version
     genValidSpec @VersionIdentifier
     propertySpec @Version
+    propertyWrongValueTypeSpec @Version ValueDataTypeText
     -- [section 3.7.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.7.4)
     --
     -- @
@@ -179,7 +184,7 @@ spec = do
     -- [check:tag PropertyParseErrorPropertyType] Make sure that this still reaches the error.
     -- [check:tag PropertyTypeParseErrorUnexpectedValueType] Make sure that this still reaches the error.
     propertyRefusesSpec @Version
-      "VERSION;VALUE=FLOAT:2.0"
+      "VERSION;VALUE=FLOAT:1.0;2.0;3.0"
       (PropertyParseErrorPropertyType (PropertyTypeParseErrorUnexpectedValueType ValueDataTypeFloat ValueDataTypeText))
     propertyExampleSpec
       "VERSION:1.0;2.0"
@@ -201,6 +206,18 @@ spec = do
   describe "Attachment" $ do
     genValidSpec @Attachment
     propertySpec @Attachment
+    propertyFixesSpec
+      "ATTACH;VALUE=TEXT:https://example.com/a.txt"
+      (AttachmentURI Nothing "https://example.com/a.txt")
+      [PropertyFixableErrorValueDataTypeIgnored "ATTACH" (("TEXT" :| []) :| [])]
+    propertyFixesSpec
+      "ATTACH;VALUE=BINARY;ENCODING=BASE64;FMTTYPE=text/plain:https://example.com/a.txt"
+      (AttachmentURI (Just (FormatType (RegName "text") (RegName "plain"))) "https://example.com/a.txt")
+      [PropertyFixableErrorValueDataTypeIgnored "ATTACH" (("BINARY" :| []) :| [])]
+    propertyFixesSpec
+      "ATTACH;VALUE=\"a b\":https://example.com/a.txt"
+      (AttachmentURI Nothing "https://example.com/a.txt")
+      [PropertyFixableErrorValueDataTypeIgnored "ATTACH" ((ParamValueQuoted "a b" :| []) :| [])]
     propertyParseExampleSpec
       "ATTACH;VALUE=URI;FMTTYPE=text/plain:https://example.com/a.txt"
       (AttachmentURI (Just (FormatType (RegName "text") (RegName "plain"))) "https://example.com/a.txt")
@@ -307,6 +324,7 @@ spec = do
   describe "Categories" $ do
     genValidSpec @Categories
     propertySpec @Categories
+    propertyWrongValueTypeSpec @Categories ValueDataTypeText
 
     -- [section 3.8.1.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.2)
     --
@@ -347,6 +365,22 @@ spec = do
   describe "RecurrenceIdentifier" $ do
     genValidSpec @RecurrenceIdentifier
     propertySpec @RecurrenceIdentifier
+    propertyFixesSpec
+      "RECURRENCE-ID;VALUE=DATE:20200101T100000Z"
+      (RecurrenceIdentifierDateTime Nothing (DateTimeUTC (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 2020 01 01) (WholeTimeOfDay 10 00 00)))))
+      [PropertyFixableErrorValueDataTypeIgnored "RECURRENCE-ID" (("DATE" :| []) :| [])]
+    propertyFixesSpec
+      "RECURRENCE-ID;VALUE=DATE;TZID=Europe/Zurich:20200101T100000"
+      (RecurrenceIdentifierDateTime Nothing (DateTimeZoned "Europe/Zurich" (WholeLocalTime (fromGregorian 2020 01 01) (WholeTimeOfDay 10 00 00))))
+      [PropertyFixableErrorValueDataTypeIgnored "RECURRENCE-ID" (("DATE" :| []) :| [])]
+    propertyFixesSpec
+      "RECURRENCE-ID;VALUE=TEXT:20200101"
+      (RecurrenceIdentifierDate Nothing (Date (fromGregorian 2020 01 01)))
+      [PropertyFixableErrorValueDataTypeIgnored "RECURRENCE-ID" (("TEXT" :| []) :| []), PropertyFixableErrorDateWithoutValueDataType "RECURRENCE-ID" "20200101"]
+    propertyFixesSpec
+      "RECURRENCE-ID;VALUE=DATE;RANGE=THISANDFUTURE:20200101T100000Z"
+      (RecurrenceIdentifierDateTime (Just RecurrenceIdentifierRangeThisAndFuture) (DateTimeUTC (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 2020 01 01) (WholeTimeOfDay 10 00 00)))))
+      [PropertyFixableErrorValueDataTypeIgnored "RECURRENCE-ID" (("DATE" :| []) :| [])]
     -- [section 3.2.20](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.20)
     --
     -- @
@@ -429,6 +463,7 @@ spec = do
   describe "UID" $ do
     genValidSpec @UID
     propertySpec @UID
+    propertyWrongValueTypeSpec @UID ValueDataTypeText
 
     -- [section 3.8.4.7](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4.7)
     --
@@ -464,6 +499,7 @@ spec = do
   describe "TimeZoneIdentifier" $ do
     genValidSpec @TimeZoneIdentifier
     propertySpec @TimeZoneIdentifier
+    propertyWrongValueTypeSpec @TimeZoneIdentifier ValueDataTypeText
     -- [section 3.8.3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.3.1)
     --
     -- @
@@ -489,6 +525,7 @@ spec = do
   describe "DateTimeCompleted" $ do
     genValidSpec @DateTimeCompleted
     propertySpec @DateTimeCompleted
+    propertyWrongValueTypeSpec @DateTimeCompleted ValueDataTypeDateTime
     propertyFixesSpec
       "COMPLETED;VALUE=TEXT:20200101T000000Z"
       (DateTimeCompleted (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 2020 01 01) (WholeTimeOfDay 00 00 00))))
@@ -506,6 +543,7 @@ spec = do
   describe "DateTimeStamp" $ do
     genValidSpec @DateTimeStamp
     propertySpec @DateTimeStamp
+    propertyWrongValueTypeSpec @DateTimeStamp ValueDataTypeDateTime
     propertyFixesSpec
       "DTSTAMP;VALUE=TEXT:20200101T000000Z"
       (DateTimeStamp (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 2020 01 01) (WholeTimeOfDay 00 00 00))))
@@ -539,6 +577,18 @@ spec = do
   describe "DateTimeDue" $ do
     genValidSpec @DateTimeDue
     propertySpec @DateTimeDue
+    propertyFixesSpec
+      "DUE;VALUE=DATE:20200101T100000Z"
+      (DateTimeDueDateTime (DateTimeUTC (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 2020 01 01) (WholeTimeOfDay 10 00 00)))))
+      [PropertyFixableErrorValueDataTypeIgnored "DUE" (("DATE" :| []) :| [])]
+    propertyFixesSpec
+      "DUE;VALUE=DATE;TZID=Europe/Zurich:20200101T100000"
+      (DateTimeDueDateTime (DateTimeZoned "Europe/Zurich" (WholeLocalTime (fromGregorian 2020 01 01) (WholeTimeOfDay 10 00 00))))
+      [PropertyFixableErrorValueDataTypeIgnored "DUE" (("DATE" :| []) :| [])]
+    propertyFixesSpec
+      "DUE;VALUE=TEXT:20200101"
+      (DateTimeDueDate (Date (fromGregorian 2020 01 01)))
+      [PropertyFixableErrorValueDataTypeIgnored "DUE" (("TEXT" :| []) :| []), PropertyFixableErrorDateWithoutValueDataType "DUE" "20200101"]
     -- [section 3.2.20](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.20)
     --
     -- @
@@ -581,6 +631,32 @@ spec = do
   describe "DateTimeStart" $ do
     genValidSpec @DateTimeStart
     propertySpec @DateTimeStart
+    propertyFixesSpec
+      "DTSTART;VALUE=DATE;TZID=Europe/Zurich:20200101T100000Z"
+      (DateTimeStartDateTime (DateTimeUTC (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 2020 01 01) (WholeTimeOfDay 10 00 00)))))
+      [ PropertyFixableErrorValueDataTypeIgnored "DTSTART" (("DATE" :| []) :| []),
+        PropertyFixableErrorPropertyType (PropertyTypeFixableErrorParameterOmitted "TZID" ("Europe/Zurich" :| []))
+      ]
+    propertyFixesSpec
+      "DTSTART;VALUE=TEXT;TZID=Europe/Zurich:20200101"
+      (DateTimeStartDate (Date (fromGregorian 2020 01 01)))
+      [ PropertyFixableErrorValueDataTypeIgnored "DTSTART" (("TEXT" :| []) :| []),
+        PropertyFixableErrorDateWithoutValueDataType "DTSTART" "20200101",
+        PropertyFixableErrorPropertyType (PropertyTypeFixableErrorParameterOmitted "TZID" ("Europe/Zurich" :| []))
+      ]
+    -- [check:tag PropertyFixableErrorValueDataTypeIgnored] Make sure that this still reaches the error.
+    propertyFixesSpec
+      "DTSTART;VALUE=DATE:20200101T100000Z"
+      (DateTimeStartDateTime (DateTimeUTC (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 2020 01 01) (WholeTimeOfDay 10 00 00)))))
+      [PropertyFixableErrorValueDataTypeIgnored "DTSTART" (("DATE" :| []) :| [])]
+    propertyFixesSpec
+      "DTSTART;VALUE=DATE;TZID=Europe/Zurich:20200101T100000"
+      (DateTimeStartDateTime (DateTimeZoned "Europe/Zurich" (WholeLocalTime (fromGregorian 2020 01 01) (WholeTimeOfDay 10 00 00))))
+      [PropertyFixableErrorValueDataTypeIgnored "DTSTART" (("DATE" :| []) :| [])]
+    propertyFixesSpec
+      "DTSTART;VALUE=TEXT:20200101"
+      (DateTimeStartDate (Date (fromGregorian 2020 01 01)))
+      [PropertyFixableErrorValueDataTypeIgnored "DTSTART" (("TEXT" :| []) :| []), PropertyFixableErrorDateWithoutValueDataType "DTSTART" "20200101"]
     it "gives the reason for refusing a second 60 in UTC that is not a leap second" $
       runConform (propertyContentLineP "DTSTART:20200102T120060Z" :: Conform PropertyParseError PropertyFixableError Void DateTimeStart)
         `shouldBe` Left (HaltedBecauseOfStrictness (PropertyFixableErrorPropertyType (PropertyTypeFixableErrorNotLeapSecond "20200102T120060Z")))
@@ -696,6 +772,7 @@ spec = do
   describe "Resources" $ do
     genValidSpec @Resources
     propertySpec @Resources
+    propertyWrongValueTypeSpec @Resources ValueDataTypeText
 
     -- [section 3.8.1.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.10)
     --
@@ -729,6 +806,7 @@ spec = do
   describe "Classification" $ do
     genValidSpec @Classification
     propertySpec @Classification
+    propertyWrongValueTypeSpec @Classification ValueDataTypeText
     -- [section 3.8.1.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.3)
     --
     -- @
@@ -765,6 +843,7 @@ spec = do
   describe "Organizer" $ do
     genValidSpec @Organizer
     propertySpec @Organizer
+    propertyWrongValueTypeSpec @Organizer ValueDataTypeCalendarAddress
 
     -- [section 3.8.4.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4.3)
     --
@@ -807,6 +886,7 @@ spec = do
   describe "Created" $ do
     genValidSpec @Created
     propertySpec @Created
+    propertyWrongValueTypeSpec @Created ValueDataTypeDateTime
     -- [check:tag PropertyFixableErrorWrongValueDataType] Make sure that this still reaches the error.
     propertyFixesSpec
       "CREATED;VALUE=TEXT:20200101T000000Z"
@@ -864,6 +944,11 @@ spec = do
   describe "Summary" $ do
     genValidSpec @Summary
     propertySpec @Summary
+    propertyWrongValueTypeSpec @Summary ValueDataTypeText
+    propertyFixesSpec
+      "SUMMARY;VALUE=\"TEXT\":hi"
+      (makeSummary "hi")
+      [PropertyFixableErrorPropertyType (PropertyTypeFixableErrorParameter (ParameterParseFixableErrorQuotedValue "VALUE" "TEXT"))]
     -- [section 3.8.1.12](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.12)
     --
     -- @
@@ -886,7 +971,10 @@ spec = do
       )
       [PropertyFixableErrorDuplicateParameter "ALTREP", PropertyFixableErrorDuplicateParameter "LANGUAGE"]
     propertyParseExampleSpec "SUMMARY;X-A=1;X-A=2;CUTYPE=ROOM;CUTYPE=GROUP;VALUE=TEXT;VALUE=TEXT:hi" (makeSummary "hi")
-    propertyRefusesSpec @Summary "SUMMARY;VALUE=URI:foo" (PropertyParseErrorPropertyType (PropertyTypeParseErrorUnexpectedValueType ValueDataTypeURI ValueDataTypeText))
+    propertyFixesSpec
+      "SUMMARY;VALUE=URI:foo"
+      (makeSummary "foo")
+      [PropertyFixableErrorWrongValueDataType "SUMMARY" (("URI" :| []) :| []) ValueDataTypeText]
     -- [section 3.8.1.12](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.12)
     --
     -- @
@@ -906,6 +994,7 @@ spec = do
   describe "Description" $ do
     genValidSpec @Description
     propertySpec @Description
+    propertyWrongValueTypeSpec @Description ValueDataTypeText
 
     -- [section 3.8.1.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.5)
     --
@@ -961,6 +1050,7 @@ spec = do
             }
         )
     propertySpec @GeographicPosition
+    propertyWrongValueTypeSpec @GeographicPosition ValueDataTypeFloat
     -- [section 3.8.1.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.6)
     --
     -- @
@@ -992,7 +1082,7 @@ spec = do
           }
       )
     propertyRefusesSpec @GeographicPosition
-      "GEO;VALUE=TEXT:37.386013;-122.082932"
+      "GEO;VALUE=TEXT:somewhere"
       (PropertyParseErrorPropertyType (PropertyTypeParseErrorUnexpectedValueType ValueDataTypeText ValueDataTypeFloat))
     it "does not report the encoding of a value that does not have two parts" $
       runConform (propertyContentLineP @GeographicPosition "GEO:12.3\\,45.6")
@@ -1056,6 +1146,7 @@ spec = do
   describe "LastModified" $ do
     genValidSpec @LastModified
     propertySpec @LastModified
+    propertyWrongValueTypeSpec @LastModified ValueDataTypeDateTime
     propertyFixesSpec
       "LAST-MODIFIED;VALUE=TEXT:20200101T000000Z"
       (LastModified (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 2020 01 01) (WholeTimeOfDay 00 00 00))))
@@ -1075,6 +1166,7 @@ spec = do
   describe "Location" $ do
     genValidSpec @Location
     propertySpec @Location
+    propertyWrongValueTypeSpec @Location ValueDataTypeText
     -- From the spec:
     -- [section 3.8.1.7](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.7)
     --
@@ -1126,6 +1218,7 @@ spec = do
   describe "EventStatus" $ do
     genValidSpec @EventStatus
     propertySpec @EventStatus
+    propertyWrongValueTypeSpec @EventStatus ValueDataTypeText
     -- [check:tag PropertyParseErrorUnknownStatus] Make sure that this still reaches the error.
     propertyRefusesSpec @EventStatus "STATUS:WAITING" (PropertyParseErrorUnknownStatus "WAITING")
     propertyRefusesSpec @EventStatus "STATUS:DRAFT" (PropertyParseErrorUnknownStatus "DRAFT")
@@ -1154,6 +1247,7 @@ spec = do
   describe "TodoStatus" $ do
     genValidSpec @TodoStatus
     propertySpec @TodoStatus
+    propertyWrongValueTypeSpec @TodoStatus ValueDataTypeText
     propertyRefusesSpec @TodoStatus "STATUS:WAITING" (PropertyParseErrorUnknownStatus "WAITING")
     propertyRefusesSpec @TodoStatus "STATUS:IN-PROGRESS" (PropertyParseErrorUnknownStatus "IN-PROGRESS")
     propertyRefusesSpec @TodoStatus "STATUS:CONFIRMED" (PropertyParseErrorUnknownStatus "CONFIRMED")
@@ -1192,6 +1286,7 @@ spec = do
   describe "JournalStatus" $ do
     genValidSpec @JournalStatus
     propertySpec @JournalStatus
+    propertyWrongValueTypeSpec @JournalStatus ValueDataTypeText
     propertyRefusesSpec @JournalStatus "STATUS:WAITING" (PropertyParseErrorUnknownStatus "WAITING")
     propertyRefusesSpec @JournalStatus "STATUS:TENTATIVE" (PropertyParseErrorUnknownStatus "TENTATIVE")
     -- From the spec:
@@ -1217,6 +1312,7 @@ spec = do
   describe "PercentComplete" $ do
     genValidSpec @PercentComplete
     propertySpec @PercentComplete
+    propertyWrongValueTypeSpec @PercentComplete ValueDataTypeInteger
     -- [check:tag PropertyParseErrorIntegerOutOfRange] Make sure that this still reaches the error.
     propertyRefusesSpec @PercentComplete "PERCENT-COMPLETE:101" (PropertyParseErrorIntegerOutOfRange "PERCENT-COMPLETE" 101)
     propertyRefusesSpec @PercentComplete "PERCENT-COMPLETE:256" (PropertyParseErrorIntegerOutOfRange "PERCENT-COMPLETE" 256)
@@ -1239,6 +1335,7 @@ spec = do
   describe "Priority" $ do
     genValidSpec @Priority
     propertySpec @Priority
+    propertyWrongValueTypeSpec @Priority ValueDataTypeInteger
     propertyExampleSpec "PRIORITY:9" (Priority 9)
 
     -- [section 3.8.1.9](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.9)
@@ -1279,6 +1376,18 @@ spec = do
   describe "DateTimeEnd" $ do
     genValidSpec @DateTimeEnd
     propertySpec @DateTimeEnd
+    propertyFixesSpec
+      "DTEND;VALUE=DATE:20200101T100000Z"
+      (DateTimeEndDateTime (DateTimeUTC (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 2020 01 01) (WholeTimeOfDay 10 00 00)))))
+      [PropertyFixableErrorValueDataTypeIgnored "DTEND" (("DATE" :| []) :| [])]
+    propertyFixesSpec
+      "DTEND;VALUE=DATE;TZID=Europe/Zurich:20200101T100000"
+      (DateTimeEndDateTime (DateTimeZoned "Europe/Zurich" (WholeLocalTime (fromGregorian 2020 01 01) (WholeTimeOfDay 10 00 00))))
+      [PropertyFixableErrorValueDataTypeIgnored "DTEND" (("DATE" :| []) :| [])]
+    propertyFixesSpec
+      "DTEND;VALUE=TEXT:20200101"
+      (DateTimeEndDate (Date (fromGregorian 2020 01 01)))
+      [PropertyFixableErrorValueDataTypeIgnored "DTEND" (("TEXT" :| []) :| []), PropertyFixableErrorDateWithoutValueDataType "DTEND" "20200101"]
     -- [section 3.2.20](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.20)
     --
     -- @
@@ -1330,6 +1439,11 @@ spec = do
 
   describe "Duration" $ do
     genValidSpec @Duration
+    propertyFixesSpec
+      "DURATION;VALUE=TEXT:PT1H"
+      (DurationTime (DurTime SignPositive 1 0 0))
+      [PropertyFixableErrorWrongValueDataType "DURATION" (("TEXT" :| []) :| []) ValueDataTypeDuration]
+    propertyRefusesSpec @Duration "DURATION;VALUE=TEXT:-PT1H" (PropertyParseErrorPropertyType (PropertyTypeParseErrorUnexpectedValueType ValueDataTypeText ValueDataTypeDuration))
 
     -- [section 3.8.2.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.5)
     --
@@ -1385,6 +1499,17 @@ spec = do
   describe "RelatedTo" $ do
     genValidSpec @RelatedTo
     propertySpec @RelatedTo
+    propertyFixesSpec
+      "RELATED-TO;VALUE=DATE:20200101"
+      (makeRelatedTo (UID "20200101"))
+      [PropertyFixableErrorValueDataTypeIgnored "RELATED-TO" (("DATE" :| []) :| [])]
+    propertyFixesSpec
+      "RELATED-TO;VALUE=URI:a"
+      (makeRelatedTo (UID "a"))
+      [PropertyFixableErrorValueDataTypeIgnored "RELATED-TO" (("URI" :| []) :| [])]
+    it "says which value types a RELATED-TO can have" $
+      runConformLenient (relativeP (insertParam ValueDataTypeDate (mkSimpleContentLineValue "20200101")))
+        `shouldBe` Left (PropertyParseErrorValueMismatch "RELATED-TO" (Just ValueDataTypeDate) (Just ValueDataTypeUID) [ValueDataTypeURI, ValueDataTypeText])
 
     -- [section 3.8.4.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4.5)
     --
@@ -1535,9 +1660,6 @@ spec = do
           relatedToGap = Nothing
         }
     propertyParseExampleSpec "RELATED-TO;VALUE=UID:a" (makeRelatedTo (UID "a"))
-    propertyRefusesSpec @RelatedTo
-      "RELATED-TO;VALUE=DATE:20200101"
-      (PropertyParseErrorValueMismatch "RELATED-TO" (Just ValueDataTypeDate) (Just ValueDataTypeUID) [ValueDataTypeURI, ValueDataTypeText])
 
     -- [section 9.1 of RFC 9253](https://datatracker.ietf.org/doc/html/rfc9253#section-9.1)
     --
@@ -1587,7 +1709,8 @@ spec = do
   describe "URL" $ do
     genValidSpec @URL
     propertySpec @URL
-    propertyRefusesSpec @URL "URL;VALUE=TEXT:https://example.com" (PropertyParseErrorPropertyType (PropertyTypeParseErrorUnexpectedValueType ValueDataTypeText ValueDataTypeURI))
+    propertyWrongValueTypeSpec @URL ValueDataTypeURI
+    propertyRefusesSpec @URL "URL;VALUE=TEXT:lunch" (PropertyParseErrorPropertyType (PropertyTypeParseErrorUnexpectedValueType ValueDataTypeText ValueDataTypeURI))
 
     -- [section 3.8.4.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4.6)
     --
@@ -1603,6 +1726,7 @@ spec = do
   describe "TimeZoneName" $ do
     xdescribe "already in DurationSpec" $ genValidSpec @TimeZoneName
     propertySpec @TimeZoneName
+    propertyWrongValueTypeSpec @TimeZoneName ValueDataTypeText
     -- [section 3.8.3.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.3.2)
     --
     -- @
@@ -1628,6 +1752,7 @@ spec = do
   describe "TimeZoneOffsetFrom" $ do
     genValidSpec @TimeZoneOffsetFrom
     propertySpec @TimeZoneOffsetFrom
+    propertyWrongValueTypeSpec @TimeZoneOffsetFrom ValueDataTypeUTCOffset
 
     -- [section 3.8.3.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.3.3)
     --
@@ -1644,6 +1769,7 @@ spec = do
   describe "TimeZoneOffsetTo" $ do
     genValidSpec @TimeZoneOffsetTo
     propertySpec @TimeZoneOffsetTo
+    propertyWrongValueTypeSpec @TimeZoneOffsetTo ValueDataTypeUTCOffset
 
     -- [section 3.8.3.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.3.4)
     --
@@ -1660,6 +1786,7 @@ spec = do
   describe "TimeZoneURL" $ do
     genValidSpec @TimeZoneURL
     propertySpec @TimeZoneURL
+    propertyWrongValueTypeSpec @TimeZoneURL ValueDataTypeURI
 
     -- [section 3.8.3.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.3.5)
     --
@@ -1673,6 +1800,7 @@ spec = do
   describe "Comment" $ do
     genValidSpec @Comment
     propertySpec @Comment
+    propertyWrongValueTypeSpec @Comment ValueDataTypeText
     -- [section 3.8.1.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.4)
     --
     -- @
@@ -1694,6 +1822,7 @@ spec = do
   describe "FreeBusyIntervals" $ do
     genValidSpec @FreeBusyIntervals
     propertySpec @FreeBusyIntervals
+    propertyWrongValueTypeSpec @FreeBusyIntervals ValueDataTypePeriod
 
     -- [section 3.8.2.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.6)
     --
@@ -1800,6 +1929,7 @@ spec = do
   describe "Transparency" $ do
     genValidSpec @Transparency
     propertySpec @Transparency
+    propertyWrongValueTypeSpec @Transparency ValueDataTypeText
     -- [check:tag PropertyParseErrorUnknownTransparency] Make sure that this still reaches the error.
     propertyRefusesSpec @Transparency "TRANSP:GLASS" (PropertyParseErrorUnknownTransparency "GLASS")
 
@@ -1835,6 +1965,7 @@ spec = do
   describe "Attendee" $ do
     genValidSpec @Attendee
     propertySpec @Attendee
+    propertyWrongValueTypeSpec @Attendee ValueDataTypeCalendarAddress
     propertyRefusesSpec @Attendee "ATTENDEE;MEMBER=jane:mailto:a@example.com" (PropertyParseErrorPropertyType (PropertyTypeParseErrorParameter (ParameterParseErrorUnquotedParameterFound "jane")))
 
     -- [section 3.8.4.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4.1)
@@ -2199,6 +2330,7 @@ spec = do
   describe "BareAttendee" $ do
     genValidSpec @BareAttendee
     propertySpec @BareAttendee
+    propertyWrongValueTypeSpec @BareAttendee ValueDataTypeCalendarAddress
 
     propertyExampleSpec
       "ATTENDEE:mailto:a@example.com"
@@ -2255,6 +2387,7 @@ spec = do
   describe "Contact" $ do
     genValidSpec @Contact
     propertySpec @Contact
+    propertyWrongValueTypeSpec @Contact ValueDataTypeText
 
     -- [section 3.8.4.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4.2)
     --
@@ -2349,6 +2482,21 @@ spec = do
   describe "ExceptionDateTimes" $ do
     genValidSpec @ExceptionDateTimes
     propertySpec @ExceptionDateTimes
+    propertyFixesSpec
+      "EXDATE;VALUE=DATE:20200101T100000Z,20200102T100000Z"
+      (ExceptionDateTimes (DateTimes (NES.fromList [DateTimeUTC (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 2020 01 01) (WholeTimeOfDay 10 00 00))), DateTimeUTC (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 2020 01 02) (WholeTimeOfDay 10 00 00)))])))
+      [PropertyFixableErrorValueDataTypeIgnored "EXDATE" (("DATE" :| []) :| [])]
+    propertyFixesSpec
+      "EXDATE;VALUE=DATE;TZID=Europe/Zurich:20200101T100000,20200102T100000"
+      (ExceptionDateTimes (DateTimes (NES.fromList [DateTimeZoned "Europe/Zurich" (WholeLocalTime (fromGregorian 2020 01 01) (WholeTimeOfDay 10 00 00)), DateTimeZoned "Europe/Zurich" (WholeLocalTime (fromGregorian 2020 01 02) (WholeTimeOfDay 10 00 00))])))
+      [PropertyFixableErrorValueDataTypeIgnored "EXDATE" (("DATE" :| []) :| [])]
+    propertyFixesSpec
+      "EXDATE;VALUE=PERIOD:20200101,20200102"
+      (ExceptionDateTimesDates (NES.fromList [Date (fromGregorian 2020 01 01), Date (fromGregorian 2020 01 02)]))
+      [PropertyFixableErrorValueDataTypeIgnored "EXDATE" (("PERIOD" :| []) :| []), PropertyFixableErrorDateWithoutValueDataType "EXDATE" "20200101,20200102"]
+    it "keeps the reason why a list does not parse with its VALUE, if it does not parse without it either" $
+      runConformLenient (propertyContentLineP "EXDATE;VALUE=DATE:20200101T100000Z,20200102" :: Conform PropertyParseError PropertyFixableError Void ExceptionDateTimes)
+        `shouldBe` Left (PropertyParseErrorPropertyType (PropertyTypeParseErrorTimeStr "%0Y%m%d" "20200101T100000Z"))
     it "gives the reason for refusing a second 60 in UTC that is not a leap second" $
       runConform (propertyContentLineP "EXDATE:20200102T120060Z" :: Conform PropertyParseError PropertyFixableError Void ExceptionDateTimes)
         `shouldBe` Left (HaltedBecauseOfStrictness (PropertyFixableErrorPropertyType (PropertyTypeFixableErrorNotLeapSecond "20200102T120060Z")))
@@ -2429,6 +2577,24 @@ spec = do
   describe "RecurrenceDateTimes" $ do
     genValidSpec @RecurrenceDateTimes
     propertySpec @RecurrenceDateTimes
+    propertyFixesSpec
+      "RDATE;VALUE=DATE:20200101T100000Z,20200102T100000Z"
+      (RecurrenceDateTimes (DateTimes (NES.fromList [DateTimeUTC (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 2020 01 01) (WholeTimeOfDay 10 00 00))), DateTimeUTC (wholeLocalTimeToUTC utc (WholeLocalTime (fromGregorian 2020 01 02) (WholeTimeOfDay 10 00 00)))])))
+      [PropertyFixableErrorValueDataTypeIgnored "RDATE" (("DATE" :| []) :| [])]
+    propertyFixesSpec
+      "RDATE;VALUE=DATE;TZID=Europe/Zurich:20200101T100000,20200102T100000"
+      (RecurrenceDateTimes (DateTimes (NES.fromList [DateTimeZoned "Europe/Zurich" (WholeLocalTime (fromGregorian 2020 01 01) (WholeTimeOfDay 10 00 00)), DateTimeZoned "Europe/Zurich" (WholeLocalTime (fromGregorian 2020 01 02) (WholeTimeOfDay 10 00 00))])))
+      [PropertyFixableErrorValueDataTypeIgnored "RDATE" (("DATE" :| []) :| [])]
+    propertyFixesSpec
+      "RDATE;VALUE=PERIOD:20200101,20200102"
+      (RecurrenceDateTimesDates (NES.fromList [Date (fromGregorian 2020 01 01), Date (fromGregorian 2020 01 02)]))
+      [PropertyFixableErrorValueDataTypeIgnored "RDATE" (("PERIOD" :| []) :| []), PropertyFixableErrorDateWithoutValueDataType "RDATE" "20200101,20200102"]
+    it "keeps the reason why a list does not parse with its VALUE, if it does not parse without it either" $
+      runConformLenient (propertyContentLineP "RDATE;VALUE=DATE:20200101T100000Z,20200102" :: Conform PropertyParseError PropertyFixableError Void RecurrenceDateTimes)
+        `shouldBe` Left (PropertyParseErrorPropertyType (PropertyTypeParseErrorTimeStr "%0Y%m%d" "20200101T100000Z"))
+    it "does not read a list of periods with another VALUE" $
+      runConformLenient (propertyContentLineP "RDATE;VALUE=TEXT:20200101T100000Z/PT1H,20200102T100000Z/PT1H" :: Conform PropertyParseError PropertyFixableError Void RecurrenceDateTimes)
+        `shouldBe` Left (PropertyParseErrorValueMismatch "RDATE" (Just ValueDataTypeText) (Just ValueDataTypeDateTime) [ValueDataTypePeriod, ValueDataTypeDate])
     -- [section 3.2.20](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.20)
     --
     -- @
@@ -2620,12 +2786,14 @@ spec = do
       "RDATE;VALUE=DATE:19970101,19970120,19970217,19970421,19970526,19970704,19970901,19971014,19971128,19971129,19971225"
       ex4
 
-  describe "RecurrenceRule" $
+  describe "RecurrenceRule" $ do
     propertySpec @RecurrenceRule
+    propertyWrongValueTypeSpec @RecurrenceRule ValueDataTypeRecur
 
   describe "Action" $ do
     genValidSpec @Action
     propertySpec @Action
+    propertyWrongValueTypeSpec @Action ValueDataTypeText
     -- [section 3.8.6.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.6.1)
     --
     -- @
@@ -2663,6 +2831,7 @@ spec = do
   describe "Repeat" $ do
     genValidSpec @Repeat
     propertySpec @Repeat
+    propertyWrongValueTypeSpec @Repeat ValueDataTypeInteger
     -- [section 3.8.6.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.6.2)
     --
     -- @
@@ -2690,6 +2859,15 @@ spec = do
   describe "Trigger" $ do
     genValidSpec @Trigger
     propertySpec @Trigger
+    propertyFixesSpec
+      "TRIGGER;VALUE=DATE-TIME:-PT15M"
+      (TriggerDuration AlarmTriggerRelationshipStart (DurationTime (DurTime SignNegative 0 15 0)))
+      [PropertyFixableErrorValueDataTypeIgnored "TRIGGER" (("DATE-TIME" :| []) :| [])]
+    propertyFixesSpec
+      "TRIGGER;VALUE=TEXT;RELATED=END:-PT15M"
+      (TriggerDuration AlarmTriggerRelationshipEnd (DurationTime (DurTime SignNegative 0 15 0)))
+      [PropertyFixableErrorValueDataTypeIgnored "TRIGGER" (("TEXT" :| []) :| [])]
+    propertyRefusesSpec @Trigger "TRIGGER;VALUE=TEXT:20200101T100000Z" (PropertyParseErrorValueMismatch "TRIGGER" (Just ValueDataTypeText) (Just ValueDataTypeDuration) [ValueDataTypeDateTime])
     propertyRefusesSpec @Trigger "TRIGGER;VALUE=TEXT:foo" (PropertyParseErrorValueMismatch "TRIGGER" (Just ValueDataTypeText) (Just ValueDataTypeDuration) [ValueDataTypeDateTime])
     -- [section 3.8.6.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.6.3)
     --
@@ -2779,6 +2957,7 @@ spec = do
   describe "SequenceNumber" $ do
     genValidSpec @SequenceNumber
     propertySpec @SequenceNumber
+    propertyWrongValueTypeSpec @SequenceNumber ValueDataTypeInteger
 
     -- [section 3.8.7.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.7.4)
     --
@@ -2805,6 +2984,7 @@ spec = do
     genValidSpec @RequestStatusCode
     genValidSpec @RequestStatusLevel
     propertySpec @RequestStatus
+    propertyWrongValueTypeSpec @RequestStatus ValueDataTypeText
     propertyFixesSpec
       "REQUEST-STATUS;VALUE=INTEGER:2.0;Success"
       (makeRequestStatus (RequestStatusCode (RequestStatusLevel "2") (RequestStatusLevel "0") Nothing) "Success")
@@ -3087,6 +3267,7 @@ spec = do
   describe "Name" $ do
     genValidSpec @Name
     propertySpec @Name
+    propertyWrongValueTypeSpec @Name ValueDataTypeText
 
     -- [RFC 7986 section 5.1](https://datatracker.ietf.org/doc/html/rfc7986#section-5.1)
     --
@@ -3100,6 +3281,7 @@ spec = do
   describe "RefreshInterval" $ do
     genValidSpec @RefreshInterval
     propertySpec @RefreshInterval
+    propertyWrongValueTypeSpec @RefreshInterval ValueDataTypeDuration
 
     -- [RFC 7986 section 3](https://datatracker.ietf.org/doc/html/rfc7986#section-3)
     --
@@ -3163,6 +3345,7 @@ spec = do
   describe "Source" $ do
     genValidSpec @Source
     propertySpec @Source
+    propertyWrongValueTypeSpec @Source ValueDataTypeURI
 
     -- [RFC 7986 section 3](https://datatracker.ietf.org/doc/html/rfc7986#section-3)
     --
@@ -3199,6 +3382,7 @@ spec = do
   describe "Conference" $ do
     genValidSpec @Conference
     propertySpec @Conference
+    propertyWrongValueTypeSpec @Conference ValueDataTypeURI
     -- [RFC 7986 section 6.3](https://datatracker.ietf.org/doc/html/rfc7986#section-6.3)
     --
     -- @
@@ -3362,6 +3546,7 @@ spec = do
   describe "Color" $ do
     genValidSpec @Color
     propertySpec @Color
+    propertyWrongValueTypeSpec @Color ValueDataTypeText
     -- [check:tag PropertyParseErrorUnknownColor] Make sure that this still reaches the error.
     propertyRefusesSpec @Color "COLOR:octarine" (PropertyParseErrorUnknownColor "octarine")
 
@@ -3399,6 +3584,7 @@ spec = do
   describe "Concept" $ do
     genValidSpec @Concept
     propertySpec @Concept
+    propertyWrongValueTypeSpec @Concept ValueDataTypeURI
 
     -- [section 8.1 of RFC 9253](https://datatracker.ietf.org/doc/html/rfc9253#section-8.1)
     --
@@ -3575,6 +3761,7 @@ spec = do
   describe "ReferenceIdentifier" $ do
     genValidSpec @ReferenceIdentifier
     propertySpec @ReferenceIdentifier
+    propertyWrongValueTypeSpec @ReferenceIdentifier ValueDataTypeText
     it "is not valid with a control character" $
       shouldBeInvalid (ReferenceIdentifier "a\bb")
 

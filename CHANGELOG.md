@@ -292,6 +292,15 @@
   Otherwise it omits the property, or fails when that is the required `DTSTAMP`.
   The `VALUE` of these properties was not looked at before, so one in quotes, as
   in `CREATED;VALUE="DATE-TIME":20200101T000000Z`, is now a fixable error too.
+  The other properties do the same now, instead of losing the property, the
+  component or the calendar.
+  `DTSTART`, `DTEND`, `DUE`, `RECURRENCE-ID`, `EXDATE`, `RDATE`, `ATTACH`,
+  `TRIGGER` and `RELATED-TO` can have several value types, so they are first read
+  with their `VALUE`, and only without it if that fails, as the fixable error
+  `PropertyFixableErrorValueDataTypeIgnored`:
+  `DTSTART;VALUE=DATE:20200101T100000Z` is read as `DTSTART:20200101T100000Z`.
+  `IMAGE` and `LINK` can have several value types too, but no default, so they
+  are still omitted.
 
 * A `GEO` latitude of -90, the South Pole, is valid.
 * `GEO` renders its floats without an exponent, as the `float` grammar
