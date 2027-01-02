@@ -31,8 +31,19 @@ import Test.Syd.Validity
 
 spec :: Spec
 spec = do
-  describe "ComponentName" $
+  describe "ComponentName" $ do
     genValidSpec @ComponentName
+    -- [section 3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1)
+    --
+    -- @
+    --   iana-token    = 1*(ALPHA / DIGIT / "-")
+    -- @
+    it "is not valid with a character outside of ASCII" $
+      shouldBeInvalid (ComponentName "VFREEBU\383Y")
+    it "is not valid with a space" $
+      shouldBeInvalid (ComponentName "NOT A TOKEN")
+    it "is not valid when empty" $
+      shouldBeInvalid (ComponentName "")
   describe "Component" $ do
     genValidSpec @Component
     it "roundtrips through content lines" $

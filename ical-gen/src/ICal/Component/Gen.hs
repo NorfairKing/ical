@@ -14,6 +14,7 @@ import Control.Arrow (left)
 import Control.Exception
 import Control.Monad
 import qualified Data.ByteString as SB
+import qualified Data.CaseInsensitive as CI
 import qualified Data.DList as DList
 import Data.GenValidity
 import Data.GenValidity.CaseInsensitive ()
@@ -33,7 +34,7 @@ import qualified Data.Text as T
 import qualified Data.Text.Encoding as TE
 import Data.Void
 import ICal
-import ICal.ContentLine.Gen ()
+import ICal.ContentLine.Gen (genNameChar, genNonEmptyTextBy)
 import ICal.Property.Gen
 import ICal.PropertyType.Duration.Gen (genPositiveDuration, genPositiveWholeDaysDuration)
 import ICal.PropertyType.Gen ()
@@ -45,8 +46,7 @@ import Test.Syd
 import Test.Syd.Validity
 
 instance GenValid ComponentName where
-  genValid = genValidStructurallyWithoutExtraChecking
-  shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
+  genValid = ComponentName . CI.mk <$> genNonEmptyTextBy genNameChar
 
 instance GenValid Component where
   shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
