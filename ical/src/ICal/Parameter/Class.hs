@@ -147,6 +147,16 @@ data ParameterParseFixableError
     -- emailparam = "EMAIL" "=" param-value
     -- @
     ParameterParseFixableErrorListInsteadOfOccurrences !ParamName !(NonEmpty ParamValue)
+  | -- | A PARTSTAT that only another component than this one can have, which is
+    -- omitted
+    --
+    -- [section 3.2.12](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.12)
+    --
+    -- @
+    -- The values MUST match one of the values allowed for
+    -- the given calendar component.
+    -- @
+    ParameterParseFixableErrorParticipationStatusOfAnotherComponentOmitted !ParamValue
   deriving (Show, Eq, Ord)
 
 instance Exception ParameterParseFixableError where
@@ -188,6 +198,9 @@ instance Exception ParameterParseFixableError where
     -- [check:ref ParameterParseFixableErrorListInsteadOfOccurrences]
     ParameterParseFixableErrorListInsteadOfOccurrences name values ->
       unwords ["The parameter allows only one value for each time that it occurs, so its values were read as separate occurrences:", show @Text (CI.original (unParamName name)), show @[ParamValue] (NE.toList values)]
+    -- [check:ref ParameterParseFixableErrorParticipationStatusOfAnotherComponentOmitted]
+    ParameterParseFixableErrorParticipationStatusOfAnotherComponentOmitted value ->
+      unwords ["A PARTSTAT that only another component can have was omitted:", show @ParamValue value]
 
 -- | Parses a parameter whose value the grammar restricts more than
 -- @param-value@ does, by requiring the parsed parameter to be valid.

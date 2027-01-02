@@ -368,7 +368,7 @@ genFullEvent tzid start endOrDuration = do
     eventRecurrenceRules <- S.singleton <$> (genFullUntilFor start >>= genFullRecurrenceRule start)
     let eventDateTimeEndDuration = Just $ either (Left . dateTimeEndFromEither) Right endOrDuration
     eventAttachments <- genFullAttachments
-    eventAttendees <- S.singleton <$> genFullAttendee
+    eventAttendees <- S.singleton <$> genFullEventAttendee
     eventCategories <- S.singleton <$> genFullCategories
     eventComments <- S.singleton <$> genFullComment
     eventContacts <- S.singleton <$> genFullContact
@@ -438,7 +438,7 @@ genFullTodo tzid start dueOrDuration = do
     todoRecurrenceRules <- S.singleton <$> (genFullUntilFor start >>= genFullRecurrenceRule start)
     let todoDateTimeDueDuration = Just $ either (Left . dateTimeDueFromEither) Right dueOrDuration
     todoAttachments <- genFullAttachments
-    todoAttendees <- S.singleton <$> genFullAttendee
+    todoAttendees <- S.singleton <$> genFullTodoAttendee
     todoCategories <- S.singleton <$> genFullCategories
     todoComments <- S.singleton <$> genFullComment
     todoContacts <- S.singleton <$> genFullContact
@@ -484,7 +484,7 @@ genFullJournal tzid start = do
   journalURL <- Just <$> genValid
   journalRecurrenceRules <- S.singleton <$> (genFullUntilFor start >>= genFullRecurrenceRule start)
   journalAttachments <- genFullAttachments
-  journalAttendees <- S.singleton <$> genFullAttendee
+  journalAttendees <- S.singleton <$> genFullJournalAttendee
   journalCategories <- S.singleton <$> genFullCategories
   journalComments <- S.singleton <$> genFullComment
   journalContacts <- S.singleton <$> genFullContact
@@ -727,9 +727,24 @@ genFullFreeBusyIntervals = do
   let FreeBusyIntervals _ _ = undefined
   FreeBusyIntervals <$> genValid <*> genValid `suchThat` (/= defaultFreeBusyTimeType)
 
+genFullEventAttendee :: Gen EventAttendee
+genFullEventAttendee = do
+  let EventAttendee _ _ = undefined
+  EventAttendee <$> genFullAttendee <*> genValid `suchThat` (/= defaultEventParticipationStatus)
+
+genFullTodoAttendee :: Gen TodoAttendee
+genFullTodoAttendee = do
+  let TodoAttendee _ _ = undefined
+  TodoAttendee <$> genFullAttendee <*> genValid `suchThat` (/= defaultTodoParticipationStatus)
+
+genFullJournalAttendee :: Gen JournalAttendee
+genFullJournalAttendee = do
+  let JournalAttendee _ _ = undefined
+  JournalAttendee <$> genFullAttendee <*> genValid `suchThat` (/= defaultJournalParticipationStatus)
+
 genFullAttendee :: Gen Attendee
 genFullAttendee = do
-  let Attendee _ _ _ _ _ _ _ _ _ _ _ _ _ = undefined
+  let Attendee _ _ _ _ _ _ _ _ _ _ _ _ = undefined
   attendeeCalAddress <- genValid
   attendeeCommonName <- Just <$> genValid
   attendeeCalendarUserType <- genValid `suchThat` (/= defaultCalendarUserType)
@@ -738,15 +753,6 @@ genFullAttendee = do
   attendeeDirectoryEntryReference <- Just <$> genValid
   attendeeLanguage <- Just <$> genValid
   attendeeMemberships <- NE.toList <$> genValid
-  -- These two can be in every kind of component.
-  --
-  -- [RFC 5545 section 3.2.12](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.12)
-  --
-  -- @
-  -- The values MUST match one of the values allowed for
-  -- the given calendar component.
-  -- @
-  attendeeParticipationStatus <- elements [ParticipationStatusAccepted, ParticipationStatusDeclined]
   attendeeParticipationRole <- genValid `suchThat` (/= defaultParticipationRole)
   attendeeRSVPExpectation <- genValid `suchThat` (/= defaultRSVPExpectation)
   attendeeSentBy <- Just <$> genValid

@@ -254,7 +254,8 @@
   each a `RegName`, as `type-name "/" subtype-name` requires. A `RegName` has
   at most 127 `reg-name-chars` and compares case-insensitively, as media types
   do. `FormatType` no longer has an `IsString` instance.
-* The `Other` constructors of `ParticipationStatus`, `ParticipationRole`,
+* The `Other` constructors of `EventParticipationStatus`,
+  `TodoParticipationStatus`, `JournalParticipationStatus`, `ParticipationRole`,
   `Display`, `Feature` and `ValueDataType` hold an unquoted `x-name` or
   `iana-token` that no other constructor represents, as their grammars
   require. Parsing a property with any other value of these parameters omits
@@ -340,6 +341,20 @@
   This is a breaking change: `StatusCancelled` is now `EventStatusCancelled`,
   `TodoStatusCancelled` or `JournalStatusCancelled`, and the other constructors
   get the prefix of their component, such as `EventStatusConfirmed`.
+* `EventParticipationStatus`, `TodoParticipationStatus` and
+  `JournalParticipationStatus` replace `ParticipationStatus`, because RFC 5545
+  section 3.2.12 gives each component its own values for `PARTSTAT`.
+  Before, an attendee of an event could have `PARTSTAT=COMPLETED`, which only an
+  attendee of a to-do can have. Now strict parsing refuses it, and lenient
+  parsing leaves it out, which means `NEEDS-ACTION`, as the fixable error
+  `ParameterParseFixableErrorParticipationStatusOfAnotherComponentOmitted`.
+
+  This is a breaking change: `eventAttendees`, `todoAttendees` and
+  `journalAttendees` hold an `EventAttendee`, a `TodoAttendee` and a
+  `JournalAttendee`, which each have the participation status next to an
+  `Attendee` with everything else.
+  Build one with `makeEventAttendee (makeAttendee address)`, and likewise
+  `makeTodoAttendee` or `makeJournalAttendee`.
 * The values of `CALSCALE`, `CLASS`, `STATUS`, `TRANSP` and `ACTION` parse in any
   case, because RFC 5545 section 2 makes enumerated property values
   case-insensitive, and render in upper case.

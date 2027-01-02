@@ -361,6 +361,51 @@ spec = do
           Left _ -> pure ()
           Right event -> expectationFailure $ show event
 
+    -- [section 3.2.12](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.12)
+    --
+    -- @
+    -- The parameter values differ depending on whether
+    -- they are associated with a group-scheduled "VEVENT", "VTODO", or
+    -- "VJOURNAL".  The values MUST match one of the values allowed for
+    -- the given calendar component.
+    -- @
+    forM_ ["ACCEPTED", "DECLINED", "TENTATIVE", "DELEGATED", "X-CUSTOM", "FOO"] $ \status ->
+      it (unwords ["keeps the participation status", T.unpack status]) $ do
+        let rendered =
+              T.concat
+                [ "BEGIN:VEVENT\r\n",
+                  T.concat ["ATTENDEE", ";PARTSTAT=", status, ":mailto:a@example.com\r\n"],
+                  "DTSTAMP:19970610T172345Z\r\n",
+                  "UID:partstat@example.com\r\n",
+                  "END:VEVENT\r\n"
+                ]
+        component <- shouldConformStrict (parseComponentFromText @Event rendered)
+        renderComponentText component `shouldBe` rendered
+    forM_ ["COMPLETED", "IN-PROCESS"] $ \status ->
+      it (unwords ["refuses the participation status", T.unpack status, "of another component when parsing strictly, and omits it when parsing leniently"]) $ do
+        let rendered =
+              T.concat
+                [ "BEGIN:VEVENT\r\n",
+                  T.concat ["ATTENDEE", ";PARTSTAT=", status, ":mailto:a@example.com\r\n"],
+                  "DTSTAMP:19970610T172345Z\r\n",
+                  "UID:partstat@example.com\r\n",
+                  "END:VEVENT\r\n"
+                ]
+        case runConformStrict (parseComponentFromText @Event rendered) of
+          Left _ -> pure ()
+          Right event -> expectationFailure $ show event
+        event <- shouldConformLenient (parseComponentFromText @Event rendered)
+        shouldBeValid event
+        let expected =
+              T.concat
+                [ "BEGIN:VEVENT\r\n",
+                  "ATTENDEE:mailto:a@example.com\r\n",
+                  "DTSTAMP:19970610T172345Z\r\n",
+                  "UID:partstat@example.com\r\n",
+                  "END:VEVENT\r\n"
+                ]
+        renderComponentText event `shouldBe` expected
+
   describe "examples of section 3.6.1" $ do
     -- [section 3.6.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.1)
     --

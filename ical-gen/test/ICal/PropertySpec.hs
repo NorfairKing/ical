@@ -1832,21 +1832,17 @@ spec = do
     propertyParseExampleSpec "TRANSP:transparent" TransparencyTransparent
     propertyParseExampleSpec "TRANSP:Opaque" TransparencyOpaque
 
-  describe "Attendee" $ do
+  describe "Attendee" $
     genValidSpec @Attendee
-    propertySpec @Attendee
-    propertyRefusesSpec @Attendee "ATTENDEE;MEMBER=jane:mailto:a@example.com" (PropertyParseErrorPropertyType (PropertyTypeParseErrorParameter (ParameterParseErrorUnquotedParameterFound "jane")))
+
+  describe "EventAttendee" $ do
+    genValidSpec @EventAttendee
+    propertySpec @EventAttendee
+    propertyRefusesSpec @EventAttendee "ATTENDEE;MEMBER=jane:mailto:a@example.com" (PropertyParseErrorPropertyType (PropertyTypeParseErrorParameter (ParameterParseErrorUnquotedParameterFound "jane")))
 
     -- [section 3.8.4.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4.1)
     --
     -- @
-    -- Example:  The following are examples of this property's use for a
-    --    to-do:
-    --
-    --     ATTENDEE;MEMBER="mailto:DEV-GROUP@example.com":
-    --      mailto:joecool@example.com
-    --     ATTENDEE;DELEGATED-FROM="mailto:immud@example.com":
-    --      mailto:ildoit@example.com
     --    The following is an example of this property used for specifying
     --    multiple attendees to an event:
     --
@@ -1857,41 +1853,41 @@ spec = do
     --      example.com
     --
     -- @
-    propertyExampleSpec
-      "ATTENDEE;MEMBER=\"mailto:DEV-GROUP@example.com\":mailto:joecool@example.com"
-      ( (makeAttendee "mailto:joecool@example.com")
-          { attendeeMemberships = [Membership "mailto:DEV-GROUP@example.com"]
-          }
-      )
-    propertyExampleSpec
-      "ATTENDEE;DELEGATED-FROM=\"mailto:immud@example.com\":mailto:ildoit@example.com"
-      ( (makeAttendee "mailto:ildoit@example.com")
-          { attendeeDelegators = [Delegator "mailto:immud@example.com"]
-          }
-      )
     propertyParseExampleSpec
       "ATTENDEE;ROLE=REQ-PARTICIPANT;PARTSTAT=TENTATIVE;CN=HenryCabot:mailto:hcabot@example.com"
-      ( (makeAttendee "mailto:hcabot@example.com")
-          { attendeeParticipationRole = ParticipationRoleRequiredParticipant,
-            attendeeParticipationStatus = ParticipationStatusTentative,
-            attendeeCommonName = Just "HenryCabot"
+      ( ( makeEventAttendee
+            ( (makeAttendee "mailto:hcabot@example.com")
+                { attendeeParticipationRole = ParticipationRoleRequiredParticipant,
+                  attendeeCommonName = Just "HenryCabot"
+                }
+            )
+        )
+          { eventAttendeeParticipationStatus = EventParticipationStatusTentative
           }
       )
     propertyRenderExampleSpec
       "ATTENDEE;PARTSTAT=TENTATIVE;CN=HenryCabot:mailto:hcabot@example.com"
-      ( (makeAttendee "mailto:hcabot@example.com")
-          { attendeeParticipationRole = ParticipationRoleRequiredParticipant,
-            attendeeParticipationStatus = ParticipationStatusTentative,
-            attendeeCommonName = Just "HenryCabot"
+      ( ( makeEventAttendee
+            ( (makeAttendee "mailto:hcabot@example.com")
+                { attendeeParticipationRole = ParticipationRoleRequiredParticipant,
+                  attendeeCommonName = Just "HenryCabot"
+                }
+            )
+        )
+          { eventAttendeeParticipationStatus = EventParticipationStatusTentative
           }
       )
     propertyParseExampleSpec
       "ATTENDEE;ROLE=REQ-PARTICIPANT;DELEGATED-FROM=\"mailto:bob@example.com\";PARTSTAT=ACCEPTED;CN=Jane Doe:mailto:jdoe@example.com"
-      ( (makeAttendee "mailto:jdoe@example.com")
-          { attendeeParticipationRole = ParticipationRoleRequiredParticipant,
-            attendeeParticipationStatus = ParticipationStatusAccepted,
-            attendeeDelegators = [Delegator "mailto:bob@example.com"],
-            attendeeCommonName = Just "Jane Doe"
+      ( ( makeEventAttendee
+            ( (makeAttendee "mailto:jdoe@example.com")
+                { attendeeParticipationRole = ParticipationRoleRequiredParticipant,
+                  attendeeDelegators = [Delegator "mailto:bob@example.com"],
+                  attendeeCommonName = Just "Jane Doe"
+                }
+            )
+        )
+          { eventAttendeeParticipationStatus = EventParticipationStatusAccepted
           }
       )
 
@@ -1908,10 +1904,12 @@ spec = do
     -- @
     propertyExampleSpec
       "ATTENDEE;CN=John Smith;DIR=\"ldap://example.com:6666/o=ABC%20Industries,c=US???(cn=Jim%20Dolittle)\":mailto:jimdo@example.com"
-      ( (makeAttendee "mailto:jimdo@example.com")
-          { attendeeCommonName = Just "John Smith",
-            attendeeDirectoryEntryReference = Just (DirectoryEntryReference "ldap://example.com:6666/o=ABC%20Industries,c=US???(cn=Jim%20Dolittle)")
-          }
+      ( makeEventAttendee
+          ( (makeAttendee "mailto:jimdo@example.com")
+              { attendeeCommonName = Just "John Smith",
+                attendeeDirectoryEntryReference = Just (DirectoryEntryReference "ldap://example.com:6666/o=ABC%20Industries,c=US???(cn=Jim%20Dolittle)")
+              }
+          )
       )
 
     -- [section 3.8.4.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4.1)
@@ -1931,36 +1929,52 @@ spec = do
     -- @
     propertyParseExampleSpec
       "ATTENDEE;ROLE=REQ-PARTICIPANT;PARTSTAT=TENTATIVE;DELEGATED-FROM=\"mailto:iamboss@example.com\";CN=Henry Cabot:mailto:hcabot@example.com"
-      ( (makeAttendee "mailto:hcabot@example.com")
-          { attendeeParticipationRole = ParticipationRoleRequiredParticipant,
-            attendeeParticipationStatus = ParticipationStatusTentative,
-            attendeeDelegators = [Delegator "mailto:iamboss@example.com"],
-            attendeeCommonName = Just "Henry Cabot"
+      ( ( makeEventAttendee
+            ( (makeAttendee "mailto:hcabot@example.com")
+                { attendeeParticipationRole = ParticipationRoleRequiredParticipant,
+                  attendeeDelegators = [Delegator "mailto:iamboss@example.com"],
+                  attendeeCommonName = Just "Henry Cabot"
+                }
+            )
+        )
+          { eventAttendeeParticipationStatus = EventParticipationStatusTentative
           }
       )
     propertyExampleSpec
       "ATTENDEE;ROLE=NON-PARTICIPANT;PARTSTAT=DELEGATED;DELEGATED-TO=\"mailto:hcabot@example.com\";CN=The Big Cheese:mailto:iamboss@example.com"
-      ( (makeAttendee "mailto:iamboss@example.com")
-          { attendeeParticipationRole = ParticipationRoleNonParticipant,
-            attendeeParticipationStatus = ParticipationStatusDelegated,
-            attendeeDelegatees = [Delegatee "mailto:hcabot@example.com"],
-            attendeeCommonName = Just "The Big Cheese"
+      ( ( makeEventAttendee
+            ( (makeAttendee "mailto:iamboss@example.com")
+                { attendeeParticipationRole = ParticipationRoleNonParticipant,
+                  attendeeDelegatees = [Delegatee "mailto:hcabot@example.com"],
+                  attendeeCommonName = Just "The Big Cheese"
+                }
+            )
+        )
+          { eventAttendeeParticipationStatus = EventParticipationStatusDelegated
           }
       )
     propertyParseExampleSpec
       "ATTENDEE;ROLE=REQ-PARTICIPANT;PARTSTAT=ACCEPTED;CN=Jane Doe:mailto:jdoe@example.com"
-      ( (makeAttendee "mailto:jdoe@example.com")
-          { attendeeParticipationRole = ParticipationRoleRequiredParticipant,
-            attendeeParticipationStatus = ParticipationStatusAccepted,
-            attendeeCommonName = Just "Jane Doe"
+      ( ( makeEventAttendee
+            ( (makeAttendee "mailto:jdoe@example.com")
+                { attendeeParticipationRole = ParticipationRoleRequiredParticipant,
+                  attendeeCommonName = Just "Jane Doe"
+                }
+            )
+        )
+          { eventAttendeeParticipationStatus = EventParticipationStatusAccepted
           }
       )
     propertyExampleSpec
       "ATTENDEE;PARTSTAT=ACCEPTED;CN=Jane Doe:mailto:jdoe@example.com"
-      ( (makeAttendee "mailto:jdoe@example.com")
-          { attendeeParticipationRole = ParticipationRoleRequiredParticipant,
-            attendeeParticipationStatus = ParticipationStatusAccepted,
-            attendeeCommonName = Just "Jane Doe"
+      ( ( makeEventAttendee
+            ( (makeAttendee "mailto:jdoe@example.com")
+                { attendeeParticipationRole = ParticipationRoleRequiredParticipant,
+                  attendeeCommonName = Just "Jane Doe"
+                }
+            )
+        )
+          { eventAttendeeParticipationStatus = EventParticipationStatusAccepted
           }
       )
 
@@ -2004,10 +2018,12 @@ spec = do
     -- @
     propertyExampleSpec
       "ATTENDEE;SENT-BY=\"mailto:jan_doe@example.com\";CN=John Smith:mailto:jsmith@example.com"
-      ( (makeAttendee "mailto:jsmith@example.com")
-          { attendeeCommonName = Just "John Smith",
-            attendeeSentBy = Just (SentBy "mailto:jan_doe@example.com")
-          }
+      ( makeEventAttendee
+          ( (makeAttendee "mailto:jsmith@example.com")
+              { attendeeCommonName = Just "John Smith",
+                attendeeSentBy = Just (SentBy "mailto:jan_doe@example.com")
+              }
+          )
       )
 
     -- [RFC 7986 section 6.2](https://datatracker.ietf.org/doc/html/rfc7986#section-6.2)
@@ -2030,10 +2046,12 @@ spec = do
     -- @
     propertyExampleSpec
       "ATTENDEE;CN=Cyrus Daboo;EMAIL=cyrus@example.com:mailto:opaque-token-1234@example.com"
-      ( (makeAttendee "mailto:opaque-token-1234@example.com")
-          { attendeeCommonName = Just "Cyrus Daboo",
-            attendeeEmails = ["cyrus@example.com"]
-          }
+      ( makeEventAttendee
+          ( (makeAttendee "mailto:opaque-token-1234@example.com")
+              { attendeeCommonName = Just "Cyrus Daboo",
+                attendeeEmails = ["cyrus@example.com"]
+              }
+          )
       )
 
     -- No grammar limits how often EMAIL occurs, but each has one value.
@@ -2045,9 +2063,11 @@ spec = do
     -- @
     propertyExampleSpec
       "ATTENDEE;EMAIL=b@example.com;EMAIL=a@example.com;EMAIL=b@example.com:mailto:c@example.com"
-      ( (makeAttendee "mailto:c@example.com")
-          { attendeeEmails = ["b@example.com", "a@example.com", "b@example.com"]
-          }
+      ( makeEventAttendee
+          ( (makeAttendee "mailto:c@example.com")
+              { attendeeEmails = ["b@example.com", "a@example.com", "b@example.com"]
+              }
+          )
       )
 
     -- [section 3.2.11](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.11)
@@ -2063,18 +2083,22 @@ spec = do
     -- @
     propertyExampleSpec
       "ATTENDEE;MEMBER=\"mailto:ietf-calsch@example.org\":mailto:jsmith@example.com"
-      ( (makeAttendee "mailto:jsmith@example.com")
-          { attendeeMemberships = [Membership "mailto:ietf-calsch@example.org"]
-          }
+      ( makeEventAttendee
+          ( (makeAttendee "mailto:jsmith@example.com")
+              { attendeeMemberships = [Membership "mailto:ietf-calsch@example.org"]
+              }
+          )
       )
     propertyExampleSpec
       "ATTENDEE;MEMBER=\"mailto:projectA@example.com\",\"mailto:projectB@example.com\":mailto:janedoe@example.com"
-      ( (makeAttendee "mailto:janedoe@example.com")
-          { attendeeMemberships =
-              [ Membership "mailto:projectA@example.com",
-                Membership "mailto:projectB@example.com"
-              ]
-          }
+      ( makeEventAttendee
+          ( (makeAttendee "mailto:janedoe@example.com")
+              { attendeeMemberships =
+                  [ Membership "mailto:projectA@example.com",
+                    Membership "mailto:projectB@example.com"
+                  ]
+              }
+          )
       )
 
     -- From [RFC 6868 Section 3.1](https://datatracker.ietf.org/doc/html/rfc6868#section-3.1)
@@ -2092,9 +2116,11 @@ spec = do
     -- @
     propertyExampleSpec
       "ATTENDEE;CN=George Herman ^'Babe^' Ruth:mailto:babe@example.com"
-      ( (makeAttendee "mailto:babe@example.com")
-          { attendeeCommonName = Just (CommonName "George Herman \"Babe\" Ruth")
-          }
+      ( makeEventAttendee
+          ( (makeAttendee "mailto:babe@example.com")
+              { attendeeCommonName = Just (CommonName "George Herman \"Babe\" Ruth")
+              }
+          )
       )
 
     -- Each of these has a list of values, so repeating one loses none of them.
@@ -2107,9 +2133,11 @@ spec = do
     -- @
     propertyFixesSpec
       "ATTENDEE;MEMBER=\"mailto:b@example.com\",\"mailto:a@example.com\";MEMBER=\"mailto:c@example.com\";MEMBER=\"mailto:a@example.com\":mailto:d@example.com"
-      ( (makeAttendee "mailto:d@example.com")
-          { attendeeMemberships = [Membership "mailto:b@example.com", Membership "mailto:a@example.com", Membership "mailto:c@example.com", Membership "mailto:a@example.com"]
-          }
+      ( makeEventAttendee
+          ( (makeAttendee "mailto:d@example.com")
+              { attendeeMemberships = [Membership "mailto:b@example.com", Membership "mailto:a@example.com", Membership "mailto:c@example.com", Membership "mailto:a@example.com"]
+              }
+          )
       )
       ( PropertyFixableErrorListParameterRepeated
           "MEMBER"
@@ -2121,10 +2149,12 @@ spec = do
       )
     propertyFixesSpec
       "ATTENDEE;DELEGATED-TO=\"mailto:a@example.com\";DELEGATED-TO=\"mailto:b@example.com\";DELEGATED-FROM=\"mailto:c@example.com\";DELEGATED-FROM=\"mailto:d@example.com\":mailto:e@example.com"
-      ( (makeAttendee "mailto:e@example.com")
-          { attendeeDelegators = [Delegator "mailto:c@example.com", Delegator "mailto:d@example.com"],
-            attendeeDelegatees = [Delegatee "mailto:a@example.com", Delegatee "mailto:b@example.com"]
-          }
+      ( makeEventAttendee
+          ( (makeAttendee "mailto:e@example.com")
+              { attendeeDelegators = [Delegator "mailto:c@example.com", Delegator "mailto:d@example.com"],
+                attendeeDelegatees = [Delegatee "mailto:a@example.com", Delegatee "mailto:b@example.com"]
+              }
+          )
       )
       ( PropertyFixableErrorListParameterRepeated "DELEGATED-FROM" [[ParamValueQuoted "mailto:c@example.com"], [ParamValueQuoted "mailto:d@example.com"]]
           :| [PropertyFixableErrorListParameterRepeated "DELEGATED-TO" [[ParamValueQuoted "mailto:a@example.com"], [ParamValueQuoted "mailto:b@example.com"]]]
@@ -2132,53 +2162,67 @@ spec = do
     -- An occurrence that does not parse does not cost the property the others.
     propertyFixesSpec
       "ATTENDEE;MEMBER=foo;MEMBER=\"mailto:a@example.com\":mailto:c@example.com"
-      ( (makeAttendee "mailto:c@example.com")
-          { attendeeMemberships = [Membership "mailto:a@example.com"]
-          }
+      ( makeEventAttendee
+          ( (makeAttendee "mailto:c@example.com")
+              { attendeeMemberships = [Membership "mailto:a@example.com"]
+              }
+          )
       )
       (PropertyFixableErrorPropertyType (PropertyTypeFixableErrorParameter (ParameterParseFixableErrorUnparsableOccurrenceOmitted "MEMBER" ["foo"] (ParameterParseErrorUnquotedParameterFound "foo"))) :| [])
     propertyFixesSpec
       "ATTENDEE;MEMBER=\"mailto:a@example.com\";MEMBER=foo:mailto:c@example.com"
-      ( (makeAttendee "mailto:c@example.com")
-          { attendeeMemberships = [Membership "mailto:a@example.com"]
-          }
+      ( makeEventAttendee
+          ( (makeAttendee "mailto:c@example.com")
+              { attendeeMemberships = [Membership "mailto:a@example.com"]
+              }
+          )
       )
       (PropertyFixableErrorPropertyType (PropertyTypeFixableErrorParameter (ParameterParseFixableErrorUnparsableOccurrenceOmitted "MEMBER" ["foo"] (ParameterParseErrorUnquotedParameterFound "foo"))) :| [])
     propertyFixesSpec
       "ATTENDEE;MEMBER=\"mailto:a@example.com\";MEMBER=foo;MEMBER=\"mailto:b@example.com\":mailto:c@example.com"
-      ( (makeAttendee "mailto:c@example.com")
-          { attendeeMemberships = [Membership "mailto:a@example.com", Membership "mailto:b@example.com"]
-          }
+      ( makeEventAttendee
+          ( (makeAttendee "mailto:c@example.com")
+              { attendeeMemberships = [Membership "mailto:a@example.com", Membership "mailto:b@example.com"]
+              }
+          )
       )
       ( PropertyFixableErrorPropertyType (PropertyTypeFixableErrorParameter (ParameterParseFixableErrorUnparsableOccurrenceOmitted "MEMBER" ["foo"] (ParameterParseErrorUnquotedParameterFound "foo")))
           :| [PropertyFixableErrorListParameterRepeated "MEMBER" [[ParamValueQuoted "mailto:a@example.com"], [ParamValueQuoted "mailto:b@example.com"]]]
       )
     propertyFixesSpec
       "ATTENDEE;DELEGATED-TO=;DELEGATED-TO=\"mailto:a@example.com\":mailto:c@example.com"
-      ( (makeAttendee "mailto:c@example.com")
-          { attendeeDelegatees = [Delegatee "mailto:a@example.com"]
-          }
+      ( makeEventAttendee
+          ( (makeAttendee "mailto:c@example.com")
+              { attendeeDelegatees = [Delegatee "mailto:a@example.com"]
+              }
+          )
       )
       (PropertyFixableErrorPropertyType (PropertyTypeFixableErrorParameter (ParameterParseFixableErrorUnparsableOccurrenceOmitted "DELEGATED-TO" [""] (ParameterParseErrorUnquotedParameterFound ""))) :| [])
     propertyFixesSpec
       "ATTENDEE;DELEGATED-TO=\"mailto:a@example.com\";DELEGATED-TO=:mailto:c@example.com"
-      ( (makeAttendee "mailto:c@example.com")
-          { attendeeDelegatees = [Delegatee "mailto:a@example.com"]
-          }
+      ( makeEventAttendee
+          ( (makeAttendee "mailto:c@example.com")
+              { attendeeDelegatees = [Delegatee "mailto:a@example.com"]
+              }
+          )
       )
       (PropertyFixableErrorPropertyType (PropertyTypeFixableErrorParameter (ParameterParseFixableErrorUnparsableOccurrenceOmitted "DELEGATED-TO" [""] (ParameterParseErrorUnquotedParameterFound ""))) :| [])
     propertyFixesSpec
       "ATTENDEE;RSVP=maybe;RSVP=TRUE:mailto:c@example.com"
-      ( (makeAttendee "mailto:c@example.com")
-          { attendeeRSVPExpectation = RSVPExpectationTrue
-          }
+      ( makeEventAttendee
+          ( (makeAttendee "mailto:c@example.com")
+              { attendeeRSVPExpectation = RSVPExpectationTrue
+              }
+          )
       )
       (PropertyFixableErrorPropertyType (PropertyTypeFixableErrorParameter (ParameterParseFixableErrorUnparsableOccurrenceOmitted "RSVP" ["maybe"] (ParameterParseErrorUnknownRSVPExpectation "maybe"))) :| [])
     propertyFixesSpec
       "ATTENDEE;RSVP=TRUE;RSVP=maybe:mailto:c@example.com"
-      ( (makeAttendee "mailto:c@example.com")
-          { attendeeRSVPExpectation = RSVPExpectationTrue
-          }
+      ( makeEventAttendee
+          ( (makeAttendee "mailto:c@example.com")
+              { attendeeRSVPExpectation = RSVPExpectationTrue
+              }
+          )
       )
       (PropertyFixableErrorPropertyType (PropertyTypeFixableErrorParameter (ParameterParseFixableErrorUnparsableOccurrenceOmitted "RSVP" ["maybe"] (ParameterParseErrorUnknownRSVPExpectation "maybe"))) :| [])
     -- An EMAIL has one value, and can be repeated instead.
@@ -2190,11 +2234,49 @@ spec = do
     -- @
     propertyFixesSpec
       "ATTENDEE;EMAIL=a@example.com,b@example.com;EMAIL=c@example.com:mailto:d@example.com"
-      ( (makeAttendee "mailto:d@example.com")
-          { attendeeEmails = ["a@example.com", "b@example.com", "c@example.com"]
-          }
+      ( makeEventAttendee
+          ( (makeAttendee "mailto:d@example.com")
+              { attendeeEmails = ["a@example.com", "b@example.com", "c@example.com"]
+              }
+          )
       )
       (PropertyFixableErrorPropertyType (PropertyTypeFixableErrorParameter (ParameterParseFixableErrorListInsteadOfOccurrences "EMAIL" ["a@example.com", "b@example.com"])) :| [])
+
+  describe "TodoAttendee" $ do
+    genValidSpec @TodoAttendee
+    propertySpec @TodoAttendee
+
+    -- [section 3.8.4.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4.1)
+    --
+    -- @
+    -- Example:  The following are examples of this property's use for a
+    --    to-do:
+    --
+    --     ATTENDEE;MEMBER="mailto:DEV-GROUP@example.com":
+    --      mailto:joecool@example.com
+    --     ATTENDEE;DELEGATED-FROM="mailto:immud@example.com":
+    --      mailto:ildoit@example.com
+    -- @
+    propertyExampleSpec
+      "ATTENDEE;MEMBER=\"mailto:DEV-GROUP@example.com\":mailto:joecool@example.com"
+      ( makeTodoAttendee
+          ( (makeAttendee "mailto:joecool@example.com")
+              { attendeeMemberships = [Membership "mailto:DEV-GROUP@example.com"]
+              }
+          )
+      )
+    propertyExampleSpec
+      "ATTENDEE;DELEGATED-FROM=\"mailto:immud@example.com\":mailto:ildoit@example.com"
+      ( makeTodoAttendee
+          ( (makeAttendee "mailto:ildoit@example.com")
+              { attendeeDelegators = [Delegator "mailto:immud@example.com"]
+              }
+          )
+      )
+
+  describe "JournalAttendee" $ do
+    genValidSpec @JournalAttendee
+    propertySpec @JournalAttendee
 
   describe "BareAttendee" $ do
     genValidSpec @BareAttendee
@@ -4128,7 +4210,7 @@ spec = do
     -- @
     propertyExampleSpec
       "ATTENDEE;CUTYPE=GROUP:mailto:ietf-calsch@example.org"
-      (makeAttendee "mailto:ietf-calsch@example.org") {attendeeCalendarUserType = CalendarUserTypeGroup}
+      (makeEventAttendee ((makeAttendee "mailto:ietf-calsch@example.org") {attendeeCalendarUserType = CalendarUserTypeGroup}))
 
     -- [section 3.2.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.4)
     --
@@ -4140,7 +4222,7 @@ spec = do
     -- @
     propertyExampleSpec
       "ATTENDEE;DELEGATED-FROM=\"mailto:jsmith@example.com\":mailto:jdoe@example.com"
-      (makeAttendee "mailto:jdoe@example.com") {attendeeDelegators = [Delegator "mailto:jsmith@example.com"]}
+      (makeEventAttendee ((makeAttendee "mailto:jdoe@example.com") {attendeeDelegators = [Delegator "mailto:jsmith@example.com"]}))
 
     -- [section 3.2.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.5)
     --
@@ -4152,12 +4234,15 @@ spec = do
     -- @
     propertyExampleSpec
       "ATTENDEE;DELEGATED-TO=\"mailto:jdoe@example.com\",\"mailto:jqpublic@example.com\":mailto:jsmith@example.com"
-      (makeAttendee "mailto:jsmith@example.com")
-        { attendeeDelegatees =
-            [ Delegatee "mailto:jdoe@example.com",
-              Delegatee "mailto:jqpublic@example.com"
-            ]
-        }
+      ( makeEventAttendee
+          ( (makeAttendee "mailto:jsmith@example.com")
+              { attendeeDelegatees =
+                  [ Delegatee "mailto:jdoe@example.com",
+                    Delegatee "mailto:jqpublic@example.com"
+                  ]
+              }
+          )
+      )
 
     -- [section 3.2.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.6)
     --
@@ -4289,7 +4374,7 @@ spec = do
     -- @
     propertyExampleSpec
       "ATTENDEE;PARTSTAT=DECLINED:mailto:jsmith@example.com"
-      (makeAttendee "mailto:jsmith@example.com") {attendeeParticipationStatus = ParticipationStatusDeclined}
+      (makeEventAttendee (makeAttendee "mailto:jsmith@example.com")) {eventAttendeeParticipationStatus = EventParticipationStatusDeclined}
 
     -- [section 3.2.14](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.14)
     --
@@ -4333,7 +4418,7 @@ spec = do
     -- @
     propertyExampleSpec
       "ATTENDEE;ROLE=CHAIR:mailto:mrbig@example.com"
-      (makeAttendee "mailto:mrbig@example.com") {attendeeParticipationRole = ParticipationRoleChair}
+      (makeEventAttendee ((makeAttendee "mailto:mrbig@example.com") {attendeeParticipationRole = ParticipationRoleChair}))
 
     -- [section 3.2.17](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.17)
     --
@@ -4344,7 +4429,7 @@ spec = do
     -- @
     propertyExampleSpec
       "ATTENDEE;RSVP=TRUE:mailto:jsmith@example.com"
-      (makeAttendee "mailto:jsmith@example.com") {attendeeRSVPExpectation = RSVPExpectationTrue}
+      (makeEventAttendee ((makeAttendee "mailto:jsmith@example.com") {attendeeRSVPExpectation = RSVPExpectationTrue}))
 
     -- [section 3.2.18](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.18)
     --

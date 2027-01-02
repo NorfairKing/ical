@@ -402,7 +402,7 @@ These still need an erratum:
 Only the changes to what RFC 5545 allows are implemented.
 
 - [ ] 9. New Parameter Values
-   - [ ] 9.1. Redefined VTODO Participant Status (`PARTSTAT=FAILED` is kept as a `ParticipationStatusOther`)
+   - [ ] 9.1. Redefined VTODO Participant Status (`PARTSTAT=FAILED` is kept as a `TodoParticipationStatusOther`)
 - [ ] 10. New Properties
    - [ ] 10.1. Estimated Duration (Kept as another property, without a type of its own)
    - [ ] 10.2. Reason (Only for a `VSTATUS` or a `PARTICIPANT`, which ical does not support)

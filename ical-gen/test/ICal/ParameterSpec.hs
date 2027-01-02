@@ -7,7 +7,7 @@ module ICal.ParameterSpec (spec) where
 
 import Conformance
 import Control.Exception (displayException)
-import Control.Monad (unless)
+import Control.Monad (forM_, unless)
 import Data.Proxy (Proxy (..))
 import ICal.ContentLine
 import ICal.Parameter
@@ -473,57 +473,147 @@ spec = do
     parameterExampleSpec (ParamValueQuoted "mailto:ietf-calsch@example.org") (Membership "mailto:ietf-calsch@example.org")
     parameterExampleSpec (ParamValueQuoted "mailto:projectA@example.com") (Membership "mailto:projectA@example.com")
 
-  describe "ParticipationStatus" $ do
-    it "is not valid with an other value that a constructor of its own represents" $
-      forAllValid $ \value -> do
-        let isOther = case value of
-              ParticipationStatusNeedsAction -> False
-              ParticipationStatusAccepted -> False
-              ParticipationStatusDeclined -> False
-              ParticipationStatusTentative -> False
-              ParticipationStatusDelegated -> False
-              ParticipationStatusCompleted -> False
-              ParticipationStatusInProcess -> False
-              ParticipationStatusOther _ -> True
-        unless isOther $ shouldBeInvalid (ParticipationStatusOther (parameterB value))
+  describe "knownParticipationStatusValues" $
+    it "lists the values that the grammar names for any component" $
+      knownParticipationStatusValues
+        `shouldBe` [ "NEEDS-ACTION",
+                     "ACCEPTED",
+                     "DECLINED",
+                     "TENTATIVE",
+                     "DELEGATED",
+                     "COMPLETED",
+                     "IN-PROCESS"
+                   ]
+
+  describe "EventParticipationStatus" $ do
+    it "is not valid with an other value that any component has a constructor for" $
+      forM_ knownParticipationStatusValues $ \value ->
+        shouldBeInvalid (EventParticipationStatusOther value)
     it "is not valid with a quoted other value" $
-      shouldBeInvalid (ParticipationStatusOther (ParamValueQuoted "X-CUSTOM"))
+      shouldBeInvalid (EventParticipationStatusOther (ParamValueQuoted "X-CUSTOM"))
+    it "is not valid with an empty other value" $
+      shouldBeInvalid (EventParticipationStatusOther "")
     it "refuses a quoted value, when parsing strictly" $
-      case runConformStrict (parameterP @ParticipationStatus (ParamValueQuoted "ACCEPTED")) of
+      case runConformStrict (parameterP @EventParticipationStatus (ParamValueQuoted "ACCEPTED")) of
         Left _ -> pure ()
         Right value -> expectationFailure $ show value
     it "unquotes a quoted value, when parsing leniently" $
-      runConformLenient (parameterP @ParticipationStatus (ParamValueQuoted "X-CUSTOM"))
+      runConformLenient (parameterP @EventParticipationStatus (ParamValueQuoted "X-CUSTOM"))
         `shouldBe` Right
-          ( ParticipationStatusOther (ParamValueUnquoted "X-CUSTOM"),
+          ( EventParticipationStatusOther (ParamValueUnquoted "X-CUSTOM"),
             Notes
-              { notesFixableErrors = [ParameterParseFixableErrorQuotedValue (parameterName (Proxy :: Proxy ParticipationStatus)) "X-CUSTOM"],
+              { notesFixableErrors = [ParameterParseFixableErrorQuotedValue "PARTSTAT" "X-CUSTOM"],
                 notesWarnings = []
               }
           )
-    genValidSpec @ParticipationStatus
-    parameterSpec @ParticipationStatus
-    parameterExampleSpec "NEEDS-ACTION" ParticipationStatusNeedsAction
-    parameterExampleSpec "ACCEPTED" ParticipationStatusAccepted
-    parameterExampleSpec "DECLINED" ParticipationStatusDeclined
-    parameterExampleSpec "TENTATIVE" ParticipationStatusTentative
-    parameterExampleSpec "DELEGATED" ParticipationStatusDelegated
-    parameterExampleSpec "COMPLETED" ParticipationStatusCompleted
-    parameterExampleSpec "IN-PROCESS" ParticipationStatusInProcess
-    it "is not valid with an empty other value" $
-      shouldBeInvalid (ParticipationStatusOther "")
+    genValidSpec @EventParticipationStatus
+    parameterSpec @EventParticipationStatus
+    parameterExampleSpec "NEEDS-ACTION" EventParticipationStatusNeedsAction
+    parameterExampleSpec "ACCEPTED" EventParticipationStatusAccepted
+    parameterExampleSpec "DECLINED" EventParticipationStatusDeclined
+    parameterExampleSpec "TENTATIVE" EventParticipationStatusTentative
+    parameterExampleSpec "DELEGATED" EventParticipationStatusDelegated
+    parameterExampleSpec "FOO" (EventParticipationStatusOther "FOO")
+    forM_ ["COMPLETED", "IN-PROCESS"] $ \value -> do
+      it (unwords ["refuses", show value, "of another component, when parsing strictly"]) $
+        case runConformStrict (parameterP @EventParticipationStatus value) of
+          Left _ -> pure ()
+          Right parsed -> expectationFailure $ show parsed
+      it (unwords ["omits", show value, "of another component, when parsing leniently"]) $
+        runConformLenient (parameterP value)
+          `shouldBe` Right
+            ( EventParticipationStatusNeedsAction,
+              Notes
+                { notesFixableErrors = [ParameterParseFixableErrorParticipationStatusOfAnotherComponentOmitted value],
+                  notesWarnings = []
+                }
+            )
+    it "fixes a value that is both quoted and of another component" $
+      runConformLenient (parameterP (ParamValueQuoted "completed"))
+        `shouldBe` Right
+          ( EventParticipationStatusNeedsAction,
+            Notes
+              { notesFixableErrors =
+                  [ ParameterParseFixableErrorQuotedValue "PARTSTAT" "completed",
+                    ParameterParseFixableErrorParticipationStatusOfAnotherComponentOmitted "completed"
+                  ],
+                notesWarnings = []
+              }
+          )
 
-    -- [section 3.2.12](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.12)
-    --
-    -- @
-    -- Example:
-    --
-    --     ATTENDEE;PARTSTAT=DECLINED:mailto:jsmith@example.com
-    -- @
-    parameterExampleSpec "ACCEPTED" ParticipationStatusAccepted
-    parameterExampleSpec "DECLINED" ParticipationStatusDeclined
-    parameterExampleSpec "TENTATIVE" ParticipationStatusTentative
-    parameterExampleSpec "DELEGATED" ParticipationStatusDelegated
+  describe "TodoParticipationStatus" $ do
+    it "is not valid with an other value that any component has a constructor for" $
+      forM_ knownParticipationStatusValues $ \value ->
+        shouldBeInvalid (TodoParticipationStatusOther value)
+    it "is not valid with a quoted other value" $
+      shouldBeInvalid (TodoParticipationStatusOther (ParamValueQuoted "X-CUSTOM"))
+    it "is not valid with an empty other value" $
+      shouldBeInvalid (TodoParticipationStatusOther "")
+    it "refuses a quoted value, when parsing strictly" $
+      case runConformStrict (parameterP @TodoParticipationStatus (ParamValueQuoted "ACCEPTED")) of
+        Left _ -> pure ()
+        Right value -> expectationFailure $ show value
+    it "unquotes a quoted value, when parsing leniently" $
+      runConformLenient (parameterP @TodoParticipationStatus (ParamValueQuoted "X-CUSTOM"))
+        `shouldBe` Right
+          ( TodoParticipationStatusOther (ParamValueUnquoted "X-CUSTOM"),
+            Notes
+              { notesFixableErrors = [ParameterParseFixableErrorQuotedValue "PARTSTAT" "X-CUSTOM"],
+                notesWarnings = []
+              }
+          )
+    genValidSpec @TodoParticipationStatus
+    parameterSpec @TodoParticipationStatus
+    parameterExampleSpec "NEEDS-ACTION" TodoParticipationStatusNeedsAction
+    parameterExampleSpec "ACCEPTED" TodoParticipationStatusAccepted
+    parameterExampleSpec "DECLINED" TodoParticipationStatusDeclined
+    parameterExampleSpec "TENTATIVE" TodoParticipationStatusTentative
+    parameterExampleSpec "DELEGATED" TodoParticipationStatusDelegated
+    parameterExampleSpec "COMPLETED" TodoParticipationStatusCompleted
+    parameterExampleSpec "IN-PROCESS" TodoParticipationStatusInProcess
+    parameterExampleSpec "FOO" (TodoParticipationStatusOther "FOO")
+
+  describe "JournalParticipationStatus" $ do
+    it "is not valid with an other value that any component has a constructor for" $
+      forM_ knownParticipationStatusValues $ \value ->
+        shouldBeInvalid (JournalParticipationStatusOther value)
+    it "is not valid with a quoted other value" $
+      shouldBeInvalid (JournalParticipationStatusOther (ParamValueQuoted "X-CUSTOM"))
+    it "is not valid with an empty other value" $
+      shouldBeInvalid (JournalParticipationStatusOther "")
+    it "refuses a quoted value, when parsing strictly" $
+      case runConformStrict (parameterP @JournalParticipationStatus (ParamValueQuoted "ACCEPTED")) of
+        Left _ -> pure ()
+        Right value -> expectationFailure $ show value
+    it "unquotes a quoted value, when parsing leniently" $
+      runConformLenient (parameterP @JournalParticipationStatus (ParamValueQuoted "X-CUSTOM"))
+        `shouldBe` Right
+          ( JournalParticipationStatusOther (ParamValueUnquoted "X-CUSTOM"),
+            Notes
+              { notesFixableErrors = [ParameterParseFixableErrorQuotedValue "PARTSTAT" "X-CUSTOM"],
+                notesWarnings = []
+              }
+          )
+    genValidSpec @JournalParticipationStatus
+    parameterSpec @JournalParticipationStatus
+    parameterExampleSpec "NEEDS-ACTION" JournalParticipationStatusNeedsAction
+    parameterExampleSpec "ACCEPTED" JournalParticipationStatusAccepted
+    parameterExampleSpec "DECLINED" JournalParticipationStatusDeclined
+    parameterExampleSpec "FOO" (JournalParticipationStatusOther "FOO")
+    forM_ ["COMPLETED", "IN-PROCESS", "TENTATIVE", "DELEGATED"] $ \value -> do
+      it (unwords ["refuses", show value, "of another component, when parsing strictly"]) $
+        case runConformStrict (parameterP @JournalParticipationStatus value) of
+          Left _ -> pure ()
+          Right parsed -> expectationFailure $ show parsed
+      it (unwords ["omits", show value, "of another component, when parsing leniently"]) $
+        runConformLenient (parameterP value)
+          `shouldBe` Right
+            ( JournalParticipationStatusNeedsAction,
+              Notes
+                { notesFixableErrors = [ParameterParseFixableErrorParticipationStatusOfAnotherComponentOmitted value],
+                  notesWarnings = []
+                }
+            )
   describe "RecurrenceIdentifierRange" $ do
     genValidSpec @RecurrenceIdentifierRange
     parameterSpec @RecurrenceIdentifierRange
@@ -1090,7 +1180,9 @@ spec = do
       defaultCalendarUserType `shouldBe` CalendarUserTypeIndividual
       defaultEncoding `shouldBe` Encoding8Bit
       defaultFreeBusyTimeType `shouldBe` FreeBusyTimeTypeBusy
-      defaultParticipationStatus `shouldBe` ParticipationStatusNeedsAction
+      defaultEventParticipationStatus `shouldBe` EventParticipationStatusNeedsAction
+      defaultTodoParticipationStatus `shouldBe` TodoParticipationStatusNeedsAction
+      defaultJournalParticipationStatus `shouldBe` JournalParticipationStatusNeedsAction
       defaultAlarmTriggerRelationship `shouldBe` AlarmTriggerRelationshipStart
       defaultRelationshipType `shouldBe` RelationshipTypeParent
       defaultParticipationRole `shouldBe` ParticipationRoleRequiredParticipant

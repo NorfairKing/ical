@@ -202,6 +202,14 @@ instance Everywhere Concept
 
 instance Everywhere ContentLineName
 
+instance Everywhere EventAttendee
+
+instance Everywhere EventParticipationStatus
+
+instance Everywhere JournalAttendee
+
+instance Everywhere JournalParticipationStatus
+
 instance Everywhere OtherProperty
 
 instance Everywhere OtherPropertyValue
@@ -310,11 +318,13 @@ instance Everywhere Organizer
 
 instance Everywhere ParticipationRole
 
-instance Everywhere ParticipationStatus
-
 instance Everywhere PercentComplete
 
 instance Everywhere Period
+
+instance Everywhere TodoAttendee
+
+instance Everywhere TodoParticipationStatus
 
 instance Everywhere UTCPeriod
 

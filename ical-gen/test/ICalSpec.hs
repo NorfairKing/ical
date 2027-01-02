@@ -264,12 +264,13 @@ spec = do
                 [ (makeEvent (UID "guid-1.example.com") (DateTimeStamp (WholeUTCTime (fromGregorian 1998 03 09) (23 * 3600 + 10 * 60))))
                     { eventOrganizer = Just (makeOrganizer "mailto:mrbig@example.com"),
                       eventAttendees =
-                        S.singleton
-                          (makeAttendee "mailto:employee-A@example.com")
-                            { attendeeRSVPExpectation = RSVPExpectationTrue,
-                              attendeeParticipationRole = ParticipationRoleRequiredParticipant,
-                              attendeeCalendarUserType = CalendarUserTypeGroup
-                            },
+                        S.singleton $
+                          makeEventAttendee
+                            (makeAttendee "mailto:employee-A@example.com")
+                              { attendeeRSVPExpectation = RSVPExpectationTrue,
+                                attendeeParticipationRole = ParticipationRoleRequiredParticipant,
+                                attendeeCalendarUserType = CalendarUserTypeGroup
+                              },
                       eventDescription = Just "Project XYZ Review Meeting",
                       eventCategories = S.singleton (makeCategories ("MEETING" :| [])),
                       eventClassification = ClassificationPublic,
@@ -329,7 +330,7 @@ spec = do
                 [ (makeEvent (UID "uid3@example.com") (DateTimeStamp (WholeUTCTime (fromGregorian 1997 03 24) (12 * 3600))))
                     { eventSequenceNumber = SequenceNumber 0,
                       eventOrganizer = Just (makeOrganizer "mailto:jdoe@example.com"),
-                      eventAttendees = S.singleton (makeAttendee "mailto:jsmith@example.com") {attendeeRSVPExpectation = RSVPExpectationTrue},
+                      eventAttendees = S.singleton (makeEventAttendee (makeAttendee "mailto:jsmith@example.com") {attendeeRSVPExpectation = RSVPExpectationTrue}),
                       eventDateTimeStart = Just (DateTimeStartDateTime (DateTimeUTC (WholeUTCTime (fromGregorian 1997 03 24) (12 * 3600 + 30 * 60)))),
                       eventDateTimeEndDuration = Just (Left (DateTimeEndDateTime (DateTimeUTC (WholeUTCTime (fromGregorian 1997 03 24) (21 * 3600))))),
                       eventCategories = S.singleton (makeCategories ("MEETING" :| ["PROJECT"])),
@@ -399,7 +400,7 @@ spec = do
                 [ (makeTodo (UID "uid4@example.com") (DateTimeStamp (WholeUTCTime (fromGregorian 1998 01 30) (13 * 3600 + 45 * 60))))
                     { todoSequenceNumber = SequenceNumber 2,
                       todoOrganizer = Just (makeOrganizer "mailto:unclesam@example.com"),
-                      todoAttendees = S.singleton (makeAttendee "mailto:jqpublic@example.com") {attendeeParticipationStatus = ParticipationStatusAccepted},
+                      todoAttendees = S.singleton (makeTodoAttendee (makeAttendee "mailto:jqpublic@example.com")) {todoAttendeeParticipationStatus = TodoParticipationStatusAccepted},
                       todoDateTimeDueDuration = Just (Left (DateTimeDueDateTime (DateTimeFloating (WholeLocalTime (fromGregorian 1998 04 15) (WholeTimeOfDay 00 00 00))))),
                       todoStatus = Just TodoStatusNeedsAction,
                       todoSummary = Just "Submit Income Taxes",
@@ -792,6 +793,22 @@ spec = do
                 [ ParameterParseFixableErrorUnparsableOccurrenceOmitted "RSVP" (ParamValueUnquoted "maybe" :| []) (ParameterParseErrorUnknownRSVPExpectation (ParamValueUnquoted "maybe")),
                   ParameterParseFixableErrorUnparsableOccurrenceOmitted "RSVP" (ParamValueUnquoted "maybe" :| []) (ParameterParseErrorUnknownRSVPExpectation (ParamValueUnquoted "maybe")),
                   ParameterParseFixableErrorUnparsableOccurrenceOmitted "ALTREP" (ParamValueUnquoted "foo" :| []) (ParameterParseErrorUnquotedParameterFound "foo")
+                ]
+            ),
+            -- [check:tag ParameterParseFixableErrorParticipationStatusOfAnotherComponentOmitted] Make sure that this still reaches the error.
+            ( [relfile|partstat-of-another-component-event.ics|],
+              map
+                (ICalParseFixableErrorCalendar . CalendarParseFixableErrorProperty . PropertyFixableErrorPropertyType . PropertyTypeFixableErrorParameter)
+                [ ParameterParseFixableErrorParticipationStatusOfAnotherComponentOmitted "COMPLETED",
+                  ParameterParseFixableErrorParticipationStatusOfAnotherComponentOmitted "IN-PROCESS"
+                ]
+            ),
+            ( [relfile|partstat-of-another-component-journal.ics|],
+              map
+                (ICalParseFixableErrorCalendar . CalendarParseFixableErrorProperty . PropertyFixableErrorPropertyType . PropertyTypeFixableErrorParameter)
+                [ ParameterParseFixableErrorParticipationStatusOfAnotherComponentOmitted "COMPLETED",
+                  ParameterParseFixableErrorParticipationStatusOfAnotherComponentOmitted "TENTATIVE",
+                  ParameterParseFixableErrorParticipationStatusOfAnotherComponentOmitted "DELEGATED"
                 ]
             ),
             -- [check:tag PropertyTypeFixableErrorParameter] Make sure that this still reaches the error.

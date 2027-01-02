@@ -377,6 +377,27 @@ spec = do
           Left _ -> pure ()
           Right todo -> expectationFailure $ show todo
 
+    -- [section 3.2.12](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.12)
+    --
+    -- @
+    -- The parameter values differ depending on whether
+    -- they are associated with a group-scheduled "VEVENT", "VTODO", or
+    -- "VJOURNAL".  The values MUST match one of the values allowed for
+    -- the given calendar component.
+    -- @
+    forM_ ["ACCEPTED", "DECLINED", "TENTATIVE", "DELEGATED", "COMPLETED", "IN-PROCESS", "X-CUSTOM", "FOO"] $ \status ->
+      it (unwords ["keeps the participation status", T.unpack status]) $ do
+        let rendered =
+              T.concat
+                [ "BEGIN:VTODO\r\n",
+                  T.concat ["ATTENDEE", ";PARTSTAT=", status, ":mailto:a@example.com\r\n"],
+                  "DTSTAMP:19970610T172345Z\r\n",
+                  "UID:partstat@example.com\r\n",
+                  "END:VTODO\r\n"
+                ]
+        component <- shouldConformStrict (parseComponentFromText @Todo rendered)
+        renderComponentText component `shouldBe` rendered
+
   describe "examples of section 3.6.2" $ do
     -- [section 3.6.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.2)
     --
@@ -458,7 +479,7 @@ spec = do
               ]
       let expected =
             (makeTodo (UID "expense@example.com") (DateTimeStamp (WholeUTCTime (fromGregorian 1997 06 10) (17 * 3600 + 23 * 60 + 45))))
-              { todoAttendees = S.singleton (makeAttendee "mailto:jsmith@example.com"),
+              { todoAttendees = S.singleton (makeTodoAttendee (makeAttendee "mailto:jsmith@example.com")),
                 todoDateTimeDueDuration = Just (Left (DateTimeDueDate (Date (fromGregorian 1997 06 10)))),
                 todoSummary = Just "turn in travel expense today"
               }
@@ -491,7 +512,7 @@ spec = do
                 ]
         let expected =
               (makeTodo (UID "assigned@example.com") (DateTimeStamp (WholeUTCTime (fromGregorian 1997 06 10) (17 * 3600 + 23 * 60 + 45))))
-                { todoAttendees = S.singleton (makeAttendee address),
+                { todoAttendees = S.singleton (makeTodoAttendee (makeAttendee address)),
                   todoPercentComplete = Just (PercentComplete percentage)
                 }
         todo `shouldBe` expected

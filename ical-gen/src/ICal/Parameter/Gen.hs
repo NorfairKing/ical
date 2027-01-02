@@ -92,17 +92,37 @@ instance GenValid Membership where
   genValid = genValidStructurallyWithoutExtraChecking
   shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
 
-instance GenValid ParticipationStatus where
+instance GenValid EventParticipationStatus where
   genValid =
     oneof
-      [ pure ParticipationStatusNeedsAction,
-        pure ParticipationStatusAccepted,
-        pure ParticipationStatusDeclined,
-        pure ParticipationStatusTentative,
-        pure ParticipationStatusDelegated,
-        pure ParticipationStatusCompleted,
-        pure ParticipationStatusInProcess,
-        (ParticipationStatusOther . ParamValueUnquoted . CI.mk <$> genNonEmptyTextBy genNameChar) `suchThat` isValid
+      [ pure EventParticipationStatusNeedsAction,
+        pure EventParticipationStatusAccepted,
+        pure EventParticipationStatusDeclined,
+        pure EventParticipationStatusTentative,
+        pure EventParticipationStatusDelegated,
+        (EventParticipationStatusOther . ParamValueUnquoted . CI.mk <$> genNonEmptyTextBy genNameChar) `suchThat` isValid
+      ]
+
+instance GenValid TodoParticipationStatus where
+  genValid =
+    oneof
+      [ pure TodoParticipationStatusNeedsAction,
+        pure TodoParticipationStatusAccepted,
+        pure TodoParticipationStatusDeclined,
+        pure TodoParticipationStatusTentative,
+        pure TodoParticipationStatusDelegated,
+        pure TodoParticipationStatusCompleted,
+        pure TodoParticipationStatusInProcess,
+        (TodoParticipationStatusOther . ParamValueUnquoted . CI.mk <$> genNonEmptyTextBy genNameChar) `suchThat` isValid
+      ]
+
+instance GenValid JournalParticipationStatus where
+  genValid =
+    oneof
+      [ pure JournalParticipationStatusNeedsAction,
+        pure JournalParticipationStatusAccepted,
+        pure JournalParticipationStatusDeclined,
+        (JournalParticipationStatusOther . ParamValueUnquoted . CI.mk <$> genNonEmptyTextBy genNameChar) `suchThat` isValid
       ]
 
 instance GenValid RecurrenceIdentifierRange where

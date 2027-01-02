@@ -4779,6 +4779,9 @@ instance IsProperty TimeZoneURL where
 --                         ^                          ^
 --         mailto:jsmith@example.com
 -- @
+--
+-- This has everything but the "PARTSTAT", because that depends on the component.
+-- 'EventAttendee', 'TodoAttendee' and 'JournalAttendee' have both.
 data Attendee = Attendee
   { attendeeCalAddress :: !CalAddress,
     attendeeCommonName :: !(Maybe CommonName),
@@ -4788,7 +4791,6 @@ data Attendee = Attendee
     attendeeDirectoryEntryReference :: !(Maybe DirectoryEntryReference),
     attendeeLanguage :: !(Maybe Language),
     attendeeMemberships :: ![Membership],
-    attendeeParticipationStatus :: !ParticipationStatus,
     attendeeParticipationRole :: !ParticipationRole,
     attendeeRSVPExpectation :: !RSVPExpectation,
     attendeeSentBy :: !(Maybe SentBy),
@@ -4809,54 +4811,51 @@ instance Validity Attendee
 
 instance NFData Attendee
 
-instance IsProperty Attendee where
-  propertyName Proxy = "ATTENDEE"
+-- [section 3.8.4.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4.1)
+--
+-- @
+-- attendee   = "ATTENDEE" attparam ":" cal-address CRLF
+--
+-- attparam   = *(
+-- [...]
+-- @
+attendeeP :: ContentLineValue -> Conform PropertyParseError PropertyFixableError Void Attendee
+attendeeP clv = flip viaPropertyTypeP clv $ \attendeeCalAddress -> do
+  attendeeCommonName <- propertyParamP clv
+  attendeeCalendarUserType <- fromMaybe defaultCalendarUserType <$> propertyParamP clv
+  attendeeDelegators <- propertyParamListP clv
+  attendeeDelegatees <- propertyParamListP clv
+  attendeeDirectoryEntryReference <- propertyParamP clv
+  attendeeLanguage <- propertyParamP clv
+  attendeeMemberships <- propertyParamListP clv
+  attendeeParticipationRole <- propertyParamWithDefaultP defaultParticipationRole clv
+  attendeeRSVPExpectation <- propertyParamWithDefaultP defaultRSVPExpectation clv
+  attendeeSentBy <- propertyParamP clv
+  attendeeEmails <- propertyParamListP clv
+  pure Attendee {..}
 
-  -- [section 3.8.4.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4.1)
-  --
-  -- @
-  -- attendee   = "ATTENDEE" attparam ":" cal-address CRLF
-  --
-  -- attparam   = *(
-  -- [...]
-  -- @
-  propertyP clv = flip viaPropertyTypeP clv $ \attendeeCalAddress -> do
-    attendeeCommonName <- propertyParamP clv
-    attendeeCalendarUserType <- fromMaybe defaultCalendarUserType <$> propertyParamP clv
-    attendeeDelegators <- propertyParamListP clv
-    attendeeDelegatees <- propertyParamListP clv
-    attendeeDirectoryEntryReference <- propertyParamP clv
-    attendeeLanguage <- propertyParamP clv
-    attendeeMemberships <- propertyParamListP clv
-    attendeeParticipationStatus <- propertyParamWithDefaultP defaultParticipationStatus clv
-    attendeeParticipationRole <- propertyParamWithDefaultP defaultParticipationRole clv
-    attendeeRSVPExpectation <- propertyParamWithDefaultP defaultRSVPExpectation clv
-    attendeeSentBy <- propertyParamP clv
-    attendeeEmails <- propertyParamListP clv
-    pure Attendee {..}
-
-  -- [section 3.8.4.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4.1)
-  --
-  -- @
-  -- attendee   = "ATTENDEE" attparam ":" cal-address CRLF
-  --
-  -- attparam   = *(
-  -- [...]
-  -- @
-  propertyB Attendee {..} =
-    insertMParam attendeeCommonName
-      . insertParamWithDefault defaultCalendarUserType attendeeCalendarUserType
-      . insertParamList attendeeDelegators
-      . insertParamList attendeeDelegatees
-      . insertMParam attendeeDirectoryEntryReference
-      . insertMParam attendeeLanguage
-      . insertParamList attendeeMemberships
-      . insertParamWithDefault defaultParticipationStatus attendeeParticipationStatus
-      . insertParamWithDefault defaultParticipationRole attendeeParticipationRole
-      . insertParamWithDefault defaultRSVPExpectation attendeeRSVPExpectation
-      . insertMParam attendeeSentBy
-      . insertParamRepeatedly attendeeEmails
-      $ propertyTypeB attendeeCalAddress
+-- [section 3.8.4.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4.1)
+--
+-- @
+-- attendee   = "ATTENDEE" attparam ":" cal-address CRLF
+--
+-- attparam   = *(
+-- [...]
+-- @
+attendeeB :: Attendee -> ContentLineValue
+attendeeB Attendee {..} =
+  insertMParam attendeeCommonName
+    . insertParamWithDefault defaultCalendarUserType attendeeCalendarUserType
+    . insertParamList attendeeDelegators
+    . insertParamList attendeeDelegatees
+    . insertMParam attendeeDirectoryEntryReference
+    . insertMParam attendeeLanguage
+    . insertParamList attendeeMemberships
+    . insertParamWithDefault defaultParticipationRole attendeeParticipationRole
+    . insertParamWithDefault defaultRSVPExpectation attendeeRSVPExpectation
+    . insertMParam attendeeSentBy
+    . insertParamRepeatedly attendeeEmails
+    $ propertyTypeB attendeeCalAddress
 
 makeAttendee :: CalAddress -> Attendee
 makeAttendee calAddress =
@@ -4869,14 +4868,172 @@ makeAttendee calAddress =
       attendeeDirectoryEntryReference = Nothing,
       attendeeLanguage = Nothing,
       attendeeMemberships = [],
-      attendeeParticipationStatus = defaultParticipationStatus,
       attendeeParticipationRole = defaultParticipationRole,
       attendeeRSVPExpectation = defaultRSVPExpectation,
       attendeeSentBy = Nothing,
       attendeeEmails = []
     }
 
--- | An 'Attendee' of a "VALARM" or a "VFREEBUSY"
+-- | An attendee of an event
+--
+-- [section 3.2.12](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.12)
+--
+-- @
+-- The parameter values differ depending on whether
+-- they are associated with a group-scheduled "VEVENT", "VTODO", or
+-- "VJOURNAL".  The values MUST match one of the values allowed for
+-- the given calendar component.
+-- @
+data EventAttendee = EventAttendee
+  { eventAttendeeDetails :: !Attendee,
+    eventAttendeeParticipationStatus :: !EventParticipationStatus
+  }
+  deriving (Show, Eq, Ord, Generic)
+
+instance Validity EventAttendee
+
+instance NFData EventAttendee
+
+instance IsProperty EventAttendee where
+  propertyName Proxy = "ATTENDEE"
+
+  -- [section 3.8.4.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4.1)
+  --
+  -- @
+  -- attendee   = "ATTENDEE" attparam ":" cal-address CRLF
+  --
+  -- attparam   = *(
+  -- [...]
+  -- @
+  propertyP clv = do
+    eventAttendeeDetails <- attendeeP clv
+    eventAttendeeParticipationStatus <- propertyParamWithDefaultP defaultEventParticipationStatus clv
+    pure EventAttendee {..}
+
+  -- [section 3.8.4.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4.1)
+  --
+  -- @
+  -- attendee   = "ATTENDEE" attparam ":" cal-address CRLF
+  --
+  -- attparam   = *(
+  -- [...]
+  -- @
+  propertyB EventAttendee {..} =
+    insertParamWithDefault defaultEventParticipationStatus eventAttendeeParticipationStatus $
+      attendeeB eventAttendeeDetails
+
+makeEventAttendee :: Attendee -> EventAttendee
+makeEventAttendee details =
+  EventAttendee
+    { eventAttendeeDetails = details,
+      eventAttendeeParticipationStatus = defaultEventParticipationStatus
+    }
+
+-- | An attendee of a to-do
+--
+-- [section 3.2.12](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.12)
+--
+-- @
+-- ; These are the participation statuses for a "VTODO".
+-- @
+data TodoAttendee = TodoAttendee
+  { todoAttendeeDetails :: !Attendee,
+    todoAttendeeParticipationStatus :: !TodoParticipationStatus
+  }
+  deriving (Show, Eq, Ord, Generic)
+
+instance Validity TodoAttendee
+
+instance NFData TodoAttendee
+
+instance IsProperty TodoAttendee where
+  propertyName Proxy = "ATTENDEE"
+
+  -- [section 3.8.4.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4.1)
+  --
+  -- @
+  -- attendee   = "ATTENDEE" attparam ":" cal-address CRLF
+  --
+  -- attparam   = *(
+  -- [...]
+  -- @
+  propertyP clv = do
+    todoAttendeeDetails <- attendeeP clv
+    todoAttendeeParticipationStatus <- propertyParamWithDefaultP defaultTodoParticipationStatus clv
+    pure TodoAttendee {..}
+
+  -- [section 3.8.4.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4.1)
+  --
+  -- @
+  -- attendee   = "ATTENDEE" attparam ":" cal-address CRLF
+  --
+  -- attparam   = *(
+  -- [...]
+  -- @
+  propertyB TodoAttendee {..} =
+    insertParamWithDefault defaultTodoParticipationStatus todoAttendeeParticipationStatus $
+      attendeeB todoAttendeeDetails
+
+makeTodoAttendee :: Attendee -> TodoAttendee
+makeTodoAttendee details =
+  TodoAttendee
+    { todoAttendeeDetails = details,
+      todoAttendeeParticipationStatus = defaultTodoParticipationStatus
+    }
+
+-- | An attendee of a journal entry
+--
+-- [section 3.2.12](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.12)
+--
+-- @
+-- ; These are the participation statuses for a "VJOURNAL".
+-- @
+data JournalAttendee = JournalAttendee
+  { journalAttendeeDetails :: !Attendee,
+    journalAttendeeParticipationStatus :: !JournalParticipationStatus
+  }
+  deriving (Show, Eq, Ord, Generic)
+
+instance Validity JournalAttendee
+
+instance NFData JournalAttendee
+
+instance IsProperty JournalAttendee where
+  propertyName Proxy = "ATTENDEE"
+
+  -- [section 3.8.4.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4.1)
+  --
+  -- @
+  -- attendee   = "ATTENDEE" attparam ":" cal-address CRLF
+  --
+  -- attparam   = *(
+  -- [...]
+  -- @
+  propertyP clv = do
+    journalAttendeeDetails <- attendeeP clv
+    journalAttendeeParticipationStatus <- propertyParamWithDefaultP defaultJournalParticipationStatus clv
+    pure JournalAttendee {..}
+
+  -- [section 3.8.4.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4.1)
+  --
+  -- @
+  -- attendee   = "ATTENDEE" attparam ":" cal-address CRLF
+  --
+  -- attparam   = *(
+  -- [...]
+  -- @
+  propertyB JournalAttendee {..} =
+    insertParamWithDefault defaultJournalParticipationStatus journalAttendeeParticipationStatus $
+      attendeeB journalAttendeeDetails
+
+makeJournalAttendee :: Attendee -> JournalAttendee
+makeJournalAttendee details =
+  JournalAttendee
+    { journalAttendeeDetails = details,
+      journalAttendeeParticipationStatus = defaultJournalParticipationStatus
+    }
+
+-- | An attendee of a "VALARM" or a "VFREEBUSY"
 --
 -- This property has only the parameters that it may have in these components.
 --
@@ -4980,7 +5137,7 @@ participationParameterNames =
   S.fromList
     [ parameterName (Proxy @CommonName),
       parameterName (Proxy @ParticipationRole),
-      parameterName (Proxy @ParticipationStatus),
+      parameterName (Proxy @TodoParticipationStatus),
       parameterName (Proxy @RSVPExpectation),
       parameterName (Proxy @CalendarUserType),
       parameterName (Proxy @Membership),

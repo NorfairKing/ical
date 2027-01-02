@@ -31,6 +31,7 @@ import qualified Data.Text as T
 import Data.Validity
 import Data.Validity.Text (decorateText)
 import Data.Validity.Time ()
+import Data.Void
 import GHC.Generics (Generic)
 import ICal.ContentLine
 import ICal.Parameter.Class
@@ -1115,7 +1116,7 @@ instance IsParameter Membership where
   -- @
   parameterB = quotedParamB $ renderCalAddress . unMembership
 
--- | Participation status
+-- | The participation status of an attendee of an event
 --
 -- [section 3.2.12](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.12)
 --
@@ -1188,84 +1189,48 @@ instance IsParameter Membership where
 --
 --     ATTENDEE;PARTSTAT=DECLINED:mailto:jsmith@example.com
 -- @
-data ParticipationStatus
+data EventParticipationStatus
   = -- | The calendar user still has to respond
     --
     -- [section 3.2.12](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.12)
     --
     -- @
     -- ("NEEDS-ACTION"    ; Event needs action
-    -- [...]
-    -- ("NEEDS-ACTION"    ; To-do needs action
-    -- [...]
-    -- ("NEEDS-ACTION"    ; Journal needs action
     -- @
-    ParticipationStatusNeedsAction
+    EventParticipationStatusNeedsAction
   | -- | The calendar user has accepted
     --
     -- [section 3.2.12](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.12)
     --
     -- @
     -- "ACCEPTED"         ; Event accepted
-    -- [...]
-    -- "ACCEPTED"         ; To-do accepted
-    -- [...]
-    -- "ACCEPTED"         ; Journal accepted
     -- @
-    ParticipationStatusAccepted
+    EventParticipationStatusAccepted
   | -- | The calendar user has declined
     --
     -- [section 3.2.12](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.12)
     --
     -- @
     -- "DECLINED"         ; Event declined
-    -- [...]
-    -- "DECLINED"         ; To-do declined
-    -- [...]
-    -- "DECLINED"         ; Journal declined
     -- @
-    ParticipationStatusDeclined
-  | -- | The calendar user has tentatively accepted an event or a to-do
+    EventParticipationStatusDeclined
+  | -- | The calendar user has tentatively accepted
     --
     -- [section 3.2.12](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.12)
     --
     -- @
     -- "TENTATIVE"        ; Event tentatively
     --                    ; accepted
-    -- [...]
-    -- "TENTATIVE"        ; To-do tentatively
-    --                    ; accepted
     -- @
-    ParticipationStatusTentative
-  | -- | The calendar user has delegated an event or a to-do to someone else
+    EventParticipationStatusTentative
+  | -- | The calendar user has delegated to someone else
     --
     -- [section 3.2.12](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.12)
     --
     -- @
     -- "DELEGATED"        ; Event delegated
-    -- [...]
-    -- "DELEGATED"        ; To-do delegated
     -- @
-    ParticipationStatusDelegated
-  | -- | The calendar user has completed a to-do
-    --
-    -- [section 3.2.12](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.12)
-    --
-    -- @
-    -- "COMPLETED"        ; To-do completed
-    --                    ; COMPLETED property has
-    --                    ; DATE-TIME completed
-    -- @
-    ParticipationStatusCompleted
-  | -- | The calendar user is working on a to-do
-    --
-    -- [section 3.2.12](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.12)
-    --
-    -- @
-    -- "IN-PROCESS"       ; To-do in process of
-    --                    ; being completed
-    -- @
-    ParticipationStatusInProcess
+    EventParticipationStatusDelegated
   | -- | An x-name or iana-token that ical does not know, which applications treat
     -- as NEEDS-ACTION.
     --
@@ -1275,34 +1240,29 @@ data ParticipationStatus
     -- Applications MUST treat x-name and iana-token values they don't
     -- recognize the same way as they would the NEEDS-ACTION value.
     -- @
-    ParticipationStatusOther !ParamValue
+    EventParticipationStatusOther !ParamValue
   deriving stock (Show, Eq, Ord, Generic)
 
-instance Validity ParticipationStatus where
-  validate = validateParticipationStatus
+instance Validity EventParticipationStatus where
+  validate = validateEventParticipationStatus
 
-{-# ANN validateParticipationStatus ("DisableMutations" :: String) #-}
-validateParticipationStatus :: ParticipationStatus -> Validation
-validateParticipationStatus ps =
+{-# ANN validateEventParticipationStatus ("DisableMutations" :: String) #-}
+validateEventParticipationStatus :: EventParticipationStatus -> Validation
+validateEventParticipationStatus ps =
   mconcat
     [ genericValidate ps,
       case ps of
-        ParticipationStatusNeedsAction -> valid
-        ParticipationStatusAccepted -> valid
-        ParticipationStatusDeclined -> valid
-        ParticipationStatusTentative -> valid
-        ParticipationStatusDelegated -> valid
-        ParticipationStatusCompleted -> valid
-        ParticipationStatusInProcess -> valid
-        ParticipationStatusOther pv ->
-          validateOtherToken
-            (map parameterB [ParticipationStatusNeedsAction, ParticipationStatusAccepted, ParticipationStatusDeclined, ParticipationStatusTentative, ParticipationStatusDelegated, ParticipationStatusCompleted, ParticipationStatusInProcess])
-            pv
+        EventParticipationStatusNeedsAction -> valid
+        EventParticipationStatusAccepted -> valid
+        EventParticipationStatusDeclined -> valid
+        EventParticipationStatusTentative -> valid
+        EventParticipationStatusDelegated -> valid
+        EventParticipationStatusOther pv -> validateOtherToken knownParticipationStatusValues pv
     ]
 
-instance NFData ParticipationStatus
+instance NFData EventParticipationStatus
 
-instance IsParameter ParticipationStatus where
+instance IsParameter EventParticipationStatus where
   parameterName Proxy = "PARTSTAT"
 
   -- [section 3.2.12](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.12)
@@ -1324,46 +1284,17 @@ instance IsParameter ParticipationStatus where
   --                                       ; status
   -- ; These are the participation statuses for a "VEVENT".
   -- ; Default is NEEDS-ACTION.
-  --
-  -- partstat-todo    = ("NEEDS-ACTION"    ; To-do needs action
-  --                  / "ACCEPTED"         ; To-do accepted
-  --                  / "DECLINED"         ; To-do declined
-  --                  / "TENTATIVE"        ; To-do tentatively
-  --                                       ; accepted
-  --
-  --                  / "DELEGATED"        ; To-do delegated
-  --                  / "COMPLETED"        ; To-do completed
-  --                                       ; COMPLETED property has
-  --                                       ; DATE-TIME completed
-  --                  / "IN-PROCESS"       ; To-do in process of
-  --                                       ; being completed
-  --                  / x-name             ; Experimental status
-  --                  / iana-token)        ; Other IANA-registered
-  --                                       ; status
-  -- ; These are the participation statuses for a "VTODO".
-  -- ; Default is NEEDS-ACTION.
-  --
-  -- partstat-jour    = ("NEEDS-ACTION"    ; Journal needs action
-  --                  / "ACCEPTED"         ; Journal accepted
-  --                  / "DECLINED"         ; Journal declined
-  --                  / x-name             ; Experimental status
-  --                  / iana-token)        ; Other IANA-registered
-  --                                       ; status
-  -- ; These are the participation statuses for a "VJOURNAL".
-  -- ; Default is NEEDS-ACTION.
   -- @
-  parameterP =
-    validUnquotedParameterP
-      ( \pv -> case paramValueCI pv of
-          "NEEDS-ACTION" -> ParticipationStatusNeedsAction
-          "ACCEPTED" -> ParticipationStatusAccepted
-          "DECLINED" -> ParticipationStatusDeclined
-          "TENTATIVE" -> ParticipationStatusTentative
-          "DELEGATED" -> ParticipationStatusDelegated
-          "COMPLETED" -> ParticipationStatusCompleted
-          "IN-PROCESS" -> ParticipationStatusInProcess
-          _ -> ParticipationStatusOther pv
-      )
+  parameterP pv = do
+    unquoted <- infallible $ unquotedParameterValueP (parameterName (Proxy :: Proxy EventParticipationStatus)) pv
+    known <- infallible $ omitParticipationStatusOfAnotherComponentP ["COMPLETED", "IN-PROCESS"] unquoted
+    flip validParameterP known $ \value -> case paramValueCI value of
+      "NEEDS-ACTION" -> EventParticipationStatusNeedsAction
+      "ACCEPTED" -> EventParticipationStatusAccepted
+      "DECLINED" -> EventParticipationStatusDeclined
+      "TENTATIVE" -> EventParticipationStatusTentative
+      "DELEGATED" -> EventParticipationStatusDelegated
+      _ -> EventParticipationStatusOther value
 
   -- [section 3.2.12](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.12)
   --
@@ -1384,13 +1315,158 @@ instance IsParameter ParticipationStatus where
   --                                       ; status
   -- ; These are the participation statuses for a "VEVENT".
   -- ; Default is NEEDS-ACTION.
+  -- @
+  parameterB = \case
+    EventParticipationStatusNeedsAction -> "NEEDS-ACTION"
+    EventParticipationStatusAccepted -> "ACCEPTED"
+    EventParticipationStatusDeclined -> "DECLINED"
+    EventParticipationStatusTentative -> "TENTATIVE"
+    EventParticipationStatusDelegated -> "DELEGATED"
+    EventParticipationStatusOther pv -> pv
+
+-- | Default participation status of an attendee of an event
+--
+-- [section 3.2.12](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.12)
+--
+-- @
+-- ; These are the participation statuses for a "VEVENT".
+-- ; Default is NEEDS-ACTION.
+-- @
+defaultEventParticipationStatus :: EventParticipationStatus
+defaultEventParticipationStatus = EventParticipationStatusNeedsAction
+
+-- | The participation status of an attendee of a to-do
+--
+-- [section 3.2.12](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.12)
+--
+-- @
+-- partstat-todo    = ("NEEDS-ACTION"    ; To-do needs action
+--                  / "ACCEPTED"         ; To-do accepted
+--                  / "DECLINED"         ; To-do declined
+--                  / "TENTATIVE"        ; To-do tentatively
+--                                       ; accepted
+--                  / "DELEGATED"        ; To-do delegated
+--                  / "COMPLETED"        ; To-do completed
+--                                       ; COMPLETED property has
+--                                       ; DATE-TIME completed
+--                  / "IN-PROCESS"       ; To-do in process of
+--                                       ; being completed
+--                  / x-name             ; Experimental status
+--                  / iana-token)        ; Other IANA-registered
+--                                       ; status
+-- ; These are the participation statuses for a "VTODO".
+-- ; Default is NEEDS-ACTION.
+-- @
+data TodoParticipationStatus
+  = -- | The calendar user still has to respond
+    --
+    -- [section 3.2.12](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.12)
+    --
+    -- @
+    -- ("NEEDS-ACTION"    ; To-do needs action
+    -- @
+    TodoParticipationStatusNeedsAction
+  | -- | The calendar user has accepted
+    --
+    -- [section 3.2.12](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.12)
+    --
+    -- @
+    -- "ACCEPTED"         ; To-do accepted
+    -- @
+    TodoParticipationStatusAccepted
+  | -- | The calendar user has declined
+    --
+    -- [section 3.2.12](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.12)
+    --
+    -- @
+    -- "DECLINED"         ; To-do declined
+    -- @
+    TodoParticipationStatusDeclined
+  | -- | The calendar user has tentatively accepted
+    --
+    -- [section 3.2.12](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.12)
+    --
+    -- @
+    -- "TENTATIVE"        ; To-do tentatively
+    --                    ; accepted
+    -- @
+    TodoParticipationStatusTentative
+  | -- | The calendar user has delegated to someone else
+    --
+    -- [section 3.2.12](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.12)
+    --
+    -- @
+    -- "DELEGATED"        ; To-do delegated
+    -- @
+    TodoParticipationStatusDelegated
+  | -- | The calendar user has completed the to-do
+    --
+    -- [section 3.2.12](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.12)
+    --
+    -- @
+    -- "COMPLETED"        ; To-do completed
+    --                    ; COMPLETED property has
+    --                    ; DATE-TIME completed
+    -- @
+    TodoParticipationStatusCompleted
+  | -- | The calendar user is working on the to-do
+    --
+    -- [section 3.2.12](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.12)
+    --
+    -- @
+    -- "IN-PROCESS"       ; To-do in process of
+    --                    ; being completed
+    -- @
+    TodoParticipationStatusInProcess
+  | -- | An x-name or iana-token that ical does not know, which applications treat
+    -- as NEEDS-ACTION.
+    --
+    -- [section 3.2.12](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.12)
+    --
+    -- @
+    -- Applications MUST treat x-name and iana-token values they don't
+    -- recognize the same way as they would the NEEDS-ACTION value.
+    -- @
+    TodoParticipationStatusOther !ParamValue
+  deriving stock (Show, Eq, Ord, Generic)
+
+instance Validity TodoParticipationStatus where
+  validate = validateTodoParticipationStatus
+
+{-# ANN validateTodoParticipationStatus ("DisableMutations" :: String) #-}
+validateTodoParticipationStatus :: TodoParticipationStatus -> Validation
+validateTodoParticipationStatus ps =
+  mconcat
+    [ genericValidate ps,
+      case ps of
+        TodoParticipationStatusNeedsAction -> valid
+        TodoParticipationStatusAccepted -> valid
+        TodoParticipationStatusDeclined -> valid
+        TodoParticipationStatusTentative -> valid
+        TodoParticipationStatusDelegated -> valid
+        TodoParticipationStatusCompleted -> valid
+        TodoParticipationStatusInProcess -> valid
+        TodoParticipationStatusOther pv -> validateOtherToken knownParticipationStatusValues pv
+    ]
+
+instance NFData TodoParticipationStatus
+
+instance IsParameter TodoParticipationStatus where
+  parameterName Proxy = "PARTSTAT"
+
+  -- [section 3.2.12](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.12)
   --
+  -- @
+  -- partstatparam    = "PARTSTAT" "="
+  --                   (partstat-event
+  --                  / partstat-todo
+  --                  / partstat-jour)
+  -- [...]
   -- partstat-todo    = ("NEEDS-ACTION"    ; To-do needs action
   --                  / "ACCEPTED"         ; To-do accepted
   --                  / "DECLINED"         ; To-do declined
   --                  / "TENTATIVE"        ; To-do tentatively
   --                                       ; accepted
-  --
   --                  / "DELEGATED"        ; To-do delegated
   --                  / "COMPLETED"        ; To-do completed
   --                                       ; COMPLETED property has
@@ -1402,7 +1478,169 @@ instance IsParameter ParticipationStatus where
   --                                       ; status
   -- ; These are the participation statuses for a "VTODO".
   -- ; Default is NEEDS-ACTION.
+  -- @
+  parameterP =
+    validUnquotedParameterP $ \pv -> case paramValueCI pv of
+      "NEEDS-ACTION" -> TodoParticipationStatusNeedsAction
+      "ACCEPTED" -> TodoParticipationStatusAccepted
+      "DECLINED" -> TodoParticipationStatusDeclined
+      "TENTATIVE" -> TodoParticipationStatusTentative
+      "DELEGATED" -> TodoParticipationStatusDelegated
+      "COMPLETED" -> TodoParticipationStatusCompleted
+      "IN-PROCESS" -> TodoParticipationStatusInProcess
+      _ -> TodoParticipationStatusOther pv
+
+  -- [section 3.2.12](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.12)
   --
+  -- @
+  -- partstatparam    = "PARTSTAT" "="
+  --                   (partstat-event
+  --                  / partstat-todo
+  --                  / partstat-jour)
+  -- [...]
+  -- partstat-todo    = ("NEEDS-ACTION"    ; To-do needs action
+  --                  / "ACCEPTED"         ; To-do accepted
+  --                  / "DECLINED"         ; To-do declined
+  --                  / "TENTATIVE"        ; To-do tentatively
+  --                                       ; accepted
+  --                  / "DELEGATED"        ; To-do delegated
+  --                  / "COMPLETED"        ; To-do completed
+  --                                       ; COMPLETED property has
+  --                                       ; DATE-TIME completed
+  --                  / "IN-PROCESS"       ; To-do in process of
+  --                                       ; being completed
+  --                  / x-name             ; Experimental status
+  --                  / iana-token)        ; Other IANA-registered
+  --                                       ; status
+  -- ; These are the participation statuses for a "VTODO".
+  -- ; Default is NEEDS-ACTION.
+  -- @
+  parameterB = \case
+    TodoParticipationStatusNeedsAction -> "NEEDS-ACTION"
+    TodoParticipationStatusAccepted -> "ACCEPTED"
+    TodoParticipationStatusDeclined -> "DECLINED"
+    TodoParticipationStatusTentative -> "TENTATIVE"
+    TodoParticipationStatusDelegated -> "DELEGATED"
+    TodoParticipationStatusCompleted -> "COMPLETED"
+    TodoParticipationStatusInProcess -> "IN-PROCESS"
+    TodoParticipationStatusOther pv -> pv
+
+-- | Default participation status of an attendee of a to-do
+--
+-- [section 3.2.12](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.12)
+--
+-- @
+-- ; These are the participation statuses for a "VTODO".
+-- ; Default is NEEDS-ACTION.
+-- @
+defaultTodoParticipationStatus :: TodoParticipationStatus
+defaultTodoParticipationStatus = TodoParticipationStatusNeedsAction
+
+-- | The participation status of an attendee of a journal entry
+--
+-- [section 3.2.12](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.12)
+--
+-- @
+-- partstat-jour    = ("NEEDS-ACTION"    ; Journal needs action
+--                  / "ACCEPTED"         ; Journal accepted
+--                  / "DECLINED"         ; Journal declined
+--                  / x-name             ; Experimental status
+--                  / iana-token)        ; Other IANA-registered
+--                                       ; status
+-- ; These are the participation statuses for a "VJOURNAL".
+-- ; Default is NEEDS-ACTION.
+-- @
+data JournalParticipationStatus
+  = -- | The calendar user still has to respond
+    --
+    -- [section 3.2.12](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.12)
+    --
+    -- @
+    -- ("NEEDS-ACTION"    ; Journal needs action
+    -- @
+    JournalParticipationStatusNeedsAction
+  | -- | The calendar user has accepted
+    --
+    -- [section 3.2.12](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.12)
+    --
+    -- @
+    -- "ACCEPTED"         ; Journal accepted
+    -- @
+    JournalParticipationStatusAccepted
+  | -- | The calendar user has declined
+    --
+    -- [section 3.2.12](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.12)
+    --
+    -- @
+    -- "DECLINED"         ; Journal declined
+    -- @
+    JournalParticipationStatusDeclined
+  | -- | An x-name or iana-token that ical does not know, which applications treat
+    -- as NEEDS-ACTION.
+    --
+    -- [section 3.2.12](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.12)
+    --
+    -- @
+    -- Applications MUST treat x-name and iana-token values they don't
+    -- recognize the same way as they would the NEEDS-ACTION value.
+    -- @
+    JournalParticipationStatusOther !ParamValue
+  deriving stock (Show, Eq, Ord, Generic)
+
+instance Validity JournalParticipationStatus where
+  validate = validateJournalParticipationStatus
+
+{-# ANN validateJournalParticipationStatus ("DisableMutations" :: String) #-}
+validateJournalParticipationStatus :: JournalParticipationStatus -> Validation
+validateJournalParticipationStatus ps =
+  mconcat
+    [ genericValidate ps,
+      case ps of
+        JournalParticipationStatusNeedsAction -> valid
+        JournalParticipationStatusAccepted -> valid
+        JournalParticipationStatusDeclined -> valid
+        JournalParticipationStatusOther pv -> validateOtherToken knownParticipationStatusValues pv
+    ]
+
+instance NFData JournalParticipationStatus
+
+instance IsParameter JournalParticipationStatus where
+  parameterName Proxy = "PARTSTAT"
+
+  -- [section 3.2.12](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.12)
+  --
+  -- @
+  -- partstatparam    = "PARTSTAT" "="
+  --                   (partstat-event
+  --                  / partstat-todo
+  --                  / partstat-jour)
+  -- [...]
+  -- partstat-jour    = ("NEEDS-ACTION"    ; Journal needs action
+  --                  / "ACCEPTED"         ; Journal accepted
+  --                  / "DECLINED"         ; Journal declined
+  --                  / x-name             ; Experimental status
+  --                  / iana-token)        ; Other IANA-registered
+  --                                       ; status
+  -- ; These are the participation statuses for a "VJOURNAL".
+  -- ; Default is NEEDS-ACTION.
+  -- @
+  parameterP pv = do
+    unquoted <- infallible $ unquotedParameterValueP (parameterName (Proxy :: Proxy JournalParticipationStatus)) pv
+    known <- infallible $ omitParticipationStatusOfAnotherComponentP ["TENTATIVE", "DELEGATED", "COMPLETED", "IN-PROCESS"] unquoted
+    flip validParameterP known $ \value -> case paramValueCI value of
+      "NEEDS-ACTION" -> JournalParticipationStatusNeedsAction
+      "ACCEPTED" -> JournalParticipationStatusAccepted
+      "DECLINED" -> JournalParticipationStatusDeclined
+      _ -> JournalParticipationStatusOther value
+
+  -- [section 3.2.12](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.12)
+  --
+  -- @
+  -- partstatparam    = "PARTSTAT" "="
+  --                   (partstat-event
+  --                  / partstat-todo
+  --                  / partstat-jour)
+  -- [...]
   -- partstat-jour    = ("NEEDS-ACTION"    ; Journal needs action
   --                  / "ACCEPTED"         ; Journal accepted
   --                  / "DECLINED"         ; Journal declined
@@ -1413,24 +1651,65 @@ instance IsParameter ParticipationStatus where
   -- ; Default is NEEDS-ACTION.
   -- @
   parameterB = \case
-    ParticipationStatusNeedsAction -> "NEEDS-ACTION"
-    ParticipationStatusAccepted -> "ACCEPTED"
-    ParticipationStatusDeclined -> "DECLINED"
-    ParticipationStatusTentative -> "TENTATIVE"
-    ParticipationStatusDelegated -> "DELEGATED"
-    ParticipationStatusCompleted -> "COMPLETED"
-    ParticipationStatusInProcess -> "IN-PROCESS"
-    ParticipationStatusOther pv -> pv
+    JournalParticipationStatusNeedsAction -> "NEEDS-ACTION"
+    JournalParticipationStatusAccepted -> "ACCEPTED"
+    JournalParticipationStatusDeclined -> "DECLINED"
+    JournalParticipationStatusOther pv -> pv
 
--- | Default participation status
+-- | Default participation status of an attendee of a journal entry
 --
 -- [section 3.2.12](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.12)
 --
 -- @
---     ; Default is NEEDS-ACTION.
+-- ; These are the participation statuses for a "VJOURNAL".
+-- ; Default is NEEDS-ACTION.
 -- @
-defaultParticipationStatus :: ParticipationStatus
-defaultParticipationStatus = ParticipationStatusNeedsAction
+defaultJournalParticipationStatus :: JournalParticipationStatus
+defaultJournalParticipationStatus = JournalParticipationStatusNeedsAction
+
+-- | The participation statuses that the grammar of any component names
+--
+-- The @iana-token@ of one component is not for the values of another one.
+--
+-- [section 3.2.12](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.12)
+--
+-- @
+-- The parameter values differ depending on whether
+-- they are associated with a group-scheduled "VEVENT", "VTODO", or
+-- "VJOURNAL".  The values MUST match one of the values allowed for
+-- the given calendar component.
+-- @
+knownParticipationStatusValues :: [ParamValue]
+knownParticipationStatusValues =
+  ["NEEDS-ACTION", "ACCEPTED", "DECLINED", "TENTATIVE", "DELEGATED", "COMPLETED", "IN-PROCESS"]
+
+-- | Leave out a status that only other components can have, which means the
+-- default
+--
+-- That does not guess what the attendee would have answered.
+--
+-- [section 3.2.12](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.12)
+--
+-- @
+-- partstatparam    = "PARTSTAT" "="
+--                   (partstat-event
+--                  / partstat-todo
+--                  / partstat-jour)
+-- [...]
+-- If not specified on a property that
+-- allows this parameter, the default value is NEEDS-ACTION.
+-- @
+omitParticipationStatusOfAnotherComponentP ::
+  -- | The statuses that only other components can have
+  [ParamValue] ->
+  ParamValue ->
+  Conform Void ParameterParseFixableError Void ParamValue
+omitParticipationStatusOfAnotherComponentP foreignValues pv =
+  if paramValueCI pv `elem` map paramValueCI foreignValues
+    then do
+      emitFixableError $ ParameterParseFixableErrorParticipationStatusOfAnotherComponentOmitted pv
+      pure "NEEDS-ACTION"
+    else pure pv
 
 -- | Recurrence Identifier Range
 --

@@ -14,11 +14,13 @@ operators:
       - defaultCalendarUserType
       - defaultClassification
       - defaultEncoding
+      - defaultEventParticipationStatus
       - defaultFreeBusyTimeType
+      - defaultJournalParticipationStatus
       - defaultParticipationRole
-      - defaultParticipationStatus
       - defaultRelationshipType
       - defaultRSVPExpectation
+      - defaultTodoParticipationStatus
       - defaultTransparency
       # Always renders nothing, see its definition.
       - calendarScaleB

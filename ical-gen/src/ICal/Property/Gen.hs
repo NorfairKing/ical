@@ -207,6 +207,18 @@ instance GenValid Attendee where
   genValid = genValidStructurallyWithoutExtraChecking
   shrinkValid = shrinkValidFieldByField
 
+instance GenValid EventAttendee where
+  genValid = genValidStructurallyWithoutExtraChecking
+  shrinkValid = shrinkValidFieldByField
+
+instance GenValid TodoAttendee where
+  genValid = genValidStructurallyWithoutExtraChecking
+  shrinkValid = shrinkValidFieldByField
+
+instance GenValid JournalAttendee where
+  genValid = genValidStructurallyWithoutExtraChecking
+  shrinkValid = shrinkValidFieldByField
+
 instance GenValid BareAttendee where
   genValid = genValidStructurallyWithoutExtraChecking
   shrinkValid = shrinkValidFieldByField
@@ -683,7 +695,7 @@ genKnownParameter =
       genSingleParameter (Proxy :: Proxy FreeBusyTimeType),
       genSingleParameter (Proxy :: Proxy Language),
       genListParameter (Proxy :: Proxy Membership),
-      genSingleParameter (Proxy :: Proxy ParticipationStatus),
+      genSingleParameter (Proxy :: Proxy TodoParticipationStatus),
       genSingleParameter (Proxy :: Proxy RecurrenceIdentifierRange),
       genSingleParameter (Proxy :: Proxy AlarmTriggerRelationship),
       genSingleParameter (Proxy :: Proxy RelationshipType),

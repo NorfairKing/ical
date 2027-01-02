@@ -193,7 +193,7 @@ data Journal = Journal
     --                attach / attendee / categories / comment /
     -- @
     journalAttachments :: !(Set Attachment),
-    journalAttendees :: !(Set Attendee),
+    journalAttendees :: !(Set JournalAttendee),
     journalCategories :: !(Set Categories),
     journalComments :: !(Set Comment),
     -- [section 3.6.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.3)
@@ -317,7 +317,7 @@ journalPropertyNames =
       propertyName (Proxy @URL),
       propertyName (Proxy @RecurrenceRule),
       propertyName (Proxy @Attachment),
-      propertyName (Proxy @Attendee),
+      propertyName (Proxy @JournalAttendee),
       propertyName (Proxy @Categories),
       propertyName (Proxy @Comment),
       propertyName (Proxy @Contact),

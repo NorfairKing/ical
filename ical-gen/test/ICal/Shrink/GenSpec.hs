@@ -29,6 +29,9 @@ spec = do
     describe "shrinkValid" $ do
       shrinksInTimeSpec @RecurrenceRule
       shrinksInTimeSpec @Attendee
+      shrinksInTimeSpec @EventAttendee
+      shrinksInTimeSpec @TodoAttendee
+      shrinksInTimeSpec @JournalAttendee
       shrinksInTimeSpec @BareAttendee
       shrinksInTimeSpec @Alarm
       shrinksInTimeSpec @Event

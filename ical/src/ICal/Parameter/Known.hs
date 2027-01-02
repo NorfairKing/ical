@@ -73,7 +73,10 @@ knownParameterFixP name values =
 -- | The parsers of the parameters that 'ICal.Parameter' has a type for, each of
 -- which gives back the values that it parsed, rendered again, or nothing when
 -- it omits the parameter.
--- A parameter means the same on any property.
+-- A parameter means the same on any property, except for a PARTSTAT, whose values
+-- depend on the component.
+-- A property that ical does not know can be in any component, so there it may have
+-- the values for a to-do, which include those for the others.
 --
 -- [check:tag KnownParameters] Keep this in sync with the parameters in
 -- ICal.Parameter and with the generator of the parameters of an
@@ -95,7 +98,7 @@ knownParameterParsers =
       singleParameterP (Proxy :: Proxy FreeBusyTimeType),
       singleParameterP (Proxy :: Proxy Language),
       listParameterP (Proxy :: Proxy Membership),
-      singleParameterP (Proxy :: Proxy ParticipationStatus),
+      singleParameterP (Proxy :: Proxy TodoParticipationStatus),
       singleParameterP (Proxy :: Proxy RecurrenceIdentifierRange),
       singleParameterP (Proxy :: Proxy AlarmTriggerRelationship),
       singleParameterP (Proxy :: Proxy RelationshipType),

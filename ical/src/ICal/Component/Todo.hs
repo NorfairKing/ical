@@ -265,7 +265,7 @@ data Todo = Todo
     --                rdate / x-prop / iana-prop
     -- @
     todoAttachments :: !(Set Attachment),
-    todoAttendees :: !(Set Attendee),
+    todoAttendees :: !(Set TodoAttendee),
     todoCategories :: !(Set Categories),
     todoComments :: !(Set Comment),
     todoContacts :: !(Set Contact),
@@ -408,7 +408,7 @@ todoPropertyNames =
       propertyName (Proxy @DateTimeDue),
       propertyName (Proxy @Duration),
       propertyName (Proxy @Attachment),
-      propertyName (Proxy @Attendee),
+      propertyName (Proxy @TodoAttendee),
       propertyName (Proxy @Categories),
       propertyName (Proxy @Comment),
       propertyName (Proxy @Contact),

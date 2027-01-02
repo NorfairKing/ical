@@ -330,7 +330,7 @@ data Event = Event
     -- ;
     -- @
     eventAttachments :: !(Set Attachment),
-    eventAttendees :: !(Set Attendee),
+    eventAttendees :: !(Set EventAttendee),
     eventCategories :: !(Set Categories),
     eventComments :: !(Set Comment),
     eventContacts :: !(Set Contact),
@@ -472,7 +472,7 @@ eventPropertyNames =
       propertyName (Proxy @DateTimeEnd),
       propertyName (Proxy @Duration),
       propertyName (Proxy @Attachment),
-      propertyName (Proxy @Attendee),
+      propertyName (Proxy @EventAttendee),
       propertyName (Proxy @Categories),
       propertyName (Proxy @Comment),
       propertyName (Proxy @Contact),
