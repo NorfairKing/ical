@@ -5,6 +5,7 @@
 
 module ICal.ContentLineSpec (spec) where
 
+import Conformance
 import Conformance.TestUtils
 import Control.Monad
 import qualified Data.ByteString as SB
@@ -84,6 +85,17 @@ spec = do
     it "lists each occurrence of a parameter on its own" $
       paramList [("X-A", [["a"], ["b", "c"]]), ("X-B", [["x"]])]
         `shouldBe` [("X-A", ["a"]), ("X-A", ["b", "c"]), ("X-B", ["x"])]
+
+  describe "conformContentLineFromUnfoldedLine" $
+    it "omits a property with a name that is only equal to a known one by the rules of Unicode" $
+      runConformLenient (conformContentLineFromUnfoldedLine (UnfoldedLine "DE\383CRIPTION:a"))
+        `shouldBe` Right
+          ( Nothing,
+            Notes
+              { notesFixableErrors = [ContentLineFixableErrorNonAsciiPropertyName "DE\383CRIPTION"],
+                notesWarnings = []
+              }
+          )
 
   -- [section 3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1)
   --

@@ -50,7 +50,6 @@ import Conformance
 import Control.Exception
 import Control.Monad (forM_, unless, when)
 import Data.Bits (Bits, toIntegralSized)
-import Data.CaseInsensitive (CI)
 import qualified Data.Char as Char
 import Data.Int
 import Data.List.NonEmpty (NonEmpty (..))
@@ -153,7 +152,7 @@ data PropertyTypeParseError
   | PropertyTypeParseErrorUnReadableByWeekNo !Text
   | PropertyTypeParseErrorUnReadableByMonth !Text
   | PropertyTypeParseErrorUnReadableBySetPos !Text
-  | PropertyTypeParseErrorUnReadableDayOfWeek !(CI Text)
+  | PropertyTypeParseErrorUnReadableDayOfWeek !Text
   | PropertyTypeParseErrorEmptyList
   deriving (Show, Eq, Ord)
 
@@ -229,7 +228,7 @@ instance Exception PropertyTypeParseError where
     -- [check:ref PropertyTypeParseErrorUnReadableBySetPos]
     PropertyTypeParseErrorUnReadableBySetPos s -> unwords ["Unreadable BYSETPOS value:", show @Text s]
     -- [check:ref PropertyTypeParseErrorUnReadableDayOfWeek]
-    PropertyTypeParseErrorUnReadableDayOfWeek s -> unwords ["Unknown day of week value:", show @(CI Text) s]
+    PropertyTypeParseErrorUnReadableDayOfWeek s -> unwords ["Unknown day of week value:", show @Text s]
     -- [check:ref PropertyTypeParseErrorEmptyList]
     PropertyTypeParseErrorEmptyList -> "Expected at least one value, but the list of values is empty."
 

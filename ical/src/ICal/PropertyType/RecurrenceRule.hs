@@ -42,8 +42,6 @@ import Conformance
 import Control.Applicative ((<|>))
 import Control.DeepSeq
 import Control.Monad (forM, forM_, unless)
-import Data.CaseInsensitive (CI (..))
-import qualified Data.CaseInsensitive as CI
 import Data.Char (isDigit)
 import Data.List.NonEmpty (NonEmpty)
 import qualified Data.List.NonEmpty as NE
@@ -838,7 +836,7 @@ parseRecurrenceRule t = do
   let parts = T.splitOn ";" t
   let writtenTups = map (fmap (T.drop 1) . T.breakOn "=") parts
   forM_ writtenTups $ \(name, value) ->
-    unless (T.toUpper name `elem` knownRecurrenceRulePartNames) $
+    unless (asciiToUpper name `elem` knownRecurrenceRulePartNames) $
       unknownRecurrenceRulePart name value
 
   -- [RFC 5545 section 2](https://datatracker.ietf.org/doc/html/rfc5545#section-2)
@@ -854,14 +852,14 @@ parseRecurrenceRule t = do
   -- strings is US-ASCII.
   -- @
   let writtenValues :: Text -> [Text]
-      writtenValues name = [value | (writtenName, value) <- writtenTups, T.toUpper writtenName == name]
+      writtenValues name = [value | (writtenName, value) <- writtenTups, asciiToUpper writtenName == name]
 
   let parseMPart :: forall part. (IsRecurrenceRulePart part) => Conform PropertyTypeParseError PropertyTypeFixableError Void (Maybe part)
       parseMPart =
         let name = recurrenceRulePartName (Proxy :: Proxy part)
          in forM (NE.nonEmpty (writtenValues name)) $ \values -> do
               value <- infallible $ lastRepeatedPart name values
-              recurrenceRulePartP (T.toUpper value)
+              recurrenceRulePartP (asciiToUpper value)
 
   let parsePart :: forall part. (IsRecurrenceRulePart part) => Conform PropertyTypeParseError PropertyTypeFixableError Void part
       parsePart =
@@ -878,7 +876,7 @@ parseRecurrenceRule t = do
         let name = recurrenceRulePartName (Proxy :: Proxy (Set part))
         let values = writtenValues name
         infallible $ mapM_ (reportRepeatedListPart name) (NE.nonEmpty values)
-        S.unions <$> mapM (recurrenceRulePartP . T.toUpper) values
+        S.unions <$> mapM (recurrenceRulePartP . asciiToUpper) values
 
   recurrenceRuleFrequency <- parsePart
   recurrenceRuleInterval <- parseDPart (Interval 1)
@@ -995,9 +993,9 @@ unknownRecurrenceRulePart ::
   Text ->
   Conform PropertyTypeParseError PropertyTypeFixableError Void ()
 unknownRecurrenceRulePart name value =
-  let changesDates = case T.toUpper name of
-        "RSCALE" -> T.toUpper value /= "GREGORIAN"
-        "SKIP" -> T.toUpper value /= "OMIT"
+  let changesDates = case asciiToUpper name of
+        "RSCALE" -> asciiToUpper value /= "GREGORIAN"
+        "SKIP" -> asciiToUpper value /= "OMIT"
         _ -> False
    in if changesDates
         then unfixableError $ PropertyTypeParseErrorRecurrenceRulePartUnsupported name value
@@ -1823,9 +1821,7 @@ instance IsRecurrenceRulePart (Set ByDay) where
 -- ordwk       = 1*2DIGIT       ;1 to 53
 -- @
 byDayP :: Text -> Conform PropertyTypeParseError PropertyTypeFixableError Void ByDay
-byDayP t =
-  let ci = CI.mk t
-   in everyP ci `altConform` specificP ci
+byDayP t = everyP t `altConform` specificP t
 
 -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
 --
@@ -1834,7 +1830,7 @@ byDayP t =
 -- ;Corresponding to SUNDAY, MONDAY, TUESDAY, WEDNESDAY, THURSDAY,
 -- ;FRIDAY, and SATURDAY days of the week.
 -- @
-everyP :: CI Text -> Conform PropertyTypeParseError PropertyTypeFixableError Void ByDay
+everyP :: Text -> Conform PropertyTypeParseError PropertyTypeFixableError Void ByDay
 everyP = fmap ByDayEvery . parseDayOfWeek
 
 -- | Parse a BYDAY value that carries an ordinal
@@ -1851,13 +1847,12 @@ everyP = fmap ByDayEvery . parseDayOfWeek
 --
 -- The digits are taken as a run rather than one at a time, so that the
 -- two-digit ordinals the grammar allows can be read at all.
-specificP :: CI Text -> Conform PropertyTypeParseError PropertyTypeFixableError Void ByDay
-specificP ci = do
-  let t = CI.original ci
+specificP :: Text -> Conform PropertyTypeParseError PropertyTypeFixableError Void ByDay
+specificP t = do
   let dayText = T.dropWhile isDigit (fromMaybe t (T.stripPrefix "+" t <|> T.stripPrefix "-" t))
   let number = T.dropEnd (T.length dayText) t
   i <- parseIntegerWith NumberSignAllowed (NumberDigitsAtMost 2) (PropertyTypeParseErrorUnReadableByDay t) number
-  dow <- parseDayOfWeek (CI.mk dayText)
+  dow <- parseDayOfWeek dayText
   requireInRange "BYDAY" t $ ByDaySpecific i dow
 
 -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
@@ -1867,7 +1862,7 @@ specificP ci = do
 -- ;Corresponding to SUNDAY, MONDAY, TUESDAY, WEDNESDAY, THURSDAY,
 -- ;FRIDAY, and SATURDAY days of the week.
 -- @
-parseDayOfWeek :: CI Text -> Conform PropertyTypeParseError PropertyTypeFixableError Void Time.DayOfWeek
+parseDayOfWeek :: Text -> Conform PropertyTypeParseError PropertyTypeFixableError Void Time.DayOfWeek
 parseDayOfWeek = \case
   "MO" -> pure Time.Monday
   "TU" -> pure Time.Tuesday
@@ -1885,7 +1880,7 @@ parseDayOfWeek = \case
 -- ;Corresponding to SUNDAY, MONDAY, TUESDAY, WEDNESDAY, THURSDAY,
 -- ;FRIDAY, and SATURDAY days of the week.
 -- @
-renderDayOfWeek :: Time.DayOfWeek -> CI Text
+renderDayOfWeek :: Time.DayOfWeek -> Text
 renderDayOfWeek = \case
   Time.Monday -> "MO"
   Time.Tuesday -> "TU"
@@ -1907,10 +1902,9 @@ renderDayOfWeek = \case
 -- ordwk       = 1*2DIGIT       ;1 to 53
 -- @
 byDayB :: ByDay -> Text
-byDayB =
-  CI.original . \case
-    ByDayEvery dow -> renderDayOfWeek dow
-    ByDaySpecific i dow -> CI.mk (T.pack (show @Int i)) <> renderDayOfWeek dow
+byDayB = \case
+  ByDayEvery dow -> renderDayOfWeek dow
+  ByDaySpecific i dow -> T.concat [T.pack (show @Int i), renderDayOfWeek dow]
 
 -- | A day within a month
 --
@@ -2257,7 +2251,7 @@ instance IsRecurrenceRulePart WeekStart where
 -- ;FRIDAY, and SATURDAY days of the week.
 -- @
 weekStartP :: Text -> Conform PropertyTypeParseError PropertyTypeFixableError Void WeekStart
-weekStartP = fmap WeekStart <$> parseDayOfWeek . CI.mk
+weekStartP = fmap WeekStart . parseDayOfWeek
 
 -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
 --
@@ -2267,7 +2261,7 @@ weekStartP = fmap WeekStart <$> parseDayOfWeek . CI.mk
 -- ;FRIDAY, and SATURDAY days of the week.
 -- @
 weekStartB :: WeekStart -> Text
-weekStartB = CI.original . renderDayOfWeek . unWeekStart
+weekStartB = renderDayOfWeek . unWeekStart
 
 -- A month within a year
 --

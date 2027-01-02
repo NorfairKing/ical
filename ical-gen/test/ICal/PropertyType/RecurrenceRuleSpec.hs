@@ -451,6 +451,39 @@ spec = do
                 }
             )
 
+    describe "characters outside of ASCII" $ do
+      -- [RFC 5234 section 2.3](https://datatracker.ietf.org/doc/html/rfc5234#section-2.3)
+      --
+      -- @
+      -- ABNF strings are case insensitive and the character set for these
+      -- strings is US-ASCII.
+      -- @
+      it "refuses them in the values of rule parts" $ do
+        runConformLenient (parseRecurrenceRule "FREQ=WEE\8490LY")
+          `shouldBe` Left (PropertyTypeParseErrorUnknownFrequency "WEE\8490LY")
+        runConformLenient (parseRecurrenceRule "FREQ=M\305NUTELY")
+          `shouldBe` Left (PropertyTypeParseErrorUnknownFrequency "M\305NUTELY")
+        runConformLenient (parseRecurrenceRule "FREQ=WEEKLY;BYDAY=\383A")
+          `shouldBe` Left (PropertyTypeParseErrorUnReadableByDay "\383A")
+        runConformLenient (parseRecurrenceRule "FREQ=MONTHLY;BYDAY=1\383A")
+          `shouldBe` Left (PropertyTypeParseErrorUnReadableDayOfWeek "\383A")
+        runConformLenient (parseRecurrenceRule "FREQ=WEEKLY;WKST=\383U")
+          `shouldBe` Left (PropertyTypeParseErrorUnReadableDayOfWeek "\383U")
+        runConformLenient (parseRecurrenceRule "RSCALE=GREGOR\305AN;FREQ=WEEKLY")
+          `shouldBe` Left (PropertyTypeParseErrorRecurrenceRulePartUnsupported "RSCALE" "GREGOR\305AN")
+        runConformLenient (parseRecurrenceRule "FREQ=WEEKLY;SKIP=OM\305T")
+          `shouldBe` Left (PropertyTypeParseErrorRecurrenceRulePartUnsupported "SKIP" "OM\305T")
+      it "does not know a rule part with them in its name" $
+        forM_ (["BY\383ECOND", "W\8490ST", "R\383CALE"] :: [Text]) $ \name ->
+          runConformLenient (parseRecurrenceRule (T.concat ["FREQ=DAILY;", name, "=5"]))
+            `shouldBe` Right
+              ( makeRecurrenceRule FrequencyDaily,
+                Notes
+                  { notesFixableErrors = [PropertyTypeFixableErrorRecurrenceRulePartUnknown name "5"],
+                    notesWarnings = []
+                  }
+              )
+
     describe "unknown rule parts" $ do
       let daily = makeRecurrenceRule FrequencyDaily
       -- [RFC 7529 section 4](https://datatracker.ietf.org/doc/html/rfc7529#section-4)

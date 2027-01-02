@@ -1,0 +1,1 @@
+Property omitted because it did not parse: ContentLine {contentLineName = ContentLineName {unContentLineName = "RRULE"}, contentLineValue = ContentLineValue {contentLineValueParams = fromList [], contentLineValueRaw = "FREQ=WEEKLY;BYDAY=\383A;COUNT=2"}} Unreadable BYDAY value: "\383A"

@@ -319,6 +319,14 @@
   Before, strict parsing refused such a value, and lenient parsing left out its
   property.
   `ICal.PropertyType.Class` exports `asciiToUpper`.
+* Enumerated values only match in any case within ASCII, as RFC 5234 section 2.3
+  requires.
+  Before, strict parsing read `BYDAY=ſA`, with a U+017F, as `BYDAY=SA`.
+  This goes for recurrence rules, for the enumerated values of parameters such as
+  `FBTYPE`, and for `COLOR`.
+  Lenient parsing treats such a value as any other that is not known.
+  This is a breaking change: `PropertyTypeParseErrorUnReadableDayOfWeek` holds a
+  `Text`.
 
 * `TodoStatus` has the statuses `COMPLETED` and `IN-PROCESS` of a to-do, which
   RFC 5545 section 3.8.1.11 defines, as `TodoStatusCompleted` and

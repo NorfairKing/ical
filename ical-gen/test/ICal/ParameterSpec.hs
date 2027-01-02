@@ -1085,6 +1085,25 @@ spec = do
               ParameterParseErrorInvalidValue "no value"
             ]
 
+  describe "enumerated values with characters outside of ASCII" $ do
+    -- [RFC 5234 section 2.3](https://datatracker.ietf.org/doc/html/rfc5234#section-2.3)
+    --
+    -- @
+    -- ABNF strings are case insensitive and the character set for these
+    -- strings is US-ASCII.
+    -- @
+    parameterRefusesSpec @CalendarUserType "RE\383OURCE" (ParameterParseErrorInvalidValue "RE\383OURCE")
+    parameterRefusesSpec @Encoding "BA\383E64" (ParameterParseErrorInvalidValue "BA\383E64")
+    parameterRefusesSpec @FreeBusyTimeType "BU\383Y" (ParameterParseErrorInvalidValue "BU\383Y")
+    parameterRefusesSpec @ParticipationStatus "NEED\383-ACTION" (ParameterParseErrorInvalidValue "NEED\383-ACTION")
+    parameterRefusesSpec @RecurrenceIdentifierRange "THI\383ANDFUTURE" (ParameterParseErrorInvalidValue "THI\383ANDFUTURE")
+    parameterRefusesSpec @AlarmTriggerRelationship "\383TART" (ParameterParseErrorInvalidValue "\383TART")
+    parameterRefusesSpec @RelationshipType "\64257RST" (ParameterParseErrorInvalidValue "\64257RST")
+    parameterRefusesSpec @RSVPExpectation "FAL\383E" (ParameterParseErrorInvalidValue "FAL\383E")
+    parameterRefusesSpec @ValueDataType "CAL-ADDRE\383S" (ParameterParseErrorInvalidValue "CAL-ADDRE\383S")
+    parameterRefusesSpec @Display "FULL\383IZE" (ParameterParseErrorInvalidValue "FULL\383IZE")
+    parameterRefusesSpec @Feature "\383CREEN" (ParameterParseErrorInvalidValue "\383CREEN")
+
   describe "defaults" $
     it "are the defaults that the spec gives" $ do
       defaultCalendarUserType `shouldBe` CalendarUserTypeIndividual
