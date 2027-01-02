@@ -25,7 +25,8 @@ where
 import Conformance
 import Control.DeepSeq
 import Data.List.NonEmpty (NonEmpty (..))
-import Data.Maybe (maybeToList)
+import qualified Data.List.NonEmpty as NE
+import Data.Maybe (isNothing, maybeToList)
 import Data.Proxy
 import Data.Set (Set)
 import qualified Data.Set as S
@@ -268,19 +269,23 @@ timeP clv@ContentLineValue {..}
 -- specified in UTC.
 -- @
 timesP :: ContentLineValue -> Conform PropertyTypeParseError PropertyTypeFixableError Void (NonEmpty Time)
-timesP clv = case T.splitOn "," (contentLineValueRaw clv) of
-  value : otherValues | not (T.null (contentLineValueRaw clv)) -> do
-    let values = value :| otherValues
-    ContentLineValue {contentLineValueParams = params} <-
-      if all endsInUTCDesignator values
-        then infallible $ withoutTimeZoneIdentifierP clv
-        else pure clv
-    case lookupParam params of
-      Nothing -> mapM (timeP . mkSimpleContentLineValue) values
-      Just conformTzid -> do
-        tzid <- propertyTypeParameterP conformTzid
-        mapM (fmap (TimeZoned tzid) . parseTimeOfDay timeZonedFormatStr . T.unpack) values
-  _ -> unfixableError PropertyTypeParseErrorEmptyList
+timesP clv = do
+  times <- valueListP clv
+  case lookupParam (contentLineValueParams clv) of
+    Nothing -> pure times
+    Just conformTzid
+      | all (isNothing . floatingTimeOfDay) times -> times <$ infallible (withoutTimeZoneIdentifierP clv)
+      | otherwise -> case traverse floatingTimeOfDay times of
+          Nothing -> unfixableError $ PropertyTypeParseErrorTimeStr timeZonedFormatStr (T.unpack (contentLineValueRaw clv))
+          Just timesOfDay -> do
+            tzid <- propertyTypeParameterP conformTzid
+            pure $ NE.map (TimeZoned tzid) timesOfDay
+
+floatingTimeOfDay :: Time -> Maybe WholeTimeOfDay
+floatingTimeOfDay = \case
+  TimeFloating timeOfDay -> Just timeOfDay
+  TimeUTC _ -> Nothing
+  TimeZoned _ _ -> Nothing
 
 -- [section 3.3.12](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.12)
 --

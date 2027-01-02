@@ -147,8 +147,8 @@ dateP clv = infallible (withoutTimeZoneIdentifierP clv) >>= parseDate . contentL
 --        tzidparam  = "TZID" "=" [tzidprefix] param-value
 -- @
 --
--- A parser of a list of values must use this on the whole list, so that the
--- parser of each value does not report the same TZID again.
+-- A parser of a list of values must use this on the whole list, because the
+-- parser of each value does not see the parameters.
 withoutTimeZoneIdentifierP :: ContentLineValue -> Conform Void PropertyTypeFixableError Void ContentLineValue
 withoutTimeZoneIdentifierP clv = do
   let name = parameterName (Proxy :: Proxy TimeZoneIdentifierParam)

@@ -384,6 +384,9 @@ extra-source-files:
     test_resources/calendar/fixable/link-xml-reference-with-brackets.fixed
     test_resources/calendar/fixable/link-xml-reference-with-brackets.fixes
     test_resources/calendar/fixable/link-xml-reference-with-brackets.ics
+    test_resources/calendar/fixable/list-values-omitted.fixed
+    test_resources/calendar/fixable/list-values-omitted.fixes
+    test_resources/calendar/fixable/list-values-omitted.ics
     test_resources/calendar/fixable/lone-carriage-return.fixed
     test_resources/calendar/fixable/lone-carriage-return.fixes
     test_resources/calendar/fixable/lone-carriage-return.ics

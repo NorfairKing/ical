@@ -19,7 +19,6 @@ import Control.DeepSeq
 import Data.Either (isRight)
 import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.List.NonEmpty as NE
-import qualified Data.Map.Strict as M
 import Data.Maybe (maybeToList)
 import Data.Proxy
 import Data.Set (Set)
@@ -332,8 +331,7 @@ periodsP ::
   ContentLineValue ->
   Conform PropertyTypeParseError PropertyTypeFixableError Void (NonEmpty Period)
 periodsP clv = do
-  let tzidName = parameterName (Proxy :: Proxy TimeZoneIdentifierParam)
-  periods <- propertyTypeNonEmptyP clv {contentLineValueParams = M.delete tzidName (contentLineValueParams clv)}
+  periods <- valueListP clv
   withPeriodsTimeZoneP clv periods
 
 -- | Put periods that were parsed without their TZID in that time zone.

@@ -213,22 +213,19 @@ otherPropertyP clv = do
   mValueType <-
     conformMapAll PropertyTypeParseErrorParameter PropertyTypeFixableErrorParameter id $
       optionalParam (contentLineValueParams clv)
-  -- This leaves out the VALUE parameter, which was just read, to not report what
-  -- is wrong with it again for each value of a list.
-  let listClv = clv {contentLineValueParams = M.delete (parameterName (Proxy :: Proxy ValueDataType)) (contentLineValueParams clv)}
   otherPropertyValue <- case fromMaybe ValueDataTypeText mValueType of
     ValueDataTypeBinary -> OtherPropertyValueBinary <$> propertyTypeP clv
     ValueDataTypeBoolean -> OtherPropertyValueBoolean <$> propertyTypeP clv
     ValueDataTypeCalendarAddress -> OtherPropertyValueCalendarAddress <$> propertyTypeP clv
-    ValueDataTypeDate -> OtherPropertyValueDate <$> (infallible (withoutTimeZoneIdentifierP listClv) >>= propertyTypeNonEmptyP)
-    ValueDataTypeDateTime -> OtherPropertyValueDateTime <$> dateTimeListP listClv
-    ValueDataTypeDuration -> OtherPropertyValueDuration <$> propertyTypeNonEmptyP listClv
-    ValueDataTypeFloat -> OtherPropertyValueFloat <$> propertyTypeNonEmptyP listClv
-    ValueDataTypeInteger -> OtherPropertyValueInteger <$> propertyTypeNonEmptyP listClv
-    ValueDataTypePeriod -> OtherPropertyValuePeriod <$> periodsP listClv
+    ValueDataTypeDate -> OtherPropertyValueDate <$> (infallible (withoutTimeZoneIdentifierP clv) >>= valueListP)
+    ValueDataTypeDateTime -> OtherPropertyValueDateTime <$> dateTimeListP clv
+    ValueDataTypeDuration -> OtherPropertyValueDuration <$> valueListP clv
+    ValueDataTypeFloat -> OtherPropertyValueFloat <$> valueListP clv
+    ValueDataTypeInteger -> OtherPropertyValueInteger <$> valueListP clv
+    ValueDataTypePeriod -> OtherPropertyValuePeriod <$> periodsP clv
     ValueDataTypeRecur -> OtherPropertyValueRecur <$> propertyTypeP clv
     ValueDataTypeText -> OtherPropertyValueText <$> propertyTypeP clv
-    ValueDataTypeTime -> OtherPropertyValueTime <$> timesP listClv
+    ValueDataTypeTime -> OtherPropertyValueTime <$> timesP clv
     ValueDataTypeURI -> OtherPropertyValueURI <$> propertyTypeP clv
     ValueDataTypeUTCOffset -> OtherPropertyValueUTCOffset <$> propertyTypeP clv
     ValueDataTypeUID -> OtherPropertyValueUID <$> propertyTypeP clv
