@@ -25,6 +25,7 @@ import Control.Monad (forM_, mfilter, unless, void, when)
 import Data.Bits (Bits, toIntegralSized)
 import qualified Data.CaseInsensitive as CI
 import qualified Data.Char as Char
+import Data.Either (isRight)
 import Data.Int
 import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.List.NonEmpty as NE
@@ -590,8 +591,8 @@ reportMissingValueDataType name assumed clv =
     emitFixableError $
       PropertyFixableErrorMissingValueDataType name assumed
 
--- | A property of which the value is a DATE-TIME, or a list of them, unless its
--- VALUE parameter says that it is a DATE.
+-- | A property of which the value is a DATE-TIME, unless its VALUE parameter says
+-- that it is a DATE.
 --
 -- Parsing a DATE without that VALUE parameter reads it as a DATE, as a fixable
 -- error.
@@ -617,10 +618,10 @@ reportMissingValueDataType name assumed clv =
 -- specified in UTC.
 -- @
 wrapDateTimeOrDateP ::
-  forall dateTime date property.
-  (IsPropertyType dateTime, IsPropertyType date, IsProperty property) =>
-  (dateTime -> property) ->
-  (date -> property) ->
+  forall property.
+  (IsProperty property) =>
+  (DateTime -> property) ->
+  (Date -> property) ->
   (ContentLineValue -> Conform PropertyParseError PropertyFixableError Void property)
 wrapDateTimeOrDateP fromDateTime fromDate clv = do
   case runConformStrict (propertyTypeP (mkSimpleContentLineValue (contentLineValueRaw clv))) of
@@ -628,6 +629,43 @@ wrapDateTimeOrDateP fromDateTime fromDate clv = do
     Right date -> do
       infallible $ reportDateWithoutValueDataType (propertyName (Proxy :: Proxy property)) clv
       pure (fromDate date)
+
+-- | A property of which the value is a list of DATE-TIMEs, unless its VALUE
+-- parameter says that it is a list of DATEs.
+--
+-- As for a single value, parsing DATEs without that VALUE parameter reads them
+-- as DATEs, as a fixable error.
+-- That needs at least one value that is a DATE exactly, and none that is a
+-- DATE-TIME, because that is the default value type.
+--
+-- [RFC 5545 section 3.2.20](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.20)
+--
+-- @
+-- If the property's value is the default value type, then this
+-- parameter need not be specified.  However, if the property's
+-- default value type is overridden by some other allowable value
+-- type, then this parameter MUST be specified.
+-- @
+wrapDateTimesOrDatesP ::
+  forall property.
+  (IsProperty property) =>
+  (DateTimes -> property) ->
+  (NESet Date -> property) ->
+  (ContentLineValue -> Conform PropertyParseError PropertyFixableError Void property)
+wrapDateTimesOrDatesP fromDateTimes fromDates clv = do
+  let withoutParameters = mkSimpleContentLineValue (contentLineValueRaw clv)
+  -- An escaped comma can separate two values too.
+  let writtenValues = T.split (`elem` [',', '\\']) (contentLineValueRaw clv)
+  -- This looks for digits first, so that a list of DATE-TIMEs is not parsed here.
+  let isDate :: Text -> Bool
+      isDate written = T.all Char.isDigit written && isRight (runConformStrict (dateP (mkSimpleContentLineValue written)))
+  let isDateTime :: Text -> Bool
+      isDateTime = isRight . runConformLenient . dateTimeP . mkSimpleContentLineValue
+  if any isDate writtenValues && not (any isDateTime writtenValues)
+    then do
+      infallible $ reportDateWithoutValueDataType (propertyName (Proxy :: Proxy property)) clv
+      wrapPropertyTypeP fromDates withoutParameters
+    else wrapPropertyTypeP fromDateTimes clv
 
 -- | Report that a value without the VALUE parameter for a DATE was read as one,
 -- and that this leaves out its TZID.
@@ -6563,10 +6601,10 @@ instance IsProperty ExceptionDateTimes where
     -- Value Type:  The default value type for this property is DATE-TIME.
     -- @
     case mValue of
-      Just ValueDataTypeDateTime -> wrapDateTimeOrDateP ExceptionDateTimes ExceptionDateTimesDates clv
+      Just ValueDataTypeDateTime -> wrapDateTimesOrDatesP ExceptionDateTimes ExceptionDateTimesDates clv
       Just ValueDataTypeDate -> wrapPropertyTypeP ExceptionDateTimesDates clv
       Just _ -> unfixableError $ PropertyParseErrorValueMismatch "EXDATE" mValue (Just ValueDataTypeDateTime) [ValueDataTypeDate]
-      Nothing -> wrapDateTimeOrDateP ExceptionDateTimes ExceptionDateTimesDates clv
+      Nothing -> wrapDateTimesOrDatesP ExceptionDateTimes ExceptionDateTimesDates clv
 
   -- [section 3.8.5.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.1)
   --
@@ -6755,7 +6793,7 @@ instance IsProperty RecurrenceDateTimes where
   propertyP clv = do
     mValue <- propertyParamP clv
     case mValue of
-      Just ValueDataTypeDateTime -> wrapDateTimeOrDateP RecurrenceDateTimes RecurrenceDateTimesDates clv
+      Just ValueDataTypeDateTime -> wrapDateTimesOrDatesP RecurrenceDateTimes RecurrenceDateTimesDates clv
       Just ValueDataTypePeriod ->
         conformMapAll PropertyParseErrorPropertyType PropertyFixableErrorPropertyType id $
           RecurrenceDateTimesPeriods . NES.fromList <$> periodsP clv
@@ -6766,7 +6804,7 @@ instance IsProperty RecurrenceDateTimes where
       -- @
       -- Value Type:  The default value type for this property is DATE-TIME.
       -- @
-      Nothing -> wrapDateTimeOrDateP RecurrenceDateTimes RecurrenceDateTimesDates clv
+      Nothing -> wrapDateTimesOrDatesP RecurrenceDateTimes RecurrenceDateTimesDates clv
 
   -- [section 3.8.5.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.2)
   --
