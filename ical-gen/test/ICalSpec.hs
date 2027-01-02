@@ -1152,6 +1152,53 @@ spec = do
                   )
               ]
             ),
+            -- [check:tag CalendarParseFixableErrorFreeBusyUnknownTimeZoneInTimeZoneGuess] Make sure that this still reaches the error.
+            ( [relfile|tzid-without-vtimezone-freebusy-end.ics|],
+              [ ICalParseFixableErrorCalendar
+                  ( CalendarParseFixableErrorFreeBusyUnknownTimeZoneInTimeZoneGuess
+                      "DTEND"
+                      (DateTimeZoned "Nowhere" (WholeLocalTime (fromGregorian 2020 01 01) (WholeTimeOfDay 11 00 00)))
+                      "America/New_York"
+                  ),
+                ICalParseFixableErrorCalendar
+                  ( CalendarParseFixableErrorFreeBusyTimeInTimeZoneGuess
+                      "DTSTART"
+                      (UTCOffset (-14400))
+                      (DateTimeZoned "America/New_York" (WholeLocalTime (fromGregorian 2020 01 01) (WholeTimeOfDay 10 00 00)))
+                      (WholeUTCTime (fromGregorian 2020 01 01) 50400)
+                  ),
+                ICalParseFixableErrorCalendar
+                  ( CalendarParseFixableErrorFreeBusyTimeInTimeZoneGuess
+                      "DTEND"
+                      (UTCOffset (-18000))
+                      (DateTimeZoned "America/New_York" (WholeLocalTime (fromGregorian 2020 01 01) (WholeTimeOfDay 11 00 00)))
+                      (WholeUTCTime (fromGregorian 2020 01 01) 57600)
+                  )
+              ]
+            ),
+            ( [relfile|tzid-without-vtimezone-freebusy-start.ics|],
+              [ ICalParseFixableErrorCalendar
+                  ( CalendarParseFixableErrorFreeBusyUnknownTimeZoneInTimeZoneGuess
+                      "DTSTART"
+                      (DateTimeZoned "Nowhere" (WholeLocalTime (fromGregorian 2020 01 01) (WholeTimeOfDay 10 00 00)))
+                      "America/New_York"
+                  ),
+                ICalParseFixableErrorCalendar
+                  ( CalendarParseFixableErrorFreeBusyTimeInTimeZoneGuess
+                      "DTSTART"
+                      (UTCOffset (-14400))
+                      (DateTimeZoned "America/New_York" (WholeLocalTime (fromGregorian 2020 01 01) (WholeTimeOfDay 10 00 00)))
+                      (WholeUTCTime (fromGregorian 2020 01 01) 50400)
+                  ),
+                ICalParseFixableErrorCalendar
+                  ( CalendarParseFixableErrorFreeBusyTimeInTimeZoneGuess
+                      "DTEND"
+                      (UTCOffset (-18000))
+                      (DateTimeZoned "America/New_York" (WholeLocalTime (fromGregorian 2020 01 01) (WholeTimeOfDay 11 00 00)))
+                      (WholeUTCTime (fromGregorian 2020 01 01) 57600)
+                  )
+              ]
+            ),
             -- [check:tag CalendarParseFixableErrorFreeBusyTimeInTimeZoneGuess] Make sure that this still reaches the error.
             ( [relfile|freebusy-zoned.ics|],
               [ ICalParseFixableErrorCalendar

@@ -588,6 +588,14 @@ data CalendarParseFixableError
       !WholeLocalTime
       -- The time zone of the other
       !TimeZoneIdentifierParam
+  | -- | A DTSTART or DTEND of a free/busy component with a TZID without a
+    -- VTIMEZONE, read in the time zone of the other
+    CalendarParseFixableErrorFreeBusyUnknownTimeZoneInTimeZoneGuess
+      !ContentLineName
+      -- Old value
+      !DateTime
+      -- The time zone of the other
+      !TimeZoneIdentifierParam
   | -- | The DTSTART or DTEND of a free/busy component that is in a time zone,
     -- converted to UTC
     CalendarParseFixableErrorFreeBusyTimeInTimeZoneGuess
@@ -813,6 +821,14 @@ instance Exception CalendarParseFixableError where
         [ unwords ["The", show @ContentLineName name, "of a VFREEBUSY must be in UTC, but is floating."],
           "The other end of the time window has a TZID, so this was read in the same time zone, which is a guess:",
           show @WholeLocalTime lt,
+          show @TimeZoneIdentifierParam tzid
+        ]
+    -- [check:ref CalendarParseFixableErrorFreeBusyUnknownTimeZoneInTimeZoneGuess]
+    CalendarParseFixableErrorFreeBusyUnknownTimeZoneInTimeZoneGuess name old tzid ->
+      unlines
+        [ unwords ["The", show @ContentLineName name, "of a VFREEBUSY must be in UTC, but has a TZID without a VTIMEZONE, so its time zone is unknown."],
+          "The other end of the time window has a TZID with a VTIMEZONE, so this was read in that time zone, which is a guess:",
+          show @DateTime old,
           show @TimeZoneIdentifierParam tzid
         ]
     -- [check:ref CalendarParseFixableErrorFreeBusyTimeInTimeZoneGuess]

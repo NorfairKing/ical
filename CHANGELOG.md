@@ -613,7 +613,7 @@
   The new fixable errors are:
   - `CalendarParseFixableErrorFreeBusyTimeNotUTC`: a floating time, a time with a
     `TZID` that has no `VTIMEZONE`, or midnight of a date is read as if it were in
-    UTC.
+    UTC, unless it is read in the time zone of the other, as below.
   - `CalendarParseFixableErrorFreeBusyTimeInTimeZoneGuess`: a time with a `TZID`
     that has a `VTIMEZONE` is converted by the offset that makes the time window
     the widest.
@@ -621,6 +621,9 @@
   - `CalendarParseFixableErrorFreeBusyFloatingTimeInTimeZoneGuess`: only one of
     the two has such a `TZID` and the other is floating, so that one is read in
     the same time zone.
+  - `CalendarParseFixableErrorFreeBusyUnknownTimeZoneInTimeZoneGuess`: only one of
+    the two has such a `TZID` and the other has a `TZID` without a `VTIMEZONE`, so
+    that one is read in the same time zone.
   - `CalendarParseFixableErrorFreeBusyTimeOutsideWritableYears`: the time is
     outside the years 0 to 9999 once it is in UTC, so it is moved to the closest
     time that is not.

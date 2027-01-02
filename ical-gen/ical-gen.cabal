@@ -606,6 +606,12 @@ extra-source-files:
     test_resources/calendar/fixable/tzid-without-vtimezone-event.fixed
     test_resources/calendar/fixable/tzid-without-vtimezone-event.fixes
     test_resources/calendar/fixable/tzid-without-vtimezone-event.ics
+    test_resources/calendar/fixable/tzid-without-vtimezone-freebusy-end.fixed
+    test_resources/calendar/fixable/tzid-without-vtimezone-freebusy-end.fixes
+    test_resources/calendar/fixable/tzid-without-vtimezone-freebusy-end.ics
+    test_resources/calendar/fixable/tzid-without-vtimezone-freebusy-start.fixed
+    test_resources/calendar/fixable/tzid-without-vtimezone-freebusy-start.fixes
+    test_resources/calendar/fixable/tzid-without-vtimezone-freebusy-start.ics
     test_resources/calendar/fixable/tzid-without-vtimezone-freebusy.fixed
     test_resources/calendar/fixable/tzid-without-vtimezone-freebusy.fixes
     test_resources/calendar/fixable/tzid-without-vtimezone-freebusy.ics

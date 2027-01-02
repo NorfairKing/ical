@@ -64,6 +64,7 @@ ICal.Component.Event eventEndLaterThanStartP: Checks a parsed event, not text.
 ICal.Component.Todo todoDueLaterThanStartP: Checks a parsed to-do, not text.
 ICal.Component.FreeBusy freeBusyStartInTimeZoneOfEndP: Fits a parsed start to the end, not text.
 ICal.Component.FreeBusy freeBusyEndInTimeZoneOfStartP: Fits a parsed end to the start, not text.
+ICal.Component.FreeBusy freeBusyTimeInTimeZoneOfOtherP: Fits a parsed time to the other end of the window, not text.
 ICal.Component.FreeBusy freeBusyStartInUTCP: Converts a parsed start, not text.
 ICal.Component.FreeBusy freeBusyEndInUTCP: Converts a parsed end, not text.
 ICal.Component.FreeBusy freeBusyDateInUTCP: Converts a parsed date, not text.

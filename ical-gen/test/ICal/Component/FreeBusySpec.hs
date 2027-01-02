@@ -103,6 +103,64 @@ spec = do
               }
           )
 
+    it "converts each time by its own time zone when both have a VTIMEZONE" $ do
+      let zonedStart = DateTimeZoned "America/New_York" (WholeLocalTime (fromGregorian 2020 01 01) (WholeTimeOfDay 10 00 00))
+      let zonedEnd = DateTimeZoned "America/Chicago" (WholeLocalTime (fromGregorian 2020 01 01) (WholeTimeOfDay 11 00 00))
+      let start = WholeUTCTime (fromGregorian 2020 01 01) 54000
+      let end = WholeUTCTime (fromGregorian 2020 01 01) 61200
+      let freeBusy = makeFreeBusy (UID "a") (DateTimeStamp (WholeUTCTime (fromGregorian 2020 01 01) 0))
+      let component = componentB freeBusy
+      let zonedComponent =
+            component
+              { componentProperties =
+                  M.insert "DTSTART" (propertyB (DateTimeStartDateTime zonedStart) :| []) $
+                    M.insert "DTEND" (propertyB (DateTimeEndDateTime zonedEnd) :| []) $
+                      componentProperties component
+              }
+      let timeZones =
+            CalendarTimeZones
+              [ (TimeZoneIdentifier "America/New_York", [UTCOffset (-18000)]),
+                (TimeZoneIdentifier "America/Chicago", [UTCOffset (-21600)])
+              ]
+      runConformLenient (vFreeBusyP timeZones zonedComponent)
+        `shouldBe` Right
+          ( freeBusy
+              { freebusyDateTimeStart = Just start,
+                freebusyDateTimeEnd = Just end
+              },
+            Notes
+              { notesFixableErrors =
+                  [ CalendarParseFixableErrorFreeBusyTimeInTimeZoneGuess "DTSTART" (UTCOffset (-18000)) zonedStart start,
+                    CalendarParseFixableErrorFreeBusyTimeInTimeZoneGuess "DTEND" (UTCOffset (-21600)) zonedEnd end
+                  ],
+                notesWarnings = []
+              }
+          )
+
+    it "leaves a start in UTC alone when the end is in a time zone" $ do
+      let zonedEnd = DateTimeZoned "America/New_York" (WholeLocalTime (fromGregorian 2020 01 01) (WholeTimeOfDay 11 00 00))
+      let start = WholeUTCTime (fromGregorian 2020 01 01) 36000
+      let end = WholeUTCTime (fromGregorian 2020 01 01) 57600
+      let freeBusy =
+            (makeFreeBusy (UID "a") (DateTimeStamp (WholeUTCTime (fromGregorian 2020 01 01) 0)))
+              { freebusyDateTimeStart = Just start
+              }
+      let component = componentB freeBusy
+      let zonedComponent =
+            component
+              { componentProperties =
+                  M.insert "DTEND" (propertyB (DateTimeEndDateTime zonedEnd) :| []) (componentProperties component)
+              }
+      let timeZones = CalendarTimeZones [(TimeZoneIdentifier "America/New_York", [UTCOffset (-18000)])]
+      runConformLenient (vFreeBusyP timeZones zonedComponent)
+        `shouldBe` Right
+          ( freeBusy {freebusyDateTimeEnd = Just end},
+            Notes
+              { notesFixableErrors = [CalendarParseFixableErrorFreeBusyTimeInTimeZoneGuess "DTEND" (UTCOffset (-18000)) zonedEnd end],
+                notesWarnings = []
+              }
+          )
+
     it "omits a floating end that is not later than the start in the time zone of the start" $ do
       let lt = WholeLocalTime (fromGregorian 2020 01 01) (WholeTimeOfDay 10 00 00)
       let zoned = DateTimeZoned "America/New_York" lt
@@ -174,7 +232,9 @@ spec = do
               forM_
                 [ (DateTimeZoned tzid start, DateTimeZoned tzid end),
                   (DateTimeZoned tzid start, DateTimeFloating end),
-                  (DateTimeFloating start, DateTimeZoned tzid end)
+                  (DateTimeFloating start, DateTimeZoned tzid end),
+                  (DateTimeZoned tzid start, DateTimeZoned "Nowhere" end),
+                  (DateTimeZoned "Nowhere" start, DateTimeZoned tzid end)
                 ]
                 $ \(writtenStart, writtenEnd) -> do
                   let zonedComponent =

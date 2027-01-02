@@ -410,27 +410,39 @@ vFreeBusyP timeZones Component {..} = do
   freebusyOtherProperties <- otherPropertiesP freebusyPropertyNames componentProperties
   pure FreeBusy {..}
 
--- | Read a floating DTSTART in the time zone of the DTEND.
---
--- Without a known offset for that time zone, the DTSTART stays floating.
+-- | Read a DTSTART that is floating, or that has a TZID without a VTIMEZONE, in
+-- the time zone of the DTEND.
 freeBusyStartInTimeZoneOfEndP :: CalendarTimeZones -> Maybe DateTimeEnd -> DateTimeStart -> Conform Void CalendarParseFixableError Void DateTimeStart
 freeBusyStartInTimeZoneOfEndP timeZones mEnd start = case (start, mEnd) of
-  (DateTimeStartDateTime (DateTimeFloating lt), Just (DateTimeEndDateTime (DateTimeZoned tzid _)))
-    | not (S.null (timeZoneOffsets timeZones tzid)) -> do
-        emitFixableError $ CalendarParseFixableErrorFreeBusyFloatingTimeInTimeZoneGuess "DTSTART" lt tzid
-        pure $ DateTimeStartDateTime $ DateTimeZoned tzid lt
+  (DateTimeStartDateTime dateTime, Just (DateTimeEndDateTime (DateTimeZoned tzid _))) ->
+    DateTimeStartDateTime <$> freeBusyTimeInTimeZoneOfOtherP timeZones "DTSTART" tzid dateTime
   _ -> pure start
 
--- | Read a floating DTEND in the time zone of the DTSTART.
---
--- Without a known offset for that time zone, the DTEND stays floating.
+-- | Read a DTEND that is floating, or that has a TZID without a VTIMEZONE, in
+-- the time zone of the DTSTART.
 freeBusyEndInTimeZoneOfStartP :: CalendarTimeZones -> Maybe DateTimeStart -> DateTimeEnd -> Conform Void CalendarParseFixableError Void DateTimeEnd
 freeBusyEndInTimeZoneOfStartP timeZones mStart end = case (mStart, end) of
-  (Just (DateTimeStartDateTime (DateTimeZoned tzid _)), DateTimeEndDateTime (DateTimeFloating lt))
-    | not (S.null (timeZoneOffsets timeZones tzid)) -> do
-        emitFixableError $ CalendarParseFixableErrorFreeBusyFloatingTimeInTimeZoneGuess "DTEND" lt tzid
-        pure $ DateTimeEndDateTime $ DateTimeZoned tzid lt
+  (Just (DateTimeStartDateTime (DateTimeZoned tzid _)), DateTimeEndDateTime dateTime) ->
+    DateTimeEndDateTime <$> freeBusyTimeInTimeZoneOfOtherP timeZones "DTEND" tzid dateTime
   _ -> pure end
+
+-- | Read a time of which the time zone is not known in the time zone of the
+-- other end of the time window.
+--
+-- Without a known offset for that time zone, the time stays as it is.
+freeBusyTimeInTimeZoneOfOtherP :: CalendarTimeZones -> ContentLineName -> TimeZoneIdentifierParam -> DateTime -> Conform Void CalendarParseFixableError Void DateTime
+freeBusyTimeInTimeZoneOfOtherP timeZones name otherZone dateTime
+  | S.null (timeZoneOffsets timeZones otherZone) = pure dateTime
+  | otherwise = case dateTime of
+      DateTimeUTC _ -> pure dateTime
+      DateTimeFloating lt -> do
+        emitFixableError $ CalendarParseFixableErrorFreeBusyFloatingTimeInTimeZoneGuess name lt otherZone
+        pure $ DateTimeZoned otherZone lt
+      DateTimeZoned ownZone lt
+        | S.null (timeZoneOffsets timeZones ownZone) -> do
+            emitFixableError $ CalendarParseFixableErrorFreeBusyUnknownTimeZoneInTimeZoneGuess name dateTime otherZone
+            pure $ DateTimeZoned otherZone lt
+        | otherwise -> pure dateTime
 
 -- | Read a DTSTART as a time in UTC.
 --
