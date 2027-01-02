@@ -3,4 +3,5 @@ using format string: "%0Y%m%d"
 
 Value in UTC omitted from a list, because the list has a TZID, which must not apply to a value in UTC: "20200103T150000Z"
 Value omitted from a list because it did not parse: "a" Unparseable Period "a"
+Value in UTC omitted from a list, because the list has a TZID, which must not apply to a value in UTC: "150000Z"
 Value omitted from a list because it did not parse: "" Unparseable Period ""
