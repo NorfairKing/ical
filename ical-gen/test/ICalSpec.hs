@@ -8,9 +8,11 @@ import Conformance.TestUtils
 import Control.Exception
 import Control.Monad
 import qualified Data.ByteString as SB
+import Data.List (sortOn)
 import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.List.NonEmpty as NE
 import qualified Data.Map.Strict as M
+import Data.Ord (Down (..))
 import qualified Data.Set as S
 import qualified Data.Text as T
 import qualified Data.Text.Encoding as TE
@@ -19,6 +21,7 @@ import Data.Time
 import ICal
 import ICal.Component.Gen ()
 import Path
+import Test.QuickCheck (elements, forAll, oneof)
 import Test.Syd
 import Test.Syd.Validity
 
@@ -1322,6 +1325,59 @@ spec = do
         contents <- SB.readFile (fromRelFile (calendarErrorDir </> file))
         runConformLenient (parseICalendarByteString contents) `shouldBe` Left expected
 
+  describe "parseICalendar" $
+    -- [RFC 7986 section 5.3](https://datatracker.ietf.org/doc/html/rfc7986#section-5.3)
+    --
+    -- @
+    -- Purpose:  This property specifies the persistent, globally unique
+    --    identifier for the iCalendar object.  This can be used, for
+    --    example, to identify duplicate calendar streams that a client may
+    --    have been given access to.  It can be used in conjunction with the
+    --    "LAST-MODIFIED" property also specified on the "VCALENDAR" object
+    --    to identify the most recent version of a calendar.
+    -- @
+    it "gives what identifies the versions of a calendar and the most recent one" $ do
+      let calendarText :: T.Text -> T.Text -> T.Text
+          calendarText uid lastModified =
+            T.concat
+              [ "BEGIN:VCALENDAR\r\n",
+                T.concat ["LAST-MODIFIED:", lastModified, "\r\n"],
+                "PRODID:Example\r\n",
+                T.concat ["UID:", uid, "\r\n"],
+                "VERSION:2.0\r\n",
+                "BEGIN:VEVENT\r\n",
+                "DTSTAMP:19960704T120000Z\r\n",
+                "DTSTART:19960918T143000Z\r\n",
+                "UID:event\r\n",
+                "END:VEVENT\r\n",
+                "END:VCALENDAR\r\n"
+              ]
+      let calendarValue :: UID -> Day -> Calendar
+          calendarValue uid lastModified =
+            (makeCalendar (ProductIdentifier "Example"))
+              { calendarUID = Just uid,
+                calendarLastModified = Just (LastModified (WholeUTCTime lastModified 0)),
+                calendarEvents =
+                  [ (makeEvent (UID "event") (DateTimeStamp (WholeUTCTime (fromGregorian 1996 07 04) (12 * 3600))))
+                      { eventDateTimeStart = Just (DateTimeStartDateTime (DateTimeUTC (WholeUTCTime (fromGregorian 1996 09 18) (14 * 3600 + 30 * 60))))
+                      }
+                  ]
+              }
+      let older = calendarValue (UID "versioned") (fromGregorian 2020 01 01)
+      let other = calendarValue (UID "other") (fromGregorian 2020 03 01)
+      let newer = calendarValue (UID "versioned") (fromGregorian 2020 02 01)
+      calendars <-
+        shouldConformStrict $
+          parseICalendar $
+            T.concat
+              [ calendarText "versioned" "20200101T000000Z",
+                calendarText "other" "20200301T000000Z",
+                calendarText "versioned" "20200201T000000Z"
+              ]
+      calendars `shouldBe` older :| [other, newer]
+      let versions = NE.filter ((== Just (UID "versioned")) . calendarUID) calendars
+      sortOn (Down . calendarLastModified) versions `shouldBe` [newer, older]
+
   describe "parseVCalendar" $ do
     -- [section 3.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6)
     --
@@ -1612,6 +1668,96 @@ spec = do
       calendar <- shouldConformLenient $ parseVCalendar (calendarWithZoneAndStart "DTSTART;TZID=\"europe/zurich\":19960918T143000\r\n")
       expected <- shouldConformStrict $ parseVCalendar (calendarWithZoneAndStart "DTSTART:19960918T143000\r\n")
       calendar `shouldBe` expected
+    -- [section 3.7.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.7.3)
+    --
+    -- @
+    -- This property SHOULD NOT be used to alter the interpretation of an
+    -- iCalendar object beyond the semantics specified in this memo.  For
+    -- example, it is not to be used to further the understanding of non-
+    -- standard properties.
+    -- @
+    it "parses a calendar with non-standard properties in the same way whatever its PRODID" $ do
+      -- The time zone without a VTIMEZONE needs fixes, and the second
+      -- X-WR-TIMEZONE gives a warning.
+      let calendarFrom :: ProductIdentifier -> T.Text
+          calendarFrom productIdentifier =
+            T.concat
+              [ "BEGIN:VCALENDAR\r\n",
+                renderPropertyText productIdentifier,
+                "VERSION:2.0\r\n",
+                "X-WR-CALNAME:Example\r\n",
+                "X-WR-TIMEZONE:America/New_York\r\n",
+                "X-WR-TIMEZONE:Europe/Zurich\r\n",
+                "BEGIN:VEVENT\r\n",
+                "DTSTAMP:20200101T000000Z\r\n",
+                "DTSTART;TZID=America/New_York:20200102T000000\r\n",
+                "DTEND;TZID=America/New_York:20200103T000000\r\n",
+                "UID:0\r\n",
+                "X-MICROSOFT-CDO-ALLDAYEVENT:TRUE\r\n",
+                "END:VEVENT\r\n",
+                "END:VCALENDAR\r\n"
+              ]
+      -- A workaround for one producer would look for an identifier that is in
+      -- use, which a generator does not come up with.
+      let genProductIdentifier =
+            oneof
+              [ genValid,
+                elements
+                  [ ProductIdentifier "-//Apple Inc.//macOS 15.0//EN",
+                    ProductIdentifier "-//Google Inc//Google Calendar 70.9054//EN",
+                    ProductIdentifier "-//Microsoft Corporation//Outlook 16.0 MIMEDIR//EN"
+                  ]
+              ]
+      forAll genProductIdentifier $ \productIdentifier ->
+        case runConformLenient $ parseVCalendar $ calendarFrom $ ProductIdentifier "Example" of
+          Left err -> expectationFailure $ displayException err
+          Right (calendar, notes) -> do
+            notesFixableErrors notes
+              `shouldBe` [ ICalParseFixableErrorCalendar (CalendarParseFixableErrorTimeZoneIdentifierWithoutTimeZone "America/New_York"),
+                           ICalParseFixableErrorCalendar (CalendarParseFixableErrorTimeZoneIdentifierWithoutTimeZone "America/New_York")
+                         ]
+            length (notesWarnings notes) `shouldBe` 1
+            runConformLenient (parseVCalendar (calendarFrom productIdentifier))
+              `shouldBe` Right (calendar {calendarProductIdentifier = productIdentifier}, notes)
+    -- [RFC 9253 section 9.1](https://datatracker.ietf.org/doc/html/rfc9253#section-9.1)
+    --
+    -- @
+    -- Deletion of the target component, for example, the target of a
+    -- FIRST, NEXT, or temporal relationship, can result in broken links.
+    -- @
+    it "keeps the relationships to a component that is not in the calendar" $ do
+      let input =
+            T.concat
+              [ "BEGIN:VCALENDAR\r\n",
+                "PRODID:Example\r\n",
+                "VERSION:2.0\r\n",
+                "BEGIN:VEVENT\r\n",
+                "DTSTAMP:19960704T120000Z\r\n",
+                "DTSTART:19960918T143000Z\r\n",
+                "RELATED-TO;RELTYPE=FINISHTOSTART:deleted\r\n",
+                "RELATED-TO;RELTYPE=FIRST:deleted\r\n",
+                "RELATED-TO;RELTYPE=NEXT:deleted\r\n",
+                "UID:kept\r\n",
+                "END:VEVENT\r\n",
+                "END:VCALENDAR\r\n"
+              ]
+      calendar <- shouldConformStrict $ parseVCalendar input
+      shouldBeValid calendar
+      calendar
+        `shouldBe` (makeCalendar (ProductIdentifier "Example"))
+          { calendarEvents =
+              [ (makeEvent (UID "kept") (DateTimeStamp (WholeUTCTime (fromGregorian 1996 07 04) (12 * 3600))))
+                  { eventDateTimeStart = Just (DateTimeStartDateTime (DateTimeUTC (WholeUTCTime (fromGregorian 1996 09 18) (14 * 3600 + 30 * 60)))),
+                    eventRelatedTos =
+                      S.fromList
+                        [ (makeRelatedTo (UID "deleted")) {relatedToRelationshipType = RelationshipTypeFirst},
+                          (makeRelatedTo (UID "deleted")) {relatedToRelationshipType = RelationshipTypeNext},
+                          (makeRelatedTo (UID "deleted")) {relatedToRelationshipType = RelationshipTypeFinishToStart}
+                        ]
+                  }
+              ]
+          }
+      renderVCalendar calendar `textShouldBe` input
     it "keeps the properties that it has no field for" $ do
       let input =
             T.concat
