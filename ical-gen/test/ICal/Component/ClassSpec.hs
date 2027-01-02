@@ -4,6 +4,7 @@
 module ICal.Component.ClassSpec (spec) where
 
 import Conformance
+import Control.Exception (displayException)
 import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.Map.Strict as M
 import qualified Data.Set as S
@@ -43,12 +44,37 @@ spec = do
               ]
             ]
 
-  describe "parseGeneralComponent" $
+  describe "parseGeneralComponent" $ do
     -- [check:tag CalendarParseErrorGeneralComponent] Make sure that this still reaches the error.
     -- [check:tag ComponentParseErrorMissingBegin] Make sure that this still reaches the error.
     it "refuses no content lines" $
       runConformLenient (parseGeneralComponent [])
         `shouldBe` Left (CalendarParseErrorGeneralComponent ComponentParseErrorMissingBegin)
+    -- [check:tag ComponentParseErrorNameNotToken] Make sure that this still reaches the error.
+    it "refuses a name that is not a token" $
+      runConformLenient (parseGeneralComponent ["BEGIN:VFREEBU\383Y", "END:VFREEBU\383Y"])
+        `shouldBe` Left (CalendarParseErrorGeneralComponent (ComponentParseErrorNameNotToken (ComponentName "VFREEBU\383Y")))
+    it "says which name is not a token" $
+      displayException (ComponentParseErrorNameNotToken (ComponentName "NOT A TOKEN!"))
+        `shouldBe` "The name of a component is not a token: \"NOT A TOKEN!\""
+
+  describe "parseGeneralComponents" $
+    it "omits only the component whose name is not a token" $
+      runConformLenient (parseGeneralComponents ["BEGIN:VFREEBU\383Y", "END:VFREEBU\383Y", "BEGIN:X-A", "END:X-A"])
+        `shouldBe` Right
+          ( M.singleton
+              (ComponentName "X-A")
+              ( Component
+                  { componentProperties = M.empty,
+                    componentSubcomponents = M.empty
+                  }
+                  :| []
+              ),
+            Notes
+              { notesFixableErrors = [CalendarParseFixableErrorComponentNameNotTokenOmitted (ComponentName "VFREEBU\383Y")],
+                notesWarnings = []
+              }
+          )
 
   describe "optionalPropertyP" $
     -- [check:tag CalendarParseFixableErrorUnparsablePropertyOmitted] Make sure that this still reaches the error.

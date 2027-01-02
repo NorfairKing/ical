@@ -49,6 +49,8 @@ extra-source-files:
     test_resources/calendar/error/missing-line-break-at-the-end.ics
     test_resources/calendar/error/missing-prodid.error
     test_resources/calendar/error/missing-prodid.ics
+    test_resources/calendar/error/non-ascii-end.error
+    test_resources/calendar/error/non-ascii-end.ics
     test_resources/calendar/error/not-utf-8.error
     test_resources/calendar/error/not-utf-8.ics
     test_resources/calendar/error/observance-until-after-year-9999.error
@@ -165,6 +167,9 @@ extra-source-files:
     test_resources/calendar/fixable/completed-floating.fixed
     test_resources/calendar/fixable/completed-floating.fixes
     test_resources/calendar/fixable/completed-floating.ics
+    test_resources/calendar/fixable/component-name-not-a-token.fixed
+    test_resources/calendar/fixable/component-name-not-a-token.fixes
+    test_resources/calendar/fixable/component-name-not-a-token.ics
     test_resources/calendar/fixable/component-outside-calendar.fixed
     test_resources/calendar/fixable/component-outside-calendar.fixes
     test_resources/calendar/fixable/component-outside-calendar.ics
@@ -411,6 +416,9 @@ extra-source-files:
     test_resources/calendar/fixable/non-ascii-by-day.fixed
     test_resources/calendar/fixable/non-ascii-by-day.fixes
     test_resources/calendar/fixable/non-ascii-by-day.ics
+    test_resources/calendar/fixable/non-ascii-component-name.fixed
+    test_resources/calendar/fixable/non-ascii-component-name.fixes
+    test_resources/calendar/fixable/non-ascii-component-name.ics
     test_resources/calendar/fixable/non-ascii-free-busy-type.fixed
     test_resources/calendar/fixable/non-ascii-free-busy-type.fixes
     test_resources/calendar/fixable/non-ascii-free-busy-type.ics

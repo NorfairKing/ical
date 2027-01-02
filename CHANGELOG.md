@@ -327,6 +327,16 @@
   Lenient parsing treats such a value as any other that is not known.
   This is a breaking change: `PropertyTypeParseErrorUnReadableDayOfWeek` holds a
   `Text`.
+* A `ComponentName` is a token, as the grammar requires.
+  This is a breaking change.
+  Strict parsing refuses any other name, and lenient parsing omits the
+  component, reporting `CalendarParseFixableErrorComponentNameNotTokenOmitted`.
+  `parseGeneralComponents` used to return components with names such as `X_FOO`,
+  and leaves them out now.
+  `parseGeneralComponent` fails with `ComponentParseErrorNameNotToken` instead,
+  because it has nothing else to give.
+  The names at the `BEGIN` and `END` of a component only match in any case within
+  ASCII.
 
 * `TodoStatus` has the statuses `COMPLETED` and `IN-PROCESS` of a to-do, which
   RFC 5545 section 3.8.1.11 defines, as `TodoStatusCompleted` and

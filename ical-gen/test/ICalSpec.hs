@@ -898,6 +898,13 @@ spec = do
             ),
             -- [check:tag CalendarParseFixableErrorComponentOutsideCalendarOmitted] Make sure that this still reaches the error.
             ([relfile|component-outside-calendar.ics|], [ICalParseFixableErrorCalendar (CalendarParseFixableErrorComponentOutsideCalendarOmitted (ComponentName "VEVENT"))]),
+            -- [check:tag CalendarParseFixableErrorComponentNameNotTokenOmitted] Make sure that this still reaches the error.
+            ([relfile|non-ascii-component-name.ics|], [ICalParseFixableErrorCalendar (CalendarParseFixableErrorComponentNameNotTokenOmitted (ComponentName "VFREEBU\383Y"))]),
+            ( [relfile|component-name-not-a-token.ics|],
+              [ ICalParseFixableErrorCalendar (CalendarParseFixableErrorComponentNameNotTokenOmitted (ComponentName "NOT A TOKEN!")),
+                ICalParseFixableErrorCalendar (CalendarParseFixableErrorComponentNameNotTokenOmitted (ComponentName "VALARM "))
+              ]
+            ),
             -- [check:tag CalendarParseFixableErrorMissingProductIdentifier] Make sure that this still reaches the error.
             ( [relfile|missing-prodid.ics|],
               [ ICalParseFixableErrorCalendar
@@ -1251,6 +1258,9 @@ spec = do
             -- [check:tag ComponentParseErrorIncorrectEnd] Make sure that this still reaches the error.
             ( [relfile|missing-end-event.ics|],
               ICalParseErrorCalendar (CalendarParseErrorGeneralComponent (ComponentParseErrorIncorrectEnd (ComponentName "VEVENT") (ComponentName "VCALENDAR")))
+            ),
+            ( [relfile|non-ascii-end.ics|],
+              ICalParseErrorCalendar (CalendarParseErrorGeneralComponent (ComponentParseErrorIncorrectEnd (ComponentName "VFREEBUSY") (ComponentName "VFREEBU\383Y")))
             )
           ]
     forM_ errorCalendars $ \(file, expected) ->

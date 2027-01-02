@@ -88,7 +88,7 @@ where
 import Conformance
 import Control.DeepSeq
 import Control.Exception
-import Control.Monad (forM, join)
+import Control.Monad (forM, join, unless)
 import Data.CaseInsensitive (CI)
 import qualified Data.CaseInsensitive as CI
 import Data.DList (DList (..))
@@ -106,7 +106,7 @@ import qualified Data.Text as T
 import qualified Data.Time as Time
 import Data.Validity
 import Data.Validity.CaseInsensitive ()
-import Data.Validity.Text ()
+import Data.Validity.Text (decorateText)
 import Data.Validity.Time ()
 import Data.Void
 import GHC.Generics (Generic)
@@ -132,7 +132,28 @@ import ICal.WholeTime
 newtype ComponentName = ComponentName {unComponentName :: CI Text}
   deriving (Show, Eq, Ord, Generic)
 
-instance Validity ComponentName
+instance Validity ComponentName where
+  validate = validateComponentName
+
+-- | Every name of a component is an @iana-token@ or an @x-name@.
+--
+-- [section 3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1)
+--
+-- @
+--   iana-token    = 1*(ALPHA / DIGIT / "-")
+--   ; iCalendar identifier registered with IANA
+--
+--   x-name        = "X-" [vendorid "-"] 1*(ALPHA / DIGIT / "-")
+--   ; Reserved for experimental use.
+-- @
+{-# ANN validateComponentName ("DisableMutations" :: String) #-}
+validateComponentName :: ComponentName -> Validation
+validateComponentName cn@(ComponentName t) =
+  mconcat
+    [ genericValidate cn,
+      declare "The name is not empty" $ not $ T.null $ CI.original t,
+      decorateText (CI.original t) validateNameChar
+    ]
 
 instance NFData ComponentName
 
@@ -313,8 +334,30 @@ parseGeneralComponents = go
       [] -> pure M.empty
       cls -> do
         ((name, component), leftovers) <- parseGeneralComponentHelper cls
+        namedComponents <- infallible $ omitComponentUnlessNameIsToken name component
         restComponents <- go leftovers
-        pure (M.insertWith (<>) name (component :| []) restComponents)
+        pure (M.unionWith (<>) namedComponents restComponents)
+
+-- | Leave out a component whose name is not a token.
+--
+-- [section 3.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6)
+--
+-- @
+-- Applications MUST ignore
+-- x-comp and iana-comp values they don't recognize.
+-- @
+--
+-- A name that is not a token is not one that this library recognizes.
+omitComponentUnlessNameIsToken ::
+  ComponentName ->
+  Component ->
+  Conform Void CalendarParseFixableError Void (Map ComponentName (NonEmpty Component))
+omitComponentUnlessNameIsToken name component =
+  if isValid name
+    then pure $ M.singleton name (component :| [])
+    else do
+      emitFixableError $ CalendarParseFixableErrorComponentNameNotTokenOmitted name
+      pure M.empty
 
 -- [section 3.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6)
 --
@@ -338,9 +381,13 @@ parseGeneralComponent ::
     CalendarParseWarning
     (ComponentName, Component)
 parseGeneralComponent cls = do
-  (component, rest) <- parseGeneralComponentHelper cls
+  ((name, component), rest) <- parseGeneralComponentHelper cls
+  unless (isValid name) $
+    unfixableError $
+      CalendarParseErrorGeneralComponent $
+        ComponentParseErrorNameNotToken name
   infallible $ omitTrailingContentLines rest
-  pure component
+  pure (name, component)
 
 -- | Leave out the content lines after the end of a component.
 omitTrailingContentLines :: [ContentLine] -> Conform Void CalendarParseFixableError Void ()
@@ -398,7 +445,7 @@ parseGeneralComponentHelper = \case
         case contentLineName cl of
           "END" -> do
             End name' <- delimiterContentLineP cl
-            if ComponentName (CI.mk name') == name
+            if asciiToUpper name' == asciiToUpper (CI.original (unComponentName name))
               then
                 pure
                   ( ( name,
@@ -412,10 +459,11 @@ parseGeneralComponentHelper = \case
               else unfixableError $ CalendarParseErrorGeneralComponent $ ComponentParseErrorIncorrectEnd name (ComponentName (CI.mk name'))
           "BEGIN" -> do
             ((name', subComponent), leftovers) <- parseGeneralComponentHelper (cl : rest)
+            namedSubComponents <- infallible $ omitComponentUnlessNameIsToken name' subComponent
             go
               name
               properties
-              (M.insertWith (flip (<>)) name' (subComponent :| []) subComponents)
+              (M.unionWith (<>) subComponents namedSubComponents)
               leftovers
           _ ->
             go
@@ -495,6 +543,8 @@ data ComponentParseError
   = ComponentParseErrorMissingBegin
   | ComponentParseErrorMissingEnd !ComponentName
   | ComponentParseErrorIncorrectEnd !ComponentName !ComponentName
+  | -- | A name that is not an @iana-token@ or @x-name@
+    ComponentParseErrorNameNotToken !ComponentName
   deriving (Show, Eq, Ord)
 
 instance Exception ComponentParseError where
@@ -513,6 +563,9 @@ instance Exception ComponentParseError where
         [ unwords ["Missing END property for component with name", show @Text (CI.original (unComponentName expected))],
           unwords ["found an END property for component with name", show @Text (CI.original (unComponentName actual)), "instead."]
         ]
+    -- [check:ref ComponentParseErrorNameNotToken]
+    ComponentParseErrorNameNotToken name ->
+      unwords ["The name of a component is not a token:", show @Text (CI.original (unComponentName name))]
 
 data AlarmParseError
   = AlarmParseErrorMissingAttendees
@@ -544,6 +597,8 @@ data CalendarParseFixableError
   = CalendarParseFixableErrorProperty !PropertyFixableError
   | -- | Components in a stream that are not in a calendar
     CalendarParseFixableErrorComponentOutsideCalendarOmitted !ComponentName
+  | -- | A component whose name is not an @iana-token@ or @x-name@
+    CalendarParseFixableErrorComponentNameNotTokenOmitted !ComponentName
   | CalendarParseFixableErrorMissingProductIdentifier !ProductIdentifier
   | -- | The UNTIL of an observance in local time, converted to UTC by its
     -- TZOFFSETFROM
@@ -748,6 +803,9 @@ instance Exception CalendarParseFixableError where
     -- [check:ref CalendarParseFixableErrorComponentOutsideCalendarOmitted]
     CalendarParseFixableErrorComponentOutsideCalendarOmitted name ->
       unwords ["Components outside of a calendar were omitted:", show @Text (CI.original (unComponentName name))]
+    -- [check:ref CalendarParseFixableErrorComponentNameNotTokenOmitted]
+    CalendarParseFixableErrorComponentNameNotTokenOmitted name ->
+      unwords ["A component was omitted because its name is not a token:", show @Text (CI.original (unComponentName name))]
     -- [check:ref CalendarParseFixableErrorProperty]
     CalendarParseFixableErrorProperty fe -> displayException fe
     -- [check:ref CalendarParseFixableErrorMissingProductIdentifier]
