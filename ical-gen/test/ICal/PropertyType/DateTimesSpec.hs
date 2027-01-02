@@ -32,18 +32,25 @@ spec = do
           contentLineValueRaw = "20200101"
         }
       (PropertyTypeParseErrorTimeStr "%0Y%m%dT%H%M%S" "20200101")
-    propertyTypeRefusesSpec @DateTimes
-      ContentLineValue
-        { contentLineValueParams = M.singleton "TZID" (pure (pure "America/New_York")),
-          contentLineValueRaw = "20200101T000000Z,20200102T000000"
-        }
-      (PropertyTypeParseErrorTimeStr "%0Y%m%dT%H%M%S" "20200101T000000Z,20200102T000000")
-    propertyTypeRefusesSpec @DateTimes
-      ContentLineValue
-        { contentLineValueParams = M.singleton "TZID" (pure (pure "America/New_York")),
-          contentLineValueRaw = "20200101T000000,20200102T000000Z"
-        }
-      (PropertyTypeParseErrorTimeStr "%0Y%m%dT%H%M%S" "20200101T000000,20200102T000000Z")
+    -- [check:tag PropertyTypeFixableErrorUTCValueOmitted] Make sure that this still reaches the error.
+    it "omits the values in UTC, and not the TZID, from a list with values in a time zone, when parsing leniently" $
+      runConformLenient
+        ( dateTimesP
+            ContentLineValue
+              { contentLineValueParams = M.singleton "TZID" (pure (pure "America/New_York")),
+                contentLineValueRaw = "20200102T000000Z,20200101T000000,20200103T000000z"
+              }
+        )
+        `shouldBe` Right
+          ( DateTimes (NES.singleton (DateTimeZoned "America/New_York" (WholeLocalTime (fromGregorian 2020 01 01) (WholeTimeOfDay 0 0 0)))),
+            Notes
+              { notesFixableErrors =
+                  [ PropertyTypeFixableErrorUTCValueOmitted "20200102T000000Z",
+                    PropertyTypeFixableErrorUTCValueOmitted "20200103T000000Z"
+                  ],
+                notesWarnings = []
+              }
+          )
     -- [check:tag PropertyTypeParseErrorEmptyList] Make sure that this still reaches the error.
     propertyTypeRefusesSpec @DateTimes (mkSimpleContentLineValue "") PropertyTypeParseErrorEmptyList
 

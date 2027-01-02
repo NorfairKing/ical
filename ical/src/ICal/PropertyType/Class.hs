@@ -333,6 +333,17 @@ data PropertyTypeFixableError
   | -- | A value in a list that did not parse, which is omitted, with the reason
     -- why
     PropertyTypeFixableErrorUnparseableValueOmitted !Text !PropertyTypeParseError
+  | -- | A value in UTC in a list with a TZID that applies to other values of the
+    -- list, which is omitted
+    --
+    -- [section 3.2.19](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.19)
+    --
+    -- @
+    -- The "TZID" property parameter MUST NOT be applied to DATE
+    -- properties and DATE-TIME or TIME properties whose time values are
+    -- specified in UTC.
+    -- @
+    PropertyTypeFixableErrorUTCValueOmitted !Text
   | -- | A list of values that cannot have a comma in them, with an escaped comma,
     -- which was read as a separator
     PropertyTypeFixableErrorEscapedListSeparator !Text
@@ -354,6 +365,8 @@ instance Exception PropertyTypeFixableError where
     PropertyTypeFixableErrorNotLeapSecond t -> unwords ["The time in UTC has the second 60, but is not a leap second, because those are at 23:59:60, so it was read as the second 59:", show @Text t]
     -- [check:ref PropertyTypeFixableErrorUnparseableValueOmitted]
     PropertyTypeFixableErrorUnparseableValueOmitted t err -> unwords ["Value omitted from a list because it did not parse:", show @Text t, displayException err]
+    -- [check:ref PropertyTypeFixableErrorUTCValueOmitted]
+    PropertyTypeFixableErrorUTCValueOmitted t -> unwords ["Value in UTC omitted from a list, because the list has a TZID, which must not apply to a value in UTC:", show @Text t]
     -- [check:ref PropertyTypeFixableErrorEscapedListSeparator]
     PropertyTypeFixableErrorEscapedListSeparator t -> unwords ["A comma in a list of values was escaped, but no such value can have a comma in it, so it was read as a separator:", show @Text t]
     -- [check:ref PropertyTypeFixableErrorXMLReferenceUnencodedBrackets]

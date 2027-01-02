@@ -21,12 +21,11 @@ import Conformance
 import Control.DeepSeq
 import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.List.NonEmpty as NE
-import Data.Maybe (isNothing)
+import Data.Maybe (isNothing, mapMaybe)
 import Data.Proxy
 import Data.Set (Set)
 import Data.Set.NonEmpty (NESet)
 import qualified Data.Set.NonEmpty as NES
-import qualified Data.Text as T
 import Data.Validity
 import Data.Validity.Text ()
 import Data.Validity.Time ()
@@ -105,8 +104,7 @@ dateTimesP = fmap (DateTimes . NES.fromList) . dateTimeListP
 --
 -- The TZID applies to the whole list.
 -- If all values are in UTC, then it is omitted, as a fixable error.
--- If only some of them are, then it can neither apply to nor be left out of the
--- list, so that is refused.
+-- If only some of them are, then those are omitted, as fixable errors.
 --
 -- [section 3.2.19](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.19)
 --
@@ -120,13 +118,12 @@ dateTimeListP clv = do
   dateTimes <- valueListP clv
   case lookupParam (contentLineValueParams clv) of
     Nothing -> pure dateTimes
-    Just conformTzid
-      | all (isNothing . floatingLocalTime) dateTimes -> dateTimes <$ infallible (withoutTimeZoneIdentifierP clv)
-      | otherwise -> case traverse floatingLocalTime dateTimes of
-          Nothing -> unfixableError $ PropertyTypeParseErrorTimeStr dateTimeZonedFormatStr (T.unpack (contentLineValueRaw clv))
-          Just localTimes -> do
-            tzid <- propertyTypeParameterP conformTzid
-            pure $ NE.map (DateTimeZoned tzid) localTimes
+    Just conformTzid -> case NE.nonEmpty (mapMaybe floatingLocalTime (NE.toList dateTimes)) of
+      Nothing -> dateTimes <$ infallible (withoutTimeZoneIdentifierP clv)
+      Just localTimes -> do
+        tzid <- propertyTypeParameterP conformTzid
+        infallible $ reportUTCValuesOmitted $ map (contentLineValueRaw . propertyTypeB) $ NE.filter (isNothing . floatingLocalTime) dateTimes
+        pure $ NE.map (DateTimeZoned tzid) localTimes
 
 floatingLocalTime :: DateTime -> Maybe WholeLocalTime
 floatingLocalTime = \case

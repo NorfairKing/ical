@@ -976,6 +976,7 @@ spec = do
             ),
             ( [relfile|list-values-omitted.ics|],
               [ (ICalParseFixableErrorCalendar . CalendarParseFixableErrorProperty . PropertyFixableErrorPropertyType) (PropertyTypeFixableErrorUnparseableValueOmitted "a" (PropertyTypeParseErrorTimeStr "%0Y%m%d" "a")),
+                (ICalParseFixableErrorCalendar . CalendarParseFixableErrorProperty . PropertyFixableErrorPropertyType) (PropertyTypeFixableErrorUTCValueOmitted "20200103T150000Z"),
                 (ICalParseFixableErrorCalendar . CalendarParseFixableErrorProperty . PropertyFixableErrorPropertyType) (PropertyTypeFixableErrorUnparseableValueOmitted "a" (PropertyTypeParseErrorUnparseablePeriod "a")),
                 (ICalParseFixableErrorCalendar . CalendarParseFixableErrorProperty . PropertyFixableErrorPropertyType) (PropertyTypeFixableErrorUnparseableValueOmitted "" (PropertyTypeParseErrorUnparseablePeriod ""))
               ]
