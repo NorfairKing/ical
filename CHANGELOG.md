@@ -404,8 +404,14 @@
   Strict parsing refuses any other value.
   Lenient parsing reads such a `CLASS` as `PRIVATE`, reporting
   `PropertyFixableErrorClassificationNotToken`, and omits an alarm with such an
-  `ACTION`, reporting `CalendarParseFixableErrorAlarmActionNotTokenOmitted`.
+  `ACTION`.
   `validateToken` checks a token.
+* Lenient parsing omits an alarm that does not parse, and keeps the event or
+  to-do that it is in, reporting
+  `CalendarParseFixableErrorUnparsableAlarmOmitted` with the alarm and the
+  reason why.
+  Before, one alarm without an `ACTION` or `TRIGGER`, for example, made the
+  whole calendar fail to parse.
 
 * `CATEGORIES` and `RESOURCES` hold at least one text, as the grammar requires:
   `categories` and `resources` are `NonEmpty`s, and `makeCategories` and

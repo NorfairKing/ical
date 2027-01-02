@@ -1,0 +1,6 @@
+An alarm did not parse, so it was omitted:
+Missing required property: "TRIGGER"
+BEGIN:VALARM
+ACTION:AUDIO
+END:VALARM
+

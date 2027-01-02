@@ -1,0 +1,12 @@
+An alarm did not parse, so it was omitted:
+Missing ATTENDEE for alarm with EMAIL ACTION
+BEGIN:VALARM
+ACTION:EMAIL
+ACTION:AUDIO
+DESCRIPTION:Body
+REPEAT:4
+SUMMARY:Subject
+SUMMARY:Another subject
+TRIGGER:-PT15M
+END:VALARM
+

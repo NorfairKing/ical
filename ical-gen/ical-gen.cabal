@@ -13,22 +13,6 @@ extra-source-files:
     test_resources/alarm/spec-3.6.6-1
     test_resources/alarm/spec-3.6.6-2
     test_resources/alarm/spec-3.6.6-3
-    test_resources/calendar/error/alarm-display-in-lower-case-without-description.error
-    test_resources/calendar/error/alarm-display-in-lower-case-without-description.ics
-    test_resources/calendar/error/alarm-display-without-description.error
-    test_resources/calendar/error/alarm-display-without-description.ics
-    test_resources/calendar/error/alarm-email-without-attendees.error
-    test_resources/calendar/error/alarm-email-without-attendees.ics
-    test_resources/calendar/error/alarm-email-without-description.error
-    test_resources/calendar/error/alarm-email-without-description.ics
-    test_resources/calendar/error/alarm-email-without-summary.error
-    test_resources/calendar/error/alarm-email-without-summary.ics
-    test_resources/calendar/error/alarm-trigger-unknown-related.error
-    test_resources/calendar/error/alarm-trigger-unknown-related.ics
-    test_resources/calendar/error/alarm-trigger-unparseable-duration.error
-    test_resources/calendar/error/alarm-trigger-unparseable-duration.ics
-    test_resources/calendar/error/alarm-trigger-value-type.error
-    test_resources/calendar/error/alarm-trigger-value-type.ics
     test_resources/calendar/error/content-line-without-colon.error
     test_resources/calendar/error/content-line-without-colon.ics
     test_resources/calendar/error/dtend-on-the-last-day.error
@@ -39,6 +23,8 @@ extra-source-files:
     test_resources/calendar/error/dtstamp-value-type.ics
     test_resources/calendar/error/empty.error
     test_resources/calendar/error/empty.ics
+    test_resources/calendar/error/event-without-uid.error
+    test_resources/calendar/error/event-without-uid.ics
     test_resources/calendar/error/missing-begin.error
     test_resources/calendar/error/missing-begin.ics
     test_resources/calendar/error/missing-end-event.error
@@ -81,12 +67,27 @@ extra-source-files:
     test_resources/calendar/fixable/alarm-attendee-unreadable-parameter.fixed
     test_resources/calendar/fixable/alarm-attendee-unreadable-parameter.fixes
     test_resources/calendar/fixable/alarm-attendee-unreadable-parameter.ics
+    test_resources/calendar/fixable/alarm-display-in-lower-case-without-description.fixed
+    test_resources/calendar/fixable/alarm-display-in-lower-case-without-description.fixes
+    test_resources/calendar/fixable/alarm-display-in-lower-case-without-description.ics
+    test_resources/calendar/fixable/alarm-display-without-description.fixed
+    test_resources/calendar/fixable/alarm-display-without-description.fixes
+    test_resources/calendar/fixable/alarm-display-without-description.ics
     test_resources/calendar/fixable/alarm-duration-negative.fixed
     test_resources/calendar/fixable/alarm-duration-negative.fixes
     test_resources/calendar/fixable/alarm-duration-negative.ics
     test_resources/calendar/fixable/alarm-duration-without-repeat.fixed
     test_resources/calendar/fixable/alarm-duration-without-repeat.fixes
     test_resources/calendar/fixable/alarm-duration-without-repeat.ics
+    test_resources/calendar/fixable/alarm-email-without-attendees.fixed
+    test_resources/calendar/fixable/alarm-email-without-attendees.fixes
+    test_resources/calendar/fixable/alarm-email-without-attendees.ics
+    test_resources/calendar/fixable/alarm-email-without-description.fixed
+    test_resources/calendar/fixable/alarm-email-without-description.fixes
+    test_resources/calendar/fixable/alarm-email-without-description.ics
+    test_resources/calendar/fixable/alarm-email-without-summary.fixed
+    test_resources/calendar/fixable/alarm-email-without-summary.fixes
+    test_resources/calendar/fixable/alarm-email-without-summary.ics
     test_resources/calendar/fixable/alarm-end-event-with-date-start.fixed
     test_resources/calendar/fixable/alarm-end-event-with-date-start.fixes
     test_resources/calendar/fixable/alarm-end-event-with-date-start.ics
@@ -159,6 +160,24 @@ extra-source-files:
     test_resources/calendar/fixable/alarm-start-todo-without-start.fixed
     test_resources/calendar/fixable/alarm-start-todo-without-start.fixes
     test_resources/calendar/fixable/alarm-start-todo-without-start.ics
+    test_resources/calendar/fixable/alarm-trigger-unknown-related.fixed
+    test_resources/calendar/fixable/alarm-trigger-unknown-related.fixes
+    test_resources/calendar/fixable/alarm-trigger-unknown-related.ics
+    test_resources/calendar/fixable/alarm-trigger-unparseable-duration.fixed
+    test_resources/calendar/fixable/alarm-trigger-unparseable-duration.fixes
+    test_resources/calendar/fixable/alarm-trigger-unparseable-duration.ics
+    test_resources/calendar/fixable/alarm-trigger-value-type.fixed
+    test_resources/calendar/fixable/alarm-trigger-value-type.fixes
+    test_resources/calendar/fixable/alarm-trigger-value-type.ics
+    test_resources/calendar/fixable/alarm-with-other-mistakes-that-does-not-parse.fixed
+    test_resources/calendar/fixable/alarm-with-other-mistakes-that-does-not-parse.fixes
+    test_resources/calendar/fixable/alarm-with-other-mistakes-that-does-not-parse.ics
+    test_resources/calendar/fixable/alarm-without-action.fixed
+    test_resources/calendar/fixable/alarm-without-action.fixes
+    test_resources/calendar/fixable/alarm-without-action.ics
+    test_resources/calendar/fixable/alarm-without-trigger.fixed
+    test_resources/calendar/fixable/alarm-without-trigger.fixes
+    test_resources/calendar/fixable/alarm-without-trigger.ics
     test_resources/calendar/fixable/audio-alarm-attachment-copies.fixed
     test_resources/calendar/fixable/audio-alarm-attachment-copies.fixes
     test_resources/calendar/fixable/audio-alarm-attachment-copies.ics

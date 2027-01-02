@@ -1,0 +1,7 @@
+An alarm did not parse, so it was omitted:
+Unparseable Duration ParseErrorBundle {bundleErrors = TrivialError 0 (Just (Tokens ('s' :| ""))) (fromList [Tokens ('+' :| ""),Tokens ('-' :| ""),Tokens ('P' :| ""),Tokens ('p' :| "")]) :| [], bundlePosState = PosState {pstateInput = "soon", pstateOffset = 0, pstateSourcePos = SourcePos {sourceName = "", sourceLine = Pos 1, sourceColumn = Pos 1}, pstateTabWidth = Pos 8, pstateLinePrefix = ""}}
+BEGIN:VALARM
+ACTION:AUDIO
+TRIGGER:soon
+END:VALARM
+

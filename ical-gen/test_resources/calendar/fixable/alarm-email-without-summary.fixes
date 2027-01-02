@@ -1,0 +1,9 @@
+An alarm did not parse, so it was omitted:
+Missing required property: "SUMMARY"
+BEGIN:VALARM
+ACTION:EMAIL
+ATTENDEE:mailto:a@example.com
+DESCRIPTION:Body
+TRIGGER:-PT15M
+END:VALARM
+
