@@ -1,5 +1,9 @@
+biweekly/src/test/resources/biweekly/issues/issue115-1.ics: renders invalid
+biweekly/src/test/resources/biweekly/issues/issue115-2.ics: renders invalid
 golang-ical/testdata/rfc_roundtrip.ics: rejects
 ical.net/Ical.Net.Tests/Calendars/Serialization/DateTime1.ics: changes
+ical.net/Ical.Net.Tests/Calendars/Serialization/Outlook2007LineFolds.ics: renders invalid
+ical4j/src/test/resources/samples/valid/Session6.ics: renders invalid
 ical4j/src/test/resources/samples/valid/blankTzid.ics: rejects
 python-icalendar/src/icalendar/tests/calendars/invalid_duration.ics: rejects
 python-icalendar/src/icalendar/tests/calendars/issue_156_RDATE_with_PERIOD_TZID_khal_2.ics: rejects

@@ -754,20 +754,94 @@ spec = do
       let unknownComponent = ["BEGIN:X-UNKNOWN", "X-FOO:bar", "END:X-UNKNOWN"]
       fmap snd (runConform (parseICalendar (calendarOf [["VERSION:2.0"], unknownComponent, ["PRODID:Example"], event "1"])))
         `shouldBe` Right [ICalParseWarningCalendar (CalendarParseWarningPropertiesAfterComponent ("PRODID" :| []))]
-    it "gives no warning about the properties of an event after its alarm" $ do
-      let eventAfterAlarm =
-            [ "BEGIN:VEVENT",
-              "UID:1",
-              "BEGIN:VALARM",
-              "ACTION:AUDIO",
-              "TRIGGER:-PT15M",
-              "END:VALARM",
-              "DTSTAMP:20200101T120000Z",
-              "DTSTART:20200101T120000Z",
-              "END:VEVENT"
-            ]
-      fmap snd (runConform (parseICalendar (calendarOf [["VERSION:2.0", "PRODID:Example"], eventAfterAlarm])))
-        `shouldBe` Right []
+    -- [section 3.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6)
+    --
+    -- @
+    -- x-comp     = "BEGIN" ":" x-name CRLF
+    --              1*contentline
+    --              "END" ":" x-name CRLF
+    -- @
+    it "gives no warning inside a component that is not known, which may have any content lines" $ do
+      let inner = ["BEGIN:VCALENDAR", "BEGIN:X-UNKNOWN", "END:X-UNKNOWN", "PRODID:Example", "END:VCALENDAR"]
+      let unknownComponent = concat [["BEGIN:X-UNKNOWN"], inner, ["END:X-UNKNOWN"]]
+      without <- shouldConformStrict $ parseICalendar $ calendarOf [["VERSION:2.0", "PRODID:Example"], event "1"]
+      calendar <- shouldConformStrict $ parseICalendar $ calendarOf [["VERSION:2.0", "PRODID:Example"], event "1", unknownComponent]
+      calendar `shouldBe` without
+
+  -- [section 3.6.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.1)
+  --
+  -- @
+  -- eventc     = "BEGIN" ":" "VEVENT" CRLF
+  --              eventprop *alarmc
+  --              "END" ":" "VEVENT" CRLF
+  -- @
+  describe "properties of a component after a subcomponent" $ do
+    let calendarOf :: [[T.Text]] -> T.Text
+        calendarOf components =
+          T.concat $ map (`T.append` "\r\n") $ concat [["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:Example"], concat components, ["END:VCALENDAR"]]
+    let alarm :: [T.Text]
+        alarm = ["BEGIN:VALARM", "ACTION:AUDIO", "TRIGGER:-PT15M", "END:VALARM"]
+    let component :: T.Text -> [[T.Text]] -> [T.Text]
+        component name contents =
+          concat [[T.append "BEGIN:" name], concat contents, [T.append "END:" name]]
+    forM_ [("VEVENT", ComponentName "VEVENT"), ("VTODO", ComponentName "VTODO")] $ \(name, componentName') ->
+      it (unwords ["refuses them in a", T.unpack name, "strictly, and reads them as if they came first leniently"]) $ do
+        let calendar = calendarOf [component name [["UID:1"], alarm, ["DTSTAMP:20200101T120000Z", "DTSTART:20200101T120000Z"], alarm, ["X-FOO:bar"]]]
+        let err = ICalParseFixableErrorCalendar (CalendarParseFixableErrorPropertiesAfterSubcomponent componentName' ("DTSTAMP" :| ["DTSTART", "X-FOO"]))
+        inOrder <-
+          shouldConformStrict $
+            parseICalendar $
+              calendarOf [component name [["UID:1", "DTSTAMP:20200101T120000Z", "DTSTART:20200101T120000Z", "X-FOO:bar"], alarm, alarm]]
+        runConform (parseICalendar calendar) `shouldBe` Left (HaltedBecauseOfStrictness err)
+        runConformLenient (parseICalendar calendar)
+          `shouldBe` Right
+            ( inOrder,
+              Notes
+                { notesFixableErrors = [err],
+                  notesWarnings = []
+                }
+            )
+    it "reports them for each component that has them" $ do
+      let event :: T.Text -> [T.Text]
+          event uid = component "VEVENT" [["DTSTAMP:20200101T120000Z", "DTSTART:20200101T120000Z"], alarm, [T.append "UID:" uid]]
+      let err = ICalParseFixableErrorCalendar (CalendarParseFixableErrorPropertiesAfterSubcomponent (ComponentName "VEVENT") ("UID" :| []))
+      fmap (notesFixableErrors . snd) (runConformLenient (parseICalendar (calendarOf [event "1", event "2"])))
+        `shouldBe` Right [err, err]
+    it "reports them after a subcomponent that is not known" $ do
+      let event = component "VEVENT" [["DTSTAMP:20200101T120000Z", "DTSTART:20200101T120000Z"], component "X-UNKNOWN" [["X-FOO:bar"]], ["UID:1"]]
+      runConform (parseICalendar (calendarOf [event]))
+        `shouldBe` Left (HaltedBecauseOfStrictness (ICalParseFixableErrorCalendar (CalendarParseFixableErrorPropertiesAfterSubcomponent (ComponentName "VEVENT") ("UID" :| []))))
+    -- [section 3.6.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.5)
+    --
+    -- @
+    -- timezonec  = "BEGIN" ":" "VTIMEZONE" CRLF
+    --              *(
+    --              ;
+    --              ; 'tzid' is REQUIRED, but MUST NOT occur more
+    --              ; than once.
+    --              ;
+    --              tzid /
+    -- [...]
+    --              standardc / daylightc /
+    -- @
+    it "accepts them in a VTIMEZONE" $ do
+      let standard = component "STANDARD" [["DTSTART:19700101T000000", "TZOFFSETFROM:+0100", "TZOFFSETTO:+0100"]]
+      inOrder <- shouldConformStrict $ parseICalendar $ calendarOf [component "VTIMEZONE" [["TZID:Example"], standard]]
+      calendar <- shouldConformStrict $ parseICalendar $ calendarOf [component "VTIMEZONE" [standard, ["TZID:Example"]]]
+      calendar `shouldBe` inOrder
+    -- [section 3.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6)
+    --
+    -- @
+    -- x-comp     = "BEGIN" ":" x-name CRLF
+    --              1*contentline
+    --              "END" ":" x-name CRLF
+    -- @
+    forM_ ["X-UNKNOWN", "VCALENDAR"] $ \name ->
+      it (unwords ["accepts them inside a", T.unpack name, "in a calendar, which may have any content lines"]) $ do
+        let event = component "VEVENT" [["UID:1", "DTSTAMP:20200101T120000Z", "DTSTART:20200101T120000Z"]]
+        without <- shouldConformStrict $ parseICalendar $ calendarOf [event]
+        calendar <- shouldConformStrict $ parseICalendar $ calendarOf [event, component name [component "VEVENT" [alarm, ["UID:2"]]]]
+        calendar `shouldBe` without
 
   -- [section 3.6.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.1)
   --
@@ -1004,6 +1078,8 @@ spec = do
             ),
             -- [check:tag CalendarParseFixableErrorComponentOutsideCalendarOmitted] Make sure that this still reaches the error.
             ([relfile|component-outside-calendar.ics|], [ICalParseFixableErrorCalendar (CalendarParseFixableErrorComponentOutsideCalendarOmitted (ComponentName "VEVENT"))]),
+            -- [check:tag CalendarParseFixableErrorPropertiesAfterSubcomponent] Make sure that this still reaches the error.
+            ([relfile|property-after-alarm.ics|], [ICalParseFixableErrorCalendar (CalendarParseFixableErrorPropertiesAfterSubcomponent (ComponentName "VEVENT") ("SUMMARY" :| []))]),
             -- [check:tag CalendarParseFixableErrorMissingProductIdentifier] Make sure that this still reaches the error.
             ( [relfile|missing-prodid.ics|],
               [ ICalParseFixableErrorCalendar

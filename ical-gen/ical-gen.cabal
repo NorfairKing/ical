@@ -462,6 +462,9 @@ extra-source-files:
     test_resources/calendar/fixable/properties-omitted.fixed
     test_resources/calendar/fixable/properties-omitted.fixes
     test_resources/calendar/fixable/properties-omitted.ics
+    test_resources/calendar/fixable/property-after-alarm.fixed
+    test_resources/calendar/fixable/property-after-alarm.fixes
+    test_resources/calendar/fixable/property-after-alarm.ics
     test_resources/calendar/fixable/rdate-zero-duration.fixed
     test_resources/calendar/fixable/rdate-zero-duration.fixes
     test_resources/calendar/fixable/rdate-zero-duration.ics

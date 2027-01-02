@@ -319,9 +319,8 @@ normaliseURIScheme u = u {Network.uriScheme = map Char.toLower (Network.uriSchem
 -- | Puts the properties and components within each component of rendered
 -- iCalendar text in a fixed order, and unfolds its lines.
 --
--- The grammar of every component in section 3.6 of RFC 5545 is a repetition
--- of alternatives, so the order of its properties and components carries no
--- meaning.
+-- The order of the properties and components within a component carries no
+-- meaning, also where the grammar puts the properties first.
 -- Text that does not nest properly stays as it is, as far as it goes, so
 -- that a comparison still shows the problem.
 --

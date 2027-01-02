@@ -1,0 +1,1 @@
+Every property of a "VEVENT" must come before its subcomponents, but these came after one: "SUMMARY"

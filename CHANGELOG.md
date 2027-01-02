@@ -96,6 +96,12 @@
   names them, `CalendarParseWarningPropertiesAfterComponent`, because RFC 5545
   section 3.7 says that they should come before every component.
   `runConformStrict` refuses such a calendar, as it does for every warning.
+* Strict parsing refuses a property of a `VEVENT` or a `VTODO` after an alarm or
+  another subcomponent, because the grammar in RFC 5545 sections 3.6.1 and 3.6.2
+  puts the properties first.
+  Lenient parsing reads it as before, and reports the fixable error
+  `CalendarParseFixableErrorPropertiesAfterSubcomponent`.
+  This is a breaking change.
 * A component with more than one `RRULE` gives a warning also when they are
   equal.
   `CalendarParseWarningMultipleRecurrenceRules` holds the rules as written
