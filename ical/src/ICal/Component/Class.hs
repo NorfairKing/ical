@@ -88,7 +88,7 @@ where
 import Conformance
 import Control.DeepSeq
 import Control.Exception
-import Control.Monad (forM, join)
+import Control.Monad (forM, join, when)
 import Data.CaseInsensitive (CI)
 import qualified Data.CaseInsensitive as CI
 import Data.DList (DList (..))
@@ -372,7 +372,7 @@ parseGeneralComponentHelper = \case
   [] -> unfixableError $ CalendarParseErrorGeneralComponent ComponentParseErrorMissingBegin
   (firstCL : restCLs) -> do
     Begin beginName <- delimiterContentLineP firstCL
-    go (ComponentName (CI.mk beginName)) M.empty M.empty restCLs
+    go (ComponentName (CI.mk beginName)) M.empty M.empty [] restCLs
   where
     delimiterContentLineP ::
       (IsProperty delimiter) =>
@@ -386,20 +386,23 @@ parseGeneralComponentHelper = \case
       ComponentName ->
       Map ContentLineName (NonEmpty ContentLineValue) ->
       Map ComponentName (NonEmpty Component) ->
+      -- The properties so far that came after a subcomponent, last one first
+      [ContentLineName] ->
       [ContentLine] ->
       Conform
         CalendarParseError
         CalendarParseFixableError
         CalendarParseWarning
         ((ComponentName, Component), [ContentLine])
-    go name properties subComponents = \case
+    go name properties subComponents propertiesAfterSubComponent = \case
       [] -> unfixableError $ CalendarParseErrorGeneralComponent $ ComponentParseErrorMissingEnd name
       (cl : rest) ->
         case contentLineName cl of
           "END" -> do
             End name' <- delimiterContentLineP cl
             if ComponentName (CI.mk name') == name
-              then
+              then do
+                warnAboutPropertiesAfterComponent name (reverse propertiesAfterSubComponent)
                 pure
                   ( ( name,
                       Component
@@ -416,13 +419,39 @@ parseGeneralComponentHelper = \case
               name
               properties
               (M.insertWith (flip (<>)) name' (subComponent :| []) subComponents)
+              propertiesAfterSubComponent
               leftovers
           _ ->
             go
               name
               (M.insertWith (flip (<>)) (contentLineName cl) (contentLineValue cl :| []) properties)
               subComponents
+              (if M.null subComponents then [] else contentLineName cl : propertiesAfterSubComponent)
               rest
+
+-- | Warn about the properties that came after a subcomponent, if the component
+-- is a calendar.
+--
+-- [section 3.7](https://datatracker.ietf.org/doc/html/rfc5545#section-3.7)
+--
+-- @
+-- The Calendar Properties are attributes that apply to the iCalendar
+-- object, as a whole.  These properties do not appear within a calendar
+-- component.  They SHOULD be specified after the "BEGIN:VCALENDAR"
+-- delimiter string and prior to any calendar component.
+-- @
+--
+-- Needs an erratum: The grammar puts the calendar properties before the
+-- components, but the prose only recommends that.
+-- We follow the prose: we accept any order, with a warning, and render
+-- the properties first.
+-- Issue: https://github.com/NorfairKing/ical/issues/241
+-- Erratum: not submitted yet
+warnAboutPropertiesAfterComponent :: ComponentName -> [ContentLineName] -> CP ()
+warnAboutPropertiesAfterComponent name propertiesAfterSubComponent =
+  when (name == ComponentName "VCALENDAR") $
+    mapM_ (emitWarning . CalendarParseWarningPropertiesAfterComponent) $
+      NE.nonEmpty propertiesAfterSubComponent
 
 data CalendarParseError
   = CalendarParseErrorComponentIncorrectName !ComponentName !ComponentName
@@ -979,6 +1008,8 @@ instance Exception CalendarParseFixableError where
 data CalendarParseWarning
   = CalendarParseWarningMultipleRecurrenceRules !(Set RecurrenceRule)
   | CalendarParseWarningMoreThanOneOptionalPropertyValue !ContentLineName !ContentLineValue !ContentLineValue ![ContentLineValue]
+  | -- | The calendar properties that came after a component, in that order
+    CalendarParseWarningPropertiesAfterComponent !(NonEmpty ContentLineName)
   deriving (Show, Eq, Ord)
 
 instance Exception CalendarParseWarning where
@@ -986,6 +1017,9 @@ instance Exception CalendarParseWarning where
     CalendarParseWarningMultipleRecurrenceRules rrs -> unwords ["Component has multiple recurrence rules:", show @(Set RecurrenceRule) rrs]
     CalendarParseWarningMoreThanOneOptionalPropertyValue name v1 v2 vRest ->
       unlines $ unwords ["Multiple values of optional property:", show @ContentLineName name] : map (show @ContentLineValue) (v1 : v2 : vRest)
+    -- [check:ref CalendarParseWarningPropertiesAfterComponent]
+    CalendarParseWarningPropertiesAfterComponent names ->
+      unwords $ "Calendar properties should come before every component, but these came after one:" : map (show @Text . CI.original . unContentLineName) (NE.toList names)
 
 -- [section 3.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6)
 --

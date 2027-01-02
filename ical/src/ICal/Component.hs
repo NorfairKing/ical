@@ -517,22 +517,6 @@ instance IsComponent Calendar where
   -- Issue: https://github.com/NorfairKing/ical/issues/246
   -- Erratum: not submitted yet
   componentP Component {..} = do
-    -- TODO implement a warning for this SHOULD:
-    -- [section 3.7](https://datatracker.ietf.org/doc/html/rfc5545#section-3.7)
-    --
-    -- @
-    -- The Calendar Properties are attributes that apply to the iCalendar
-    -- object, as a whole.  These properties do not appear within a calendar
-    -- component.  They SHOULD be specified after the "BEGIN:VCALENDAR"
-    -- delimiter string and prior to any calendar component.
-    -- @
-    --
-    -- Needs an erratum: The grammar puts the calendar properties before the
-    -- components, but the prose only recommends that.
-    -- We follow the prose: we accept any order, and render the properties first.
-    -- Issue: https://github.com/NorfairKing/ical/issues/241
-    -- Erratum: not submitted yet
-
     calendarProductIdentifier <- optionalPropertyP componentProperties >>= infallible . addMissingProductIdentifier
     calendarVersion <- requiredPropertyP componentProperties
 
