@@ -131,7 +131,8 @@
   It omits a `TZID` on such a date, because RFC 5545 section 3.2.19 does not allow
   one, as the fixable error `PropertyTypeFixableErrorParameterOmitted`.
   Before, it omitted the property. Strict parsing still refuses it.
-  `wrapDateTimeOrDateP` parses such a property.
+  `wrapDateTimeOrDateP` parses such a property, and `wrapDateTimesOrDatesP` one
+  with a list of values.
 * A `RELATED` parameter on a `TRIGGER` with a date-time is a fixable error,
   because RFC 5545 section 3.8.6.3 allows it only on a duration.
   Strict parsing refuses it, and lenient parsing omits it, reporting
@@ -468,6 +469,8 @@
   It reads an escaped comma in such a list, as in `20200102\,20200103`, as a
   separator, because no such value can have a comma in it, and reports
   `PropertyTypeFixableErrorEscapedListSeparator`.
+  In a list without a `VALUE`, as in `EXDATE:20200102,a`, it keeps the dates if
+  at least one value is a date exactly and none is a date-time.
   Strict parsing still refuses such a list.
 * **Breaking:** an `RDATE` or `EXDATE` can have both floating date-times and
   date-times in UTC, as in `RDATE:19970714T123000Z,19970715T083000`, because

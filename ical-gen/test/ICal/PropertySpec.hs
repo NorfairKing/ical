@@ -2450,6 +2450,9 @@ spec = do
   describe "ExceptionDateTimes" $ do
     genValidSpec @ExceptionDateTimes
     propertySpec @ExceptionDateTimes
+    it "does not read a value as a DATE without a VALUE unless it is one exactly" $
+      runConformLenient (propertyContentLineP "EXDATE: 20200102" :: Conform PropertyParseError PropertyFixableError Void ExceptionDateTimes)
+        `shouldBe` Left (PropertyParseErrorPropertyType (PropertyTypeParseErrorTimeStr "%0Y%m%dT%H%M%S" " 20200102"))
     it "gives the reason for refusing a second 60 in UTC that is not a leap second" $
       runConform (propertyContentLineP "EXDATE:20200102T120060Z" :: Conform PropertyParseError PropertyFixableError Void ExceptionDateTimes)
         `shouldBe` Left (HaltedBecauseOfStrictness (PropertyFixableErrorPropertyType (PropertyTypeFixableErrorNotLeapSecond "20200102T120060Z")))
@@ -4210,6 +4213,9 @@ spec = do
             ("EXDATE;VALUE=DATE:a,20200101,b,20200102", "EXDATE;VALUE=DATE:20200101,20200102"),
             ("EXDATE:20200101T000000Z,a", "EXDATE:20200101T000000Z"),
             ("EXDATE:20200101T000000Z,20200102", "EXDATE:20200101T000000Z"),
+            ("EXDATE:20200101,a", "EXDATE;VALUE=DATE:20200101"),
+            ("EXDATE: 20200101,20200102", "EXDATE;VALUE=DATE:20200101,20200102"),
+            ("EXDATE:20200101,20200102,20200103T000000", "EXDATE:20200103T000000"),
             ("EXDATE;TZID=A:20200102T000000Z,a", "EXDATE:20200102T000000Z")
           ] ::
             [(ContentLine, ContentLine)]
@@ -4271,6 +4277,14 @@ spec = do
       (ExceptionDateTimesDates (NES.singleton (Date (fromGregorian 2020 1 2))))
       ( PropertyFixableErrorPropertyType (PropertyTypeFixableErrorEscapedListSeparator "20200101\\\\,20200102")
           :| [PropertyFixableErrorPropertyType (PropertyTypeFixableErrorUnparseableValueOmitted "20200101\\" (PropertyTypeParseErrorTimeStr "%0Y%m%d" "20200101\\"))]
+      )
+    propertyFixesSpec
+      "EXDATE:20200101\\,20200102\\,"
+      (ExceptionDateTimesDates (NES.fromList [Date (fromGregorian 2020 1 1), Date (fromGregorian 2020 1 2)]))
+      ( PropertyFixableErrorDateWithoutValueDataType "EXDATE" "20200101\\,20200102\\,"
+          :| [ PropertyFixableErrorPropertyType (PropertyTypeFixableErrorEscapedListSeparator "20200101\\,20200102\\,"),
+               PropertyFixableErrorPropertyType (PropertyTypeFixableErrorUnparseableValueOmitted "" (PropertyTypeParseErrorTimeStr "%0Y%m%d" ""))
+             ]
       )
 
   describe "makes" $
