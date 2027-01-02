@@ -10,7 +10,7 @@ module ICal.PropertyType.Period
     periodsP,
     validatePeriodsTimeZone,
     periodTimeZone,
-    periodTimeZoneIdentifierParams,
+    periodTimesInTimeZones,
   )
 where
 
@@ -20,7 +20,6 @@ import Data.Either (isRight)
 import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.List.NonEmpty as NE
 import qualified Data.Map.Strict as M
-import Data.Maybe (maybeToList)
 import Data.Proxy
 import Data.Set (Set)
 import qualified Data.Set as S
@@ -35,6 +34,7 @@ import ICal.PropertyType.Class
 import ICal.PropertyType.Date
 import ICal.PropertyType.DateTime
 import ICal.PropertyType.Duration
+import ICal.PropertyType.Time (TimeInTimeZone (..))
 import ICal.Repair
 import ICal.WholeTime
 
@@ -403,9 +403,14 @@ validatePeriodsTimeZone (period :| periods) =
   declare "The periods have the same TZID, or all have none" $
     all ((== periodTimeZone period) . periodTimeZone) periods
 
--- | The time zone that a period is in, if any
-periodTimeZoneIdentifierParams :: Period -> Set TimeZoneIdentifierParam
-periodTimeZoneIdentifierParams = S.fromList . maybeToList . periodTimeZone
+-- | The start and the end of a period, if they are in a time zone
+periodTimesInTimeZones :: Period -> Set TimeInTimeZone
+periodTimesInTimeZones = \case
+  PeriodFloating _ -> S.empty
+  PeriodUTC _ -> S.empty
+  PeriodZoned tzid period -> case period of
+    LocalPeriodStartEnd start end -> S.fromList [TimeInTimeZoneDateTime tzid start, TimeInTimeZoneDateTime tzid end]
+    LocalPeriodStartDuration start _ -> S.singleton (TimeInTimeZoneDateTime tzid start)
 
 -- | Parse a period without a time zone, so it is either floating or in UTC.
 --

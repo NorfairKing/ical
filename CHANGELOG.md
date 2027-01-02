@@ -148,6 +148,19 @@
   An `OtherProperty` with a `DATE` is not valid with a `TZID` parameter.
   `withoutTimeZoneIdentifierP` omits the `TZID` of such a value.
   `endsInUTCDesignator` tells whether a value is in UTC.
+* A `Calendar` is valid with a second 60 in a time zone only if an offset in its
+  `VTIMEZONE` makes that 23:59:60 in UTC, because RFC 5545 section 3.3.5 allows
+  the second 60 only for a leap second.
+  This is a breaking change: strict parsing now refuses a calendar with
+  `DTSTART;TZID=America/New_York:20200101T120060`, and lenient parsing reads
+  that as the second 59, as the fixable error
+  `CalendarParseFixableErrorNotLeapSecond`.
+  A period from a second 59 to such a second 60 gets a duration of one second,
+  as the fixable error `CalendarParseFixableErrorPeriodEndReadAsDuration`.
+  A floating date-time, and a `TIME` with a `TZID`, can still have any second 60,
+  because nothing tells their offset.
+  `timeZoneAllowsLocalTime` and `utcOffsetAllowsLocalTime` tell whether a local
+  time can be one in a time zone or at an offset.
 * Strict parsing of a date-time in UTC with a second 60 that is not a leap second,
   as in `DTSTART:20200102T120060Z`, gives that as the reason,
   `PropertyTypeFixableErrorNotLeapSecond`, and no longer that it could not parse
@@ -173,8 +186,7 @@
   component that does not allow it, as the fixable error
   `CalendarParseFixableErrorPropertyNotInComponent`.
   The `TZID` of a date-time or time in such a property needs a `VTIMEZONE`
-  too. `alarmTimeZoneIdentifierParams` and `timeZoneTimeZoneIdentifierParams`
-  collect those.
+  too. `alarmTimesInTimeZones` and `timeZoneTimesInTimeZones` collect those.
   The value data of a value type that ical does not know must be made of
   `VALUE-CHAR`s.
   The parameters of such a property must not include those that parsing its
@@ -238,10 +250,10 @@
   refers to.
 * `calendarTimeZoneIdentifierParams` collects the `TZID` parameter values of a
   calendar.
-  `eventTimeZoneIdentifierParams`, `todoTimeZoneIdentifierParams`,
-  `journalTimeZoneIdentifierParams` and `freeBusyTimeZoneIdentifierParams`
-  collect those of a component, and the other `...TimeZoneIdentifierParams`
-  functions those of a property or a value.
+  `eventTimesInTimeZones`, `todoTimesInTimeZones`, `journalTimesInTimeZones` and
+  `freeBusyTimesInTimeZones` collect each `TimeInTimeZone` in a component, which
+  is such a value with its local time, if it has a date, and the other
+  `...TimesInTimeZones` functions those of a property or a value.
 * A `Calendar` is valid only if no two of its `VTIMEZONE`s have `TZID`s that
   the same `TZID` parameter value would refer to, as RFC 5545 section 3.8.3.1
   says that the `TZID` identifies the `VTIMEZONE`.

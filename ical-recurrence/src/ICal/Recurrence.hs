@@ -1019,15 +1019,6 @@ localTimeInterpretation start = do
           tryToUnresolveUTCTime' (unresolutionCtxFor utcTime transitions) utcTime
      in fromMaybe withoutLeapSecond mInterpreted
 
--- | Interpret second 60 as second 59
-interpretLeapSecond :: WholeLocalTime -> WholeLocalTime
-interpretLeapSecond localTime =
-  let timeOfDay = wholeLocalTimeTimeOfDay localTime
-   in localTime
-        { wholeLocalTimeTimeOfDay =
-            timeOfDay {wholeTimeOfDaySecond = min 59 (wholeTimeOfDaySecond timeOfDay)}
-        }
-
 -- | Interpret a start the way that a generated instance is interpreted
 --
 -- A calendar can name an instance by the local time that the rule generates or

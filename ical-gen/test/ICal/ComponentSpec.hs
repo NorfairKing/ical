@@ -23,7 +23,7 @@ import ICal.ContentLine.Gen
 import ICal.Parameter (AlarmTriggerRelationship (..), Language (..), RecurrenceIdentifierRange (..), TimeZoneIdentifierParam (..))
 import ICal.Property (DateTimeEnd (..), DateTimeStamp (..), DateTimeStart (..), Description (..), Name (..), ProductIdentifier (..), RecurrenceIdentifier (..), TimeZoneIdentifier (..), TimeZoneOffsetFrom (..), TimeZoneOffsetTo (..), Trigger (..), UID (..), makeDescription, makeName, timeZoneIdentifierParamRefersTo, timeZoneIdentifierParamsReferToSame)
 import ICal.Property.Gen
-import ICal.PropertyType (Date (..), DateTime (..), Frequency (..), RecurrenceRule (..), UTCOffset (..), Until (..), makeRecurrenceRule, utcOffsetLocalTimeToUTC)
+import ICal.PropertyType (Date (..), DateTime (..), Frequency (..), RecurrenceRule (..), TimeInTimeZone (..), UTCOffset (..), Until (..), makeRecurrenceRule, utcOffsetLocalTimeToUTC)
 import ICal.WholeTime (WholeLocalTime (..), WholeTimeOfDay (..), WholeUTCTime (..), wholeMidnight)
 import Test.QuickCheck (checkCoverage, choose, cover, forAll, resize)
 import Test.Syd
@@ -42,6 +42,9 @@ spec = do
           context (T.unpack (renderContentLines rendered)) $ do
             parsed <- shouldConform $ parseGeneralComponent rendered
             parsed `shouldBe` (name, component)
+
+  describe "DefinedTimeZone" $
+    genValidSpec @DefinedTimeZone
 
   describe "Calendar" $ do
     genValidSpec @Calendar
@@ -77,14 +80,20 @@ spec = do
                   alarm <- eventAlarms event,
                   TriggerDuration relationship _ <- [alarmTrigger alarm]
                 ]
+          let leapSeconds =
+                [ ()
+                | TimeInTimeZoneDateTime _ localTime <- concatMap (S.toList . eventTimesInTimeZones) events,
+                  wholeTimeOfDaySecond (wholeLocalTimeTimeOfDay localTime) == 60
+                ]
           cover 30 (isJust (calendarMethod calendar)) "a METHOD" $
-            cover 5 (not (null variants)) "two ways to refer to one time zone" $
-              cover 5 (not (null overridesOfSeries)) "an override of a series" $
-                cover 0.2 (not (null endsInUTC)) "an end in UTC beside a start in a time zone" $
-                  cover 0.2 (not (null endsInAnotherTimeZone)) "an end in another time zone than the start" $
-                    cover 10 (AlarmTriggerRelationshipStart `elem` relationships) "an alarm relative to the start" $
-                      cover 5 (AlarmTriggerRelationshipEnd `elem` relationships) "an alarm relative to the end" $
-                        shouldBeValid calendar
+            cover 2 (not (null leapSeconds)) "a leap second in a time zone" $
+              cover 5 (not (null variants)) "two ways to refer to one time zone" $
+                cover 5 (not (null overridesOfSeries)) "an override of a series" $
+                  cover 0.2 (not (null endsInUTC)) "an end in UTC beside a start in a time zone" $
+                    cover 0.2 (not (null endsInAnotherTimeZone)) "an end in another time zone than the start" $
+                      cover 10 (AlarmTriggerRelationshipStart `elem` relationships) "an alarm relative to the start" $
+                        cover 5 (AlarmTriggerRelationshipEnd `elem` relationships) "an alarm relative to the end" $
+                          shouldBeValid calendar
     componentSpec @Calendar
     it "makes the RECURRENCE-ID of a event match its series, when parsing leniently" $
       forAllValid $ \uid ->

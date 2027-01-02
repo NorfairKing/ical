@@ -3552,11 +3552,11 @@ instance IsProperty DateTimeEnd where
     -- @
     DateTimeEndDate date -> typedPropertyTypeB date
 
--- | The time zone that an end is in, if any
-dateTimeEndTimeZoneIdentifierParams :: DateTimeEnd -> Set TimeZoneIdentifierParam
-dateTimeEndTimeZoneIdentifierParams = \case
+-- | The time of an end, if it is in a time zone
+dateTimeEndTimesInTimeZones :: DateTimeEnd -> Set TimeInTimeZone
+dateTimeEndTimesInTimeZones = \case
   DateTimeEndDate _ -> S.empty
-  DateTimeEndDateTime dt -> dateTimeTimeZoneIdentifierParams dt
+  DateTimeEndDateTime dt -> dateTimeTimesInTimeZones dt
 
 -- | Date Time Due
 --
@@ -3685,11 +3685,11 @@ instance IsProperty DateTimeDue where
     -- @
     DateTimeDueDate date -> typedPropertyTypeB date
 
--- | The time zone that a due date-time is in, if any
-dateTimeDueTimeZoneIdentifierParams :: DateTimeDue -> Set TimeZoneIdentifierParam
-dateTimeDueTimeZoneIdentifierParams = \case
+-- | The time of a due date-time, if it is in a time zone
+dateTimeDueTimesInTimeZones :: DateTimeDue -> Set TimeInTimeZone
+dateTimeDueTimesInTimeZones = \case
   DateTimeDueDate _ -> S.empty
-  DateTimeDueDateTime dt -> dateTimeTimeZoneIdentifierParams dt
+  DateTimeDueDateTime dt -> dateTimeTimesInTimeZones dt
 
 -- | Date-Time Start
 --
@@ -3826,11 +3826,11 @@ instance IsProperty DateTimeStart where
     -- @
     DateTimeStartDate date -> typedPropertyTypeB date
 
--- | The time zone that a start is in, if any
-dateTimeStartTimeZoneIdentifierParams :: DateTimeStart -> Set TimeZoneIdentifierParam
-dateTimeStartTimeZoneIdentifierParams = \case
+-- | The time of a start, if it is in a time zone
+dateTimeStartTimesInTimeZones :: DateTimeStart -> Set TimeInTimeZone
+dateTimeStartTimesInTimeZones = \case
   DateTimeStartDate _ -> S.empty
-  DateTimeStartDateTime dt -> dateTimeTimeZoneIdentifierParams dt
+  DateTimeStartDateTime dt -> dateTimeTimesInTimeZones dt
 
 -- | Duration
 --
@@ -5472,11 +5472,11 @@ instance IsProperty RecurrenceIdentifier where
     RecurrenceIdentifierDateTime mRecurrenceRangeIdentifier dt -> insertMParam mRecurrenceRangeIdentifier $ propertyTypeB dt
     RecurrenceIdentifierDate mRecurrenceRangeIdentifier d -> insertMParam mRecurrenceRangeIdentifier $ typedPropertyTypeB d
 
--- | The time zone that a recurrence identifier is in, if any
-recurrenceIdentifierTimeZoneIdentifierParams :: RecurrenceIdentifier -> Set TimeZoneIdentifierParam
-recurrenceIdentifierTimeZoneIdentifierParams = \case
+-- | The time of a recurrence identifier, if it is in a time zone
+recurrenceIdentifierTimesInTimeZones :: RecurrenceIdentifier -> Set TimeInTimeZone
+recurrenceIdentifierTimesInTimeZones = \case
   RecurrenceIdentifierDate _ _ -> S.empty
-  RecurrenceIdentifierDateTime _ dt -> dateTimeTimeZoneIdentifierParams dt
+  RecurrenceIdentifierDateTime _ dt -> dateTimeTimesInTimeZones dt
 
 -- | Related To
 --
@@ -6407,10 +6407,10 @@ instance IsProperty ExceptionDateTimes where
     -- @
     ExceptionDateTimesDates ds -> typedPropertyTypeB ds
 
--- | The time zone that an EXDATE is in, if any
-exceptionDateTimesTimeZoneIdentifierParams :: ExceptionDateTimes -> Set TimeZoneIdentifierParam
-exceptionDateTimesTimeZoneIdentifierParams = \case
-  ExceptionDateTimes dts -> dateTimesTimeZoneIdentifierParams dts
+-- | The times in an EXDATE that are in a time zone
+exceptionDateTimesTimesInTimeZones :: ExceptionDateTimes -> Set TimeInTimeZone
+exceptionDateTimesTimesInTimeZones = \case
+  ExceptionDateTimes dts -> dateTimesTimesInTimeZones dts
   ExceptionDateTimesDates _ -> S.empty
 
 -- | Recurrence Date-Times
@@ -6608,12 +6608,12 @@ instance IsProperty RecurrenceDateTimes where
     RecurrenceDateTimesDates ds -> typedPropertyTypeB ds
     RecurrenceDateTimesPeriods ps -> insertParam ValueDataTypePeriod $ propertyTypeNESetB ps
 
--- | The time zone that an RDATE is in, if any
-recurrenceDateTimesTimeZoneIdentifierParams :: RecurrenceDateTimes -> Set TimeZoneIdentifierParam
-recurrenceDateTimesTimeZoneIdentifierParams = \case
-  RecurrenceDateTimes dts -> dateTimesTimeZoneIdentifierParams dts
+-- | The times in an RDATE that are in a time zone
+recurrenceDateTimesTimesInTimeZones :: RecurrenceDateTimes -> Set TimeInTimeZone
+recurrenceDateTimesTimesInTimeZones = \case
+  RecurrenceDateTimes dts -> dateTimesTimesInTimeZones dts
   RecurrenceDateTimesDates _ -> S.empty
-  RecurrenceDateTimesPeriods periods -> foldMap periodTimeZoneIdentifierParams periods
+  RecurrenceDateTimesPeriods periods -> foldMap periodTimesInTimeZones periods
 
 -- | Recurrence Rule
 --

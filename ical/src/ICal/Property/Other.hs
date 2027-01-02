@@ -17,7 +17,7 @@ module ICal.Property.Other
     OtherPropertyValue (..),
     otherPropertyP,
     otherPropertyB,
-    otherPropertyTimeZoneIdentifierParams,
+    otherPropertyTimesInTimeZones,
     otherPropertyValueType,
     valueTypeParameterNames,
     knownParameterParsers,
@@ -309,11 +309,11 @@ otherPropertyValueB = \case
         contentLineValueRaw = raw
       }
 
--- | The time zone that the value of a property is in, if any
-otherPropertyTimeZoneIdentifierParams :: OtherProperty -> Set TimeZoneIdentifierParam
-otherPropertyTimeZoneIdentifierParams otherProperty = case otherPropertyValue otherProperty of
-  OtherPropertyValueDateTime dateTime -> dateTimeTimeZoneIdentifierParams dateTime
-  OtherPropertyValueTime time -> timeTimeZoneIdentifierParams time
+-- | The times in the value of a property that are in a time zone
+otherPropertyTimesInTimeZones :: OtherProperty -> Set TimeInTimeZone
+otherPropertyTimesInTimeZones otherProperty = case otherPropertyValue otherProperty of
+  OtherPropertyValueDateTime dateTime -> dateTimeTimesInTimeZones dateTime
+  OtherPropertyValueTime time -> timeTimesInTimeZones time
   OtherPropertyValueBinary _ -> S.empty
   OtherPropertyValueBoolean _ -> S.empty
   OtherPropertyValueCalendarAddress _ -> S.empty
@@ -321,7 +321,7 @@ otherPropertyTimeZoneIdentifierParams otherProperty = case otherPropertyValue ot
   OtherPropertyValueDuration _ -> S.empty
   OtherPropertyValueFloat _ -> S.empty
   OtherPropertyValueInteger _ -> S.empty
-  OtherPropertyValuePeriod period -> periodTimeZoneIdentifierParams period
+  OtherPropertyValuePeriod period -> periodTimesInTimeZones period
   OtherPropertyValueRecur _ -> S.empty
   OtherPropertyValueText _ -> S.empty
   OtherPropertyValueURI _ -> S.empty

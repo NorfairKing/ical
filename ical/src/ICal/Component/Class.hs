@@ -41,7 +41,7 @@ module ICal.Component.Class
     subComponentsP,
     subComponentsWithP,
     otherPropertiesP,
-    otherPropertiesTimeZoneIdentifierParams,
+    otherPropertiesTimesInTimeZones,
     validateOtherProperties,
     knownPropertyNames,
 
@@ -67,7 +67,6 @@ module ICal.Component.Class
     durationBesideStartP,
 
     -- * Ends
-    endIsLaterThanStartInCalendar,
     endIsLaterThanStart,
     dateTimeIsFloating,
     dateTimeEndToEither,
@@ -736,6 +735,25 @@ data CalendarParseFixableError
   | -- | A TZID without a VTIMEZONE in the calendar, whose date-times became
     -- floating
     CalendarParseFixableErrorTimeZoneIdentifierWithoutTimeZone !TimeZoneIdentifierParam
+  | -- | A local time with the second 60 in a time zone that has no offset at which
+    -- that is a leap second, which was read as the second 59
+    --
+    -- [section 3.3.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.5)
+    --
+    -- @
+    -- A time value MUST only specify the second 60 when specifying a
+    -- positive leap second.
+    -- @
+    CalendarParseFixableErrorNotLeapSecond !TimeZoneIdentifierParam !WholeLocalTime
+  | -- | A period of which the end has a second 60 that is not a leap second, and
+    -- is not later than the start as the second 59, and the period with a duration
+    -- that replaces it
+    CalendarParseFixableErrorPeriodEndReadAsDuration
+      !TimeZoneIdentifierParam
+      -- | Old
+      !LocalPeriod
+      -- | New
+      !LocalPeriod
   | -- | A VTIMEZONE whose TZID refers to the same VTIMEZONE as an earlier
     -- one's, which is omitted
     CalendarParseFixableErrorDuplicateTimeZoneOmitted !TimeZoneIdentifierParam
@@ -969,6 +987,21 @@ instance Exception CalendarParseFixableError where
     -- [check:ref CalendarParseFixableErrorTimeZoneIdentifierWithoutTimeZone]
     CalendarParseFixableErrorTimeZoneIdentifierWithoutTimeZone tzid ->
       unwords ["There was no VTIMEZONE for a TZID, so its date-times became floating:", show @TimeZoneIdentifierParam tzid]
+    -- [check:ref CalendarParseFixableErrorNotLeapSecond]
+    CalendarParseFixableErrorNotLeapSecond tzid localTime ->
+      unwords
+        [ "The time has the second 60, but no offset of its time zone makes it a leap second, because those are at 23:59:60 in UTC, so it was read as the second 59:",
+          show @TimeZoneIdentifierParam tzid,
+          show @WholeLocalTime localTime
+        ]
+    -- [check:ref CalendarParseFixableErrorPeriodEndReadAsDuration]
+    CalendarParseFixableErrorPeriodEndReadAsDuration tzid old new ->
+      unlines
+        [ "The end of the period has a second 60 that is not a leap second, and is not later than the start without it, so the period got a duration.",
+          unwords ["Time zone: ", show @TimeZoneIdentifierParam tzid],
+          unwords ["Old period:", show @LocalPeriod old],
+          unwords ["New period:", show @LocalPeriod new]
+        ]
     -- [check:ref CalendarParseFixableErrorDuplicateTimeZoneOmitted]
     CalendarParseFixableErrorDuplicateTimeZoneOmitted tzid ->
       unwords ["There was more than one VTIMEZONE for a TZID, so all but the first were omitted:", show @TimeZoneIdentifierParam tzid]
@@ -1649,25 +1682,6 @@ endIsLaterThanStart start end = case (start, end) of
   (DateTimeStartDate _, Right _) -> True
   (DateTimeStartDateTime _, Left _) -> True
 
--- | Whether an end will be later than a start once the calendar has made the
--- date-times in a time zone without a VTIMEZONE floating
-endIsLaterThanStartInCalendar :: CalendarTimeZones -> DateTimeStart -> Either Date DateTime -> Bool
-endIsLaterThanStartInCalendar timeZones start end =
-  let floatingTime :: DateTime -> Maybe WholeLocalTime
-      floatingTime = \case
-        DateTimeFloating lt -> Just lt
-        DateTimeUTC _ -> Nothing
-        DateTimeZoned tzid lt -> if hasTimeZone timeZones tzid then Nothing else Just lt
-      floatingStart :: Maybe WholeLocalTime
-      floatingStart = case start of
-        DateTimeStartDate _ -> Nothing
-        DateTimeStartDateTime dateTime -> floatingTime dateTime
-      floatingEnd :: Maybe WholeLocalTime
-      floatingEnd = case end of
-        Left _ -> Nothing
-        Right dateTime -> floatingTime dateTime
-   in fromMaybe (endIsLaterThanStart start end) $ (<) <$> floatingStart <*> floatingEnd
-
 dateTimeEndBesideStartP :: CalendarTimeZones -> Maybe DateTimeStart -> DateTimeEnd -> Conform CalendarParseError CalendarParseFixableError Void (Maybe DateTimeEnd)
 dateTimeEndBesideStartP timeZones mStart end =
   fmap dateTimeEndFromEither <$> endBesideStartP timeZones "DTEND" mStart (dateTimeEndToEither end)
@@ -2033,6 +2047,7 @@ knownPropertyNames =
       propertyName (Proxy @ReferenceIdentifier)
     ]
 
--- | The time zones of the properties that a component has no field for
-otherPropertiesTimeZoneIdentifierParams :: Map ContentLineName (NonEmpty OtherProperty) -> Set TimeZoneIdentifierParam
-otherPropertiesTimeZoneIdentifierParams = foldMap (foldMap otherPropertyTimeZoneIdentifierParams)
+-- | The times in a time zone in the properties that a component has no field
+-- for
+otherPropertiesTimesInTimeZones :: Map ContentLineName (NonEmpty OtherProperty) -> Set TimeInTimeZone
+otherPropertiesTimesInTimeZones = foldMap (foldMap otherPropertyTimesInTimeZones)

@@ -11,7 +11,7 @@ module ICal.PropertyType.DateTimes
   ( DateTimes (..),
     dateTimesB,
     dateTimesP,
-    dateTimesTimeZoneIdentifierParams,
+    dateTimesTimesInTimeZones,
   )
 where
 
@@ -33,6 +33,7 @@ import ICal.Parameter
 import ICal.PropertyType.Class
 import ICal.PropertyType.Date
 import ICal.PropertyType.DateTime
+import ICal.PropertyType.Time (TimeInTimeZone)
 import ICal.Repair
 
 -- | The date-times of one EXDATE or RDATE
@@ -140,6 +141,6 @@ dateTimesP clv = case T.splitOn "," (contentLineValueRaw clv) of
 dateTimesB :: DateTimes -> ContentLineValue
 dateTimesB = propertyTypeNESetB . unDateTimes
 
--- | The time zone that these are in, if any
-dateTimesTimeZoneIdentifierParams :: DateTimes -> Set TimeZoneIdentifierParam
-dateTimesTimeZoneIdentifierParams = foldMap dateTimeTimeZoneIdentifierParams . unDateTimes
+-- | These times, if they are in a time zone
+dateTimesTimesInTimeZones :: DateTimes -> Set TimeInTimeZone
+dateTimesTimesInTimeZones = foldMap dateTimeTimesInTimeZones . unDateTimes

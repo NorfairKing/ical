@@ -14,7 +14,9 @@ module ICal.Component.TimeZone
   ( TimeZone (..),
     makeTimeZone,
     timeZonePropertyNames,
-    timeZoneTimeZoneIdentifierParams,
+    timeZoneTimesInTimeZones,
+    lookupTimeZone,
+    timeZoneAllowsLocalTime,
     timeZoneUTCOffsets,
     TimeZoneObservance (..),
     Daylight (..),
@@ -29,6 +31,7 @@ where
 import Conformance
 import Control.DeepSeq
 import Control.Monad
+import Data.List (find)
 import Data.List.NonEmpty (NonEmpty)
 import qualified Data.List.NonEmpty as NE
 import Data.Map.Strict (Map)
@@ -50,7 +53,8 @@ import ICal.PropertyType.Date (Date (..))
 import ICal.PropertyType.DateTime
 import ICal.PropertyType.DateTimes (DateTimes (..))
 import ICal.PropertyType.RecurrenceRule
-import ICal.PropertyType.UTCOffset (UTCOffset, utcOffsetLocalTimeToUTC)
+import ICal.PropertyType.Time (TimeInTimeZone)
+import ICal.PropertyType.UTCOffset (UTCOffset, utcOffsetAllowsLocalTime, utcOffsetLocalTimeToUTC)
 import ICal.Repair
 import ICal.WholeTime
 
@@ -1079,6 +1083,19 @@ observanceB Observance {..} =
       componentSubcomponents = M.empty
     }
 
+-- | The time zone that a TZID parameter value refers to
+lookupTimeZone :: TimeZoneIdentifierParam -> [TimeZone] -> Maybe TimeZone
+lookupTimeZone tzid = find (timeZoneIdentifierParamRefersTo tzid . timeZoneId)
+
+-- | Whether a local time can be one in this time zone, as far as the offsets
+-- from UTC in its definition tell
+--
+-- Which of them applies at that time takes expanding the recurrence of the
+-- observances, which this library does not do.
+timeZoneAllowsLocalTime :: TimeZone -> WholeLocalTime -> Bool
+timeZoneAllowsLocalTime timeZone localTime =
+  any (`utcOffsetAllowsLocalTime` localTime) (timeZoneUTCOffsets timeZone)
+
 -- | Every offset from UTC that a time zone can have
 timeZoneUTCOffsets :: TimeZone -> [UTCOffset]
 timeZoneUTCOffsets timeZone =
@@ -1094,31 +1111,31 @@ timeZoneUTCOffsets timeZone =
         )
         (S.toList (timeZoneObservances timeZone))
 
--- | The time zones that a time zone refers to, in the exception date-times of
--- its observances and in the properties that it and its observances have no
--- field for
-timeZoneTimeZoneIdentifierParams :: TimeZone -> Set TimeZoneIdentifierParam
-timeZoneTimeZoneIdentifierParams timeZone =
+-- | The times in a time zone that the definition of a time zone holds, in the
+-- exception date-times of its observances and in the properties that it and its
+-- observances have no field for
+timeZoneTimesInTimeZones :: TimeZone -> Set TimeInTimeZone
+timeZoneTimesInTimeZones timeZone =
   -- The undefined trick makes a new field a compile error here, so that
   -- a new date-time field gets looked at too.
   let TimeZone _ _ _ _ _ _ _ _ _ = undefined
-      timeZoneObservanceTimeZoneIdentifierParams :: TimeZoneObservance -> Set TimeZoneIdentifierParam
-      timeZoneObservanceTimeZoneIdentifierParams = \case
-        TimeZoneObservanceStandard (Standard observance) -> observanceTimeZoneIdentifierParams observance
-        TimeZoneObservanceDaylight (Daylight observance) -> observanceTimeZoneIdentifierParams observance
+      timeZoneObservanceTimesInTimeZones :: TimeZoneObservance -> Set TimeInTimeZone
+      timeZoneObservanceTimesInTimeZones = \case
+        TimeZoneObservanceStandard (Standard observance) -> observanceTimesInTimeZones observance
+        TimeZoneObservanceDaylight (Daylight observance) -> observanceTimesInTimeZones observance
    in S.unions
-        [ otherPropertiesTimeZoneIdentifierParams (timeZoneOtherProperties timeZone),
-          foldMap timeZoneObservanceTimeZoneIdentifierParams (timeZoneObservances timeZone)
+        [ otherPropertiesTimesInTimeZones (timeZoneOtherProperties timeZone),
+          foldMap timeZoneObservanceTimesInTimeZones (timeZoneObservances timeZone)
         ]
 
-observanceTimeZoneIdentifierParams :: Observance -> Set TimeZoneIdentifierParam
-observanceTimeZoneIdentifierParams observance =
+observanceTimesInTimeZones :: Observance -> Set TimeInTimeZone
+observanceTimesInTimeZones observance =
   -- The undefined trick makes a new field a compile error here, so that
   -- a new date-time field gets looked at too.
   let Observance _ _ _ _ _ _ _ _ _ _ _ _ _ = undefined
    in S.unions
-        [ foldMap exceptionDateTimesTimeZoneIdentifierParams (observanceExceptionDateTimes observance),
-          otherPropertiesTimeZoneIdentifierParams (observanceOtherProperties observance)
+        [ foldMap exceptionDateTimesTimesInTimeZones (observanceExceptionDateTimes observance),
+          otherPropertiesTimesInTimeZones (observanceOtherProperties observance)
         ]
 
 -- | Put the UNTIL of an observance's rule in UTC.

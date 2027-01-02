@@ -1,4 +1,5 @@
 {-# LANGUAGE AllowAmbiguousTypes #-}
+{-# LANGUAGE DeriveGeneric #-}
 {-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE RecordWildCards #-}
 {-# LANGUAGE ScopedTypeVariables #-}
@@ -24,6 +25,7 @@ import Data.Set.NonEmpty (NESet)
 import qualified Data.Set.NonEmpty as NES
 import qualified Data.Text as T
 import Data.Void (Void)
+import GHC.Generics (Generic)
 import GHC.Stack
 import ICal.ContentLine
 import ICal.ContentLine.Gen (genNameChar, genNonEmptyTextBy, genValueChar)
@@ -459,60 +461,84 @@ genReferringVariant identifier = do
         ]
   elements $ tzidParam identifier : filter (\param -> isValid param && timeZoneIdentifierParamRefersTo param identifier) candidates
 
--- | The ways to generate a TZID parameter value that refers to one of these:
--- there is one, unless there are no time zones.
-genReferringToOneOf :: [TimeZoneIdentifier] -> [Gen TimeZoneIdentifierParam]
-genReferringToOneOf timeZones = [elements timeZones >>= genReferringVariant | not (null timeZones)]
+-- | What a date-time in a time zone has to know about its VTIMEZONE
+data DefinedTimeZone = DefinedTimeZone
+  { definedTimeZoneIdentifier :: !TimeZoneIdentifier,
+    definedTimeZoneOffsets :: ![UTCOffset]
+  }
+  deriving (Show, Eq, Generic)
+
+instance Validity DefinedTimeZone
+
+instance GenValid DefinedTimeZone where
+  genValid = genValidStructurallyWithoutExtraChecking
+  shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
+
+-- | The ways to choose one of these: there is one, unless there are no time
+-- zones.
+genOneOfTimeZones :: [DefinedTimeZone] -> [Gen DefinedTimeZone]
+genOneOfTimeZones timeZones = [elements timeZones | not (null timeZones)]
+
+genReferringTo :: DefinedTimeZone -> Gen TimeZoneIdentifierParam
+genReferringTo = genReferringVariant . definedTimeZoneIdentifier
+
+genDateTimeInTimeZone :: DefinedTimeZone -> Gen DateTime
+genDateTimeInTimeZone timeZone = DateTimeZoned <$> genReferringTo timeZone <*> genLocalTimeAtOneOf (definedTimeZoneOffsets timeZone)
 
 -- | A date-time that is floating, in UTC, or in one of these time zones
-genDateTimeIn :: [TimeZoneIdentifier] -> Gen DateTime
+genDateTimeIn :: [DefinedTimeZone] -> Gen DateTime
 genDateTimeIn timeZones =
   frequency
     [ (1, DateTimeFloating <$> genValid),
       (2, genDateTimeNotFloatingIn timeZones)
     ]
 
-genDateTimeNotFloatingIn :: [TimeZoneIdentifier] -> Gen DateTime
+genDateTimeNotFloatingIn :: [DefinedTimeZone] -> Gen DateTime
 genDateTimeNotFloatingIn timeZones =
   oneof $
     (DateTimeUTC <$> genValid)
-      : [DateTimeZoned <$> genTimeZone <*> genValid | genTimeZone <- genReferringToOneOf timeZones]
+      : [genTimeZone >>= genDateTimeInTimeZone | genTimeZone <- genOneOfTimeZones timeZones]
 
 -- | A date-time beside one in this time zone, which is often in it too, because
 -- only then can the two be compared without the definition of the time zone.
 --
 -- It is often in another one of these time zones as well, because comparing the
 -- two needs both definitions then.
-genDateTimeBeside :: TimeZoneIdentifierParam -> [TimeZoneIdentifier] -> Gen DateTime
+genDateTimeBeside :: TimeZoneIdentifierParam -> [DefinedTimeZone] -> Gen DateTime
 genDateTimeBeside timeZone timeZones =
-  let (same, others) = partition (timeZoneIdentifierParamRefersTo timeZone) timeZones
+  let (same, others) = partition (timeZoneIdentifierParamRefersTo timeZone . definedTimeZoneIdentifier) timeZones
    in frequency $
         concat
-          [ [ (4, DateTimeZoned <$> oneof (pure timeZone : genReferringToOneOf same) <*> genValid),
+          [ [ (4, DateTimeZoned <$> oneof (pure timeZone : map genReferringTo same) <*> genLocalTimeAtOneOf (concatMap definedTimeZoneOffsets same)),
               (3, DateTimeUTC <$> genValid)
             ],
-            [(7, DateTimeZoned <$> genTimeZone <*> genValid) | genTimeZone <- genReferringToOneOf others]
+            [(7, genTimeZone >>= genDateTimeInTimeZone) | genTimeZone <- genOneOfTimeZones others]
           ]
 
 -- | Date-times that can be in one property, because they share their TZID.
-genDateTimesIn :: [TimeZoneIdentifier] -> Gen DateTimes
+genDateTimesIn :: [DefinedTimeZone] -> Gen DateTimes
 genDateTimesIn timeZones =
   oneof $
     genUnzonedDateTimes
-      : [genTimeZone >>= genZonedDateTimes | genTimeZone <- genReferringToOneOf timeZones]
+      : [ do
+            timeZone <- genTimeZone
+            tzid <- genReferringTo timeZone
+            genZonedDateTimes tzid (definedTimeZoneOffsets timeZone)
+        | genTimeZone <- genOneOfTimeZones timeZones
+        ]
 
-genTimeIn :: [TimeZoneIdentifier] -> Gen Time
+genTimeIn :: [DefinedTimeZone] -> Gen Time
 genTimeIn timeZones =
   oneof $
     concat
       [ [TimeFloating <$> genValid, genUTCTime],
-        [TimeZoned <$> genTimeZone <*> genValid | genTimeZone <- genReferringToOneOf timeZones]
+        [TimeZoned <$> (genTimeZone >>= genReferringTo) <*> genValid | genTimeZone <- genOneOfTimeZones timeZones]
       ]
 
-genDateOrDateTimeIn :: [TimeZoneIdentifier] -> Gen (Either Date DateTime)
+genDateOrDateTimeIn :: [DefinedTimeZone] -> Gen (Either Date DateTime)
 genDateOrDateTimeIn timeZones = oneof [Left <$> genValid, Right <$> genDateTimeIn timeZones]
 
-genDateTimeStartIn :: [TimeZoneIdentifier] -> Gen DateTimeStart
+genDateTimeStartIn :: [DefinedTimeZone] -> Gen DateTimeStart
 genDateTimeStartIn timeZones = either DateTimeStartDate DateTimeStartDateTime <$> genDateOrDateTimeIn timeZones
 
 -- | The UNTIL that a rule beside this DTSTART can have
@@ -549,7 +575,7 @@ genRecurrenceRulesBeside = \case
   Nothing -> pure S.empty
   Just start -> genSetOf (genMaybe (oneof [Left <$> genUntilFor start, Right <$> genValid]) >>= genRecurrenceRuleWith)
 
-genRecurrenceIdentifierIn :: [TimeZoneIdentifier] -> Gen RecurrenceIdentifier
+genRecurrenceIdentifierIn :: [DefinedTimeZone] -> Gen RecurrenceIdentifier
 genRecurrenceIdentifierIn timeZones =
   genDateOrDateTimeIn timeZones >>= \case
     Left date -> (`RecurrenceIdentifierDate` date) <$> genValid
@@ -567,21 +593,21 @@ genRecurrenceIdentifierIn timeZones =
 -- contained within the recurring component is specified as a date
 -- with local time.
 -- @
-genRecurrenceIdentifierFor :: [TimeZoneIdentifier] -> DateTimeStart -> Gen RecurrenceIdentifier
+genRecurrenceIdentifierFor :: [DefinedTimeZone] -> DateTimeStart -> Gen RecurrenceIdentifier
 genRecurrenceIdentifierFor timeZones = \case
   DateTimeStartDate _ -> RecurrenceIdentifierDate <$> genValid <*> genValid
   DateTimeStartDateTime (DateTimeFloating _) -> RecurrenceIdentifierDateTime <$> genValid <*> (DateTimeFloating <$> genValid)
   DateTimeStartDateTime (DateTimeUTC _) -> RecurrenceIdentifierDateTime <$> genValid <*> genDateTimeNotFloatingIn timeZones
   DateTimeStartDateTime (DateTimeZoned timeZone _) -> RecurrenceIdentifierDateTime <$> genValid <*> genDateTimeBeside timeZone timeZones
 
-genExceptionDateTimesIn :: [TimeZoneIdentifier] -> Gen ExceptionDateTimes
+genExceptionDateTimesIn :: [DefinedTimeZone] -> Gen ExceptionDateTimes
 genExceptionDateTimesIn timeZones =
   oneof
     [ ExceptionDateTimes <$> genDateTimesIn timeZones,
       ExceptionDateTimesDates <$> genValid
     ]
 
-genRecurrenceDateTimesIn :: [TimeZoneIdentifier] -> Gen RecurrenceDateTimes
+genRecurrenceDateTimesIn :: [DefinedTimeZone] -> Gen RecurrenceDateTimes
 genRecurrenceDateTimesIn timeZones =
   oneof
     [ RecurrenceDateTimes <$> genDateTimesIn timeZones,
@@ -590,20 +616,27 @@ genRecurrenceDateTimesIn timeZones =
     ]
 
 -- | Periods that can be in one property, because they share their TZID.
-genPeriodsIn :: [TimeZoneIdentifier] -> Gen (NESet Period)
+genPeriodsIn :: [DefinedTimeZone] -> Gen (NESet Period)
 genPeriodsIn timeZones =
   oneof $
     (NES.fromList <$> genNonEmptyOf (oneof [PeriodFloating <$> genValid, PeriodUTC <$> genValid]))
-      : [ NES.map . PeriodZoned <$> genTimeZone <*> genValid
-        | genTimeZone <- genReferringToOneOf timeZones
+      : [ do
+            timeZone <- genTimeZone
+            tzid <- genReferringTo timeZone
+            NES.fromList <$> genNonEmptyOf (PeriodZoned tzid <$> genLocalPeriodAtOneOf (definedTimeZoneOffsets timeZone))
+        | genTimeZone <- genOneOfTimeZones timeZones
         ]
 
-genPeriodIn :: [TimeZoneIdentifier] -> Gen Period
+genPeriodIn :: [DefinedTimeZone] -> Gen Period
 genPeriodIn timeZones =
   oneof $
     concat
       [ [PeriodFloating <$> genValid, PeriodUTC <$> genValid],
-        [PeriodZoned <$> genTimeZone <*> genValid | genTimeZone <- genReferringToOneOf timeZones]
+        [ do
+            timeZone <- genTimeZone
+            PeriodZoned <$> genReferringTo timeZone <*> genLocalPeriodAtOneOf (definedTimeZoneOffsets timeZone)
+        | genTimeZone <- genOneOfTimeZones timeZones
+        ]
       ]
 
 -- | The trigger of an alarm in a component that has these to be relative to
@@ -616,7 +649,7 @@ genTriggerFor anchors =
 instance GenValid OtherPropertyValue where
   genValid = genValid >>= genOtherPropertyValueIn . NE.toList
 
-genOtherPropertyValueIn :: [TimeZoneIdentifier] -> Gen OtherPropertyValue
+genOtherPropertyValueIn :: [DefinedTimeZone] -> Gen OtherPropertyValue
 genOtherPropertyValueIn timeZones =
   oneof
     [ OtherPropertyValueBinary <$> genValid,
@@ -646,7 +679,7 @@ instance GenValid OtherProperty where
   shrinkValid = shrinkValidFieldByField
   genValid = genValid >>= genOtherPropertyIn . NE.toList
 
-genOtherPropertyIn :: [TimeZoneIdentifier] -> Gen OtherProperty
+genOtherPropertyIn :: [DefinedTimeZone] -> Gen OtherProperty
 genOtherPropertyIn timeZones = do
   value <- genOtherPropertyValueIn timeZones
   -- A random name is almost never one of the parameters whose values
