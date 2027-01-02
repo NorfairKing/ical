@@ -466,7 +466,7 @@ validateCalendar calendar =
       -- of the calendar in a different language.
       -- @
       declare "No two NAMEs are in the same language" $
-        distinctOn (fmap languageTag . nameLanguage) (calendarNames calendar),
+        distinctOn nameLanguage (calendarNames calendar),
       -- [RFC 7986 section 5.2](https://datatracker.ietf.org/doc/html/rfc7986#section-5.2)
       --
       -- @
@@ -474,7 +474,7 @@ validateCalendar calendar =
       -- description of the calendar in a different language.
       -- @
       declare "No two DESCRIPTIONs are in the same language" $
-        distinctOn (fmap languageTag . descriptionLanguage) (calendarDescriptions calendar),
+        distinctOn descriptionLanguage (calendarDescriptions calendar),
       validateOtherProperties (calendarOtherProperties calendar)
     ]
 
@@ -745,7 +745,7 @@ uniqueTimeZonesP timeZones = do
 -- others, but nothing tells two names without a language apart.
 uniqueNamesP :: [Name] -> Conform Void CalendarParseFixableError Void [Name]
 uniqueNamesP names = do
-  let (kept, duplicates) = separateDuplicates [(languageTag <$> nameLanguage name, name) | name <- names]
+  let (kept, duplicates) = separateDuplicates [(nameLanguage name, name) | name <- names]
   forM_ duplicates $ emitFixableError . CalendarParseFixableErrorDuplicateLanguageOmitted . propertyContentLineB
   pure kept
 
@@ -753,7 +753,7 @@ uniqueNamesP names = do
 -- earlier one, like 'uniqueNamesP'.
 uniqueDescriptionsP :: [Description] -> Conform Void CalendarParseFixableError Void [Description]
 uniqueDescriptionsP descriptions = do
-  let (kept, duplicates) = separateDuplicates [(languageTag <$> descriptionLanguage description, description) | description <- descriptions]
+  let (kept, duplicates) = separateDuplicates [(descriptionLanguage description, description) | description <- descriptions]
   forM_ duplicates $ emitFixableError . CalendarParseFixableErrorDuplicateLanguageOmitted . propertyContentLineB
   pure kept
 

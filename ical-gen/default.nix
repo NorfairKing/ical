@@ -20,9 +20,10 @@ mkDerivation {
     QuickCheck sydtest text time
   ];
   testHaskellDepends = [
-    base bytestring conformance conformance-gen containers dlist
-    genvalidity-sydtest genvalidity-text ical megaparsec network-uri
-    nonempty-containers path QuickCheck sydtest text time
+    base bytestring case-insensitive conformance conformance-gen
+    containers dlist genvalidity-sydtest genvalidity-text ical
+    megaparsec network-uri nonempty-containers path QuickCheck sydtest
+    text time
   ];
   testToolDepends = [ sydtest-discover ];
   benchmarkHaskellDepends = [

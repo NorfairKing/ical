@@ -8,6 +8,7 @@ module ICal.ParameterSpec (spec) where
 import Conformance
 import Control.Exception (displayException)
 import Control.Monad (unless)
+import qualified Data.CaseInsensitive as CI
 import Data.Proxy (Proxy (..))
 import ICal.ContentLine
 import ICal.Parameter
@@ -454,6 +455,52 @@ spec = do
     -- TZNAME;LANGUAGE=fr-CA:HNE
     -- @
     parameterExampleSpec "fr-CA" (Language "fr-CA")
+
+    it "renders the tag in the case that it is written in" $
+      case parameterB (Language "MN-cYRL-mn") of
+        ParamValueUnquoted ci -> CI.original ci `shouldBe` "MN-cYRL-mn"
+        ParamValueQuoted t -> expectationFailure $ unwords ["Should not have been quoted:", show t]
+
+    -- [check:tag ParameterParseErrorNotLanguageTag] Make sure that this still reaches the error.
+    parameterRefusesSpec @Language "not a language!" (ParameterParseErrorNotLanguageTag "not a language!")
+    parameterRefusesSpec @Language "" (ParameterParseErrorNotLanguageTag "")
+    parameterRefusesSpec @Language "en_US.UTF-8" (ParameterParseErrorNotLanguageTag "en_US.UTF-8")
+    parameterRefusesSpec @Language "_" (ParameterParseErrorNotLanguageTag "_")
+    parameterRefusesSpec @Language (ParamValueQuoted "no: tag") (ParameterParseErrorNotLanguageTag "no: tag")
+
+    it "reads underscores as hyphens, as a fixable error" $ do
+      let underscores = ParameterParseFixableErrorUnderscoresInLanguageTag "zh_Hant-TW"
+      runConform (parameterP @Language "zh_Hant-TW") `shouldBe` Left (HaltedBecauseOfStrictness underscores)
+      runConformLenient (parameterP "zh_Hant-TW")
+        `shouldBe` Right
+          ( Language "zh-Hant-TW",
+            Notes
+              { notesFixableErrors = [underscores],
+                notesWarnings = []
+              }
+          )
+
+    -- [section 3.2.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.10)
+    --
+    -- @
+    -- languageparam = "LANGUAGE" "=" language
+    -- @
+    it "omits the quotes, as a fixable error" $ do
+      let quoted = ParameterParseFixableErrorQuotedValue "LANGUAGE" "en-US"
+      runConform (parameterP @Language (ParamValueQuoted "en-US")) `shouldBe` Left (HaltedBecauseOfStrictness quoted)
+      runConformLenient (parameterP (ParamValueQuoted "en-US"))
+        `shouldBe` Right
+          ( Language "en-US",
+            Notes
+              { notesFixableErrors = [quoted],
+                notesWarnings = []
+              }
+          )
+
+    it "is not valid with underscores" $
+      shouldBeInvalid (Language "en_US")
+    it "is not valid with anything else that is not a language tag" $
+      shouldBeInvalid (Language "not a language!")
 
   describe "Membership" $ do
     genValidSpec @Membership
@@ -1081,6 +1128,7 @@ spec = do
               ParameterParseErrorUnknownAlarmTriggerRelationship "MIDDLE",
               ParameterParseErrorInvalidCalAddress "no address",
               ParameterParseErrorNotMailtoURI "SENT-BY" "http://example.com/a",
+              ParameterParseErrorNotLanguageTag "not a language!",
               ParameterParseErrorInvalidURI "no uri",
               ParameterParseErrorInvalidValue "no value"
             ]

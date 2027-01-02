@@ -31,9 +31,11 @@ import qualified Data.Text as T
 import Data.Validity
 import Data.Validity.Text (decorateText)
 import Data.Validity.Time ()
+import Data.Void
 import GHC.Generics (Generic)
 import ICal.ContentLine
 import ICal.Parameter.Class
+import ICal.Parameter.LanguageTag
 import ICal.Parameter.ValueDataType
 import ICal.PropertyType.CalAddress
 import ICal.PropertyType.Duration
@@ -991,28 +993,37 @@ defaultFreeBusyTimeType = FreeBusyTimeTypeBusy
 --     LOCATION;LANGUAGE=no:Tyskland
 -- @
 newtype Language
-  = -- The spec gives this a language tag from RFC 5646, which is kept as it was
-  -- written, without parsing it.
-  --
-  -- [section 3.2.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.10)
-  --
-  -- @
-  -- language = Language-Tag
-  --            ; As defined in [RFC5646].
-  -- @
-  --
-  -- [RFC 5646 section 2.1](https://datatracker.ietf.org/doc/html/rfc5646#section-2.1)
-  --
-  -- @
-  -- Language-Tag  = langtag             ; normal language tags
-  --               / privateuse          ; private use tag
-  --               / grandfathered       ; grandfathered tags
-  -- @
-  Language {unLanguage :: ParamValue}
+  = -- | A well-formed language tag, whatever its case
+    --
+    -- [RFC 5646 section 2.1.1](https://datatracker.ietf.org/doc/html/rfc5646#section-2.1.1)
+    --
+    -- @
+    -- At all times, language tags and their subtags, including private use
+    -- and extensions, are to be treated as case insensitive: there exist
+    -- conventions for the capitalization of some of the subtags, but these
+    -- MUST NOT be taken to carry meaning.
+    -- @
+    Language {unLanguage :: CI Text}
   deriving stock (Show, Eq, Ord, Generic)
   deriving newtype (IsString)
 
-instance Validity Language
+instance Validity Language where
+  validate = validateLanguage
+
+{-# ANN validateLanguage ("DisableMutations" :: String) #-}
+validateLanguage :: Language -> Validation
+validateLanguage language =
+  mconcat
+    [ genericValidate language,
+      -- [section 3.2.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.10)
+      --
+      -- @
+      -- language = Language-Tag
+      --            ; As defined in [RFC5646].
+      -- @
+      declare "The value is a well-formed language tag" $
+        isLanguageTag (unLanguage language)
+    ]
 
 instance NFData Language
 
@@ -1027,7 +1038,12 @@ instance IsParameter Language where
   -- language = Language-Tag
   --            ; As defined in [RFC5646].
   -- @
-  parameterP = pure . Language
+  parameterP pv = do
+    unquoted <- infallible $ unquotedParameterValueP (parameterName (Proxy :: Proxy Language)) pv
+    tag <- infallible $ hyphenatedLanguageTagP $ paramValueCI unquoted
+    if isLanguageTag tag
+      then pure $ Language tag
+      else unfixableError $ ParameterParseErrorNotLanguageTag $ CI.original tag
 
   -- [section 3.2.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.10)
   --
@@ -1037,23 +1053,28 @@ instance IsParameter Language where
   -- language = Language-Tag
   --            ; As defined in [RFC5646].
   -- @
-  parameterB = unLanguage
+  parameterB = ParamValueUnquoted . unLanguage
 
--- | Which language this is, whatever the case or the quotes of its tag.
+-- | Read underscores as hyphens, as a fixable error, if that gives a language
+-- tag.
 --
--- RFC 5646 section 2.1.1 makes language tags case-insensitive, so unlike in
--- other parameter values, quotes do not make the case matter.
+-- The name of a POSIX locale, such as @en_US@, has an underscore there.
 --
--- [RFC 5646 section 2.1.1](https://datatracker.ietf.org/doc/html/rfc5646#section-2.1.1)
+-- [section 3.2.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.10)
 --
 -- @
--- At all times, language tags and their subtags, including private use
--- and extensions, are to be treated as case insensitive: there exist
--- conventions for the capitalization of some of the subtags, but these
--- MUST NOT be taken to carry meaning.
+-- language = Language-Tag
+--            ; As defined in [RFC5646].
 -- @
-languageTag :: Language -> CI Text
-languageTag = paramValueCI . unLanguage
+hyphenatedLanguageTagP :: CI Text -> Conform Void ParameterParseFixableError Void (CI Text)
+hyphenatedLanguageTagP written = do
+  let hyphenated :: CI Text
+      hyphenated = CI.mk $ T.replace "_" "-" $ CI.original written
+  if hyphenated /= written && isLanguageTag hyphenated
+    then do
+      emitFixableError $ ParameterParseFixableErrorUnderscoresInLanguageTag $ CI.original written
+      pure hyphenated
+    else pure written
 
 -- | Group or List Membership
 --

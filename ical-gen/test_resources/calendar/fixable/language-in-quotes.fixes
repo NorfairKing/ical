@@ -1,0 +1,14 @@
+A parameter value is quoted where the grammar has no quotes.
+parameter:
+ParamName {unParamName = "LANGUAGE"}
+value:
+"en_US"
+
+A LANGUAGE has underscores, which were read as hyphens: "en_US"
+A parameter value is quoted where the grammar has no quotes.
+parameter:
+ParamName {unParamName = "LANGUAGE"}
+value:
+"en-US"
+
+A LANGUAGE was omitted because it must be a language tag, but is not: "no: tag"

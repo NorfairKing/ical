@@ -8,6 +8,7 @@ import Conformance.TestUtils
 import Control.Exception
 import Control.Monad
 import qualified Data.ByteString as SB
+import qualified Data.CaseInsensitive as CI
 import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.List.NonEmpty as NE
 import qualified Data.Map.Strict as M
@@ -18,6 +19,7 @@ import Data.Text.Encoding.Error (UnicodeException (..))
 import Data.Time
 import ICal
 import ICal.Component.Gen ()
+import ICal.EveryProperty.Gen (specifiedParameters)
 import Path
 import Test.Syd
 import Test.Syd.Validity
@@ -706,6 +708,95 @@ spec = do
         ical <- shouldConformLenient $ parseICalendarByteString contents
         pure $ pureGoldenByteStringFile (fromRelFile fixedFile) (renderICalendarByteString ical)
 
+  describe "LANGUAGE" $ do
+    let readLanguageExample :: IO T.Text
+        readLanguageExample = TE.decodeUtf8 <$> SB.readFile (fromRelFile (calendarValidDir </> [relfile|language-on-every-property.ics|]))
+    it "is in the example on every property that can have it" $ do
+      example <- readLanguageExample
+      let withLanguage = [name | (name, parameters) <- M.toList specifiedParameters, S.member "LANGUAGE" parameters]
+      forM_ withLanguage $ \name ->
+        context (show name) $
+          T.unpack example `shouldContain` T.unpack (T.concat ["\n", CI.original (unContentLineName name), ";LANGUAGE="])
+
+    it "is read with hyphens instead of underscores on every property" $ do
+      example <- readLanguageExample
+      expected <- shouldConformStrict $ parseICalendar example
+      let withUnderscores = T.replace "en-US" "en_US" example
+      case runConformStrict (parseICalendar withUnderscores) of
+        Left _ -> pure ()
+        Right ical -> expectationFailure $ unlines ["Should have refused the underscores but parsed this ical:", ppShow ical]
+      let fixableError = ICalParseFixableErrorCalendar $ CalendarParseFixableErrorProperty $ PropertyFixableErrorPropertyType $ PropertyTypeFixableErrorParameter $ ParameterParseFixableErrorUnderscoresInLanguageTag "en_US"
+      runConformLenient (parseICalendar withUnderscores)
+        `shouldBe` Right
+          ( expected,
+            Notes
+              { notesFixableErrors = replicate (T.count "LANGUAGE=" example) fixableError,
+                notesWarnings = []
+              }
+          )
+
+    it "is omitted from every property, without the property, if it is not a language tag" $ do
+      example <- readLanguageExample
+      expected <- shouldConformStrict $ parseICalendar $ T.replace ";LANGUAGE=en-US" "" example
+      let withoutTags = T.replace "en-US" "not a language!" example
+      case runConformStrict (parseICalendar withoutTags) of
+        Left _ -> pure ()
+        Right ical -> expectationFailure $ unlines ["Should have refused the values but parsed this ical:", ppShow ical]
+      let fixableError = ICalParseFixableErrorCalendar $ CalendarParseFixableErrorProperty $ PropertyFixableErrorPropertyType $ PropertyTypeFixableErrorParameter $ ParameterParseFixableErrorNotLanguageTagOmitted "not a language!"
+      runConformLenient (parseICalendar withoutTags)
+        `shouldBe` Right
+          ( expected,
+            Notes
+              { notesFixableErrors = replicate (T.count "LANGUAGE=" example) fixableError,
+                notesWarnings = []
+              }
+          )
+
+    it "can leave names and descriptions without a language, of which only the first is kept" $ do
+      let ical =
+            T.concat $
+              map
+                (<> "\r\n")
+                [ "BEGIN:VCALENDAR",
+                  "PRODID:Example",
+                  "VERSION:2.0",
+                  "NAME;LANGUAGE=not a language!:Foo",
+                  "NAME:Bar",
+                  "DESCRIPTION;LANGUAGE=not a language!:Foo foo",
+                  "DESCRIPTION:Bar bar",
+                  "BEGIN:VEVENT",
+                  "UID:a",
+                  "DTSTAMP:20200101T120000Z",
+                  "DTSTART;VALUE=DATE:20200102",
+                  "END:VEVENT",
+                  "END:VCALENDAR"
+                ]
+      let omitted = CalendarParseFixableErrorProperty $ PropertyFixableErrorPropertyType $ PropertyTypeFixableErrorParameter $ ParameterParseFixableErrorNotLanguageTagOmitted "not a language!"
+      runConformLenient (parseICalendar ical)
+        `shouldBe` Right
+          ( NE.singleton
+              (makeCalendar (ProductIdentifier "Example"))
+                { calendarNames = [makeName "Foo"],
+                  calendarDescriptions = [makeDescription "Foo foo"],
+                  calendarEvents =
+                    [ (makeEvent (UID "a") (DateTimeStamp (WholeUTCTime (fromGregorian 2020 1 1) (12 * 3600))))
+                        { eventDateTimeStart = Just (DateTimeStartDate (Date (fromGregorian 2020 1 2)))
+                        }
+                    ]
+                },
+            Notes
+              { notesFixableErrors =
+                  map
+                    ICalParseFixableErrorCalendar
+                    [ omitted,
+                      CalendarParseFixableErrorDuplicateLanguageOmitted "NAME:Bar",
+                      omitted,
+                      CalendarParseFixableErrorDuplicateLanguageOmitted "DESCRIPTION:Bar bar"
+                    ],
+                notesWarnings = []
+              }
+          )
+
   let calendarWarningDir = [reldir|test_resources/calendar/warning|]
   scenarioDirRecur calendarWarningDir $ \rf -> do
     let relCalFile = calendarWarningDir </> rf
@@ -829,6 +920,17 @@ spec = do
                       )
                   )
               ]
+            ),
+            -- [check:tag ParameterParseFixableErrorUnderscoresInLanguageTag] Make sure that this still reaches the error.
+            -- [check:tag ParameterParseFixableErrorNotLanguageTagOmitted] Make sure that this still reaches the error.
+            ( [relfile|language-in-quotes.ics|],
+              map
+                (ICalParseFixableErrorCalendar . CalendarParseFixableErrorProperty . PropertyFixableErrorPropertyType . PropertyTypeFixableErrorParameter)
+                [ ParameterParseFixableErrorQuotedValue "LANGUAGE" "en_US",
+                  ParameterParseFixableErrorUnderscoresInLanguageTag "en_US",
+                  ParameterParseFixableErrorQuotedValue "LANGUAGE" "en-US",
+                  ParameterParseFixableErrorNotLanguageTagOmitted "no: tag"
+                ]
             ),
             -- [check:tag PropertyTypeFixableErrorRecurrenceRuleHasBothUntilAndCount] Make sure that this still reaches the error.
             ( [relfile|until-and-count.ics|],
@@ -1202,9 +1304,10 @@ spec = do
             ),
             -- [check:tag CalendarParseFixableErrorDuplicateLanguageOmitted] Make sure that this still reaches the error.
             ( [relfile|names-in-the-same-language.ics|],
-              [ ICalParseFixableErrorCalendar (CalendarParseFixableErrorDuplicateLanguageOmitted "NAME:Vacations"),
+              [ ICalParseFixableErrorCalendar (CalendarParseFixableErrorProperty (PropertyFixableErrorPropertyType (PropertyTypeFixableErrorParameter (ParameterParseFixableErrorQuotedValue "LANGUAGE" "en")))),
+                ICalParseFixableErrorCalendar (CalendarParseFixableErrorDuplicateLanguageOmitted "NAME:Vacations"),
                 ICalParseFixableErrorCalendar (CalendarParseFixableErrorDuplicateLanguageOmitted "NAME;LANGUAGE=EN:Free days"),
-                ICalParseFixableErrorCalendar (CalendarParseFixableErrorDuplicateLanguageOmitted "NAME;LANGUAGE=\"en\":Leave")
+                ICalParseFixableErrorCalendar (CalendarParseFixableErrorDuplicateLanguageOmitted "NAME;LANGUAGE=en:Leave")
               ]
             )
           ]

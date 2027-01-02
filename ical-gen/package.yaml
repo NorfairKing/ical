@@ -65,6 +65,7 @@ tests:
     dependencies:
     - QuickCheck
     - bytestring
+    - case-insensitive
     - conformance
     - conformance-gen
     - containers

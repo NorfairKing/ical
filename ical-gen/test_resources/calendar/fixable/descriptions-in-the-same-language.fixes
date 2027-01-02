@@ -1,3 +1,9 @@
+A parameter value is quoted where the grammar has no quotes.
+parameter:
+ParamName {unParamName = "LANGUAGE"}
+value:
+"en"
+
 There was an earlier property with the same name in the same language, so this one was omitted: ContentLine {contentLineName = ContentLineName {unContentLineName = "DESCRIPTION"}, contentLineValue = ContentLineValue {contentLineValueParams = fromList [], contentLineValueRaw = "Vacations"}}
 There was an earlier property with the same name in the same language, so this one was omitted: ContentLine {contentLineName = ContentLineName {unContentLineName = "DESCRIPTION"}, contentLineValue = ContentLineValue {contentLineValueParams = fromList [(ParamName {unParamName = "LANGUAGE"},(ParamValueUnquoted "EN" :| []) :| [])], contentLineValueRaw = "Free days"}}
-There was an earlier property with the same name in the same language, so this one was omitted: ContentLine {contentLineName = ContentLineName {unContentLineName = "DESCRIPTION"}, contentLineValue = ContentLineValue {contentLineValueParams = fromList [(ParamName {unParamName = "LANGUAGE"},(ParamValueQuoted "en" :| []) :| [])], contentLineValueRaw = "Leave"}}
+There was an earlier property with the same name in the same language, so this one was omitted: ContentLine {contentLineName = ContentLineName {unContentLineName = "DESCRIPTION"}, contentLineValue = ContentLineValue {contentLineValueParams = fromList [(ParamName {unParamName = "LANGUAGE"},(ParamValueUnquoted "en" :| []) :| [])], contentLineValueRaw = "Leave"}}
