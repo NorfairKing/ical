@@ -498,17 +498,35 @@ vAlarmP Component {..} = do
 
   alarmTrigger <- requiredPropertyP componentProperties
 
+  -- The grammar does not say how often an AUDIO alarm may have a DESCRIPTION, but
+  -- this does:
+  --
+  -- [section 3.8.1.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.5)
+  --
+  -- @
+  -- The property can be
+  -- specified multiple times only within a "VJOURNAL" calendar
+  -- component.
+  -- @
   alarmDescription <- case alarmAction of
     ActionDisplay -> Just <$> requiredPropertyP componentProperties
     ActionEmail -> Just <$> requiredPropertyP componentProperties
     ActionAudio -> optionalPropertyP componentProperties
     ActionOther _ -> optionalPropertyP componentProperties
 
+  -- RFC 5545 does not limit how often a SUMMARY occurs, except in an EMAIL alarm.
+  --
+  -- [section 3.8.1.12](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.12)
+  --
+  -- @
+  -- Conformance:  The property can be specified in "VEVENT", "VTODO",
+  --    "VJOURNAL", or "VALARM" calendar components.
+  -- @
   alarmSummary <- case alarmAction of
     ActionEmail -> Just <$> requiredPropertyP componentProperties
-    ActionAudio -> optionalPropertyP componentProperties
-    ActionDisplay -> optionalPropertyP componentProperties
-    ActionOther _ -> optionalPropertyP componentProperties
+    ActionAudio -> repeatableOptionalPropertyP componentProperties
+    ActionDisplay -> repeatableOptionalPropertyP componentProperties
+    ActionOther _ -> repeatableOptionalPropertyP componentProperties
 
   -- REPEAT and DURATION
   mRepeat <- optionalPropertyP componentProperties

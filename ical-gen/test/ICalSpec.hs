@@ -12,6 +12,7 @@ import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.List.NonEmpty as NE
 import qualified Data.Map.Strict as M
 import qualified Data.Set as S
+import Data.String (IsString (..))
 import qualified Data.Text as T
 import qualified Data.Text.Encoding as TE
 import Data.Text.Encoding.Error (UnicodeException (..))
@@ -946,10 +947,10 @@ spec = do
                 ICalParseFixableErrorCalendar (CalendarParseFixableErrorTimeZoneIdentifierWithoutTimeZone "Europe/Berlin")
               ]
             ),
-            -- [check:tag CalendarParseFixableErrorMoreThanOneRequiredPropertyValue] Make sure that this still reaches the error.
+            -- [check:tag CalendarParseFixableErrorMoreThanOnePropertyValue] Make sure that this still reaches the error.
             ( [relfile|multiple-of-required-property.ics|],
               [ ICalParseFixableErrorCalendar
-                  ( CalendarParseFixableErrorMoreThanOneRequiredPropertyValue
+                  ( CalendarParseFixableErrorMoreThanOnePropertyValue
                       "VERSION"
                       (mkSimpleContentLineValue "2.0")
                       (mkSimpleContentLineValue "3.0")
@@ -1696,6 +1697,215 @@ spec = do
       case runConformStrict $ parseVCalendar (calendarWithTimeZones ["a", "A"] "DTSTART:19960918T143000\r\n") of
         Left _ -> pure ()
         Right calendar -> expectationFailure $ ppShow calendar
+
+  -- Every property that its component may have at most once.
+  -- The properties of each component below are all of those at once, so that
+  -- each test repeats one of them.
+  describe "a property that must not occur more than once" $ do
+    let start = ["BEGIN:VCALENDAR", "PRODID:Example", "VERSION:2.0"]
+    let end = ["END:VCALENDAR"]
+    let eventStart = ["BEGIN:VEVENT", "UID:0", "DTSTAMP:20200101T000000Z", "DTSTART:20200101T000000Z"]
+    let alarmStart = start ++ eventStart ++ ["BEGIN:VALARM"]
+    let alarmEnd = ["END:VALARM", "END:VEVENT"] ++ end
+    let timeZoneStart = start ++ ["BEGIN:VTIMEZONE"]
+    let observanceProperties = ["DTSTART:19701025T030000", "TZOFFSETFROM:+0200", "TZOFFSETTO:+0100"]
+    let examples =
+          [ ( "VCALENDAR",
+              ["BEGIN:VCALENDAR"],
+              [ "PRODID:Example",
+                "VERSION:2.0",
+                "CALSCALE:GREGORIAN",
+                "METHOD:PUBLISH",
+                "UID:0",
+                "LAST-MODIFIED:20200101T000000Z",
+                "URL:https://example.com/calendar",
+                "REFRESH-INTERVAL;VALUE=DURATION:P1W",
+                "SOURCE;VALUE=URI:https://example.com/calendar.ics",
+                "COLOR:navy"
+              ],
+              concat [eventStart, ["END:VEVENT"], end]
+            ),
+            ( "VEVENT with a DTEND",
+              start ++ ["BEGIN:VEVENT"],
+              [ "DTSTAMP:20200101T000000Z",
+                "UID:0",
+                "DTSTART:20200101T000000Z",
+                "CLASS:PRIVATE",
+                "CREATED:20200101T000000Z",
+                "DESCRIPTION:Example",
+                "GEO:1.0;2.0",
+                "LAST-MODIFIED:20200101T000000Z",
+                "LOCATION:Example",
+                "ORGANIZER:mailto:organizer@example.com",
+                "PRIORITY:1",
+                "SEQUENCE:1",
+                "STATUS:CONFIRMED",
+                "SUMMARY:Example",
+                "TRANSP:TRANSPARENT",
+                "URL:https://example.com",
+                "RECURRENCE-ID:20200101T000000Z",
+                "DTEND:20200101T010000Z",
+                "COLOR:navy"
+              ],
+              "END:VEVENT" : end
+            ),
+            ( "VEVENT with a DURATION",
+              start ++ eventStart,
+              ["DURATION:PT1H"],
+              "END:VEVENT" : end
+            ),
+            ( "VTODO with a DUE",
+              start ++ ["BEGIN:VTODO"],
+              [ "DTSTAMP:20200101T000000Z",
+                "UID:0",
+                "CLASS:PRIVATE",
+                "COMPLETED:20200101T000000Z",
+                "CREATED:20200101T000000Z",
+                "DESCRIPTION:Example",
+                "DTSTART:20200101T000000Z",
+                "GEO:1.0;2.0",
+                "LAST-MODIFIED:20200101T000000Z",
+                "LOCATION:Example",
+                "ORGANIZER:mailto:organizer@example.com",
+                "PERCENT-COMPLETE:100",
+                "PRIORITY:1",
+                "RECURRENCE-ID:20200101T000000Z",
+                "SEQUENCE:1",
+                "STATUS:COMPLETED",
+                "SUMMARY:Example",
+                "URL:https://example.com",
+                "DUE:20200101T010000Z",
+                "COLOR:navy"
+              ],
+              "END:VTODO" : end
+            ),
+            ( "VTODO with a DURATION",
+              start ++ ["BEGIN:VTODO", "UID:0", "DTSTAMP:20200101T000000Z", "DTSTART:20200101T000000Z"],
+              ["DURATION:PT1H"],
+              "END:VTODO" : end
+            ),
+            ( "VJOURNAL",
+              start ++ ["BEGIN:VJOURNAL"],
+              [ "DTSTAMP:20200101T000000Z",
+                "UID:0",
+                "CLASS:PRIVATE",
+                "CREATED:20200101T000000Z",
+                "DTSTART:20200101T000000Z",
+                "LAST-MODIFIED:20200101T000000Z",
+                "ORGANIZER:mailto:organizer@example.com",
+                "RECURRENCE-ID:20200101T000000Z",
+                "SEQUENCE:1",
+                "STATUS:FINAL",
+                "SUMMARY:Example",
+                "URL:https://example.com",
+                "COLOR:navy"
+              ],
+              "END:VJOURNAL" : end
+            ),
+            ( "VFREEBUSY",
+              start ++ ["BEGIN:VFREEBUSY"],
+              [ "DTSTAMP:20200101T000000Z",
+                "UID:0",
+                "CONTACT:Example",
+                "DTSTART:20200101T000000Z",
+                "DTEND:20200102T000000Z",
+                "ORGANIZER:mailto:organizer@example.com",
+                "URL:https://example.com"
+              ],
+              "END:VFREEBUSY" : end
+            ),
+            ( "VTIMEZONE",
+              timeZoneStart,
+              [ "TZID:Example",
+                "LAST-MODIFIED:20200101T000000Z",
+                "TZURL:https://example.com"
+              ],
+              "BEGIN:STANDARD" : observanceProperties ++ ["END:STANDARD", "END:VTIMEZONE"] ++ end
+            ),
+            ( "STANDARD",
+              timeZoneStart ++ ["TZID:Example", "BEGIN:STANDARD"],
+              observanceProperties,
+              ["END:STANDARD", "END:VTIMEZONE"] ++ end
+            ),
+            ( "DAYLIGHT",
+              timeZoneStart ++ ["TZID:Example", "BEGIN:DAYLIGHT"],
+              observanceProperties,
+              ["END:DAYLIGHT", "END:VTIMEZONE"] ++ end
+            ),
+            ( "AUDIO VALARM",
+              alarmStart,
+              ["ACTION:AUDIO", "TRIGGER:-PT15M", "DURATION:PT5M", "REPEAT:2", "DESCRIPTION:Example"],
+              alarmEnd
+            ),
+            ( "DISPLAY VALARM",
+              alarmStart,
+              ["ACTION:DISPLAY", "TRIGGER:-PT15M", "DURATION:PT5M", "REPEAT:2", "DESCRIPTION:Example"],
+              alarmEnd
+            ),
+            ( "EMAIL VALARM",
+              alarmStart,
+              ["ACTION:EMAIL", "TRIGGER:-PT15M", "DURATION:PT5M", "REPEAT:2", "DESCRIPTION:Example", "SUMMARY:Example"],
+              "ATTENDEE:mailto:attendee@example.com" : alarmEnd
+            ),
+            ( "VALARM with another ACTION",
+              alarmStart,
+              ["ACTION:X-EXAMPLE", "TRIGGER:-PT15M", "DURATION:PT5M", "REPEAT:2", "DESCRIPTION:Example"],
+              alarmEnd
+            )
+          ]
+    forM_ examples $ \(component, linesBefore, properties, linesAfter) ->
+      describe component $
+        forM_ properties $ \property ->
+          it (unwords ["refuses a repeated", T.unpack property, "when parsing strictly, and keeps the first when parsing leniently"]) $ do
+            let once = T.concat (map (<> "\r\n") (linesBefore ++ properties ++ linesAfter))
+            let twice = T.concat (map (<> "\r\n") (linesBefore ++ property : properties ++ linesAfter))
+            expected <- shouldConformStrict $ parseVCalendar once
+            case runConform $ parseVCalendar twice of
+              Left _ -> pure ()
+              Right (calendar, _) -> expectationFailure $ ppShow calendar
+            let ContentLine name value = fromString (T.unpack property)
+            runConformLenient (parseVCalendar twice)
+              `shouldBe` Right
+                ( expected,
+                  Notes
+                    { notesFixableErrors = [ICalParseFixableErrorCalendar (CalendarParseFixableErrorMoreThanOnePropertyValue name value value [])],
+                      notesWarnings = []
+                    }
+                )
+
+  -- Nothing that ical implements limits these to one, but there is only room for
+  -- one.
+  describe "a property that may occur more than once, of which only the first is kept" $ do
+    let linesBefore = ["BEGIN:VCALENDAR", "PRODID:Example", "VERSION:2.0"]
+    let linesAfter = ["END:VCALENDAR"]
+    let alarmBefore = linesBefore ++ ["BEGIN:VEVENT", "UID:0", "DTSTAMP:20200101T000000Z", "DTSTART:20200101T000000Z", "BEGIN:VALARM", "TRIGGER:-PT15M", "DESCRIPTION:Example"]
+    let alarmAfter = ["END:VALARM", "END:VEVENT"] ++ linesAfter
+    let examples =
+          [ ( "a calendar",
+              "X-WR-TIMEZONE",
+              linesBefore,
+              ["BEGIN:VEVENT", "UID:0", "DTSTAMP:20200101T000000Z", "DTSTART:20200101T000000Z", "END:VEVENT"] ++ linesAfter
+            ),
+            ("an AUDIO alarm", "SUMMARY", alarmBefore ++ ["ACTION:AUDIO"], alarmAfter),
+            ("a DISPLAY alarm", "SUMMARY", alarmBefore ++ ["ACTION:DISPLAY"], alarmAfter),
+            ("an alarm with another ACTION", "SUMMARY", alarmBefore ++ ["ACTION:X-EXAMPLE"], alarmAfter)
+          ]
+    forM_ examples $ \(component, name, exampleBefore, exampleAfter) ->
+      it (unwords ["gives a warning about a repeated", T.unpack name, "in", component]) $ do
+        let example values = T.concat (map (<> "\r\n") (exampleBefore ++ map (\value -> T.concat [name, ":", value]) values ++ exampleAfter))
+        expected <- shouldConformStrict $ parseVCalendar (example ["A"])
+        runConform (parseVCalendar (example ["A", "B", "C"]))
+          `shouldBe` Right
+            ( expected,
+              [ ICalParseWarningCalendar
+                  ( CalendarParseWarningOnlyFirstPropertyValueKept
+                      (fromString (T.unpack name))
+                      (mkSimpleContentLineValue "A")
+                      (mkSimpleContentLineValue "B")
+                      [mkSimpleContentLineValue "C"]
+                  )
+              ]
+            )
 
   describe "renderVCalendar" $
     it "roundtrips with parseVCalendar" $

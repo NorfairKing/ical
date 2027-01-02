@@ -474,6 +474,22 @@ vTodoP timeZones Component {..} = do
   todoRecurrenceRules <- listOfPropertiesP componentProperties >>= infallible . recurrenceRulesBesideStartP timeZones todoDateTimeStart
   when (S.size todoRecurrenceRules > 1) $ emitWarning $ CalendarParseWarningMultipleRecurrenceRules todoRecurrenceRules
 
+  -- The end is a single DUE or a single DURATION.
+  --
+  -- [section 3.6.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.2)
+  --
+  -- @
+  -- ; Either 'due' or 'duration' MAY appear in
+  -- ; a 'todoprop', but 'due' and 'duration'
+  -- ; MUST NOT occur in the same 'todoprop'.
+  -- @
+  --
+  -- [section 3.8.2.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.3)
+  --
+  -- @
+  -- Conformance:  The property can be specified once in a "VTODO"
+  --    calendar component.
+  -- @
   mDue <- optionalPropertyP componentProperties >>= maybe (pure Nothing) (conformMapAll id id absurd . dateTimeDueBesideStartP timeZones todoDateTimeStart)
   mDuration <- optionalPropertyP componentProperties
   todoDateTimeDueDuration <-

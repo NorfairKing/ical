@@ -36,6 +36,7 @@ module ICal.Component.Class
     requiredPropertyP,
     optionalPropertyP,
     optionalPropertyWithDefaultP,
+    repeatableOptionalPropertyP,
     listOfPropertiesP,
     setOfPropertiesP,
     subComponentsP,
@@ -603,7 +604,9 @@ data CalendarParseFixableError
       !WholeUTCTime
       -- New value
       !WholeUTCTime
-  | CalendarParseFixableErrorMoreThanOneRequiredPropertyValue !ContentLineName !ContentLineValue !ContentLineValue ![ContentLineValue]
+  | -- | A property that must not occur more than once, of which only the first
+    -- is kept
+    CalendarParseFixableErrorMoreThanOnePropertyValue !ContentLineName !ContentLineValue !ContentLineValue ![ContentLineValue]
   | CalendarParseFixableErrorInvalidPropertyOmitted !ContentLine
   | -- | A property that did not parse, which is omitted, with the reason why
     CalendarParseFixableErrorUnparsablePropertyOmitted !ContentLine !(Either PropertyParseError PropertyFixableError)
@@ -830,9 +833,9 @@ instance Exception CalendarParseFixableError where
           show @WholeUTCTime old,
           show @WholeUTCTime new
         ]
-    -- [check:ref CalendarParseFixableErrorMoreThanOneRequiredPropertyValue]
-    CalendarParseFixableErrorMoreThanOneRequiredPropertyValue name v1 v2 vRest ->
-      unlines $ unwords ["Multiple values of required property, guessing the first:", show @ContentLineName name] : map (show @ContentLineValue) (v1 : v2 : vRest)
+    -- [check:ref CalendarParseFixableErrorMoreThanOnePropertyValue]
+    CalendarParseFixableErrorMoreThanOnePropertyValue name v1 v2 vRest ->
+      unlines $ unwords ["Multiple values of a property that must not occur more than once, guessing the first:", show @ContentLineName name] : map (show @ContentLineValue) (v1 : v2 : vRest)
     -- [check:ref CalendarParseFixableErrorInvalidPropertyOmitted]
     CalendarParseFixableErrorInvalidPropertyOmitted cl -> unwords ["Invalid property omitted:", show @ContentLine cl]
     -- [check:ref CalendarParseFixableErrorUnparsablePropertyOmitted]
@@ -978,14 +981,15 @@ instance Exception CalendarParseFixableError where
 
 data CalendarParseWarning
   = CalendarParseWarningMultipleRecurrenceRules !(Set RecurrenceRule)
-  | CalendarParseWarningMoreThanOneOptionalPropertyValue !ContentLineName !ContentLineValue !ContentLineValue ![ContentLineValue]
+  | -- | A property that may occur more than once, of which only the first is kept
+    CalendarParseWarningOnlyFirstPropertyValueKept !ContentLineName !ContentLineValue !ContentLineValue ![ContentLineValue]
   deriving (Show, Eq, Ord)
 
 instance Exception CalendarParseWarning where
   displayException = \case
     CalendarParseWarningMultipleRecurrenceRules rrs -> unwords ["Component has multiple recurrence rules:", show @(Set RecurrenceRule) rrs]
-    CalendarParseWarningMoreThanOneOptionalPropertyValue name v1 v2 vRest ->
-      unlines $ unwords ["Multiple values of optional property:", show @ContentLineName name] : map (show @ContentLineValue) (v1 : v2 : vRest)
+    CalendarParseWarningOnlyFirstPropertyValueKept name v1 v2 vRest ->
+      unlines $ unwords ["Multiple values of a property, of which only the first is kept:", show @ContentLineName name] : map (show @ContentLineValue) (v1 : v2 : vRest)
 
 -- [section 3.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6)
 --
@@ -1103,21 +1107,21 @@ requiredPropertyP :: forall a. (IsProperty a) => Map ContentLineName (NonEmpty C
 requiredPropertyP m = case M.lookup name m of
   Nothing -> unfixableError $ CalendarParseErrorMissingRequiredProperty name
   Just values -> do
-    value <- infallible $ firstRequiredPropertyValue name values
+    value <- infallible $ onlyPropertyValue name values
     conformMapAll CalendarParseErrorProperty CalendarParseFixableErrorProperty absurd $ propertyContentLineP (ContentLine name value)
   where
     name = propertyName (Proxy :: Proxy a)
 
 -- | Use only the first value of a property that must not occur more than once.
-firstRequiredPropertyValue ::
+onlyPropertyValue ::
   ContentLineName ->
   NonEmpty ContentLineValue ->
   Conform Void CalendarParseFixableError Void ContentLineValue
-firstRequiredPropertyValue name (value :| restValues) = do
+onlyPropertyValue name (value :| restValues) = do
   case NE.nonEmpty restValues of
     Nothing -> pure ()
     Just (secondValue :| lastValues) ->
-      emitFixableError $ CalendarParseFixableErrorMoreThanOneRequiredPropertyValue name value secondValue lastValues
+      emitFixableError $ CalendarParseFixableErrorMoreThanOnePropertyValue name value secondValue lastValues
   pure value
 
 requiredPropertyB :: (IsProperty property) => property -> Map ContentLineName (NonEmpty ContentLineValue)
@@ -1190,16 +1194,43 @@ optionalPropertyP ::
   CP (Maybe a)
 optionalPropertyP m = case M.lookup name m of
   Nothing -> pure Nothing
-  Just (value :| restValues) -> do
-    case NE.nonEmpty restValues of
-      Nothing -> pure ()
-      Just (secondValue :| lastValues) ->
-        emitWarning $ CalendarParseWarningMoreThanOneOptionalPropertyValue name value secondValue lastValues
-    let contentLine = ContentLine name value
-    mProperty <- parsedPropertyP contentLine (propertyContentLineP contentLine)
-    infallible $ join <$> traverse (omitInvalidProperty contentLine) mProperty
+  Just values -> do
+    value <- infallible $ onlyPropertyValue name values
+    propertyOrOmittedP (ContentLine name value)
   where
     name = propertyName (Proxy :: Proxy a)
+
+-- | Parse a property that may occur more than once, but that the component only
+-- has room for one of.
+--
+-- The others are allowed too, so leaving them out is a warning.
+repeatableOptionalPropertyP ::
+  forall a.
+  ( Validity a,
+    IsProperty a
+  ) =>
+  Map ContentLineName (NonEmpty ContentLineValue) ->
+  CP (Maybe a)
+repeatableOptionalPropertyP m = case M.lookup name m of
+  Nothing -> pure Nothing
+  Just (value :| restValues) -> do
+    case restValues of
+      [] -> pure ()
+      (secondValue : lastValues) ->
+        emitWarning $ CalendarParseWarningOnlyFirstPropertyValueKept name value secondValue lastValues
+    propertyOrOmittedP (ContentLine name value)
+  where
+    name = propertyName (Proxy :: Proxy a)
+
+-- | Parse a property, or omit it as a fixable error when it does not parse or is
+-- not valid.
+propertyOrOmittedP ::
+  (Validity a, IsProperty a) =>
+  ContentLine ->
+  CP (Maybe a)
+propertyOrOmittedP contentLine = do
+  mProperty <- parsedPropertyP contentLine (propertyContentLineP contentLine)
+  infallible $ join <$> traverse (omitInvalidProperty contentLine) mProperty
 
 optionalPropertyWithDefaultP ::
   forall a.

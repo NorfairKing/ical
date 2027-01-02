@@ -44,6 +44,8 @@ ICal.Component.Class optionalPropertyP: Works for every property, whose componen
 ICal.Component.Class optionalPropertyB: Works for every property, whose component quotes how often it occurs.
 ICal.Component.Class optionalPropertyWithDefaultP: Works for every property, whose component quotes how often it occurs.
 ICal.Component.Class optionalPropertyWithDefaultB: Works for every property, whose component quotes how often it occurs.
+ICal.Component.Class repeatableOptionalPropertyP: Works for every property, whose component quotes how often it occurs.
+ICal.Component.Class propertyOrOmittedP: Works for every property, whose instance quotes the grammar.
 ICal.Component.Class parsedPropertyP: Works for every property, whose instance quotes the grammar.
 ICal.Component.Class listOfPropertiesP: Works for every property, whose component quotes how often it occurs.
 ICal.Component.Class listOfPropertiesB: Works for every property, whose component quotes how often it occurs.

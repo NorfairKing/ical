@@ -1,0 +1,5 @@
+Multiple values of a property that must not occur more than once, guessing the first: ContentLineName {unContentLineName = "SUMMARY"}
+ContentLineValue {contentLineValueParams = fromList [], contentLineValueRaw = "First"}
+ContentLineValue {contentLineValueParams = fromList [], contentLineValueRaw = "Second"}
+ContentLineValue {contentLineValueParams = fromList [], contentLineValueRaw = "Third"}
+
