@@ -1495,11 +1495,22 @@ instance IsRecurrenceRulePart Until where
 -- @
 -- enddate     = date / date-time
 -- @
+--
+-- Trying out each form in turn would make strict parsing go on to the next one
+-- after a fixable error, and then report the error of the last one.
+-- So the letters that only some of the forms have decide which one it is.
+--
+-- [section 3.3.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.5)
+--
+-- @
+-- date-time  = date "T" time ;As specified in the DATE and TIME
+--                            ;value definitions
+-- @
 untilP :: Text -> Conform PropertyTypeParseError PropertyTypeFixableError Void Until
-untilP t =
-  (UntilDate <$> parseDate t)
-    `altConform` (UntilDateTimeUTC <$> parseDateTimeUTC t)
-    `altConform` (UntilDateTimeFloating <$> parseDateTimeFloating t)
+untilP t
+  | endsInUTCDesignator t = UntilDateTimeUTC <$> parseDateTimeUTC t
+  | T.isInfixOf "T" (asciiToUpper t) = UntilDateTimeFloating <$> parseDateTimeFloating t
+  | otherwise = UntilDate <$> parseDate t
 
 -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
 --

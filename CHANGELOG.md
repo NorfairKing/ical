@@ -151,7 +151,8 @@
 * Strict parsing of a date-time in UTC with a second 60 that is not a leap second,
   as in `DTSTART:20200102T120060Z`, gives that as the reason,
   `PropertyTypeFixableErrorNotLeapSecond`, and no longer that it could not parse
-  the time. `UNTIL` still gives the other reason.
+  the time. So does strict parsing of an `UNTIL`, and an `UNTIL` that is not a
+  date or a date-time gives the error of the form that it looks like.
 * `Version` follows the `vervalue` grammar: an optional minimum and a maximum
   `VersionIdentifier`. Parsing an empty `VERSION`, or one with more than two
   versions, fails with `PropertyParseErrorUnReadableVersion`.

@@ -15,6 +15,7 @@ import Data.Set (Set)
 import Data.Text (Text)
 import qualified Data.Text as T
 import Data.Time (DayOfWeek (..), fromGregorian, utc)
+import Data.Void (Void)
 import ICal
 import ICal.PropertyType.Gen
 import ICal.PropertyType.RecurrenceRule.Gen
@@ -58,6 +59,27 @@ spec = do
     recurrenceRulePartExampleSpec
       "20220622T124500Z"
       (UntilDateTimeUTC $ wholeLocalTimeToUTC utc $ WholeLocalTime (fromGregorian 2022 06 22) (WholeTimeOfDay 12 45 00))
+    recurrenceRulePartExampleSpec
+      "20220622T124500"
+      (UntilDateTimeFloating $ WholeLocalTime (fromGregorian 2022 06 22) (WholeTimeOfDay 12 45 00))
+    it "parses a floating time with a lower-case T" $
+      shouldConformStrict (recurrenceRulePartP "20220622t124500")
+        `shouldReturn` UntilDateTimeFloating (WholeLocalTime (fromGregorian 2022 06 22) (WholeTimeOfDay 12 45 00))
+    describe "gives the reason for refusing a value with a fixable error" $ do
+      let refused :: [(Text, PropertyTypeFixableError)]
+          refused =
+            [ ("20200102T120060Z", PropertyTypeFixableErrorNotLeapSecond "20200102T120060Z"),
+              (" 20200102", PropertyTypeFixableErrorWhitespaceAroundValue " 20200102"),
+              ("20200102T120000Z ", PropertyTypeFixableErrorWhitespaceAroundValue "20200102T120000Z "),
+              ("20200102T120000 ", PropertyTypeFixableErrorWhitespaceAroundValue "20200102T120000 ")
+            ]
+      forM_ refused $ \(t, expected) ->
+        it (show t) $
+          runConform (recurrenceRulePartP t :: Conform PropertyTypeParseError PropertyTypeFixableError Void Until)
+            `shouldBe` Left (HaltedBecauseOfStrictness expected)
+    it "gives the error about dates for a value without a T" $
+      runConform (recurrenceRulePartP "2020-01-02" :: Conform PropertyTypeParseError PropertyTypeFixableError Void Until)
+        `shouldBe` Left (HaltedBecauseOfUnfixableError (PropertyTypeParseErrorTimeStr "%0Y%m%d" "2020-01-02"))
 
   describe "Count" $ do
     genValidSpec @Count
