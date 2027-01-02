@@ -471,8 +471,7 @@ vTodoP timeZones Component {..} = do
   todoSummary <- optionalPropertyP componentProperties
   todoURL <- optionalPropertyP componentProperties
 
-  todoRecurrenceRules <- listOfPropertiesP componentProperties >>= infallible . recurrenceRulesBesideStartP timeZones todoDateTimeStart
-  when (S.size todoRecurrenceRules > 1) $ emitWarning $ CalendarParseWarningMultipleRecurrenceRules todoRecurrenceRules
+  todoRecurrenceRules <- recurrenceRulesP componentProperties >>= infallible . recurrenceRulesBesideStartP timeZones todoDateTimeStart
 
   mDue <- optionalPropertyP componentProperties >>= maybe (pure Nothing) (conformMapAll id id absurd . dateTimeDueBesideStartP timeZones todoDateTimeStart)
   mDuration <- optionalPropertyP componentProperties

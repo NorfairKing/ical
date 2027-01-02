@@ -19,9 +19,7 @@ module ICal.Component.Journal
   )
 where
 
-import Conformance
 import Control.DeepSeq
-import Control.Monad
 import Data.List.NonEmpty (NonEmpty)
 import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as M
@@ -373,8 +371,7 @@ vJournalP timeZones Component {..} = do
   journalSummary <- optionalPropertyP componentProperties
   journalURL <- optionalPropertyP componentProperties
 
-  journalRecurrenceRules <- listOfPropertiesP componentProperties >>= infallible . recurrenceRulesBesideStartP timeZones journalDateTimeStart
-  when (S.size journalRecurrenceRules > 1) $ emitWarning $ CalendarParseWarningMultipleRecurrenceRules journalRecurrenceRules
+  journalRecurrenceRules <- recurrenceRulesP componentProperties >>= infallible . recurrenceRulesBesideStartP timeZones journalDateTimeStart
 
   journalAttachments <- setOfPropertiesP componentProperties
   journalAttendees <- setOfPropertiesP componentProperties

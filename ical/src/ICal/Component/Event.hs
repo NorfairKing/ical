@@ -533,8 +533,7 @@ vEventP timeZones Component {..} = do
   eventURL <- optionalPropertyP componentProperties
   eventRecurrenceIdentifier <- optionalPropertyP componentProperties
 
-  eventRecurrenceRules <- listOfPropertiesP componentProperties >>= infallible . recurrenceRulesBesideStartP timeZones eventDateTimeStart
-  when (S.size eventRecurrenceRules > 1) $ emitWarning $ CalendarParseWarningMultipleRecurrenceRules eventRecurrenceRules
+  eventRecurrenceRules <- recurrenceRulesP componentProperties >>= infallible . recurrenceRulesBesideStartP timeZones eventDateTimeStart
 
   mEnd <- optionalPropertyP componentProperties >>= maybe (pure Nothing) (conformMapAll id id absurd . dateTimeEndBesideStartP timeZones eventDateTimeStart)
   mDuration <- optionalPropertyP componentProperties

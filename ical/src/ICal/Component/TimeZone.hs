@@ -1002,10 +1002,7 @@ observanceP Component {..} = do
   observanceTimeZoneOffsetFrom <- requiredPropertyP componentProperties
   observanceRecurrenceRules <-
     S.fromList
-      <$> (listOfPropertiesP componentProperties >>= traverse (conformMapAll id id absurd . observanceUntilP observanceDateTimeStart observanceTimeZoneOffsetFrom))
-  when (S.size observanceRecurrenceRules > 1) $
-    emitWarning $
-      CalendarParseWarningMultipleRecurrenceRules observanceRecurrenceRules
+      <$> (recurrenceRulesP componentProperties >>= traverse (conformMapAll id id absurd . observanceUntilP observanceDateTimeStart observanceTimeZoneOffsetFrom))
 
   observanceComment <- setOfPropertiesP componentProperties
   observanceExceptionDateTimes <- setOfPropertiesP componentProperties

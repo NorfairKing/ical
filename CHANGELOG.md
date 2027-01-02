@@ -96,6 +96,10 @@
   names them, `CalendarParseWarningPropertiesAfterComponent`, because RFC 5545
   section 3.7 says that they should come before every component.
   `runConformStrict` refuses such a calendar, as it does for every warning.
+* A component with more than one `RRULE` gives a warning also when they are
+  equal.
+  `CalendarParseWarningMultipleRecurrenceRules` holds the rules as written
+  instead of a `Set`, which is a breaking change.
 * A `Todo` may have a `DURATION` without a `DTSTART`, because RFC 10051
   section 11.1 drops the requirement of RFC 5545 section 3.6.2.
   No type shows this, so look for code that assumes a `todoDateTimeStart` beside
