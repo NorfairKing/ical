@@ -157,6 +157,7 @@ genFullOtherProperties = do
   values <- genRepeated
   pure $ M.singleton "X-OTHER" (OtherProperty (OtherPropertyValueText text) (M.singleton "X-PARAMETER" values) :| [])
 
+-- | A calendar with every component, which share its size
 genFullCalendar :: Gen Calendar
 genFullCalendar = do
   let Calendar _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ = undefined
@@ -184,35 +185,52 @@ genFullCalendar = do
   let TimeZoneURL _ = undefined
   let UID _ = undefined
   let URL _ = undefined
-  calendarProductIdentifier <- genValid
-  calendarVersion <- genFullVersion
-  calendarCalendarScale <- genValid
-  calendarMethod <- Just <$> genValid
-  calendarTimeZoneIdentifier <- Just <$> genValid
-  calendarUID <- Just <$> genUID
-  calendarLastModified <- Just <$> genValid
-  calendarURL <- Just <$> genValid
-  calendarRefreshInterval <- Just <$> genValid
-  calendarSource <- Just <$> genValid
-  calendarColor <- Just <$> genValid
-  calendarNames <- pure <$> genFullName
-  calendarDescriptions <- pure <$> genFullDescription
-  calendarCategories <- S.singleton <$> genFullCategories
-  calendarImages <- genFullImages
-  calendarOtherProperties <- genFullOtherProperties
-  timeZoneIdentifier <- genValid
+  (propertiesSize, componentsSize) <- sized genSplit
+  timeZoneIdentifier <- resize propertiesSize genValid
   let tzid = tzidParam timeZoneIdentifier
-  calendarTimeZones <- pure <$> genFullTimeZone timeZoneIdentifier
-  startsAndEnds <- genStartsAndEnds tzid
-  -- DTEND and DURATION cannot be in the same event, nor DUE and DURATION in the
-  -- same to-do.
-  let withEnds :: [(DateTimeStart, Either (Either Date DateTime) Duration)]
-      withEnds = concat [[(start, Left end), (start, Right duration)] | (start, end, duration) <- startsAndEnds]
-  calendarEvents <- mapM (uncurry (genFullEvent tzid)) withEnds
-  calendarTodos <- mapM (uncurry (genFullTodo tzid)) withEnds
-  calendarJournals <- mapM (genFullJournal tzid) [start | (start, _, _) <- startsAndEnds]
-  calendarFreeBusys <- pure <$> genFullFreeBusy
-  pure Calendar {..}
+  startsAndEnds <- resize propertiesSize $ genStartsAndEnds tzid
+  (eventsSize, todosSize, journalsSize, freeBusySize, timeZoneSize) <- genSplit5 componentsSize
+  calendarEvents <- resize eventsSize $ genFullEvents tzid startsAndEnds
+  calendarTodos <- resize todosSize $ genFullTodos tzid startsAndEnds
+  calendarJournals <- resize journalsSize $ genFullJournals tzid startsAndEnds
+  calendarFreeBusys <- pure <$> resize freeBusySize genFullFreeBusy
+  calendarTimeZones <- pure <$> resize timeZoneSize (genFullTimeZone timeZoneIdentifier)
+  resize propertiesSize $ do
+    calendarProductIdentifier <- genValid
+    calendarVersion <- genFullVersion
+    calendarCalendarScale <- genValid
+    calendarMethod <- Just <$> genValid
+    calendarTimeZoneIdentifier <- Just <$> genValid
+    calendarUID <- Just <$> genUID
+    calendarLastModified <- Just <$> genValid
+    calendarURL <- Just <$> genValid
+    calendarRefreshInterval <- Just <$> genValid
+    calendarSource <- Just <$> genValid
+    calendarColor <- Just <$> genValid
+    calendarNames <- pure <$> genFullName
+    calendarDescriptions <- pure <$> genFullDescription
+    calendarCategories <- S.singleton <$> genFullCategories
+    calendarImages <- genFullImages
+    calendarOtherProperties <- genFullOtherProperties
+    pure Calendar {..}
+
+-- | A start, with a later end and a duration that fits it
+data StartAndEnd = StartAndEnd
+  { startAndEndStart :: !DateTimeStart,
+    startAndEndEnd :: !(Either Date DateTime),
+    startAndEndDuration :: !Duration
+  }
+
+-- | One for each form that a start can have
+--
+-- Match on the constructor without naming the fields, so that another form is a
+-- compile error wherever there has to be a component for it.
+data StartsAndEnds = StartsAndEnds
+  { startsAndEndsDate :: !StartAndEnd,
+    startsAndEndsFloating :: !StartAndEnd,
+    startsAndEndsUTC :: !StartAndEnd,
+    startsAndEndsZoned :: !StartAndEnd
+  }
 
 -- | A start with a later end and a duration, in each form that a start can have
 --
@@ -224,7 +242,7 @@ genFullCalendar = do
 -- "DURATION" property MUST be specified as a "dur-day" or "dur-week"
 -- value.
 -- @
-genStartsAndEnds :: TimeZoneIdentifierParam -> Gen [(DateTimeStart, Either Date DateTime, Duration)]
+genStartsAndEnds :: TimeZoneIdentifierParam -> Gen StartsAndEnds
 genStartsAndEnds tzid = do
   let _ = \case
         DateTimeStartDate _ -> ()
@@ -236,12 +254,31 @@ genStartsAndEnds tzid = do
   (startUTC, endUTC) <- genValid `suchThat` uncurry (<)
   weeks <- DurationWeek . DurWeek SignPositive <$> choose (1, 100)
   duration <- genPositiveDuration
-  pure
-    [ (DateTimeStartDate startDate, Left endDate, weeks),
-      (DateTimeStartDateTime (DateTimeFloating startLocal), Right (DateTimeFloating endLocal), duration),
-      (DateTimeStartDateTime (DateTimeUTC startUTC), Right (DateTimeUTC endUTC), duration),
-      (DateTimeStartDateTime (DateTimeZoned tzid startLocal), Right (DateTimeZoned tzid endLocal), duration)
-    ]
+  let startsAndEndsDate =
+        StartAndEnd
+          { startAndEndStart = DateTimeStartDate startDate,
+            startAndEndEnd = Left endDate,
+            startAndEndDuration = weeks
+          }
+  let startsAndEndsFloating =
+        StartAndEnd
+          { startAndEndStart = DateTimeStartDateTime (DateTimeFloating startLocal),
+            startAndEndEnd = Right (DateTimeFloating endLocal),
+            startAndEndDuration = duration
+          }
+  let startsAndEndsUTC =
+        StartAndEnd
+          { startAndEndStart = DateTimeStartDateTime (DateTimeUTC startUTC),
+            startAndEndEnd = Right (DateTimeUTC endUTC),
+            startAndEndDuration = duration
+          }
+  let startsAndEndsZoned =
+        StartAndEnd
+          { startAndEndStart = DateTimeStartDateTime (DateTimeZoned tzid startLocal),
+            startAndEndEnd = Right (DateTimeZoned tzid endLocal),
+            startAndEndDuration = duration
+          }
+  pure StartsAndEnds {..}
 
 -- | A local time without a leap second, because a time zone decides which ones
 -- there are.
@@ -280,50 +317,96 @@ genRepeated = (:|) <$> genValid <*> (NE.toList <$> genValid)
 genToken :: Gen Text
 genToken = genNonEmptyTextBy genNameChar
 
+-- | Two events for each form of start
+genFullEvents :: TimeZoneIdentifierParam -> StartsAndEnds -> Gen [Event]
+genFullEvents tzid (StartsAndEnds date floating utc zoned) = do
+  (dateSize, floatingSize, utcSize, zonedSize) <- sized genSplit4
+  concat
+    <$> sequence
+      [ resize dateSize $ genFullEventsAt tzid date,
+        resize floatingSize $ genFullEventsAt tzid floating,
+        resize utcSize $ genFullEventsAt tzid utc,
+        resize zonedSize $ genFullEventsAt tzid zoned
+      ]
+
+-- | An event with the DTEND and one with the DURATION, because those cannot be
+-- together
+genFullEventsAt :: TimeZoneIdentifierParam -> StartAndEnd -> Gen [Event]
+genFullEventsAt tzid StartAndEnd {..} = do
+  (endSize, durationSize) <- sized genSplit
+  sequence
+    [ resize endSize $ genFullEvent tzid startAndEndStart (Left startAndEndEnd),
+      resize durationSize $ genFullEvent tzid startAndEndStart (Right startAndEndDuration)
+    ]
+
 genFullEvent :: TimeZoneIdentifierParam -> DateTimeStart -> Either (Either Date DateTime) Duration -> Gen Event
 genFullEvent tzid start endOrDuration = do
   let Event _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ = undefined
   let _ = \case
         DateTimeEndDate _ -> ()
         DateTimeEndDateTime _ -> ()
-  eventDateTimeStamp <- genValid
-  eventUID <- genUID
-  let eventDateTimeStart = Just start
-  eventClassification <- genFullClassification
-  eventCreated <- Just <$> genValid
-  eventDescription <- Just <$> genFullDescription
-  eventGeographicPosition <- Just <$> genFullGeographicPosition
-  eventLastModified <- Just <$> genValid
-  eventLocation <- Just <$> genFullLocation
-  eventOrganizer <- Just <$> genFullOrganizer
-  eventPriority <- genValid `suchThat` (/= defaultPriority)
-  eventSequenceNumber <- genValid `suchThat` (/= defaultSequenceNumber)
-  eventStatus <- Just <$> genValid
-  eventSummary <- Just <$> genFullSummary
-  eventTransparency <- genValid `suchThat` (/= defaultTransparency)
-  eventURL <- Just <$> genValid
-  let eventRecurrenceIdentifier = Just $ fullRecurrenceIdentifier start
-  eventRecurrenceRules <- S.singleton <$> (genFullUntilFor start >>= genFullRecurrenceRule start)
-  let eventDateTimeEndDuration = Just $ either (Left . dateTimeEndFromEither) Right endOrDuration
-  eventAttachments <- genFullAttachments
-  eventAttendees <- S.singleton <$> genFullAttendee
-  eventCategories <- S.singleton <$> genFullCategories
-  eventComments <- S.singleton <$> genFullComment
-  eventContacts <- S.singleton <$> genFullContact
-  eventExceptionDateTimes <- genFullExceptionDateTimes tzid
-  eventRequestStatuses <- S.singleton <$> genFullRequestStatus
-  eventRelatedTos <- genFullRelatedTos
-  eventResources <- S.singleton <$> genFullResources
-  eventRecurrenceDateTimes <- genFullRecurrenceDateTimes tzid
-  eventColor <- Just <$> genValid
-  eventConferences <- pure <$> genFullConference
-  eventImages <- genFullImages
-  eventConcepts <- S.singleton <$> genValid
-  eventLinks <- genFullLinks
-  eventReferenceIdentifiers <- S.singleton <$> genValid
-  eventOtherProperties <- genFullOtherProperties
-  eventAlarms <- genFullAlarms
-  pure Event {..}
+  (propertiesSize, alarmsSize) <- sized genSplit
+  eventAlarms <- resize alarmsSize genFullAlarms
+  resize propertiesSize $ do
+    eventDateTimeStamp <- genValid
+    eventUID <- genUID
+    let eventDateTimeStart = Just start
+    eventClassification <- genFullClassification
+    eventCreated <- Just <$> genValid
+    eventDescription <- Just <$> genFullDescription
+    eventGeographicPosition <- Just <$> genFullGeographicPosition
+    eventLastModified <- Just <$> genValid
+    eventLocation <- Just <$> genFullLocation
+    eventOrganizer <- Just <$> genFullOrganizer
+    eventPriority <- genValid `suchThat` (/= defaultPriority)
+    eventSequenceNumber <- genValid `suchThat` (/= defaultSequenceNumber)
+    eventStatus <- Just <$> genValid
+    eventSummary <- Just <$> genFullSummary
+    eventTransparency <- genValid `suchThat` (/= defaultTransparency)
+    eventURL <- Just <$> genValid
+    let eventRecurrenceIdentifier = Just $ fullRecurrenceIdentifier start
+    eventRecurrenceRules <- S.singleton <$> (genFullUntilFor start >>= genFullRecurrenceRule start)
+    let eventDateTimeEndDuration = Just $ either (Left . dateTimeEndFromEither) Right endOrDuration
+    eventAttachments <- genFullAttachments
+    eventAttendees <- S.singleton <$> genFullAttendee
+    eventCategories <- S.singleton <$> genFullCategories
+    eventComments <- S.singleton <$> genFullComment
+    eventContacts <- S.singleton <$> genFullContact
+    eventExceptionDateTimes <- genFullExceptionDateTimes tzid
+    eventRequestStatuses <- S.singleton <$> genFullRequestStatus
+    eventRelatedTos <- genFullRelatedTos
+    eventResources <- S.singleton <$> genFullResources
+    eventRecurrenceDateTimes <- genFullRecurrenceDateTimes tzid
+    eventColor <- Just <$> genValid
+    eventConferences <- pure <$> genFullConference
+    eventImages <- genFullImages
+    eventConcepts <- S.singleton <$> genValid
+    eventLinks <- genFullLinks
+    eventReferenceIdentifiers <- S.singleton <$> genValid
+    eventOtherProperties <- genFullOtherProperties
+    pure Event {..}
+
+-- | Two to-dos for each form of start
+genFullTodos :: TimeZoneIdentifierParam -> StartsAndEnds -> Gen [Todo]
+genFullTodos tzid (StartsAndEnds date floating utc zoned) = do
+  (dateSize, floatingSize, utcSize, zonedSize) <- sized genSplit4
+  concat
+    <$> sequence
+      [ resize dateSize $ genFullTodosAt tzid date,
+        resize floatingSize $ genFullTodosAt tzid floating,
+        resize utcSize $ genFullTodosAt tzid utc,
+        resize zonedSize $ genFullTodosAt tzid zoned
+      ]
+
+-- | A to-do with the DUE and one with the DURATION, because those cannot be
+-- together
+genFullTodosAt :: TimeZoneIdentifierParam -> StartAndEnd -> Gen [Todo]
+genFullTodosAt tzid StartAndEnd {..} = do
+  (endSize, durationSize) <- sized genSplit
+  sequence
+    [ resize endSize $ genFullTodo tzid startAndEndStart (Left startAndEndEnd),
+      resize durationSize $ genFullTodo tzid startAndEndStart (Right startAndEndDuration)
+    ]
 
 genFullTodo :: TimeZoneIdentifierParam -> DateTimeStart -> Either (Either Date DateTime) Duration -> Gen Todo
 genFullTodo tzid start dueOrDuration = do
@@ -331,45 +414,58 @@ genFullTodo tzid start dueOrDuration = do
   let _ = \case
         DateTimeDueDate _ -> ()
         DateTimeDueDateTime _ -> ()
-  todoDateTimeStamp <- genValid
-  todoUID <- genUID
-  todoClassification <- genFullClassification
-  todoCompleted <- Just <$> genValid
-  todoCreated <- Just <$> genValid
-  todoDescription <- Just <$> genFullDescription
-  let todoDateTimeStart = Just start
-  todoGeographicPosition <- Just <$> genFullGeographicPosition
-  todoLastModified <- Just <$> genValid
-  todoLocation <- Just <$> genFullLocation
-  todoOrganizer <- Just <$> genFullOrganizer
-  todoPercentComplete <- Just <$> genValid
-  todoPriority <- genValid `suchThat` (/= defaultPriority)
-  let todoRecurrenceIdentifier = Just $ fullRecurrenceIdentifier start
-  todoSequenceNumber <- genValid `suchThat` (/= defaultSequenceNumber)
-  todoStatus <- Just <$> genValid
-  todoSummary <- Just <$> genFullSummary
-  todoURL <- Just <$> genValid
-  todoRecurrenceRules <- S.singleton <$> (genFullUntilFor start >>= genFullRecurrenceRule start)
-  let todoDateTimeDueDuration = Just $ either (Left . dateTimeDueFromEither) Right dueOrDuration
-  todoAttachments <- genFullAttachments
-  todoAttendees <- S.singleton <$> genFullAttendee
-  todoCategories <- S.singleton <$> genFullCategories
-  todoComments <- S.singleton <$> genFullComment
-  todoContacts <- S.singleton <$> genFullContact
-  todoExceptionDateTimes <- genFullExceptionDateTimes tzid
-  todoRequestStatusses <- S.singleton <$> genFullRequestStatus
-  todoRelatedTos <- genFullRelatedTos
-  todoResources <- S.singleton <$> genFullResources
-  todoRecurrenceDateTimes <- genFullRecurrenceDateTimes tzid
-  todoColor <- Just <$> genValid
-  todoConferences <- pure <$> genFullConference
-  todoImages <- genFullImages
-  todoConcepts <- S.singleton <$> genValid
-  todoLinks <- genFullLinks
-  todoReferenceIdentifiers <- S.singleton <$> genValid
-  todoOtherProperties <- genFullOtherProperties
-  todoAlarms <- genFullAlarms
-  pure Todo {..}
+  (propertiesSize, alarmsSize) <- sized genSplit
+  todoAlarms <- resize alarmsSize genFullAlarms
+  resize propertiesSize $ do
+    todoDateTimeStamp <- genValid
+    todoUID <- genUID
+    todoClassification <- genFullClassification
+    todoCompleted <- Just <$> genValid
+    todoCreated <- Just <$> genValid
+    todoDescription <- Just <$> genFullDescription
+    let todoDateTimeStart = Just start
+    todoGeographicPosition <- Just <$> genFullGeographicPosition
+    todoLastModified <- Just <$> genValid
+    todoLocation <- Just <$> genFullLocation
+    todoOrganizer <- Just <$> genFullOrganizer
+    todoPercentComplete <- Just <$> genValid
+    todoPriority <- genValid `suchThat` (/= defaultPriority)
+    let todoRecurrenceIdentifier = Just $ fullRecurrenceIdentifier start
+    todoSequenceNumber <- genValid `suchThat` (/= defaultSequenceNumber)
+    todoStatus <- Just <$> genValid
+    todoSummary <- Just <$> genFullSummary
+    todoURL <- Just <$> genValid
+    todoRecurrenceRules <- S.singleton <$> (genFullUntilFor start >>= genFullRecurrenceRule start)
+    let todoDateTimeDueDuration = Just $ either (Left . dateTimeDueFromEither) Right dueOrDuration
+    todoAttachments <- genFullAttachments
+    todoAttendees <- S.singleton <$> genFullAttendee
+    todoCategories <- S.singleton <$> genFullCategories
+    todoComments <- S.singleton <$> genFullComment
+    todoContacts <- S.singleton <$> genFullContact
+    todoExceptionDateTimes <- genFullExceptionDateTimes tzid
+    todoRequestStatusses <- S.singleton <$> genFullRequestStatus
+    todoRelatedTos <- genFullRelatedTos
+    todoResources <- S.singleton <$> genFullResources
+    todoRecurrenceDateTimes <- genFullRecurrenceDateTimes tzid
+    todoColor <- Just <$> genValid
+    todoConferences <- pure <$> genFullConference
+    todoImages <- genFullImages
+    todoConcepts <- S.singleton <$> genValid
+    todoLinks <- genFullLinks
+    todoReferenceIdentifiers <- S.singleton <$> genValid
+    todoOtherProperties <- genFullOtherProperties
+    pure Todo {..}
+
+-- | A journal for each form of start
+genFullJournals :: TimeZoneIdentifierParam -> StartsAndEnds -> Gen [Journal]
+genFullJournals tzid (StartsAndEnds date floating utc zoned) = do
+  (dateSize, floatingSize, utcSize, zonedSize) <- sized genSplit4
+  sequence
+    [ resize dateSize $ genFullJournal tzid (startAndEndStart date),
+      resize floatingSize $ genFullJournal tzid (startAndEndStart floating),
+      resize utcSize $ genFullJournal tzid (startAndEndStart utc),
+      resize zonedSize $ genFullJournal tzid (startAndEndStart zoned)
+    ]
 
 genFullJournal :: TimeZoneIdentifierParam -> DateTimeStart -> Gen Journal
 genFullJournal tzid start = do
@@ -433,21 +529,23 @@ genFullTimeZone timeZoneId = do
   let _ = \case
         TimeZoneObservanceStandard (Standard _) -> ()
         TimeZoneObservanceDaylight (Daylight _) -> ()
-  timeZoneLastModified <- Just <$> genValid
-  timeZoneURL <- Just <$> genValid
-  standard <- genFullObservance (tzidParam timeZoneId)
-  daylight <- genFullObservance (tzidParam timeZoneId)
+  (propertiesSize, standardSize, daylightSize) <- sized genSplit3
+  standard <- resize standardSize $ genFullObservance (tzidParam timeZoneId)
+  daylight <- resize daylightSize $ genFullObservance (tzidParam timeZoneId)
   let timeZoneObservances =
         S.fromList
           [ TimeZoneObservanceStandard (Standard standard),
             TimeZoneObservanceDaylight (Daylight daylight)
           ]
-  timeZoneRelatedTos <- genFullRelatedTos
-  timeZoneConcepts <- S.singleton <$> genValid
-  timeZoneLinks <- genFullLinks
-  timeZoneReferenceIdentifiers <- S.singleton <$> genValid
-  timeZoneOtherProperties <- genFullOtherProperties
-  pure TimeZone {..}
+  resize propertiesSize $ do
+    timeZoneLastModified <- Just <$> genValid
+    timeZoneURL <- Just <$> genValid
+    timeZoneRelatedTos <- genFullRelatedTos
+    timeZoneConcepts <- S.singleton <$> genValid
+    timeZoneLinks <- genFullLinks
+    timeZoneReferenceIdentifiers <- S.singleton <$> genValid
+    timeZoneOtherProperties <- genFullOtherProperties
+    pure TimeZone {..}
 
 genFullObservance :: TimeZoneIdentifierParam -> Gen Observance
 genFullObservance tzid = do
@@ -478,10 +576,11 @@ genFullAlarms = do
   let _ = \case
         TriggerDuration _ _ -> ()
         TriggerDateTime _ -> ()
-  relative <- TriggerDuration AlarmTriggerRelationshipEnd <$> genValid
-  absolute <- TriggerDateTime <$> genValid
-  attachments <- genFullAttachments
-  other <- (ActionOther <$> genToken) `suchThat` isValid
+  (valuesSize, audioSize, displaySize, emailSize, otherSize) <- sized genSplit5
+  relative <- resize valuesSize $ TriggerDuration AlarmTriggerRelationshipEnd <$> genValid
+  absolute <- resize valuesSize $ TriggerDateTime <$> genValid
+  attachments <- resize valuesSize genFullAttachments
+  other <- resize valuesSize $ (ActionOther <$> genToken) `suchThat` isValid
   -- [RFC 5545 section 3.6.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.6)
   --
   -- @
@@ -489,12 +588,12 @@ genFullAlarms = do
   -- only one "ATTACH" property, which MUST point to a sound resource,
   -- which is rendered when the alarm is triggered.
   -- @
-  sound <- AttachmentURI . Just . FormatType (RegName "audio") <$> genValid <*> genValid
+  sound <- resize valuesSize $ AttachmentURI . Just . FormatType (RegName "audio") <$> genValid <*> genValid
   sequence
-    [ genFullAlarm ActionAudio relative (S.singleton sound),
-      genFullAlarm ActionDisplay absolute attachments,
-      genFullAlarm ActionEmail relative attachments,
-      genFullAlarm other absolute attachments
+    [ resize audioSize $ genFullAlarm ActionAudio relative (S.singleton sound),
+      resize displaySize $ genFullAlarm ActionDisplay absolute attachments,
+      resize emailSize $ genFullAlarm ActionEmail relative attachments,
+      resize otherSize $ genFullAlarm other absolute attachments
     ]
 
 genFullAlarm :: Action -> Trigger -> Set Attachment -> Gen Alarm
