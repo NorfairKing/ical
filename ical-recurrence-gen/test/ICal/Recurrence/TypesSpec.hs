@@ -69,5 +69,6 @@ spec = do
               RecurrenceFixableErrorByDayNumeric (ByDaySpecific 2 Monday),
               RecurrenceFixableErrorIdentifierUnmatched (UID "0") date,
               RecurrenceFixableErrorIdentifierDuplicate (UID "0") date,
-              RecurrenceFixableErrorMultipleSeries (UID "0")
+              RecurrenceFixableErrorMultipleSeries (UID "0"),
+              RecurrenceFixableErrorNotLeapSecond (UTCOffset 3600) localTime
             ]

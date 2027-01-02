@@ -11,6 +11,7 @@ import qualified Data.Map.Strict as M
 import qualified Data.Set as S
 import qualified Data.Text as T
 import qualified Data.Time as Time
+import Data.Void
 import ICal (parseComponentFromText)
 import ICal.Component
 import ICal.Component.Gen ()
@@ -18,6 +19,7 @@ import ICal.Parameter (TimeZoneIdentifierParam)
 import ICal.Property
 import ICal.PropertyType
 import ICal.Recurrence
+import ICal.Repair (infallible)
 import ICal.WholeTime
 import System.Timeout (timeout)
 import Test.QuickCheck (choose, forAll)
@@ -171,8 +173,8 @@ spec = do
                       if lt < max start gapEnd
                         then fromOffset
                         else toOffset
-                resolved <- shouldConform $ resolveLocalTime tz lt
-                resolved `shouldBe` utcOffsetLocalTimeToUTC expectedOffset lt
+                runConformLenient (resolveLocalTime tz lt)
+                  `shouldBe` runConformLenient (utcOffsetLocalTimeToUTC expectedOffset <$> infallible (localTimeAtOffset expectedOffset lt))
 
     it "uses the offset on the right side of the onset, for any single-daylight-observance timezone" $
       forAllValid $ \tzid ->
@@ -195,8 +197,8 @@ spec = do
                       if lt < max start gapEnd
                         then fromOffset
                         else toOffset
-                resolved <- shouldConform $ resolveLocalTime tz lt
-                resolved `shouldBe` utcOffsetLocalTimeToUTC expectedOffset lt
+                runConformLenient (resolveLocalTime tz lt)
+                  `shouldBe` runConformLenient (utcOffsetLocalTimeToUTC expectedOffset <$> infallible (localTimeAtOffset expectedOffset lt))
 
   describe "chooseResolutionOffset'" $ do
     let day = Time.fromGregorian 2023 10 29
@@ -249,8 +251,8 @@ spec = do
     -- TZOFFSETTO, so there is no transition and nothing but the offset is in
     -- play.
     let day = Time.fromGregorian 2020 06 30
-    let roundTrip :: UTCOffset -> WholeLocalTime -> IO WholeLocalTime
-        roundTrip offset lt = shouldConform $ do
+    let roundTrip :: UTCOffset -> WholeLocalTime -> Either RecurrenceError (WholeLocalTime, Notes RecurrenceFixableError Void)
+        roundTrip offset lt = runConformLenient $ do
           let tz =
                 makeTimeZone
                   (TimeZoneIdentifier "Test/Fixed")
@@ -265,16 +267,28 @@ spec = do
           unresolveUTCTime tz resolved
     it "survives at the end of the day at a zero offset" $
       roundTrip (UTCOffset 0) (WholeLocalTime day (WholeTimeOfDay 23 59 60))
-        `shouldReturn` WholeLocalTime day (WholeTimeOfDay 23 59 60)
+        `shouldBe` Right (WholeLocalTime day (WholeTimeOfDay 23 59 60), mempty)
     it "survives at the end of the day in UTC at a non-zero offset" $
       roundTrip (UTCOffset 3600) (WholeLocalTime day (WholeTimeOfDay 00 59 60))
-        `shouldReturn` WholeLocalTime day (WholeTimeOfDay 00 59 60)
+        `shouldBe` Right (WholeLocalTime day (WholeTimeOfDay 00 59 60), mempty)
     it "is read as the second 59 earlier in the day" $
       roundTrip (UTCOffset 0) (WholeLocalTime day (WholeTimeOfDay 00 00 60))
-        `shouldReturn` WholeLocalTime day (WholeTimeOfDay 00 00 59)
+        `shouldBe` Right
+          ( WholeLocalTime day (WholeTimeOfDay 00 00 59),
+            Notes
+              { notesFixableErrors = [RecurrenceFixableErrorNotLeapSecond (UTCOffset 0) (WholeLocalTime day (WholeTimeOfDay 00 00 60))],
+                notesWarnings = []
+              }
+          )
     it "is read as the second 59 at the end of the day at a non-zero offset" $
       roundTrip (UTCOffset 3600) (WholeLocalTime day (WholeTimeOfDay 23 59 60))
-        `shouldReturn` WholeLocalTime day (WholeTimeOfDay 23 59 59)
+        `shouldBe` Right
+          ( WholeLocalTime day (WholeTimeOfDay 23 59 59),
+            Notes
+              { notesFixableErrors = [RecurrenceFixableErrorNotLeapSecond (UTCOffset 3600) (WholeLocalTime day (WholeTimeOfDay 23 59 60))],
+                notesWarnings = []
+              }
+          )
 
   describe "unresolveDateTime" $ do
     describe "an onset at an offset with seconds" $ do
@@ -369,9 +383,10 @@ spec = do
         forAll genDay $ \day ->
           forAllValid $ \timeOfDay -> do
             let localTime = WholeLocalTime day timeOfDay
-            expected <- shouldConformStrict $ runR (Time.fromGregorian 2101 01 01) [(param, zurich)] $ resolveLocalTimeR param localTime
-            shouldConformStrict (runR limit [(param, zurich)] (resolveLocalTimeR param localTime)) `shouldReturn` expected
-            shouldConformStrict (resolveLocalTime zurich localTime) `shouldReturn` expected
+            let expected = runConformLenient $ runR (Time.fromGregorian 2101 01 01) [(param, zurich)] $ resolveLocalTimeR param localTime
+            void expected `shouldBe` Right ()
+            runConformLenient (runR limit [(param, zurich)] (resolveLocalTimeR param localTime)) `shouldBe` expected
+            runConformLenient (resolveLocalTime zurich localTime) `shouldBe` expected
     it "unresolves a UTC time to the same local time, whatever the limit" $
       forAll genDay $ \limit ->
         forAll genDay $ \day ->

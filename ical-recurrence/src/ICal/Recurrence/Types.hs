@@ -244,6 +244,16 @@ data RecurrenceFixableError
     RecurrenceFixableErrorIdentifierDuplicate !UID !DateTimeStart
   | -- | Two components of one UID with no RECURRENCE-ID between them
     RecurrenceFixableErrorMultipleSeries !UID
+  | -- | A local time with the second 60 that is not a leap second at its offset
+    -- from UTC, which was read as the second 59
+    --
+    -- [section 3.3.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.5)
+    --
+    -- @
+    -- A time value MUST only specify the second 60 when specifying a
+    -- positive leap second.
+    -- @
+    RecurrenceFixableErrorNotLeapSecond !UTCOffset !WholeLocalTime
   deriving (Show, Eq, Ord)
 
 instance Exception RecurrenceFixableError where
@@ -260,6 +270,14 @@ instance Exception RecurrenceFixableError where
     -- [check:ref RecurrenceFixableErrorIdentifierDuplicate]
     RecurrenceFixableErrorIdentifierDuplicate uid start ->
       unwords ["Multiple components with", show @UID uid, "override the same instance:", show @DateTimeStart start]
+    -- [check:ref RecurrenceFixableErrorNotLeapSecond]
+    RecurrenceFixableErrorNotLeapSecond offset localTime ->
+      unwords
+        [ "The local time has the second 60, but is not a leap second, because those are at 23:59:60 in UTC, so it was read as the second 59:",
+          show @WholeLocalTime localTime,
+          "at the offset",
+          show @UTCOffset offset
+        ]
     -- [check:ref RecurrenceFixableErrorMultipleSeries]
     RecurrenceFixableErrorMultipleSeries uid ->
       unwords ["Multiple components with", show @UID uid, "have no RECURRENCE-ID."]

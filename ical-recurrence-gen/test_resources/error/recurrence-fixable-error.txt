@@ -6,3 +6,4 @@ The number of a week day was ignored, because its recurrence rule cannot have on
 The component with UID {unUID = "0"} overrides an instance that is not in its series: DateTimeStartDate (Date {unDate = 2020-01-01})
 Multiple components with UID {unUID = "0"} override the same instance: DateTimeStartDate (Date {unDate = 2020-01-01})
 Multiple components with UID {unUID = "0"} have no RECURRENCE-ID.
+The local time has the second 60, but is not a leap second, because those are at 23:59:60 in UTC, so it was read as the second 59: WholeLocalTime {wholeLocalTimeDay = 2020-01-01, wholeLocalTimeTimeOfDay = WholeTimeOfDay {wholeTimeOfDayHour = 10, wholeTimeOfDayMinute = 0, wholeTimeOfDaySecond = 0}} at the offset UTCOffset {unUTCOffset = 3600}
