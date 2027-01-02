@@ -1,5 +1,5 @@
 An alarm did not parse, so it was omitted:
-Missing ATTENDEE for alarm with EMAIL ACTION
+Missing ATTENDEE with a mailto URI that has an email address for alarm with EMAIL ACTION
 BEGIN:VALARM
 ACTION:EMAIL
 DESCRIPTION:Body

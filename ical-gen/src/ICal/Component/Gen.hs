@@ -573,7 +573,7 @@ genAlarmIn timeZones anchors = do
     ActionEmail -> do
       alarmDescription <- Just <$> genValid
       alarmSummary <- Just <$> genValid
-      alarmAttendees <- S.insert <$> genValid <*> genValid
+      alarmAttendees <- S.fromList . NE.toList <$> genNonEmptyOf genEmailAttendee
       pure Alarm {..}
     ActionOther _ -> do
       alarmDescription <- genValid

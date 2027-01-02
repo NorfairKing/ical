@@ -412,6 +412,13 @@
   reason why.
   Before, one alarm without an `ACTION` or `TRIGGER`, for example, made the
   whole calendar fail to parse.
+* An `Alarm` with the action `EMAIL` is valid only if each of its attendees is a
+  mailto URI with an email address, as RFC 5545 section 3.6.6 requires. This is
+  a breaking change.
+  Strict parsing refuses any other `ATTENDEE` in such an alarm. Lenient parsing
+  omits it, reporting `CalendarParseFixableErrorEmailAlarmAttendeeOmitted`, and
+  omits the alarm if it has no other `ATTENDEE`.
+  `calAddressHasEmailAddress` checks an address.
 
 * `CATEGORIES` and `RESOURCES` hold at least one text, as the grammar requires:
   `categories` and `resources` are `NonEmpty`s, and `makeCategories` and

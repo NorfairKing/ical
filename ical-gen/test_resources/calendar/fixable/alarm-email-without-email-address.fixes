@@ -1,0 +1,10 @@
+An alarm did not parse, so it was omitted:
+Missing ATTENDEE with a mailto URI that has an email address for alarm with EMAIL ACTION
+BEGIN:VALARM
+ACTION:EMAIL
+ATTENDEE:https://example.com/users/a
+DESCRIPTION:The meeting starts soon
+SUMMARY:Reminder
+TRIGGER:-PT15M
+END:VALARM
+

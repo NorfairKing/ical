@@ -11,6 +11,7 @@ module ICal.PropertyType.CalAddress
     parseCalAddress,
     renderCalAddress,
     isMailtoCalAddress,
+    calAddressHasEmailAddress,
   )
 where
 
@@ -144,3 +145,38 @@ isMailtoCalAddress (CalAddress uri) =
         && case Network.uriQuery uri of
           "" -> True
           _ : headers -> all isHeader (T.splitOn "&" (T.pack headers))
+
+-- | Whether a calendar address is a mailto URI with an email address in it.
+--
+-- The grammar allows a mailto URI without any recipient, and one with its
+-- recipients in a header instead.
+--
+-- [RFC 2368 section 2](https://datatracker.ietf.org/doc/html/rfc2368#section-2)
+--
+-- @
+-- "#mailbox" is as specified in RFC 822 [RFC822]. This means that it
+-- consists of zero or more comma-separated mail addresses, possibly
+-- including "phrase" and "comment" components.
+-- [...]
+-- "hname" and "hvalue" are encodings of an RFC 822 header name and
+-- value, respectively.
+-- [...]
+-- Also note that it is legal to specify both "to" and an "hname" whose
+-- value is "to".
+-- @
+--
+-- This does not parse the recipients. It only looks for an @\@@ with text on
+-- both sides, which every email address has.
+calAddressHasEmailAddress :: CalAddress -> Bool
+calAddressHasEmailAddress address@(CalAddress uri) =
+  let decoded :: Text -> Text
+      decoded = T.pack . Network.unEscapeString . T.unpack
+      headers :: [(Text, Text)]
+      headers = map (T.breakOn "=") (T.splitOn "&" (T.drop 1 (T.pack (Network.uriQuery uri))))
+      recipients :: [Text]
+      recipients = T.pack (Network.uriPath uri) : [T.drop 1 value | (name, value) <- headers, CI.mk (decoded name) == "to"]
+      hasEmailAddress :: Text -> Bool
+      hasEmailAddress recipient =
+        let (localPart, domain) = T.breakOn "@" recipient
+         in not (T.null localPart) && T.length domain > 1
+   in isMailtoCalAddress address && any (hasEmailAddress . decoded) recipients

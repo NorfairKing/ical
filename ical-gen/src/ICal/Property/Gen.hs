@@ -32,6 +32,7 @@ import ICal.Parameter.Gen ()
 import ICal.Property
 import ICal.Property.Other
 import ICal.PropertyType
+import ICal.PropertyType.CalAddress.Gen (genEmailCalAddress)
 import ICal.PropertyType.Gen
 import ICal.PropertyType.RecurrenceRule.Gen (genRecurrenceRuleWith)
 import ICal.Shrink.Gen
@@ -217,6 +218,10 @@ instance GenValid Attendee where
 instance GenValid BareAttendee where
   genValid = genValidStructurallyWithoutExtraChecking
   shrinkValid = shrinkValidFieldByField
+
+-- | An attendee that an alarm with the action EMAIL can have
+genEmailAttendee :: Gen BareAttendee
+genEmailAttendee = BareAttendee <$> genEmailCalAddress <*> genValid <*> genValid
 
 instance GenValid Contact where
   shrinkValid = shrinkValidFieldByField

@@ -1,0 +1,2 @@
+Every ATTENDEE of an EMAIL alarm must be a mailto URI with an email address. This one was not, so it was omitted: BareAttendee {bareAttendeeCalAddress = CalAddress {unCalAddress = https://example.com/users/a}, bareAttendeeLanguage = Nothing, bareAttendeeEmails = []}
+Every ATTENDEE of an EMAIL alarm must be a mailto URI with an email address. This one was not, so it was omitted: BareAttendee {bareAttendeeCalAddress = CalAddress {unCalAddress = mailto:}, bareAttendeeLanguage = Just (Language {unLanguage = ParamValueUnquoted "en"}), bareAttendeeEmails = []}

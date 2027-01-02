@@ -282,7 +282,7 @@ vobjectExclusions =
       "commas in the URIs of calendars and the attendees of alarms"
       ( changes (inCalendar ["URL:https://example.com/a,b"])
           :| [ changes (inCalendar ["SOURCE;VALUE=URI:https://example.com/a,b"]),
-               changes (inAlarm ["ACTION:EMAIL", "TRIGGER:-PT5M", "DESCRIPTION:a", "SUMMARY:a", "ATTENDEE:mailto:a,b@example.com"])
+               rendersInvalid (inAlarm ["ACTION:EMAIL", "TRIGGER:-PT5M", "DESCRIPTION:a", "SUMMARY:a", "ATTENDEE:mailto:a,b@example.com"])
              ]
       )
       ( (\calendar -> calendar {calendarURL = mfilter (hasNoTextSpecials . contentLineValueRaw . propertyB) (calendarURL calendar)})
