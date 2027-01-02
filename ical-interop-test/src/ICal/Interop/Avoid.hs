@@ -231,7 +231,7 @@ withPlainTimeZoneIdentifiers canKeep calendar =
       isKept :: TimeZoneIdentifier -> Bool
       isKept identifier =
         all canKeep $
-          unTimeZoneIdentifier identifier
+          unTextValue (unTimeZoneIdentifier identifier)
             : [ CI.original (paramValueCI (unTimeZoneIdentifierParam param))
               | param <- params,
                 timeZoneIdentifierParamRefersTo param identifier
@@ -239,9 +239,9 @@ withPlainTimeZoneIdentifiers canKeep calendar =
       (kept, replaced) = partition isKept identifiers
       plainIdentifiers =
         filter
-          (`notElem` map (CI.mk . unTimeZoneIdentifier) kept)
+          (`notElem` map (CI.mk . unTextValue . unTimeZoneIdentifier) kept)
           [CI.mk (T.pack (concat ["tz", show @Int number])) | number <- [1 ..]]
-      replacements = M.fromList (zip replaced (map (TimeZoneIdentifier . CI.original) plainIdentifiers))
+      replacements = M.fromList (zip replaced (map (TimeZoneIdentifier . TextValue . CI.original) plainIdentifiers))
       replaceParam :: TimeZoneIdentifierParam -> TimeZoneIdentifierParam
       replaceParam param =
         maybe param tzidParam $
@@ -354,12 +354,15 @@ withoutBackslashesBeforeSeparators :: Calendar -> Calendar
 withoutBackslashesBeforeSeparators =
   everywhere (\c -> c {categories = withoutBackslashBeforeComma (categories c)})
     . everywhere (\r -> r {resources = withoutBackslashBeforeComma (resources r)})
-    . everywhere (\rs -> rs {requestStatusDescription = T.dropWhileEnd (== '\\') (requestStatusDescription rs)})
+    . everywhere (\rs -> rs {requestStatusDescription = withoutTrailingBackslashes (requestStatusDescription rs)})
 
-withoutBackslashBeforeComma :: NonEmpty Text -> NonEmpty Text
+withoutBackslashBeforeComma :: NonEmpty TextValue -> NonEmpty TextValue
 withoutBackslashBeforeComma values =
   let lastValue :| before = NE.reverse values
-   in NE.prependList (reverse (map (T.dropWhileEnd (== '\\')) before)) (lastValue :| [])
+   in NE.prependList (reverse (map withoutTrailingBackslashes before)) (lastValue :| [])
+
+withoutTrailingBackslashes :: TextValue -> TextValue
+withoutTrailingBackslashes = TextValue . T.dropWhileEnd (== '\\') . unTextValue
 
 -- | Leaves out the other properties whose value has a value type that an
 -- implementation does not handle.
@@ -371,7 +374,7 @@ withoutOtherPropertiesOfType isAvoided =
   M.mapMaybe (NE.nonEmpty . NE.filter (not . isAvoided . otherPropertyValueType . otherPropertyValue))
 
 -- | Changes the text of an other property of value type TEXT.
-mapOtherPropertyText :: (Text -> Text) -> OtherPropertyValue -> OtherPropertyValue
+mapOtherPropertyText :: (TextValue -> TextValue) -> OtherPropertyValue -> OtherPropertyValue
 mapOtherPropertyText f = \case
   OtherPropertyValueText t -> OtherPropertyValueText (f t)
   v@(OtherPropertyValueBinary _) -> v

@@ -14,6 +14,7 @@ import Control.Arrow (left)
 import Control.Exception
 import Control.Monad
 import qualified Data.ByteString as SB
+import qualified Data.CaseInsensitive as CI
 import qualified Data.DList as DList
 import Data.GenValidity
 import Data.GenValidity.CaseInsensitive ()
@@ -45,8 +46,7 @@ import Test.Syd
 import Test.Syd.Validity
 
 instance GenValid ComponentName where
-  genValid = genValidStructurallyWithoutExtraChecking
-  shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
+  genValid = ComponentName . CI.mk . unTextValue <$> genValid
 
 instance GenValid Component where
   shrinkValid = shrinkValidStructurallyWithoutExtraFiltering

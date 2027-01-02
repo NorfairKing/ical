@@ -179,8 +179,8 @@ vobjectExclusions =
           :| [ changes (inEvent ["REQUEST-STATUS:2.0;a;"])
              ]
       )
-      ( everywhere (\r -> r {requestStatusDescription = if T.null (requestStatusDescription r) then "x" else requestStatusDescription r})
-          . everywhere (\requestStatus -> requestStatus {requestStatusExceptionData = mfilter (not . T.null) (requestStatusExceptionData requestStatus)})
+      ( everywhere (\r -> r {requestStatusDescription = if T.null (unTextValue (requestStatusDescription r)) then "x" else requestStatusDescription r})
+          . everywhere (\requestStatus -> requestStatus {requestStatusExceptionData = mfilter (not . T.null . unTextValue) (requestStatusExceptionData requestStatus)})
       ),
     -- vobject crashes when it renders a BINARY value of a property that it
     -- does not know.
@@ -491,9 +491,9 @@ isReadAsTextAttachment attachment = case attachment of
   AttachmentURI _ _ -> hasNoTextSpecials (contentLineValueRaw (propertyB attachment))
   AttachmentBinary _ _ -> False
 
-withoutTrailingEmptyTexts :: NonEmpty Text -> NonEmpty Text
+withoutTrailingEmptyTexts :: NonEmpty TextValue -> NonEmpty TextValue
 withoutTrailingEmptyTexts texts =
-  fromMaybe (NE.head texts :| []) (NE.nonEmpty (reverse (dropWhile T.null (reverse (NE.toList texts)))))
+  fromMaybe (NE.head texts :| []) (NE.nonEmpty (reverse (dropWhile (T.null . unTextValue) (reverse (NE.toList texts)))))
 
 withAtMostOneDaylightWithoutStandard :: Set TimeZoneObservance -> Set TimeZoneObservance
 withAtMostOneDaylightWithoutStandard observances =

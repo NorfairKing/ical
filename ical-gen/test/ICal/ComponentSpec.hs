@@ -31,8 +31,10 @@ import Test.Syd.Validity
 
 spec :: Spec
 spec = do
-  describe "ComponentName" $
+  describe "ComponentName" $ do
     genValidSpec @ComponentName
+    it "considers a control character invalid" $
+      shouldBeInvalid (ComponentName "\SUB")
   describe "Component" $ do
     genValidSpec @Component
     it "roundtrips through content lines" $

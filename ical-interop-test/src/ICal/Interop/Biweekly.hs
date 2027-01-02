@@ -179,7 +179,7 @@ biweeklyExclusions =
     exclusion
       "a REQUEST-STATUS without exception data"
       (changes (inEvent ["REQUEST-STATUS:2.0;Success"]) :| [])
-      (everywhere (\requestStatus -> requestStatus {requestStatusExceptionData = Just (fromMaybe T.empty (requestStatusExceptionData requestStatus))})),
+      (everywhere (\requestStatus -> requestStatus {requestStatusExceptionData = Just (fromMaybe "" (requestStatusExceptionData requestStatus))})),
     -- biweekly drops an INTERVAL or a COUNT that does not fit in a signed
     -- 32-bit integer.
     exclusion

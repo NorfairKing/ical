@@ -1,6 +1,8 @@
 {-# LANGUAGE BangPatterns #-}
-{-# LANGUAGE DerivingVia #-}
+{-# LANGUAGE DeriveGeneric #-}
+{-# LANGUAGE DerivingStrategies #-}
 {-# LANGUAGE FlexibleInstances #-}
+{-# LANGUAGE GeneralizedNewtypeDeriving #-}
 {-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE ScopedTypeVariables #-}
@@ -12,6 +14,7 @@ module ICal.PropertyType.Class
   ( PropertyTypeParseError (..),
     PropertyTypeFixableError (..),
     IsPropertyType (..),
+    TextValue (..),
 
     -- * Helpers for defining IsPropertyType
 
@@ -36,7 +39,6 @@ module ICal.PropertyType.Class
     -- ** Other
     proxyOf,
     escapeText,
-    validateTextValue,
     parseText,
     asciiToUpper,
     splitOnCommas,
@@ -47,6 +49,7 @@ module ICal.PropertyType.Class
 where
 
 import Conformance
+import Control.DeepSeq
 import Control.Exception
 import Control.Monad (forM_, unless, when)
 import Data.Bits (Bits, toIntegralSized)
@@ -61,6 +64,7 @@ import Data.Set (Set)
 import qualified Data.Set as S
 import Data.Set.NonEmpty (NESet)
 import qualified Data.Set.NonEmpty as NES
+import Data.String (IsString)
 import Data.Text (Text)
 import qualified Data.Text as T
 import Data.Time as Time
@@ -68,6 +72,7 @@ import Data.Validity
 import Data.Validity.Text (decorateText)
 import Data.Validity.Time ()
 import Data.Void
+import GHC.Generics (Generic)
 import ICal.ContentLine
 import ICal.Parameter.Class
 import ICal.Parameter.ValueDataType
@@ -624,7 +629,37 @@ instance IsPropertyType Bool where
 --
 --     Project XYZ Final Review\nConference Room - 3B\nCome Prepared.
 -- @
-instance IsPropertyType Text where
+newtype TextValue = TextValue {unTextValue :: Text}
+  deriving stock (Eq, Ord, Generic)
+  deriving newtype (Show, IsString)
+
+instance Validity TextValue where
+  validate = validateTextValue
+
+-- | A TEXT value holds no CONTROL character but HTAB, and the LF that it
+-- escapes.
+--
+-- [section 3.3.11](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.11)
+--
+-- @
+--     TSAFE-CHAR = WSP / %x21 / %x23-2B / %x2D-39 / %x3C-5B /
+--                  %x5D-7E / NON-US-ASCII
+--        ; Any character except CONTROLs not needed by the current
+--        ; character set, DQUOTE, ";", ":", "\", ","
+-- @
+{-# ANN validateTextValue ("DisableMutations" :: String) #-}
+validateTextValue :: TextValue -> Validation
+validateTextValue x =
+  mconcat
+    [ genericValidate x,
+      decorateText (unTextValue x) $ \c ->
+        declare "The character can be part of a TEXT value" $
+          c == '\t' || c == '\n' || not (Char.ord c < 0x20 || c == '\DEL')
+    ]
+
+instance NFData TextValue
+
+instance IsPropertyType TextValue where
   propertyTypeValueType Proxy = ValueDataTypeText
 
   -- [section 3.3.11](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.11)
@@ -642,7 +677,7 @@ instance IsPropertyType Text where
   --    ; Any character except CONTROLs not needed by the current
   --    ; character set, DQUOTE, ";", ":", "\", ","
   -- @
-  propertyTypeP = infallible . parseText . contentLineValueRaw
+  propertyTypeP = fmap TextValue . infallible . parseText . contentLineValueRaw
 
   -- [section 3.3.11](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.11)
   --
@@ -659,7 +694,7 @@ instance IsPropertyType Text where
   --    ; Any character except CONTROLs not needed by the current
   --    ; character set, DQUOTE, ";", ":", "\", ","
   -- @
-  propertyTypeB = mkSimpleContentLineValue . escapeText
+  propertyTypeB = mkSimpleContentLineValue . escapeText . unTextValue
 
 -- | [section 3.1.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1.1)
 --
@@ -846,24 +881,6 @@ typedPropertyTypeB =
 -- ; \\ encodes \, \N or \n encodes newline
 -- ; \; encodes ;, \, encodes ,
 -- @
--- | A TEXT value holds no CONTROL character but HTAB, and the LF that it
--- escapes.
---
--- [section 3.3.11](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.11)
---
--- @
---     TSAFE-CHAR = WSP / %x21 / %x23-2B / %x2D-39 / %x3C-5B /
---                  %x5D-7E / NON-US-ASCII
---        ; Any character except CONTROLs not needed by the current
---        ; character set, DQUOTE, ";", ":", "\", ","
--- @
-{-# ANN validateTextValue ("DisableMutations" :: String) #-}
-validateTextValue :: Text -> Validation
-validateTextValue t =
-  decorateText t $ \c ->
-    declare "The character can be part of a TEXT value" $
-      c == '\t' || c == '\n' || not (Char.ord c < 0x20 || c == '\DEL')
-
 escapeText :: Text -> Text
 escapeText = T.concatMap go
   where

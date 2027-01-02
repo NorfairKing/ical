@@ -162,7 +162,7 @@ spec = do
         forAllValid $ \freeBusy ->
           forAllValid $ \start ->
             forAllValid $ \end -> do
-              let tzid = TimeZoneIdentifierParam (ParamValueQuoted (unTimeZoneIdentifier (timeZoneId timeZone)))
+              let tzid = TimeZoneIdentifierParam (ParamValueQuoted (unTextValue (unTimeZoneIdentifier (timeZoneId timeZone))))
               let component = componentB (freeBusy :: FreeBusy)
               let offsets = timeZoneUTCOffsets timeZone
               let timeZones = CalendarTimeZones [(timeZoneId timeZone, offsets)]

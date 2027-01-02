@@ -366,6 +366,8 @@ instance Everywhere Standard
 
 instance Everywhere Summary
 
+instance Everywhere TextValue
+
 instance Everywhere Time
 
 instance Everywhere TimeZone

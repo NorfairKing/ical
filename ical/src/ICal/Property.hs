@@ -801,7 +801,7 @@ propertyParamListP clv =
 delimiterP ::
   forall property.
   (IsProperty property) =>
-  (Text -> property) ->
+  (TextValue -> property) ->
   (ContentLineValue -> Conform PropertyParseError PropertyFixableError Void property)
 delimiterP func clv =
   infallible (omitDelimiterParameters (propertyName (Proxy :: Proxy property)) clv) >>= wrapPropertyTypeP func
@@ -817,7 +817,7 @@ omitDelimiterParameters delimiterName clv = do
   pure clv {contentLineValueParams = M.empty}
 
 -- | BEGIN of a calendar property
-newtype Begin = Begin {unBegin :: Text}
+newtype Begin = Begin {unBegin :: TextValue}
   deriving (Show, Eq, Ord, Generic)
 
 instance Validity Begin
@@ -846,7 +846,7 @@ instance IsProperty Begin where
   propertyB = propertyTypeB . unBegin
 
 -- | END of a calendar property
-newtype End = End {unEnd :: Text}
+newtype End = End {unEnd :: TextValue}
   deriving (Show, Eq, Ord, Generic)
 
 instance Validity End
@@ -931,7 +931,7 @@ instance IsProperty CalendarScale where
   --
   -- calvalue   = "GREGORIAN"
   -- @
-  propertyP = viaPropertyTypeP $ \t ->
+  propertyP = viaPropertyTypeP $ \(TextValue t) ->
     case asciiToUpper t of
       "GREGORIAN" -> pure CalendarScaleGregorian
       _ -> unfixableError $ PropertyParseErrorUnknownCalendarScale t
@@ -947,7 +947,7 @@ instance IsProperty CalendarScale where
   -- @
   propertyB =
     propertyTypeB . \case
-      CalendarScaleGregorian -> "GREGORIAN" :: Text
+      CalendarScaleGregorian -> "GREGORIAN" :: TextValue
 
 -- | Default Calendar Scale
 --
@@ -1037,7 +1037,7 @@ instance IsProperty Method where
   --
   -- metvalue   = iana-token
   -- @
-  propertyP = wrapPropertyTypeP Method
+  propertyP = wrapPropertyTypeP (Method . unTextValue)
 
   -- [section 3.7.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.7.2)
   --
@@ -1048,7 +1048,7 @@ instance IsProperty Method where
   --
   -- metvalue   = iana-token
   -- @
-  propertyB = propertyTypeB . unMethod
+  propertyB = propertyTypeB . TextValue . unMethod
 
 -- | X-WR-TIMEZONE
 --
@@ -1060,19 +1060,10 @@ instance IsProperty Method where
 --
 -- Its value is a time zone identifier, matching the "TZID" of a "VTIMEZONE"
 -- component in the same calendar.
-newtype CalendarTimeZoneIdentifier = CalendarTimeZoneIdentifier {unCalendarTimeZoneIdentifier :: Text}
+newtype CalendarTimeZoneIdentifier = CalendarTimeZoneIdentifier {unCalendarTimeZoneIdentifier :: TextValue}
   deriving (Show, Eq, Ord, Generic)
 
-instance Validity CalendarTimeZoneIdentifier where
-  validate = validateCalendarTimeZoneIdentifier
-
-{-# ANN validateCalendarTimeZoneIdentifier ("DisableMutations" :: String) #-}
-validateCalendarTimeZoneIdentifier :: CalendarTimeZoneIdentifier -> Validation
-validateCalendarTimeZoneIdentifier x =
-  mconcat
-    [ genericValidate x,
-      validateTextValue (unCalendarTimeZoneIdentifier x)
-    ]
+instance Validity CalendarTimeZoneIdentifier
 
 instance NFData CalendarTimeZoneIdentifier
 
@@ -1143,19 +1134,10 @@ instance IsProperty CalendarTimeZoneIdentifier where
 --    this is a globally unique identifier; using some technique such as
 --    an FPI value, as defined in [ISO.9070.1991].
 -- @
-newtype ProductIdentifier = ProductIdentifier {unProductIdentifier :: Text}
+newtype ProductIdentifier = ProductIdentifier {unProductIdentifier :: TextValue}
   deriving (Show, Eq, Ord, Generic)
 
-instance Validity ProductIdentifier where
-  validate = validateProductIdentifier
-
-{-# ANN validateProductIdentifier ("DisableMutations" :: String) #-}
-validateProductIdentifier :: ProductIdentifier -> Validation
-validateProductIdentifier x =
-  mconcat
-    [ genericValidate x,
-      validateTextValue (unProductIdentifier x)
-    ]
+instance Validity ProductIdentifier
 
 instance NFData ProductIdentifier
 
@@ -1651,21 +1633,12 @@ instance IsProperty Attachment where
 --    the categories listed in each property value.
 -- @
 data Categories = Categories
-  { categories :: !(NonEmpty Text),
+  { categories :: !(NonEmpty TextValue),
     categoriesLanguage :: !(Maybe Language)
   }
   deriving (Show, Eq, Ord, Generic)
 
-instance Validity Categories where
-  validate = validateCategories
-
-{-# ANN validateCategories ("DisableMutations" :: String) #-}
-validateCategories :: Categories -> Validation
-validateCategories cs@Categories {..} =
-  mconcat
-    [ genericValidate cs,
-      decorateList (NE.toList categories) validateTextValue
-    ]
+instance Validity Categories
 
 instance NFData Categories
 
@@ -1698,7 +1671,7 @@ instance IsProperty Categories where
     insertMParam categoriesLanguage $
       propertyTypeNonEmptyB categories
 
-makeCategories :: NonEmpty Text -> Categories
+makeCategories :: NonEmpty TextValue -> Categories
 makeCategories categories =
   Categories
     { categories = categories,
@@ -1795,7 +1768,7 @@ data Classification
     -- Applications MUST treat x-name and iana-token values they
     -- don't recognize the same way as they would the PRIVATE value.
     -- @
-    ClassificationOther !Text
+    ClassificationOther !TextValue
   deriving (Show, Eq, Ord, Generic)
 
 instance Validity Classification where
@@ -1808,10 +1781,7 @@ validateClassification x =
     [ genericValidate x,
       case x of
         ClassificationOther other ->
-          mconcat
-            [ validateTextValue other,
-              declare "The classification is not one of the known values" $ parseClassification other == x
-            ]
+          declare "The classification is not one of the known values" $ parseClassification other == x
         ClassificationPublic -> valid
         ClassificationPrivate -> valid
         ClassificationConfidential -> valid
@@ -1855,8 +1825,8 @@ instance IsProperty Classification where
 --            / x-name
 -- ;Default is PUBLIC
 -- @
-parseClassification :: Text -> Classification
-parseClassification t = case asciiToUpper t of
+parseClassification :: TextValue -> Classification
+parseClassification t = case asciiToUpper (unTextValue t) of
   "PUBLIC" -> ClassificationPublic
   "PRIVATE" -> ClassificationPrivate
   "CONFIDENTIAL" -> ClassificationConfidential
@@ -1869,7 +1839,7 @@ parseClassification t = case asciiToUpper t of
 --            / x-name
 -- ;Default is PUBLIC
 -- @
-renderClassification :: Classification -> Text
+renderClassification :: Classification -> TextValue
 renderClassification = \case
   ClassificationPublic -> "PUBLIC"
   ClassificationPrivate -> "PRIVATE"
@@ -1935,22 +1905,13 @@ defaultClassification = ClassificationPublic
 --       their site. - - John
 -- @
 data Comment = Comment
-  { commentContents :: !Text,
+  { commentContents :: !TextValue,
     commentAlternateTextRepresentation :: !(Maybe AlternateTextRepresentation),
     commentLanguage :: !(Maybe Language)
   }
   deriving (Show, Eq, Ord, Generic)
 
-instance Validity Comment where
-  validate = validateComment
-
-{-# ANN validateComment ("DisableMutations" :: String) #-}
-validateComment :: Comment -> Validation
-validateComment x =
-  mconcat
-    [ genericValidate x,
-      validateTextValue (commentContents x)
-    ]
+instance Validity Comment
 
 instance NFData Comment
 
@@ -1986,7 +1947,7 @@ instance IsProperty Comment where
       insertMParam commentLanguage $
         propertyTypeB commentContents
 
-makeComment :: Text -> Comment
+makeComment :: TextValue -> Comment
 makeComment commentContents =
   Comment
     { commentContents = commentContents,
@@ -2073,22 +2034,13 @@ makeComment commentContents =
 --    multiple times with different "LANGUAGE" parameter values on each.
 -- @
 data Description = Description
-  { descriptionContents :: !Text,
+  { descriptionContents :: !TextValue,
     descriptionAlternateTextRepresentation :: !(Maybe AlternateTextRepresentation),
     descriptionLanguage :: !(Maybe Language)
   }
   deriving (Show, Eq, Ord, Generic)
 
-instance Validity Description where
-  validate = validateDescription
-
-{-# ANN validateDescription ("DisableMutations" :: String) #-}
-validateDescription :: Description -> Validation
-validateDescription x =
-  mconcat
-    [ genericValidate x,
-      validateTextValue (descriptionContents x)
-    ]
+instance Validity Description
 
 instance NFData Description
 
@@ -2124,7 +2076,7 @@ instance IsProperty Description where
       insertMParam descriptionLanguage $
         propertyTypeB descriptionContents
 
-makeDescription :: Text -> Description
+makeDescription :: TextValue -> Description
 makeDescription descriptionContents =
   Description
     { descriptionContents = descriptionContents,
@@ -2371,22 +2323,13 @@ renderGeographicPosition GeographicPosition {..} =
 --      Conference Room - F123\, Bldg. 002
 -- @
 data Location = Location
-  { locationContents :: !Text,
+  { locationContents :: !TextValue,
     locationAlternateTextRepresentation :: !(Maybe AlternateTextRepresentation),
     locationLanguage :: !(Maybe Language)
   }
   deriving (Show, Eq, Ord, Generic)
 
-instance Validity Location where
-  validate = validateLocation
-
-{-# ANN validateLocation ("DisableMutations" :: String) #-}
-validateLocation :: Location -> Validation
-validateLocation x =
-  mconcat
-    [ genericValidate x,
-      validateTextValue (locationContents x)
-    ]
+instance Validity Location
 
 instance NFData Location
 
@@ -2422,7 +2365,7 @@ instance IsProperty Location where
       insertMParam locationLanguage $
         propertyTypeB locationContents
 
-makeLocation :: Text -> Location
+makeLocation :: TextValue -> Location
 makeLocation locationContents =
   Location
     { locationContents = locationContents,
@@ -2718,22 +2661,13 @@ defaultPriority = Priority 0
 --     registered language.
 -- @
 data Resources = Resources
-  { resources :: !(NonEmpty Text),
+  { resources :: !(NonEmpty TextValue),
     resourcesAlternateTextRepresentation :: !(Maybe AlternateTextRepresentation),
     resourcesLanguage :: !(Maybe Language)
   }
   deriving (Show, Eq, Ord, Generic)
 
-instance Validity Resources where
-  validate = validateResources
-
-{-# ANN validateResources ("DisableMutations" :: String) #-}
-validateResources :: Resources -> Validation
-validateResources cs@Resources {..} =
-  mconcat
-    [ genericValidate cs,
-      decorateList (NE.toList resources) validateTextValue
-    ]
+instance Validity Resources
 
 instance NFData Resources
 
@@ -2766,7 +2700,7 @@ instance IsProperty Resources where
       insertMParam resourcesLanguage $
         propertyTypeNonEmptyB resources
 
-makeResources :: NonEmpty Text -> Resources
+makeResources :: NonEmpty TextValue -> Resources
 makeResources resources =
   Resources
     { resources = resources,
@@ -2892,7 +2826,7 @@ instance IsProperty EventStatus where
   --                 /  statvalue-todo
   --                 /  statvalue-jour)
   -- @
-  propertyP = viaPropertyTypeP $ \t -> case parseEventStatus t of
+  propertyP = viaPropertyTypeP $ \(TextValue t) -> case parseEventStatus t of
     Nothing -> unfixableError $ PropertyParseErrorUnknownStatus t
     Just s -> pure s
 
@@ -2932,7 +2866,7 @@ parseEventStatus t = case asciiToUpper t of
 --                 / "CANCELLED"    ;Indicates event was cancelled.
 -- ;Status values for a "VEVENT"
 -- @
-renderEventStatus :: EventStatus -> Text
+renderEventStatus :: EventStatus -> TextValue
 renderEventStatus = \case
   EventStatusTentative -> "TENTATIVE"
   EventStatusConfirmed -> "CONFIRMED"
@@ -3054,7 +2988,7 @@ instance IsProperty TodoStatus where
   --                 /  statvalue-todo
   --                 /  statvalue-jour)
   -- @
-  propertyP = viaPropertyTypeP $ \t -> case parseTodoStatus t of
+  propertyP = viaPropertyTypeP $ \(TextValue t) -> case parseTodoStatus t of
     Nothing -> unfixableError $ PropertyParseErrorUnknownStatus t
     Just s -> pure s
 
@@ -3127,7 +3061,7 @@ parseTodoStatus t = case asciiToUpper t of
 --                 / "FAILED"       ; To-do has failed.
 -- ; Extended status values for "VTODO" calendar component.
 -- @
-renderTodoStatus :: TodoStatus -> Text
+renderTodoStatus :: TodoStatus -> TextValue
 renderTodoStatus = \case
   TodoStatusNeedsAction -> "NEEDS-ACTION"
   TodoStatusCompleted -> "COMPLETED"
@@ -3191,7 +3125,7 @@ instance IsProperty JournalStatus where
   --                 /  statvalue-todo
   --                 /  statvalue-jour)
   -- @
-  propertyP = viaPropertyTypeP $ \t -> case parseJournalStatus t of
+  propertyP = viaPropertyTypeP $ \(TextValue t) -> case parseJournalStatus t of
     Nothing -> unfixableError $ PropertyParseErrorUnknownStatus t
     Just s -> pure s
 
@@ -3231,7 +3165,7 @@ parseJournalStatus t = case asciiToUpper t of
 --                 / "CANCELLED"    ;Indicates journal is removed.
 -- ;Status values for "VJOURNAL".
 -- @
-renderJournalStatus :: JournalStatus -> Text
+renderJournalStatus :: JournalStatus -> TextValue
 renderJournalStatus = \case
   JournalStatusDraft -> "DRAFT"
   JournalStatusFinal -> "FINAL"
@@ -3296,22 +3230,13 @@ renderJournalStatus = \case
 --
 -- This library does not truncate summaries.
 data Summary = Summary
-  { summaryContents :: !Text,
+  { summaryContents :: !TextValue,
     summaryAlternateTextRepresentation :: !(Maybe AlternateTextRepresentation),
     summaryLanguage :: !(Maybe Language)
   }
   deriving (Show, Eq, Ord, Generic)
 
-instance Validity Summary where
-  validate = validateSummary
-
-{-# ANN validateSummary ("DisableMutations" :: String) #-}
-validateSummary :: Summary -> Validation
-validateSummary x =
-  mconcat
-    [ genericValidate x,
-      validateTextValue (summaryContents x)
-    ]
+instance Validity Summary
 
 instance NFData Summary
 
@@ -3347,7 +3272,7 @@ instance IsProperty Summary where
       insertMParam summaryLanguage $
         propertyTypeB summaryContents
 
-makeSummary :: Text -> Summary
+makeSummary :: TextValue -> Summary
 makeSummary summaryContents =
   Summary
     { summaryContents = summaryContents,
@@ -4122,7 +4047,7 @@ instance IsProperty Transparency where
   --             ;Transparent on busy time searches.
   -- ;Default value is OPAQUE
   -- @
-  propertyP = viaPropertyTypeP $ \t -> case parseTransparency t of
+  propertyP = viaPropertyTypeP $ \(TextValue t) -> case parseTransparency t of
     Nothing -> unfixableError $ PropertyParseErrorUnknownTransparency t
     Just s -> pure s
 
@@ -4165,7 +4090,7 @@ parseTransparency t = case asciiToUpper t of
 --             ;Transparent on busy time searches.
 -- ;Default value is OPAQUE
 -- @
-renderTransparency :: Transparency -> Text
+renderTransparency :: Transparency -> TextValue
 renderTransparency = \case
   TransparencyTransparent -> "TRANSPARENT"
   TransparencyOpaque -> "OPAQUE"
@@ -4243,19 +4168,10 @@ defaultTransparency = TransparencyOpaque
 --
 --     TZID:/example.org/America/New_York
 -- @
-newtype TimeZoneIdentifier = TimeZoneIdentifier {unTimeZoneIdentifier :: Text}
+newtype TimeZoneIdentifier = TimeZoneIdentifier {unTimeZoneIdentifier :: TextValue}
   deriving (Show, Eq, Ord, Generic)
 
-instance Validity TimeZoneIdentifier where
-  validate = validateTimeZoneIdentifier
-
-{-# ANN validateTimeZoneIdentifier ("DisableMutations" :: String) #-}
-validateTimeZoneIdentifier :: TimeZoneIdentifier -> Validation
-validateTimeZoneIdentifier x =
-  mconcat
-    [ genericValidate x,
-      validateTextValue (unTimeZoneIdentifier x)
-    ]
+instance Validity TimeZoneIdentifier
 
 instance NFData TimeZoneIdentifier
 
@@ -4287,7 +4203,7 @@ instance IsProperty TimeZoneIdentifier where
   propertyB = propertyTypeB . unTimeZoneIdentifier
 
 tzidParam :: TimeZoneIdentifier -> TimeZoneIdentifierParam
-tzidParam = TimeZoneIdentifierParam . ciToParamValue . CI.mk . unTimeZoneIdentifier
+tzidParam = TimeZoneIdentifierParam . ciToParamValue . CI.mk . unTextValue . unTimeZoneIdentifier
 
 -- | Whether a TZID parameter value refers to the VTIMEZONE with this
 -- identifier.
@@ -4299,7 +4215,7 @@ tzidParam = TimeZoneIdentifierParam . ciToParamValue . CI.mk . unTimeZoneIdentif
 -- insensitive.
 -- @
 timeZoneIdentifierParamRefersTo :: TimeZoneIdentifierParam -> TimeZoneIdentifier -> Bool
-timeZoneIdentifierParamRefersTo (TimeZoneIdentifierParam pv) (TimeZoneIdentifier t) =
+timeZoneIdentifierParamRefersTo (TimeZoneIdentifierParam pv) (TimeZoneIdentifier (TextValue t)) =
   case pv of
     ParamValueUnquoted ci -> ci == CI.mk t
     ParamValueQuoted q -> q == t
@@ -4362,21 +4278,12 @@ timeZoneIdentifierParamsReferToSame (TimeZoneIdentifierParam pv1) (TimeZoneIdent
 --     TZNAME;LANGUAGE=fr-CA:HNE
 -- @
 data TimeZoneName = TimeZoneName
-  { timeZoneNameContents :: !Text,
+  { timeZoneNameContents :: !TextValue,
     timeZoneNameLanguage :: !(Maybe Language)
   }
   deriving (Show, Eq, Ord, Generic)
 
-instance Validity TimeZoneName where
-  validate = validateTimeZoneName
-
-{-# ANN validateTimeZoneName ("DisableMutations" :: String) #-}
-validateTimeZoneName :: TimeZoneName -> Validation
-validateTimeZoneName x =
-  mconcat
-    [ genericValidate x,
-      validateTextValue (timeZoneNameContents x)
-    ]
+instance Validity TimeZoneName
 
 instance NFData TimeZoneName
 
@@ -4410,7 +4317,7 @@ instance IsProperty TimeZoneName where
     insertMParam timeZoneNameLanguage $
       propertyTypeB timeZoneNameContents
 
-makeTimeZoneName :: Text -> TimeZoneName
+makeTimeZoneName :: TextValue -> TimeZoneName
 makeTimeZoneName timeZoneNameContents =
   TimeZoneName
     { timeZoneNameContents = timeZoneNameContents,
@@ -5086,22 +4993,13 @@ makeBareAttendee calAddress =
 --  +1-919-555-1234
 -- @
 data Contact = Contact
-  { contactInfo :: !Text,
+  { contactInfo :: !TextValue,
     contactAlternateTextRepresentation :: !(Maybe AlternateTextRepresentation),
     contactLanguage :: !(Maybe Language)
   }
   deriving (Show, Eq, Ord, Generic)
 
-instance Validity Contact where
-  validate = validateContact
-
-{-# ANN validateContact ("DisableMutations" :: String) #-}
-validateContact :: Contact -> Validation
-validateContact x =
-  mconcat
-    [ genericValidate x,
-      validateTextValue (contactInfo x)
-    ]
+instance Validity Contact
 
 instance NFData Contact
 
@@ -5134,7 +5032,7 @@ instance IsProperty Contact where
       . insertMParam contactLanguage
       $ propertyTypeB contactInfo
 
-makeContact :: Text -> Contact
+makeContact :: TextValue -> Contact
 makeContact contactInfo =
   Contact
     { contactInfo = contactInfo,
@@ -5848,7 +5746,7 @@ hierarchicalRelativeP :: RelationshipType -> Relative -> Conform PropertyParseEr
 hierarchicalRelativeP relationshipType = \case
   RelativeUID uid -> pure uid
   RelativeText t -> do
-    emitFixableError $ PropertyFixableErrorHierarchicalRelationshipWithText relationshipType t
+    emitFixableError $ PropertyFixableErrorHierarchicalRelationshipWithText relationshipType (unTextValue t)
     pure $ UID t
   RelativeURI uri -> unfixableError $ PropertyParseErrorHierarchicalRelationshipWithURI relationshipType uri
 
@@ -5903,22 +5801,10 @@ data Relative
     -- @
     -- text ) ; for VALUE=TEXT or default
     -- @
-    RelativeText !Text
+    RelativeText !TextValue
   deriving (Show, Eq, Ord, Generic)
 
-instance Validity Relative where
-  validate = validateRelative
-
-{-# ANN validateRelative ("DisableMutations" :: String) #-}
-validateRelative :: Relative -> Validation
-validateRelative x =
-  mconcat
-    [ genericValidate x,
-      case x of
-        RelativeUID _ -> valid
-        RelativeURI _ -> valid
-        RelativeText t -> validateTextValue t
-    ]
+instance Validity Relative
 
 instance NFData Relative
 
@@ -6113,19 +5999,10 @@ instance IsProperty URL where
 -- than 255 octets and MUST conform to the "iana-token" ABNF syntax
 -- defined in Section 3.1 of [RFC5545].
 -- @
-newtype UID = UID {unUID :: Text}
+newtype UID = UID {unUID :: TextValue}
   deriving (Show, Eq, Ord, Generic)
 
-instance Validity UID where
-  validate = validateUID
-
-{-# ANN validateUID ("DisableMutations" :: String) #-}
-validateUID :: UID -> Validation
-validateUID x =
-  mconcat
-    [ genericValidate x,
-      validateTextValue (unUID x)
-    ]
+instance Validity UID
 
 instance NFData UID
 
@@ -6805,7 +6682,7 @@ data Action
     -- Applications MUST ignore alarms with x-name
     -- and iana-token values they don't recognize.
     -- @
-    ActionOther !Text
+    ActionOther !TextValue
   deriving (Show, Eq, Ord, Generic)
 
 instance Validity Action where
@@ -6818,10 +6695,7 @@ validateAction x =
     [ genericValidate x,
       case x of
         ActionOther other ->
-          mconcat
-            [ validateTextValue other,
-              declare "The action is not one of the known values" $ parseAction other == x
-            ]
+          declare "The action is not one of the known values" $ parseAction other == x
         ActionAudio -> valid
         ActionDisplay -> valid
         ActionEmail -> valid
@@ -6862,8 +6736,8 @@ instance IsProperty Action where
 -- actionvalue = "AUDIO" / "DISPLAY" / "EMAIL"
 --             / iana-token / x-name
 -- @
-parseAction :: Text -> Action
-parseAction t = case asciiToUpper t of
+parseAction :: TextValue -> Action
+parseAction t = case asciiToUpper (unTextValue t) of
   "AUDIO" -> ActionAudio
   "DISPLAY" -> ActionDisplay
   "EMAIL" -> ActionEmail
@@ -6875,7 +6749,7 @@ parseAction t = case asciiToUpper t of
 -- actionvalue = "AUDIO" / "DISPLAY" / "EMAIL"
 --             / iana-token / x-name
 -- @
-renderAction :: Action -> Text
+renderAction :: Action -> TextValue
 renderAction = \case
   ActionAudio -> "AUDIO"
   ActionDisplay -> "DISPLAY"
@@ -7652,23 +7526,13 @@ defaultSequenceNumber = SequenceNumber 0
 -- @
 data RequestStatus = RequestStatus
   { requestStatusCode :: !RequestStatusCode,
-    requestStatusDescription :: !Text,
-    requestStatusExceptionData :: !(Maybe Text),
+    requestStatusDescription :: !TextValue,
+    requestStatusExceptionData :: !(Maybe TextValue),
     requestStatusLanguage :: !(Maybe Language)
   }
   deriving (Show, Eq, Ord, Generic)
 
-instance Validity RequestStatus where
-  validate = validateRequestStatus
-
-{-# ANN validateRequestStatus ("DisableMutations" :: String) #-}
-validateRequestStatus :: RequestStatus -> Validation
-validateRequestStatus x@RequestStatus {..} =
-  mconcat
-    [ genericValidate x,
-      validateTextValue requestStatusDescription,
-      maybe valid validateTextValue requestStatusExceptionData
-    ]
+instance Validity RequestStatus
 
 instance NFData RequestStatus
 
@@ -7715,7 +7579,7 @@ instance IsProperty RequestStatus where
         requestStatusCode <- case parseRequestStatusCode code of
           Nothing -> unfixableError $ PropertyParseErrorUnReadableStatusCode t
           Just c -> pure c
-        requestStatusDescription <- infallible $ conformMapAll id PropertyFixableErrorPropertyType id $ parseText description
+        requestStatusDescription <- infallible $ conformMapAll id PropertyFixableErrorPropertyType id $ TextValue <$> parseText description
         requestStatusExceptionData <- infallible $ joinExceptionData exceptionData
         requestStatusLanguage <- propertyParamP clv
         pure RequestStatus {..}
@@ -7752,17 +7616,17 @@ instance IsProperty RequestStatus where
     insertMParam requestStatusLanguage $
       mkSimpleContentLineValue $
         T.intercalate ";" $
-          map escapeText (renderRequestStatusCode requestStatusCode : requestStatusDescription : maybeToList requestStatusExceptionData)
+          map escapeText (renderRequestStatusCode requestStatusCode : map unTextValue (requestStatusDescription : maybeToList requestStatusExceptionData))
 
 -- | Join the parts of the exception data, which has semicolons that should have
 -- been escaped if there is more than one part.
-joinExceptionData :: [Text] -> Conform Void PropertyFixableError Void (Maybe Text)
+joinExceptionData :: [Text] -> Conform Void PropertyFixableError Void (Maybe TextValue)
 joinExceptionData parts = do
   when (length parts > 1) $
     emitFixableError $
       PropertyFixableErrorRequestStatusUnescapedSemicolon (T.intercalate ";" parts)
   texts <- conformMapAll id PropertyFixableErrorPropertyType id $ mapM parseText parts
-  pure $ if null texts then Nothing else Just (T.intercalate ";" texts)
+  pure $ if null texts then Nothing else Just (TextValue (T.intercalate ";" texts))
 
 -- | @statcode = 1*DIGIT 1*2("." 1*DIGIT)@
 data RequestStatusCode = RequestStatusCode
@@ -7835,7 +7699,7 @@ renderRequestStatusCode :: RequestStatusCode -> Text
 renderRequestStatusCode RequestStatusCode {..} =
   T.intercalate "." (map unRequestStatusLevel (requestStatusCodeClass : requestStatusCodeSubclass : maybeToList requestStatusCodeDetail))
 
-makeRequestStatus :: RequestStatusCode -> Text -> RequestStatus
+makeRequestStatus :: RequestStatusCode -> TextValue -> RequestStatus
 makeRequestStatus requestStatusCode requestStatusDescription =
   RequestStatus
     { requestStatusCode = requestStatusCode,
@@ -8145,22 +8009,13 @@ makeBinaryImage binary =
 -- NAME:Company Vacation Days
 -- @
 data Name = Name
-  { nameContents :: !Text,
+  { nameContents :: !TextValue,
     nameAlternateTextRepresentation :: !(Maybe AlternateTextRepresentation),
     nameLanguage :: !(Maybe Language)
   }
   deriving (Show, Eq, Ord, Generic)
 
-instance Validity Name where
-  validate = validateName
-
-{-# ANN validateName ("DisableMutations" :: String) #-}
-validateName :: Name -> Validation
-validateName x =
-  mconcat
-    [ genericValidate x,
-      validateTextValue (nameContents x)
-    ]
+instance Validity Name
 
 instance NFData Name
 
@@ -8193,7 +8048,7 @@ instance IsProperty Name where
       insertMParam nameLanguage $
         propertyTypeB nameContents
 
-makeName :: Text -> Name
+makeName :: TextValue -> Name
 makeName nameContents =
   Name
     { nameContents = nameContents,
@@ -8430,7 +8285,7 @@ instance IsProperty Color where
   --
   -- colorparam     = *(";" other-param)
   -- @
-  propertyP = viaPropertyTypeP $ \t -> case parseColor t of
+  propertyP = viaPropertyTypeP $ \(TextValue t) -> case parseColor t of
     Nothing -> unfixableError $ PropertyParseErrorUnknownColor t
     Just c -> pure c
 
@@ -8442,7 +8297,7 @@ instance IsProperty Color where
   --
   -- colorparam     = *(";" other-param)
   -- @
-  propertyB = propertyTypeB . unColor
+  propertyB = propertyTypeB . TextValue . unColor
 
 -- [RFC 7986 section 5.9](https://datatracker.ietf.org/doc/html/rfc7986#section-5.9)
 --
@@ -9204,19 +9059,10 @@ instance NFData LinkTarget
 --
 --      REFID:itinerary-2014-11-17
 -- @
-newtype ReferenceIdentifier = ReferenceIdentifier {unReferenceIdentifier :: Text}
+newtype ReferenceIdentifier = ReferenceIdentifier {unReferenceIdentifier :: TextValue}
   deriving (Show, Eq, Ord, Generic)
 
-instance Validity ReferenceIdentifier where
-  validate = validateReferenceIdentifier
-
-{-# ANN validateReferenceIdentifier ("DisableMutations" :: String) #-}
-validateReferenceIdentifier :: ReferenceIdentifier -> Validation
-validateReferenceIdentifier x =
-  mconcat
-    [ genericValidate x,
-      validateTextValue (unReferenceIdentifier x)
-    ]
+instance Validity ReferenceIdentifier
 
 instance NFData ReferenceIdentifier
 

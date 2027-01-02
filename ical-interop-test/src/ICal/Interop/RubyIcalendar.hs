@@ -333,8 +333,8 @@ withoutZeroDuration d =
           }
     else d
 
-nonEmptyDescription :: Text -> Text
-nonEmptyDescription t = if T.null t then "empty" else t
+nonEmptyDescription :: TextValue -> TextValue
+nonEmptyDescription t = if T.null (unTextValue t) then "empty" else t
 
 -- | Replaces a URI that the gem or Ruby's URI library rewrites.
 rubyStableURI :: Network.URI -> Network.URI

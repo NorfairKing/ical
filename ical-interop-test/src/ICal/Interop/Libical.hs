@@ -325,8 +325,8 @@ libicalExclusions =
       withOneValuePerOtherParameter
   ]
 
-withoutSeparators :: Text -> Text
-withoutSeparators = T.filter (`notElem` [',', ';'])
+withoutSeparators :: TextValue -> TextValue
+withoutSeparators = TextValue . T.filter (`notElem` [',', ';']) . unTextValue
 
 -- | Like libical, which holds a FLOAT as a C float and renders it with
 -- @printf("%f")@ into 39 characters, beyond which a FLOAT becomes zero here.

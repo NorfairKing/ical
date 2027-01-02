@@ -25,7 +25,6 @@ import Data.Set (Set)
 import qualified Data.Set as S
 import Data.Set.NonEmpty (NESet)
 import qualified Data.Set.NonEmpty as NES
-import Data.Text (Text)
 import qualified Data.Text as T
 import Data.Time (DayOfWeek (..))
 import ICal
@@ -271,14 +270,14 @@ genLocalTime = WholeLocalTime <$> genDay <*> (WholeTimeOfDay <$> choose (0, 23) 
 -- defined in Section 3.1 of [RFC5545].
 -- @
 genUID :: Gen UID
-genUID = UID . T.pack <$> vectorOf 32 (elements "0123456789abcdef")
+genUID = UID . TextValue . T.pack <$> vectorOf 32 (elements "0123456789abcdef")
 
 -- | The values of a parameter that occurs more than once
 genRepeated :: (GenValid a) => Gen (NonEmpty a)
 genRepeated = (:|) <$> genValid <*> (NE.toList <$> genValid)
 
-genToken :: Gen Text
-genToken = genNonEmptyTextBy genNameChar
+genToken :: Gen TextValue
+genToken = TextValue <$> genNonEmptyTextBy genNameChar
 
 genFullEvent :: TimeZoneIdentifierParam -> DateTimeStart -> Either (Either Date DateTime) Duration -> Gen Event
 genFullEvent tzid start endOrDuration = do

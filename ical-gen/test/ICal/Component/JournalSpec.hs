@@ -147,7 +147,7 @@ spec = do
           let journal =
                 (makeJournal (UID "entry@example.com") (DateTimeStamp (WholeUTCTime (fromGregorian 1997 06 10) (17 * 3600 + 23 * 60 + 45))))
                   { journalDateTimeStart = Just (DateTimeStartDate (Date (fromGregorian 1997 06 10))),
-                    journalDescriptions = S.singleton (makeDescription description)
+                    journalDescriptions = S.singleton (makeDescription (TextValue description))
                   }
           let rendered =
                 T.concat
