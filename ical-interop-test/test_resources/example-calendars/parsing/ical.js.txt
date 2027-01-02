@@ -1,6 +1,6 @@
 samples/blank_line_end.ics: rejected: ICalParseErrorContentLine "1:1:\n |\n1 | <empty line>\n | ^\nunexpected end of input\nexpecting '-', digit, or letter\n"
 samples/blank_line_mid.ics: rejected: ICalParseErrorContentLine "1:1:\n |\n1 | <empty line>\n | ^\nunexpected end of input\nexpecting '-', digit, or letter\n"
-samples/forced_types.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "TRIGGER"}))
+samples/forced_types.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorCalendar (CalendarParseFixableErrorUnparsableAlarmOmitted (Component {componentProperties = fromList [(ContentLineName {unContentLineName = "ACTION"},Co
 samples/google_birthday.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorCalendar (CalendarParseFixableErrorUnparsablePropertyOmitted (ContentLine {contentLineName = ContentLineName {unContentLineName = "RDATE"}, contentLineV
 samples/multiple_rrules.ics: rejected: ICalParseErrorContentLine "1:1:\n |\n1 | <empty line>\n | ^\nunexpected end of input\nexpecting '-', digit, or letter\n"
 samples/only_dtstart_time.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorUnfolding UnfoldingFixableErrorNoCRLFAtEnd)

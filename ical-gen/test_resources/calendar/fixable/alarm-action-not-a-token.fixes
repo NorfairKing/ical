@@ -1,2 +1,14 @@
-The ACTION of an alarm was not a token, so the alarm was omitted: "play a sound"
-The ACTION of an alarm was not a token, so the alarm was omitted: ""
+An alarm did not parse, so it was omitted:
+Not a token that can be an action: "play a sound"
+BEGIN:VALARM
+ACTION:play a sound
+TRIGGER:-PT15M
+END:VALARM
+
+An alarm did not parse, so it was omitted:
+Not a token that can be an action: ""
+BEGIN:VALARM
+ACTION:
+TRIGGER:-PT15M
+END:VALARM
+

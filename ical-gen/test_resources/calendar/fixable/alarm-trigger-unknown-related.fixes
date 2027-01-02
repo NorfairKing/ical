@@ -1,0 +1,9 @@
+An alarm did not parse, so it was omitted:
+Unknown RELATED Value:
+ParamValueUnquoted "MIDDLE"
+
+BEGIN:VALARM
+ACTION:AUDIO
+TRIGGER;RELATED=MIDDLE:-PT15M
+END:VALARM
+

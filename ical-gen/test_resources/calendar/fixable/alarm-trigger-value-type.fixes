@@ -1,4 +1,11 @@
+An alarm did not parse, so it was omitted:
 Mismatched value type for: ContentLineName {unContentLineName = "TRIGGER"}
 Actual: Just ValueDataTypeDate
 Default: ValueDataTypeDuration
 Other options: [ValueDataTypeDateTime]
+
+BEGIN:VALARM
+ACTION:AUDIO
+TRIGGER;VALUE=DATE:20200101
+END:VALARM
+

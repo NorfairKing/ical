@@ -1,0 +1,7 @@
+An alarm did not parse, so it was omitted:
+Missing required property: "DESCRIPTION"
+BEGIN:VALARM
+ACTION:DISPLAY
+TRIGGER:-PT15M
+END:VALARM
+

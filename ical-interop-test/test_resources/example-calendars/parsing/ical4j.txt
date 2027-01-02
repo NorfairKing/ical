@@ -22,8 +22,8 @@ src/test/resources/samples/invalid/smallcluster.ics: rejected: ICalParseErrorCal
 src/test/resources/samples/invalid/sogo-geo-escaped-semicolon.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorCalendar (CalendarParseFixableErrorUnparsablePropertyOmitted (ContentLine {contentLineName = ContentLineName {unContentLineName = "GEO"}, contentLineVal
 src/test/resources/samples/invalid/talios.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorUnfolding UnfoldingFixableErrorNoCRLFAtEnd)
 src/test/resources/samples/invalid/tmeher.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorUnfolding UnfoldingFixableErrorNoCRLFAtEnd)
-src/test/resources/samples/invalid/twinkle.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "ACTION"}))
-src/test/resources/samples/invalid/twinkle_orig.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "ACTION"}))
+src/test/resources/samples/invalid/twinkle.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorUnfolding UnfoldingFixableErrorNoCRLFAtEnd)
+src/test/resources/samples/invalid/twinkle_orig.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorUnfolding UnfoldingFixableErrorNoCRLFAtEnd)
 src/test/resources/samples/valid/1106817412.ics: rejected: ICalParseErrorTextDecoding Cannot decode byte '\xe5': Data.Text.Encoding: Invalid UTF-8 stream
 src/test/resources/samples/valid/Australian32Holidays.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorCalendar (CalendarParseFixableErrorRecurrenceIdentifierGuess (DateTimeStartDate (Date {unDate = 2002-06-10})) (RecurrenceIdentifierDateTime Nothing (Dat
 src/test/resources/samples/valid/Australian_TV_Melbourne.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorCalendar (CalendarParseFixableErrorUnparsablePropertyOmitted (ContentLine {contentLineName = ContentLineName {unContentLineName = "ATTACH"}, contentLine
@@ -56,7 +56,7 @@ src/test/resources/samples/valid/google_aus_holidays.ics: fixed: HaltedBecauseOf
 src/test/resources/samples/valid/incoming.ics: rejected: ICalParseErrorContentLine "1:1:\n |\n1 | <empty line>\n | ^\nunexpected end of input\nexpecting '-', digit, or letter\n"
 src/test/resources/samples/valid/japan_west.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorCalendar (CalendarParseFixableErrorUnparsablePropertyOmitted (ContentLine {contentLineName = ContentLineName {unContentLineName = "DTSTART"}, contentLin
 src/test/resources/samples/valid/mansour.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "DTSTAMP"}))
-src/test/resources/samples/valid/maritz.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorAlarm AlarmParseErrorMissingAttendees)
+src/test/resources/samples/valid/maritz.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorCalendar (CalendarParseFixableErrorUnparsableAlarmOmitted (Component {componentProperties = fromList [(ContentLineName {unContentLineName = "ACTION"},Co
 src/test/resources/samples/valid/miked.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "DTSTAMP"}))
 src/test/resources/samples/valid/multiple_calendars.ics: rejected: ICalParseErrorContentLine "1:1:\n |\n1 | <empty line>\n | ^\nunexpected end of input\nexpecting '-', digit, or letter\n"
 src/test/resources/samples/valid/oracle-personal-notes-test-empty.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorUnfolding UnfoldingFixableErrorNoCRLFAtEnd)

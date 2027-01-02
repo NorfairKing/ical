@@ -12,6 +12,7 @@ import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.List.NonEmpty as NE
 import qualified Data.Map.Strict as M
 import qualified Data.Set as S
+import Data.String (fromString)
 import qualified Data.Text as T
 import qualified Data.Text.Encoding as TE
 import Data.Text.Encoding.Error (UnicodeException (..))
@@ -960,10 +961,24 @@ spec = do
             -- [check:tag CalendarParseFixableErrorInvalidPropertyOmitted] Make sure that this still reaches the error.
             ([relfile|method-not-iana-token.ics|], [ICalParseFixableErrorCalendar (CalendarParseFixableErrorInvalidPropertyOmitted "METHOD:not a token")]),
             ([relfile|class-not-a-token.ics|], [ICalParseFixableErrorCalendar (CalendarParseFixableErrorProperty (PropertyFixableErrorClassificationNotToken "not a token!"))]),
-            -- [check:tag CalendarParseFixableErrorAlarmActionNotTokenOmitted] Make sure that this still reaches the error.
-            ( [relfile|alarm-action-not-a-token.ics|],
-              [ ICalParseFixableErrorCalendar (CalendarParseFixableErrorAlarmActionNotTokenOmitted "play a sound"),
-                ICalParseFixableErrorCalendar (CalendarParseFixableErrorAlarmActionNotTokenOmitted "")
+            -- [check:tag CalendarParseFixableErrorUnparsableAlarmOmitted] Make sure that this still reaches the error.
+            -- [check:tag CalendarParseErrorAlarm] Make sure that this still reaches the error.
+            -- [check:tag AlarmParseErrorMissingAttendees] Make sure that this still reaches the error.
+            ( [relfile|alarm-email-without-attendees.ics|],
+              [ ICalParseFixableErrorCalendar
+                  ( CalendarParseFixableErrorUnparsableAlarmOmitted
+                      Component
+                        { componentProperties =
+                            M.fromList
+                              [ ("ACTION", mkSimpleContentLineValue "EMAIL" :| []),
+                                ("DESCRIPTION", mkSimpleContentLineValue "Body" :| []),
+                                ("SUMMARY", mkSimpleContentLineValue "Subject" :| []),
+                                ("TRIGGER", mkSimpleContentLineValue "-PT15M" :| [])
+                              ],
+                          componentSubcomponents = M.empty
+                        }
+                      (CalendarParseErrorAlarm AlarmParseErrorMissingAttendees)
+                  )
               ]
             ),
             -- [check:tag CalendarParseFixableErrorPropertyNotInComponent] Make sure that this still reaches the error.
@@ -1228,10 +1243,7 @@ spec = do
             -- [check:tag UnfoldingErrorNoCRLFAtEnd] Make sure that this still reaches the error.
             ([relfile|missing-line-break-at-the-end.ics|], ICalParseErrorUnfolding UnfoldingErrorNoCRLFAtEnd),
             -- [check:tag CalendarParseErrorMissingRequiredProperty] Make sure that this still reaches the error.
-            ([relfile|alarm-display-without-description.ics|], ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty "DESCRIPTION")),
-            -- [check:tag CalendarParseErrorAlarm] Make sure that this still reaches the error.
-            -- [check:tag AlarmParseErrorMissingAttendees] Make sure that this still reaches the error.
-            ([relfile|alarm-email-without-attendees.ics|], ICalParseErrorCalendar (CalendarParseErrorAlarm AlarmParseErrorMissingAttendees)),
+            ([relfile|event-without-uid.ics|], ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty "UID")),
             -- [check:tag CalendarParseErrorTimeZone] Make sure that this still reaches the error.
             -- [check:tag TimeZoneParseErrorNoObservances] Make sure that this still reaches the error.
             ([relfile|timezone-without-observances.ics|], ICalParseErrorCalendar (CalendarParseErrorTimeZone TimeZoneParseErrorNoObservances)),
@@ -1372,44 +1384,83 @@ spec = do
         calendar <- shouldConformLenient $ parseVCalendar (calendarOf ["CLASS:not a token!\r\n"])
         expected <- shouldConformStrict $ parseVCalendar (calendarOf ["CLASS:PRIVATE\r\n"])
         calendar `shouldBe` expected
-      -- [section 3.8.6.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.6.1)
-      --
-      -- @
-      -- Applications MUST ignore alarms with x-name
-      -- and iana-token values they don't recognize.
-      -- @
-      it "omits only its alarm as an ACTION, when parsing leniently" $ do
-        let alarmOf :: T.Text -> T.Text
-            alarmOf action =
-              T.concat
-                [ "BEGIN:VALARM\r\n",
-                  "ACTION:",
-                  action,
-                  "\r\n",
-                  "TRIGGER:-PT15M\r\n",
-                  "END:VALARM\r\n"
-                ]
-        calendar <- shouldConformLenient $ parseVCalendar (calendarOf [alarmOf "play a sound", alarmOf "AUDIO"])
-        expected <- shouldConformStrict $ parseVCalendar (calendarOf [alarmOf "AUDIO"])
-        calendar `shouldBe` expected
-      it "omits its alarm as the first ACTION of two, and reports the second one too, when parsing leniently" $ do
-        let alarm :: T.Text
-            alarm =
-              T.concat
-                [ "BEGIN:VALARM\r\n",
-                  "ACTION:play a sound\r\n",
-                  "ACTION:AUDIO\r\n",
-                  "TRIGGER:-PT15M\r\n",
-                  "END:VALARM\r\n"
-                ]
-        expected <- shouldConformStrict $ parseVCalendar (calendarOf [])
-        fmap (fmap notesFixableErrors) (runConformLenient (parseVCalendar (calendarOf [alarm])))
-          `shouldBe` Right
-            ( expected,
-              [ ICalParseFixableErrorCalendar (CalendarParseFixableErrorMoreThanOneRequiredPropertyValue "ACTION" (mkSimpleContentLineValue "play a sound") (mkSimpleContentLineValue "AUDIO") []),
-                ICalParseFixableErrorCalendar (CalendarParseFixableErrorAlarmActionNotTokenOmitted "play a sound")
+    describe "an alarm that does not parse" $ do
+      let calendarOf :: T.Text -> [[T.Text]] -> T.Text
+          calendarOf name alarms =
+            T.concat
+              [ "BEGIN:VCALENDAR\r\n",
+                "PRODID:Example\r\n",
+                "VERSION:2.0\r\n",
+                T.concat ["BEGIN:", name, "\r\n"],
+                "DTSTAMP:20200101T000000Z\r\n",
+                "UID:0\r\n",
+                "DTSTART:20200101T100000Z\r\n",
+                T.concat [T.concat ["BEGIN:VALARM\r\n", T.concat (map (`T.append` "\r\n") alarm), "END:VALARM\r\n"] | alarm <- alarms],
+                T.concat ["END:", name, "\r\n"],
+                "END:VCALENDAR\r\n"
               ]
+      let goodAlarm1 :: [T.Text]
+          goodAlarm1 = ["ACTION:AUDIO", "TRIGGER:-PT15M"]
+      let goodAlarm2 :: [T.Text]
+          goodAlarm2 = ["ACTION:AUDIO", "TRIGGER:-PT30M"]
+      let badAlarms :: [(String, [T.Text], CalendarParseError)]
+          badAlarms =
+            [ ("without an ACTION", ["TRIGGER:-PT5M"], CalendarParseErrorMissingRequiredProperty "ACTION"),
+              ("with an ACTION that is not a token", ["ACTION:play a sound", "TRIGGER:-PT5M"], CalendarParseErrorProperty (PropertyParseErrorActionNotToken "play a sound")),
+              ("without a TRIGGER", ["ACTION:AUDIO"], CalendarParseErrorMissingRequiredProperty "TRIGGER"),
+              ( "with a TRIGGER that does not parse",
+                ["ACTION:AUDIO", "TRIGGER;VALUE=DATE:20200101"],
+                CalendarParseErrorProperty (PropertyParseErrorValueMismatch "TRIGGER" (Just ValueDataTypeDate) (Just ValueDataTypeDuration) [ValueDataTypeDateTime])
+              ),
+              ("with the ACTION DISPLAY and no DESCRIPTION", ["ACTION:DISPLAY", "TRIGGER:-PT5M"], CalendarParseErrorMissingRequiredProperty "DESCRIPTION"),
+              ( "with the ACTION EMAIL and no ATTENDEE",
+                ["ACTION:EMAIL", "TRIGGER:-PT5M", "DESCRIPTION:Body", "SUMMARY:Subject"],
+                CalendarParseErrorAlarm AlarmParseErrorMissingAttendees
+              ),
+              -- The repeated ACTION and SUMMARY and the REPEAT without a
+              -- DURATION would each be reported if the alarm were kept.
+              ( "with mistakes that can be fixed and one that cannot",
+                ["ACTION:EMAIL", "ACTION:AUDIO", "SUMMARY:Subject", "SUMMARY:Another subject", "REPEAT:4", "TRIGGER:-PT5M", "DESCRIPTION:Body"],
+                CalendarParseErrorAlarm AlarmParseErrorMissingAttendees
+              )
+            ]
+      forM_ ["VEVENT", "VTODO"] $ \name ->
+        forM_ badAlarms $ \(description, badAlarm, err) ->
+          it (unwords ["is the only thing omitted from a", T.unpack name, "and reported, when it is one", description]) $ do
+            expected <- shouldConformStrict $ parseVCalendar (calendarOf name [goodAlarm1, goodAlarm2])
+            let reportedProperties =
+                  M.fromListWith
+                    (flip (<>))
+                    [ (propertyLineName, propertyLineValue :| [])
+                    | line <- badAlarm,
+                      let ContentLine propertyLineName propertyLineValue = fromString (T.unpack line)
+                    ]
+            runConformLenient (parseVCalendar (calendarOf name [goodAlarm1, badAlarm, goodAlarm2]))
+              `shouldBe` Right
+                ( expected,
+                  Notes
+                    { notesFixableErrors =
+                        [ ICalParseFixableErrorCalendar
+                            (CalendarParseFixableErrorUnparsableAlarmOmitted (Component reportedProperties M.empty) err)
+                        ],
+                      notesWarnings = []
+                    }
+                )
+      it "is refused when parsing strictly, as an alarm that would be omitted" $
+        runConform (parseVCalendar (calendarOf "VEVENT" [["TRIGGER:-PT5M"]]))
+          `shouldBe` Left
+            ( HaltedBecauseOfStrictness
+                ( ICalParseFixableErrorCalendar
+                    ( CalendarParseFixableErrorUnparsableAlarmOmitted
+                        (Component (M.singleton "TRIGGER" (mkSimpleContentLineValue "-PT5M" :| [])) M.empty)
+                        (CalendarParseErrorMissingRequiredProperty "ACTION")
+                    )
+                )
             )
+    describe "an alarm with only mistakes that can be fixed" $
+      it "is refused for its first mistake when parsing strictly, and not as an alarm that would be omitted" $
+        runConform (parseVCalendar "BEGIN:VCALENDAR\r\nPRODID:Example\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nDTSTAMP:20200101T000000Z\r\nUID:0\r\nDTSTART:20200101T100000Z\r\nBEGIN:VALARM\r\nACTION:AUDIO\r\nTRIGGER:-PT15M\r\nREPEAT:4\r\nEND:VALARM\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n")
+          `shouldBe` Left (HaltedBecauseOfStrictness (ICalParseFixableErrorCalendar (CalendarParseFixableErrorAlarmRepeatWithoutDurationOmitted (Repeat 4))))
     let readTwoCalendars = TE.decodeUtf8 <$> SB.readFile "test_resources/calendar/valid/two-calendars.ics"
     it "parses a calendar whatever the case of the names of its components" $
       forAllValid $ \calendar -> do

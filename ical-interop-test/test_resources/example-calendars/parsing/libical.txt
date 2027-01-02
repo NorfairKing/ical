@@ -10,7 +10,7 @@ test-data/1.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequ
 test-data/2.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorProperty (PropertyParseErrorPropertyType (PropertyTypeParseErrorTimeStr "%0Y%m%dT%H%M%SZ" "19970324T1200Z")))
 test-data/2445.ics: rejected: ICalParseErrorContentLine "1:1:\n |\n1 | <empty line>\n | ^\nunexpected end of input\nexpecting '-', digit, or letter\n"
 test-data/2446.ics: rejected: ICalParseErrorContentLine "1:1:\n |\n1 | <empty line>\n | ^\nunexpected end of input\nexpecting '-', digit, or letter\n"
-test-data/3.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorProperty (PropertyParseErrorPropertyType (PropertyTypeParseErrorTimeStr "%0Y%m%dT%H%M%SZ" "19980403T120000")))
+test-data/3.ics: fixed: HaltedBecauseOfStrictness (ICalParseFixableErrorCalendar (CalendarParseFixableErrorUnparsableAlarmOmitted (Component {componentProperties = fromList [(ContentLineName {unContentLineName = "ACTION"},Co
 test-data/5.ics: rejected: ICalParseErrorCalendar (CalendarParseErrorMissingRequiredProperty (ContentLineName {unContentLineName = "DTSTAMP"}))
 test-data/8.ics: rejected: ICalParseErrorCalendar CalendarParseErrorStreamWithoutCalendars
 test-data/calendar.ics: rejected: ICalParseErrorContentLine "1:1:\n |\n1 | <empty line>\n | ^\nunexpected end of input\nexpecting '-', digit, or letter\n"

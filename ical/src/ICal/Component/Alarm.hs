@@ -35,7 +35,6 @@ import Data.Maybe
 import Data.Proxy
 import Data.Set (Set)
 import qualified Data.Set as S
-import Data.Text (Text)
 import Data.Validity
 import Data.Validity.Text ()
 import Data.Validity.Time ()
@@ -558,35 +557,36 @@ alarmsP :: Map ComponentName (NonEmpty Component) -> CP [Alarm]
 alarmsP subcomponents = do
   let components :: [Component]
       components = maybe [] NE.toList $ M.lookup (componentName (Proxy :: Proxy Alarm)) subcomponents
-  catMaybes <$> traverse alarmUnlessActionNotTokenP components
+  catMaybes <$> traverse parsableAlarmP components
 
--- | Parse an alarm, or leave it out if its ACTION is not a token.
+-- | Parse an alarm, or leave it out if it has a mistake that cannot be fixed.
 --
 -- An unfixable error would refuse the whole calendar instead.
 --
--- [section 3.8.6.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.6.1)
+-- [section 3.6.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.6)
 --
 -- @
--- actionvalue = "AUDIO" / "DISPLAY" / "EMAIL"
---             / iana-token / x-name
+-- alarmc     = "BEGIN" ":" "VALARM" CRLF
+--              (audioprop / dispprop / emailprop)
+--              "END" ":" "VALARM" CRLF
 -- @
-alarmUnlessActionNotTokenP :: Component -> CP (Maybe Alarm)
-alarmUnlessActionNotTokenP component =
-  let action :: CP Action
-      action = requiredPropertyP (componentProperties component)
-   in case runConformLenient action of
-        Left (CalendarParseErrorProperty (PropertyParseErrorActionNotToken t)) ->
-          infallible $ do
-            -- Running the parser above dropped what it reported.
-            let name :: ContentLineName
-                name = propertyName (Proxy :: Proxy Action)
-            forM_ (M.lookup name (componentProperties component)) $ firstRequiredPropertyValue name
-            omitAlarmWithActionNotToken t
-        _ -> Just <$> componentP component
+parsableAlarmP :: Component -> CP (Maybe Alarm)
+parsableAlarmP component =
+  let alarm :: CP Alarm
+      alarm = componentP component
+   in case runConformLenient alarm of
+        Left err -> infallible $ omitUnparsableAlarm component err
+        -- This parses the alarm again, because the lenient run above would fix
+        -- mistakes that the caller may want to refuse.
+        Right _ -> Just <$> alarm
 
--- | Leave out an alarm with this ACTION, because it is not a token.
+-- | Leave out an alarm that did not parse.
 --
--- An application would have to ignore the alarm if this were a token.
+-- What was reported while parsing it does not matter any more, so the report
+-- has the whole alarm instead.
+--
+-- The RFC does not say what to do with such an alarm, but it does say to ignore
+-- only the alarm in a similar case.
 --
 -- [section 3.8.6.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.6.1)
 --
@@ -594,9 +594,9 @@ alarmUnlessActionNotTokenP component =
 -- Applications MUST ignore alarms with x-name
 -- and iana-token values they don't recognize.
 -- @
-omitAlarmWithActionNotToken :: Text -> Conform Void CalendarParseFixableError Void (Maybe Alarm)
-omitAlarmWithActionNotToken t = do
-  emitFixableError $ CalendarParseFixableErrorAlarmActionNotTokenOmitted t
+omitUnparsableAlarm :: Component -> CalendarParseError -> Conform Void CalendarParseFixableError Void (Maybe Alarm)
+omitUnparsableAlarm component err = do
+  emitFixableError $ CalendarParseFixableErrorUnparsableAlarmOmitted component err
   pure Nothing
 
 -- | Leave out a REPEAT without a DURATION, or the other way around.

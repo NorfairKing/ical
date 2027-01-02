@@ -34,7 +34,6 @@ module ICal.Component.Class
 
     -- * Helper functions for writing the parser
     requiredPropertyP,
-    firstRequiredPropertyValue,
     optionalPropertyP,
     optionalPropertyWithDefaultP,
     listOfPropertiesP,
@@ -118,6 +117,7 @@ import ICal.Property
 import ICal.Property.Other
 import ICal.PropertyType
 import ICal.Repair
+import ICal.UnfoldedLine
 import ICal.WholeTime
 
 -- | The name of a component, which is case-insensitive.
@@ -730,9 +730,8 @@ data CalendarParseFixableError
   | -- | A trigger relative to a start or an end that the component does not have,
     -- whose alarm is omitted
     CalendarParseFixableErrorAlarmWithoutAnchorOmitted !Trigger
-  | -- | An ACTION that is not an iana-token, nor an x-name, whose alarm is
-    -- omitted
-    CalendarParseFixableErrorAlarmActionNotTokenOmitted !Text
+  | -- | An alarm that did not parse, which is omitted, with the reason why
+    CalendarParseFixableErrorUnparsableAlarmOmitted !Component !CalendarParseError
   | -- | An ATTACH in an AUDIO alarm after its first one, which is omitted
     CalendarParseFixableErrorAudioAlarmAttachmentOmitted !Attachment
   | -- | Content lines after the end of the component, which are omitted
@@ -964,9 +963,15 @@ instance Exception CalendarParseFixableError where
     -- [check:ref CalendarParseFixableErrorAlarmWithoutAnchorOmitted]
     CalendarParseFixableErrorAlarmWithoutAnchorOmitted trigger ->
       unwords ["The start or end that a TRIGGER is relative to was missing, so the alarm was omitted:", show @Trigger trigger]
-    -- [check:ref CalendarParseFixableErrorAlarmActionNotTokenOmitted]
-    CalendarParseFixableErrorAlarmActionNotTokenOmitted t ->
-      unwords ["The ACTION of an alarm was not a token, so the alarm was omitted:", show @Text t]
+    -- [check:ref CalendarParseFixableErrorUnparsableAlarmOmitted]
+    CalendarParseFixableErrorUnparsableAlarmOmitted alarm err ->
+      unlines $
+        concat
+          [ ["An alarm did not parse, so it was omitted:", displayException err],
+            map
+              (T.unpack . unUnfoldedLine . renderContentLineToUnfoldedLine)
+              (DList.toList (renderGeneralComponent (ComponentName "VALARM") alarm))
+          ]
     -- [check:ref CalendarParseFixableErrorAudioAlarmAttachmentOmitted]
     CalendarParseFixableErrorAudioAlarmAttachmentOmitted attachment ->
       unwords ["An AUDIO alarm must not have more than one ATTACH, so all but the first were omitted. This one was omitted:", show @Attachment attachment]
