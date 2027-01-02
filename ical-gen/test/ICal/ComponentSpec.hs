@@ -9,8 +9,10 @@ module ICal.ComponentSpec (spec) where
 import Conformance
 import Conformance.TestUtils
 import Control.Exception (displayException)
+import Control.Monad (forM_)
 import qualified Data.DList as DList
 import Data.List (tails)
+import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.Map.Strict as M
 import Data.Maybe (isJust, isNothing, mapMaybe)
 import qualified Data.Set as S
@@ -18,7 +20,7 @@ import qualified Data.Text as T
 import Data.Time (fromGregorian)
 import ICal.Component
 import ICal.Component.Gen
-import ICal.ContentLine (ParamValue (..))
+import ICal.ContentLine (ParamValue (..), mkSimpleContentLineValue)
 import ICal.ContentLine.Gen
 import ICal.Parameter (AlarmTriggerRelationship (..), Language (..), RecurrenceIdentifierRange (..), TimeZoneIdentifierParam (..))
 import ICal.Property (DateTimeEnd (..), DateTimeStamp (..), DateTimeStart (..), Description (..), Name (..), ProductIdentifier (..), RecurrenceIdentifier (..), TimeZoneIdentifier (..), TimeZoneOffsetFrom (..), TimeZoneOffsetTo (..), Trigger (..), UID (..), makeDescription, makeName, timeZoneIdentifierParamRefersTo, timeZoneIdentifierParamsReferToSame)
@@ -46,6 +48,23 @@ spec = do
       shouldBeInvalid (ComponentName "")
   describe "Component" $ do
     genValidSpec @Component
+    it "shrinks a property with a name that starts with BEGIN to valid components" $
+      forM_
+        ( shrinkValid
+            Component
+              { componentProperties = M.singleton "BEGINX" (mkSimpleContentLineValue "a" :| []),
+                componentSubcomponents = M.empty
+              }
+        )
+        shouldBeValid
+    it "is not valid with a property that starts or ends a component" $ do
+      let withProperty name =
+            Component
+              { componentProperties = M.singleton name (mkSimpleContentLineValue "VEVENT" :| []),
+                componentSubcomponents = M.empty
+              }
+      shouldBeInvalid (withProperty "BEGIN")
+      shouldBeInvalid (withProperty "END")
     it "roundtrips through content lines" $
       forAllValid $ \name ->
         forAllValid $ \component -> do
@@ -96,6 +115,12 @@ spec = do
                     cover 10 (AlarmTriggerRelationshipStart `elem` relationships) "an alarm relative to the start" $
                       cover 5 (AlarmTriggerRelationshipEnd `elem` relationships) "an alarm relative to the end" $
                         shouldBeValid calendar
+    it "is sometimes generated with a component that it has no field for" $
+      checkCoverage $
+        forAll (resize 30 genValid) $ \calendar ->
+          cover 5 (not (M.null (calendarOtherComponents calendar))) "in the calendar" $
+            cover 5 (not (all (M.null . eventOtherComponents) (calendarEvents calendar))) "in an event" $
+              shouldBeValid calendar
     componentSpec @Calendar
     it "makes the RECURRENCE-ID of a event match its series, when parsing leniently" $
       forAllValid $ \uid ->
@@ -373,6 +398,31 @@ spec = do
                   (makeDescription "Days off") {descriptionLanguage = Just (Language (ParamValueQuoted "EN"))}
                 ]
             }
+
+    describe "components that it has no field for" $ do
+      let component =
+            Component
+              { componentProperties = M.singleton "X-A" (mkSimpleContentLineValue "a" :| []),
+                componentSubcomponents = M.empty
+              }
+      let emptyComponent =
+            Component
+              { componentProperties = M.empty,
+                componentSubcomponents = M.empty
+              }
+      let withComponent name other = (makeCalendar (ProductIdentifier "Example")) {calendarOtherComponents = M.singleton (ComponentName name) (other :| [])}
+      let eventWithComponent name = (makeEvent (UID "0") (DateTimeStamp (WholeUTCTime (fromGregorian 2020 01 01) 0))) {eventOtherComponents = M.singleton (ComponentName name) (component :| [])}
+      it "is valid with only such a component" $
+        shouldBeValid (withComponent "X-A" component)
+      it "is not valid with one that ical knows" $
+        shouldBeInvalid (withComponent "VEVENT" component)
+      it "is not valid with one whose name is not a token" $
+        shouldBeInvalid (withComponent "NOT A TOKEN" component)
+      it "is not valid with one without content lines" $
+        shouldBeInvalid (withComponent "X-A" emptyComponent)
+      it "is valid in an event only if an extension of iCalendar allows it there" $ do
+        shouldBeValid (eventWithComponent "VLOCATION")
+        shouldBeInvalid (eventWithComponent "X-A")
 
   describe "genReferringVariant" $ do
     it "gives a valid TZID parameter value that refers to the VTIMEZONE" $

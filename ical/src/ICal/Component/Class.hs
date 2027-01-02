@@ -44,6 +44,14 @@ module ICal.Component.Class
     otherPropertiesTimeZoneIdentifierParams,
     validateOtherProperties,
     knownPropertyNames,
+    OtherComponentsAllowed (..),
+    otherComponentsP,
+    omitComponentsNotInComponent,
+    validateOtherComponents,
+    componentHasContentLines,
+    componentDelimiterNames,
+    extensionComponentNames,
+    knownComponentNames,
 
     -- * Helper functions for writing the builder
     otherPropertiesB,
@@ -88,7 +96,7 @@ where
 import Conformance
 import Control.DeepSeq
 import Control.Exception
-import Control.Monad (forM, join, unless)
+import Control.Monad (filterM, forM, forM_, join, unless)
 import Data.CaseInsensitive (CI)
 import qualified Data.CaseInsensitive as CI
 import Data.DList (DList (..))
@@ -117,6 +125,7 @@ import ICal.Property
 import ICal.Property.Other
 import ICal.PropertyType
 import ICal.Repair
+import ICal.UnfoldedLine
 import ICal.WholeTime
 
 -- | The name of a component, which is case-insensitive.
@@ -237,16 +246,33 @@ instance NFData ComponentName
 --     X-ABC-MMSUBJ;VALUE=URI;FMTTYPE=audio/basic:http://www.example.
 --      org/mysubj.au
 -- @
---
--- The specific components, like 'ICal.Component.Event.Event', only keep
--- the properties they know, so they ignore these.
 data Component = Component
   { componentProperties :: !(Map ContentLineName (NonEmpty ContentLineValue)),
     componentSubcomponents :: !(Map ComponentName (NonEmpty Component))
   }
   deriving (Show, Eq, Ord, Generic)
 
-instance Validity Component
+instance Validity Component where
+  validate = validateComponent
+
+{-# ANN validateComponent ("DisableMutations" :: String) #-}
+validateComponent :: Component -> Validation
+validateComponent c@Component {..} =
+  mconcat
+    [ genericValidate c,
+      decorateList (M.keys componentProperties) $ \name ->
+        declare "The property does not start or end a component" $
+          S.notMember name componentDelimiterNames
+    ]
+
+-- | The names of the properties that start and end a component, which would
+-- make another component of the properties around them.
+componentDelimiterNames :: Set ContentLineName
+componentDelimiterNames =
+  S.fromList
+    [ propertyName (Proxy @Begin),
+      propertyName (Proxy @End)
+    ]
 
 instance NFData Component
 
@@ -264,13 +290,23 @@ instance NFData Component
 --              1*contentline
 --              "END" ":" x-name CRLF
 -- @
+--
+-- The components that ical knows come first, because the grammar of a VEVENT
+-- has its alarms before the components that later RFCs added.
+--
+-- [RFC 9073 section 4](https://datatracker.ietf.org/doc/html/rfc9073#section-4)
+--
+-- @
+-- eventc     = "BEGIN" ":" "VEVENT" CRLF
+--              eventprop *alarmc *participantc *locationc *resourcec
+--              "END" ":" "VEVENT" CRLF
+-- @
 renderGeneralComponents :: Map ComponentName (NonEmpty Component) -> DList ContentLine
-renderGeneralComponents =
-  foldMap
-    ( \(name, components) ->
-        foldMap (renderGeneralComponent name) (NE.toList components)
-    )
-    . M.toList
+renderGeneralComponents components =
+  let (known, others) = M.partitionWithKey (\name _ -> S.member name knownComponentNames) components
+      renderByName :: Map ComponentName (NonEmpty Component) -> DList ContentLine
+      renderByName = foldMap (\(name, named) -> foldMap (renderGeneralComponent name) named) . M.toList
+   in mconcat [renderByName known, renderByName others]
 
 -- [section 3.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6)
 --
@@ -479,7 +515,7 @@ data CalendarParseError
   | CalendarParseErrorAlarm !AlarmParseError
   | CalendarParseErrorTimeZone !TimeZoneParseError
   | CalendarParseErrorProperty !PropertyParseError
-  | -- | A VCALENDAR without a component that ical represents
+  | -- | A VCALENDAR without any of the components that may be in it
     CalendarParseErrorCalendarWithoutComponents
   | -- | A stream without a VCALENDAR
     CalendarParseErrorStreamWithoutCalendars
@@ -599,6 +635,11 @@ data CalendarParseFixableError
     CalendarParseFixableErrorComponentOutsideCalendarOmitted !ComponentName
   | -- | A component whose name is not an @iana-token@ or @x-name@
     CalendarParseFixableErrorComponentNameNotTokenOmitted !ComponentName
+  | -- | A component inside of one that does not allow it, which is omitted
+    CalendarParseFixableErrorComponentNotInComponent !ComponentName !Component
+  | -- | A component without a content line between its BEGIN and its END, which
+    -- is omitted
+    CalendarParseFixableErrorComponentWithoutContentLinesOmitted !ComponentName
   | CalendarParseFixableErrorMissingProductIdentifier !ProductIdentifier
   | -- | The UNTIL of an observance in local time, converted to UTC by its
     -- TZOFFSETFROM
@@ -806,6 +847,16 @@ instance Exception CalendarParseFixableError where
     -- [check:ref CalendarParseFixableErrorComponentNameNotTokenOmitted]
     CalendarParseFixableErrorComponentNameNotTokenOmitted name ->
       unwords ["A component was omitted because its name is not a token:", show @Text (CI.original (unComponentName name))]
+    -- [check:ref CalendarParseFixableErrorComponentNotInComponent]
+    CalendarParseFixableErrorComponentNotInComponent name component ->
+      unlines $
+        "A component was omitted because the component that it was in does not allow it:"
+          : map
+            (T.unpack . unUnfoldedLine . renderContentLineToUnfoldedLine)
+            (DList.toList (renderGeneralComponent name component))
+    -- [check:ref CalendarParseFixableErrorComponentWithoutContentLinesOmitted]
+    CalendarParseFixableErrorComponentWithoutContentLinesOmitted name ->
+      unwords ["A component was omitted because there was nothing between its BEGIN and its END:", show @Text (CI.original (unComponentName name))]
     -- [check:ref CalendarParseFixableErrorProperty]
     CalendarParseFixableErrorProperty fe -> displayException fe
     -- [check:ref CalendarParseFixableErrorMissingProductIdentifier]
@@ -1090,6 +1141,8 @@ type CP a =
 -- >>> forAllValid $ \component -> parse componentP "" (DList.toList (componentB component)) == Right component
 class IsComponent component where
   -- | Name for this component
+  --
+  -- [check:ref KnownComponentNames]
   componentName :: Proxy component -> ComponentName
 
   -- | Parser for this component
@@ -2090,6 +2143,199 @@ knownPropertyNames =
       propertyName (Proxy @Link),
       propertyName (Proxy @ReferenceIdentifier)
     ]
+
+-- | Which components may be in a component that has no field for them.
+data OtherComponentsAllowed
+  = -- | Every component that ical does not know
+    --
+    -- [RFC 5545 section 3.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6)
+    --
+    -- @
+    -- component  = 1*(eventc / todoc / journalc / freebusyc /
+    --              timezonec / iana-comp / x-comp)
+    -- @
+    --
+    -- [RFC 9074 section 3](https://datatracker.ietf.org/doc/html/rfc9074#section-3)
+    --
+    -- @
+    -- alarm-subcomp = (
+    --                 ;
+    --                 ; the following are OPTIONAL
+    --                 ; and MAY occur more than once
+    --                 ;
+    --                 x-comp / iana-comp
+    --                 ;
+    --                 )
+    -- @
+    OtherComponentsAllowedUnknown
+  | -- | Only the components that an extension of iCalendar adds to the grammars
+    -- of the VEVENT, the VTODO, the VJOURNAL and the VFREEBUSY
+    --
+    -- Those grammars have no @iana-comp@ or @x-comp@.
+    --
+    -- [RFC 9073 section 4](https://datatracker.ietf.org/doc/html/rfc9073#section-4)
+    --
+    -- @
+    -- ; Addition of PARTICIPANT, VLOCATION, and VRESOURCE
+    -- ; as valid components
+    -- eventc     = "BEGIN" ":" "VEVENT" CRLF
+    --              eventprop *alarmc *participantc *locationc *resourcec
+    --              "END" ":" "VEVENT" CRLF
+    -- [...]
+    -- todoc      = "BEGIN" ":" "VTODO" CRLF
+    --              todoprop *alarmc *participantc *locationc *resourcec
+    --              "END" ":" "VTODO" CRLF
+    -- [...]
+    -- journalc   = "BEGIN" ":" "VJOURNAL" CRLF
+    --              jourprop *participantc *locationc *resourcec
+    --              "END" ":" "VJOURNAL" CRLF
+    -- [...]
+    -- freebusyc  = "BEGIN" ":" "VFREEBUSY" CRLF
+    --              fbprop *participantc *locationc *resourcec
+    --              "END" ":" "VFREEBUSY" CRLF
+    -- @
+    --
+    -- [RFC 10051 section 8](https://datatracker.ietf.org/doc/html/rfc10051#section-8)
+    --
+    -- @
+    -- ; Addition of VSTATUS as a valid component for VEVENT
+    -- eventc     = "BEGIN" ":" "VEVENT" CRLF
+    --              eventprop *alarmc *participantc *locationc
+    --                  *resourcec *statusc
+    --              "END" ":" "VEVENT" CRLF
+    --
+    -- ; Addition of VSTATUS as a valid component for VTODO
+    -- todoc      = "BEGIN" ":" "VTODO" CRLF
+    --              todoprop *alarmc *participantc *locationc
+    --                  *resourcec *statusc
+    --              "END" ":" "VTODO" CRLF
+    -- [...]
+    -- ; Addition of VSTATUS as a valid component for VJOURNAL
+    -- journalc   = "BEGIN" ":" "VJOURNAL" CRLF
+    --              jourprop *statusc
+    --              "END" ":" "VJOURNAL" CRLF
+    --
+    --
+    -- ; Addition of VSTATUS as a valid component for VFREEBUSY
+    -- freebusyc  = "BEGIN" ":" "VFREEBUSY" CRLF
+    --              fbprop *participantc *locationc *resourcec *statusc
+    --              "END" ":" "VFREEBUSY" CRLF
+    -- @
+    --
+    -- The last grammar of the VJOURNAL leaves out what RFC 9073 added to it.
+    -- RFC 10051 does not update RFC 9073, and its comment only speaks of an
+    -- addition, so it does not withdraw those, and a VJOURNAL may have all four.
+    OtherComponentsAllowedExtensions
+
+isOtherComponentAllowed :: OtherComponentsAllowed -> ComponentName -> Bool
+isOtherComponentAllowed allowed name =
+  case allowed of
+    OtherComponentsAllowedUnknown -> S.notMember name knownComponentNames
+    OtherComponentsAllowedExtensions -> S.member name extensionComponentNames
+
+-- | The names of the components that extensions of iCalendar add to the grammars
+-- of other components
+extensionComponentNames :: Set ComponentName
+extensionComponentNames =
+  S.fromList
+    [ ComponentName "PARTICIPANT",
+      ComponentName "VLOCATION",
+      ComponentName "VRESOURCE",
+      ComponentName "VSTATUS"
+    ]
+
+-- [check:tag KnownComponentNames]
+-- Name every component that ical has a type for, because a component of the same
+-- name is not an @iana-comp@.
+knownComponentNames :: Set ComponentName
+knownComponentNames =
+  S.fromList
+    [ ComponentName "VCALENDAR",
+      ComponentName "VEVENT",
+      ComponentName "VTODO",
+      ComponentName "VJOURNAL",
+      ComponentName "VFREEBUSY",
+      ComponentName "VTIMEZONE",
+      ComponentName "STANDARD",
+      ComponentName "DAYLIGHT",
+      ComponentName "VALARM"
+    ]
+
+-- | The components in a component that has no field for them.
+--
+-- [RFC 5545 section 3.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6)
+--
+-- @
+-- iana-comp  = "BEGIN" ":" iana-token CRLF
+--              1*contentline
+--              "END" ":" iana-token CRLF
+--
+-- x-comp     = "BEGIN" ":" x-name CRLF
+--              1*contentline
+--              "END" ":" x-name CRLF
+-- [...]
+-- Applications that
+-- support importing iCalendar objects SHOULD support all of the
+-- component types defined in this document, and SHOULD NOT silently
+-- drop any components as that can lead to user data loss.
+-- @
+otherComponentsP ::
+  OtherComponentsAllowed ->
+  -- | The names of the components that the component has fields for
+  Set ComponentName ->
+  Map ComponentName (NonEmpty Component) ->
+  Conform Void CalendarParseFixableError Void (Map ComponentName (NonEmpty Component))
+otherComponentsP allowed fields subcomponents = do
+  let (others, notAllowed) =
+        M.partitionWithKey
+          (\name _ -> isOtherComponentAllowed allowed name)
+          (M.withoutKeys subcomponents fields)
+  omitComponentsNotInComponent notAllowed
+  omitComponentsWithoutContentLines others
+
+-- | Leave out every one of these components, because the component that they
+-- are in does not allow them.
+omitComponentsNotInComponent ::
+  Map ComponentName (NonEmpty Component) ->
+  Conform Void CalendarParseFixableError Void ()
+omitComponentsNotInComponent notAllowed =
+  forM_ (M.toList notAllowed) $ \(name, components) ->
+    forM_ components $ \component ->
+      emitFixableError $ CalendarParseFixableErrorComponentNotInComponent name component
+
+-- | Leave out every component without a content line between its BEGIN and its
+-- END.
+omitComponentsWithoutContentLines ::
+  Map ComponentName (NonEmpty Component) ->
+  Conform Void CalendarParseFixableError Void (Map ComponentName (NonEmpty Component))
+omitComponentsWithoutContentLines =
+  let omitWithoutContentLines :: ComponentName -> Component -> Conform Void CalendarParseFixableError Void Bool
+      omitWithoutContentLines name component = do
+        let kept = componentHasContentLines component
+        unless kept $
+          emitFixableError $
+            CalendarParseFixableErrorComponentWithoutContentLinesOmitted name
+        pure kept
+   in fmap (M.mapMaybe NE.nonEmpty)
+        . M.traverseWithKey (\name -> filterM (omitWithoutContentLines name) . NE.toList)
+
+-- | Whether there is a content line between the BEGIN and the END of a
+-- component.
+componentHasContentLines :: Component -> Bool
+componentHasContentLines Component {..} =
+  not (M.null componentProperties && M.null componentSubcomponents)
+
+{-# ANN validateOtherComponents ("DisableMutations" :: String) #-}
+validateOtherComponents :: OtherComponentsAllowed -> Map ComponentName (NonEmpty Component) -> Validation
+validateOtherComponents allowed others =
+  decorateList (M.toList others) $ \(name, components) ->
+    mconcat
+      [ declare "The component may be in this one, and this one has no field for it" $
+          isOtherComponentAllowed allowed name,
+        decorateList (NE.toList components) $ \component ->
+          declare "The component has a content line" $
+            componentHasContentLines component
+      ]
 
 -- | The time zones of the properties that a component has no field for
 otherPropertiesTimeZoneIdentifierParams :: Map ContentLineName (NonEmpty OtherProperty) -> Set TimeZoneIdentifierParam

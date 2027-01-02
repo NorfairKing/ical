@@ -43,6 +43,7 @@ normalise =
     . everywhere normaliseOtherPropertyValueType
     . everywhere normaliseParamValue
     . everywhere normaliseContentLineName
+    . everywhere normaliseComponentName
     . everywhere normaliseParamName
     . everywhere normaliseDuration
     . everywhere (URI . normaliseURIScheme . unURI)
@@ -71,6 +72,20 @@ normaliseGeographicPosition (GeographicPosition latitude longitude) =
 -- @
 normaliseContentLineName :: ContentLineName -> ContentLineName
 normaliseContentLineName = ContentLineName . CI.map T.toUpper . unContentLineName
+
+-- | The names of components match in any case, because the grammar has them as
+-- strings.
+--
+-- [RFC 5234 section 2.3](https://datatracker.ietf.org/doc/html/rfc5234#section-2.3)
+--
+-- @
+-- NOTE:
+--
+--    ABNF strings are case insensitive and the character set for these
+--    strings is US-ASCII.
+-- @
+normaliseComponentName :: ComponentName -> ComponentName
+normaliseComponentName = ComponentName . CI.map T.toUpper . unComponentName
 
 -- | A value type is a parameter value, which is case-insensitive by the same
 -- sentence of section 3.1 as the names of properties.

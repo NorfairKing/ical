@@ -408,7 +408,9 @@ data Event = Event
     -- @
     eventReferenceIdentifiers :: !(Set ReferenceIdentifier),
     -- | The properties that the event has no field for.
-    eventOtherProperties :: !(Map ContentLineName (NonEmpty OtherProperty))
+    eventOtherProperties :: !(Map ContentLineName (NonEmpty OtherProperty)),
+    -- | The components in the event that it has no field for.
+    eventOtherComponents :: !(Map ComponentName (NonEmpty Component))
   }
   deriving (Show, Eq, Ord, Generic)
 
@@ -427,7 +429,8 @@ validateEvent e@Event {..} =
       foldMap (foldMap validateDurationProperty) eventDateTimeEndDuration,
       validateAlarmAnchors (alarmAnchors eventDateTimeStart eventDateTimeEndDuration) eventAlarms,
       validateMDateTimeStartDuration eventDateTimeStart (eventDateTimeEndDuration >>= either (const Nothing) Just),
-      validateOtherProperties eventOtherProperties
+      validateOtherProperties eventOtherProperties,
+      validateOtherComponents OtherComponentsAllowedExtensions eventOtherComponents
     ]
 
 instance NFData Event
@@ -560,6 +563,7 @@ vEventP timeZones Component {..} = do
   eventLinks <- setOfPropertiesP componentProperties
   eventReferenceIdentifiers <- setOfPropertiesP componentProperties
   eventOtherProperties <- otherPropertiesP eventPropertyNames componentProperties
+  eventOtherComponents <- infallible $ otherComponentsP OtherComponentsAllowedExtensions (S.singleton (componentName (Proxy @Alarm))) componentSubcomponents
   infallible $ eventEndLaterThanStartP Event {..} >>= eventAlarmsWithAnchors timeZones
 
 -- | Repair or leave out each alarm that is relative to what the event does not
@@ -692,8 +696,11 @@ vEventB Event {..} =
             otherPropertiesB eventOtherProperties
           ],
       componentSubcomponents =
-        M.unionsWith (<>) $
-          map namedComponentMapB eventAlarms
+        M.unionsWith
+          (<>)
+          [ subComponentsB eventAlarms,
+            eventOtherComponents
+          ]
     }
 
 makeEvent :: UID -> DateTimeStamp -> Event
@@ -735,7 +742,8 @@ makeEvent uid dateTimeStamp =
       eventConcepts = S.empty,
       eventLinks = S.empty,
       eventReferenceIdentifiers = S.empty,
-      eventOtherProperties = M.empty
+      eventOtherProperties = M.empty,
+      eventOtherComponents = M.empty
     }
 
 -- | The time zones that an event refers to
@@ -743,7 +751,7 @@ eventTimeZoneIdentifierParams :: Event -> Set TimeZoneIdentifierParam
 eventTimeZoneIdentifierParams event =
   -- The undefined trick makes a new field a compile error here, so that
   -- a new date-time field gets looked at too.
-  let Event _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ = undefined
+  let Event _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ = undefined
    in S.unions
         [ foldMap dateTimeStartTimeZoneIdentifierParams (eventDateTimeStart event),
           foldMap recurrenceIdentifierTimeZoneIdentifierParams (eventRecurrenceIdentifier event),

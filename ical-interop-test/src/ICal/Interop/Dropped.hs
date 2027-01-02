@@ -2,8 +2,8 @@
 {-# LANGUAGE ScopedTypeVariables #-}
 
 -- | RFC 5545 lets an implementation drop the properties that it does not
--- know, which ical keeps as the other properties of a component, and their
--- parameters.
+-- know, which ical keeps as the other properties of a component, their
+-- parameters, and the components that it does not know.
 --
 -- [section 3.8.8.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.8.2)
 --
@@ -20,13 +20,23 @@
 -- Applications MUST ignore x-param and iana-param values they don't
 -- recognize.
 -- @
+--
+-- [section 3.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6)
+--
+-- @
+-- Applications MUST ignore
+-- x-comp and iana-comp values they don't recognize.
+-- @
 module ICal.Interop.Dropped
-  ( withoutDroppedOtherProperties,
+  ( withoutDroppedOtherComponents,
+    withoutDroppedOtherProperties,
     otherPropertyLines,
     traverseOtherProperties,
+    traverseOtherComponents,
   )
 where
 
+import Control.Monad (filterM)
 import Control.Monad.Trans.State.Strict (State, evalState, gets, modify)
 import Data.Functor.Const (Const (..))
 import Data.List (delete)
@@ -38,6 +48,40 @@ import Data.Maybe (catMaybes)
 import Data.Ord (Down (..))
 import qualified Data.Set as S
 import ICal
+
+-- | Leave out the other components that the implementation dropped: the ones
+-- that the calendars it rendered do not have in the same component.
+--
+-- An other component that the implementation added or changed stays a difference
+-- between the two calendars.
+withoutDroppedOtherComponents ::
+  -- | What the implementation rendered
+  ICalendar ->
+  -- | What it was given
+  Calendar ->
+  Calendar
+withoutDroppedOtherComponents rendered given =
+  let kept :: Map ([ComponentKey], ComponentName) [Component]
+      kept =
+        M.fromListWith
+          (flip (++))
+          [ ((path, name), NE.toList components)
+          | (path, others) <- concatMap (getConst . traverseOtherComponents (\path others -> Const [(path, others)])) rendered,
+            (name, components) <- M.toList others
+          ]
+      keepIn :: [ComponentKey] -> Map ComponentName (NonEmpty Component) -> State (Map ([ComponentKey], ComponentName) [Component]) (Map ComponentName (NonEmpty Component))
+      keepIn path =
+        fmap (M.mapMaybe NE.nonEmpty)
+          . M.traverseWithKey (\name components -> filterM (isKept path name) (NE.toList components))
+      -- Each component that the implementation rendered accounts for one that
+      -- it was given, so that dropping one of two equal components counts as
+      -- dropping it.
+      isKept :: [ComponentKey] -> ComponentName -> Component -> State (Map ([ComponentKey], ComponentName) [Component]) Bool
+      isKept path name component = do
+        remaining <- gets (M.findWithDefault [] (path, name))
+        modify (M.insert (path, name) (delete component remaining))
+        pure (component `elem` remaining)
+   in evalState (traverseOtherComponents keepIn given) kept
 
 -- | Leave out what the implementation dropped of the other properties of a
 -- calendar: the properties that the calendars it rendered do not have in the
@@ -119,9 +163,9 @@ otherPropertyLines =
             ]
       )
 
--- | A component that other properties are in, without any other properties,
--- so that a component that an implementation dropped other properties from
--- has the same key.
+-- | A component that other properties or other components are in, without any
+-- of those, so that a component that an implementation dropped some from has the
+-- same key.
 data ComponentKey
   = ComponentKeyCalendar
   | ComponentKeyEvent !Event
@@ -136,54 +180,111 @@ data ComponentKey
 -- | Visit the other properties of every component of a calendar, with the
 -- components that they are in.
 traverseOtherProperties ::
-  forall f.
   (Applicative f) =>
   ([ComponentKey] -> Map ContentLineName (NonEmpty OtherProperty) -> f (Map ContentLineName (NonEmpty OtherProperty))) ->
   Calendar ->
   f Calendar
-traverseOtherProperties visit calendar =
-  let strippedAlarm a = a {alarmOtherProperties = M.empty}
+traverseOtherProperties visit = traverseOthers visit (\_ others -> pure others)
+
+-- | Visit the other components of every component of a calendar, with the
+-- components that they are in.
+traverseOtherComponents ::
+  (Applicative f) =>
+  ([ComponentKey] -> Map ComponentName (NonEmpty Component) -> f (Map ComponentName (NonEmpty Component))) ->
+  Calendar ->
+  f Calendar
+traverseOtherComponents = traverseOthers (\_ others -> pure others)
+
+traverseOthers ::
+  forall f.
+  (Applicative f) =>
+  ([ComponentKey] -> Map ContentLineName (NonEmpty OtherProperty) -> f (Map ContentLineName (NonEmpty OtherProperty))) ->
+  ([ComponentKey] -> Map ComponentName (NonEmpty Component) -> f (Map ComponentName (NonEmpty Component))) ->
+  Calendar ->
+  f Calendar
+traverseOthers visit visitComponents calendar =
+  let strippedAlarm a =
+        a
+          { alarmOtherProperties = M.empty,
+            alarmOtherComponents = M.empty
+          }
       alarmKey a = ComponentKeyAlarm (strippedAlarm a)
       alarm :: ComponentKey -> Alarm -> f Alarm
       alarm parent a =
-        (\others -> a {alarmOtherProperties = others})
+        ( \others components ->
+            a
+              { alarmOtherProperties = others,
+                alarmOtherComponents = components
+              }
+        )
           <$> visit [parent, alarmKey a] (alarmOtherProperties a)
+          <*> visitComponents [parent, alarmKey a] (alarmOtherComponents a)
       eventKey e =
         ComponentKeyEvent
           e
             { eventOtherProperties = M.empty,
+              eventOtherComponents = M.empty,
               eventAlarms = map strippedAlarm (eventAlarms e)
             }
       event e =
-        ( \others alarms ->
+        ( \others components alarms ->
             e
               { eventOtherProperties = others,
+                eventOtherComponents = components,
                 eventAlarms = alarms
               }
         )
           <$> visit [eventKey e] (eventOtherProperties e)
+          <*> visitComponents [eventKey e] (eventOtherComponents e)
           <*> traverse (alarm (eventKey e)) (eventAlarms e)
       todoKey t =
         ComponentKeyTodo
           t
             { todoOtherProperties = M.empty,
+              todoOtherComponents = M.empty,
               todoAlarms = map strippedAlarm (todoAlarms t)
             }
       todo t =
-        ( \others alarms ->
+        ( \others components alarms ->
             t
               { todoOtherProperties = others,
+                todoOtherComponents = components,
                 todoAlarms = alarms
               }
         )
           <$> visit [todoKey t] (todoOtherProperties t)
+          <*> visitComponents [todoKey t] (todoOtherComponents t)
           <*> traverse (alarm (todoKey t)) (todoAlarms t)
+      journalKey j =
+        ComponentKeyJournal
+          j
+            { journalOtherProperties = M.empty,
+              journalOtherComponents = M.empty
+            }
       journal j =
-        (\others -> j {journalOtherProperties = others})
-          <$> visit [ComponentKeyJournal j {journalOtherProperties = M.empty}] (journalOtherProperties j)
+        ( \others components ->
+            j
+              { journalOtherProperties = others,
+                journalOtherComponents = components
+              }
+        )
+          <$> visit [journalKey j] (journalOtherProperties j)
+          <*> visitComponents [journalKey j] (journalOtherComponents j)
+      freeBusyKey fb =
+        ComponentKeyFreeBusy
+          fb
+            { freebusyOtherProperties = M.empty,
+              freebusyOtherComponents = M.empty
+            }
       freeBusy fb =
-        (\others -> fb {freebusyOtherProperties = others})
-          <$> visit [ComponentKeyFreeBusy fb {freebusyOtherProperties = M.empty}] (freebusyOtherProperties fb)
+        ( \others components ->
+            fb
+              { freebusyOtherProperties = others,
+                freebusyOtherComponents = components
+              }
+        )
+          <$> visit [freeBusyKey fb] (freebusyOtherProperties fb)
+          <*> visitComponents [freeBusyKey fb] (freebusyOtherComponents fb)
       strippedObservance o = o {observanceOtherProperties = M.empty}
       strippedTimeZoneObservance = \case
         TimeZoneObservanceStandard (Standard o) -> TimeZoneObservanceStandard (Standard (strippedObservance o))
@@ -210,9 +311,10 @@ traverseOtherProperties visit calendar =
         )
           <$> visit [timeZoneKey tz] (timeZoneOtherProperties tz)
           <*> traverse (timeZoneObservance (timeZoneKey tz)) (S.toList (timeZoneObservances tz))
-   in ( \others events todos journals freeBusys timeZones ->
+   in ( \others components events todos journals freeBusys timeZones ->
           calendar
             { calendarOtherProperties = others,
+              calendarOtherComponents = components,
               calendarEvents = events,
               calendarTodos = todos,
               calendarJournals = journals,
@@ -221,6 +323,7 @@ traverseOtherProperties visit calendar =
             }
       )
         <$> visit [ComponentKeyCalendar] (calendarOtherProperties calendar)
+        <*> visitComponents [ComponentKeyCalendar] (calendarOtherComponents calendar)
         <*> traverse event (calendarEvents calendar)
         <*> traverse todo (calendarTodos calendar)
         <*> traverse journal (calendarJournals calendar)

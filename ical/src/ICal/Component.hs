@@ -68,6 +68,7 @@ import ICal.Component.Class hiding
     dateTimeEndLaterThanStartP,
     durationBesideStartP,
     lookupTimeZoneOffsets,
+    omitComponentsNotInComponent,
     omitDurationBesideEnd,
     recurrenceRulesBesideStartP,
   )
@@ -227,8 +228,7 @@ iCalendarB = foldMap (uncurry renderGeneralComponent . namedComponentB)
 -- drop any components as that can lead to user data loss.
 -- @
 --
--- This typed 'Calendar' may silently drop unknown data, so if you want to
--- keep those around, make sure to use a 'Component' instead.
+-- So this keeps the components that ical does not know as a 'Component'.
 data Calendar = Calendar
   { -- [section 3.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6)
     --
@@ -372,7 +372,12 @@ data Calendar = Calendar
     calendarTodos :: ![Todo],
     calendarJournals :: ![Journal],
     calendarFreeBusys :: ![FreeBusy],
-    calendarTimeZones :: ![TimeZone]
+    calendarTimeZones :: ![TimeZone],
+    -- | The components in the calendar that it has no field for.
+    --
+    -- These are not interpreted, so a TZID in one of them can refer to a
+    -- VTIMEZONE that is not in the calendar.
+    calendarOtherComponents :: !(Map ComponentName (NonEmpty Component))
   }
   deriving (Show, Eq, Generic)
 
@@ -475,7 +480,8 @@ validateCalendar calendar =
       -- @
       declare "No two DESCRIPTIONs are in the same language" $
         distinctOn (fmap languageTag . descriptionLanguage) (calendarDescriptions calendar),
-      validateOtherProperties (calendarOtherProperties calendar)
+      validateOtherProperties (calendarOtherProperties calendar),
+      validateOtherComponents OtherComponentsAllowedUnknown (calendarOtherComponents calendar)
     ]
 
 instance NFData Calendar
@@ -559,6 +565,7 @@ instance IsComponent Calendar where
     calendarTodos <- subComponentsWithP (vTodoP timeZones) componentSubcomponents
     calendarJournals <- subComponentsWithP (vJournalP timeZones) componentSubcomponents
     calendarFreeBusys <- subComponentsWithP (vFreeBusyP timeZones) componentSubcomponents
+    calendarOtherComponents <- infallible $ otherComponentsP OtherComponentsAllowedUnknown calendarComponentNames componentSubcomponents
 
     let calendar = Calendar {..}
     unless (calendarHasComponents calendar) $ unfixableError CalendarParseErrorCalendarWithoutComponents
@@ -623,7 +630,8 @@ instance IsComponent Calendar where
               subComponentsB calendarTodos,
               subComponentsB calendarJournals,
               subComponentsB calendarFreeBusys,
-              subComponentsB calendarTimeZones
+              subComponentsB calendarTimeZones,
+              calendarOtherComponents
             ]
       }
 
@@ -651,6 +659,17 @@ calendarPropertyNames =
     ]
 
 -- [check:ref CalendarPropertyNames]
+
+-- | The names of the components that the calendar has a field for.
+calendarComponentNames :: Set ComponentName
+calendarComponentNames =
+  S.fromList
+    [ componentName (Proxy @Event),
+      componentName (Proxy @Todo),
+      componentName (Proxy @Journal),
+      componentName (Proxy @FreeBusy),
+      componentName (Proxy @TimeZone)
+    ]
 
 -- | A calendar with only the required properties.
 --
@@ -685,7 +704,8 @@ makeCalendar prodId =
       calendarTodos = [],
       calendarJournals = [],
       calendarFreeBusys = [],
-      calendarTimeZones = []
+      calendarTimeZones = [],
+      calendarOtherComponents = M.empty
     }
 
 -- | Whether an event may occur in a calendar with this METHOD, if any.
@@ -785,13 +805,14 @@ calendarHasComponents :: Calendar -> Bool
 calendarHasComponents calendar =
   -- The undefined trick makes a new field a compile error here, so that
   -- a new kind of component counts too.
-  let Calendar _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ = undefined
+  let Calendar _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ = undefined
    in or
         [ not (null (calendarEvents calendar)),
           not (null (calendarTodos calendar)),
           not (null (calendarJournals calendar)),
           not (null (calendarFreeBusys calendar)),
-          not (null (calendarTimeZones calendar))
+          not (null (calendarTimeZones calendar)),
+          not (null (calendarOtherComponents calendar))
         ]
 
 -- | The TZID parameter values of the date-times in a calendar.
@@ -799,7 +820,7 @@ calendarTimeZoneIdentifierParams :: Calendar -> Set TimeZoneIdentifierParam
 calendarTimeZoneIdentifierParams calendar =
   -- The undefined trick makes a new field a compile error here, so that
   -- a new date-time field gets looked at too.
-  let Calendar _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ = undefined
+  let Calendar _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ = undefined
    in S.unions
         [ foldMap eventTimeZoneIdentifierParams (calendarEvents calendar),
           foldMap todoTimeZoneIdentifierParams (calendarTodos calendar),
@@ -1089,7 +1110,7 @@ calendarInKnownTimeZonesP :: Calendar -> Conform Void CalendarParseFixableError 
 calendarInKnownTimeZonesP calendar = do
   -- The undefined trick makes a new field a compile error here, so that
   -- a new date-time field gets looked at too.
-  let Calendar _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ = undefined
+  let Calendar _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ = undefined
   let timeZoneIdentifiers :: [TimeZoneIdentifier]
       timeZoneIdentifiers = map timeZoneId (calendarTimeZones calendar)
   events <- mapM (eventInKnownTimeZonesP timeZoneIdentifiers) (calendarEvents calendar)

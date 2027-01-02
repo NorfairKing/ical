@@ -41,7 +41,7 @@ eventInKnownTimeZonesP :: [TimeZoneIdentifier] -> Event -> Conform Void Calendar
 eventInKnownTimeZonesP timeZoneIdentifiers event = do
   -- The undefined trick makes a new field a compile error here, so that
   -- a new date-time field gets looked at too.
-  let Event _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ = undefined
+  let Event _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ = undefined
   start <- mapM (dateTimeStartInKnownTimeZonesP timeZoneIdentifiers) (eventDateTimeStart event)
   recurrenceIdentifier <- mapM (recurrenceIdentifierInKnownTimeZonesP timeZoneIdentifiers) (eventRecurrenceIdentifier event)
   endOrDuration <- mapM (either (fmap Left . dateTimeEndInKnownTimeZonesP timeZoneIdentifiers) (pure . Right)) (eventDateTimeEndDuration event)
@@ -64,7 +64,7 @@ todoInKnownTimeZonesP :: [TimeZoneIdentifier] -> Todo -> Conform Void CalendarPa
 todoInKnownTimeZonesP timeZoneIdentifiers todo = do
   -- The undefined trick makes a new field a compile error here, so that
   -- a new date-time field gets looked at too.
-  let Todo _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ = undefined
+  let Todo _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ = undefined
   start <- mapM (dateTimeStartInKnownTimeZonesP timeZoneIdentifiers) (todoDateTimeStart todo)
   recurrenceIdentifier <- mapM (recurrenceIdentifierInKnownTimeZonesP timeZoneIdentifiers) (todoRecurrenceIdentifier todo)
   dueOrDuration <- mapM (either (fmap Left . dateTimeDueInKnownTimeZonesP timeZoneIdentifiers) (pure . Right)) (todoDateTimeDueDuration todo)
@@ -87,7 +87,7 @@ journalInKnownTimeZonesP :: [TimeZoneIdentifier] -> Journal -> Conform Void Cale
 journalInKnownTimeZonesP timeZoneIdentifiers journal = do
   -- The undefined trick makes a new field a compile error here, so that
   -- a new date-time field gets looked at too.
-  let Journal _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ = undefined
+  let Journal _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ = undefined
   start <- mapM (dateTimeStartInKnownTimeZonesP timeZoneIdentifiers) (journalDateTimeStart journal)
   recurrenceIdentifier <- mapM (recurrenceIdentifierInKnownTimeZonesP timeZoneIdentifiers) (journalRecurrenceIdentifier journal)
   exceptionDateTimes <- fmap S.fromList . mapM (exceptionDateTimesInKnownTimeZonesP timeZoneIdentifiers) . S.toList $ journalExceptionDateTimes journal
@@ -106,7 +106,7 @@ freeBusyInKnownTimeZonesP :: [TimeZoneIdentifier] -> FreeBusy -> Conform Void Ca
 freeBusyInKnownTimeZonesP timeZoneIdentifiers freeBusy = do
   -- The undefined trick makes a new field a compile error here, so that
   -- a new date-time field gets looked at too.
-  let FreeBusy _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ = undefined
+  let FreeBusy _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ = undefined
   otherProperties <- otherPropertiesInKnownTimeZonesP timeZoneIdentifiers (freebusyOtherProperties freeBusy)
   pure
     freeBusy {freebusyOtherProperties = otherProperties}
@@ -146,7 +146,7 @@ alarmInKnownTimeZonesP :: [TimeZoneIdentifier] -> Alarm -> Conform Void Calendar
 alarmInKnownTimeZonesP timeZoneIdentifiers alarm = do
   -- The undefined trick makes a new field a compile error here, so that
   -- a new date-time field gets looked at too.
-  let Alarm _ _ _ _ _ _ _ _ _ _ _ _ = undefined
+  let Alarm _ _ _ _ _ _ _ _ _ _ _ _ _ = undefined
   otherProperties <- otherPropertiesInKnownTimeZonesP timeZoneIdentifiers (alarmOtherProperties alarm)
   pure alarm {alarmOtherProperties = otherProperties}
 

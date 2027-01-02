@@ -313,7 +313,9 @@ data FreeBusy = FreeBusy
     -- @
     freebusyReferenceIdentifiers :: !(Set ReferenceIdentifier),
     -- | The properties that the free/busy component has no field for.
-    freebusyOtherProperties :: !(Map ContentLineName (NonEmpty OtherProperty))
+    freebusyOtherProperties :: !(Map ContentLineName (NonEmpty OtherProperty)),
+    -- | The components in the free/busy component that it has no field for.
+    freebusyOtherComponents :: !(Map ComponentName (NonEmpty Component))
   }
   deriving (Show, Eq, Ord, Generic)
 
@@ -326,7 +328,8 @@ validateFreeBusy v@FreeBusy {..} =
   mconcat
     [ genericValidate v,
       validateMDateTimeStartEndLater (utcStart <$> freebusyDateTimeStart) (Right . DateTimeUTC <$> freebusyDateTimeEnd),
-      validateOtherProperties freebusyOtherProperties
+      validateOtherProperties freebusyOtherProperties,
+      validateOtherComponents OtherComponentsAllowedExtensions freebusyOtherComponents
     ]
 
 instance NFData FreeBusy
@@ -408,6 +411,7 @@ vFreeBusyP timeZones Component {..} = do
   freebusyLinks <- setOfPropertiesP componentProperties
   freebusyReferenceIdentifiers <- setOfPropertiesP componentProperties
   freebusyOtherProperties <- otherPropertiesP freebusyPropertyNames componentProperties
+  freebusyOtherComponents <- infallible $ otherComponentsP OtherComponentsAllowedExtensions S.empty componentSubcomponents
   pure FreeBusy {..}
 
 -- | Read a floating DTSTART in the time zone of the DTEND.
@@ -569,7 +573,7 @@ vFreeBusyB FreeBusy {..} =
             setOfPropertiesB freebusyReferenceIdentifiers,
             otherPropertiesB freebusyOtherProperties
           ],
-      componentSubcomponents = M.empty
+      componentSubcomponents = freebusyOtherComponents
     }
 
 -- | Sort by the earliest period of each property
@@ -611,7 +615,8 @@ makeFreeBusy uid dateTimeStamp =
       freebusyConcepts = S.empty,
       freebusyLinks = S.empty,
       freebusyReferenceIdentifiers = S.empty,
-      freebusyOtherProperties = M.empty
+      freebusyOtherProperties = M.empty,
+      freebusyOtherComponents = M.empty
     }
 
 -- | The time zones that a free/busy component refers to
@@ -619,5 +624,5 @@ freeBusyTimeZoneIdentifierParams :: FreeBusy -> Set TimeZoneIdentifierParam
 freeBusyTimeZoneIdentifierParams freeBusy =
   -- The undefined trick makes a new field a compile error here, so that
   -- a new date-time field gets looked at too.
-  let FreeBusy _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ = undefined
+  let FreeBusy _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ = undefined
    in otherPropertiesTimeZoneIdentifierParams (freebusyOtherProperties freeBusy)

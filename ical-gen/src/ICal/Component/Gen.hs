@@ -49,10 +49,15 @@ instance GenValid ComponentName where
   genValid = ComponentName . CI.mk <$> genNonEmptyTextBy genNameChar
 
 instance GenValid Component where
-  shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
+  shrinkValid = shrinkValidFieldByField
   genValid = sized $ \s -> do
     (a, b, c) <- genSplit3 s
-    componentProperties <- resize (a + b) genValid
+    componentProperties <-
+      resize (a + b) $
+        genMapOf $
+          (,)
+            <$> (genValid `suchThat` (`S.notMember` componentDelimiterNames))
+            <*> genValid
     componentSubcomponents <- resize c genValid
     pure Component {..}
 
@@ -97,6 +102,7 @@ genCalendarOf ComponentSizes {..} = do
   calendarCategories <- genValid
   calendarImages <- genValid
   calendarOtherProperties <- genOtherPropertiesIn timeZones
+  calendarOtherComponents <- genOtherComponentsOf OtherComponentsAllowedUnknown componentSizesOthers
   pure Calendar {..}
 
 -- | The size of each of the components of a calendar, of which there is at
@@ -106,7 +112,9 @@ data ComponentSizes = ComponentSizes
     componentSizesTodos :: ![Int],
     componentSizesJournals :: ![Int],
     componentSizesFreeBusys :: ![Int],
-    componentSizesTimeZones :: ![Int]
+    componentSizesTimeZones :: ![Int],
+    -- | The components that the calendar has no field for
+    componentSizesOthers :: ![Int]
   }
 
 noComponentSizes :: ComponentSizes
@@ -116,7 +124,8 @@ noComponentSizes =
       componentSizesTodos = [],
       componentSizesJournals = [],
       componentSizesFreeBusys = [],
-      componentSizesTimeZones = []
+      componentSizesTimeZones = [],
+      componentSizesOthers = []
     }
 
 -- | Divide the size between the components.
@@ -133,15 +142,17 @@ genComponentSizes = do
   -- A time zone is what makes many of the interesting cases possible, so there
   -- is usually one, even if there is no size left for it.
   componentSizesTimeZones <- arbPartition e >>= \sizes -> if null sizes then elements [[], [0], [0, 0], [0, 0]] else pure sizes
+  componentSizesOthers <- genOtherComponentSizes
   let sizes = ComponentSizes {..}
-  if all null [componentSizesEvents, componentSizesTodos, componentSizesJournals, componentSizesFreeBusys, componentSizesTimeZones]
+  if all null [componentSizesEvents, componentSizesTodos, componentSizesJournals, componentSizesFreeBusys, componentSizesTimeZones, componentSizesOthers]
     then
       elements
         [ noComponentSizes {componentSizesEvents = [0]},
           noComponentSizes {componentSizesTodos = [0]},
           noComponentSizes {componentSizesJournals = [0]},
           noComponentSizes {componentSizesFreeBusys = [0]},
-          noComponentSizes {componentSizesTimeZones = [0]}
+          noComponentSizes {componentSizesTimeZones = [0]},
+          noComponentSizes {componentSizesOthers = [0]}
         ]
     else pure sizes
 
@@ -378,6 +389,7 @@ genEventOf timeZones CalendarEntry {..} = do
     eventLinks <- genValid
     eventReferenceIdentifiers <- genValid
     eventOtherProperties <- genOtherPropertiesIn timeZones
+    eventOtherComponents <- genOtherComponents OtherComponentsAllowedExtensions
     pure Event {..}
 
 -- | The end or the DURATION, if any, of an event or a to-do with this DTSTART
@@ -468,6 +480,7 @@ genTodoOf timeZones CalendarEntry {..} = do
     todoLinks <- genValid
     todoReferenceIdentifiers <- genValid
     todoOtherProperties <- genOtherPropertiesIn timeZones
+    todoOtherComponents <- genOtherComponents OtherComponentsAllowedExtensions
     pure Todo {..}
 
 instance GenValid Journal where
@@ -508,6 +521,7 @@ genJournalOf timeZones CalendarEntry {..} = do
   journalLinks <- genValid
   journalReferenceIdentifiers <- genValid
   journalOtherProperties <- genOtherPropertiesIn timeZones
+  journalOtherComponents <- genOtherComponents OtherComponentsAllowedExtensions
   pure Journal {..}
 
 instance GenValid FreeBusy where
@@ -535,6 +549,7 @@ genFreeBusyOf timeZones freebusyUID = do
   freebusyLinks <- genValid
   freebusyReferenceIdentifiers <- genValid
   freebusyOtherProperties <- genOtherPropertiesIn timeZones
+  freebusyOtherComponents <- genOtherComponents OtherComponentsAllowedExtensions
   pure FreeBusy {..}
 
 instance GenValid Alarm where
@@ -559,6 +574,7 @@ genAlarmIn timeZones anchors = do
   alarmLinks <- genValid
   alarmReferenceIdentifiers <- genValid
   alarmOtherProperties <- genOtherPropertiesIn timeZones
+  alarmOtherComponents <- genOtherComponents OtherComponentsAllowedUnknown
   case alarmAction of
     ActionAudio -> do
       alarmDescription <- genValid
@@ -833,6 +849,38 @@ breakPropertyMap donor properties = do
       (2, removed),
       (1, malformed)
     ]
+
+genOtherComponents :: OtherComponentsAllowed -> Gen (Map ComponentName (NonEmpty Component))
+genOtherComponents allowed = genOtherComponentSizes >>= genOtherComponentsOf allowed
+
+-- | The sizes of the components that a component has no field for
+--
+-- These are rare and small, because they can be in almost every component, and
+-- ical does not look inside of them.
+genOtherComponentSizes :: Gen [Int]
+genOtherComponentSizes =
+  frequency
+    [ (9, pure []),
+      (1, sized $ \size -> arbPartition (1 + size `div` 10))
+    ]
+
+genOtherComponentsOf :: OtherComponentsAllowed -> [Int] -> Gen (Map ComponentName (NonEmpty Component))
+genOtherComponentsOf allowed sizes =
+  fmap (M.fromListWith (<>)) $
+    forM sizes $ \size ->
+      resize size $
+        (,)
+          <$> genOtherComponentName allowed
+          <*> (pure <$> genValid `suchThat` componentHasContentLines)
+
+genOtherComponentName :: OtherComponentsAllowed -> Gen ComponentName
+genOtherComponentName = \case
+  OtherComponentsAllowedUnknown ->
+    oneof
+      [ genOtherComponentName OtherComponentsAllowedExtensions,
+        genValid `suchThat` (`S.notMember` knownComponentNames)
+      ]
+  OtherComponentsAllowedExtensions -> elements $ S.toList extensionComponentNames
 
 genOtherPropertiesIn :: [TimeZoneIdentifier] -> Gen (Map ContentLineName (NonEmpty OtherProperty))
 genOtherPropertiesIn timeZones =

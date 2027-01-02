@@ -149,6 +149,24 @@ specifiedParameters =
         ("X-WR-TIMEZONE", [])
       ]
 
+-- | A component that ical has no type for, which every component that can hold
+-- one allows.
+genFullOtherComponents :: Gen (Map ComponentName (NonEmpty Component))
+genFullOtherComponents = do
+  let Component _ _ = undefined
+  properties <- otherPropertiesB <$> genFullOtherProperties
+  let leaf =
+        Component
+          { componentProperties = properties,
+            componentSubcomponents = M.empty
+          }
+  let component =
+        Component
+          { componentProperties = properties,
+            componentSubcomponents = M.singleton (ComponentName "VLOCATION") (leaf :| [])
+          }
+  pure $ M.singleton (ComponentName "PARTICIPANT") (component :| [])
+
 -- | A property that no specification has, for the components to keep.
 genFullOtherProperties :: Gen (Map ContentLineName (NonEmpty OtherProperty))
 genFullOtherProperties = do
@@ -159,7 +177,7 @@ genFullOtherProperties = do
 
 genFullCalendar :: Gen Calendar
 genFullCalendar = do
-  let Calendar _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ = undefined
+  let Calendar _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ = undefined
   -- These have a single field, so every value of them is full.
   -- One that gets another field needs a generator like those of the other types.
   let CalendarTimeZoneIdentifier _ = undefined
@@ -200,6 +218,7 @@ genFullCalendar = do
   calendarCategories <- S.singleton <$> genFullCategories
   calendarImages <- genFullImages
   calendarOtherProperties <- genFullOtherProperties
+  calendarOtherComponents <- genFullOtherComponents
   timeZoneIdentifier <- genValid
   let tzid = tzidParam timeZoneIdentifier
   calendarTimeZones <- pure <$> genFullTimeZone timeZoneIdentifier
@@ -282,7 +301,7 @@ genToken = genNonEmptyTextBy genNameChar
 
 genFullEvent :: TimeZoneIdentifierParam -> DateTimeStart -> Either (Either Date DateTime) Duration -> Gen Event
 genFullEvent tzid start endOrDuration = do
-  let Event _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ = undefined
+  let Event _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ = undefined
   let _ = \case
         DateTimeEndDate _ -> ()
         DateTimeEndDateTime _ -> ()
@@ -322,12 +341,13 @@ genFullEvent tzid start endOrDuration = do
   eventLinks <- genFullLinks
   eventReferenceIdentifiers <- S.singleton <$> genValid
   eventOtherProperties <- genFullOtherProperties
+  eventOtherComponents <- genFullOtherComponents
   eventAlarms <- genFullAlarms
   pure Event {..}
 
 genFullTodo :: TimeZoneIdentifierParam -> DateTimeStart -> Either (Either Date DateTime) Duration -> Gen Todo
 genFullTodo tzid start dueOrDuration = do
-  let Todo _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ = undefined
+  let Todo _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ = undefined
   let _ = \case
         DateTimeDueDate _ -> ()
         DateTimeDueDateTime _ -> ()
@@ -368,12 +388,13 @@ genFullTodo tzid start dueOrDuration = do
   todoLinks <- genFullLinks
   todoReferenceIdentifiers <- S.singleton <$> genValid
   todoOtherProperties <- genFullOtherProperties
+  todoOtherComponents <- genFullOtherComponents
   todoAlarms <- genFullAlarms
   pure Todo {..}
 
 genFullJournal :: TimeZoneIdentifierParam -> DateTimeStart -> Gen Journal
 genFullJournal tzid start = do
-  let Journal _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ = undefined
+  let Journal _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ = undefined
   journalDateTimeStamp <- genValid
   journalUID <- genUID
   journalClassification <- genFullClassification
@@ -403,11 +424,12 @@ genFullJournal tzid start = do
   journalLinks <- genFullLinks
   journalReferenceIdentifiers <- S.singleton <$> genValid
   journalOtherProperties <- genFullOtherProperties
+  journalOtherComponents <- genFullOtherComponents
   pure Journal {..}
 
 genFullFreeBusy :: Gen FreeBusy
 genFullFreeBusy = do
-  let FreeBusy _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ = undefined
+  let FreeBusy _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ = undefined
   (start, end) <- genValid `suchThat` uncurry (<)
   freebusyDateTimeStamp <- genValid
   freebusyUID <- genUID
@@ -425,6 +447,7 @@ genFullFreeBusy = do
   freebusyLinks <- genFullLinks
   freebusyReferenceIdentifiers <- S.singleton <$> genValid
   freebusyOtherProperties <- genFullOtherProperties
+  freebusyOtherComponents <- genFullOtherComponents
   pure FreeBusy {..}
 
 genFullTimeZone :: TimeZoneIdentifier -> Gen TimeZone
@@ -499,7 +522,7 @@ genFullAlarms = do
 
 genFullAlarm :: Action -> Trigger -> Set Attachment -> Gen Alarm
 genFullAlarm alarmAction alarmTrigger alarmAttachments = do
-  let Alarm _ _ _ _ _ _ _ _ _ _ _ _ = undefined
+  let Alarm _ _ _ _ _ _ _ _ _ _ _ _ _ = undefined
   alarmDescription <- Just <$> genFullDescription
   alarmSummary <- Just <$> genFullSummary
   alarmRepeatDuration <- curry Just <$> genValid <*> genPositiveDuration
@@ -509,6 +532,7 @@ genFullAlarm alarmAction alarmTrigger alarmAttachments = do
   alarmLinks <- genFullLinks
   alarmReferenceIdentifiers <- S.singleton <$> genValid
   alarmOtherProperties <- genFullOtherProperties
+  alarmOtherComponents <- genFullOtherComponents
   pure Alarm {..}
 
 genFullClassification :: Gen Classification

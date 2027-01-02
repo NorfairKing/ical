@@ -200,7 +200,13 @@ instance Everywhere CommonName
 
 instance Everywhere Concept
 
+instance Everywhere Component
+
+instance Everywhere ComponentName
+
 instance Everywhere ContentLineName
+
+instance Everywhere ContentLineValue
 
 instance Everywhere OtherProperty
 

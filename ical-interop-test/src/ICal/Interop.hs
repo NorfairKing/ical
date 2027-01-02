@@ -35,6 +35,7 @@ import qualified Data.Text.Encoding as TE
 import qualified Data.Text.Encoding.Error as TE
 import ICal
 import ICal.Component.Gen (ComponentSizes (..), genCalendarOf, noComponentSizes)
+import ICal.Interop.Avoid
 import ICal.Interop.Dropped
 import ICal.Interop.Exclusion
 import ICal.Interop.Normalise
@@ -85,7 +86,7 @@ interoperabilitySpec implementation@Implementation {..} = do
           aroundAll (withEcho implementationEchoProgram) $
             itWithOuter (unwords ["round-trips", description, "through", fromRelFile implementationEchoProgram]) $ \echo ->
               forAllShrink generator shrinkValid $ \calendar ->
-                let avoided = avoidAll implementationExclusions calendar
+                let avoided = avoidAll implementationExclusions (withPlainOtherComponents calendar)
                  in -- What an exclusion changes can break a rule now and then,
                     -- which would show up as a bug in the implementation.
                     isValid avoided ==> (echoRoundTrip echo implementationRepairOutput avoided >>= shouldBeFaithful)
@@ -299,7 +300,16 @@ echoRoundTripOf echo repairOutput input calendars = do
           --    applications are expected to be able to parse these other IANA-
           --    registered properties but can ignore them.
           -- @
-          let expected = NE.map (normalise . withoutDroppedOtherProperties actual . normalise) calendars
+          --
+          -- It can also ignore the components that it does not know.
+          --
+          -- [RFC 5545 section 3.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6)
+          --
+          -- @
+          -- Applications MUST ignore
+          -- x-comp and iana-comp values they don't recognize.
+          -- @
+          let expected = NE.map (normalise . withoutDroppedOtherProperties actual . withoutDroppedOtherComponents actual . normalise) calendars
           if actual /= expected
             then pure $ failedWithOutput $ RoundTripFailureReasonDifference actual expected
             else do

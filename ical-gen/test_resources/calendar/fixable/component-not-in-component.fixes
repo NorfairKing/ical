@@ -1,0 +1,19 @@
+Document uses LF line endings instead of CRLF as required by the spec.
+A component was omitted because the component that it was in does not allow it:
+BEGIN:VEVENT
+DTSTAMP:20200101T000000Z
+DTSTART:20200105T100000Z
+UID:event-in-event
+END:VEVENT
+
+A component was omitted because the component that it was in does not allow it:
+BEGIN:X-EXAMPLE-COMPONENT
+X-EXAMPLE:value
+END:X-EXAMPLE-COMPONENT
+
+A component was omitted because the component that it was in does not allow it:
+BEGIN:VALARM
+ACTION:AUDIO
+TRIGGER:-PT15M
+END:VALARM
+

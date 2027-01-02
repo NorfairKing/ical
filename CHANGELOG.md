@@ -337,6 +337,27 @@
   because it has nothing else to give.
   The names at the `BEGIN` and `END` of a component only match in any case within
   ASCII.
+* A component keeps the components in it that ical does not know, instead of
+  dropping them without a warning, as RFC 5545 section 3.6 asks.
+  The new fields are `calendarOtherComponents`, `eventOtherComponents`,
+  `todoOtherComponents`, `journalOtherComponents`, `freebusyOtherComponents` and
+  `alarmOtherComponents`, which hold each of them as a `Component`.
+  This is a breaking change for code that builds these records in full.
+  - A calendar and an alarm keep every component that ical does not know, and a
+    calendar with only such a component is valid.
+  - An event, a to-do, a journal and a free/busy component keep a `PARTICIPANT`,
+    `VLOCATION`, `VRESOURCE` or `VSTATUS`, which RFC 9073 and RFC 10051 add to
+    their grammars.
+  - Strict parsing refuses any other component inside of a component, such as a
+    `VEVENT` in a `VEVENT` or an `X-` component in a `VTIMEZONE`, and lenient
+    parsing omits it, reporting it in
+    `CalendarParseFixableErrorComponentNotInComponent`.
+  - Strict parsing refuses such a component without any content lines, and lenient
+    parsing omits it, reporting
+    `CalendarParseFixableErrorComponentWithoutContentLinesOmitted`.
+  - Rendering puts them after the components that ical knows.
+* A `Component` with a property called `BEGIN` or `END` is not valid.
+  This is a breaking change.
 
 * `TodoStatus` has the statuses `COMPLETED` and `IN-PROCESS` of a to-do, which
   RFC 5545 section 3.8.1.11 defines, as `TodoStatusCompleted` and

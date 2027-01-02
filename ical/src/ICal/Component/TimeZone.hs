@@ -675,6 +675,13 @@ vTimeZoneP Component {..} = do
   timeZoneLinks <- setOfPropertiesP componentProperties
   timeZoneReferenceIdentifiers <- setOfPropertiesP componentProperties
   timeZoneOtherProperties <- otherPropertiesP timeZonePropertyNames componentProperties
+  infallible $
+    omitComponentsNotInComponent $
+      M.withoutKeys componentSubcomponents $
+        S.fromList
+          [ componentName (Proxy @Standard),
+            componentName (Proxy @Daylight)
+          ]
   pure TimeZone {..}
 
 -- [section 3.6.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.5)
@@ -1016,6 +1023,7 @@ observanceP Component {..} = do
   observanceLinks <- setOfPropertiesP componentProperties
   observanceReferenceIdentifiers <- setOfPropertiesP componentProperties
   observanceOtherProperties <- otherPropertiesP observancePropertyNames componentProperties
+  infallible $ omitComponentsNotInComponent componentSubcomponents
   pure Observance {..}
 
 -- | Leave out every RDATE of an observance that is not in local time.

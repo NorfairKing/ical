@@ -289,6 +289,30 @@ libicalExclusions =
       "names of unknown properties without X-"
       (rejects (inEvent ["DRESSCODE:casual"]) :| [])
       (everywhere xNamedOtherProperties),
+    -- libical rejects a component that it does not know unless its name starts
+    -- with "X-", but an application is to ignore it.
+    -- It does not know VSTATUS.
+    --
+    -- [RFC 5545 section 3.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6)
+    --
+    -- @
+    -- Applications MUST ignore
+    -- x-comp and iana-comp values they don't recognize.
+    -- @
+    exclusion
+      "names of unknown components without X-"
+      ( rejects (inCalendar ["BEGIN:COMP", "X-A:b", "END:COMP"])
+          :| [ rejects (inAlarm ["ACTION:AUDIO", "TRIGGER:-PT1H", "BEGIN:COMP", "X-A:b", "END:COMP"]),
+               rejects (inEvent ["BEGIN:VSTATUS", "X-A:b", "END:VSTATUS"]),
+               rejects (inTodo ["BEGIN:VSTATUS", "X-A:b", "END:VSTATUS"]),
+               rejects (inJournal ["BEGIN:VSTATUS", "X-A:b", "END:VSTATUS"]),
+               rejects (inFreeBusy ["BEGIN:VSTATUS", "X-A:b", "END:VSTATUS"])
+             ]
+      )
+      ( everywhere (xNamedOtherComponents (S.fromList (map ComponentName ["PARTICIPANT", "VLOCATION", "VRESOURCE"])))
+          -- No other name is allowed in these.
+          . mapExtensionComponents (M.delete (ComponentName "VSTATUS"))
+      ),
     -- libical renders a property that it does not know without a VALUE of
     -- TIME or of a value type that it does not know, which makes its value
     -- TEXT.
