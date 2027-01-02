@@ -339,13 +339,13 @@ instance GenValid Event where
 -- | An event in one of these time zones
 genEventOf :: [TimeZoneIdentifier] -> CalendarEntry -> Gen Event
 genEventOf timeZones CalendarEntry {..} = do
-  (propertiesSize, alarmsSize) <- sized genSplit
+  (alarmsSize, referencesSize, restSize) <- sized genSplit3
   let eventUID = calendarEntryUID
   let eventDateTimeStart = calendarEntryDateTimeStart
   let eventRecurrenceIdentifier = calendarEntryRecurrenceIdentifier
-  eventDateTimeEndDuration <- fmap (left dateTimeEndFromEither) <$> resize propertiesSize (genEndOrDurationFor timeZones eventDateTimeStart)
+  eventDateTimeEndDuration <- fmap (left dateTimeEndFromEither) <$> resize restSize (genEndOrDurationFor timeZones eventDateTimeStart)
   eventAlarms <- resize alarmsSize $ genListOf $ genAlarmIn timeZones $ alarmAnchors eventDateTimeStart eventDateTimeEndDuration
-  resize propertiesSize $ do
+  resize restSize $ do
     eventDateTimeStamp <- genValid
     eventClassification <- genValid
     eventCreated <- genValid
@@ -353,30 +353,30 @@ genEventOf timeZones CalendarEntry {..} = do
     eventGeographicPosition <- genValid
     eventLastModified <- genValid
     eventLocation <- genValid
-    eventOrganizer <- genValid
+    eventOrganizer <- resize referencesSize genValid
     eventPriority <- genValid
     eventSequenceNumber <- genValid
     eventStatus <- genValid
     eventSummary <- genValid
     eventTransparency <- genValid
-    eventURL <- genValid
+    eventURL <- resize referencesSize genValid
     eventRecurrenceRules <- genRecurrenceRulesBeside eventDateTimeStart
-    eventAttachments <- genValid
-    eventAttendees <- genValid
+    eventAttachments <- resize referencesSize genValid
+    eventAttendees <- resize referencesSize genValid
     eventCategories <- genValid
     eventComments <- genValid
     eventContacts <- genValid
     eventExceptionDateTimes <- genSetOf $ genExceptionDateTimesIn timeZones
     eventRequestStatuses <- genValid
-    eventRelatedTos <- genValid
+    eventRelatedTos <- resize referencesSize genValid
     eventResources <- genValid
     eventRecurrenceDateTimes <- genSetOf $ genRecurrenceDateTimesIn timeZones
     eventColor <- genValid
     eventConferences <- genValid
-    eventImages <- genValid
-    eventConcepts <- genValid
-    eventLinks <- genValid
-    eventReferenceIdentifiers <- genValid
+    eventImages <- resize referencesSize genValid
+    eventConcepts <- resize referencesSize genValid
+    eventLinks <- resize referencesSize genValid
+    eventReferenceIdentifiers <- resize referencesSize genValid
     eventOtherProperties <- genOtherPropertiesIn timeZones
     pure Event {..}
 
@@ -428,13 +428,13 @@ instance GenValid Todo where
 -- | A to-do in one of these time zones
 genTodoOf :: [TimeZoneIdentifier] -> CalendarEntry -> Gen Todo
 genTodoOf timeZones CalendarEntry {..} = do
-  (propertiesSize, alarmsSize) <- sized genSplit
+  (alarmsSize, referencesSize, restSize) <- sized genSplit3
   let todoUID = calendarEntryUID
   let todoDateTimeStart = calendarEntryDateTimeStart
   let todoRecurrenceIdentifier = calendarEntryRecurrenceIdentifier
-  todoDateTimeDueDuration <- fmap (left dateTimeDueFromEither) <$> resize propertiesSize (genEndOrDurationFor timeZones todoDateTimeStart)
+  todoDateTimeDueDuration <- fmap (left dateTimeDueFromEither) <$> resize restSize (genEndOrDurationFor timeZones todoDateTimeStart)
   todoAlarms <- resize alarmsSize $ genListOf $ genAlarmIn timeZones $ alarmAnchors todoDateTimeStart todoDateTimeDueDuration
-  resize propertiesSize $ do
+  resize restSize $ do
     todoDateTimeStamp <- genValid
     todoClassification <- genValid
     todoCompleted <- genValid
@@ -443,30 +443,30 @@ genTodoOf timeZones CalendarEntry {..} = do
     todoGeographicPosition <- genValid
     todoLastModified <- genValid
     todoLocation <- genValid
-    todoOrganizer <- genValid
+    todoOrganizer <- resize referencesSize genValid
     todoPercentComplete <- genValid
     todoPriority <- genValid
     todoSequenceNumber <- genValid
     todoStatus <- genValid
     todoSummary <- genValid
-    todoURL <- genValid
+    todoURL <- resize referencesSize genValid
     todoRecurrenceRules <- genRecurrenceRulesBeside todoDateTimeStart
-    todoAttachments <- genValid
-    todoAttendees <- genValid
+    todoAttachments <- resize referencesSize genValid
+    todoAttendees <- resize referencesSize genValid
     todoCategories <- genValid
     todoComments <- genValid
     todoContacts <- genValid
     todoExceptionDateTimes <- genSetOf $ genExceptionDateTimesIn timeZones
     todoRequestStatusses <- genValid
-    todoRelatedTos <- genValid
+    todoRelatedTos <- resize referencesSize genValid
     todoResources <- genValid
     todoRecurrenceDateTimes <- genSetOf $ genRecurrenceDateTimesIn timeZones
     todoColor <- genValid
     todoConferences <- genValid
-    todoImages <- genValid
-    todoConcepts <- genValid
-    todoLinks <- genValid
-    todoReferenceIdentifiers <- genValid
+    todoImages <- resize referencesSize genValid
+    todoConcepts <- resize referencesSize genValid
+    todoLinks <- resize referencesSize genValid
+    todoReferenceIdentifiers <- resize referencesSize genValid
     todoOtherProperties <- genOtherPropertiesIn timeZones
     pure Todo {..}
 
@@ -477,38 +477,43 @@ instance GenValid Journal where
     genValid >>= genEntryIn timeZones StartRequirementOptional >>= genJournalOf timeZones
 
 -- | A journal in one of these time zones
+--
+-- The properties that refer to something or someone else hold most of the text,
+-- so they share the size with the rest of the properties.
 genJournalOf :: [TimeZoneIdentifier] -> CalendarEntry -> Gen Journal
 genJournalOf timeZones CalendarEntry {..} = do
-  let journalUID = calendarEntryUID
-  let journalDateTimeStart = calendarEntryDateTimeStart
-  let journalRecurrenceIdentifier = calendarEntryRecurrenceIdentifier
-  journalDateTimeStamp <- genValid
-  journalClassification <- genValid
-  journalCreated <- genValid
-  journalLastModified <- genValid
-  journalOrganizer <- genValid
-  journalSequenceNumber <- genValid
-  journalStatus <- genValid
-  journalSummary <- genValid
-  journalURL <- genValid
-  journalRecurrenceRules <- genRecurrenceRulesBeside journalDateTimeStart
-  journalAttachments <- genValid
-  journalAttendees <- genValid
-  journalCategories <- genValid
-  journalComments <- genValid
-  journalContacts <- genValid
-  journalDescriptions <- genValid
-  journalExceptionDateTimes <- genSetOf $ genExceptionDateTimesIn timeZones
-  journalRelatedTos <- genValid
-  journalRecurrenceDateTimes <- genSetOf $ genRecurrenceDateTimesIn timeZones
-  journalRequestStatusses <- genValid
-  journalColor <- genValid
-  journalImages <- genValid
-  journalConcepts <- genValid
-  journalLinks <- genValid
-  journalReferenceIdentifiers <- genValid
-  journalOtherProperties <- genOtherPropertiesIn timeZones
-  pure Journal {..}
+  (referencesSize, restSize) <- sized genSplit
+  resize restSize $ do
+    let journalUID = calendarEntryUID
+    let journalDateTimeStart = calendarEntryDateTimeStart
+    let journalRecurrenceIdentifier = calendarEntryRecurrenceIdentifier
+    journalDateTimeStamp <- genValid
+    journalClassification <- genValid
+    journalCreated <- genValid
+    journalLastModified <- genValid
+    journalOrganizer <- resize referencesSize genValid
+    journalSequenceNumber <- genValid
+    journalStatus <- genValid
+    journalSummary <- genValid
+    journalURL <- resize referencesSize genValid
+    journalRecurrenceRules <- genRecurrenceRulesBeside journalDateTimeStart
+    journalAttachments <- resize referencesSize genValid
+    journalAttendees <- resize referencesSize genValid
+    journalCategories <- genValid
+    journalComments <- genValid
+    journalContacts <- genValid
+    journalDescriptions <- genValid
+    journalExceptionDateTimes <- genSetOf $ genExceptionDateTimesIn timeZones
+    journalRelatedTos <- resize referencesSize genValid
+    journalRecurrenceDateTimes <- genSetOf $ genRecurrenceDateTimesIn timeZones
+    journalRequestStatusses <- genValid
+    journalColor <- genValid
+    journalImages <- resize referencesSize genValid
+    journalConcepts <- resize referencesSize genValid
+    journalLinks <- resize referencesSize genValid
+    journalReferenceIdentifiers <- resize referencesSize genValid
+    journalOtherProperties <- genOtherPropertiesIn timeZones
+    pure Journal {..}
 
 instance GenValid FreeBusy where
   shrinkValid = shrinkValidFieldByField
@@ -519,23 +524,25 @@ instance GenValid FreeBusy where
 -- | A free/busy component in one of these time zones
 genFreeBusyOf :: [TimeZoneIdentifier] -> UID -> Gen FreeBusy
 genFreeBusyOf timeZones freebusyUID = do
-  freebusyDateTimeStamp <- genValid
-  freebusyContact <- genValid
-  freebusyDateTimeStart <- genValid
-  let genEnd = maybe (Just <$> genValid) (suchThatMaybe genValid . (<)) freebusyDateTimeStart
-  freebusyDateTimeEnd <- join <$> genMaybe genEnd
-  freebusyOrganizer <- genValid
-  freebusyURL <- genValid
-  freebusyAttendees <- genValid
-  freebusyComments <- genValid
-  freebusyFreeBusyIntervals <- genValid
-  freebusyRequestStatuses <- genValid
-  freebusyRelatedTos <- genValid
-  freebusyConcepts <- genValid
-  freebusyLinks <- genValid
-  freebusyReferenceIdentifiers <- genValid
-  freebusyOtherProperties <- genOtherPropertiesIn timeZones
-  pure FreeBusy {..}
+  (referencesSize, restSize) <- sized genSplit
+  resize restSize $ do
+    freebusyDateTimeStamp <- genValid
+    freebusyContact <- genValid
+    freebusyDateTimeStart <- genValid
+    let genEnd = maybe (Just <$> genValid) (suchThatMaybe genValid . (<)) freebusyDateTimeStart
+    freebusyDateTimeEnd <- join <$> genMaybe genEnd
+    freebusyOrganizer <- resize referencesSize genValid
+    freebusyURL <- resize referencesSize genValid
+    freebusyAttendees <- resize referencesSize genValid
+    freebusyComments <- genValid
+    freebusyFreeBusyIntervals <- genValid
+    freebusyRequestStatuses <- genValid
+    freebusyRelatedTos <- resize referencesSize genValid
+    freebusyConcepts <- resize referencesSize genValid
+    freebusyLinks <- resize referencesSize genValid
+    freebusyReferenceIdentifiers <- resize referencesSize genValid
+    freebusyOtherProperties <- genOtherPropertiesIn timeZones
+    pure FreeBusy {..}
 
 instance GenValid Alarm where
   shrinkValid = shrinkValidFieldByField
@@ -546,40 +553,42 @@ instance GenValid Alarm where
 -- | An alarm in a component that has these for a trigger to be relative to
 genAlarmIn :: [TimeZoneIdentifier] -> Set AlarmTriggerRelationship -> Gen Alarm
 genAlarmIn timeZones anchors = do
-  alarmAction <- genValid
-  alarmTrigger <- genTriggerFor anchors
-  alarmRepeatDuration <- genMaybe $ (,) <$> genValid <*> genPositiveDuration
-  alarmAttachments <- case alarmAction of
-    ActionAudio -> maybe S.empty S.singleton <$> genValid
-    ActionDisplay -> genValid
-    ActionEmail -> genValid
-    ActionOther _ -> genValid
-  alarmRelatedTos <- genValid
-  alarmConcepts <- genValid
-  alarmLinks <- genValid
-  alarmReferenceIdentifiers <- genValid
-  alarmOtherProperties <- genOtherPropertiesIn timeZones
-  case alarmAction of
-    ActionAudio -> do
-      alarmDescription <- genValid
-      alarmSummary <- genValid
-      alarmAttendees <- genValid
-      pure Alarm {..}
-    ActionDisplay -> do
-      alarmDescription <- Just <$> genValid
-      alarmSummary <- genValid
-      alarmAttendees <- genValid
-      pure Alarm {..}
-    ActionEmail -> do
-      alarmDescription <- Just <$> genValid
-      alarmSummary <- Just <$> genValid
-      alarmAttendees <- S.insert <$> genValid <*> genValid
-      pure Alarm {..}
-    ActionOther _ -> do
-      alarmDescription <- genValid
-      alarmSummary <- genValid
-      alarmAttendees <- genValid
-      pure Alarm {..}
+  (referencesSize, restSize) <- sized genSplit
+  resize restSize $ do
+    alarmAction <- genValid
+    alarmTrigger <- genTriggerFor anchors
+    alarmRepeatDuration <- genMaybe $ (,) <$> genValid <*> genPositiveDuration
+    alarmAttachments <- resize referencesSize $ case alarmAction of
+      ActionAudio -> maybe S.empty S.singleton <$> genValid
+      ActionDisplay -> genValid
+      ActionEmail -> genValid
+      ActionOther _ -> genValid
+    alarmRelatedTos <- resize referencesSize genValid
+    alarmConcepts <- resize referencesSize genValid
+    alarmLinks <- resize referencesSize genValid
+    alarmReferenceIdentifiers <- resize referencesSize genValid
+    alarmOtherProperties <- genOtherPropertiesIn timeZones
+    case alarmAction of
+      ActionAudio -> do
+        alarmDescription <- genValid
+        alarmSummary <- genValid
+        alarmAttendees <- resize referencesSize genValid
+        pure Alarm {..}
+      ActionDisplay -> do
+        alarmDescription <- Just <$> genValid
+        alarmSummary <- genValid
+        alarmAttendees <- resize referencesSize genValid
+        pure Alarm {..}
+      ActionEmail -> do
+        alarmDescription <- Just <$> genValid
+        alarmSummary <- Just <$> genValid
+        alarmAttendees <- resize referencesSize $ S.insert <$> genValid <*> genValid
+        pure Alarm {..}
+      ActionOther _ -> do
+        alarmDescription <- genValid
+        alarmSummary <- genValid
+        alarmAttendees <- resize referencesSize genValid
+        pure Alarm {..}
 
 instance GenValid Observance where
   shrinkValid = shrinkValidFieldByField
@@ -588,20 +597,22 @@ instance GenValid Observance where
 -- | An observance in the definition of one of these time zones
 genObservanceIn :: [TimeZoneIdentifier] -> Gen Observance
 genObservanceIn timeZones = do
-  observanceDateTimeStart <- genValid
-  observanceTimeZoneOffsetTo <- genValid
-  observanceTimeZoneOffsetFrom <- genValid
-  observanceRecurrenceRules <- genSetOf genObservanceRecurrenceRule
-  observanceComment <- genValid
-  observanceExceptionDateTimes <- genSetOf $ genExceptionDateTimesIn timeZones
-  observanceRecurrenceDateTimes <- genSetOf (RecurrenceDateTimes . DateTimes . NES.map DateTimeFloating <$> genValid)
-  observanceTimeZoneName <- genValid
-  observanceRelatedTos <- genValid
-  observanceConcepts <- genValid
-  observanceLinks <- genValid
-  observanceReferenceIdentifiers <- genValid
-  observanceOtherProperties <- genOtherPropertiesIn timeZones
-  pure Observance {..}
+  (referencesSize, restSize) <- sized genSplit
+  resize restSize $ do
+    observanceDateTimeStart <- genValid
+    observanceTimeZoneOffsetTo <- genValid
+    observanceTimeZoneOffsetFrom <- genValid
+    observanceRecurrenceRules <- genSetOf genObservanceRecurrenceRule
+    observanceComment <- genValid
+    observanceExceptionDateTimes <- genSetOf $ genExceptionDateTimesIn timeZones
+    observanceRecurrenceDateTimes <- genSetOf (RecurrenceDateTimes . DateTimes . NES.map DateTimeFloating <$> genValid)
+    observanceTimeZoneName <- genValid
+    observanceRelatedTos <- resize referencesSize genValid
+    observanceConcepts <- resize referencesSize genValid
+    observanceLinks <- resize referencesSize genValid
+    observanceReferenceIdentifiers <- resize referencesSize genValid
+    observanceOtherProperties <- genOtherPropertiesIn timeZones
+    pure Observance {..}
 
 -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
 --
@@ -714,22 +725,26 @@ componentSpec = do
     forAllValid $ \component ->
       shouldBeValid $ componentB (component :: a)
 
-  it "parses broken components leniently to valid values that parse without fixes after rendering" $
-    checkCoverage $
-      forAll (genBrokenComponent @a) $ \component -> do
-        let result = runConformLenient (componentP component)
-        let parses = either (const False) (const True) result
-        let needsFixes = either (const False) (not . null . notesFixableErrors . snd) result
-        cover 50 parses "parses" $
-          cover 2 needsFixes "needs fixes" $
-            case result of
-              Left _ -> pure () :: IO ()
-              Right (a, _) -> do
-                shouldBeValid (a :: a)
-                let renderedText = renderComponentText a
-                context (T.unpack renderedText) $ do
-                  parsed <- shouldConform $ parseComponentFromText renderedText
-                  parsed `shouldBe` a
+  -- A quarter more examples than usual, because dividing the size makes some
+  -- breakages rarer. A run was measured to reach at least as many kinds of errors
+  -- with these as with the usual number when every property got the whole size.
+  modifyMaxSuccess ((`div` 4) . (* 5)) $
+    it "parses broken components leniently to valid values that parse without fixes after rendering" $
+      checkCoverage $
+        forAll (genBrokenComponent @a) $ \component -> do
+          let result = runConformLenient (componentP component)
+          let parses = either (const False) (const True) result
+          let needsFixes = either (const False) (not . null . notesFixableErrors . snd) result
+          cover 50 parses "parses" $
+            cover 2 needsFixes "needs fixes" $
+              case result of
+                Left _ -> pure () :: IO ()
+                Right (a, _) -> do
+                  shouldBeValid (a :: a)
+                  let renderedText = renderComponentText a
+                  context (T.unpack renderedText) $ do
+                    parsed <- shouldConform $ parseComponentFromText renderedText
+                    parsed `shouldBe` a
 
   it "roundtrips through a General Component" $
     forAllValid $ \a ->
