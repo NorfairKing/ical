@@ -72,6 +72,9 @@ extra-source-files:
     test_resources/calendar/fixable/alarm-absolute-trigger-with-related.fixed
     test_resources/calendar/fixable/alarm-absolute-trigger-with-related.fixes
     test_resources/calendar/fixable/alarm-absolute-trigger-with-related.ics
+    test_resources/calendar/fixable/alarm-action-not-a-token.fixed
+    test_resources/calendar/fixable/alarm-action-not-a-token.fixes
+    test_resources/calendar/fixable/alarm-action-not-a-token.ics
     test_resources/calendar/fixable/alarm-attendee-parameters.fixed
     test_resources/calendar/fixable/alarm-attendee-parameters.fixes
     test_resources/calendar/fixable/alarm-attendee-parameters.ics
@@ -162,6 +165,9 @@ extra-source-files:
     test_resources/calendar/fixable/audio-alarm-attachments.fixed
     test_resources/calendar/fixable/audio-alarm-attachments.fixes
     test_resources/calendar/fixable/audio-alarm-attachments.ics
+    test_resources/calendar/fixable/class-not-a-token.fixed
+    test_resources/calendar/fixable/class-not-a-token.fixes
+    test_resources/calendar/fixable/class-not-a-token.ics
     test_resources/calendar/fixable/completed-floating.fixed
     test_resources/calendar/fixable/completed-floating.fixes
     test_resources/calendar/fixable/completed-floating.ics

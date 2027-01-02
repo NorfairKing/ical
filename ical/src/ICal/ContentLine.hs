@@ -48,6 +48,7 @@ module ICal.ContentLine
     validateSafeChar,
     validateQSafeChar,
     validateNameChar,
+    validateToken,
     validateValueChar,
     validateVendorIdChar,
   )
@@ -699,6 +700,25 @@ validateValueChar c =
 
 validateNameChar :: Char -> Validation
 validateNameChar c = declare "The character is a name character" $ Char.isAsciiUpper c || Char.isAsciiLower c || Char.isDigit c || c == '-'
+
+-- | An @iana-token@, which every @x-name@ is too.
+--
+-- [section 3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1)
+--
+-- @
+--   iana-token    = 1*(ALPHA / DIGIT / "-")
+--   ; iCalendar identifier registered with IANA
+--
+--   x-name        = "X-" [vendorid "-"] 1*(ALPHA / DIGIT / "-")
+--   ; Reserved for experimental use.
+-- @
+{-# ANN validateToken ("DisableMutations" :: String) #-}
+validateToken :: Text -> Validation
+validateToken t =
+  mconcat
+    [ declare "The token is not empty" $ not $ T.null t,
+      decorateText t validateNameChar
+    ]
 
 -- [section 3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1)
 --

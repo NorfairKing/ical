@@ -57,7 +57,7 @@ import Data.Validity.Text ()
 import Data.Validity.Time ()
 import Data.Void
 import GHC.Generics (Generic)
-import ICal.Component.Alarm hiding (omitAlarmWithoutAnchor)
+import ICal.Component.Alarm hiding (alarmsP, omitAlarmWithoutAnchor)
 -- These only repair what a component parser has parsed, so this module does not
 -- export them again.
 import ICal.Component.Class hiding
@@ -67,6 +67,7 @@ import ICal.Component.Class hiding
     dateTimeEndBesideStartP,
     dateTimeEndLaterThanStartP,
     durationBesideStartP,
+    firstRequiredPropertyValue,
     lookupTimeZoneOffsets,
     omitDurationBesideEnd,
     recurrenceRulesBesideStartP,

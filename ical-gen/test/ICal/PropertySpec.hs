@@ -761,6 +761,15 @@ spec = do
     it "is not valid with a known value in any case as another value" $
       forM_ (["PUBLIC", "public", "Private", "confidential"] :: [T.Text]) $ \t ->
         shouldBeInvalid (ClassificationOther t)
+    it "is not valid when empty" $
+      shouldBeInvalid (ClassificationOther "")
+    it "is not valid with a character that a token cannot have" $
+      forM_ (["not a token!", "TOP_SECRET", "S\233CRET"] :: [T.Text]) $ \t ->
+        shouldBeInvalid (ClassificationOther t)
+    -- [check:tag PropertyFixableErrorClassificationNotToken] Make sure that this still reaches the error.
+    propertyFixesSpec "CLASS:not a token!" ClassificationPrivate (PropertyFixableErrorClassificationNotToken "not a token!" :| [])
+    propertyFixesSpec "CLASS:" ClassificationPrivate (PropertyFixableErrorClassificationNotToken "" :| [])
+    propertyFixesSpec "CLASS:PUBLIC " ClassificationPrivate (PropertyFixableErrorClassificationNotToken "PUBLIC " :| [])
 
   describe "Organizer" $ do
     genValidSpec @Organizer
@@ -2659,6 +2668,15 @@ spec = do
     it "is not valid with a known value in any case as another value" $
       forM_ (["AUDIO", "audio", "Display", "email"] :: [T.Text]) $ \t ->
         shouldBeInvalid (ActionOther t)
+    it "is not valid when empty" $
+      shouldBeInvalid (ActionOther "")
+    it "is not valid with a character that a token cannot have" $
+      forM_ (["play a sound", "PLAY_SOUND", "JOU\201"] :: [T.Text]) $ \t ->
+        shouldBeInvalid (ActionOther t)
+    -- [check:tag PropertyParseErrorActionNotToken] Make sure that this still reaches the error.
+    propertyRefusesSpec @Action "ACTION:play a sound" (PropertyParseErrorActionNotToken "play a sound")
+    propertyRefusesSpec @Action "ACTION:" (PropertyParseErrorActionNotToken "")
+    propertyRefusesSpec @Action "ACTION:DISPLAY " (PropertyParseErrorActionNotToken "DISPLAY ")
 
   describe "Repeat" $ do
     genValidSpec @Repeat
@@ -4401,6 +4419,7 @@ spec = do
               PropertyParseErrorUnknownStatus "WAITING",
               PropertyParseErrorUnknownTransparency "GLASS",
               PropertyParseErrorUnknownColor "octarine",
+              PropertyParseErrorActionNotToken "play a sound",
               PropertyParseErrorValueMismatch "ATTACH" (Just ValueDataTypeText) (Just ValueDataTypeURI) [ValueDataTypeBinary],
               PropertyParseErrorValueMismatch "IMAGE" Nothing Nothing [ValueDataTypeURI, ValueDataTypeBinary],
               PropertyParseErrorUnReadableStatusCode "success",

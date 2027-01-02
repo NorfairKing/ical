@@ -93,7 +93,14 @@ instance GenValid DateTimeStart where
   genValid = genValidStructurallyWithoutExtraChecking
   shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
 
-instance GenValid Classification
+instance GenValid Classification where
+  genValid =
+    oneof
+      [ pure ClassificationPublic,
+        pure ClassificationPrivate,
+        pure ClassificationConfidential,
+        (ClassificationOther <$> genNonEmptyTextBy genNameChar) `suchThat` isValid
+      ]
 
 instance GenValid Organizer where
   genValid = genValidStructurallyWithoutExtraChecking
@@ -239,7 +246,14 @@ instance GenValid ExceptionDateTimes where
 instance GenValid RecurrenceDateTimes where
   genValid = genValid >>= genRecurrenceDateTimesIn . NE.toList
 
-instance GenValid Action
+instance GenValid Action where
+  genValid =
+    oneof
+      [ pure ActionAudio,
+        pure ActionDisplay,
+        pure ActionEmail,
+        (ActionOther <$> genNonEmptyTextBy genNameChar) `suchThat` isValid
+      ]
 
 instance GenValid Repeat where
   genValid = genValidStructurallyWithoutExtraChecking

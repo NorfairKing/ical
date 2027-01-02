@@ -8,6 +8,7 @@ Unreadable Geographic position: "somewhere"
 Not a status of this component: "WAITING"
 Unknown Transparency: "GLASS"
 Unknown Color: "octarine"
+Not a token that can be an action: "play a sound"
 Mismatched value type for: ContentLineName {unContentLineName = "ATTACH"}
 Actual: Just ValueDataTypeText
 Default: ValueDataTypeURI

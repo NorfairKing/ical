@@ -555,7 +555,7 @@ vEventP timeZones Component {..} = do
   eventColor <- optionalPropertyP componentProperties
   eventConferences <- listOfPropertiesP componentProperties
   eventImages <- listOfPropertiesP componentProperties
-  eventAlarms <- subComponentsP componentSubcomponents
+  eventAlarms <- alarmsP componentSubcomponents
   eventConcepts <- setOfPropertiesP componentProperties
   eventLinks <- setOfPropertiesP componentProperties
   eventReferenceIdentifiers <- setOfPropertiesP componentProperties

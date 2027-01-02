@@ -959,6 +959,13 @@ spec = do
             ),
             -- [check:tag CalendarParseFixableErrorInvalidPropertyOmitted] Make sure that this still reaches the error.
             ([relfile|method-not-iana-token.ics|], [ICalParseFixableErrorCalendar (CalendarParseFixableErrorInvalidPropertyOmitted "METHOD:not a token")]),
+            ([relfile|class-not-a-token.ics|], [ICalParseFixableErrorCalendar (CalendarParseFixableErrorProperty (PropertyFixableErrorClassificationNotToken "not a token!"))]),
+            -- [check:tag CalendarParseFixableErrorAlarmActionNotTokenOmitted] Make sure that this still reaches the error.
+            ( [relfile|alarm-action-not-a-token.ics|],
+              [ ICalParseFixableErrorCalendar (CalendarParseFixableErrorAlarmActionNotTokenOmitted "play a sound"),
+                ICalParseFixableErrorCalendar (CalendarParseFixableErrorAlarmActionNotTokenOmitted "")
+              ]
+            ),
             -- [check:tag CalendarParseFixableErrorPropertyNotInComponent] Make sure that this still reaches the error.
             ([relfile|journal-with-geo.ics|], [ICalParseFixableErrorCalendar (CalendarParseFixableErrorPropertyNotInComponent "GEO:1.0;2.0")]),
             -- [check:tag CalendarParseFixableErrorDurationOmittedBesideEnd] Make sure that this still reaches the error.
@@ -1340,6 +1347,69 @@ spec = do
         calendar <- shouldConformLenient $ parseVCalendar (calendarOf [withStart, override])
         expected <- shouldConformStrict $ parseVCalendar (calendarOf [withStart])
         calendar `shouldBe` expected
+    describe "a value that is not a token" $ do
+      let calendarOf :: [T.Text] -> T.Text
+          calendarOf contents =
+            T.concat
+              [ "BEGIN:VCALENDAR\r\n",
+                "PRODID:Example\r\n",
+                "VERSION:2.0\r\n",
+                "BEGIN:VEVENT\r\n",
+                "DTSTAMP:20200101T000000Z\r\n",
+                "UID:0\r\n",
+                "DTSTART:20200101T100000Z\r\n",
+                T.concat contents,
+                "END:VEVENT\r\n",
+                "END:VCALENDAR\r\n"
+              ]
+      -- [section 3.8.1.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.3)
+      --
+      -- @
+      -- Applications MUST treat x-name and iana-token values they
+      -- don't recognize the same way as they would the PRIVATE value.
+      -- @
+      it "makes an event PRIVATE as its CLASS, when parsing leniently" $ do
+        calendar <- shouldConformLenient $ parseVCalendar (calendarOf ["CLASS:not a token!\r\n"])
+        expected <- shouldConformStrict $ parseVCalendar (calendarOf ["CLASS:PRIVATE\r\n"])
+        calendar `shouldBe` expected
+      -- [section 3.8.6.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.6.1)
+      --
+      -- @
+      -- Applications MUST ignore alarms with x-name
+      -- and iana-token values they don't recognize.
+      -- @
+      it "omits only its alarm as an ACTION, when parsing leniently" $ do
+        let alarmOf :: T.Text -> T.Text
+            alarmOf action =
+              T.concat
+                [ "BEGIN:VALARM\r\n",
+                  "ACTION:",
+                  action,
+                  "\r\n",
+                  "TRIGGER:-PT15M\r\n",
+                  "END:VALARM\r\n"
+                ]
+        calendar <- shouldConformLenient $ parseVCalendar (calendarOf [alarmOf "play a sound", alarmOf "AUDIO"])
+        expected <- shouldConformStrict $ parseVCalendar (calendarOf [alarmOf "AUDIO"])
+        calendar `shouldBe` expected
+      it "omits its alarm as the first ACTION of two, and reports the second one too, when parsing leniently" $ do
+        let alarm :: T.Text
+            alarm =
+              T.concat
+                [ "BEGIN:VALARM\r\n",
+                  "ACTION:play a sound\r\n",
+                  "ACTION:AUDIO\r\n",
+                  "TRIGGER:-PT15M\r\n",
+                  "END:VALARM\r\n"
+                ]
+        expected <- shouldConformStrict $ parseVCalendar (calendarOf [])
+        fmap (fmap notesFixableErrors) (runConformLenient (parseVCalendar (calendarOf [alarm])))
+          `shouldBe` Right
+            ( expected,
+              [ ICalParseFixableErrorCalendar (CalendarParseFixableErrorMoreThanOneRequiredPropertyValue "ACTION" (mkSimpleContentLineValue "play a sound") (mkSimpleContentLineValue "AUDIO") []),
+                ICalParseFixableErrorCalendar (CalendarParseFixableErrorAlarmActionNotTokenOmitted "play a sound")
+              ]
+            )
     let readTwoCalendars = TE.decodeUtf8 <$> SB.readFile "test_resources/calendar/valid/two-calendars.ics"
     it "parses a calendar whatever the case of the names of its components" $
       forAllValid $ \calendar -> do

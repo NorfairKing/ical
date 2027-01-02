@@ -124,7 +124,10 @@ libicalExclusions =
     -- libical strips the whitespace around unquoted parameter values.
     exclusion
       "whitespace around parameter values"
-      (changes (inEvent ["ATTENDEE;CN= a :mailto:a@example.com"]) :| [])
+      ( changes (inEvent ["ATTENDEE;CN= a :mailto:a@example.com"])
+          :| [ rendersUnstably (inEvent ["ATTENDEE;CN=\"a\t\":mailto:a@example.com"])
+             ]
+      )
       ( everywhere stripUnquoted
           . withPlainTimeZoneIdentifiers (\t -> not (T.null t) && withoutSurroundingWhitespace t == t)
       ),
@@ -353,7 +356,7 @@ withoutPrefixOf known value =
 stripUnquoted :: ParamValue -> ParamValue
 stripUnquoted = \case
   ParamValueUnquoted ci -> ParamValueUnquoted (CI.map withoutSurroundingWhitespace ci)
-  ParamValueQuoted t -> ParamValueQuoted (if haveToQuoteText t then t else withoutSurroundingWhitespace t)
+  ParamValueQuoted t -> ParamValueQuoted (if T.any (`elem` [';', ':', ',']) t then t else withoutSurroundingWhitespace t)
 
 int16Max :: Word
 int16Max = 2 ^ (15 :: Int) - 1

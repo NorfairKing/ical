@@ -17,6 +17,7 @@ module ICal.Component.Alarm
     makeEmailAlarm,
     alarmPropertyNames,
     alarmTimeZoneIdentifierParams,
+    alarmsP,
     alarmAnchors,
     omitAlarmWithoutAnchor,
     validateAlarmAnchors,
@@ -27,12 +28,14 @@ import Conformance
 import Control.DeepSeq
 import Control.Monad
 import Data.List.NonEmpty (NonEmpty)
+import qualified Data.List.NonEmpty as NE
 import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as M
 import Data.Maybe
 import Data.Proxy
 import Data.Set (Set)
 import qualified Data.Set as S
+import Data.Text (Text)
 import Data.Validity
 import Data.Validity.Text ()
 import Data.Validity.Time ()
@@ -533,6 +536,68 @@ vAlarmP Component {..} = do
   alarmReferenceIdentifiers <- setOfPropertiesP componentProperties
   alarmOtherProperties <- otherPropertiesP alarmPropertyNames componentProperties
   pure Alarm {..}
+
+-- | The alarms among the components inside an event or a to-do
+--
+-- [section 3.6.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.1)
+--
+-- @
+-- eventc     = "BEGIN" ":" "VEVENT" CRLF
+--              eventprop *alarmc
+--              "END" ":" "VEVENT" CRLF
+-- @
+--
+-- [section 3.6.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.2)
+--
+-- @
+-- todoc      = "BEGIN" ":" "VTODO" CRLF
+--              todoprop *alarmc
+--              "END" ":" "VTODO" CRLF
+-- @
+alarmsP :: Map ComponentName (NonEmpty Component) -> CP [Alarm]
+alarmsP subcomponents = do
+  let components :: [Component]
+      components = maybe [] NE.toList $ M.lookup (componentName (Proxy :: Proxy Alarm)) subcomponents
+  catMaybes <$> traverse alarmUnlessActionNotTokenP components
+
+-- | Parse an alarm, or leave it out if its ACTION is not a token.
+--
+-- An unfixable error would refuse the whole calendar instead.
+--
+-- [section 3.8.6.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.6.1)
+--
+-- @
+-- actionvalue = "AUDIO" / "DISPLAY" / "EMAIL"
+--             / iana-token / x-name
+-- @
+alarmUnlessActionNotTokenP :: Component -> CP (Maybe Alarm)
+alarmUnlessActionNotTokenP component =
+  let action :: CP Action
+      action = requiredPropertyP (componentProperties component)
+   in case runConformLenient action of
+        Left (CalendarParseErrorProperty (PropertyParseErrorActionNotToken t)) ->
+          infallible $ do
+            -- Running the parser above dropped what it reported.
+            let name :: ContentLineName
+                name = propertyName (Proxy :: Proxy Action)
+            forM_ (M.lookup name (componentProperties component)) $ firstRequiredPropertyValue name
+            omitAlarmWithActionNotToken t
+        _ -> Just <$> componentP component
+
+-- | Leave out an alarm with this ACTION, because it is not a token.
+--
+-- An application would have to ignore the alarm if this were a token.
+--
+-- [section 3.8.6.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.6.1)
+--
+-- @
+-- Applications MUST ignore alarms with x-name
+-- and iana-token values they don't recognize.
+-- @
+omitAlarmWithActionNotToken :: Text -> Conform Void CalendarParseFixableError Void (Maybe Alarm)
+omitAlarmWithActionNotToken t = do
+  emitFixableError $ CalendarParseFixableErrorAlarmActionNotTokenOmitted t
+  pure Nothing
 
 -- | Leave out a REPEAT without a DURATION, or the other way around.
 --
