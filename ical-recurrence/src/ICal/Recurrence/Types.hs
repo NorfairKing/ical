@@ -234,7 +234,6 @@ instance Exception RecurrenceError where
 
 data RecurrenceFixableError
   = RecurrenceFixableErrorMultipleRecurrenceRules !(Set RecurrenceRule)
-  | RecurrenceFixableErrorByDayNumeric !ByDay
   | -- | A RECURRENCE-ID that names no instance of its UID's series
     --
     -- If the UID has a series, this only concerns instances up to the limit.
@@ -251,9 +250,6 @@ instance Exception RecurrenceFixableError where
     -- [check:ref RecurrenceFixableErrorMultipleRecurrenceRules]
     RecurrenceFixableErrorMultipleRecurrenceRules rules ->
       unlines $ "Multiple recurrence rules, of which the instances were combined:" : map (show @RecurrenceRule) (S.toList rules)
-    -- [check:ref RecurrenceFixableErrorByDayNumeric]
-    RecurrenceFixableErrorByDayNumeric byDay ->
-      unwords ["The number of a week day was ignored, because its recurrence rule cannot have one:", show @ByDay byDay]
     -- [check:ref RecurrenceFixableErrorIdentifierUnmatched]
     RecurrenceFixableErrorIdentifierUnmatched uid start ->
       unwords ["The component with", show @UID uid, "overrides an instance that is not in its series:", show @DateTimeStart start]

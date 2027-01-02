@@ -2075,16 +2075,6 @@ spec = do
       let rules = S.fromList [ruleWithCount FrequencyDaily 2, ruleWithCount FrequencyWeekly 3]
       fmap (notesFixableErrors . snd) (runConformLenient (runRWithoutZones (recurRecurrenceRules () limit start Nothing rules)))
         `shouldBe` Right [RecurrenceFixableErrorMultipleRecurrenceRules rules]
-    -- [check:tag RecurrenceFixableErrorByDayNumeric] Make sure that this still reaches the error.
-    it "reports a numbered week day in a weekly rule" $ do
-      let byDay = ByDaySpecific 2 Monday
-      let rule =
-            (makeRecurrenceRule FrequencyWeekly)
-              { recurrenceRuleUntilCount = Just (Right (Count 2)),
-                recurrenceRuleByDay = S.singleton byDay
-              }
-      fmap (notesFixableErrors . snd) (runConformLenient (runRWithoutZones (recurRecurrenceRules () limit start Nothing (S.singleton rule))))
-        `shouldBe` Right [RecurrenceFixableErrorByDayNumeric byDay]
   describe "computeNewEnd" $
     -- [check:tag RecurrenceErrorStartEndMismatch] Make sure that this still reaches the error.
     it "refuses an end of another value type than the start" $ do
@@ -2276,24 +2266,24 @@ spec = do
     when (fileExtension eventFile == Just ".ics") $ do
       it "cannot recur this event without fixing something" $ do
         contents <- TE.decodeUtf8 <$> SB.readFile (fromRelFile eventFile)
-        event <- shouldConform $ parseComponentFromText contents
-        let recurring = eventRecurring (event :: Event)
-        -- 'runConform' fixes nothing, so it halts on the first fixable error.
-        -- The warning type here is 'Void', so this and 'runConformStrict'
-        -- cannot disagree.
+        -- 'runConform' fixes nothing, so it halts on the first fixable error,
+        -- which can already be in the recurrence rule as it is written.
         errorFile <- replaceExtension ".error" eventFile
-        case runConform $ runRWithoutZones $ expandRecurring limit recurring of
+        case runConform $ parseComponentFromText contents of
           Left err -> pure $ pureGoldenStringFile (fromRelFile errorFile) (ppShow err)
-          Right (occurrences, _) ->
-            expectationFailure $
-              unlines
-                [ "Should have needed fixing but recurred cleanly into:",
-                  ppShow (S.toList occurrences)
-                ]
+          Right (event, _) ->
+            case runConform $ runRWithoutZones $ expandRecurring limit (eventRecurring (event :: Event)) of
+              Left err -> pure $ pureGoldenStringFile (fromRelFile errorFile) (ppShow err)
+              Right (occurrences, _) ->
+                expectationFailure $
+                  unlines
+                    [ "Should have needed fixing but recurred cleanly into:",
+                      ppShow (S.toList occurrences)
+                    ]
 
       it "recurs this event leniently" $ do
         contents <- TE.decodeUtf8 <$> SB.readFile (fromRelFile eventFile)
-        event <- shouldConform $ parseComponentFromText contents
+        event <- shouldConformLenient $ parseComponentFromText contents
         let recurring = eventRecurring (event :: Event)
         goldenFile <- replaceExtension ".occ" eventFile
         pure $

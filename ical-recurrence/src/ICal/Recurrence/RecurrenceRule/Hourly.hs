@@ -24,7 +24,7 @@ import ICal.WholeTime
 -- the FREQ rule part is not set to MONTHLY or YEARLY.
 -- @
 --
--- so the days of the week arrive here already stripped of any numeric value.
+-- So the days of the week have no numbers here.
 hourlyDateTimeRecurrence ::
   Day ->
   WholeLocalTime ->

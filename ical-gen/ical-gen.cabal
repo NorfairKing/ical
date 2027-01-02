@@ -318,6 +318,9 @@ extra-source-files:
     test_resources/calendar/fixable/folded-inside-a-character.fixed
     test_resources/calendar/fixable/folded-inside-a-character.fixes
     test_resources/calendar/fixable/folded-inside-a-character.ics
+    test_resources/calendar/fixable/forbidden-rule-part.fixed
+    test_resources/calendar/fixable/forbidden-rule-part.fixes
+    test_resources/calendar/fixable/forbidden-rule-part.ics
     test_resources/calendar/fixable/free-busy-attendee-parameters.fixed
     test_resources/calendar/fixable/free-busy-attendee-parameters.fixes
     test_resources/calendar/fixable/free-busy-attendee-parameters.ics
@@ -387,9 +390,15 @@ extra-source-files:
     test_resources/calendar/fixable/lone-carriage-return.fixed
     test_resources/calendar/fixable/lone-carriage-return.fixes
     test_resources/calendar/fixable/lone-carriage-return.ics
+    test_resources/calendar/fixable/lone-first-set-position.fixed
+    test_resources/calendar/fixable/lone-first-set-position.fixes
+    test_resources/calendar/fixable/lone-first-set-position.ics
     test_resources/calendar/fixable/lone-line-feed.fixed
     test_resources/calendar/fixable/lone-line-feed.fixes
     test_resources/calendar/fixable/lone-line-feed.ics
+    test_resources/calendar/fixable/lone-second-set-position.fixed
+    test_resources/calendar/fixable/lone-second-set-position.fixes
+    test_resources/calendar/fixable/lone-second-set-position.ics
     test_resources/calendar/fixable/method-not-iana-token.fixed
     test_resources/calendar/fixable/method-not-iana-token.fixes
     test_resources/calendar/fixable/method-not-iana-token.ics
@@ -414,6 +423,9 @@ extra-source-files:
     test_resources/calendar/fixable/non-ascii-parameter-name.fixed
     test_resources/calendar/fixable/non-ascii-parameter-name.fixes
     test_resources/calendar/fixable/non-ascii-parameter-name.ics
+    test_resources/calendar/fixable/numbered-day-in-weekly-rule.fixed
+    test_resources/calendar/fixable/numbered-day-in-weekly-rule.fixes
+    test_resources/calendar/fixable/numbered-day-in-weekly-rule.ics
     test_resources/calendar/fixable/observance-rdate-date.fixed
     test_resources/calendar/fixable/observance-rdate-date.fixes
     test_resources/calendar/fixable/observance-rdate-date.ics
@@ -435,9 +447,9 @@ extra-source-files:
     test_resources/calendar/fixable/other-properties.fixed
     test_resources/calendar/fixable/other-properties.fixes
     test_resources/calendar/fixable/other-properties.ics
-    test_resources/calendar/fixable/other-property-invalid.fixed
-    test_resources/calendar/fixable/other-property-invalid.fixes
-    test_resources/calendar/fixable/other-property-invalid.ics
+    test_resources/calendar/fixable/other-property-forbidden-rule-part.fixed
+    test_resources/calendar/fixable/other-property-forbidden-rule-part.fixes
+    test_resources/calendar/fixable/other-property-forbidden-rule-part.ics
     test_resources/calendar/fixable/parameter-on-begin-of-calendar.fixed
     test_resources/calendar/fixable/parameter-on-begin-of-calendar.fixes
     test_resources/calendar/fixable/parameter-on-begin-of-calendar.ics

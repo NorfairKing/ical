@@ -8,12 +8,10 @@ module ICal.Recurrence.RecurrenceRule
   )
 where
 
-import Conformance
 import Data.Containers.ListUtils (nubOrd)
 import Data.Set (Set)
 import qualified Data.Set as S
 import Data.Time as Time
-import Data.Void
 import ICal.Property
 import ICal.PropertyType
 import ICal.Recurrence.RecurrenceRule.Daily
@@ -176,18 +174,18 @@ recurRecurrenceRuleLocalTimesWith ::
   RecurrenceRule ->
   R (Set WholeLocalTime)
 recurRecurrenceRuleLocalTimesWith interpret limit start recurrenceRule =
-  S.insert start <$> case recurrenceRuleUntilCount recurrenceRule of
+  pure $ S.insert start $ case recurrenceRuleUntilCount recurrenceRule of
     Nothing -> goIndefinitely
     Just (Left u) -> goUntil u
     Just (Right c) -> goCount c
   where
-    localTimes :: R [WholeLocalTime]
+    localTimes :: [WholeLocalTime]
     localTimes =
-      drop 1 . nubOrd . (interpret start :) . map interpret
-        <$> recurrenceRuleDateTimeOccurrences limit start recurrenceRule
+      drop 1 . nubOrd . (interpret start :) . map interpret $
+        recurrenceRuleDateTimeOccurrences limit start recurrenceRule
 
-    goUntil :: Until -> R (Set WholeLocalTime)
-    goUntil u = recurUntil u <$> localTimes
+    goUntil :: Until -> Set WholeLocalTime
+    goUntil u = recurUntil u localTimes
     recurUntil :: Until -> [WholeLocalTime] -> Set WholeLocalTime
     recurUntil _ [] = S.empty
     recurUntil u (l : ls) =
@@ -195,7 +193,7 @@ recurRecurrenceRuleLocalTimesWith interpret limit start recurrenceRule =
         then S.insert l $ recurUntil u ls
         else S.empty
 
-    goCount :: Count -> R (Set WholeLocalTime)
+    goCount :: Count -> Set WholeLocalTime
     goCount (Count c) =
       -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
       --
@@ -216,13 +214,13 @@ recurRecurrenceRuleLocalTimesWith interpret limit start recurrenceRule =
       -- make an event that has a date silently disappear.
       -- Other implementations do not agree on this: some give no occurrences,
       -- some recur without a bound, and some refuse the rule.
-      recurCount (max 1 c - 1) <$> localTimes
+      recurCount (max 1 c - 1) localTimes
     recurCount _ [] = S.empty
     recurCount 0 _ = S.empty
     recurCount c (a : as) = S.insert a $ recurCount (pred c) as
 
-    goIndefinitely :: R (Set WholeLocalTime)
-    goIndefinitely = S.fromList <$> localTimes
+    goIndefinitely :: Set WholeLocalTime
+    goIndefinitely = S.fromList localTimes
 
 -- | Whether a local time is within an UNTIL bound
 --
@@ -245,160 +243,107 @@ lessThanUntil lt = \case
   UntilDateTimeUTC ut -> lt <= wholeUTCToLocalTime utc ut
 
 -- This function takes care of the 'rRuleFrequency' part.
-recurrenceRuleDateTimeOccurrences :: Day -> WholeLocalTime -> RecurrenceRule -> R [WholeLocalTime]
-recurrenceRuleDateTimeOccurrences limit lt RecurrenceRule {..} = case recurrenceRuleFrequency of
-  -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
-  --
-  -- @
-  -- The BYDAY rule part MUST NOT be specified with a numeric value when
-  -- the FREQ rule part is not set to MONTHLY or YEARLY.  Furthermore,
-  -- @
-  --
-  -- So we 'filterEvery' on the 'byDay's for every frequency except 'MONTHLY' and 'YEARLY'.
-  FrequencyDaily -> do
-    every <- repairR $ filterEvery recurrenceRuleByDay
-    pure $
-      dailyDateTimeRecurrence
-        limit
-        lt
-        recurrenceRuleInterval
-        recurrenceRuleByMonth
-        recurrenceRuleByMonthDay
-        every
-        recurrenceRuleByHour
-        recurrenceRuleByMinute
-        recurrenceRuleBySecond
-        recurrenceRuleBySetPos
-  FrequencyWeekly -> do
-    every <- repairR $ filterEvery recurrenceRuleByDay
-    pure $
-      weeklyDateTimeRecurrence
-        limit
-        lt
-        recurrenceRuleInterval
-        recurrenceRuleByMonth
-        recurrenceRuleWeekStart
-        every
-        recurrenceRuleByHour
-        recurrenceRuleByMinute
-        recurrenceRuleBySecond
-        recurrenceRuleBySetPos
-  FrequencyMonthly ->
-    pure $
-      monthlyDateTimeRecurrence
-        limit
-        lt
-        recurrenceRuleInterval
-        recurrenceRuleByMonth
-        recurrenceRuleByMonthDay
-        recurrenceRuleByDay
-        recurrenceRuleByHour
-        recurrenceRuleByMinute
-        recurrenceRuleBySecond
-        recurrenceRuleBySetPos
-  FrequencyYearly -> do
-    -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
-    --
-    -- @
-    -- Furthermore, the BYDAY rule part
-    -- MUST NOT be specified with a numeric value with the FREQ rule part
-    -- set to YEARLY when the BYWEEKNO rule part is specified.
-    -- @
-    byDay <-
-      if S.null recurrenceRuleByWeekNo
-        then pure recurrenceRuleByDay
-        else S.map ByDayEvery <$> repairR (filterEvery recurrenceRuleByDay)
-    pure $
-      yearlyDateTimeRecurrence
-        limit
-        lt
-        recurrenceRuleInterval
-        recurrenceRuleByMonth
-        recurrenceRuleWeekStart
-        recurrenceRuleByWeekNo
-        recurrenceRuleByYearDay
-        recurrenceRuleByMonthDay
-        byDay
-        recurrenceRuleByHour
-        recurrenceRuleByMinute
-        recurrenceRuleBySecond
-        recurrenceRuleBySetPos
-  FrequencyHourly -> do
-    every <- repairR $ filterEvery recurrenceRuleByDay
-    pure $
-      hourlyDateTimeRecurrence
-        limit
-        lt
-        recurrenceRuleInterval
-        recurrenceRuleByMonth
-        recurrenceRuleByYearDay
-        recurrenceRuleByMonthDay
-        every
-        recurrenceRuleByHour
-        recurrenceRuleByMinute
-        recurrenceRuleBySecond
-        recurrenceRuleBySetPos
-  FrequencyMinutely -> do
-    every <- repairR $ filterEvery recurrenceRuleByDay
-    pure $
-      minutelyDateTimeRecurrence
-        limit
-        lt
-        recurrenceRuleInterval
-        recurrenceRuleByMonth
-        recurrenceRuleByYearDay
-        recurrenceRuleByMonthDay
-        every
-        recurrenceRuleByHour
-        recurrenceRuleByMinute
-        recurrenceRuleBySecond
-        recurrenceRuleBySetPos
-  FrequencySecondly -> do
-    every <- repairR $ filterEvery recurrenceRuleByDay
-    pure $
-      secondlyDateTimeRecurrence
-        limit
-        lt
-        recurrenceRuleInterval
-        recurrenceRuleByMonth
-        recurrenceRuleByYearDay
-        recurrenceRuleByMonthDay
-        every
-        recurrenceRuleByHour
-        recurrenceRuleByMinute
-        recurrenceRuleBySecond
-        recurrenceRuleBySetPos
-
--- | Discard the number from a numeric 'ByDay', keeping the week day
 --
 -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
 --
 -- @
--- If an integer
--- modifier is not present, it means all days of this type within the
--- specified frequency.  For example, within a MONTHLY rule, MO
--- represents all Mondays within the month.  The BYDAY rule part MUST
--- NOT be specified with a numeric value when the FREQ rule part is
--- not set to MONTHLY or YEARLY.
+-- The BYDAY rule part MUST NOT be specified with a numeric value when
+-- the FREQ rule part is not set to MONTHLY or YEARLY.
 -- @
 --
--- So the number is forbidden here, and the spec does not say what to do with
--- one anyway.  The quote settles which repair changes the least: the
--- unnumbered form already means every day of that type within the frequency,
--- so keeping the week day and discarding only the number says what the rule
--- nearly said.
---
--- Discarding the whole rule part instead would leave the day filter empty,
--- and an empty day filter is no restriction at all, so forbidden input would
--- widen the recurrence set rather than narrow it.
-filterEvery :: Set ByDay -> Conform Void RecurrenceFixableError Void (Set DayOfWeek)
-filterEvery =
-  fmap S.fromList
-    . mapM
-      ( \case
-          ByDayEvery d -> pure d
-          bd@(ByDaySpecific _ d) -> do
-            emitFixableError $ RecurrenceFixableErrorByDayNumeric bd
-            pure d
-      )
-    . S.toList
+-- So the other frequencies only need the week days.
+recurrenceRuleDateTimeOccurrences :: Day -> WholeLocalTime -> RecurrenceRule -> [WholeLocalTime]
+recurrenceRuleDateTimeOccurrences limit lt RecurrenceRule {..} =
+  let weekDays :: Set DayOfWeek
+      weekDays = S.map byDayDayOfWeek recurrenceRuleByDay
+   in case recurrenceRuleFrequency of
+        FrequencyDaily ->
+          dailyDateTimeRecurrence
+            limit
+            lt
+            recurrenceRuleInterval
+            recurrenceRuleByMonth
+            recurrenceRuleByMonthDay
+            weekDays
+            recurrenceRuleByHour
+            recurrenceRuleByMinute
+            recurrenceRuleBySecond
+            recurrenceRuleBySetPos
+        FrequencyWeekly ->
+          weeklyDateTimeRecurrence
+            limit
+            lt
+            recurrenceRuleInterval
+            recurrenceRuleByMonth
+            recurrenceRuleWeekStart
+            weekDays
+            recurrenceRuleByHour
+            recurrenceRuleByMinute
+            recurrenceRuleBySecond
+            recurrenceRuleBySetPos
+        FrequencyMonthly ->
+          monthlyDateTimeRecurrence
+            limit
+            lt
+            recurrenceRuleInterval
+            recurrenceRuleByMonth
+            recurrenceRuleByMonthDay
+            recurrenceRuleByDay
+            recurrenceRuleByHour
+            recurrenceRuleByMinute
+            recurrenceRuleBySecond
+            recurrenceRuleBySetPos
+        FrequencyYearly ->
+          yearlyDateTimeRecurrence
+            limit
+            lt
+            recurrenceRuleInterval
+            recurrenceRuleByMonth
+            recurrenceRuleWeekStart
+            recurrenceRuleByWeekNo
+            recurrenceRuleByYearDay
+            recurrenceRuleByMonthDay
+            recurrenceRuleByDay
+            recurrenceRuleByHour
+            recurrenceRuleByMinute
+            recurrenceRuleBySecond
+            recurrenceRuleBySetPos
+        FrequencyHourly ->
+          hourlyDateTimeRecurrence
+            limit
+            lt
+            recurrenceRuleInterval
+            recurrenceRuleByMonth
+            recurrenceRuleByYearDay
+            recurrenceRuleByMonthDay
+            weekDays
+            recurrenceRuleByHour
+            recurrenceRuleByMinute
+            recurrenceRuleBySecond
+            recurrenceRuleBySetPos
+        FrequencyMinutely ->
+          minutelyDateTimeRecurrence
+            limit
+            lt
+            recurrenceRuleInterval
+            recurrenceRuleByMonth
+            recurrenceRuleByYearDay
+            recurrenceRuleByMonthDay
+            weekDays
+            recurrenceRuleByHour
+            recurrenceRuleByMinute
+            recurrenceRuleBySecond
+            recurrenceRuleBySetPos
+        FrequencySecondly ->
+          secondlyDateTimeRecurrence
+            limit
+            lt
+            recurrenceRuleInterval
+            recurrenceRuleByMonth
+            recurrenceRuleByYearDay
+            recurrenceRuleByMonthDay
+            weekDays
+            recurrenceRuleByHour
+            recurrenceRuleByMinute
+            recurrenceRuleBySecond
+            recurrenceRuleBySetPos

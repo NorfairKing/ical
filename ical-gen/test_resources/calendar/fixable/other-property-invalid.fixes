@@ -1,1 +1,0 @@
-Invalid property omitted: ContentLine {contentLineName = ContentLineName {unContentLineName = "X-A"}, contentLineValue = ContentLineValue {contentLineValueParams = fromList [(ParamName {unParamName = "VALUE"},(ParamValueUnquoted "RECUR" :| []) :| [])], contentLineValueRaw = "FREQ=DAILY;BYWEEKNO=20"}}

@@ -441,10 +441,10 @@ spec = do
       withinTenSeconds (resolveLocalTime zurich localTime) `shouldReturn` Just utcTime
       withinTenSeconds (unresolveUTCTime zurich utcTime) `shouldReturn` Just localTime
     it "reports what it fixes in a time zone once, whatever it resolves" $ do
-      let byDay = ByDaySpecific 1 Time.Sunday
+      let rules = S.fromList [makeRecurrenceRule FrequencyWeekly, makeRecurrenceRule FrequencyMonthly]
       let tz =
             makeTimeZone
-              (TimeZoneIdentifier "Test/Numbered")
+              (TimeZoneIdentifier "Test/Two-Rules")
               [ TimeZoneObservanceStandard $
                   Standard $
                     ( makeObservance
@@ -452,8 +452,7 @@ spec = do
                         (TimeZoneOffsetFrom (UTCOffset 0))
                         (TimeZoneOffsetTo (UTCOffset 0))
                     )
-                      { observanceRecurrenceRules =
-                          [(makeRecurrenceRule FrequencyWeekly) {recurrenceRuleByDay = [byDay]}]
+                      { observanceRecurrenceRules = rules
                       }
               ]
       let localTimes = [WholeLocalTime (Time.fromGregorian year 07 01) wholeMidnight | year <- [2025 .. 2030]]
@@ -461,11 +460,11 @@ spec = do
           run times =
             fmap (fmap notesFixableErrors) $
               runConformLenient $
-                runR (Time.fromGregorian 2026 01 01) [("Test/Numbered", tz)] $
-                  mapM (resolveLocalTimeR "Test/Numbered") times
-      run [] `shouldBe` Right ([], [RecurrenceFixableErrorByDayNumeric byDay])
+                runR (Time.fromGregorian 2026 01 01) [("Test/Two-Rules", tz)] $
+                  mapM (resolveLocalTimeR "Test/Two-Rules") times
+      run [] `shouldBe` Right ([], [RecurrenceFixableErrorMultipleRecurrenceRules rules])
       run localTimes
-        `shouldBe` Right (map (wholeLocalTimeToUTC Time.utc) localTimes, [RecurrenceFixableErrorByDayNumeric byDay])
+        `shouldBe` Right (map (wholeLocalTimeToUTC Time.utc) localTimes, [RecurrenceFixableErrorMultipleRecurrenceRules rules])
 
   -- No valid time zone is like this, but nothing stops one from being
   -- constructed.

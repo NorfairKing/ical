@@ -28,6 +28,7 @@ module ICal.PropertyType.RecurrenceRule
     ByMinute (..),
     ByHour (..),
     ByDay (..),
+    byDayDayOfWeek,
     ByWeekNo (..),
     ByMonth (..),
     ByMonthDay (..),
@@ -668,78 +669,113 @@ validateRecurrenceRule :: RecurrenceRule -> Validation
 validateRecurrenceRule rule@RecurrenceRule {..} =
   mconcat
     [ genericValidate rule,
-      decorateList (S.toList recurrenceRuleByDay) $ \bd ->
-        declare "The BYDAY rule part MUST NOT be specified with a numeric value when the FREQ rule part is not set to MONTHLY or YEARLY." $
-          let care = case bd of
-                ByDayEvery _ -> True
-                ByDaySpecific _ _ -> False
-           in case recurrenceRuleFrequency of
-                FrequencyMonthly -> True
-                FrequencyYearly -> True
-                FrequencySecondly -> care
-                FrequencyMinutely -> care
-                FrequencyHourly -> care
-                FrequencyDaily -> care
-                FrequencyWeekly -> care,
-      declare "The BYDAY rule part MUST NOT be specified with a numeric value with the FREQ rule part set to YEARLY when the BYWEEKNO rule part is specified." $
-        let noNumericByDay :: Bool
-            noNumericByDay =
-              all
-                ( \case
-                    ByDayEvery _ -> True
-                    ByDaySpecific _ _ -> False
-                )
-                (S.toList recurrenceRuleByDay)
-         in case recurrenceRuleFrequency of
-              FrequencyYearly -> S.null recurrenceRuleByWeekNo || noNumericByDay
-              FrequencySecondly -> True
-              FrequencyMinutely -> True
-              FrequencyHourly -> True
-              FrequencyDaily -> True
-              FrequencyWeekly -> True
-              FrequencyMonthly -> True,
+      declare "The BYDAY rule part MUST NOT be specified with a numeric value when the FREQ rule part is not set to MONTHLY or YEARLY, nor with the FREQ rule part set to YEARLY when the BYWEEKNO rule part is specified." $
+        allowsByDayNumbers recurrenceRuleFrequency recurrenceRuleByWeekNo || not (any byDayHasNumber recurrenceRuleByDay),
       declare "The BYMONTHDAY rule part MUST NOT be specified when the FREQ rule part is set to WEEKLY" $
-        case recurrenceRuleFrequency of
-          FrequencyWeekly -> S.null recurrenceRuleByMonthDay
-          FrequencySecondly -> True
-          FrequencyMinutely -> True
-          FrequencyHourly -> True
-          FrequencyDaily -> True
-          FrequencyMonthly -> True
-          FrequencyYearly -> True,
+        allowsByMonthDay recurrenceRuleFrequency || S.null recurrenceRuleByMonthDay,
       declare "The BYYEARDAY rule part MUST NOT be specified when the FREQ rule part is set to DAILY, WEEKLY, or MONTHLY." $
-        case recurrenceRuleFrequency of
-          FrequencyDaily -> S.null recurrenceRuleByYearDay
-          FrequencyWeekly -> S.null recurrenceRuleByYearDay
-          FrequencyMonthly -> S.null recurrenceRuleByYearDay
-          FrequencySecondly -> True
-          FrequencyMinutely -> True
-          FrequencyHourly -> True
-          FrequencyYearly -> True,
+        allowsByYearDay recurrenceRuleFrequency || S.null recurrenceRuleByYearDay,
       declare "The BYWEEKNO rule part MUST NOT be used when the FREQ rule part is set to anything other than YEARLY." $
-        case recurrenceRuleFrequency of
-          FrequencyYearly -> True
-          FrequencySecondly -> null recurrenceRuleByWeekNo
-          FrequencyMinutely -> null recurrenceRuleByWeekNo
-          FrequencyHourly -> null recurrenceRuleByWeekNo
-          FrequencyDaily -> null recurrenceRuleByWeekNo
-          FrequencyWeekly -> null recurrenceRuleByWeekNo
-          FrequencyMonthly -> null recurrenceRuleByWeekNo,
+        allowsByWeekNo recurrenceRuleFrequency || S.null recurrenceRuleByWeekNo,
       declare "the BYSETPOST rule part MUST only be used in conjunction with another BYxxx rule part." $
-        if S.null recurrenceRuleBySetPos
-          then True
-          else
-            any
-              not
-              [ S.null recurrenceRuleBySecond,
-                S.null recurrenceRuleByMinute,
-                S.null recurrenceRuleByHour,
-                S.null recurrenceRuleByDay,
-                S.null recurrenceRuleByMonthDay,
-                S.null recurrenceRuleByYearDay,
-                S.null recurrenceRuleByWeekNo,
-                S.null recurrenceRuleByMonth
-              ]
+        allowsBySetPos rule || S.null recurrenceRuleBySetPos
+    ]
+
+-- | Whether a BYMONTHDAY may occur with this frequency
+--
+-- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+--
+-- @
+-- The BYMONTHDAY rule part MUST NOT be specified when the FREQ rule
+-- part is set to WEEKLY.
+-- @
+allowsByMonthDay :: Frequency -> Bool
+allowsByMonthDay = \case
+  FrequencySecondly -> True
+  FrequencyMinutely -> True
+  FrequencyHourly -> True
+  FrequencyDaily -> True
+  FrequencyWeekly -> False
+  FrequencyMonthly -> True
+  FrequencyYearly -> True
+
+-- | Whether a BYYEARDAY may occur with this frequency
+--
+-- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+--
+-- @
+-- The BYYEARDAY rule part MUST NOT be specified when the FREQ
+-- rule part is set to DAILY, WEEKLY, or MONTHLY.
+-- @
+allowsByYearDay :: Frequency -> Bool
+allowsByYearDay = \case
+  FrequencySecondly -> True
+  FrequencyMinutely -> True
+  FrequencyHourly -> True
+  FrequencyDaily -> False
+  FrequencyWeekly -> False
+  FrequencyMonthly -> False
+  FrequencyYearly -> True
+
+-- | Whether a BYWEEKNO may occur with this frequency
+--
+-- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+--
+-- @
+-- This rule part MUST NOT be used when the FREQ rule
+-- part is set to anything other than YEARLY.
+-- @
+allowsByWeekNo :: Frequency -> Bool
+allowsByWeekNo = \case
+  FrequencySecondly -> False
+  FrequencyMinutely -> False
+  FrequencyHourly -> False
+  FrequencyDaily -> False
+  FrequencyWeekly -> False
+  FrequencyMonthly -> False
+  FrequencyYearly -> True
+
+-- | Whether the days in a BYDAY may have numbers with this frequency and BYWEEKNO
+--
+-- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+--
+-- @
+-- The BYDAY rule part MUST
+-- NOT be specified with a numeric value when the FREQ rule part is
+-- not set to MONTHLY or YEARLY.  Furthermore, the BYDAY rule part
+-- MUST NOT be specified with a numeric value with the FREQ rule part
+-- set to YEARLY when the BYWEEKNO rule part is specified.
+-- @
+allowsByDayNumbers :: Frequency -> Set ByWeekNo -> Bool
+allowsByDayNumbers frequency byWeekNo = case frequency of
+  FrequencySecondly -> False
+  FrequencyMinutely -> False
+  FrequencyHourly -> False
+  FrequencyDaily -> False
+  FrequencyWeekly -> False
+  FrequencyMonthly -> True
+  FrequencyYearly -> S.null byWeekNo
+
+-- | Whether a BYSETPOS may occur beside the other parts of this rule
+--
+-- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+--
+-- @
+-- It MUST only be used in conjunction with another
+-- BYxxx rule part.
+-- @
+allowsBySetPos :: RecurrenceRule -> Bool
+allowsBySetPos RecurrenceRule {..} =
+  any
+    not
+    [ S.null recurrenceRuleBySecond,
+      S.null recurrenceRuleByMinute,
+      S.null recurrenceRuleByHour,
+      S.null recurrenceRuleByDay,
+      S.null recurrenceRuleByMonthDay,
+      S.null recurrenceRuleByYearDay,
+      S.null recurrenceRuleByWeekNo,
+      S.null recurrenceRuleByMonth
     ]
 
 instance NFData RecurrenceRule
@@ -889,15 +925,27 @@ parseRecurrenceRule t = do
   recurrenceRuleBySecond <- parseSetPart
   recurrenceRuleByMinute <- parseSetPart
   recurrenceRuleByHour <- parseSetPart
-  recurrenceRuleByDay <- parseSetPart
+  byDay <- parseSetPart
   recurrenceRuleByMonthDay <- parseSetPart
   recurrenceRuleByYearDay <- parseSetPart
   recurrenceRuleByWeekNo <- parseSetPart
   recurrenceRuleByMonth <- parseSetPart
   recurrenceRuleWeekStart <- parseDPart (WeekStart Time.Monday)
-  recurrenceRuleBySetPos <- parseSetPart
+  bySetPos <- parseSetPart
 
-  pure RecurrenceRule {..}
+  -- Combining repeated parts can make a combination that is forbidden, so those
+  -- have to be combined before these checks.
+  conformMapAll id absurd absurd $
+    refuseForbiddenParts recurrenceRuleFrequency recurrenceRuleByMonthDay recurrenceRuleByYearDay recurrenceRuleByWeekNo
+  recurrenceRuleByDay <- infallible $ ignoreForbiddenByDayNumbers recurrenceRuleFrequency recurrenceRuleByWeekNo byDay
+  let ruleWithoutBySetPos =
+        RecurrenceRule
+          { recurrenceRuleBySetPos = S.empty,
+            ..
+          }
+  recurrenceRuleBySetPos <- ignoreLoneBySetPos ruleWithoutBySetPos bySetPos
+
+  pure ruleWithoutBySetPos {recurrenceRuleBySetPos = recurrenceRuleBySetPos}
 
 -- | Use only the last value of a rule part that occurs more than once, and that
 -- is not a list.
@@ -953,6 +1001,88 @@ omitUntilBesideCount mUntil mCount = case (mUntil, mCount) of
   (Just u, Just c) -> do
     emitFixableError $ PropertyTypeFixableErrorRecurrenceRuleHasBothUntilAndCount (untilB u) (countB c)
     pure $ Just $ Right c
+
+-- | Refuse a rule with a part that its frequency does not allow.
+--
+-- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+--
+-- @
+-- The term "N/A" means that the corresponding BYxxx rule part MUST
+-- NOT be used with the corresponding FREQ value.
+-- @
+--
+-- The spec does not say what such a rule means.
+-- Without the part, the rule would recur more often than anybody asked for:
+-- a weekly rule for the third of the month would recur every week.
+refuseForbiddenParts ::
+  Frequency ->
+  Set ByMonthDay ->
+  Set ByYearDay ->
+  Set ByWeekNo ->
+  Conform PropertyTypeParseError Void Void ()
+refuseForbiddenParts frequency byMonthDay byYearDay byWeekNo = do
+  let refuse :: Text -> Text -> Conform PropertyTypeParseError Void Void ()
+      refuse name value =
+        unfixableError $
+          PropertyTypeParseErrorRecurrenceRulePartForbidden (frequencyB frequency) name value
+  unless (allowsByMonthDay frequency || S.null byMonthDay) $
+    refuse (recurrenceRulePartName (Proxy :: Proxy (Set ByMonthDay))) (recurrenceRulePartB byMonthDay)
+  unless (allowsByYearDay frequency || S.null byYearDay) $
+    refuse (recurrenceRulePartName (Proxy :: Proxy (Set ByYearDay))) (recurrenceRulePartB byYearDay)
+  unless (allowsByWeekNo frequency || S.null byWeekNo) $
+    refuse (recurrenceRulePartName (Proxy :: Proxy (Set ByWeekNo))) (recurrenceRulePartB byWeekNo)
+
+-- | Ignore the numbers in a BYDAY where they are forbidden, and keep the days.
+--
+-- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+--
+-- @
+-- If an integer
+-- modifier is not present, it means all days of this type within the
+-- specified frequency.
+-- @
+--
+-- So the day without its number is the closest to what was written.
+-- Ignoring the whole part would make the rule recur on other days too.
+ignoreForbiddenByDayNumbers ::
+  Frequency ->
+  Set ByWeekNo ->
+  Set ByDay ->
+  Conform Void PropertyTypeFixableError Void (Set ByDay)
+ignoreForbiddenByDayNumbers frequency byWeekNo byDay =
+  if allowsByDayNumbers frequency byWeekNo || not (any byDayHasNumber byDay)
+    then pure byDay
+    else do
+      emitFixableError $ PropertyTypeFixableErrorRecurrenceRuleByDayNumbersIgnored (recurrenceRulePartB byDay)
+      pure $ S.map (ByDayEvery . byDayDayOfWeek) byDay
+
+-- | Ignore a BYSETPOS without any other BYxxx rule part, if that does not change
+-- what the rule means.
+--
+-- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+--
+-- @
+-- BYSETPOS operates on
+-- a set of recurrence instances in one interval of the recurrence
+-- rule.
+-- @
+--
+-- Without any other BYxxx rule part, that set has only one instance, which is
+-- both the first and the last.
+-- So a first or a last position selects every instance, as if it were not there.
+-- Any other position selects none, so ignoring that one would make the rule
+-- recur where it did not.
+ignoreLoneBySetPos ::
+  -- | The rule without its BYSETPOS
+  RecurrenceRule ->
+  Set BySetPos ->
+  Conform PropertyTypeParseError PropertyTypeFixableError Void (Set BySetPos)
+ignoreLoneBySetPos ruleWithoutBySetPos bySetPos
+  | S.null bySetPos || allowsBySetPos ruleWithoutBySetPos = pure bySetPos
+  | S.member (BySetPos 1) bySetPos || S.member (BySetPos (-1)) bySetPos = do
+      emitFixableError $ PropertyTypeFixableErrorRecurrenceRuleLoneBySetPosIgnored (recurrenceRulePartB bySetPos)
+      pure S.empty
+  | otherwise = unfixableError $ PropertyTypeParseErrorRecurrenceRuleLoneBySetPos (recurrenceRulePartB bySetPos)
 
 knownRecurrenceRulePartNames :: [Text]
 knownRecurrenceRulePartNames =
@@ -1793,6 +1923,16 @@ validateByDay bd =
     ]
 
 instance NFData ByDay
+
+byDayHasNumber :: ByDay -> Bool
+byDayHasNumber = \case
+  ByDayEvery _ -> False
+  ByDaySpecific _ _ -> True
+
+byDayDayOfWeek :: ByDay -> Time.DayOfWeek
+byDayDayOfWeek = \case
+  ByDayEvery dayOfWeek -> dayOfWeek
+  ByDaySpecific _ dayOfWeek -> dayOfWeek
 
 instance IsRecurrenceRulePart (Set ByDay) where
   recurrenceRulePartName Proxy = "BYDAY"

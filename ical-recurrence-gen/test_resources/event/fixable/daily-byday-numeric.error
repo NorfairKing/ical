@@ -1,2 +1,15 @@
 HaltedBecauseOfStrictness
-  (RecurrenceFixableErrorByDayNumeric (ByDaySpecific 2 Monday))
+  (ICalParseFixableErrorCalendar
+     (CalendarParseFixableErrorUnparsablePropertyOmitted
+        ContentLine
+          { contentLineName = ContentLineName { unContentLineName = "RRULE" }
+          , contentLineValue =
+              ContentLineValue
+                { contentLineValueParams = fromList []
+                , contentLineValueRaw = "FREQ=DAILY;BYDAY=2MO;COUNT=3"
+                }
+          }
+        (Right
+           (PropertyFixableErrorPropertyType
+              (PropertyTypeFixableErrorRecurrenceRuleByDayNumbersIgnored
+                 "2MO")))))
