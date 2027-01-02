@@ -19,7 +19,7 @@ import Control.DeepSeq
 import Data.Either (isRight)
 import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.List.NonEmpty as NE
-import Data.Maybe (maybeToList)
+import Data.Maybe (mapMaybe, maybeToList)
 import Data.Proxy
 import Data.Set (Set)
 import qualified Data.Set as S
@@ -336,8 +336,8 @@ periodsP clv = do
 
 -- | Put periods that were parsed without their TZID in that time zone.
 --
--- A TZID can neither apply to nor be left out of a list with both local periods
--- and periods in UTC, so that list is refused.
+-- If all periods are in UTC, then the TZID is omitted, as a fixable error.
+-- If only some of them are, then those are omitted, as fixable errors.
 --
 -- [section 3.8.5.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.2)
 --
@@ -359,13 +359,12 @@ withPeriodsTimeZoneP ::
 withPeriodsTimeZoneP clv periods = do
   case lookupParam (contentLineValueParams clv) of
     Nothing -> pure periods
-    Just conformTzid
-      | all isUTCPeriod periods -> periods <$ infallible (withoutTimeZoneIdentifierP clv)
-      | otherwise -> case traverse floatingPeriod periods of
-          Nothing -> unfixableError $ PropertyTypeParseErrorUnparseablePeriod (contentLineValueRaw clv)
-          Just localPeriods -> do
-            tzid <- propertyTypeParameterP conformTzid
-            pure $ NE.map (PeriodZoned tzid) localPeriods
+    Just conformTzid -> case NE.nonEmpty (mapMaybe floatingPeriod (NE.toList periods)) of
+      Nothing -> periods <$ infallible (withoutTimeZoneIdentifierP clv)
+      Just localPeriods -> do
+        tzid <- propertyTypeParameterP conformTzid
+        infallible $ reportUTCValuesOmitted $ map (contentLineValueRaw . propertyTypeB) $ NE.filter isUTCPeriod periods
+        pure $ NE.map (PeriodZoned tzid) localPeriods
 
 floatingPeriod :: Period -> Maybe LocalPeriod
 floatingPeriod = \case

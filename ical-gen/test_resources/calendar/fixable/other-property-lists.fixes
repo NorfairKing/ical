@@ -5,7 +5,7 @@ using format string: "%0Y%m%d"
 
 Value omitted from a list because it did not parse: "" Unparseable INTEGER ""
 Value in UTC omitted from a list, because the list has a TZID, which must not apply to a value in UTC: "20200102T000000Z"
-Property omitted because it did not parse: ContentLine {contentLineName = ContentLineName {unContentLineName = "X-PARTLY-UTC-PERIODS"}, contentLineValue = ContentLineValue {contentLineValueParams = fromList [(ParamName {unParamName = "TZID"},(ParamValueUnquoted "C" :| []) :| []),(ParamName {unParamName = "VALUE"},(ParamValueUnquoted "PERIOD" :| []) :| [])], contentLineValueRaw = "20200101T000000/PT1H,20200102T000000Z/PT1H"}} Unparseable Period "20200101T000000/PT1H,20200102T000000Z/PT1H"
+Value in UTC omitted from a list, because the list has a TZID, which must not apply to a value in UTC: "20200102T000000Z/PT1H"
 Property omitted because it did not parse: ContentLine {contentLineName = ContentLineName {unContentLineName = "X-PARTLY-UTC-TIMES"}, contentLineValue = ContentLineValue {contentLineValueParams = fromList [(ParamName {unParamName = "TZID"},(ParamValueUnquoted "C" :| []) :| []),(ParamName {unParamName = "VALUE"},(ParamValueUnquoted "TIME" :| []) :| [])], contentLineValueRaw = "100000,110000Z"}} Could not parse time value: "100000,110000Z"
 using format string: "%H%M%S"
 

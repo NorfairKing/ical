@@ -466,9 +466,9 @@
   It reports each value that does not parse as
   `PropertyTypeFixableErrorUnparseableValueOmitted`, and omits the property only
   if no value is left.
-  In a list of date-times with a `TZID` and only some values in UTC, those are
-  the bad ones, because RFC 5545 section 3.2.19 says that a `TZID` must not apply
-  to them. It reports them as `PropertyTypeFixableErrorUTCValueOmitted`.
+  In a list of date-times or periods with a `TZID` and only some values in UTC,
+  those are the bad ones, because RFC 5545 section 3.2.19 says that a `TZID` must
+  not apply to them. It reports them as `PropertyTypeFixableErrorUTCValueOmitted`.
   It reads an escaped comma in such a list, as in `20200102\,20200103`, as a
   separator, because no such value can have a comma in it, and reports
   `PropertyTypeFixableErrorEscapedListSeparator`.
