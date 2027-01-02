@@ -39,7 +39,13 @@ icalNetImplementation =
 
 icalNetExclusions :: [Exclusion]
 icalNetExclusions =
-  [ -- Ical.Net folds a line of more than 75 bytes between any two UTF-16 code
+  [ -- Ical.Net escapes the semicolon between two versions, as if it were in a
+    -- TEXT.
+    exclusion
+      "two versions"
+      (rendersInvalid (T.replace "VERSION:2.0" "VERSION:1.0;2.0" (inEvent [])) :| [])
+      withoutMinimumVersion,
+    -- Ical.Net folds a line of more than 75 bytes between any two UTF-16 code
     -- units, and so can fold a character outside the Basic Multilingual Plane
     -- in the middle of its surrogate pair, which it then replaces on both
     -- sides of the fold.

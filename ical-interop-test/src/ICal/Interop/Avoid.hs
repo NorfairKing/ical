@@ -5,6 +5,7 @@
 -- implementation has.
 module ICal.Interop.Avoid
   ( int32Max,
+    withoutMinimumVersion,
     withoutLeapSeconds,
     withoutYearZero,
     withoutGregorianCutover,
@@ -76,6 +77,20 @@ import Numeric (showFFloat)
 -- bound unbounded numbers by it.
 int32Max :: Word
 int32Max = 2 ^ (31 :: Int) - 1
+
+-- | Leaves only the maximum version, for implementations that escape the
+-- semicolon between two versions.
+--
+-- [RFC 5545 section 3.7.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.7.4)
+--
+-- @
+-- vervalue   = "2.0"         ;This memo
+--            / maxver
+--            / (minver ";" maxver)
+-- @
+withoutMinimumVersion :: Calendar -> Calendar
+withoutMinimumVersion calendar =
+  calendar {calendarVersion = (calendarVersion calendar) {versionMinimum = Nothing}}
 
 -- | Replaces the leap second, which RFC 5545 allows, by the second before it.
 --

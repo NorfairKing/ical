@@ -37,7 +37,13 @@ pythonImplementation =
 
 icalendarExclusions :: [Exclusion]
 icalendarExclusions =
-  [ -- icalendar rejects a list of values in a property that it does not know.
+  [ -- icalendar escapes the semicolon between two versions, as if it were in a
+    -- TEXT.
+    exclusion
+      "two versions"
+      (rendersInvalid (T.replace "VERSION:2.0" "VERSION:1.0;2.0" (inEvent [])) :| [])
+      withoutMinimumVersion,
+    -- icalendar rejects a list of values in a property that it does not know.
     exclusion
       "more than one value of an unknown property"
       ( rejects (inEvent ["X-A;VALUE=DATE:20200101,20200102"])

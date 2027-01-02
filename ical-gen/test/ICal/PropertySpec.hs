@@ -151,7 +151,7 @@ spec = do
     --     VERSION:2.0
     -- @
     propertyExampleSpec "VERSION:2.0" version20
-    -- Both forms parse, see https://github.com/NorfairKing/ical/issues/234
+    -- Only the form of the grammar is valid, see https://github.com/NorfairKing/ical/issues/234
     --
     -- [section 3.3.11](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.11)
     --
@@ -166,13 +166,26 @@ spec = do
     --            / maxver
     --            / (minver ";" maxver)
     -- @
-    propertyParseExampleSpec
+    -- [check:tag PropertyFixableErrorVersionEscapedSemicolon] Make sure that this still reaches the error.
+    propertyFixesSpec
       "VERSION:1.0\\;2.0"
       ( Version
           { versionMinimum = Just (VersionIdentifier "1.0"),
             versionMaximum = VersionIdentifier "2.0"
           }
       )
+      (PropertyFixableErrorVersionEscapedSemicolon "1.0\\;2.0" :| [])
+    it "does not report an escaped semicolon that is not between two versions" $ do
+      runConform (propertyContentLineP @Version "VERSION:1.0\\;2.0;3.0")
+        `shouldBe` Left (HaltedBecauseOfUnfixableError (PropertyParseErrorUnReadableVersion "1.0\\;2.0;3.0"))
+      runConform (propertyContentLineP @Version "VERSION:1.0\\;2.0\\;3.0")
+        `shouldBe` Left (HaltedBecauseOfUnfixableError (PropertyParseErrorUnReadableVersion "1.0\\;2.0\\;3.0"))
+      runConform (propertyContentLineP @Version "VERSION:1.0\\\\;2.0")
+        `shouldBe` Left (HaltedBecauseOfUnfixableError (PropertyParseErrorUnReadableVersion "1.0\\\\;2.0"))
+      runConform (propertyContentLineP @Version "VERSION:\\;2.0")
+        `shouldBe` Left (HaltedBecauseOfUnfixableError (PropertyParseErrorUnReadableVersion "\\;2.0"))
+      runConform (propertyContentLineP @Version "VERSION:1.0\\;")
+        `shouldBe` Left (HaltedBecauseOfUnfixableError (PropertyParseErrorUnReadableVersion "1.0\\;"))
     -- [check:tag PropertyParseErrorUnReadableVersion] Make sure that this still reaches the error.
     propertyRefusesSpec @Version "VERSION:a\\b" (PropertyParseErrorUnReadableVersion "a\\b")
     propertyParseExampleSpec "VERSION;VALUE=TEXT:2.0" version20

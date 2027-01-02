@@ -17,7 +17,7 @@ import Data.Maybe (fromMaybe)
 import qualified Data.Text as T
 import ICal
 import ICal.Interop (Implementation (..))
-import ICal.Interop.Avoid (mapOtherPropertyUnknownValue, replacedURICharacters, withExactTimeZoneIdentifierParamsIf, withFloatsBetween, withGeographicPositionsBetween, withOneEmailPerCalendarUser, withOneLinkRelation, withOneOccurrencePerOtherParameter, withOneValuePerOtherProperty, withoutSeparatorsInXMLReference, xNamed)
+import ICal.Interop.Avoid (mapOtherPropertyUnknownValue, replacedURICharacters, withExactTimeZoneIdentifierParamsIf, withFloatsBetween, withGeographicPositionsBetween, withOneEmailPerCalendarUser, withOneLinkRelation, withOneOccurrencePerOtherParameter, withOneValuePerOtherProperty, withoutMinimumVersion, withoutSeparatorsInXMLReference, xNamed)
 import ICal.Interop.Everywhere
 import ICal.Interop.Exclusion
 import Numeric (showEFloat)
@@ -34,7 +34,13 @@ sabreVObjectImplementation =
 
 sabreVObjectExclusions :: [Exclusion]
 sabreVObjectExclusions =
-  [ -- sabre/vobject keeps only the first of the FLOAT or INTEGER values of a
+  [ -- sabre/vobject escapes the semicolon between two versions, as if it were in a
+    -- TEXT.
+    exclusion
+      "two versions"
+      (rendersInvalid (T.replace "VERSION:2.0" "VERSION:1.0;2.0" (inEvent [])) :| [])
+      withoutMinimumVersion,
+    -- sabre/vobject keeps only the first of the FLOAT or INTEGER values of a
     -- property that it does not know, and escapes the commas between TIME
     -- values.
     exclusion

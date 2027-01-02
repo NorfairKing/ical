@@ -10,6 +10,7 @@ where
 
 import qualified Data.ByteString as SB
 import Data.List.NonEmpty (NonEmpty (..))
+import qualified Data.Text as T
 import ICal
 import ICal.Interop (Implementation (..))
 import ICal.Interop.Avoid
@@ -27,7 +28,13 @@ icalJsImplementation =
 
 icalJsExclusions :: [Exclusion]
 icalJsExclusions =
-  [ -- ical.js keeps only the first of the values of a property that it does not
+  [ -- ical.js escapes the semicolon between two versions, as if it were in a
+    -- TEXT.
+    exclusion
+      "two versions"
+      (rendersInvalid (T.replace "VERSION:2.0" "VERSION:1.0;2.0" (inEvent [])) :| [])
+      withoutMinimumVersion,
+    -- ical.js keeps only the first of the values of a property that it does not
     -- know, for these value types, and mixes periods with an end into one.
     exclusion
       "more than one value of an unknown property"

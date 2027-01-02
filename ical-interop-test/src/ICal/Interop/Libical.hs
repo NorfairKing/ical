@@ -36,7 +36,13 @@ libicalImplementation =
 
 libicalExclusions :: [Exclusion]
 libicalExclusions =
-  [ -- libical splits a property that it does not know into one property for
+  [ -- libical escapes the semicolon between two versions, as if it were in a
+    -- TEXT.
+    exclusion
+      "two versions"
+      (rendersInvalid (T.replace "VERSION:2.0" "VERSION:1.0;2.0" (inEvent [])) :| [])
+      withoutMinimumVersion,
+    -- libical splits a property that it does not know into one property for
     -- each of its values.
     exclusion
       "more than one value of an unknown property"

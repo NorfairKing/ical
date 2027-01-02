@@ -32,7 +32,13 @@ rustIcalendarImplementation =
 
 rustIcalendarExclusions :: [Exclusion]
 rustIcalendarExclusions =
-  [ -- The crate keeps only the last LINKREL of a property, but the grammar allows more
+  [ -- The crate escapes the semicolon between two versions, as if it were in a
+    -- TEXT.
+    exclusion
+      "two versions"
+      (rendersInvalid (T.replace "VERSION:2.0" "VERSION:1.0;2.0" (inEvent [])) :| [])
+      withoutMinimumVersion,
+    -- The crate keeps only the last LINKREL of a property, but the grammar allows more
     -- than one.
     --
     -- [RFC 9253 section 8.2](https://datatracker.ietf.org/doc/html/rfc9253#section-8.2)

@@ -155,6 +155,10 @@
 * `Version` follows the `vervalue` grammar: an optional minimum and a maximum
   `VersionIdentifier`. Parsing an empty `VERSION`, or one with more than two
   versions, fails with `PropertyParseErrorUnReadableVersion`.
+  An escaped semicolon between the two, as in `VERSION:1.0\;2.0`, is not in that
+  grammar. Strict parsing refuses it, and lenient parsing reads it as the
+  separator, reporting `PropertyFixableErrorVersionEscapedSemicolon`.
+  This is a breaking change.
 * Every component keeps the properties that it has no field for, such as
   `X-` properties, as RFC 5545 section 3.6 allows `x-prop` and `iana-prop` in
   every component.

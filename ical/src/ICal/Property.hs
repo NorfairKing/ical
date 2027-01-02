@@ -160,6 +160,8 @@ data PropertyFixableError
     PropertyFixableErrorHierarchicalRelationshipWithText !RelationshipType !Text
   | -- | A geographic position with escapes, which only a TEXT can have
     PropertyFixableErrorGeographicPositionTextEncoded !Text
+  | -- | Two versions with an escaped semicolon between them, as in a TEXT
+    PropertyFixableErrorVersionEscapedSemicolon !Text
   | -- | A parameter that an ATTENDEE must not have in a VALARM or a VFREEBUSY,
     -- which is omitted
     PropertyFixableErrorParticipationParameterOmitted !ParamName !(NonEmpty ParamValue)
@@ -223,6 +225,9 @@ instance Exception PropertyFixableError where
     -- [check:ref PropertyFixableErrorGeographicPositionTextEncoded]
     PropertyFixableErrorGeographicPositionTextEncoded t ->
       unwords ["The geographic position was TEXT-encoded but should not have been:", show @Text t]
+    -- [check:ref PropertyFixableErrorVersionEscapedSemicolon]
+    PropertyFixableErrorVersionEscapedSemicolon t ->
+      unwords ["The semicolon between two versions must not be escaped, but is, so it was read as the separator:", show @Text t]
     -- [check:ref PropertyFixableErrorParticipationParameterOmitted]
     PropertyFixableErrorParticipationParameterOmitted name values ->
       unwords ["A parameter that an ATTENDEE must not have in a VALARM or a VFREEBUSY was omitted:", show @ParamName name, show @(NonEmpty ParamValue) values]
@@ -1266,7 +1271,7 @@ instance IsProperty Version where
       propertyTypeValueTypeP ValueDataTypeText clv
     -- Needs an erratum: The value type is TEXT, in which a semicolon is
     -- escaped, but the grammar separates two versions with one that is not.
-    -- We follow the grammar when rendering, and read both forms.
+    -- We follow the grammar, and an escaped semicolon is a fixable error.
     -- Issue: https://github.com/NorfairKing/ical/issues/234
     -- Erratum: not submitted yet
     --
@@ -1283,7 +1288,7 @@ instance IsProperty Version where
     --            / maxver
     --            / (minver ";" maxver)
     -- @
-    parseVersion (T.replace "\\;" ";" (contentLineValueRaw clv))
+    parseVersion (contentLineValueRaw clv)
 
   -- [section 3.7.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.7.4)
   --
@@ -1325,10 +1330,29 @@ parseVersion t = do
          in if isValid identifier
               then pure identifier
               else unfixableError $ PropertyParseErrorUnReadableVersion t
-  case T.splitOn ";" t of
+  separated <- infallible $ unescapeVersionSeparator t
+  case T.splitOn ";" separated of
     [maximumVersion] -> Version Nothing <$> identifierP maximumVersion
     [minimumVersion, maximumVersion] -> Version . Just <$> identifierP minimumVersion <*> identifierP maximumVersion
     _ -> unfixableError $ PropertyParseErrorUnReadableVersion t
+
+-- | Read an escaped semicolon between two versions as the separator.
+--
+-- Only an escape between two valid versions is a mistake that this can repair.
+--
+-- [section 3.7.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.7.4)
+--
+-- @
+-- vervalue   = "2.0"         ;This memo
+--            / maxver
+--            / (minver ";" maxver)
+-- @
+unescapeVersionSeparator :: Text -> Conform Void PropertyFixableError Void Text
+unescapeVersionSeparator t = case T.splitOn "\\;" t of
+  versions@[_, _] | all (isValid . VersionIdentifier) versions -> do
+    emitFixableError $ PropertyFixableErrorVersionEscapedSemicolon t
+    pure $ T.intercalate ";" versions
+  _ -> pure t
 
 -- [section 3.7.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.7.4)
 --

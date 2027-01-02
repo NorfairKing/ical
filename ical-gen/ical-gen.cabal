@@ -756,6 +756,9 @@ extra-source-files:
     test_resources/calendar/fixable/uri-with-encoded-comma.fixed
     test_resources/calendar/fixable/uri-with-encoded-comma.fixes
     test_resources/calendar/fixable/uri-with-encoded-comma.ics
+    test_resources/calendar/fixable/version-with-escaped-semicolon.fixed
+    test_resources/calendar/fixable/version-with-escaped-semicolon.fixes
+    test_resources/calendar/fixable/version-with-escaped-semicolon.ics
     test_resources/calendar/fixable/whitespace-around-periods.fixed
     test_resources/calendar/fixable/whitespace-around-periods.fixes
     test_resources/calendar/fixable/whitespace-around-periods.ics
