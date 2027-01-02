@@ -177,6 +177,8 @@
   many programs forget to escape a comma in it.
   The date-times, times or periods in a list must all have the same `TZID`, or
   none.
+  Lenient parsing omits the times in UTC from a list of times with a `TZID`, as
+  `PropertyTypeFixableErrorUTCValueOmitted`.
   Parsing leaves out a property without any value that fits its value type,
   as the fixable error `CalendarParseFixableErrorUnparsablePropertyOmitted`,
   which says why.

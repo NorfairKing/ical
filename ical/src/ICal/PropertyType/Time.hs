@@ -26,7 +26,7 @@ import Conformance
 import Control.DeepSeq
 import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.List.NonEmpty as NE
-import Data.Maybe (isNothing, maybeToList)
+import Data.Maybe (isNothing, mapMaybe, maybeToList)
 import Data.Proxy
 import Data.Set (Set)
 import qualified Data.Set as S
@@ -41,7 +41,7 @@ import GHC.Generics (Generic)
 import ICal.ContentLine
 import ICal.Parameter
 import ICal.PropertyType.Class
-import ICal.PropertyType.Date (endsInUTCDesignator, withoutTimeZoneIdentifierP)
+import ICal.PropertyType.Date (endsInUTCDesignator, reportUTCValuesOmitted, withoutTimeZoneIdentifierP)
 import ICal.Repair
 import ICal.WholeTime
 
@@ -258,8 +258,7 @@ timeP clv@ContentLineValue {..}
 --
 -- The TZID applies to the whole list.
 -- If all values are in UTC, then it is omitted, as a fixable error.
--- If only some of them are, then it can neither apply to nor be left out of the
--- list, so that is refused.
+-- If only some of them are, then those are omitted, as fixable errors.
 --
 -- [section 3.2.19](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.19)
 --
@@ -273,13 +272,12 @@ timesP clv = do
   times <- valueListP clv
   case lookupParam (contentLineValueParams clv) of
     Nothing -> pure times
-    Just conformTzid
-      | all (isNothing . floatingTimeOfDay) times -> times <$ infallible (withoutTimeZoneIdentifierP clv)
-      | otherwise -> case traverse floatingTimeOfDay times of
-          Nothing -> unfixableError $ PropertyTypeParseErrorTimeStr timeZonedFormatStr (T.unpack (contentLineValueRaw clv))
-          Just timesOfDay -> do
-            tzid <- propertyTypeParameterP conformTzid
-            pure $ NE.map (TimeZoned tzid) timesOfDay
+    Just conformTzid -> case NE.nonEmpty (mapMaybe floatingTimeOfDay (NE.toList times)) of
+      Nothing -> times <$ infallible (withoutTimeZoneIdentifierP clv)
+      Just timesOfDay -> do
+        tzid <- propertyTypeParameterP conformTzid
+        infallible $ reportUTCValuesOmitted $ map (contentLineValueRaw . propertyTypeB) $ NE.filter (isNothing . floatingTimeOfDay) times
+        pure $ NE.map (TimeZoned tzid) timesOfDay
 
 floatingTimeOfDay :: Time -> Maybe WholeTimeOfDay
 floatingTimeOfDay = \case
