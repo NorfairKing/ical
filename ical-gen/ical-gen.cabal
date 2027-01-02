@@ -396,6 +396,15 @@ extra-source-files:
     test_resources/calendar/fixable/missing-prodid.fixed
     test_resources/calendar/fixable/missing-prodid.fixes
     test_resources/calendar/fixable/missing-prodid.ics
+    test_resources/calendar/fixable/multiple-calscales.fixed
+    test_resources/calendar/fixable/multiple-calscales.fixes
+    test_resources/calendar/fixable/multiple-calscales.ics
+    test_resources/calendar/fixable/multiple-of-optional-property-with-default.fixed
+    test_resources/calendar/fixable/multiple-of-optional-property-with-default.fixes
+    test_resources/calendar/fixable/multiple-of-optional-property-with-default.ics
+    test_resources/calendar/fixable/multiple-of-optional-property.fixed
+    test_resources/calendar/fixable/multiple-of-optional-property.fixes
+    test_resources/calendar/fixable/multiple-of-optional-property.ics
     test_resources/calendar/fixable/multiple-of-required-property.fixed
     test_resources/calendar/fixable/multiple-of-required-property.fixes
     test_resources/calendar/fixable/multiple-of-required-property.ics
@@ -900,12 +909,6 @@ extra-source-files:
     test_resources/calendar/valid/zoned-recurring.rendered
     test_resources/calendar/valid/zoned.ics
     test_resources/calendar/valid/zoned.rendered
-    test_resources/calendar/warning/multiple-calscales.ics
-    test_resources/calendar/warning/multiple-calscales.warnings
-    test_resources/calendar/warning/multiple-of-optional-property-with-default.ics
-    test_resources/calendar/warning/multiple-of-optional-property-with-default.warnings
-    test_resources/calendar/warning/multiple-of-optional-property.ics
-    test_resources/calendar/warning/multiple-of-optional-property.warnings
     test_resources/calendar/warning/multiple-rrules-event.ics
     test_resources/calendar/warning/multiple-rrules-event.warnings
     test_resources/calendar/warning/multiple-rrules-journal.ics
@@ -914,6 +917,10 @@ extra-source-files:
     test_resources/calendar/warning/multiple-rrules-timezone.warnings
     test_resources/calendar/warning/multiple-rrules-todo.ics
     test_resources/calendar/warning/multiple-rrules-todo.warnings
+    test_resources/calendar/warning/multiple-summaries-display-alarm.ics
+    test_resources/calendar/warning/multiple-summaries-display-alarm.warnings
+    test_resources/calendar/warning/multiple-x-wr-timezones.ics
+    test_resources/calendar/warning/multiple-x-wr-timezones.warnings
     test_resources/css-color-names.txt
     test_resources/error/calendar-parse-error.txt
     test_resources/error/calendar-parse-fixable-error.txt

@@ -389,6 +389,21 @@
   error `CalendarParseFixableErrorUnparsablePropertyOmitted`, which says why.
   A property that can occur at most once and parses but is not valid is still
   omitted as `CalendarParseFixableErrorInvalidPropertyOmitted`.
+* Strict parsing refuses a component that repeats a property which must not occur
+  more than once, such as an event with two `SUMMARY`s.
+  It used to only give a warning, except for a required property other than
+  `PRODID`.
+  Lenient parsing still keeps the first value, and reports
+  `CalendarParseFixableErrorMoreThanOnePropertyValue` with all of them.
+  This is a breaking change: that constructor replaces
+  `CalendarParseFixableErrorMoreThanOneRequiredPropertyValue`, and is also for
+  the properties that are not required.
+  `CalendarParseWarningOnlyFirstPropertyValueKept` replaces
+  `CalendarParseWarningMoreThanOneOptionalPropertyValue`, and is only for what
+  may be repeated but only has room for one value: `X-WR-TIMEZONE`, and the
+  `SUMMARY` of an alarm that is not an `EMAIL` alarm.
+  Use `repeatableOptionalPropertyP` instead of `optionalPropertyP` for those.
+  More than one `RRULE` is still a warning.
 
 * An `Image` with a `FormatType` is valid only when that is an image, such as
   `image/png`, as RFC 7986 section 5.10 requires.

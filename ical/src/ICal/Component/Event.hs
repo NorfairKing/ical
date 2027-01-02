@@ -536,6 +536,15 @@ vEventP timeZones Component {..} = do
   eventRecurrenceRules <- listOfPropertiesP componentProperties >>= infallible . recurrenceRulesBesideStartP timeZones eventDateTimeStart
   when (S.size eventRecurrenceRules > 1) $ emitWarning $ CalendarParseWarningMultipleRecurrenceRules eventRecurrenceRules
 
+  -- The end is a single DTEND or a single DURATION.
+  --
+  -- [section 3.6.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.1)
+  --
+  -- @
+  -- ; Either 'dtend' or 'duration' MAY appear in
+  -- ; a 'eventprop', but 'dtend' and 'duration'
+  -- ; MUST NOT occur in the same 'eventprop'.
+  -- @
   mEnd <- optionalPropertyP componentProperties >>= maybe (pure Nothing) (conformMapAll id id absurd . dateTimeEndBesideStartP timeZones eventDateTimeStart)
   mDuration <- optionalPropertyP componentProperties
   eventDateTimeEndDuration <-

@@ -538,7 +538,17 @@ instance IsComponent Calendar where
 
     calendarCalendarScale <- optionalPropertyWithDefaultP defaultCalendarScale componentProperties
     calendarMethod <- optionalPropertyP componentProperties
-    calendarTimeZoneIdentifier <- optionalPropertyP componentProperties
+    -- Any @x-prop@ may occur more than once.
+    --
+    -- [section 3.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6)
+    --
+    -- @
+    --             ; The following are OPTIONAL,
+    --             ; and MAY occur more than once.
+    --             ;
+    --             x-prop / iana-prop
+    -- @
+    calendarTimeZoneIdentifier <- repeatableOptionalPropertyP componentProperties
 
     calendarUID <- optionalPropertyP componentProperties
     calendarURL <- optionalPropertyP componentProperties

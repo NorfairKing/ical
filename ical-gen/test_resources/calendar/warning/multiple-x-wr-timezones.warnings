@@ -1,0 +1,5 @@
+Multiple values of a property, of which only the first is kept: ContentLineName {unContentLineName = "X-WR-TIMEZONE"}
+ContentLineValue {contentLineValueParams = fromList [], contentLineValueRaw = "Europe/Brussels"}
+ContentLineValue {contentLineValueParams = fromList [], contentLineValueRaw = "Europe/Zurich"}
+ContentLineValue {contentLineValueParams = fromList [], contentLineValueRaw = "Europe/London"}
+
