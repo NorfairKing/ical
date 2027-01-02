@@ -92,6 +92,10 @@
   `CalendarParseErrorStreamWithoutCalendars`, and components outside of a
   calendar are the fixable error
   `CalendarParseFixableErrorComponentOutsideCalendarOmitted`.
+* Parsing a calendar with properties after a component gives one warning that
+  names them, `CalendarParseWarningPropertiesAfterComponent`, because RFC 5545
+  section 3.7 says that they should come before every component.
+  `runConformStrict` refuses such a calendar, as it does for every warning.
 * A `Todo` may have a `DURATION` without a `DTSTART`, because RFC 10051
   section 11.1 drops the requirement of RFC 5545 section 3.6.2.
   No type shows this, so look for code that assumes a `todoDateTimeStart` beside

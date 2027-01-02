@@ -812,8 +812,6 @@ extra-source-files:
     test_resources/calendar/valid/freebusy-order-start.rendered
     test_resources/calendar/valid/freebusy-order-values.ics
     test_resources/calendar/valid/freebusy-order-values.rendered
-    test_resources/calendar/valid/funky.ics
-    test_resources/calendar/valid/funky.rendered
     test_resources/calendar/valid/google-calendar-x-wr-timezone.ics
     test_resources/calendar/valid/google-calendar-x-wr-timezone.rendered
     test_resources/calendar/valid/ignored.ics
@@ -914,6 +912,8 @@ extra-source-files:
     test_resources/calendar/warning/multiple-rrules-timezone.warnings
     test_resources/calendar/warning/multiple-rrules-todo.ics
     test_resources/calendar/warning/multiple-rrules-todo.warnings
+    test_resources/calendar/warning/property-after-component.ics
+    test_resources/calendar/warning/property-after-component.warnings
     test_resources/css-color-names.txt
     test_resources/error/calendar-parse-error.txt
     test_resources/error/calendar-parse-fixable-error.txt

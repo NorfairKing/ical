@@ -718,6 +718,57 @@ spec = do
           Right (_, warnings) ->
             pure $ pureGoldenStringFile (fromRelFile warningsFile) $ unlines $ map displayException warnings
 
+  -- [section 3.7](https://datatracker.ietf.org/doc/html/rfc5545#section-3.7)
+  --
+  -- @
+  -- They SHOULD be specified after the "BEGIN:VCALENDAR"
+  -- delimiter string and prior to any calendar component.
+  -- @
+  describe "calendar properties after a component" $ do
+    let event :: T.Text -> [T.Text]
+        event uid =
+          [ "BEGIN:VEVENT",
+            T.append "UID:" uid,
+            "DTSTAMP:20200101T120000Z",
+            "DTSTART:20200101T120000Z",
+            "END:VEVENT"
+          ]
+    let calendarOf :: [[T.Text]] -> T.Text
+        calendarOf contents =
+          T.concat $ map (`T.append` "\r\n") $ concat [["BEGIN:VCALENDAR"], concat contents, ["END:VCALENDAR"]]
+    -- [check:tag CalendarParseWarningPropertiesAfterComponent] Make sure that this still reaches the warning.
+    it "gives one warning that names them, and parses the same calendar" $ do
+      inOrder <-
+        shouldConformStrict $
+          parseICalendar $
+            calendarOf [["VERSION:2.0", "PRODID:Example", "METHOD:PUBLISH", "X-FOO:bar"], event "1", event "2"]
+      runConform (parseICalendar (calendarOf [["VERSION:2.0"], event "1", ["PRODID:Example", "METHOD:PUBLISH"], event "2", ["X-FOO:bar"]]))
+        `shouldBe` Right (inOrder, [ICalParseWarningCalendar (CalendarParseWarningPropertiesAfterComponent ("PRODID" :| ["METHOD", "X-FOO"]))])
+    it "gives a warning for each calendar that has them" $ do
+      let calendar = calendarOf [["VERSION:2.0"], event "1", ["PRODID:Example"]]
+      let calendarInOrder = calendarOf [["VERSION:2.0", "PRODID:Example"], event "1"]
+      let warning = ICalParseWarningCalendar (CalendarParseWarningPropertiesAfterComponent ("PRODID" :| []))
+      fmap snd (runConform (parseICalendar (T.concat [calendar, calendarInOrder, calendar])))
+        `shouldBe` Right [warning, warning]
+    it "gives a warning about a property after a component that is not known" $ do
+      let unknownComponent = ["BEGIN:X-UNKNOWN", "X-FOO:bar", "END:X-UNKNOWN"]
+      fmap snd (runConform (parseICalendar (calendarOf [["VERSION:2.0"], unknownComponent, ["PRODID:Example"], event "1"])))
+        `shouldBe` Right [ICalParseWarningCalendar (CalendarParseWarningPropertiesAfterComponent ("PRODID" :| []))]
+    it "gives no warning about the properties of an event after its alarm" $ do
+      let eventAfterAlarm =
+            [ "BEGIN:VEVENT",
+              "UID:1",
+              "BEGIN:VALARM",
+              "ACTION:AUDIO",
+              "TRIGGER:-PT15M",
+              "END:VALARM",
+              "DTSTAMP:20200101T120000Z",
+              "DTSTART:20200101T120000Z",
+              "END:VEVENT"
+            ]
+      fmap snd (runConform (parseICalendar (calendarOf [["VERSION:2.0", "PRODID:Example"], eventAfterAlarm])))
+        `shouldBe` Right []
+
   let calendarErrorDir = [reldir|test_resources/calendar/error|]
   scenarioDirRecur calendarErrorDir $ \rf -> do
     let relCalFile = calendarErrorDir </> rf
