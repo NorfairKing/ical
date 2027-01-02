@@ -37,13 +37,13 @@ spec = do
         { contentLineValueParams = M.singleton "TZID" (pure (pure "America/New_York")),
           contentLineValueRaw = "20200101T000000Z,20200102T000000"
         }
-      (PropertyTypeParseErrorTimeStr "%0Y%m%dT%H%M%S" "20200101T000000Z")
+      (PropertyTypeParseErrorTimeStr "%0Y%m%dT%H%M%S" "20200101T000000Z,20200102T000000")
     propertyTypeRefusesSpec @DateTimes
       ContentLineValue
         { contentLineValueParams = M.singleton "TZID" (pure (pure "America/New_York")),
           contentLineValueRaw = "20200101T000000,20200102T000000Z"
         }
-      (PropertyTypeParseErrorTimeStr "%0Y%m%dT%H%M%S" "20200102T000000Z")
+      (PropertyTypeParseErrorTimeStr "%0Y%m%dT%H%M%S" "20200101T000000,20200102T000000Z")
     -- [check:tag PropertyTypeParseErrorEmptyList] Make sure that this still reaches the error.
     propertyTypeRefusesSpec @DateTimes (mkSimpleContentLineValue "") PropertyTypeParseErrorEmptyList
 

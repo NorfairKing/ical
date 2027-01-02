@@ -727,14 +727,12 @@ dateTimeReadAsUTC dateTime = case dateTime of
     emitFixableError $ PropertyFixableErrorDateTimeNotUTC dateTime
     pure $ wholeLocalTimeToUTC Time.utc lt
 
-viaPropertyTypeNonEmptyP ::
-  forall propertyType property.
-  (IsPropertyType propertyType) =>
-  (NonEmpty propertyType -> Conform PropertyParseError PropertyFixableError Void property) ->
+viaTextListP ::
+  (NonEmpty Text -> Conform PropertyParseError PropertyFixableError Void property) ->
   (ContentLineValue -> Conform PropertyParseError PropertyFixableError Void property)
-viaPropertyTypeNonEmptyP func clv = do
-  propertyType <- conformMapAll PropertyParseErrorPropertyType PropertyFixableErrorPropertyType id $ propertyTypeNonEmptyP clv
-  func propertyType
+viaTextListP func clv = do
+  texts <- conformMapAll PropertyParseErrorPropertyType PropertyFixableErrorPropertyType id $ textListP clv
+  func texts
 
 propertyParamP ::
   (IsParameter param) =>
@@ -1705,7 +1703,7 @@ instance IsProperty Categories where
   -- catparam   = *(
   -- [...]
   -- @
-  propertyP clv = flip viaPropertyTypeNonEmptyP clv $ \categories -> do
+  propertyP clv = flip viaTextListP clv $ \categories -> do
     categoriesLanguage <- propertyParamP clv
     pure Categories {..}
 
@@ -2772,7 +2770,7 @@ instance IsProperty Resources where
   -- resrcparam = *(
   -- [...]
   -- @
-  propertyP clv = flip viaPropertyTypeNonEmptyP clv $ \resources -> do
+  propertyP clv = flip viaTextListP clv $ \resources -> do
     resourcesAlternateTextRepresentation <- propertyParamP clv
     resourcesLanguage <- propertyParamP clv
     pure Resources {..}
@@ -4029,10 +4027,11 @@ instance IsProperty FreeBusyIntervals where
   -- ;Time value MUST be in the UTC time format.
   -- @
   propertyP clv = do
-    utcValue <- conformMapAll id PropertyFixableErrorPropertyType id $ infallible $ withoutTimeZoneIdentifierP clv
-    flip viaPropertyTypeNonEmptyP utcValue $ \freeBusyIntervals -> do
-      freeBusyIntervalsType <- propertyParamWithDefaultP defaultFreeBusyTimeType clv
-      pure FreeBusyIntervals {..}
+    freeBusyIntervals <- conformMapAll PropertyParseErrorPropertyType PropertyFixableErrorPropertyType id $ do
+      propertyTypeValueTypeP ValueDataTypePeriod clv
+      infallible (withoutTimeZoneIdentifierP clv) >>= valueListP
+    freeBusyIntervalsType <- propertyParamWithDefaultP defaultFreeBusyTimeType clv
+    pure FreeBusyIntervals {..}
 
   -- [section 3.8.2.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.6)
   --

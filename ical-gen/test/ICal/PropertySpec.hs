@@ -1806,6 +1806,12 @@ spec = do
     propertyRefusesSpec @FreeBusyIntervals
       "FREEBUSY:19970308T160000/PT1H"
       (PropertyParseErrorPropertyType (PropertyTypeParseErrorTimeStr "%0Y%m%dT%H%M%SZ" "19970308T160000"))
+    propertyRefusesSpec @FreeBusyIntervals
+      "FREEBUSY;VALUE=DATE:19970308T160000Z/PT1H"
+      (PropertyParseErrorPropertyType (PropertyTypeParseErrorUnexpectedValueType ValueDataTypeDate ValueDataTypePeriod))
+    it "reports a quoted VALUE once for the whole list" $
+      (notesFixableErrors . snd <$> runConformLenient (propertyContentLineP "FREEBUSY;VALUE=\"PERIOD\":19970308T160000Z/PT1H,19970309T160000Z/PT1H" :: Conform PropertyParseError PropertyFixableError Void FreeBusyIntervals))
+        `shouldBe` Right [PropertyFixableErrorPropertyType (PropertyTypeFixableErrorParameter (ParameterParseFixableErrorQuotedValue "VALUE" "PERIOD"))]
     it "gives the reason for refusing a second 60 at the end of a period in UTC" $
       runConform (propertyContentLineP "FREEBUSY:20200102T100000Z/20200102T120060Z" :: Conform PropertyParseError PropertyFixableError Void FreeBusyIntervals)
         `shouldBe` Left (HaltedBecauseOfStrictness (PropertyFixableErrorPropertyType (PropertyTypeFixableErrorNotLeapSecond "20200102T120060Z")))
@@ -2450,8 +2456,8 @@ spec = do
     propertyFixesSpec
       "EXDATE;TZID=Europe/Brussels:20200101T120060Z,20200101T120100Z"
       (ExceptionDateTimes (DateTimes (NES.map DateTimeUTC $ NES.fromList (WholeUTCTime (fromGregorian 2020 01 01) 43259 :| [WholeUTCTime (fromGregorian 2020 01 01) 43260]))))
-      ( PropertyFixableErrorPropertyType (PropertyTypeFixableErrorParameterOmitted "TZID" ("Europe/Brussels" :| []))
-          :| [PropertyFixableErrorPropertyType (PropertyTypeFixableErrorNotLeapSecond "20200101T120060Z")]
+      ( PropertyFixableErrorPropertyType (PropertyTypeFixableErrorNotLeapSecond "20200101T120060Z")
+          :| [PropertyFixableErrorPropertyType (PropertyTypeFixableErrorParameterOmitted "TZID" ("Europe/Brussels" :| []))]
       )
     -- [section 3.2.20](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.20)
     --
@@ -2480,10 +2486,10 @@ spec = do
       "EXDATE;TZID=Europe/Zurich:20081006,20081007"
       (ExceptionDateTimesDates (NES.fromList [Date (fromGregorian 2008 10 06), Date (fromGregorian 2008 10 07)]))
       (PropertyFixableErrorDateWithoutValueDataType "EXDATE" "20081006,20081007" :| [PropertyFixableErrorPropertyType (PropertyTypeFixableErrorParameterOmitted "TZID" (ParamValueUnquoted "Europe/Zurich" :| []))])
-    it "refuses dates and date-times in one list" $
-      case runConformLenient (propertyContentLineP "EXDATE:20081006,20081007T100000") of
-        Left _ -> pure ()
-        Right (value, _) -> expectationFailure $ show (value :: ExceptionDateTimes)
+    propertyFixesSpec
+      "EXDATE:20081006,20081007T100000"
+      (ExceptionDateTimes (DateTimes (NES.singleton (DateTimeFloating (WholeLocalTime (fromGregorian 2008 10 07) (WholeTimeOfDay 10 00 00))))))
+      (PropertyFixableErrorPropertyType (PropertyTypeFixableErrorUnparseableValueOmitted "20081006" (PropertyTypeParseErrorTimeStr "%0Y%m%dT%H%M%S" "20081006")) :| [])
     propertyRefusesSpec @ExceptionDateTimes "EXDATE;VALUE=TEXT:foo" (PropertyParseErrorValueMismatch "EXDATE" (Just ValueDataTypeText) (Just ValueDataTypeDateTime) [ValueDataTypeDate])
 
     -- From the spec:
@@ -2551,10 +2557,10 @@ spec = do
       "RDATE;TZID=Europe/Zurich:20081006,20081007"
       (RecurrenceDateTimesDates (NES.fromList [Date (fromGregorian 2008 10 06), Date (fromGregorian 2008 10 07)]))
       (PropertyFixableErrorDateWithoutValueDataType "RDATE" "20081006,20081007" :| [PropertyFixableErrorPropertyType (PropertyTypeFixableErrorParameterOmitted "TZID" (ParamValueUnquoted "Europe/Zurich" :| []))])
-    it "refuses dates and date-times in one list" $
-      case runConformLenient (propertyContentLineP "RDATE:20081006,20081007T100000") of
-        Left _ -> pure ()
-        Right (value, _) -> expectationFailure $ show (value :: RecurrenceDateTimes)
+    propertyFixesSpec
+      "RDATE:20081006,20081007T100000"
+      (RecurrenceDateTimes (DateTimes (NES.singleton (DateTimeFloating (WholeLocalTime (fromGregorian 2008 10 07) (WholeTimeOfDay 10 00 00))))))
+      (PropertyFixableErrorPropertyType (PropertyTypeFixableErrorUnparseableValueOmitted "20081006" (PropertyTypeParseErrorTimeStr "%0Y%m%dT%H%M%S" "20081006")) :| [])
     propertyRefusesSpec @RecurrenceDateTimes "RDATE;VALUE=TEXT:foo" (PropertyParseErrorValueMismatch "RDATE" (Just ValueDataTypeText) (Just ValueDataTypeDateTime) [ValueDataTypePeriod, ValueDataTypeDate])
 
     -- From the spec:
@@ -3801,10 +3807,35 @@ spec = do
                   notesWarnings = []
                 }
             )
-      it "is refused with an empty value" $
-        case runConformLenient (otherPropertyP (typedContentLineValue "INTEGER" "1,")) of
-          Left _ -> pure ()
-          Right (otherProperty, _) -> expectationFailure $ show otherProperty
+      -- [check:tag PropertyTypeFixableErrorUnparseableValueOmitted] Make sure that this still reaches the error.
+      it "omits each value that does not parse, with its own fixable error, when parsing leniently" $ do
+        let value = typedContentLineValue "INTEGER" "a,1,,2"
+        let omitted =
+              [ PropertyTypeFixableErrorUnparseableValueOmitted "a" (PropertyTypeParseErrorUnparseableInteger "a"),
+                PropertyTypeFixableErrorUnparseableValueOmitted "" (PropertyTypeParseErrorUnparseableInteger "")
+              ]
+        runConformLenient (otherPropertyP value)
+          `shouldBe` Right
+            ( OtherProperty
+                { otherPropertyValue = OtherPropertyValueInteger (1 :| [2]),
+                  otherPropertyParameters = M.empty
+                },
+              Notes
+                { notesFixableErrors = omitted,
+                  notesWarnings = []
+                }
+            )
+        runConformStrict (otherPropertyP value)
+          `shouldBe` Left
+            ( Right
+                Notes
+                  { notesFixableErrors = take 1 omitted,
+                    notesWarnings = []
+                  }
+            )
+      it "is refused with the reason of the first value if no value parses" $
+        runConformLenient (otherPropertyP (typedContentLineValue "INTEGER" "a,b"))
+          `shouldBe` Left (PropertyTypeParseErrorUnparseableInteger "a")
       it "is refused without any times" $
         runConformLenient (otherPropertyP (typedContentLineValue "TIME" ""))
           `shouldBe` Left PropertyTypeParseErrorEmptyList
@@ -4137,8 +4168,8 @@ spec = do
           ( otherProperty,
             Notes
               { notesFixableErrors =
-                  [ PropertyTypeFixableErrorParameterOmitted "TZID" ("Europe/Brussels" :| []),
-                    PropertyTypeFixableErrorNotLeapSecond "120060Z"
+                  [ PropertyTypeFixableErrorNotLeapSecond "120060Z",
+                    PropertyTypeFixableErrorParameterOmitted "TZID" ("Europe/Brussels" :| [])
                   ],
                 notesWarnings = []
               }
@@ -4170,6 +4201,61 @@ spec = do
                 { notesFixableErrors = [PropertyTypeFixableErrorParameterOmitted "TZID" (ParamValueUnquoted "A" :| [])],
                   notesWarnings = []
                 }
+
+  describe "a list with values that it cannot have, when parsing leniently" $ do
+    it "keeps the other values of an EXDATE"
+      $ forM_
+        ( [ ("EXDATE;VALUE=DATE:20200101,a", "EXDATE;VALUE=DATE:20200101"),
+            ("EXDATE;VALUE=DATE:20200101,", "EXDATE;VALUE=DATE:20200101"),
+            ("EXDATE;VALUE=DATE:a,20200101,b,20200102", "EXDATE;VALUE=DATE:20200101,20200102"),
+            ("EXDATE:20200101T000000Z,a", "EXDATE:20200101T000000Z"),
+            ("EXDATE:20200101T000000Z,20200102", "EXDATE:20200101T000000Z"),
+            ("EXDATE;TZID=A:20200102T000000Z,a", "EXDATE:20200102T000000Z")
+          ] ::
+            [(ContentLine, ContentLine)]
+        )
+      $ \(written, kept) ->
+        (propertyContentLineB . fst <$> runConformLenient (propertyContentLineP written :: Conform PropertyParseError PropertyFixableError Void ExceptionDateTimes))
+          `shouldBe` Right kept
+    it "keeps the other values of an RDATE"
+      $ forM_
+        ( [ ("RDATE;VALUE=PERIOD:20200101T000000Z/PT1H,a", "RDATE;VALUE=PERIOD:20200101T000000Z/PT1H"),
+            ("RDATE:20200101T000000Z,000000Z", "RDATE:20200101T000000Z")
+          ] ::
+            [(ContentLine, ContentLine)]
+        )
+      $ \(written, kept) ->
+        (propertyContentLineB . fst <$> runConformLenient (propertyContentLineP written :: Conform PropertyParseError PropertyFixableError Void RecurrenceDateTimes))
+          `shouldBe` Right kept
+    it "keeps the other values of a FREEBUSY"
+      $ forM_
+        ( [ ("FREEBUSY:20200101T000000Z/PT1H,a", "FREEBUSY;FBTYPE=BUSY:20200101T000000Z/PT1H"),
+            ("FREEBUSY:20200101T000000/PT1H,20200102T000000Z/PT1H", "FREEBUSY;FBTYPE=BUSY:20200102T000000Z/PT1H")
+          ] ::
+            [(ContentLine, ContentLine)]
+        )
+      $ \(written, kept) ->
+        (propertyContentLineB . fst <$> runConformLenient (propertyContentLineP written :: Conform PropertyParseError PropertyFixableError Void FreeBusyIntervals))
+          `shouldBe` Right kept
+    it "keeps the other values of an unknown property"
+      $ forM_
+        ( [ ("DATE", "20200101,,20200102", "20200101,20200102"),
+            ("DATE-TIME", "20200101T000000Z,a", "20200101T000000Z"),
+            ("DURATION", "PT1H,a", "PT1H"),
+            ("FLOAT", "1.5,a", "1.5"),
+            ("INTEGER", "1,a,2", "1,2"),
+            ("PERIOD", "a,20200101T000000Z/PT1H", "20200101T000000Z/PT1H"),
+            ("TIME", "000000Z,a", "000000Z")
+          ] ::
+            [(ParamValue, Text, Text)]
+        )
+      $ \(valueType, written, kept) -> do
+        let typed raw =
+              ContentLineValue
+                { contentLineValueParams = M.singleton "VALUE" ((valueType :| []) :| []),
+                  contentLineValueRaw = raw
+                }
+        (otherPropertyB . fst <$> runConformLenient (otherPropertyP (typed written))) `shouldBe` Right (typed kept)
 
   describe "makes" $
     it "leaves out every optional parameter" $ do
@@ -4547,10 +4633,10 @@ spec = do
     -- For example, a "RDATE" property cannot have a combination
     -- of DATE-TIME and TIME value types.
     -- @
-    it "refuses an RDATE with both a DATE-TIME and a TIME, even when parsing leniently" $
-      case runConformLenient (propertyContentLineP "RDATE:19970714T123000Z,123000Z") of
-        Left _ -> pure ()
-        Right (value, _) -> expectationFailure $ show (value :: RecurrenceDateTimes)
+    propertyFixesSpec
+      "RDATE:19970714T123000Z,123000Z"
+      (RecurrenceDateTimes (DateTimes (NES.singleton (DateTimeUTC (WholeUTCTime (fromGregorian 1997 7 14) 45000)))))
+      (PropertyFixableErrorPropertyType (PropertyTypeFixableErrorUnparseableValueOmitted "123000Z" (PropertyTypeParseErrorTimeStr "%0Y%m%dT%H%M%SZ" "123000Z")) :| [])
 
   describe "displayException" $
     it "renders every PropertyParseError the same way as before" $

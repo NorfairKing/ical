@@ -176,7 +176,7 @@
   many programs forget to escape a comma in it.
   The date-times, times or periods in a list must all have the same `TZID`, or
   none.
-  Parsing leaves out a property with a value that does not fit its value type,
+  Parsing leaves out a property without any value that fits its value type,
   as the fixable error `CalendarParseFixableErrorUnparsablePropertyOmitted`,
   which says why.
   Such a property must not have the name of a property that ical knows,
@@ -452,11 +452,20 @@
   Parsing one of these properties without a value omits it as a fixable error,
   from `PropertyTypeParseErrorEmptyList`.
   `makeFreeBusyIntervals` takes a `NonEmpty UTCPeriod`.
-  `propertyTypeNonEmptyP`, `propertyTypeNonEmptyB`, `propertyTypeNESetP`,
-  `propertyTypeNESetB` and `viaPropertyTypeNonEmptyP` parse and render these
-  lists.
+  `valueListP`, `propertyTypeNonEmptyB`, `propertyTypeNESetP` and
+  `propertyTypeNESetB` parse and render these lists.
+  `textListP` and `viaTextListP` parse a list of TEXT.
   `NESet` has a `Validity` instance, and `NESet Date` has an `IsPropertyType`
   instance.
+* Lenient parsing keeps the good values of a list with a bad one, as in
+  `EXDATE;VALUE=DATE:20200102,a`, where it used to omit the whole property, so
+  that a cancelled instance came back.
+  This is for `EXDATE`, `RDATE`, `FREEBUSY` and the lists in an
+  `OtherPropertyValue`.
+  It reports each value that does not parse as
+  `PropertyTypeFixableErrorUnparseableValueOmitted`, and omits the property only
+  if no value is left.
+  Strict parsing still refuses such a list.
 * **Breaking:** an `RDATE` or `EXDATE` can have both floating date-times and
   date-times in UTC, as in `RDATE:19970714T123000Z,19970715T083000`, because
   RFC 5545 sections 3.8.5.1 and 3.8.5.2 do not forbid it.

@@ -1,7 +1,7 @@
 {-# LANGUAGE DeriveGeneric #-}
 {-# LANGUAGE DerivingVia #-}
 {-# LANGUAGE FlexibleInstances #-}
-{-# LANGUAGE NamedFieldPuns #-}
+{-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE ScopedTypeVariables #-}
 {-# LANGUAGE TypeFamilies #-}
@@ -20,6 +20,8 @@ where
 import Conformance
 import Control.DeepSeq
 import Data.List.NonEmpty (NonEmpty (..))
+import qualified Data.List.NonEmpty as NE
+import Data.Maybe (isNothing)
 import Data.Proxy
 import Data.Set (Set)
 import Data.Set.NonEmpty (NESet)
@@ -36,6 +38,7 @@ import ICal.PropertyType.Class
 import ICal.PropertyType.Date
 import ICal.PropertyType.DateTime
 import ICal.Repair
+import ICal.WholeTime
 
 -- | The date-times of one EXDATE or RDATE
 --
@@ -113,19 +116,23 @@ dateTimesP = fmap (DateTimes . NES.fromList) . dateTimeListP
 -- specified in UTC.
 -- @
 dateTimeListP :: ContentLineValue -> Conform PropertyTypeParseError PropertyTypeFixableError Void (NonEmpty DateTime)
-dateTimeListP clv = case T.splitOn "," (contentLineValueRaw clv) of
-  value : otherValues | not (T.null (contentLineValueRaw clv)) -> do
-    let values = value :| otherValues
-    ContentLineValue {contentLineValueParams} <-
-      if all endsInUTCDesignator values
-        then infallible $ withoutTimeZoneIdentifierP clv
-        else pure clv
-    case lookupParam contentLineValueParams of
-      Nothing -> mapM (dateTimeP . mkSimpleContentLineValue) values
-      Just conformTzid -> do
-        tzid <- propertyTypeParameterP conformTzid
-        mapM (fmap (DateTimeZoned tzid) . parseDateTimeFloating) values
-  _ -> unfixableError PropertyTypeParseErrorEmptyList
+dateTimeListP clv = do
+  dateTimes <- valueListP clv
+  case lookupParam (contentLineValueParams clv) of
+    Nothing -> pure dateTimes
+    Just conformTzid
+      | all (isNothing . floatingLocalTime) dateTimes -> dateTimes <$ infallible (withoutTimeZoneIdentifierP clv)
+      | otherwise -> case traverse floatingLocalTime dateTimes of
+          Nothing -> unfixableError $ PropertyTypeParseErrorTimeStr dateTimeZonedFormatStr (T.unpack (contentLineValueRaw clv))
+          Just localTimes -> do
+            tzid <- propertyTypeParameterP conformTzid
+            pure $ NE.map (DateTimeZoned tzid) localTimes
+
+floatingLocalTime :: DateTime -> Maybe WholeLocalTime
+floatingLocalTime = \case
+  DateTimeFloating localTime -> Just localTime
+  DateTimeUTC _ -> Nothing
+  DateTimeZoned _ _ -> Nothing
 
 -- [section 3.8.5.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.1)
 --

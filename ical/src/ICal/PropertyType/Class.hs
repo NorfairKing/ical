@@ -20,7 +20,8 @@ module ICal.PropertyType.Class
     propertyTypeValueTypeP,
     propertyTypeListP,
     propertyTypeSetP,
-    propertyTypeNonEmptyP,
+    textListP,
+    valueListP,
     propertyTypeNESetP,
     propertyTypeParameterP,
     parseTimeStr,
@@ -52,10 +53,11 @@ import Control.Monad (forM_, unless, when)
 import Data.Bits (Bits, toIntegralSized)
 import Data.CaseInsensitive (CI)
 import qualified Data.Char as Char
+import Data.Either (partitionEithers)
 import Data.Int
 import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.List.NonEmpty as NE
-import Data.Maybe (fromMaybe)
+import Data.Maybe (fromMaybe, listToMaybe)
 import Data.Proxy
 import Data.Set (Set)
 import qualified Data.Set as S
@@ -328,6 +330,9 @@ data PropertyTypeFixableError
     -- positive leap second.
     -- @
     PropertyTypeFixableErrorNotLeapSecond !Text
+  | -- | A value in a list that did not parse, which is omitted, with the reason
+    -- why
+    PropertyTypeFixableErrorUnparseableValueOmitted !Text !PropertyTypeParseError
   deriving (Show, Eq, Ord)
 
 instance Exception PropertyTypeFixableError where
@@ -344,6 +349,8 @@ instance Exception PropertyTypeFixableError where
     PropertyTypeFixableErrorUnescapedSeparator t -> unwords ["The text has a comma or a semicolon that is not escaped, but should have been:", show @Text t]
     -- [check:ref PropertyTypeFixableErrorNotLeapSecond]
     PropertyTypeFixableErrorNotLeapSecond t -> unwords ["The time in UTC has the second 60, but is not a leap second, because those are at 23:59:60, so it was read as the second 59:", show @Text t]
+    -- [check:ref PropertyTypeFixableErrorUnparseableValueOmitted]
+    PropertyTypeFixableErrorUnparseableValueOmitted t err -> unwords ["Value omitted from a list because it did not parse:", show @Text t, displayException err]
     -- [check:ref PropertyTypeFixableErrorXMLReferenceUnencodedBrackets]
     PropertyTypeFixableErrorXMLReferenceUnencodedBrackets t -> unwords ["The square brackets in the fragment of an XML-REFERENCE were not percent-encoded, but should have been:", show @Text t]
     -- [check:ref PropertyTypeFixableErrorRecurrenceRuleHasBothUntilAndCount]
@@ -736,11 +743,9 @@ propertyTypeSetB ::
   ContentLineValue
 propertyTypeSetB = propertyTypeListB . S.toList
 
--- | A list of values that the grammar requires at least one value of, such as
--- @text *("," text)@.
+-- | A list of TEXT values that the grammar requires at least one value of.
 --
--- An empty value is a list of one empty value, which is a text but not, for
--- example, a date-time.
+-- An empty value is a list of one empty text.
 --
 -- [section 3.8.1.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.2)
 --
@@ -748,14 +753,52 @@ propertyTypeSetB = propertyTypeListB . S.toList
 -- categories = "CATEGORIES" catparam ":" text *("," text)
 --              CRLF
 -- @
-propertyTypeNonEmptyP ::
-  (IsPropertyType propertyType) =>
+textListP ::
   ContentLineValue ->
-  Conform PropertyTypeParseError PropertyTypeFixableError Void (NonEmpty propertyType)
-propertyTypeNonEmptyP clv =
+  Conform PropertyTypeParseError PropertyTypeFixableError Void (NonEmpty Text)
+textListP clv =
   case splitOnCommas (contentLineValueRaw clv) of
     [] -> unfixableError PropertyTypeParseErrorEmptyList
     raw : raws -> mapM (\r -> typedPropertyTypeP (clv {contentLineValueRaw = r})) (raw :| raws)
+
+-- | A list of at least one value of a type other than TEXT.
+--
+-- A value that does not parse is omitted, as a fixable error, unless that
+-- leaves no value.
+--
+-- This does not look at the VALUE or the TZID, because those are about the whole
+-- list.
+--
+-- [section 3.1.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1.1)
+--
+-- @
+-- Some properties and parameters allow a list of values.  Values in a
+-- list of values MUST be separated by a COMMA character.
+-- @
+valueListP ::
+  forall propertyType.
+  (IsPropertyType propertyType) =>
+  ContentLineValue ->
+  Conform PropertyTypeParseError PropertyTypeFixableError Void (NonEmpty propertyType)
+valueListP clv = do
+  let raw = contentLineValueRaw clv
+  let writtenValues = if T.null raw then [] else splitOnCommas raw
+  let valueP :: Text -> Conform PropertyTypeParseError PropertyTypeFixableError Void (Either (Text, PropertyTypeParseError) propertyType)
+      valueP written = do
+        let parser = propertyTypeP (mkSimpleContentLineValue written)
+        case runConformLenient parser of
+          Left err -> pure $ Left (written, err)
+          Right _ -> Right <$> parser
+  (unparseable, parsed) <- partitionEithers <$> mapM valueP writtenValues
+  case NE.nonEmpty parsed of
+    Nothing -> unfixableError $ maybe PropertyTypeParseErrorEmptyList snd (listToMaybe unparseable)
+    Just values -> do
+      infallible $ reportUnparseableValuesOmitted unparseable
+      pure values
+
+-- | Report each value that is left out of a list because it did not parse.
+reportUnparseableValuesOmitted :: [(Text, PropertyTypeParseError)] -> Conform Void PropertyTypeFixableError Void ()
+reportUnparseableValuesOmitted = mapM_ $ emitFixableError . uncurry PropertyTypeFixableErrorUnparseableValueOmitted
 
 propertyTypeNonEmptyB ::
   (IsPropertyType propertyType) =>
@@ -777,7 +820,7 @@ propertyTypeNESetP ::
   (Ord propertyType, IsPropertyType propertyType) =>
   ContentLineValue ->
   Conform PropertyTypeParseError PropertyTypeFixableError Void (NESet propertyType)
-propertyTypeNESetP = fmap NES.fromList . propertyTypeNonEmptyP
+propertyTypeNESetP = fmap NES.fromList . valueListP
 
 propertyTypeNESetB ::
   (IsPropertyType propertyType) =>

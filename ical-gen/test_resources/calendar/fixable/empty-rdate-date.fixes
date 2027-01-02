@@ -1,3 +1,1 @@
-Property omitted because it did not parse: ContentLine {contentLineName = ContentLineName {unContentLineName = "RDATE"}, contentLineValue = ContentLineValue {contentLineValueParams = fromList [(ParamName {unParamName = "VALUE"},(ParamValueUnquoted "DATE" :| []) :| [])], contentLineValueRaw = ""}} Could not parse time value: ""
-using format string: "%0Y%m%d"
-
+Property omitted because it did not parse: ContentLine {contentLineName = ContentLineName {unContentLineName = "RDATE"}, contentLineValue = ContentLineValue {contentLineValueParams = fromList [(ParamName {unParamName = "VALUE"},(ParamValueUnquoted "DATE" :| []) :| [])], contentLineValueRaw = ""}} Expected at least one value, but the list of values is empty.

@@ -18,6 +18,7 @@ ICal.PropertyType.Class propertyTypeListB: Works for every value type, whose ins
 ICal.PropertyType.Class propertyTypeSetP: Works for every value type, whose instance quotes the grammar.
 ICal.PropertyType.Class propertyTypeSetB: Works for every value type, whose instance quotes the grammar.
 ICal.PropertyType.Class propertyTypeNonEmptyB: Works for every value type, whose instance quotes the grammar.
+ICal.PropertyType.Class valueListP: Works for every value type, whose instance quotes the grammar.
 ICal.PropertyType.Class propertyTypeNESetP: Works for every value type, whose instance quotes the grammar.
 ICal.PropertyType.Class propertyTypeNESetB: Works for every value type, whose instance quotes the grammar.
 ICal.PropertyType.Class propertyTypeParameterP: Only wraps the errors of a parameter's parser.
@@ -31,7 +32,7 @@ ICal.Property narrowIntegerPropertyP: Works for every integer property, whose in
 ICal.Property wrapPropertyTypeP: Works for every property, whose instance quotes the grammar.
 ICal.Property wrapPropertyTypeWithoutDefaultP: Works for every property, whose instance quotes the grammar.
 ICal.Property wrapDateTimeOrDateP: Works for every property with a date or a time, whose instance quotes the grammar.
-ICal.Property viaPropertyTypeNonEmptyP: Works for every property, whose instance quotes the grammar.
+ICal.Property viaTextListP: Works for every property, whose instance quotes the grammar.
 ICal.Property propertyParamP: Works for every parameter, whose instance quotes the grammar.
 ICal.Property propertyParamWithDefaultP: Works for every parameter, whose instance quotes the grammar.
 ICal.Property requiredPropertyParamsP: Works for every parameter, whose instance quotes the grammar.

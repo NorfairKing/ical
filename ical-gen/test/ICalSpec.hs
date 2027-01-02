@@ -974,6 +974,12 @@ spec = do
                   )
               ]
             ),
+            ( [relfile|list-values-omitted.ics|],
+              [ (ICalParseFixableErrorCalendar . CalendarParseFixableErrorProperty . PropertyFixableErrorPropertyType) (PropertyTypeFixableErrorUnparseableValueOmitted "a" (PropertyTypeParseErrorTimeStr "%0Y%m%d" "a")),
+                (ICalParseFixableErrorCalendar . CalendarParseFixableErrorProperty . PropertyFixableErrorPropertyType) (PropertyTypeFixableErrorUnparseableValueOmitted "a" (PropertyTypeParseErrorUnparseablePeriod "a")),
+                (ICalParseFixableErrorCalendar . CalendarParseFixableErrorProperty . PropertyFixableErrorPropertyType) (PropertyTypeFixableErrorUnparseableValueOmitted "" (PropertyTypeParseErrorUnparseablePeriod ""))
+              ]
+            ),
             -- [check:tag CalendarParseFixableErrorInvalidPropertyOmitted] Make sure that this still reaches the error.
             ([relfile|method-not-iana-token.ics|], [ICalParseFixableErrorCalendar (CalendarParseFixableErrorInvalidPropertyOmitted "METHOD:not a token")]),
             -- [check:tag CalendarParseFixableErrorPropertyNotInComponent] Make sure that this still reaches the error.
