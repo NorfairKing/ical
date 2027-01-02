@@ -681,6 +681,11 @@ spec = do
                 [ PropertyTypeFixableErrorRecurrenceRuleByDayNumbersIgnored "1MO"
                 ]
               ),
+              ( "FREQ=WEEKLY;BYDAY=2TU",
+                "FREQ=WEEKLY;BYDAY=TU",
+                [ PropertyTypeFixableErrorRecurrenceRuleByDayNumbersIgnored "2TU"
+                ]
+              ),
               ( "FREQ=WEEKLY;BYDAY=TU,1MO,-1MO",
                 "FREQ=WEEKLY;BYDAY=MO,TU",
                 [ PropertyTypeFixableErrorRecurrenceRuleByDayNumbersIgnored "TU,-1MO,1MO"
