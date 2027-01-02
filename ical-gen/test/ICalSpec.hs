@@ -974,6 +974,7 @@ spec = do
                   )
               ]
             ),
+            ([relfile|observance-rdate-mixed.ics|], [ICalParseFixableErrorCalendar (CalendarParseFixableErrorInvalidPropertyOmitted "RDATE:19881030T060000Z")]),
             -- [check:tag CalendarParseFixableErrorInvalidPropertyOmitted] Make sure that this still reaches the error.
             ([relfile|method-not-iana-token.ics|], [ICalParseFixableErrorCalendar (CalendarParseFixableErrorInvalidPropertyOmitted "METHOD:not a token")]),
             -- [check:tag CalendarParseFixableErrorPropertyNotInComponent] Make sure that this still reaches the error.

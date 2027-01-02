@@ -57,6 +57,35 @@ spec = do
                           :| [DateTimeUTC (WholeUTCTime (fromGregorian 1988 10 30) 21600)]
                       )
           }
+    it "is not valid with an RDATE that is a date" $
+      shouldBeInvalid $
+        ( makeObservance
+            (WholeLocalTime (fromGregorian 1967 10 29) (WholeTimeOfDay 2 0 0))
+            (TimeZoneOffsetFrom (UTCOffset (-14400)))
+            (TimeZoneOffsetTo (UTCOffset (-18000)))
+        )
+          { observanceRecurrenceDateTimes =
+              S.singleton $
+                RecurrenceDateTimesDates $
+                  NES.singleton $
+                    Date (fromGregorian 1987 10 25)
+          }
+    it "is not valid with an RDATE that is a period" $
+      shouldBeInvalid $
+        ( makeObservance
+            (WholeLocalTime (fromGregorian 1967 10 29) (WholeTimeOfDay 2 0 0))
+            (TimeZoneOffsetFrom (UTCOffset (-14400)))
+            (TimeZoneOffsetTo (UTCOffset (-18000)))
+        )
+          { observanceRecurrenceDateTimes =
+              S.singleton $
+                RecurrenceDateTimesPeriods $
+                  NES.singleton $
+                    PeriodFloating $
+                      LocalPeriodStartDuration
+                        (WholeLocalTime (fromGregorian 1987 10 25) (WholeTimeOfDay 2 0 0))
+                        (DurationWeek (DurWeek SignPositive 1))
+          }
 
   describe "Standard" $ do
     genValidSpec @Standard

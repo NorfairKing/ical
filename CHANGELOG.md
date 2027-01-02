@@ -288,8 +288,8 @@
   `validUnquotedParameterP` and `unquotedParameterValueP` parse such values.
 
 * An `Observance` is valid only with `RDATE`s of local date-times, as RFC 5545
-  requires. Parsing any other `RDATE` in an observance omits it as a fixable
-  error.
+  requires. Parsing an `RDATE` in an observance omits only the values that are
+  not in local time, as a fixable error that has an `RDATE` with those values.
   `isObservanceRecurrenceDateTimes` tells whether `RDATE`s are valid in an
   observance.
 
