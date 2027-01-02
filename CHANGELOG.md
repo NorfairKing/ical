@@ -45,7 +45,25 @@
   check that the part before the headers is a list of mailboxes, and it accepts a
   fragment.
   Strict parsing refuses such a `SENT-BY`, and lenient parsing omits only the
-  parameter, reporting `ParameterParseFixableErrorNotMailtoURIOmitted`.
+  parameter.
+* Lenient parsing omits only the parameter when an optional parameter of a
+  property does not parse, where it used to omit the property.
+  So `SUMMARY;ALTREP=foo:Lunch` becomes `SUMMARY:Lunch`, and a `TRIGGER` with an
+  unknown `RELATED` no longer costs the whole calendar.
+  A parameter that is then missing has its default: an unknown `RANGE` leaves a
+  `RECURRENCE-ID` for a single instance, and an unknown `RELATED` leaves a
+  `TRIGGER` relative to the start.
+  The fixable error `ParameterParseFixableErrorOmitted` has the name of the
+  parameter, the values as written, and why they do not parse.
+  - In a list, such as `MEMBER`, only the values that do not parse are omitted.
+  - A `LINK` keeps the `LINKREL`s that parse, and is omitted if there are none.
+  - A `VALUE`, `TZID` or `ENCODING` that does not parse is not omitted, because
+    the value cannot be read without it: `isNeededToReadValue`.
+    That still costs the property, except that `CREATED`, `COMPLETED`, `DTSTAMP`,
+    `LAST-MODIFIED` and `REQUEST-STATUS` ignore a wrong `VALUE`.
+    Where the grammar does not limit how often `VALUE` occurs, the last one
+    counts, so `SUMMARY;VALUE=TEXT;VALUE="A B":x` is omitted.
+  - This is the same on a property that ical does not know.
 * Versions of `base64` before 1.0 are not supported any more.
   The dependency on `time-compat` is gone.
 
@@ -218,7 +236,7 @@
     `paramValuesEquivalent` compares them.
   - When an occurrence of a repeated parameter does not parse, but another one
     does, lenient parsing omits only that occurrence, as the fixable error
-    `ParameterParseFixableErrorUnparsableOccurrenceOmitted`.
+    `ParameterParseFixableErrorOmitted`.
     On a property that ical knows, this is for the parameters that it allows at
     most once, and comes before keeping the last one or combining the lists.
 
@@ -257,8 +275,7 @@
 * The `Other` constructors of `ParticipationStatus`, `ParticipationRole`,
   `Display`, `Feature` and `ValueDataType` hold an unquoted `x-name` or
   `iana-token` that no other constructor represents, as their grammars
-  require. Parsing a property with any other value of these parameters omits
-  it as a fixable error.
+  require. Strict parsing refuses any other value of these parameters.
   `validParameterP` parses a parameter that must be valid, and fails with
   `ParameterParseErrorInvalidValue` otherwise.
   `knownValueDataTypes` lists the value types that RFC 5545 and RFC 9253 define.
@@ -282,8 +299,7 @@
   Lenient parsing reads `LANGUAGE=en_US` as `en-US`, reporting
   `ParameterParseFixableErrorUnderscoresInLanguageTag`, and `LANGUAGE="en-US"`
   without its quotes, reporting `ParameterParseFixableErrorQuotedValue`.
-  It omits only the parameter if the value is not a language tag either way,
-  reporting `ParameterParseFixableErrorNotLanguageTagOmitted`.
+  It omits only the parameter if the value is not a language tag either way.
   After either repair, a `NAME` or `DESCRIPTION` of the calendar can be in the
   same language as a later one, which is then omitted.
   So `NAME;LANGUAGE=not a language!:Foo` before `NAME:Bar` loses `NAME:Bar`.
@@ -419,8 +435,6 @@
   `CATEGORIES:` holds one empty category.
 * `RESOURCES` keeps its `ALTREP` parameter, which RFC 5545 section 3.8.1.10 allows.
   Parsing used to drop it without reporting that.
-  A `RESOURCES` with an `ALTREP` that does not parse is now omitted as a fixable
-  error.
   The new field is `resourcesAlternateTextRepresentation`, which breaks code that
   constructs a `Resources` without `makeResources`.
 

@@ -1,0 +1,17 @@
+A parameter value does not parse, so it was omitted: ParamName {unParamName = "SENT-BY"} ParamValueUnquoted "bob" :| []
+An unquoted parameter value found where a quoted one was expected.
+value:
+"bob"
+
+
+A parameter value does not parse, so it was omitted: ParamName {unParamName = "ALTREP"} ParamValueUnquoted "foo" :| []
+An unquoted parameter value found where a quoted one was expected.
+value:
+"foo"
+
+
+A parameter value does not parse, so it was omitted: ParamName {unParamName = "RSVP"} ParamValueUnquoted "maybe" :| []
+Unknown RSVP Value:
+ParamValueUnquoted "maybe"
+
+

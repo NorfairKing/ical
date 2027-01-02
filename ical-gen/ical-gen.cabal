@@ -23,8 +23,6 @@ extra-source-files:
     test_resources/calendar/error/alarm-email-without-description.ics
     test_resources/calendar/error/alarm-email-without-summary.error
     test_resources/calendar/error/alarm-email-without-summary.ics
-    test_resources/calendar/error/alarm-trigger-unknown-related.error
-    test_resources/calendar/error/alarm-trigger-unknown-related.ics
     test_resources/calendar/error/alarm-trigger-unparseable-duration.error
     test_resources/calendar/error/alarm-trigger-unparseable-duration.ics
     test_resources/calendar/error/alarm-trigger-value-type.error
@@ -156,6 +154,9 @@ extra-source-files:
     test_resources/calendar/fixable/alarm-start-todo-without-start.fixed
     test_resources/calendar/fixable/alarm-start-todo-without-start.fixes
     test_resources/calendar/fixable/alarm-start-todo-without-start.ics
+    test_resources/calendar/fixable/alarm-trigger-unknown-related.fixed
+    test_resources/calendar/fixable/alarm-trigger-unknown-related.fixes
+    test_resources/calendar/fixable/alarm-trigger-unknown-related.ics
     test_resources/calendar/fixable/audio-alarm-attachment-copies.fixed
     test_resources/calendar/fixable/audio-alarm-attachment-copies.fixes
     test_resources/calendar/fixable/audio-alarm-attachment-copies.ics
@@ -669,6 +670,15 @@ extra-source-files:
     test_resources/calendar/fixable/unreadable-parameter-occurrence.fixed
     test_resources/calendar/fixable/unreadable-parameter-occurrence.fixes
     test_resources/calendar/fixable/unreadable-parameter-occurrence.ics
+    test_resources/calendar/fixable/unreadable-parameters-of-event.fixed
+    test_resources/calendar/fixable/unreadable-parameters-of-event.fixes
+    test_resources/calendar/fixable/unreadable-parameters-of-event.ics
+    test_resources/calendar/fixable/unreadable-parameters-on-every-property.fixed
+    test_resources/calendar/fixable/unreadable-parameters-on-every-property.fixes
+    test_resources/calendar/fixable/unreadable-parameters-on-every-property.ics
+    test_resources/calendar/fixable/unreadable-range.fixed
+    test_resources/calendar/fixable/unreadable-range.fixes
+    test_resources/calendar/fixable/unreadable-range.ics
     test_resources/calendar/fixable/until-and-count.fixed
     test_resources/calendar/fixable/until-and-count.fixes
     test_resources/calendar/fixable/until-and-count.ics

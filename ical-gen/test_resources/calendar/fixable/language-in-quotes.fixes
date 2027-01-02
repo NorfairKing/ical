@@ -11,4 +11,6 @@ ParamName {unParamName = "LANGUAGE"}
 value:
 "en-US"
 
-A LANGUAGE was omitted because it must be a language tag, but is not: "no: tag"
+A parameter value does not parse, so it was omitted: ParamName {unParamName = "LANGUAGE"} ParamValueQuoted "no: tag" :| []
+A LANGUAGE must be a language tag, but is not: "no: tag"
+
