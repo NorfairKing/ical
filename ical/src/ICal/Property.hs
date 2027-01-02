@@ -8453,7 +8453,8 @@ instance IsProperty Color where
 parseColor :: Text -> Maybe Color
 parseColor t =
   let lowerCase = T.toLower t
-   in if S.member lowerCase cssColorNames
+   in -- The Unicode lower case of some characters outside of ASCII is in ASCII.
+      if T.all Char.isAscii t && S.member lowerCase cssColorNames
         then Just (Color lowerCase)
         else Nothing
 

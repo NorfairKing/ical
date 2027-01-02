@@ -3395,6 +3395,9 @@ spec = do
     it "refuses a color that is not a CSS3 color name" $
       runConformStrict (propertyContentLineP "COLOR:#FF0000")
         `shouldBe` (Left (Left (PropertyParseErrorUnknownColor "#FF0000")) :: Either (Either PropertyParseError (Notes PropertyFixableError Void)) Color)
+    it "refuses a color with a character outside of ASCII that has a lower case in ASCII" $
+      runConformStrict (propertyContentLineP "COLOR:pin\8490")
+        `shouldBe` (Left (Left (PropertyParseErrorUnknownColor "pin\8490")) :: Either (Either PropertyParseError (Notes PropertyFixableError Void)) Color)
 
   describe "Concept" $ do
     genValidSpec @Concept

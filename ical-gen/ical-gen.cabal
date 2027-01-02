@@ -408,12 +408,21 @@ extra-source-files:
     test_resources/calendar/fixable/names-in-the-same-language.fixed
     test_resources/calendar/fixable/names-in-the-same-language.fixes
     test_resources/calendar/fixable/names-in-the-same-language.ics
+    test_resources/calendar/fixable/non-ascii-by-day.fixed
+    test_resources/calendar/fixable/non-ascii-by-day.fixes
+    test_resources/calendar/fixable/non-ascii-by-day.ics
+    test_resources/calendar/fixable/non-ascii-free-busy-type.fixed
+    test_resources/calendar/fixable/non-ascii-free-busy-type.fixes
+    test_resources/calendar/fixable/non-ascii-free-busy-type.ics
     test_resources/calendar/fixable/non-ascii-name.fixed
     test_resources/calendar/fixable/non-ascii-name.fixes
     test_resources/calendar/fixable/non-ascii-name.ics
     test_resources/calendar/fixable/non-ascii-parameter-name.fixed
     test_resources/calendar/fixable/non-ascii-parameter-name.fixes
     test_resources/calendar/fixable/non-ascii-parameter-name.ics
+    test_resources/calendar/fixable/non-ascii-rule-part-name.fixed
+    test_resources/calendar/fixable/non-ascii-rule-part-name.fixes
+    test_resources/calendar/fixable/non-ascii-rule-part-name.ics
     test_resources/calendar/fixable/observance-rdate-date.fixed
     test_resources/calendar/fixable/observance-rdate-date.fixes
     test_resources/calendar/fixable/observance-rdate-date.ics

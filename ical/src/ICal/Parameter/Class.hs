@@ -14,6 +14,7 @@ import Control.Exception
 import Control.Monad
 import Data.CaseInsensitive (CI)
 import qualified Data.CaseInsensitive as CI
+import qualified Data.Char as Char
 import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.List.NonEmpty as NE
 import Data.Map.Strict (Map)
@@ -220,7 +221,36 @@ validUnquotedParameterP ::
   ParamValue ->
   Conform ParameterParseError ParameterParseFixableError Void param
 validUnquotedParameterP func pv =
-  infallible (unquotedParameterValueP (parameterName (Proxy :: Proxy param)) pv) >>= validParameterP func
+  asciiParameterValueP (parameterName (Proxy :: Proxy param)) pv >>= validParameterP func
+
+-- | Read the value of a parameter whose grammar has neither quotes nor
+-- characters outside of ASCII, such as a token.
+--
+-- [section 3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1)
+--
+-- @
+-- iana-token    = 1*(ALPHA / DIGIT / "-")
+-- @
+--
+-- [RFC 5234 section 2.3](https://datatracker.ietf.org/doc/html/rfc5234#section-2.3)
+--
+-- @
+-- ABNF strings are case insensitive and the character set for these
+-- strings is US-ASCII.
+-- @
+--
+-- A 'CI' folds case by the rules of Unicode, in which some characters outside
+-- of ASCII are equal to ASCII letters, so this refuses them before the value is
+-- compared with anything.
+asciiParameterValueP ::
+  ParamName ->
+  ParamValue ->
+  Conform ParameterParseError ParameterParseFixableError Void ParamValue
+asciiParameterValueP name pv = do
+  unquoted <- infallible $ unquotedParameterValueP name pv
+  if T.all Char.isAscii (CI.original (paramValueCI unquoted))
+    then pure unquoted
+    else unfixableError $ ParameterParseErrorInvalidValue unquoted
 
 -- | Unquote the value of a parameter whose grammar has no quotes, as a
 -- fixable error.

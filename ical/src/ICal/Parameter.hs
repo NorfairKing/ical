@@ -655,7 +655,7 @@ instance IsParameter Encoding where
   --                    )
   -- @
   parameterP quoted =
-    infallible (unquotedParameterValueP (parameterName (Proxy :: Proxy Encoding)) quoted) >>= \case
+    asciiParameterValueP (parameterName (Proxy :: Proxy Encoding)) quoted >>= \case
       "8BIT" -> pure Encoding8Bit
       "BASE64" -> pure EncodingBase64
       pv -> unfixableError $ ParameterParseErrorUnknownEncoding pv
@@ -1492,7 +1492,7 @@ instance IsParameter RecurrenceIdentifierRange where
   -- ; and all subsequent recurrence instances.
   -- @
   parameterP quoted =
-    infallible (unquotedParameterValueP (parameterName (Proxy :: Proxy RecurrenceIdentifierRange)) quoted) >>= \case
+    asciiParameterValueP (parameterName (Proxy :: Proxy RecurrenceIdentifierRange)) quoted >>= \case
       "THISANDFUTURE" -> pure RecurrenceIdentifierRangeThisAndFuture
       pv -> unfixableError $ ParameterParseErrorUnknownRecurrenceIdentifierRange pv
 
@@ -1574,7 +1574,7 @@ instance IsParameter AlarmTriggerRelationship where
   --                    / "END")        ; Trigger off of end
   -- @
   parameterP quoted =
-    infallible (unquotedParameterValueP (parameterName (Proxy :: Proxy AlarmTriggerRelationship)) quoted) >>= \case
+    asciiParameterValueP (parameterName (Proxy :: Proxy AlarmTriggerRelationship)) quoted >>= \case
       "START" -> pure AlarmTriggerRelationshipStart
       "END" -> pure AlarmTriggerRelationshipEnd
       pv -> unfixableError $ ParameterParseErrorUnknownAlarmTriggerRelationship pv
@@ -2256,7 +2256,7 @@ instance IsParameter RSVPExpectation where
   -- ; Default is FALSE
   -- @
   parameterP quoted =
-    infallible (unquotedParameterValueP (parameterName (Proxy :: Proxy RSVPExpectation)) quoted) >>= \case
+    asciiParameterValueP (parameterName (Proxy :: Proxy RSVPExpectation)) quoted >>= \case
       "TRUE" -> pure RSVPExpectationTrue
       "FALSE" -> pure RSVPExpectationFalse
       pv -> unfixableError $ ParameterParseErrorUnknownRSVPExpectation pv
