@@ -36,7 +36,7 @@ import ICal
 import ICal.ContentLine.Gen ()
 import ICal.Property.Gen
 import ICal.PropertyType.Duration.Gen (genPositiveDuration, genPositiveWholeDaysDuration)
-import ICal.PropertyType.Gen ()
+import ICal.PropertyType.Gen (genLocalTimeAtOneOf)
 import ICal.PropertyType.RecurrenceRule.Gen (genRecurrenceRuleWith)
 import ICal.Shrink.Gen
 import Path
@@ -622,13 +622,18 @@ instance GenValid Observance where
 
 -- | An observance with these offsets, whose date-times are in one of these time
 -- zones
+--
+-- Its onsets depend on the offset before them, which decides which local times
+-- can be a leap second.
 genObservanceIn :: [DefinedTimeZone] -> TimeZoneOffsetFrom -> TimeZoneOffsetTo -> Gen Observance
 genObservanceIn timeZones observanceTimeZoneOffsetFrom observanceTimeZoneOffsetTo = do
-  observanceDateTimeStart <- genValid
+  let genOnset :: Gen WholeLocalTime
+      genOnset = genLocalTimeAtOneOf [unTimeZoneOffsetFrom observanceTimeZoneOffsetFrom]
+  observanceDateTimeStart <- genOnset
   observanceRecurrenceRules <- genSetOf genObservanceRecurrenceRule
   observanceComment <- genValid
   observanceExceptionDateTimes <- genSetOf $ genExceptionDateTimesIn timeZones
-  observanceRecurrenceDateTimes <- genSetOf (RecurrenceDateTimes . DateTimes . NES.map DateTimeFloating <$> genValid)
+  observanceRecurrenceDateTimes <- genSetOf (RecurrenceDateTimes . DateTimes . NES.fromList <$> genNonEmptyOf (DateTimeFloating <$> genOnset))
   observanceTimeZoneName <- genValid
   observanceRelatedTos <- genValid
   observanceConcepts <- genValid

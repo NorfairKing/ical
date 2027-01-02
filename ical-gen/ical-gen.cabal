@@ -537,6 +537,9 @@ extra-source-files:
     test_resources/calendar/fixable/seattle.fixed
     test_resources/calendar/fixable/seattle.fixes
     test_resources/calendar/fixable/seattle.ics
+    test_resources/calendar/fixable/second-60-in-observance.fixed
+    test_resources/calendar/fixable/second-60-in-observance.fixes
+    test_resources/calendar/fixable/second-60-in-observance.ics
     test_resources/calendar/fixable/second-60-in-time-zone-alarm-end-event.fixed
     test_resources/calendar/fixable/second-60-in-time-zone-alarm-end-event.fixes
     test_resources/calendar/fixable/second-60-in-time-zone-alarm-end-event.ics
@@ -835,6 +838,8 @@ extra-source-files:
     test_resources/calendar/valid/ignored.rendered
     test_resources/calendar/valid/invitation.ics
     test_resources/calendar/valid/invitation.rendered
+    test_resources/calendar/valid/leap-second-in-observance.ics
+    test_resources/calendar/valid/leap-second-in-observance.rendered
     test_resources/calendar/valid/leap-second-in-time-zone.ics
     test_resources/calendar/valid/leap-second-in-time-zone.rendered
     test_resources/calendar/valid/minimal.ics

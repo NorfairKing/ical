@@ -36,9 +36,11 @@ import Data.List.NonEmpty (NonEmpty)
 import qualified Data.List.NonEmpty as NE
 import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as M
+import Data.Maybe (catMaybes, isJust, isNothing, mapMaybe)
 import Data.Proxy
 import Data.Set (Set)
 import qualified Data.Set as S
+import qualified Data.Set.NonEmpty as NES
 import Data.Validity
 import Data.Validity.Text ()
 import Data.Validity.Time ()
@@ -933,10 +935,38 @@ validateObservance o@Observance {..} =
             Nothing -> True,
       decorateList (S.toList observanceRecurrenceDateTimes) $ \rdate ->
         declare "The RDATE is a date with local time" $ isObservanceRecurrenceDateTimes rdate,
+      -- [section 3.3.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.5)
+      --
+      -- @
+      -- A time value MUST only specify the second 60 when specifying a
+      -- positive leap second.
+      -- @
+      decorateList (observanceWrittenOnsets o) $ \onset ->
+        declare "The onset has the second 60 only for a leap second at the TZOFFSETFROM" $
+          utcOffsetAllowsLocalTime (unTimeZoneOffsetFrom observanceTimeZoneOffsetFrom) onset,
       validateOtherProperties observanceOtherProperties
     ]
 
 instance NFData Observance
+
+-- | The onsets that the DTSTART and the RDATEs of an observance give, without
+-- those that its rules generate
+--
+-- They are all in local time at the TZOFFSETFROM.
+--
+-- [section 3.6.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.5)
+--
+-- @
+-- The "RDATE" property can also be used to define the onset of the
+-- observance by giving the individual onset date and times.  "RDATE"
+-- in this usage MUST be specified as a date with local time value,
+-- relative to the UTC offset specified in the "TZOFFSETFROM"
+-- property.
+-- @
+observanceWrittenOnsets :: Observance -> [WholeLocalTime]
+observanceWrittenOnsets Observance {..} =
+  observanceDateTimeStart
+    : concatMap NE.toList (mapMaybe recurrenceDateTimesLocalTimes (S.toList observanceRecurrenceDateTimes))
 
 makeObservance :: WholeLocalTime -> TimeZoneOffsetFrom -> TimeZoneOffsetTo -> Observance
 makeObservance start from to =
@@ -995,7 +1025,7 @@ observanceP Component {..} = do
   -- time value.
   -- @
   dtstart <- requiredPropertyP componentProperties
-  observanceDateTimeStart <- case dtstart of
+  writtenStart <- case dtstart of
     DateTimeStartDateTime dt -> case dt of
       DateTimeFloating lt -> pure lt
       DateTimeUTC _ -> unfixableError $ CalendarParseErrorTimeZone $ TimeZoneParseErrorDTStartNotDateTime dtstart
@@ -1004,6 +1034,7 @@ observanceP Component {..} = do
 
   observanceTimeZoneOffsetTo <- requiredPropertyP componentProperties
   observanceTimeZoneOffsetFrom <- requiredPropertyP componentProperties
+  observanceDateTimeStart <- infallible $ onsetAtOffsetFrom observanceTimeZoneOffsetFrom writtenStart
   observanceRecurrenceRules <-
     S.fromList
       <$> (listOfPropertiesP componentProperties >>= traverse (conformMapAll id id absurd . observanceUntilP observanceDateTimeStart observanceTimeZoneOffsetFrom))
@@ -1013,7 +1044,11 @@ observanceP Component {..} = do
 
   observanceComment <- setOfPropertiesP componentProperties
   observanceExceptionDateTimes <- setOfPropertiesP componentProperties
-  observanceRecurrenceDateTimes <- setOfPropertiesP componentProperties >>= infallible . omitRecurrenceDateTimesNotLocal
+  writtenRecurrenceDateTimes <- setOfPropertiesP componentProperties >>= infallible . omitRecurrenceDateTimesNotLocal
+  onsets <- infallible $ mapM (mapM (onsetAtOffsetFrom observanceTimeZoneOffsetFrom)) writtenRecurrenceDateTimes
+  let observanceRecurrenceDateTimes :: Set RecurrenceDateTimes
+      observanceRecurrenceDateTimes =
+        S.fromList $ map (RecurrenceDateTimes . DateTimes . NES.fromList . NE.map DateTimeFloating) onsets
   observanceTimeZoneName <- setOfPropertiesP componentProperties
   observanceRelatedTos <- setOfPropertiesP componentProperties
   observanceConcepts <- setOfPropertiesP componentProperties
@@ -1035,24 +1070,61 @@ observanceP Component {..} = do
 -- @
 omitRecurrenceDateTimesNotLocal ::
   Set RecurrenceDateTimes ->
-  Conform Void CalendarParseFixableError Void (Set RecurrenceDateTimes)
-omitRecurrenceDateTimesNotLocal recurrenceDateTimes = do
-  let (local, notLocal) = S.partition isObservanceRecurrenceDateTimes recurrenceDateTimes
-  forM_ notLocal $ \rdate ->
-    emitFixableError $ CalendarParseFixableErrorInvalidPropertyOmitted $ propertyContentLineB rdate
-  pure local
+  Conform Void CalendarParseFixableError Void [NonEmpty WholeLocalTime]
+omitRecurrenceDateTimesNotLocal recurrenceDateTimes =
+  fmap catMaybes $
+    forM (S.toList recurrenceDateTimes) $ \rdate -> do
+      let mLocalTimes :: Maybe (NonEmpty WholeLocalTime)
+          mLocalTimes = recurrenceDateTimesLocalTimes rdate
+      when (isNothing mLocalTimes) $
+        emitFixableError $
+          CalendarParseFixableErrorInvalidPropertyOmitted $
+            propertyContentLineB rdate
+      pure mLocalTimes
+
+-- | Read a second 60 that is not a leap second as the second 59.
+--
+-- [section 3.3.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.5)
+--
+-- @
+-- A time value MUST only specify the second 60 when specifying a
+-- positive leap second.
+-- @
+--
+-- The onset has no offset of its own, but the observance says which one it is
+-- at.
+--
+-- [section 3.6.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.5)
+--
+-- @
+-- The mandatory "TZOFFSETFROM" property gives the UTC offset that is
+-- in use when the onset of this time zone observance begins.
+-- "TZOFFSETFROM" is combined with "DTSTART" to define the effective
+-- onset for the time zone sub-component definition.
+-- @
+onsetAtOffsetFrom :: TimeZoneOffsetFrom -> WholeLocalTime -> Conform Void CalendarParseFixableError Void WholeLocalTime
+onsetAtOffsetFrom offsetFrom onset =
+  if utcOffsetAllowsLocalTime (unTimeZoneOffsetFrom offsetFrom) onset
+    then pure onset
+    else do
+      emitFixableError $ CalendarParseFixableErrorOnsetNotLeapSecond offsetFrom onset
+      pure $ interpretLeapSecond onset
 
 isObservanceRecurrenceDateTimes :: RecurrenceDateTimes -> Bool
-isObservanceRecurrenceDateTimes = \case
-  RecurrenceDateTimes dateTimes -> all isFloatingDateTime (unDateTimes dateTimes)
-  RecurrenceDateTimesDates _ -> False
-  RecurrenceDateTimesPeriods _ -> False
+isObservanceRecurrenceDateTimes = isJust . recurrenceDateTimesLocalTimes
 
-isFloatingDateTime :: DateTime -> Bool
-isFloatingDateTime = \case
-  DateTimeFloating _ -> True
-  DateTimeUTC _ -> False
-  DateTimeZoned _ _ -> False
+-- | The local times of an RDATE, if it has nothing else
+recurrenceDateTimesLocalTimes :: RecurrenceDateTimes -> Maybe (NonEmpty WholeLocalTime)
+recurrenceDateTimesLocalTimes = \case
+  RecurrenceDateTimes dateTimes -> mapM floatingLocalTime (NES.toList (unDateTimes dateTimes))
+  RecurrenceDateTimesDates _ -> Nothing
+  RecurrenceDateTimesPeriods _ -> Nothing
+
+floatingLocalTime :: DateTime -> Maybe WholeLocalTime
+floatingLocalTime = \case
+  DateTimeFloating localTime -> Just localTime
+  DateTimeUTC _ -> Nothing
+  DateTimeZoned _ _ -> Nothing
 
 -- [section 3.6.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.5)
 --
