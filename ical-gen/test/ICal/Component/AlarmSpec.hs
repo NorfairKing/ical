@@ -79,7 +79,8 @@ spec = do
               alarmConcepts = S.empty,
               alarmLinks = S.empty,
               alarmReferenceIdentifiers = S.empty,
-              alarmOtherProperties = M.empty
+              alarmOtherProperties = M.empty,
+              alarmOtherComponents = M.empty
             }
     it "produces valid alarms" $
       producesValid makeAudioAlarm

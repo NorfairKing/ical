@@ -170,9 +170,15 @@ extra-source-files:
     test_resources/calendar/fixable/component-name-not-a-token.fixed
     test_resources/calendar/fixable/component-name-not-a-token.fixes
     test_resources/calendar/fixable/component-name-not-a-token.ics
+    test_resources/calendar/fixable/component-not-in-component.fixed
+    test_resources/calendar/fixable/component-not-in-component.fixes
+    test_resources/calendar/fixable/component-not-in-component.ics
     test_resources/calendar/fixable/component-outside-calendar.fixed
     test_resources/calendar/fixable/component-outside-calendar.fixes
     test_resources/calendar/fixable/component-outside-calendar.ics
+    test_resources/calendar/fixable/component-without-content-lines.fixed
+    test_resources/calendar/fixable/component-without-content-lines.fixes
+    test_resources/calendar/fixable/component-without-content-lines.ics
     test_resources/calendar/fixable/conference-without-value.fixed
     test_resources/calendar/fixable/conference-without-value.fixes
     test_resources/calendar/fixable/conference-without-value.ics
@@ -905,6 +911,10 @@ extra-source-files:
     test_resources/calendar/valid/uid-shared-by-every-kind.rendered
     test_resources/calendar/valid/uid.ics
     test_resources/calendar/valid/uid.rendered
+    test_resources/calendar/valid/unknown-component-only.ics
+    test_resources/calendar/valid/unknown-component-only.rendered
+    test_resources/calendar/valid/unknown-components.ics
+    test_resources/calendar/valid/unknown-components.rendered
     test_resources/calendar/valid/visit.ics
     test_resources/calendar/valid/visit.rendered
     test_resources/calendar/valid/zoned-border.ics

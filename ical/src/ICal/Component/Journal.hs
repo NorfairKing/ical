@@ -266,7 +266,9 @@ data Journal = Journal
     -- @
     journalReferenceIdentifiers :: !(Set ReferenceIdentifier),
     -- | The properties that the journal has no field for.
-    journalOtherProperties :: !(Map ContentLineName (NonEmpty OtherProperty))
+    journalOtherProperties :: !(Map ContentLineName (NonEmpty OtherProperty)),
+    -- | The components in the journal that it has no field for.
+    journalOtherComponents :: !(Map ComponentName (NonEmpty Component))
   }
   deriving (Show, Eq, Ord, Generic)
 
@@ -279,7 +281,8 @@ validateJournal t@Journal {..} =
   mconcat
     [ genericValidate t,
       validateMDateTimeStartRRule journalDateTimeStart journalRecurrenceRules,
-      validateOtherProperties journalOtherProperties
+      validateOtherProperties journalOtherProperties,
+      validateOtherComponents OtherComponentsAllowedExtensions journalOtherComponents
     ]
 
 instance NFData Journal
@@ -393,6 +396,7 @@ vJournalP timeZones Component {..} = do
   journalLinks <- setOfPropertiesP componentProperties
   journalReferenceIdentifiers <- setOfPropertiesP componentProperties
   journalOtherProperties <- otherPropertiesP journalPropertyNames componentProperties
+  journalOtherComponents <- infallible $ otherComponentsP OtherComponentsAllowedExtensions S.empty componentSubcomponents
   pure Journal {..}
 
 -- [section 3.6.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.3)
@@ -448,7 +452,7 @@ vJournalB Journal {..} =
             setOfPropertiesB journalReferenceIdentifiers,
             otherPropertiesB journalOtherProperties
           ],
-      componentSubcomponents = mempty
+      componentSubcomponents = journalOtherComponents
     }
 
 makeJournal :: UID -> DateTimeStamp -> Journal
@@ -482,7 +486,8 @@ makeJournal uid dateTimeStamp =
       journalConcepts = S.empty,
       journalLinks = S.empty,
       journalReferenceIdentifiers = S.empty,
-      journalOtherProperties = M.empty
+      journalOtherProperties = M.empty,
+      journalOtherComponents = M.empty
     }
 
 -- | The time zones that a journal refers to
@@ -490,7 +495,7 @@ journalTimeZoneIdentifierParams :: Journal -> Set TimeZoneIdentifierParam
 journalTimeZoneIdentifierParams journal =
   -- The undefined trick makes a new field a compile error here, so that
   -- a new date-time field gets looked at too.
-  let Journal _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ = undefined
+  let Journal _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ = undefined
    in S.unions
         [ foldMap dateTimeStartTimeZoneIdentifierParams (journalDateTimeStart journal),
           foldMap recurrenceIdentifierTimeZoneIdentifierParams (journalRecurrenceIdentifier journal),

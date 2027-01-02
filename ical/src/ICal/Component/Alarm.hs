@@ -340,7 +340,9 @@ data Alarm = Alarm
     -- @
     alarmReferenceIdentifiers :: !(Set ReferenceIdentifier),
     -- | The properties that the alarm has no field for.
-    alarmOtherProperties :: !(Map ContentLineName (NonEmpty OtherProperty))
+    alarmOtherProperties :: !(Map ContentLineName (NonEmpty OtherProperty)),
+    -- | The components in the alarm that it has no field for.
+    alarmOtherComponents :: !(Map ComponentName (NonEmpty Component))
   }
   deriving (Show, Eq, Ord, Generic)
 
@@ -446,7 +448,8 @@ validateAlarm alarm@Alarm {..} =
               declare "Has attendees" $ not $ S.null alarmAttendees
             ]
         ActionOther _ -> mempty,
-      validateOtherProperties alarmOtherProperties
+      validateOtherProperties alarmOtherProperties,
+      validateOtherComponents OtherComponentsAllowedUnknown alarmOtherComponents
     ]
 
 instance NFData Alarm
@@ -532,6 +535,7 @@ vAlarmP Component {..} = do
   alarmLinks <- setOfPropertiesP componentProperties
   alarmReferenceIdentifiers <- setOfPropertiesP componentProperties
   alarmOtherProperties <- otherPropertiesP alarmPropertyNames componentProperties
+  alarmOtherComponents <- infallible $ otherComponentsP OtherComponentsAllowedUnknown S.empty componentSubcomponents
   pure Alarm {..}
 
 -- | Leave out a REPEAT without a DURATION, or the other way around.
@@ -612,7 +616,7 @@ vAlarmB Alarm {..} =
             setOfPropertiesB alarmReferenceIdentifiers,
             otherPropertiesB alarmOtherProperties
           ],
-      componentSubcomponents = M.empty
+      componentSubcomponents = alarmOtherComponents
     }
 
 -- [section 3.6.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.6)
@@ -657,7 +661,8 @@ makeAudioAlarm alarmTrigger =
       alarmConcepts = S.empty,
       alarmLinks = S.empty,
       alarmReferenceIdentifiers = S.empty,
-      alarmOtherProperties = M.empty
+      alarmOtherProperties = M.empty,
+      alarmOtherComponents = M.empty
     }
 
 -- [section 3.6.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.6)
@@ -697,7 +702,8 @@ makeDisplayAlarm description alarmTrigger =
       alarmConcepts = S.empty,
       alarmLinks = S.empty,
       alarmReferenceIdentifiers = S.empty,
-      alarmOtherProperties = M.empty
+      alarmOtherProperties = M.empty,
+      alarmOtherComponents = M.empty
     }
 
 -- [section 3.6.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.6)
@@ -743,7 +749,8 @@ makeEmailAlarm description alarmTrigger summary attendee =
       alarmConcepts = S.empty,
       alarmLinks = S.empty,
       alarmReferenceIdentifiers = S.empty,
-      alarmOtherProperties = M.empty
+      alarmOtherProperties = M.empty,
+      alarmOtherComponents = M.empty
     }
 
 -- | The time zones that an alarm refers to
@@ -751,7 +758,7 @@ alarmTimeZoneIdentifierParams :: Alarm -> Set TimeZoneIdentifierParam
 alarmTimeZoneIdentifierParams alarm =
   -- The undefined trick makes a new field a compile error here, so that
   -- a new date-time field gets looked at too.
-  let Alarm _ _ _ _ _ _ _ _ _ _ _ _ = undefined
+  let Alarm _ _ _ _ _ _ _ _ _ _ _ _ _ = undefined
    in otherPropertiesTimeZoneIdentifierParams (alarmOtherProperties alarm)
 
 -- | What the alarms of an event or a to-do can be relative to, given its start

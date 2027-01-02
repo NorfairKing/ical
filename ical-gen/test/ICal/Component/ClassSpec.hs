@@ -7,9 +7,17 @@ import Conformance
 import Control.Exception (displayException)
 import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.Map.Strict as M
+import Data.Proxy
 import qualified Data.Set as S
 import Data.Time (fromGregorian, utc)
+import ICal.Component (Calendar)
+import ICal.Component.Alarm (Alarm)
 import ICal.Component.Class
+import ICal.Component.Event (Event)
+import ICal.Component.FreeBusy (FreeBusy)
+import ICal.Component.Journal (Journal)
+import ICal.Component.TimeZone (Daylight, Standard, TimeZone)
+import ICal.Component.Todo (Todo)
 import ICal.ContentLine
 import ICal.Parameter
 import ICal.Property
@@ -43,6 +51,21 @@ spec = do
                 not (S.null binaryLimits)
               ]
             ]
+
+  describe "knownComponentNames" $
+    it "has the name of every type of component" $
+      knownComponentNames
+        `shouldBe` S.fromList
+          [ componentName (Proxy @Calendar),
+            componentName (Proxy @Event),
+            componentName (Proxy @Todo),
+            componentName (Proxy @Journal),
+            componentName (Proxy @FreeBusy),
+            componentName (Proxy @TimeZone),
+            componentName (Proxy @Standard),
+            componentName (Proxy @Daylight),
+            componentName (Proxy @Alarm)
+          ]
 
   describe "parseGeneralComponent" $ do
     -- [check:tag CalendarParseErrorGeneralComponent] Make sure that this still reaches the error.
@@ -112,6 +135,52 @@ spec = do
           ( M.empty,
             Notes
               { notesFixableErrors = [CalendarParseFixableErrorUnparsablePropertyOmitted (ContentLine "X-A" value) (Left (PropertyParseErrorPropertyType (PropertyTypeParseErrorTimeStr "%0Y%m%d" "a")))],
+                notesWarnings = []
+              }
+          )
+  describe "otherComponentsP" $ do
+    let component =
+          Component
+            { componentProperties = M.singleton "X-A" (mkSimpleContentLineValue "a" :| []),
+              componentSubcomponents = M.empty
+            }
+    let emptyComponent =
+          Component
+            { componentProperties = M.empty,
+              componentSubcomponents = M.empty
+            }
+    let nesting =
+          Component
+            { componentProperties = M.empty,
+              componentSubcomponents = M.singleton (ComponentName "X-B") (emptyComponent :| [])
+            }
+    it "keeps the components without a field that are allowed" $ do
+      let allowed = M.singleton (ComponentName "X-A") (component :| [nesting])
+      runConformStrict (otherComponentsP OtherComponentsAllowedUnknown (S.singleton (ComponentName "VEVENT")) (M.insert (ComponentName "VEVENT") (component :| []) allowed))
+        `shouldBe` Right allowed
+    -- [check:tag CalendarParseFixableErrorComponentNotInComponent] Make sure that this still reaches the error.
+    it "reports every component that is not allowed" $
+      runConformLenient (otherComponentsP OtherComponentsAllowedUnknown S.empty (M.singleton (ComponentName "VEVENT") (component :| [emptyComponent])))
+        `shouldBe` Right
+          ( M.empty,
+            Notes
+              { notesFixableErrors =
+                  [ CalendarParseFixableErrorComponentNotInComponent (ComponentName "VEVENT") component,
+                    CalendarParseFixableErrorComponentNotInComponent (ComponentName "VEVENT") emptyComponent
+                  ],
+                notesWarnings = []
+              }
+          )
+    -- [check:tag CalendarParseFixableErrorComponentWithoutContentLinesOmitted] Make sure that this still reaches the error.
+    it "omits only the components without content lines" $
+      runConformLenient (otherComponentsP OtherComponentsAllowedUnknown S.empty (M.fromList [(ComponentName "X-A", component :| [emptyComponent]), (ComponentName "X-B", emptyComponent :| [])]))
+        `shouldBe` Right
+          ( M.singleton (ComponentName "X-A") (component :| []),
+            Notes
+              { notesFixableErrors =
+                  [ CalendarParseFixableErrorComponentWithoutContentLinesOmitted (ComponentName "X-A"),
+                    CalendarParseFixableErrorComponentWithoutContentLinesOmitted (ComponentName "X-B")
+                  ],
                 notesWarnings = []
               }
           )

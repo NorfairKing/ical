@@ -46,10 +46,14 @@ module ICal.Interop.Avoid
     withoutRelatives,
     withoutLinkTargets,
     withOneLinkRelation,
+    withPlainOtherComponents,
+    mapExtensionComponents,
+    xNamedOtherComponents,
   )
 where
 
 import qualified Data.CaseInsensitive as CI
+import qualified Data.Char as Char
 import Data.Either (fromRight)
 import Data.List (find, partition)
 import Data.List.NonEmpty (NonEmpty (..))
@@ -618,3 +622,44 @@ withoutLinkTargets isAvoided =
 withOneLinkRelation :: Calendar -> Calendar
 withOneLinkRelation =
   everywhere (\link -> link {linkRelations = pure (NE.head (linkRelations link))})
+
+-- | Gives the properties in the components that ical has no field for @X-@
+-- names, and letters and digits for a value.
+--
+-- ical keeps the lines of such a component as they are, so a property that an
+-- implementation renders in another way with the same meaning would count as a
+-- difference.
+-- The other properties of the other components test what the implementations
+-- do with those.
+withPlainOtherComponents :: Calendar -> Calendar
+withPlainOtherComponents =
+  everywhere (M.mapKeysWith (<>) xNamed :: Map ContentLineName (NonEmpty ContentLineValue) -> Map ContentLineName (NonEmpty ContentLineValue))
+    . everywhere
+      ( \value ->
+          ContentLineValue
+            { contentLineValueParams = M.empty,
+              contentLineValueRaw = T.filter (\c -> Char.isAscii c && Char.isAlphaNum c) (contentLineValueRaw value)
+            }
+      )
+
+-- | Changes the components that later RFCs add to an event, a to-do, a journal
+-- and a free/busy component.
+mapExtensionComponents :: (Map ComponentName (NonEmpty Component) -> Map ComponentName (NonEmpty Component)) -> Calendar -> Calendar
+mapExtensionComponents f =
+  everywhere (\event -> event {eventOtherComponents = f (eventOtherComponents event)})
+    . everywhere (\todo -> todo {todoOtherComponents = f (todoOtherComponents todo)})
+    . everywhere (\journal -> journal {journalOtherComponents = f (journalOtherComponents journal)})
+    . everywhere (\freeBusy -> freeBusy {freebusyOtherComponents = f (freebusyOtherComponents freeBusy)})
+
+-- | Gives every component that ical has no field for an @X-@ name in upper case,
+-- for implementations that reject other names.
+xNamedOtherComponents ::
+  -- | The names that the implementation knows
+  Set ComponentName ->
+  Map ComponentName (NonEmpty Component) ->
+  Map ComponentName (NonEmpty Component)
+xNamedOtherComponents known =
+  M.mapKeysWith (<>) $ \name ->
+    if name `S.member` known
+      then name
+      else ComponentName (unContentLineName (xNamed (ContentLineName (unComponentName name))))

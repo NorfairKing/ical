@@ -18,6 +18,7 @@ import qualified Data.List.NonEmpty as NE
 import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as M
 import Data.Maybe (fromMaybe, isJust, mapMaybe)
+import qualified Data.Set as S
 import Data.Text (Text)
 import qualified Data.Text as T
 import qualified Data.Time as Time
@@ -50,7 +51,36 @@ rubyIcalendarImplementation =
 
 rubyIcalendarExclusions :: [Exclusion]
 rubyIcalendarExclusions =
-  [ -- The gem renders a repeated LINKREL as one with a list of values, which the
+  [ -- The gem fails on a component that it does not know unless its name starts
+    -- with "X-", but an application is to ignore it.
+    --
+    -- [RFC 5545 section 3.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6)
+    --
+    -- @
+    -- Applications MUST ignore
+    -- x-comp and iana-comp values they don't recognize.
+    -- @
+    exclusion
+      "names of unknown components without X-"
+      ( rejects (inCalendar ["BEGIN:COMP", "X-A:b", "END:COMP"])
+          :| [ rejects (inAlarm ["ACTION:AUDIO", "TRIGGER:-PT1H", "BEGIN:VLOCATION", "X-A:b", "END:VLOCATION"]),
+               rejects (inEvent ["BEGIN:PARTICIPANT", "X-A:b", "END:PARTICIPANT"]),
+               rejects (inTodo ["BEGIN:PARTICIPANT", "X-A:b", "END:PARTICIPANT"]),
+               rejects (inJournal ["BEGIN:PARTICIPANT", "X-A:b", "END:PARTICIPANT"]),
+               rejects (inFreeBusy ["BEGIN:PARTICIPANT", "X-A:b", "END:PARTICIPANT"])
+             ]
+      )
+      ( everywhere (xNamedOtherComponents S.empty)
+          -- Only the known names are allowed in these.
+          . mapExtensionComponents (const M.empty)
+      ),
+    -- The gem renders an empty line for the properties of a component without
+    -- any.
+    exclusion
+      "unknown components without properties"
+      (rendersInvalid (inCalendar ["BEGIN:X-COMP", "BEGIN:X-IN", "X-A:b", "END:X-IN", "END:X-COMP"]) :| [])
+      (everywhere withoutComponentsWithoutProperties),
+    -- The gem renders a repeated LINKREL as one with a list of values, which the
     -- grammar does not allow.
     --
     -- [RFC 9253 section 8.2](https://datatracker.ietf.org/doc/html/rfc9253#section-8.2)
@@ -401,3 +431,7 @@ withoutEmptyValuesInLists =
     _ ->
       fromMaybe (NE.head values :| []) $
         NE.nonEmpty (NE.filter (not . T.null . CI.original . paramValueCI) values)
+
+withoutComponentsWithoutProperties :: Map ComponentName (NonEmpty Component) -> Map ComponentName (NonEmpty Component)
+withoutComponentsWithoutProperties =
+  M.mapMaybe (NE.nonEmpty . NE.filter (not . M.null . componentProperties))

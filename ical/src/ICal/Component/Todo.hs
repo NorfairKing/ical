@@ -343,7 +343,9 @@ data Todo = Todo
     -- @
     todoReferenceIdentifiers :: !(Set ReferenceIdentifier),
     -- | The properties that the todo has no field for.
-    todoOtherProperties :: !(Map ContentLineName (NonEmpty OtherProperty))
+    todoOtherProperties :: !(Map ContentLineName (NonEmpty OtherProperty)),
+    -- | The components in the todo that it has no field for.
+    todoOtherComponents :: !(Map ComponentName (NonEmpty Component))
   }
   deriving (Show, Eq, Ord, Generic)
 
@@ -362,7 +364,8 @@ validateTodo t@Todo {..} =
       foldMap (foldMap validateDurationProperty) todoDateTimeDueDuration,
       validateAlarmAnchors (alarmAnchors todoDateTimeStart todoDateTimeDueDuration) todoAlarms,
       validateMDateTimeStartDuration todoDateTimeStart (todoDateTimeDueDuration >>= either (const Nothing) Just),
-      validateOtherProperties todoOtherProperties
+      validateOtherProperties todoOtherProperties,
+      validateOtherComponents OtherComponentsAllowedExtensions todoOtherComponents
     ]
 
 instance NFData Todo
@@ -500,6 +503,7 @@ vTodoP timeZones Component {..} = do
   todoLinks <- setOfPropertiesP componentProperties
   todoReferenceIdentifiers <- setOfPropertiesP componentProperties
   todoOtherProperties <- otherPropertiesP todoPropertyNames componentProperties
+  todoOtherComponents <- infallible $ otherComponentsP OtherComponentsAllowedExtensions (S.singleton (componentName (Proxy @Alarm))) componentSubcomponents
   infallible $ todoDueLaterThanStartP Todo {..} >>= todoAlarmsWithAnchors timeZones
 
 -- | Repair or leave out each alarm that is relative to what the to-do does not
@@ -627,8 +631,11 @@ vTodoB Todo {..} =
             otherPropertiesB todoOtherProperties
           ],
       componentSubcomponents =
-        M.unionsWith (<>) $
-          map namedComponentMapB todoAlarms
+        M.unionsWith
+          (<>)
+          [ subComponentsB todoAlarms,
+            todoOtherComponents
+          ]
     }
 
 makeTodo :: UID -> DateTimeStamp -> Todo
@@ -671,7 +678,8 @@ makeTodo uid dateTimeStamp =
       todoConcepts = S.empty,
       todoLinks = S.empty,
       todoReferenceIdentifiers = S.empty,
-      todoOtherProperties = M.empty
+      todoOtherProperties = M.empty,
+      todoOtherComponents = M.empty
     }
 
 -- | The time zones that a to-do refers to
@@ -679,7 +687,7 @@ todoTimeZoneIdentifierParams :: Todo -> Set TimeZoneIdentifierParam
 todoTimeZoneIdentifierParams todo =
   -- The undefined trick makes a new field a compile error here, so that
   -- a new date-time field gets looked at too.
-  let Todo _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ = undefined
+  let Todo _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ = undefined
    in S.unions
         [ foldMap dateTimeStartTimeZoneIdentifierParams (todoDateTimeStart todo),
           foldMap recurrenceIdentifierTimeZoneIdentifierParams (todoRecurrenceIdentifier todo),

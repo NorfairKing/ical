@@ -8,6 +8,7 @@ module ICal.Interop.GoIcal
 where
 
 import Data.List.NonEmpty (NonEmpty (..))
+import qualified Data.Map.Strict as M
 import qualified Data.Set as S
 import ICal
 import ICal.Interop (Implementation (..))
@@ -26,7 +27,26 @@ goIcalImplementation =
 
 goIcalExclusions :: [Exclusion]
 goIcalExclusions =
-  [ -- go-ical renders a repeated LINKREL as one with a list of values, which the
+  [ -- go-ical refuses to render any component other than a VALARM in a VEVENT
+    -- or a VTODO, and any component at all in a VJOURNAL or a VFREEBUSY.
+    --
+    -- [RFC 9073 section 4](https://datatracker.ietf.org/doc/html/rfc9073#section-4)
+    --
+    -- @
+    -- eventc     = "BEGIN" ":" "VEVENT" CRLF
+    --              eventprop *alarmc *participantc *locationc *resourcec
+    --              "END" ":" "VEVENT" CRLF
+    -- @
+    exclusion
+      "components in a VEVENT, VTODO, VJOURNAL or VFREEBUSY"
+      ( rejects (inEvent ["BEGIN:PARTICIPANT", "X-A:b", "END:PARTICIPANT"])
+          :| [ rejects (inTodo ["BEGIN:PARTICIPANT", "X-A:b", "END:PARTICIPANT"]),
+               rejects (inJournal ["BEGIN:PARTICIPANT", "X-A:b", "END:PARTICIPANT"]),
+               rejects (inFreeBusy ["BEGIN:PARTICIPANT", "X-A:b", "END:PARTICIPANT"])
+             ]
+      )
+      (mapExtensionComponents (const M.empty)),
+    -- go-ical renders a repeated LINKREL as one with a list of values, which the
     -- grammar does not allow.
     --
     -- [RFC 9253 section 8.2](https://datatracker.ietf.org/doc/html/rfc9253#section-8.2)

@@ -14,6 +14,7 @@ import Data.Int (Int32)
 import qualified Data.List as L
 import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.List.NonEmpty as NE
+import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as M
 import Data.Maybe (isNothing)
 import Data.Proxy (Proxy (..))
@@ -39,7 +40,38 @@ ical4jImplementation =
 
 ical4jExclusions :: [Exclusion]
 ical4jExclusions =
-  [ -- ical4j quotes some TZID parameter values that need no quotes, such as
+  [ -- ical4j rejects these components directly in a VCALENDAR, but the grammar
+    -- allows an iana-comp there.
+    --
+    -- [RFC 5545 section 3.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6)
+    --
+    -- @
+    -- component  = 1*(eventc / todoc / journalc / freebusyc /
+    --              timezonec / iana-comp / x-comp)
+    --
+    -- iana-comp  = "BEGIN" ":" iana-token CRLF
+    --              1*contentline
+    --              "END" ":" iana-token CRLF
+    -- @
+    exclusion
+      "PARTICIPANT, VLOCATION and VRESOURCE in a VCALENDAR"
+      ( rejects (inCalendar ["BEGIN:PARTICIPANT", "X-A:b", "END:PARTICIPANT"])
+          :| [ rejects (inCalendar ["BEGIN:VLOCATION", "X-A:b", "END:VLOCATION"]),
+               rejects (inCalendar ["BEGIN:VRESOURCE", "X-A:b", "END:VRESOURCE"])
+             ]
+      )
+      (\calendar -> calendar {calendarOtherComponents = M.withoutKeys (calendarOtherComponents calendar) (S.fromList (map ComponentName ["PARTICIPANT", "VLOCATION", "VRESOURCE"]))}),
+    -- ical4j keeps a component that it does not know, without the components
+    -- in it.
+    exclusion
+      "components in unknown components"
+      ( changes (inCalendar ["BEGIN:X-COMP", "X-A:b", "BEGIN:X-IN", "X-A:c", "END:X-IN", "END:X-COMP"])
+          :| [ changes (inEvent ["BEGIN:VLOCATION", "X-A:b", "BEGIN:X-IN", "X-A:c", "END:X-IN", "END:VLOCATION"]),
+               rendersInvalid (inEvent ["BEGIN:VLOCATION", "BEGIN:X-IN", "X-A:c", "END:X-IN", "END:VLOCATION"])
+             ]
+      )
+      (everywhere withoutNestedComponents),
+    -- ical4j quotes some TZID parameter values that need no quotes, such as
     -- one with a character outside of ASCII, which makes them case-sensitive,
     -- so one that differs in case from the TZID of its VTIMEZONE no longer
     -- refers to it.
@@ -459,3 +491,12 @@ overOtherPropertyParameter proxy change otherProperty =
           Left _ -> values
           Right parameters -> NE.map parameterB (change (parameters :: NonEmpty param))
    in otherProperty {otherPropertyParameters = M.adjust (NE.map changeValues) (parameterName proxy) (otherPropertyParameters otherProperty)}
+
+withoutNestedComponents :: Map ComponentName (NonEmpty Component) -> Map ComponentName (NonEmpty Component)
+withoutNestedComponents =
+  M.mapMaybe $ \components ->
+    NE.nonEmpty
+      [ component {componentSubcomponents = M.empty}
+      | component <- NE.toList components,
+        not (M.null (componentProperties component))
+      ]

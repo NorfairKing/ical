@@ -405,14 +405,14 @@ Only the changes to what RFC 5545 allows are implemented.
    - [ ] 9.1. Redefined VTODO Participant Status (`PARTSTAT=FAILED` is kept as a `ParticipationStatusOther`)
 - [ ] 10. New Properties
    - [ ] 10.1. Estimated Duration (Kept as another property, without a type of its own)
-   - [ ] 10.2. Reason (Only for a `VSTATUS` or a `PARTICIPANT`, which ical does not support)
+   - [ ] 10.2. Reason (Only for a `VSTATUS` or a `PARTICIPANT`, which ical keeps without a type of their own)
    - [ ] 10.3. Substate (Only for a `VSTATUS`)
    - [ ] 10.4. Task Mode (Kept as another property, without a type of its own)
 - [x] 11. Property Extensions and Clarifications
    - [x] 11.1. Updated DURATION Property Definition for VTODO
    - [x] 11.2. Redefined STATUS Property
 - [ ] 12. New Components
-   - [ ] 12.1. Status Component (Left out by parsing, as every unknown component)
+   - [ ] 12.1. Status Component (Kept as another component, without a type of its own)
 - [ ] 13. CalDAV Support for Task Mode (Not part of a data format library)
 
 ### RFC 5546 and RFC 6638

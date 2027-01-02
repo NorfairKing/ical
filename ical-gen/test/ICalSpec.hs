@@ -1627,6 +1627,140 @@ spec = do
       calendar <- shouldConformLenient $ parseVCalendar (journal "GEO:1.0;2.0\r\n")
       expected <- shouldConformStrict $ parseVCalendar (journal "")
       calendar `shouldBe` expected
+    it "keeps the components that it has no field for, after the ones that it knows" $ do
+      let input =
+            T.concat
+              [ "BEGIN:VCALENDAR\r\n",
+                "PRODID:Example\r\n",
+                "VERSION:2.0\r\n",
+                "BEGIN:VEVENT\r\n",
+                "DTSTAMP:19960704T120000Z\r\n",
+                "DTSTART:19960918T143000Z\r\n",
+                "UID:0\r\n",
+                "BEGIN:VALARM\r\n",
+                "ACTION:AUDIO\r\n",
+                "TRIGGER:-PT5M\r\n",
+                "BEGIN:VLOCATION\r\n",
+                "UID:1\r\n",
+                "END:VLOCATION\r\n",
+                "BEGIN:X-ALARM\r\n",
+                "X-A:a\r\n",
+                "END:X-ALARM\r\n",
+                "END:VALARM\r\n",
+                "BEGIN:PARTICIPANT\r\n",
+                "PARTICIPANT-TYPE:CONTACT\r\n",
+                "UID:2\r\n",
+                "BEGIN:VLOCATION\r\n",
+                "UID:3\r\n",
+                "END:VLOCATION\r\n",
+                "END:PARTICIPANT\r\n",
+                "BEGIN:VLOCATION\r\n",
+                "NAME;X-PARAM=a,\"b\":The venue\\, upstairs\r\n",
+                "UID:4\r\n",
+                "END:VLOCATION\r\n",
+                "BEGIN:VLOCATION\r\n",
+                "UID:0\r\n",
+                "END:VLOCATION\r\n",
+                "BEGIN:VRESOURCE\r\n",
+                "UID:5\r\n",
+                "END:VRESOURCE\r\n",
+                "BEGIN:VSTATUS\r\n",
+                "STATUS:CONFIRMED\r\n",
+                "END:VSTATUS\r\n",
+                "END:VEVENT\r\n",
+                "BEGIN:VFREEBUSY\r\n",
+                "DTSTAMP:19960704T120000Z\r\n",
+                "UID:6\r\n",
+                "BEGIN:VLOCATION\r\n",
+                "UID:7\r\n",
+                "END:VLOCATION\r\n",
+                "END:VFREEBUSY\r\n",
+                "BEGIN:VJOURNAL\r\n",
+                "DTSTAMP:19960704T120000Z\r\n",
+                "UID:8\r\n",
+                "BEGIN:VLOCATION\r\n",
+                "UID:9\r\n",
+                "END:VLOCATION\r\n",
+                "END:VJOURNAL\r\n",
+                "BEGIN:VTODO\r\n",
+                "DTSTAMP:19960704T120000Z\r\n",
+                "UID:10\r\n",
+                "BEGIN:VLOCATION\r\n",
+                "UID:11\r\n",
+                "END:VLOCATION\r\n",
+                "END:VTODO\r\n",
+                "BEGIN:VAVAILABILITY\r\n",
+                "UID:12\r\n",
+                "BEGIN:AVAILABLE\r\n",
+                "UID:13\r\n",
+                "END:AVAILABLE\r\n",
+                "END:VAVAILABILITY\r\n",
+                "BEGIN:X-COMPONENT\r\n",
+                "BEGIN:VEVENT\r\n",
+                "END:VEVENT\r\n",
+                "END:X-COMPONENT\r\n",
+                "END:VCALENDAR\r\n"
+              ]
+      calendar <- shouldConformStrict $ parseVCalendar input
+      shouldBeValid calendar
+      renderVCalendar calendar `textShouldBe` input
+    it "accepts a calendar with only a component that it has no field for" $ do
+      let input =
+            T.concat
+              [ "BEGIN:VCALENDAR\r\n",
+                "PRODID:Example\r\n",
+                "VERSION:2.0\r\n",
+                "BEGIN:X-COMPONENT\r\n",
+                "X-A:a\r\n",
+                "END:X-COMPONENT\r\n",
+                "END:VCALENDAR\r\n"
+              ]
+      calendar <- shouldConformStrict $ parseVCalendar input
+      shouldBeValid calendar
+      renderVCalendar calendar `textShouldBe` input
+    describe "a component that its parent does not allow" $ do
+      let calendarWithComponents components =
+            T.concat
+              [ "BEGIN:VCALENDAR\r\n",
+                "PRODID:Example\r\n",
+                "VERSION:2.0\r\n",
+                T.concat components,
+                "END:VCALENDAR\r\n"
+              ]
+      let component name contents = T.concat ["BEGIN:", name, "\r\n", T.concat contents, "END:", name, "\r\n"]
+      let required = "DTSTAMP:19960704T120000Z\r\nUID:0\r\n"
+      let event contents = component "VEVENT" ("DTSTART:19960918T143000Z\r\n" : required : contents)
+      let alarm contents = component "VALARM" ("ACTION:AUDIO\r\nTRIGGER:-PT5M\r\n" : contents)
+      let observance name contents = component name ("DTSTART:19700101T000000\r\nTZOFFSETFROM:+0100\r\nTZOFFSETTO:+0100\r\n" : contents)
+      let timeZone contents = component "VTIMEZONE" ("TZID:Example\r\n" : contents)
+      let unknown = component "X-COMPONENT" ["X-A:a\r\n"]
+      let cases =
+            [ ("a VALARM in a calendar", [event [], alarm []], [event []]),
+              ("a VCALENDAR in a calendar", [event [], calendarWithComponents [event []]], [event []]),
+              ("a VEVENT in a VEVENT", [event [event []]], [event []]),
+              ("a STANDARD in a VTODO", [component "VTODO" [required, observance "STANDARD" []]], [component "VTODO" [required]]),
+              ("a VALARM in a VJOURNAL", [component "VJOURNAL" [required, alarm []]], [component "VJOURNAL" [required]]),
+              ("a VALARM in a VFREEBUSY", [component "VFREEBUSY" [required, alarm []]], [component "VFREEBUSY" [required]]),
+              ("a VALARM in a VALARM", [event [alarm [alarm []]]], [event [alarm []]]),
+              ("an unknown component in a VEVENT", [event [unknown]], [event []]),
+              ("an unknown component in a VTODO", [component "VTODO" [required, unknown]], [component "VTODO" [required]]),
+              ("an unknown component in a VJOURNAL", [component "VJOURNAL" [required, unknown]], [component "VJOURNAL" [required]]),
+              ("an unknown component in a VFREEBUSY", [component "VFREEBUSY" [required, unknown]], [component "VFREEBUSY" [required]]),
+              ("an unknown component in a VTIMEZONE", [timeZone [observance "STANDARD" [], unknown]], [timeZone [observance "STANDARD" []]]),
+              ("an unknown component in a STANDARD", [timeZone [observance "STANDARD" [unknown]]], [timeZone [observance "STANDARD" []]]),
+              ("an unknown component in a DAYLIGHT", [timeZone [observance "DAYLIGHT" [unknown]]], [timeZone [observance "DAYLIGHT" []]]),
+              ("an unknown component without content lines", [event [], component "X-COMPONENT" []], [event []]),
+              ("a VLOCATION without content lines", [event [component "VLOCATION" []]], [event []])
+            ]
+      forM_ cases $ \(name, given, kept) -> do
+        it (unwords ["refuses", name, "when parsing strictly"]) $
+          case runConformStrict $ parseVCalendar (calendarWithComponents given) of
+            Left _ -> pure ()
+            Right calendar -> expectationFailure $ ppShow calendar
+        it (unwords ["omits", name, "when parsing leniently"]) $ do
+          calendar <- shouldConformLenient $ parseVCalendar (calendarWithComponents given)
+          expected <- shouldConformStrict $ parseVCalendar (calendarWithComponents kept)
+          calendar `shouldBe` expected
     it "parses a property that it has no field for by the value type that its VALUE parameter gives" $ do
       calendar <- shouldConformStrict $ parseVCalendar (calendarWithStart "DTSTART:19960918T143000\r\nX-A;VALUE=DATE;X-B=c:20000101\r\n")
       map eventOtherProperties (calendarEvents calendar)

@@ -11,6 +11,9 @@ where
 
 import qualified Data.ByteString as SB
 import Data.List.NonEmpty (NonEmpty (..))
+import qualified Data.List.NonEmpty as NE
+import Data.Map.Strict (Map)
+import qualified Data.Map.Strict as M
 import Data.Set (Set)
 import qualified Data.Set as S
 import qualified Data.Text as T
@@ -142,7 +145,8 @@ rustIcalendarExclusions =
                changes (inEvent ["CONFERENCE;VALUE=URI:https://example.com/a", "CONFERENCE;VALUE=URI:https://example.com/b"]),
                changes (inEvent ["CONCEPT;VALUE=URI:https://example.com/a", "CONCEPT;VALUE=URI:https://example.com/b"]),
                changes (inEvent ["LINK;LINKREL=about;VALUE=URI:https://example.com/a", "LINK;LINKREL=about;VALUE=URI:https://example.com/b"]),
-               changes (inEvent ["REFID:a", "REFID:b"])
+               changes (inEvent ["REFID:a", "REFID:b"]),
+               changes (inCalendar ["BEGIN:X-COMP", "X-A:a", "X-A:b", "END:X-COMP"])
              ]
       )
       ( everywhere (S.take 1 :: Set RecurrenceRule -> Set RecurrenceRule)
@@ -154,6 +158,7 @@ rustIcalendarExclusions =
           . everywhere (S.take 1 :: Set Concept -> Set Concept)
           . everywhere (S.take 1 :: Set Link -> Set Link)
           . everywhere (S.take 1 :: Set ReferenceIdentifier -> Set ReferenceIdentifier)
+          . everywhere (M.map (NE.singleton . NE.head) :: Map ContentLineName (NonEmpty ContentLineValue) -> Map ContentLineName (NonEmpty ContentLineValue))
       ),
     -- The crate quotes a parameter with multiple values as one value.
     exclusion
@@ -165,8 +170,8 @@ rustIcalendarExclusions =
       withOneDisplayAndFeature
   ]
 
--- | The crate adds a DTSTAMP and a UID to every alarm, time zone and
--- observance, but RFC 5545 gives them neither.
+-- | The crate adds a DTSTAMP and a UID to every alarm, time zone, observance
+-- and component that it does not know, but RFC 5545 gives them neither.
 -- This also removes a property of theirs by those names that the crate was
 -- given, which the comparison counts as dropped.
 --
@@ -251,7 +256,7 @@ withoutAddedIdentifiers output =
           (Just name, _) -> contentLine : withoutIdentifiers (name : components) rest
           (_, Just _) -> contentLine : withoutIdentifiers (drop 1 components) rest
           (Nothing, Nothing)
-            | take 1 components `elem` [["VALARM"], ["VTIMEZONE"], ["STANDARD"], ["DAYLIGHT"]] && isIdentifier first -> withoutIdentifiers components rest
+            | take 1 components `notElem` [["VEVENT"], ["VTODO"], ["VJOURNAL"], ["VFREEBUSY"], ["VCALENDAR"]] && isIdentifier first -> withoutIdentifiers components rest
             | otherwise -> contentLine : withoutIdentifiers components rest
         [] : rest -> withoutIdentifiers components rest
    in SB.intercalate "\r\n" (concat (withoutIdentifiers [] (contentLines physicalLines)))

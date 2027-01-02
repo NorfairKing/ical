@@ -1,0 +1,2 @@
+Document uses LF line endings instead of CRLF as required by the spec.
+A component was omitted because there was nothing between its BEGIN and its END: "X-EXAMPLE-COMPONENT"
