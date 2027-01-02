@@ -23,3 +23,4 @@ ParamName {unParamName = "ROLE"}
 ParamName {unParamName = "RSVP"}
 ParamName {unParamName = "SENT-BY"}
 ParamName {unParamName = "TZID"}
+ParamName {unParamName = "VALUE"}

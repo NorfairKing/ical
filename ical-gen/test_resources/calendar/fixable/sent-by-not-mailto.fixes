@@ -1,6 +1,8 @@
-A parameter was omitted because its value must be a mailto URI, but is not.
+A parameter value does not parse, so it was omitted: ParamName {unParamName = "SENT-BY"} ParamValueQuoted "http://example.com/a" :| []
+A parameter value must be a mailto URI, but is not.
 parameter:
 ParamName {unParamName = "SENT-BY"}
 value:
 "http://example.com/a"
+
 

@@ -11,7 +11,9 @@ Property omitted because it did not parse: ContentLine {contentLineName = Conten
 Property omitted because it did not parse: ContentLine {contentLineName = ContentLineName {unContentLineName = "ATTACH"}, contentLineValue = ContentLineValue {contentLineValueParams = fromList [(ParamName {unParamName = "ENCODING"},(ParamValueUnquoted "BASE64" :| []) :| []),(ParamName {unParamName = "VALUE"},(ParamValueUnquoted "BINARY" :| []) :| [])], contentLineValueRaw = "%%%"}} Unparseable BINARY: "Base64-encoded bytestring requires padding"
 "%%%"
 
-Property omitted because it did not parse: ContentLine {contentLineName = ContentLineName {unContentLineName = "ATTENDEE"}, contentLineValue = ContentLineValue {contentLineValueParams = fromList [(ParamName {unParamName = "RSVP"},(ParamValueUnquoted "MAYBE" :| []) :| [])], contentLineValueRaw = "mailto:a@example.com"}} Unknown RSVP Value:
+A parameter value does not parse, so it was omitted: ParamName {unParamName = "RSVP"} ParamValueUnquoted "MAYBE" :| []
+Unknown RSVP Value:
 ParamValueUnquoted "MAYBE"
+
 
 Property omitted because it did not parse: ContentLine {contentLineName = ContentLineName {unContentLineName = "COLOR"}, contentLineValue = ContentLineValue {contentLineValueParams = fromList [], contentLineValueRaw = "octarine"}} Unknown Color: "octarine"

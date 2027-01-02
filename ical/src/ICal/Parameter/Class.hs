@@ -18,6 +18,7 @@ import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.List.NonEmpty as NE
 import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as M
+import Data.Maybe (catMaybes)
 import Data.Proxy
 import Data.Text (Text)
 import qualified Data.Text as T
@@ -38,9 +39,7 @@ deriving instance (Ord s, Ord (Token s), Ord e) => Ord (ParseErrorBundle s e)
 data ParameterParseError
   = ParameterParseErrorUnquotedParameterFound !(CI Text)
   | ParameterParseErrorUnknownEncoding !ParamValue
-  | -- These three parameters have a default value, so an unknown value could
-    -- be a fixable error that guesses the default instead, which it is not yet.
-    ParameterParseErrorUnknownRecurrenceIdentifierRange !ParamValue
+  | ParameterParseErrorUnknownRecurrenceIdentifierRange !ParamValue
   | ParameterParseErrorUnknownRSVPExpectation !ParamValue
   | ParameterParseErrorUnknownAlarmTriggerRelationship !ParamValue
   | ParameterParseErrorInvalidCalAddress !Text
@@ -114,8 +113,6 @@ instance Exception ParameterParseError where
 data ParameterParseFixableError
   = ParameterParseFixableErrorMultipleParametersFound !(NonEmpty ParamValue)
   | ParameterParseFixableErrorQuotedValue !ParamName !Text
-  | ParameterParseFixableErrorNotMailtoURIOmitted !ParamName !Text
-  | ParameterParseFixableErrorNotLanguageTagOmitted !Text
   | -- | A language tag with underscores, which are read as hyphens
     ParameterParseFixableErrorUnderscoresInLanguageTag !Text
   | -- | A parameter that occurs more than once with different values, where the
@@ -128,9 +125,11 @@ data ParameterParseFixableError
     -- property values MUST be of a single value type.
     -- @
     ParameterParseFixableErrorConflictingOccurrences !ParamName !(NonEmpty (NonEmpty ParamValue))
-  | -- | An occurrence of a repeated parameter that does not parse, which is
-    -- omitted because another occurrence does
-    ParameterParseFixableErrorUnparsableOccurrenceOmitted !ParamName !(NonEmpty ParamValue) !ParameterParseError
+  | -- | Values of a parameter that do not parse, which are omitted so that the
+    -- property keeps its value and the rest of its parameters
+    --
+    -- The values are as they were written.
+    ParameterParseFixableErrorOmitted !ParamName !(NonEmpty ParamValue) !ParameterParseError
   | -- | A list of values for a parameter that is repeated instead, whose values
     -- are all kept
     --
@@ -174,28 +173,16 @@ instance Exception ParameterParseFixableError where
           "value:",
           show @Text value
         ]
-    -- [check:ref ParameterParseFixableErrorNotMailtoURIOmitted]
-    ParameterParseFixableErrorNotMailtoURIOmitted name value ->
-      unlines
-        [ "A parameter was omitted because its value must be a mailto URI, but is not.",
-          "parameter:",
-          show @ParamName name,
-          "value:",
-          show @Text value
-        ]
-    -- [check:ref ParameterParseFixableErrorNotLanguageTagOmitted]
-    ParameterParseFixableErrorNotLanguageTagOmitted t ->
-      unwords ["A LANGUAGE was omitted because it must be a language tag, but is not:", show @Text t]
     -- [check:ref ParameterParseFixableErrorUnderscoresInLanguageTag]
     ParameterParseFixableErrorUnderscoresInLanguageTag t ->
       unwords ["A LANGUAGE has underscores, which were read as hyphens:", show @Text t]
     -- [check:ref ParameterParseFixableErrorConflictingOccurrences]
     ParameterParseFixableErrorConflictingOccurrences name occurrences ->
       unwords ["The parameter occurs more than once with different values, so only its last occurrence was kept:", show @ParamName name, show @(NonEmpty (NonEmpty ParamValue)) occurrences]
-    -- [check:ref ParameterParseFixableErrorUnparsableOccurrenceOmitted]
-    ParameterParseFixableErrorUnparsableOccurrenceOmitted name values err ->
+    -- [check:ref ParameterParseFixableErrorOmitted]
+    ParameterParseFixableErrorOmitted name values err ->
       unlines
-        [ unwords ["An occurrence of a repeated parameter does not parse, so it was omitted:", show @ParamName name, show @(NonEmpty ParamValue) values],
+        [ unwords ["A parameter value does not parse, so it was omitted:", show @ParamName name, show @(NonEmpty ParamValue) values],
           displayException err
         ]
     -- [check:ref ParameterParseFixableErrorListInsteadOfOccurrences]
@@ -422,11 +409,8 @@ optionalParam m = do
   fmap join $ forM (M.lookup name m) $ \occurrences ->
     NE.last <$> (infallible (agreeingOccurrencesP name occurrences) >>= traverse omittableParameterP)
 
--- | Parse the value of an optional parameter, or omit the parameter as a
--- fixable error if its value must be a mailto URI, but is another URI or no URI
--- at all, or if it must be a language tag, but is not.
---
--- An unfixable error would omit the whole property instead.
+-- | Parse a value of an optional parameter, or omit it as a fixable error if it
+-- does not parse, unless the property cannot be read without it.
 --
 -- [section 3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1)
 --
@@ -439,31 +423,59 @@ omittableParameterP ::
   ParamValue ->
   Conform ParameterParseError ParameterParseFixableError Void (Maybe param)
 omittableParameterP value =
-  let parsed :: Conform ParameterParseError ParameterParseFixableError Void param
-      parsed = parameterP value
-   in case runConformLenient parsed of
-        Left (ParameterParseErrorNotMailtoURI name t) -> Nothing <$ infallible (reportOmittedNotMailtoURI name t)
-        Left (ParameterParseErrorNotLanguageTag t) -> Nothing <$ infallible (reportOmittedNotLanguageTag t)
-        _ -> Just <$> parsed
+  if isNeededToReadValue (parameterName (Proxy :: Proxy param))
+    then Just <$> parameterP value
+    else infallible $ parameterOrOmittedP value
 
--- | Report a parameter that is omitted because its value is no mailto URI.
-reportOmittedNotMailtoURI :: ParamName -> Text -> Conform Void ParameterParseFixableError Void ()
-reportOmittedNotMailtoURI name t = emitFixableError $ ParameterParseFixableErrorNotMailtoURIOmitted name t
+-- | Parse a value of a parameter, or omit it as a fixable error if it does not
+-- parse.
+--
+-- [section 3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1)
+--
+-- @
+-- param-value   = paramtext / quoted-string
+-- @
+parameterOrOmittedP ::
+  forall param.
+  (IsParameter param) =>
+  ParamValue ->
+  Conform Void ParameterParseFixableError Void (Maybe param)
+parameterOrOmittedP value = case runConformLenient (parameterP value) of
+  Left err -> Nothing <$ reportOmittedParameter (parameterName (Proxy :: Proxy param)) (pure value) err
+  Right (param, notes) -> Just param <$ mapM_ emitFixableError (notesFixableErrors notes)
 
--- | Report a @LANGUAGE@ that is omitted because its value is no language tag.
-reportOmittedNotLanguageTag :: Text -> Conform Void ParameterParseFixableError Void ()
-reportOmittedNotLanguageTag t = emitFixableError $ ParameterParseFixableErrorNotLanguageTagOmitted t
+-- | Report values of a parameter that are omitted because they do not parse.
+reportOmittedParameter :: ParamName -> NonEmpty ParamValue -> ParameterParseError -> Conform Void ParameterParseFixableError Void ()
+reportOmittedParameter name values err = emitFixableError $ ParameterParseFixableErrorOmitted name values err
 
--- | The values of all occurrences of a parameter
+-- | Whether the value of a property cannot be read without knowing what this
+-- parameter says.
+--
+-- Reading the value as if the parameter were not there would give another
+-- value than the one that was meant.
+--
+-- A RANGE and a RELATED change the meaning of the value too, but it is worse to
+-- lose the property.
+-- An override without its RECURRENCE-ID becomes an event of its own, while an
+-- override without its RANGE still changes the instance that it names.
+-- An alarm needs a TRIGGER, and one that is relative to the start instead of the
+-- end is never too late.
+--
+-- [check:ref KnownParameters]
+isNeededToReadValue :: ParamName -> Bool
+isNeededToReadValue = (`elem` ["ENCODING", "TZID", "VALUE"])
+
+-- | The values of all occurrences of a parameter, without those that do not
+-- parse
 listParam ::
   forall param.
   (IsParameter param) =>
   Map ParamName (NonEmpty (NonEmpty ParamValue)) ->
-  Conform ParameterParseError ParameterParseFixableError Void [param]
+  Conform Void ParameterParseFixableError Void [param]
 listParam m = do
   let name = parameterName (Proxy :: Proxy param)
   let paramValues = maybe [] (concatMap NE.toList) (M.lookup name m)
-  mapM parameterP paramValues
+  catMaybes <$> mapM parameterOrOmittedP paramValues
 
 insertParam :: forall param. (IsParameter param) => param -> ContentLineValue -> ContentLineValue
 insertParam param = insertParamNE (param :| [])

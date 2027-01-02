@@ -9,6 +9,7 @@ import Control.Exception
 import Control.Monad
 import qualified Data.ByteString as SB
 import qualified Data.CaseInsensitive as CI
+import Data.List (sort)
 import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.List.NonEmpty as NE
 import qualified Data.Map.Strict as M
@@ -742,7 +743,7 @@ spec = do
       case runConformStrict (parseICalendar withoutTags) of
         Left _ -> pure ()
         Right ical -> expectationFailure $ unlines ["Should have refused the values but parsed this ical:", ppShow ical]
-      let fixableError = ICalParseFixableErrorCalendar $ CalendarParseFixableErrorProperty $ PropertyFixableErrorPropertyType $ PropertyTypeFixableErrorParameter $ ParameterParseFixableErrorNotLanguageTagOmitted "not a language!"
+      let fixableError = ICalParseFixableErrorCalendar $ CalendarParseFixableErrorProperty $ PropertyFixableErrorPropertyType $ PropertyTypeFixableErrorParameter $ ParameterParseFixableErrorOmitted "LANGUAGE" ("not a language!" :| []) (ParameterParseErrorNotLanguageTag "not a language!")
       runConformLenient (parseICalendar withoutTags)
         `shouldBe` Right
           ( expected,
@@ -771,7 +772,7 @@ spec = do
                   "END:VEVENT",
                   "END:VCALENDAR"
                 ]
-      let omitted = CalendarParseFixableErrorProperty $ PropertyFixableErrorPropertyType $ PropertyTypeFixableErrorParameter $ ParameterParseFixableErrorNotLanguageTagOmitted "not a language!"
+      let omitted = CalendarParseFixableErrorProperty $ PropertyFixableErrorPropertyType $ PropertyTypeFixableErrorParameter $ ParameterParseFixableErrorOmitted "LANGUAGE" ("not a language!" :| []) (ParameterParseErrorNotLanguageTag "not a language!")
       runConformLenient (parseICalendar ical)
         `shouldBe` Right
           ( NE.singleton
@@ -796,6 +797,73 @@ spec = do
                 notesWarnings = []
               }
           )
+
+  describe "parameters that do not parse" $ do
+    let readParametersExample :: IO T.Text
+        readParametersExample = TE.decodeUtf8 <$> SB.readFile (fromRelFile (calendarFixableDir </> [relfile|unreadable-parameters-on-every-property.ics|]))
+    it "are in the example on every property that can have them" $ do
+      example <- readParametersExample
+      let neededToReadValue = S.fromList ["ENCODING", "TZID", "VALUE"]
+      let alwaysParse = S.fromList ["CN", "EMAIL", "LABEL"]
+      forM_ (M.toList specifiedParameters) $ \(name, parameters) ->
+        forM_ (parameters S.\\ S.union neededToReadValue alwaysParse) $ \parameter ->
+          context (unwords [show name, show parameter]) $ do
+            let nameText = CI.original (unContentLineName name)
+            let parameterText = CI.original (unParamName parameter)
+            let isOnLine line = T.isPrefixOf (T.concat [nameText, ";"]) line && T.isInfixOf (T.concat [";", parameterText, "=not valid!"]) line
+            filter isOnLine (T.lines example) `shouldSatisfy` (not . null)
+
+    it "are omitted without their property" $ do
+      example <- readParametersExample
+      let withoutParameter parameter = T.replace (T.concat [";", CI.original (unParamName parameter), "=not valid!"]) ""
+      expected <- shouldConformStrict $ parseICalendar $ foldr withoutParameter example $ S.unions $ M.elems specifiedParameters
+      (ical, notes) <- either (expectationFailure . displayException) pure $ runConformLenient $ parseICalendar example
+      ical `shouldBe` expected
+      let omittedParameters =
+            [ (name, values)
+            | ICalParseFixableErrorCalendar
+                ( CalendarParseFixableErrorProperty
+                    ( PropertyFixableErrorPropertyType
+                        ( PropertyTypeFixableErrorParameter
+                            (ParameterParseFixableErrorOmitted name values _)
+                          )
+                      )
+                  ) <-
+                notesFixableErrors notes
+            ]
+      let expectedParameters =
+            [ (parameter, ParamValueUnquoted "not valid!" :| [])
+            | parameter <- S.toList $ S.unions $ M.elems specifiedParameters,
+              _ <- [1 .. T.count (T.concat [";", CI.original (unParamName parameter), "=not valid!"]) example]
+            ]
+      sort omittedParameters `shouldBe` sort expectedParameters
+      length (notesFixableErrors notes) `shouldBe` length expectedParameters
+
+    it "are omitted from a repeated parameter that also has a good occurrence, whichever comes last" $ do
+      let calendarWith :: T.Text -> T.Text
+          calendarWith organizer =
+            T.concat $
+              map
+                (<> "\r\n")
+                [ "BEGIN:VCALENDAR",
+                  "PRODID:Example",
+                  "VERSION:2.0",
+                  "BEGIN:VEVENT",
+                  "UID:a",
+                  "DTSTAMP:20200101T120000Z",
+                  "DTSTART:20200102T120000Z",
+                  organizer,
+                  "END:VEVENT",
+                  "END:VCALENDAR"
+                ]
+      expected <- shouldConformStrict $ parseICalendar $ calendarWith "ORGANIZER;SENT-BY=\"mailto:b@e.com\":mailto:o@e.com"
+      forM_
+        [ "ORGANIZER;SENT-BY=\"mailto:b@e.com\";SENT-BY=\"http://e.com/a\":mailto:o@e.com",
+          "ORGANIZER;SENT-BY=\"http://e.com/a\";SENT-BY=\"mailto:b@e.com\":mailto:o@e.com"
+        ]
+        $ \organizer ->
+          context (T.unpack organizer) $
+            fmap fst (runConformLenient (parseICalendar (calendarWith organizer))) `shouldBe` Right expected
 
   let calendarWarningDir = [reldir|test_resources/calendar/warning|]
   scenarioDirRecur calendarWarningDir $ \rf -> do
@@ -876,14 +944,44 @@ spec = do
                   )
               ]
             ),
-            -- [check:tag ParameterParseFixableErrorUnparsableOccurrenceOmitted] Make sure that this still reaches the error.
+            -- [check:tag ParameterParseFixableErrorOmitted] Make sure that this still reaches the error.
             ( [relfile|unreadable-parameter-occurrence.ics|],
               map
                 (ICalParseFixableErrorCalendar . CalendarParseFixableErrorProperty . PropertyFixableErrorPropertyType . PropertyTypeFixableErrorParameter)
-                [ ParameterParseFixableErrorUnparsableOccurrenceOmitted "RSVP" (ParamValueUnquoted "maybe" :| []) (ParameterParseErrorUnknownRSVPExpectation (ParamValueUnquoted "maybe")),
-                  ParameterParseFixableErrorUnparsableOccurrenceOmitted "RSVP" (ParamValueUnquoted "maybe" :| []) (ParameterParseErrorUnknownRSVPExpectation (ParamValueUnquoted "maybe")),
-                  ParameterParseFixableErrorUnparsableOccurrenceOmitted "ALTREP" (ParamValueUnquoted "foo" :| []) (ParameterParseErrorUnquotedParameterFound "foo")
+                [ ParameterParseFixableErrorOmitted "RSVP" (ParamValueUnquoted "maybe" :| []) (ParameterParseErrorUnknownRSVPExpectation (ParamValueUnquoted "maybe")),
+                  ParameterParseFixableErrorOmitted "RSVP" (ParamValueUnquoted "maybe" :| []) (ParameterParseErrorUnknownRSVPExpectation (ParamValueUnquoted "maybe")),
+                  ParameterParseFixableErrorOmitted "ALTREP" (ParamValueUnquoted "foo" :| []) (ParameterParseErrorUnquotedParameterFound "foo")
                 ]
+            ),
+            ( [relfile|unreadable-parameters-of-event.ics|],
+              map
+                (ICalParseFixableErrorCalendar . CalendarParseFixableErrorProperty . PropertyFixableErrorPropertyType . PropertyTypeFixableErrorParameter)
+                [ ParameterParseFixableErrorOmitted "SENT-BY" ("bob" :| []) (ParameterParseErrorUnquotedParameterFound "bob"),
+                  ParameterParseFixableErrorOmitted "ALTREP" ("foo" :| []) (ParameterParseErrorUnquotedParameterFound "foo"),
+                  ParameterParseFixableErrorOmitted "RSVP" ("maybe" :| []) (ParameterParseErrorUnknownRSVPExpectation "maybe")
+                ]
+            ),
+            ( [relfile|alarm-trigger-unknown-related.ics|],
+              [ ICalParseFixableErrorCalendar
+                  ( CalendarParseFixableErrorProperty
+                      ( PropertyFixableErrorPropertyType
+                          ( PropertyTypeFixableErrorParameter
+                              (ParameterParseFixableErrorOmitted "RELATED" ("MIDDLE" :| []) (ParameterParseErrorUnknownAlarmTriggerRelationship "MIDDLE"))
+                          )
+                      )
+                  )
+              ]
+            ),
+            ( [relfile|unreadable-range.ics|],
+              [ ICalParseFixableErrorCalendar
+                  ( CalendarParseFixableErrorProperty
+                      ( PropertyFixableErrorPropertyType
+                          ( PropertyTypeFixableErrorParameter
+                              (ParameterParseFixableErrorOmitted "RANGE" ("THISANDPRIOR" :| []) (ParameterParseErrorUnknownRecurrenceIdentifierRange "THISANDPRIOR"))
+                          )
+                      )
+                  )
+              ]
             ),
             -- [check:tag PropertyTypeFixableErrorParameter] Make sure that this still reaches the error.
             -- [check:tag ParameterParseFixableErrorMultipleParametersFound] Make sure that this still reaches the error.
@@ -898,13 +996,12 @@ spec = do
                   )
               ]
             ),
-            -- [check:tag ParameterParseFixableErrorNotMailtoURIOmitted] Make sure that this still reaches the error.
             ( [relfile|sent-by-not-mailto.ics|],
               [ ICalParseFixableErrorCalendar
                   ( CalendarParseFixableErrorProperty
                       ( PropertyFixableErrorPropertyType
                           ( PropertyTypeFixableErrorParameter
-                              (ParameterParseFixableErrorNotMailtoURIOmitted "SENT-BY" "http://example.com/a")
+                              (ParameterParseFixableErrorOmitted "SENT-BY" (ParamValueQuoted "http://example.com/a" :| []) (ParameterParseErrorNotMailtoURI "SENT-BY" "http://example.com/a"))
                           )
                       )
                   )
@@ -915,21 +1012,20 @@ spec = do
                   ( CalendarParseFixableErrorProperty
                       ( PropertyFixableErrorPropertyType
                           ( PropertyTypeFixableErrorParameter
-                              (ParameterParseFixableErrorNotMailtoURIOmitted "SENT-BY" "http://example.com/a")
+                              (ParameterParseFixableErrorOmitted "SENT-BY" (ParamValueQuoted "http://example.com/a" :| []) (ParameterParseErrorNotMailtoURI "SENT-BY" "http://example.com/a"))
                           )
                       )
                   )
               ]
             ),
             -- [check:tag ParameterParseFixableErrorUnderscoresInLanguageTag] Make sure that this still reaches the error.
-            -- [check:tag ParameterParseFixableErrorNotLanguageTagOmitted] Make sure that this still reaches the error.
             ( [relfile|language-in-quotes.ics|],
               map
                 (ICalParseFixableErrorCalendar . CalendarParseFixableErrorProperty . PropertyFixableErrorPropertyType . PropertyTypeFixableErrorParameter)
                 [ ParameterParseFixableErrorQuotedValue "LANGUAGE" "en_US",
                   ParameterParseFixableErrorUnderscoresInLanguageTag "en_US",
                   ParameterParseFixableErrorQuotedValue "LANGUAGE" "en-US",
-                  ParameterParseFixableErrorNotLanguageTagOmitted "no: tag"
+                  ParameterParseFixableErrorOmitted "LANGUAGE" (ParamValueQuoted "no: tag" :| []) (ParameterParseErrorNotLanguageTag "no: tag")
                 ]
             ),
             -- [check:tag PropertyTypeFixableErrorRecurrenceRuleHasBothUntilAndCount] Make sure that this still reaches the error.

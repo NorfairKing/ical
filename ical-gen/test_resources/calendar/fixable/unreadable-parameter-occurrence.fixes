@@ -1,14 +1,14 @@
-An occurrence of a repeated parameter does not parse, so it was omitted: ParamName {unParamName = "RSVP"} ParamValueUnquoted "maybe" :| []
+A parameter value does not parse, so it was omitted: ParamName {unParamName = "RSVP"} ParamValueUnquoted "maybe" :| []
 Unknown RSVP Value:
 ParamValueUnquoted "maybe"
 
 
-An occurrence of a repeated parameter does not parse, so it was omitted: ParamName {unParamName = "RSVP"} ParamValueUnquoted "maybe" :| []
+A parameter value does not parse, so it was omitted: ParamName {unParamName = "RSVP"} ParamValueUnquoted "maybe" :| []
 Unknown RSVP Value:
 ParamValueUnquoted "maybe"
 
 
-An occurrence of a repeated parameter does not parse, so it was omitted: ParamName {unParamName = "ALTREP"} ParamValueUnquoted "foo" :| []
+A parameter value does not parse, so it was omitted: ParamName {unParamName = "ALTREP"} ParamValueUnquoted "foo" :| []
 An unquoted parameter value found where a quoted one was expected.
 value:
 "foo"

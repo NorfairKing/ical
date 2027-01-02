@@ -581,6 +581,12 @@ spec = do
   describe "DateTimeStart" $ do
     genValidSpec @DateTimeStart
     propertySpec @DateTimeStart
+    propertyRefusesSpec @DateTimeStart "DTSTART;VALUE=\"A B\":20200102" (PropertyParseErrorPropertyType (PropertyTypeParseErrorParameter (ParameterParseErrorInvalidValue "A B")))
+    -- A VALUE that does not parse is only omitted beside one that does.
+    propertyFixesSpec
+      "DTSTART;VALUE=DATE;VALUE=\"A B\":20200102"
+      (DateTimeStartDate (Date (fromGregorian 2020 1 2)))
+      (PropertyFixableErrorPropertyType (PropertyTypeFixableErrorParameter (ParameterParseFixableErrorOmitted "VALUE" [ParamValueQuoted "A B"] (ParameterParseErrorInvalidValue "A B"))) :| [])
     it "gives the reason for refusing a second 60 in UTC that is not a leap second" $
       runConform (propertyContentLineP "DTSTART:20200102T120060Z" :: Conform PropertyParseError PropertyFixableError Void DateTimeStart)
         `shouldBe` Left (HaltedBecauseOfStrictness (PropertyFixableErrorPropertyType (PropertyTypeFixableErrorNotLeapSecond "20200102T120060Z")))
@@ -765,6 +771,13 @@ spec = do
   describe "Organizer" $ do
     genValidSpec @Organizer
     propertySpec @Organizer
+    -- Each occurrence is reported, also if none of them parses.
+    propertyFixesSpec
+      "ORGANIZER;SENT-BY=\"http://e.com/a\";SENT-BY=bob:mailto:o@e.com"
+      (makeOrganizer "mailto:o@e.com")
+      ( PropertyFixableErrorPropertyType (PropertyTypeFixableErrorParameter (ParameterParseFixableErrorOmitted "SENT-BY" [ParamValueQuoted "http://e.com/a"] (ParameterParseErrorNotMailtoURI "SENT-BY" "http://e.com/a")))
+          :| [PropertyFixableErrorPropertyType (PropertyTypeFixableErrorParameter (ParameterParseFixableErrorOmitted "SENT-BY" ["bob"] (ParameterParseErrorUnquotedParameterFound "bob")))]
+      )
 
     -- [section 3.8.4.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4.3)
     --
@@ -1835,7 +1848,27 @@ spec = do
   describe "Attendee" $ do
     genValidSpec @Attendee
     propertySpec @Attendee
-    propertyRefusesSpec @Attendee "ATTENDEE;MEMBER=jane:mailto:a@example.com" (PropertyParseErrorPropertyType (PropertyTypeParseErrorParameter (ParameterParseErrorUnquotedParameterFound "jane")))
+    propertyFixesSpec
+      "ATTENDEE;MEMBER=jane:mailto:a@example.com"
+      (makeAttendee "mailto:a@example.com")
+      (PropertyFixableErrorPropertyType (PropertyTypeFixableErrorParameter (ParameterParseFixableErrorOmitted "MEMBER" ["jane"] (ParameterParseErrorUnquotedParameterFound "jane"))) :| [])
+    -- The good values of a list are kept.
+    propertyFixesSpec
+      "ATTENDEE;MEMBER=\"mailto:b@example.com\",jane,\"mailto:c@example.com\":mailto:a@example.com"
+      ( (makeAttendee "mailto:a@example.com")
+          { attendeeMemberships = [Membership "mailto:b@example.com", Membership "mailto:c@example.com"]
+          }
+      )
+      (PropertyFixableErrorPropertyType (PropertyTypeFixableErrorParameter (ParameterParseFixableErrorOmitted "MEMBER" ["jane"] (ParameterParseErrorUnquotedParameterFound "jane"))) :| [])
+    propertyFixesSpec
+      "ATTENDEE;MEMBER=jane,\"mailto:b@example.com\";MEMBER=\"mailto:c@example.com\":mailto:a@example.com"
+      ( (makeAttendee "mailto:a@example.com")
+          { attendeeMemberships = [Membership "mailto:b@example.com", Membership "mailto:c@example.com"]
+          }
+      )
+      ( PropertyFixableErrorListParameterRepeated "MEMBER" [["jane", ParamValueQuoted "mailto:b@example.com"], [ParamValueQuoted "mailto:c@example.com"]]
+          :| [PropertyFixableErrorPropertyType (PropertyTypeFixableErrorParameter (ParameterParseFixableErrorOmitted "MEMBER" ["jane"] (ParameterParseErrorUnquotedParameterFound "jane")))]
+      )
 
     -- [section 3.8.4.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4.1)
     --
@@ -2136,21 +2169,21 @@ spec = do
           { attendeeMemberships = [Membership "mailto:a@example.com"]
           }
       )
-      (PropertyFixableErrorPropertyType (PropertyTypeFixableErrorParameter (ParameterParseFixableErrorUnparsableOccurrenceOmitted "MEMBER" ["foo"] (ParameterParseErrorUnquotedParameterFound "foo"))) :| [])
+      (PropertyFixableErrorPropertyType (PropertyTypeFixableErrorParameter (ParameterParseFixableErrorOmitted "MEMBER" ["foo"] (ParameterParseErrorUnquotedParameterFound "foo"))) :| [])
     propertyFixesSpec
       "ATTENDEE;MEMBER=\"mailto:a@example.com\";MEMBER=foo:mailto:c@example.com"
       ( (makeAttendee "mailto:c@example.com")
           { attendeeMemberships = [Membership "mailto:a@example.com"]
           }
       )
-      (PropertyFixableErrorPropertyType (PropertyTypeFixableErrorParameter (ParameterParseFixableErrorUnparsableOccurrenceOmitted "MEMBER" ["foo"] (ParameterParseErrorUnquotedParameterFound "foo"))) :| [])
+      (PropertyFixableErrorPropertyType (PropertyTypeFixableErrorParameter (ParameterParseFixableErrorOmitted "MEMBER" ["foo"] (ParameterParseErrorUnquotedParameterFound "foo"))) :| [])
     propertyFixesSpec
       "ATTENDEE;MEMBER=\"mailto:a@example.com\";MEMBER=foo;MEMBER=\"mailto:b@example.com\":mailto:c@example.com"
       ( (makeAttendee "mailto:c@example.com")
           { attendeeMemberships = [Membership "mailto:a@example.com", Membership "mailto:b@example.com"]
           }
       )
-      ( PropertyFixableErrorPropertyType (PropertyTypeFixableErrorParameter (ParameterParseFixableErrorUnparsableOccurrenceOmitted "MEMBER" ["foo"] (ParameterParseErrorUnquotedParameterFound "foo")))
+      ( PropertyFixableErrorPropertyType (PropertyTypeFixableErrorParameter (ParameterParseFixableErrorOmitted "MEMBER" ["foo"] (ParameterParseErrorUnquotedParameterFound "foo")))
           :| [PropertyFixableErrorListParameterRepeated "MEMBER" [[ParamValueQuoted "mailto:a@example.com"], [ParamValueQuoted "mailto:b@example.com"]]]
       )
     propertyFixesSpec
@@ -2159,28 +2192,28 @@ spec = do
           { attendeeDelegatees = [Delegatee "mailto:a@example.com"]
           }
       )
-      (PropertyFixableErrorPropertyType (PropertyTypeFixableErrorParameter (ParameterParseFixableErrorUnparsableOccurrenceOmitted "DELEGATED-TO" [""] (ParameterParseErrorUnquotedParameterFound ""))) :| [])
+      (PropertyFixableErrorPropertyType (PropertyTypeFixableErrorParameter (ParameterParseFixableErrorOmitted "DELEGATED-TO" [""] (ParameterParseErrorUnquotedParameterFound ""))) :| [])
     propertyFixesSpec
       "ATTENDEE;DELEGATED-TO=\"mailto:a@example.com\";DELEGATED-TO=:mailto:c@example.com"
       ( (makeAttendee "mailto:c@example.com")
           { attendeeDelegatees = [Delegatee "mailto:a@example.com"]
           }
       )
-      (PropertyFixableErrorPropertyType (PropertyTypeFixableErrorParameter (ParameterParseFixableErrorUnparsableOccurrenceOmitted "DELEGATED-TO" [""] (ParameterParseErrorUnquotedParameterFound ""))) :| [])
+      (PropertyFixableErrorPropertyType (PropertyTypeFixableErrorParameter (ParameterParseFixableErrorOmitted "DELEGATED-TO" [""] (ParameterParseErrorUnquotedParameterFound ""))) :| [])
     propertyFixesSpec
       "ATTENDEE;RSVP=maybe;RSVP=TRUE:mailto:c@example.com"
       ( (makeAttendee "mailto:c@example.com")
           { attendeeRSVPExpectation = RSVPExpectationTrue
           }
       )
-      (PropertyFixableErrorPropertyType (PropertyTypeFixableErrorParameter (ParameterParseFixableErrorUnparsableOccurrenceOmitted "RSVP" ["maybe"] (ParameterParseErrorUnknownRSVPExpectation "maybe"))) :| [])
+      (PropertyFixableErrorPropertyType (PropertyTypeFixableErrorParameter (ParameterParseFixableErrorOmitted "RSVP" ["maybe"] (ParameterParseErrorUnknownRSVPExpectation "maybe"))) :| [])
     propertyFixesSpec
       "ATTENDEE;RSVP=TRUE;RSVP=maybe:mailto:c@example.com"
       ( (makeAttendee "mailto:c@example.com")
           { attendeeRSVPExpectation = RSVPExpectationTrue
           }
       )
-      (PropertyFixableErrorPropertyType (PropertyTypeFixableErrorParameter (ParameterParseFixableErrorUnparsableOccurrenceOmitted "RSVP" ["maybe"] (ParameterParseErrorUnknownRSVPExpectation "maybe"))) :| [])
+      (PropertyFixableErrorPropertyType (PropertyTypeFixableErrorParameter (ParameterParseFixableErrorOmitted "RSVP" ["maybe"] (ParameterParseErrorUnknownRSVPExpectation "maybe"))) :| [])
     -- An EMAIL has one value, and can be repeated instead.
     --
     -- [RFC 7986 section 6.2](https://datatracker.ietf.org/doc/html/rfc7986#section-6.2)
@@ -2954,7 +2987,7 @@ spec = do
           imageAlternateTextRepresentation = Nothing,
           imageDisplay = [DisplayGraphic]
         }
-      (PropertyFixableErrorPropertyType (PropertyTypeFixableErrorParameter (ParameterParseFixableErrorUnparsableOccurrenceOmitted "DISPLAY" [""] (ParameterParseErrorInvalidValue ""))) :| [])
+      (PropertyFixableErrorPropertyType (PropertyTypeFixableErrorParameter (ParameterParseFixableErrorOmitted "DISPLAY" [""] (ParameterParseErrorInvalidValue ""))) :| [])
     propertyFixesSpec
       "IMAGE;VALUE=URI;DISPLAY=GRAPHIC;DISPLAY=\"A B\":https://example.com/a.png"
       Image
@@ -2963,7 +2996,7 @@ spec = do
           imageAlternateTextRepresentation = Nothing,
           imageDisplay = [DisplayGraphic]
         }
-      (PropertyFixableErrorPropertyType (PropertyTypeFixableErrorParameter (ParameterParseFixableErrorUnparsableOccurrenceOmitted "DISPLAY" [ParamValueQuoted "A B"] (ParameterParseErrorInvalidValue "A B"))) :| [])
+      (PropertyFixableErrorPropertyType (PropertyTypeFixableErrorParameter (ParameterParseFixableErrorOmitted "DISPLAY" [ParamValueQuoted "A B"] (ParameterParseErrorInvalidValue "A B"))) :| [])
     propertyRefusesSpec @Image "IMAGE;VALUE=TEXT:foo" (PropertyParseErrorValueMismatch "IMAGE" (Just ValueDataTypeText) Nothing [ValueDataTypeURI, ValueDataTypeBinary])
     propertyRefusesSpec @Image "IMAGE:https://example.com/a.png" (PropertyParseErrorValueMismatch "IMAGE" Nothing Nothing [ValueDataTypeURI, ValueDataTypeBinary])
 
@@ -3217,14 +3250,14 @@ spec = do
           { conferenceFeatures = [FeatureVideo]
           }
       )
-      (PropertyFixableErrorPropertyType (PropertyTypeFixableErrorParameter (ParameterParseFixableErrorUnparsableOccurrenceOmitted "FEATURE" [""] (ParameterParseErrorInvalidValue ""))) :| [])
+      (PropertyFixableErrorPropertyType (PropertyTypeFixableErrorParameter (ParameterParseFixableErrorOmitted "FEATURE" [""] (ParameterParseErrorInvalidValue ""))) :| [])
     propertyFixesSpec
       "CONFERENCE;VALUE=URI;FEATURE=VIDEO;FEATURE=\"A B\":https://example.com/chat"
       ( (makeConference "https://example.com/chat")
           { conferenceFeatures = [FeatureVideo]
           }
       )
-      (PropertyFixableErrorPropertyType (PropertyTypeFixableErrorParameter (ParameterParseFixableErrorUnparsableOccurrenceOmitted "FEATURE" [ParamValueQuoted "A B"] (ParameterParseErrorInvalidValue "A B"))) :| [])
+      (PropertyFixableErrorPropertyType (PropertyTypeFixableErrorParameter (ParameterParseFixableErrorOmitted "FEATURE" [ParamValueQuoted "A B"] (ParameterParseErrorInvalidValue "A B"))) :| [])
 
     -- [RFC 7986 section 3](https://datatracker.ietf.org/doc/html/rfc7986#section-3)
     --
@@ -3429,6 +3462,14 @@ spec = do
   describe "Link" $ do
     genValidSpec @Link
     propertySpec @Link
+    -- A LINK needs only one LINKREL that parses.
+    propertyFixesSpec
+      "LINK;LINKREL=about;LINKREL=a b;VALUE=UID:a"
+      (makeLink (LinkRelationToken "about") (LinkTargetUID (UID "a")))
+      (PropertyFixableErrorPropertyType (PropertyTypeFixableErrorParameter (ParameterParseFixableErrorOmitted "LINKREL" ["a b"] (ParameterParseErrorInvalidValue "a b"))) :| [])
+    propertyRefusesSpec @Link
+      "LINK;LINKREL=a b;VALUE=UID:a"
+      (PropertyParseErrorPropertyType (PropertyTypeParseErrorParameter (ParameterParseErrorInvalidValue "a b")))
     -- [RFC 9253 section 8.2](https://datatracker.ietf.org/doc/html/rfc9253#section-8.2)
     --
     -- @
@@ -3877,17 +3918,35 @@ spec = do
           { otherPropertyValue = OtherPropertyValueText "x",
             otherPropertyParameters = M.singleton "DELEGATED-FROM" ((ParamValueQuoted "mailto:a@example.com" :| [ParamValueQuoted "mailto:b@example.com"]) :| [])
           }
-    it "refuses a parameter that RFC 5545 defines, with a value outside of its grammar, even when parsing leniently" $
+    it "omits a parameter that RFC 5545 defines, with a value outside of its grammar, when parsing leniently" $
+      runConformLenient
+        ( otherPropertyP
+            ContentLineValue
+              { contentLineValueParams = M.singleton "RSVP" ((ParamValueUnquoted "a" :| []) :| []),
+                contentLineValueRaw = "x"
+              }
+        )
+        `shouldBe` Right
+          ( OtherProperty
+              { otherPropertyValue = OtherPropertyValueText "x",
+                otherPropertyParameters = M.empty
+              },
+            Notes
+              { notesFixableErrors = [PropertyTypeFixableErrorParameter (ParameterParseFixableErrorOmitted "RSVP" ["a"] (ParameterParseErrorUnknownRSVPExpectation "a"))],
+                notesWarnings = []
+              }
+          )
+    it "refuses an ENCODING that it does not know, even when parsing leniently" $
       fmap
         fst
         ( runConformLenient $
             otherPropertyP
               ContentLineValue
-                { contentLineValueParams = M.singleton "RSVP" ((ParamValueUnquoted "a" :| []) :| []),
+                { contentLineValueParams = M.singleton "ENCODING" ((ParamValueUnquoted "a" :| []) :| []),
                   contentLineValueRaw = "x"
                 }
         )
-        `shouldBe` Left (PropertyTypeParseErrorParameter (ParameterParseErrorUnknownRSVPExpectation (ParamValueUnquoted "a")))
+        `shouldBe` Left (PropertyTypeParseErrorParameter (ParameterParseErrorUnknownEncoding (ParamValueUnquoted "a")))
     it "says which value it cannot parse when none of the occurrences of a parameter parses" $
       runConformStrict
         ( otherPropertyP
@@ -3896,7 +3955,15 @@ spec = do
                 contentLineValueRaw = "x"
               }
         )
-        `shouldBe` Left (Left (PropertyTypeParseErrorParameter (ParameterParseErrorUnknownRSVPExpectation (ParamValueUnquoted "a"))))
+        `shouldBe` Left
+          ( Right
+              Notes
+                { notesFixableErrors =
+                    [ PropertyTypeFixableErrorParameter (ParameterParseFixableErrorOmitted "RSVP" ["a"] (ParameterParseErrorUnknownRSVPExpectation "a"))
+                    ],
+                  notesWarnings = []
+                }
+          )
     it "unquotes a quoted PARTSTAT when parsing leniently" $
       fmap
         fst

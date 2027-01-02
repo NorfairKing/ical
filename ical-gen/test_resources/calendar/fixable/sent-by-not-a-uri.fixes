@@ -1,18 +1,24 @@
-A parameter was omitted because its value must be a mailto URI, but is not.
+A parameter value does not parse, so it was omitted: ParamName {unParamName = "SENT-BY"} ParamValueQuoted "a@example.com" :| []
+A parameter value must be a mailto URI, but is not.
 parameter:
 ParamName {unParamName = "SENT-BY"}
 value:
 "a@example.com"
 
-A parameter was omitted because its value must be a mailto URI, but is not.
+
+A parameter value does not parse, so it was omitted: ParamName {unParamName = "SENT-BY"} ParamValueQuoted "" :| []
+A parameter value must be a mailto URI, but is not.
 parameter:
 ParamName {unParamName = "SENT-BY"}
 value:
 ""
 
-A parameter was omitted because its value must be a mailto URI, but is not.
+
+A parameter value does not parse, so it was omitted: ParamName {unParamName = "SENT-BY"} ParamValueQuoted "c@example.com" :| []
+A parameter value must be a mailto URI, but is not.
 parameter:
 ParamName {unParamName = "SENT-BY"}
 value:
 "c@example.com"
+
 

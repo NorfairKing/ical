@@ -10,21 +10,22 @@ module ICal.Parameter.Known
 where
 
 import Conformance
-import Control.Monad (forM_)
-import Data.Bifunctor (first)
 import Data.Either (partitionEithers)
 import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.List.NonEmpty as NE
 import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as M
+import Data.Maybe (catMaybes)
 import Data.Proxy
 import Data.Void
 import ICal.ContentLine
 import ICal.Parameter
 import ICal.Repair
 
--- | Omit the occurrences of a parameter that do not parse, unless none of them
--- does.
+-- | Omit the occurrences of a parameter that do not parse.
+--
+-- If none of them does, then this keeps the last one, because whether that can
+-- be omitted or costs the property depends on the parameter.
 --
 -- [section 3.8.8.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.8.2)
 --
@@ -36,14 +37,18 @@ withoutUnparsableOccurrencesP ::
   NonEmpty (NonEmpty ParamValue) ->
   Conform Void ParameterParseFixableError Void (NonEmpty (NonEmpty ParamValue))
 withoutUnparsableOccurrencesP name occurrences = do
-  let tryOut :: NonEmpty ParamValue -> Either (NonEmpty ParamValue, ParameterParseError) (NonEmpty ParamValue)
-      tryOut values = first ((,) values) $ values <$ runConformLenient (knownParameterFixP name values)
+  let tryOut :: NonEmpty ParamValue -> Either [ParameterParseFixableError] (NonEmpty ParamValue)
+      tryOut values = case runConformLenient (knownParameterFixP name values) of
+        Left err -> Left [ParameterParseFixableErrorOmitted name values err]
+        Right (Nothing, notes) -> Left (notesFixableErrors notes)
+        Right (Just _, _) -> Right values
   let (errors, parsable) = partitionEithers $ map tryOut $ NE.toList occurrences
   case NE.nonEmpty parsable of
-    Nothing -> pure occurrences
+    Nothing -> do
+      mapM_ emitFixableError $ concat $ take (length occurrences - 1) errors
+      pure $ pure $ NE.last occurrences
     Just kept -> do
-      forM_ errors $ \(values, err) ->
-        emitFixableError $ ParameterParseFixableErrorUnparsableOccurrenceOmitted name values err
+      mapM_ emitFixableError $ concat errors
       pure kept
 
 -- | Keep the values of a parameter as they are written if they are valid, and
@@ -78,6 +83,7 @@ knownParameterFixP name values =
 -- [check:tag KnownParameters] Keep this in sync with the parameters in
 -- ICal.Parameter and with the generator of the parameters of an
 -- OtherProperty.
+-- That generator has no VALUE, because it belongs to the value of the property.
 knownParameterParsers ::
   Map
     ParamName
@@ -103,6 +109,7 @@ knownParameterParsers =
       singleParameterP (Proxy :: Proxy RSVPExpectation),
       singleParameterP (Proxy :: Proxy SentBy),
       singleParameterP (Proxy :: Proxy TimeZoneIdentifierParam),
+      singleParameterP (Proxy :: Proxy ValueDataType),
       listParameterP (Proxy :: Proxy Display),
       singleParameterP (Proxy :: Proxy Email),
       listParameterP (Proxy :: Proxy Feature),
@@ -156,5 +163,7 @@ listParameterP ::
   (ParamName, NonEmpty ParamValue -> Conform ParameterParseError ParameterParseFixableError Void (Maybe (NonEmpty ParamValue)))
 listParameterP proxy =
   ( parameterName proxy,
-    fmap Just . traverse (\value -> parameterB <$> (parameterP value :: Conform ParameterParseError ParameterParseFixableError Void param))
+    \values -> do
+      parameters <- infallible $ catMaybes <$> mapM parameterOrOmittedP (NE.toList values)
+      pure $ NE.map (\parameter -> parameterB (parameter :: param)) <$> NE.nonEmpty parameters
   )

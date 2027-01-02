@@ -1,1 +1,3 @@
-Property omitted because it did not parse: ContentLine {contentLineName = ContentLineName {unContentLineName = "ATTACH"}, contentLineValue = ContentLineValue {contentLineValueParams = fromList [(ParamName {unParamName = "FMTTYPE"},(ParamValueUnquoted "text" :| []) :| [])], contentLineValueRaw = "https://example.com/a.txt"}} Invalid parameter value: ParamValueUnquoted "text"
+A parameter value does not parse, so it was omitted: ParamName {unParamName = "FMTTYPE"} ParamValueUnquoted "text" :| []
+Invalid parameter value: ParamValueUnquoted "text"
+

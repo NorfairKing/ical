@@ -756,7 +756,9 @@ propertyParamWithDefaultP ::
 propertyParamWithDefaultP defaultValue clv = fromMaybe defaultValue <$> propertyParamP clv
 
 -- | The values of a parameter that the property requires, and that has no
--- default.
+-- default, without those that do not parse.
+--
+-- The property is refused if that leaves none.
 requiredPropertyParamsP ::
   forall param.
   (IsParameter param) =>
@@ -770,7 +772,10 @@ requiredPropertyParamsP ::
 requiredPropertyParamsP name clv =
   propertyParamListP clv >>= \case
     param : params -> pure (param :| params)
-    [] -> unfixableError $ PropertyParseErrorMissingParameter name (parameterName (Proxy :: Proxy param))
+    [] -> case lookupParam (contentLineValueParams clv) of
+      Nothing -> unfixableError $ PropertyParseErrorMissingParameter name (parameterName (Proxy :: Proxy param))
+      -- None of the values parses, so this only fails with the reason.
+      Just unparsable -> pure <$> conformMapAll (PropertyParseErrorPropertyType . PropertyTypeParseErrorParameter) (PropertyFixableErrorPropertyType . PropertyTypeFixableErrorParameter) id unparsable
 
 propertyParamListP ::
   (IsParameter param) =>
@@ -781,9 +786,10 @@ propertyParamListP ::
     Void
     [param]
 propertyParamListP clv =
-  conformMapAll (PropertyParseErrorPropertyType . PropertyTypeParseErrorParameter) (PropertyFixableErrorPropertyType . PropertyTypeFixableErrorParameter) id $
-    listParam $
-      contentLineValueParams clv
+  infallible $
+    conformMapAll id (PropertyFixableErrorPropertyType . PropertyTypeFixableErrorParameter) id $
+      listParam $
+        contentLineValueParams clv
 
 -- | A delimiter of a component, which has no parameters.
 --

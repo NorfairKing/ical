@@ -22,9 +22,8 @@ spec = do
     it "has exactly the properties in knownPropertyNames" $
       M.keysSet specifiedParameters `shouldBe` knownPropertyNames
 
-    it "has exactly VALUE and the parameters in knownParameterParsers" $
-      -- The parsers do not include VALUE, because it belongs to the value.
-      S.unions (M.elems specifiedParameters) `shouldBe` S.insert "VALUE" (M.keysSet knownParameterParsers)
+    it "has exactly the parameters in knownParameterParsers" $
+      S.unions (M.elems specifiedParameters) `shouldBe` M.keysSet knownParameterParsers
 
   -- One calendar already has every property, in many components.
   modifyMaxSuccess (`div` 10) $

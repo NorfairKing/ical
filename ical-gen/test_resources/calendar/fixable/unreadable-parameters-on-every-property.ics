@@ -1,0 +1,46 @@
+BEGIN:VCALENDAR
+PRODID:Example
+VERSION:2.0
+NAME;ALTREP=not valid!;LANGUAGE=not valid!:Work
+BEGIN:VEVENT
+UID:a
+DTSTAMP:20200101T120000Z
+DTSTART:20200102T120000Z
+DTEND:20200102T130000Z
+RECURRENCE-ID;RANGE=not valid!:20200102T120000Z
+ATTACH;FMTTYPE=not valid!:https://example.com/a.txt
+ATTENDEE;CUTYPE=not valid!;DELEGATED-FROM=not valid!;DELEGATED-TO=not valid!;DIR=not valid!;LANGUAGE=not valid!;MEMBER=not valid!;PARTSTAT=not valid!;ROLE=not valid!;RSVP=not valid!;SENT-BY=not valid!;CN=Bob;EMAIL=c@example.com:mailto:b@example.com
+CATEGORIES;LANGUAGE=not valid!:MEETING
+COMMENT;ALTREP=not valid!;LANGUAGE=not valid!:Bring a pen
+CONFERENCE;FEATURE=not valid!;LANGUAGE=not valid!;LABEL=Chat;VALUE=URI:https://example.com/chat
+CONTACT;ALTREP=not valid!;LANGUAGE=not valid!:Jane
+DESCRIPTION;ALTREP=not valid!;LANGUAGE=not valid!:We meet
+IMAGE;ALTREP=not valid!;DISPLAY=not valid!;FMTTYPE=not valid!;VALUE=URI:https://example.com/a.png
+LINK;FMTTYPE=not valid!;LANGUAGE=not valid!;LINKREL=not valid!;LINKREL=related;LABEL=More;VALUE=URI:https://example.com/more
+LOCATION;ALTREP=not valid!;LANGUAGE=not valid!:Upstairs
+ORGANIZER;DIR=not valid!;LANGUAGE=not valid!;SENT-BY=not valid!;CN=Jane;EMAIL=d@example.com:mailto:a@example.com
+RELATED-TO;GAP=not valid!;RELTYPE=not valid!:b
+REQUEST-STATUS;LANGUAGE=not valid!:2.0;Success
+RESOURCES;ALTREP=not valid!;LANGUAGE=not valid!:PROJECTOR
+SUMMARY;ALTREP=not valid!;LANGUAGE=not valid!:Meeting
+X-FOO;RSVP=not valid!:bar
+BEGIN:VALARM
+ACTION:AUDIO
+TRIGGER;RELATED=not valid!:-PT15M
+END:VALARM
+END:VEVENT
+BEGIN:VFREEBUSY
+UID:c
+DTSTAMP:20200101T120000Z
+FREEBUSY;FBTYPE=not valid!:20200102T120000Z/PT1H
+END:VFREEBUSY
+BEGIN:VTIMEZONE
+TZID:Example
+BEGIN:STANDARD
+DTSTART:19700101T000000
+TZOFFSETFROM:+0000
+TZOFFSETTO:+0000
+TZNAME;LANGUAGE=not valid!:EXT
+END:STANDARD
+END:VTIMEZONE
+END:VCALENDAR

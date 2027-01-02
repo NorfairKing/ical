@@ -1115,6 +1115,12 @@ spec = do
       (ParamValueQuoted "Web video chat, access code=76543")
       (Label (ParamValueQuoted "Web video chat, access code=76543"))
 
+  describe "isNeededToReadValue" $ do
+    it "is true for the parameters that say how to read the value" $
+      map isNeededToReadValue ["ENCODING", "TZID", "VALUE"] `shouldBe` [True, True, True]
+    it "is false for a parameter that only adds to the property" $
+      isNeededToReadValue "RSVP" `shouldBe` False
+
   describe "displayException" $
     it "renders every ParameterParseError the same way as before" $
       pureGoldenStringFile "test_resources/error/parameter-parse-error.txt" $
