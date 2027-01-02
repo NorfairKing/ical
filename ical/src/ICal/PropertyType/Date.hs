@@ -13,6 +13,7 @@ module ICal.PropertyType.Date
     dateB,
     dateP,
     withoutTimeZoneIdentifierP,
+    reportUTCValuesOmitted,
     endsInUTCDesignator,
 
     -- * Computation
@@ -155,6 +156,23 @@ withoutTimeZoneIdentifierP clv = do
   let params = contentLineValueParams clv
   forM_ (M.lookup name params) $ mapM_ $ emitFixableError . PropertyTypeFixableErrorParameterOmitted name
   pure clv {contentLineValueParams = M.delete name params}
+
+-- | Report each value in UTC that is left out of a list with a TZID.
+--
+-- Such a list contradicts itself, because the TZID must not apply to the values
+-- in UTC.
+-- Without the TZID, the other values would be floating, which can be another
+-- time for each of them, so it is the values in UTC that are left out.
+--
+-- [section 3.2.19](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.19)
+--
+-- @
+-- The "TZID" property parameter MUST NOT be applied to DATE
+-- properties and DATE-TIME or TIME properties whose time values are
+-- specified in UTC.
+-- @
+reportUTCValuesOmitted :: [Text] -> Conform Void PropertyTypeFixableError Void ()
+reportUTCValuesOmitted = mapM_ $ emitFixableError . PropertyTypeFixableErrorUTCValueOmitted
 
 -- | Whether a time says that it is in UTC.
 --
