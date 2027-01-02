@@ -2690,9 +2690,10 @@ spec = do
         "RDATE;TZID=America/New_York;VALUE=PERIOD:19960405T000000Z/P1W,19960405T000000Z/P2W"
         (RecurrenceDateTimesPeriods (NES.fromList [utcPeriod, PeriodUTC $ UTCPeriodStartDuration (WholeUTCTime (fromGregorian 1996 04 05) 0) (DurationWeek (DurWeek SignPositive 2))]))
         (PropertyFixableErrorPropertyType (PropertyTypeFixableErrorParameterOmitted "TZID" (ParamValueUnquoted "America/New_York" :| [])) :| [])
-      propertyRefusesSpec @RecurrenceDateTimes
+      propertyFixesSpec
         "RDATE;TZID=America/New_York;VALUE=PERIOD:19960405T000000Z/P1W,19960404T010000/P1W"
-        (PropertyParseErrorPropertyType (PropertyTypeParseErrorUnparseablePeriod "19960405T000000Z/P1W,19960404T010000/P1W"))
+        (RecurrenceDateTimesPeriods (NES.singleton (PeriodZoned "America/New_York" withDuration)))
+        (PropertyFixableErrorPropertyType (PropertyTypeFixableErrorUTCValueOmitted "19960405T000000Z/P1W") :| [])
       propertyFixesSpec
         "RDATE;TZID=A,B;VALUE=PERIOD:19960403T020000/19960403T040000,19960404T010000/P1W"
         (RecurrenceDateTimesPeriods (NES.fromList [PeriodZoned "A" explicit, PeriodZoned "A" withDuration]))
@@ -4227,6 +4228,7 @@ spec = do
     it "keeps the other values of an RDATE"
       $ forM_
         ( [ ("RDATE;VALUE=PERIOD:20200101T000000Z/PT1H,a", "RDATE;VALUE=PERIOD:20200101T000000Z/PT1H"),
+            ("RDATE;TZID=A;VALUE=PERIOD:20200101T000000Z/PT1H,20200102T000000/PT1H", "RDATE;TZID=A;VALUE=PERIOD:20200102T000000/PT1H"),
             ("RDATE;TZID=A:20200101T000000,20200102T000000Z", "RDATE;TZID=A:20200101T000000"),
             ("RDATE:20200101T000000Z,000000Z", "RDATE:20200101T000000Z")
           ] ::
