@@ -225,6 +225,9 @@ extra-source-files:
     test_resources/event/fixable/daily-byday-numeric.error
     test_resources/event/fixable/daily-byday-numeric.ics
     test_resources/event/fixable/daily-byday-numeric.occ
+    test_resources/event/fixable/daily-time-parts-date.error
+    test_resources/event/fixable/daily-time-parts-date.ics
+    test_resources/event/fixable/daily-time-parts-date.occ
     test_resources/event/fixable/hourly-byday-numeric.error
     test_resources/event/fixable/hourly-byday-numeric.ics
     test_resources/event/fixable/hourly-byday-numeric.occ

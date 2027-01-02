@@ -1032,6 +1032,29 @@ spec = do
             ( [relfile|rrule-without-start-todo.ics|],
               [ICalParseFixableErrorCalendar (CalendarParseFixableErrorRecurrenceRuleOmittedWithoutStart (makeRecurrenceRule FrequencyDaily))]
             ),
+            -- [check:tag CalendarParseFixableErrorRecurrenceRuleTimePartsIgnored] Make sure that this still reaches the error.
+            ( [relfile|rule-time-parts-with-date-start-event.ics|],
+              [ ICalParseFixableErrorCalendar
+                  ( CalendarParseFixableErrorRecurrenceRuleTimePartsIgnored
+                      (Date (fromGregorian 2020 1 1))
+                      (makeRecurrenceRule FrequencyDaily) {recurrenceRuleByHour = S.singleton (ByHour 9)}
+                  )
+              ]
+            ),
+            -- [check:tag CalendarParseFixableErrorRecurrenceRuleWithLoneBySetPosOmitted] Make sure that this still reaches the error.
+            ( [relfile|rule-time-parts-with-date-start-second-set-position.ics|],
+              [ ICalParseFixableErrorCalendar
+                  ( CalendarParseFixableErrorRecurrenceRuleTimePartsIgnored
+                      (Date (fromGregorian 2020 1 1))
+                      (makeRecurrenceRule FrequencyDaily)
+                        { recurrenceRuleByHour = S.fromList [ByHour 9, ByHour 17],
+                          recurrenceRuleBySetPos = S.singleton (BySetPos 2)
+                        }
+                  ),
+                ICalParseFixableErrorCalendar
+                  (CalendarParseFixableErrorRecurrenceRuleWithLoneBySetPosOmitted (makeRecurrenceRule FrequencyDaily) {recurrenceRuleBySetPos = S.singleton (BySetPos 2)})
+              ]
+            ),
             -- [check:tag CalendarParseFixableErrorEndValueTypeFixed] Make sure that this still reaches the error.
             ( [relfile|dtend-midnight-with-date-start.ics|],
               [ ICalParseFixableErrorCalendar

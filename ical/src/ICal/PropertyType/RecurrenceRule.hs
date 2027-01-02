@@ -36,6 +36,8 @@ module ICal.PropertyType.RecurrenceRule
     BySetPos (..),
     WeekStart (..),
     IsRecurrenceRulePart (..),
+    allowsBySetPos,
+    selectsOnlyInstance,
   )
 where
 
@@ -778,6 +780,13 @@ allowsBySetPos RecurrenceRule {..} =
       S.null recurrenceRuleByMonth
     ]
 
+-- | Whether a BYSETPOS selects the instance of a set that has only one
+--
+-- That instance is both the first and the last, so there is no other position
+-- that selects it.
+selectsOnlyInstance :: Set BySetPos -> Bool
+selectsOnlyInstance bySetPos = S.member (BySetPos 1) bySetPos || S.member (BySetPos (-1)) bySetPos
+
 instance NFData RecurrenceRule
 
 instance IsPropertyType RecurrenceRule where
@@ -1067,11 +1076,10 @@ ignoreForbiddenByDayNumbers frequency byWeekNo byDay =
 -- rule.
 -- @
 --
--- Without any other BYxxx rule part, that set has only one instance, which is
--- both the first and the last.
--- So a first or a last position selects every instance, as if it were not there.
--- Any other position selects none, so ignoring that one would make the rule
--- recur where it did not.
+-- Without any other BYxxx rule part, that set has only one instance.
+-- So a BYSETPOS that selects it selects every instance, as if it were not there.
+-- Any other one selects none, so ignoring it would make the rule recur where it
+-- did not.
 ignoreLoneBySetPos ::
   -- | The rule without its BYSETPOS
   RecurrenceRule ->
@@ -1079,7 +1087,7 @@ ignoreLoneBySetPos ::
   Conform PropertyTypeParseError PropertyTypeFixableError Void (Set BySetPos)
 ignoreLoneBySetPos ruleWithoutBySetPos bySetPos
   | S.null bySetPos || allowsBySetPos ruleWithoutBySetPos = pure bySetPos
-  | S.member (BySetPos 1) bySetPos || S.member (BySetPos (-1)) bySetPos = do
+  | selectsOnlyInstance bySetPos = do
       emitFixableError $ PropertyTypeFixableErrorRecurrenceRuleLoneBySetPosIgnored (recurrenceRulePartB bySetPos)
       pure S.empty
   | otherwise = unfixableError $ PropertyTypeParseErrorRecurrenceRuleLoneBySetPos (recurrenceRulePartB bySetPos)

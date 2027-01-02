@@ -135,12 +135,33 @@ instance GenValid RecurrenceRule where
 
 -- | A rule that ends like this, if it ends
 genRecurrenceRuleWith :: Maybe (Either Until Count) -> Gen RecurrenceRule
-genRecurrenceRuleWith recurrenceRuleUntilCount = do
+genRecurrenceRuleWith untilCount = do
+  bySecond <- genByPart genValid
+  byMinute <- genByPart genValid
+  byHour <- genByPart genValid
+  genRecurrenceRuleWithTimeParts bySecond byMinute byHour untilCount
+
+-- | A rule that ends like this, if it ends, and that can go with a DTSTART that
+-- is a date
+--
+-- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+--
+-- @
+-- The BYSECOND, BYMINUTE and BYHOUR rule parts MUST NOT be specified
+-- when the associated "DTSTART" property has a DATE value type.
+-- @
+genRecurrenceRuleBesideDateWith :: Maybe (Either Until Count) -> Gen RecurrenceRule
+genRecurrenceRuleBesideDateWith = genRecurrenceRuleWithTimeParts S.empty S.empty S.empty
+
+genRecurrenceRuleWithTimeParts ::
+  Set BySecond ->
+  Set ByMinute ->
+  Set ByHour ->
+  Maybe (Either Until Count) ->
+  Gen RecurrenceRule
+genRecurrenceRuleWithTimeParts recurrenceRuleBySecond recurrenceRuleByMinute recurrenceRuleByHour recurrenceRuleUntilCount = do
   recurrenceRuleFrequency <- genValid
   recurrenceRuleInterval <- genValid
-  recurrenceRuleBySecond <- genByPart genValid
-  recurrenceRuleByMinute <- genByPart genValid
-  recurrenceRuleByHour <- genByPart genValid
   recurrenceRuleByDay <-
     genByPart $
       case recurrenceRuleFrequency of

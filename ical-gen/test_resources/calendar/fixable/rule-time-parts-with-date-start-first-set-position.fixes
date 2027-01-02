@@ -1,0 +1,2 @@
+An RRULE must not have a BYSECOND, BYMINUTE or BYHOUR beside a DTSTART that is a date, so those were ignored: Date {unDate = 2020-01-01} "FREQ=DAILY;BYHOUR=9,17;BYSETPOS=1"
+Recurrence rule part BYSETPOS must only be used with another BYxxx rule part, so it was ignored, which does not change the dates: "1"

@@ -33,7 +33,7 @@ import ICal.Property
 import ICal.Property.Other
 import ICal.PropertyType
 import ICal.PropertyType.Gen
-import ICal.PropertyType.RecurrenceRule.Gen (genRecurrenceRuleWith)
+import ICal.PropertyType.RecurrenceRule.Gen (genRecurrenceRuleBesideDateWith, genRecurrenceRuleWith)
 import ICal.Shrink.Gen
 import ICal.UnfoldedLine
 import Test.QuickCheck
@@ -547,7 +547,11 @@ genUntilFor = \case
 genRecurrenceRulesBeside :: Maybe DateTimeStart -> Gen (Set RecurrenceRule)
 genRecurrenceRulesBeside = \case
   Nothing -> pure S.empty
-  Just start -> genSetOf (genMaybe (oneof [Left <$> genUntilFor start, Right <$> genValid]) >>= genRecurrenceRuleWith)
+  Just start -> genSetOf $ do
+    untilCount <- genMaybe $ oneof [Left <$> genUntilFor start, Right <$> genValid]
+    case start of
+      DateTimeStartDate _ -> genRecurrenceRuleBesideDateWith untilCount
+      DateTimeStartDateTime _ -> genRecurrenceRuleWith untilCount
 
 genRecurrenceIdentifierIn :: [TimeZoneIdentifier] -> Gen RecurrenceIdentifier
 genRecurrenceIdentifierIn timeZones =
