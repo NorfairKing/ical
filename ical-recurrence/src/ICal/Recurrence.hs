@@ -382,12 +382,40 @@ rescheduleThisAndFuture originals named override occurrence = case occurrenceSta
         if or keepsDurations
           then resolveEndOrDurationDate start (occurrenceEnd occurrence) newStart
           else pure overrideEnd
+      newEndInTimeZone <- mapM (countDaysInTimeZoneOf start newStart) newEnd
       pure
         Occurrence
           { occurrenceComponent = recurringComponent override,
             occurrenceStart = Just newStart,
-            occurrenceEnd = newEnd
+            occurrenceEnd = newEndInTimeZone
           }
+
+-- | Keep counting the days of a duration in the time zone that an instance was
+-- in before it was rescheduled
+--
+-- [section 3.3.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.6)
+--
+-- @
+-- The duration of a week or a day depends on its position in the
+-- calendar.
+-- @
+--
+-- A rescheduled start is in UTC if its time zone cannot name it.
+-- From there, a day would always be 24 hours, also across the next change of the
+-- UTC offset, so such an instance gets its end instead of the duration.
+-- Hours, minutes and seconds are the same anywhere.
+countDaysInTimeZoneOf ::
+  -- | The start before the instance was rescheduled
+  DateTimeStart ->
+  -- | The start after that
+  DateTimeStart ->
+  Either RecurrenceEnd Duration ->
+  R (Either RecurrenceEnd Duration)
+countDaysInTimeZoneOf start newStart endOrDuration = case (start, newStart, endOrDuration) of
+  (DateTimeStartDateTime (DateTimeZoned tzid _), DateTimeStartDateTime (DateTimeUTC newStartUTCTime), Right duration)
+    | durationDays duration /= 0 ->
+        Left . RecurrenceEndDateTime . DateTimeUTC <$> addDurationInTimeZone tzid duration newStartUTCTime
+  _ -> pure endOrDuration
 
 -- | Whether an override leaves the duration of an instance as it is
 --
@@ -467,6 +495,7 @@ occurrenceSeconds occurrence = do
 -- keeps a zoned instance on the same wall clock across a daylight saving change:
 -- two hours exactly after 09:00 is 11:00 in whichever offset that day is in,
 -- because 'addExactDuration' resolves and unresolves through the time zone.
+-- That also puts an instance in UTC if its time zone cannot name the new start.
 --
 -- The difference between two dates is a number of days.
 -- An RDATE can give a series of whole days an instance with a time, and that
@@ -1483,6 +1512,21 @@ dateTimeExactDuration start end =
 --
 -- Without any seconds to move by, the date-time stays as it is written.
 -- That does not need its time zone, and keeps a leap second.
+--
+-- A date-time in a time zone stays in it if that can name the moment, and is in
+-- UTC otherwise.
+-- When the clock goes back, the local times of an hour or so occur twice.
+--
+-- [section 3.3.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.5)
+--
+-- @
+-- If, based on the definition of the referenced time zone, the local
+-- time described occurs more than once (when changing from daylight
+-- to standard time), the DATE-TIME value refers to the first
+-- occurrence of the referenced time.
+-- @
+--
+-- So only a time in UTC can name the second occurrence.
 addExactDuration :: Integer -> DateTime -> R DateTime
 addExactDuration = \case
   0 -> pure
@@ -1490,9 +1534,13 @@ addExactDuration = \case
     DateTimeFloating lt -> pure $ DateTimeFloating $ addSecondsToLocalTime seconds lt
     DateTimeUTC ut -> pure $ DateTimeUTC $ addSecondsToUTCTime seconds ut
     DateTimeZoned tzid lt -> do
-      ut <- resolveLocalTimeR tzid lt
-      lt' <- unresolveUTCTimeR tzid (addSecondsToUTCTime seconds ut)
-      pure $ DateTimeZoned tzid lt'
+      moved <- addSecondsToUTCTime seconds <$> resolveLocalTimeR tzid lt
+      movedLocalTime <- unresolveUTCTimeR tzid moved
+      namedByLocalTime <- resolveLocalTimeR tzid movedLocalTime
+      pure $
+        if namedByLocalTime == moved
+          then DateTimeZoned tzid movedLocalTime
+          else DateTimeUTC moved
 
 resolveOccurrence :: Occurrence component -> R (Resolved component)
 resolveOccurrence Occurrence {..} = do
@@ -1531,8 +1579,6 @@ resolveDurationEnd :: Duration -> DateTimeStart -> R Timestamp
 resolveDurationEnd duration start =
   let seconds :: Integer
       seconds = durationSeconds duration
-      nominalSeconds :: Integer
-      nominalSeconds = durationDays duration * secondsPerDay
    in case start of
         DateTimeStartDate date ->
           pure $ TimestampDay $ Time.addDays (seconds `div` secondsPerDay) (unDate date)
@@ -1543,25 +1589,40 @@ resolveDurationEnd duration start =
           DateTimeFloating localTime -> pure $ TimestampLocalTime $ addSecondsToLocalTime seconds localTime
           DateTimeUTC utcTime -> pure $ TimestampUTCTime $ addSecondsToUTCTime seconds utcTime
           DateTimeZoned tzid localTime -> do
-            -- A start that the time zone skips refers to a later local time, and the
-            -- days count from there.
-            --
-            -- [section 3.3.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.5)
-            --
-            -- @
-            -- If the local time described does not occur (when
-            -- changing from standard to daylight time), the DATE-TIME value is
-            -- interpreted using the UTC offset before the gap in local times.
-            -- Thus, TZID=America/New_York:20070311T023000 indicates March 11,
-            -- 2007 at 3:30 A.M. EDT (UTC-04:00), one hour after 1:30 A.M. EST
-            -- (UTC-05:00).
-            -- @
             startUTCTime <- resolveLocalTimeR tzid localTime
-            startLocalTime <- unresolveUTCTimeR tzid startUTCTime
-            -- The local time after those days can be skipped or repeated as well,
-            -- and then it resolves like any other date-time.
-            afterDays <- resolveLocalTimeR tzid $ addSecondsToLocalTime nominalSeconds startLocalTime
-            pure $ TimestampUTCTime $ addSecondsToUTCTime (seconds - nominalSeconds) afterDays
+            TimestampUTCTime <$> addDurationInTimeZone tzid duration startUTCTime
+
+-- | Move a moment by a duration, of which the days count in a time zone
+--
+-- A start that the time zone skips refers to a later local time, and the days
+-- count from there.
+--
+-- [section 3.3.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.5)
+--
+-- @
+-- If the local time described does not occur (when
+-- changing from standard to daylight time), the DATE-TIME value is
+-- interpreted using the UTC offset before the gap in local times.
+-- Thus, TZID=America/New_York:20070311T023000 indicates March 11,
+-- 2007 at 3:30 A.M. EDT (UTC-04:00), one hour after 1:30 A.M. EST
+-- (UTC-05:00).
+-- @
+--
+-- The local time after those days can be skipped or repeated as well, and then
+-- it resolves like any other date-time.
+-- Without any days, the moment does not go through a local time at all, because
+-- a repeated one would not come back as the same moment.
+addDurationInTimeZone :: TimeZoneIdentifierParam -> Duration -> WholeUTCTime -> R WholeUTCTime
+addDurationInTimeZone tzid duration start = do
+  let nominalSeconds :: Integer
+      nominalSeconds = durationDays duration * secondsPerDay
+  afterDays <-
+    if nominalSeconds == 0
+      then pure start
+      else do
+        startLocalTime <- unresolveUTCTimeR tzid start
+        resolveLocalTimeR tzid $ addSecondsToLocalTime nominalSeconds startLocalTime
+  pure $ addSecondsToUTCTime (durationSeconds duration - nominalSeconds) afterDays
 
 resolveRecurrenceEnd :: RecurrenceEnd -> R Timestamp
 resolveRecurrenceEnd = \case

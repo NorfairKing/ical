@@ -8,6 +8,7 @@ module ICal.RecurrenceSpec (spec) where
 import Conformance
 import Conformance.TestUtils
 import Control.Monad
+import Data.Bifunctor (first)
 import qualified Data.ByteString as SB
 import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as M
@@ -1405,6 +1406,149 @@ spec = do
             context (show (hours, lim)) $
               lastResolved lim [hour, [named, "DTSTART:20220311T160000Z", T.pack (concat ["DURATION:PT", show (hours :: Int), "H"])]]
                 `shouldReturn` resolved (inApril 15 16 0) (Just (inApril 15 endHour 0))
+    describe "the repeated hour of a clock change" $ do
+      -- New York goes back from 02:00 to 01:00 on the 6th of November 2022, so
+      -- 01:30 is first at 05:30 UTC and then at 06:30 UTC.
+      let newYork :: [Text]
+          newYork =
+            [ "BEGIN:VTIMEZONE",
+              "TZID:America/New_York",
+              "BEGIN:DAYLIGHT",
+              "DTSTART:20070311T020000",
+              "RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=2SU",
+              "TZOFFSETFROM:-0500",
+              "TZOFFSETTO:-0400",
+              "END:DAYLIGHT",
+              "BEGIN:STANDARD",
+              "DTSTART:20071104T020000",
+              "RRULE:FREQ=YEARLY;BYMONTH=11;BYDAY=1SU",
+              "TZOFFSETFROM:-0400",
+              "TZOFFSETTO:-0500",
+              "END:STANDARD",
+              "END:VTIMEZONE"
+            ]
+      let occurrencesIn :: [[Text]] -> IO (Set (Occurrence ()))
+          occurrencesIn events = do
+            calendar <-
+              shouldConformStrict $
+                parseVCalendar $
+                  T.intercalate "\r\n" $
+                    concat
+                      [ ["BEGIN:VCALENDAR", "PRODID:test", "VERSION:2.0"],
+                        newYork,
+                        concatMap (\event -> concat [["BEGIN:VEVENT", "DTSTAMP:20200101T000000Z", "UID:test"], event, ["END:VEVENT"]]) events,
+                        ["END:VCALENDAR", ""]
+                      ]
+            shouldConformStrict $
+              runCalendarR limit calendar $
+                S.map void . allOccurrences <$> recurEvents limit (calendarEvents calendar)
+      let inNewYork :: Int -> WholeTimeOfDay -> DateTime
+          inNewYork day timeOfDay = DateTimeZoned "America/New_York" $ WholeLocalTime (fromGregorian 2022 11 day) timeOfDay
+      let occurrenceOf :: DateTime -> Either DateTime Duration -> Occurrence ()
+          occurrenceOf start endOrDuration =
+            Occurrence
+              { occurrenceComponent = (),
+                occurrenceStart = Just $ DateTimeStartDateTime start,
+                occurrenceEnd = Just $ first RecurrenceEndDateTime endOrDuration
+              }
+      -- The second 01:30 on the day of the change, which only a time in UTC can
+      -- name.
+      let secondHalfPastOne :: DateTime
+          secondHalfPastOne = DateTimeUTC $ WholeUTCTime (fromGregorian 2022 11 06) (6 * 3600 + 30 * 60)
+
+      it "ends an instance in the second of the two hours" $
+        -- [section 3.8.5.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.5.3)
+        --
+        -- @
+        -- If the duration of the recurring component is specified with the
+        -- "DTEND" or "DUE" property, then the same exact duration will apply
+        -- to all the members of the generated recurrence set.
+        -- @
+        occurrencesIn
+          [ [ "DTSTART;TZID=America/New_York:20221105T013000",
+              "DTEND;TZID=America/New_York:20221105T023000",
+              "RRULE:FREQ=DAILY;COUNT=3"
+            ]
+          ]
+          `shouldReturn` S.fromList
+            [ occurrenceOf (inNewYork 5 (WholeTimeOfDay 1 30 0)) (Left (inNewYork 5 (WholeTimeOfDay 2 30 0))),
+              occurrenceOf (inNewYork 6 (WholeTimeOfDay 1 30 0)) (Left secondHalfPastOne),
+              occurrenceOf (inNewYork 7 (WholeTimeOfDay 1 30 0)) (Left (inNewYork 7 (WholeTimeOfDay 2 30 0)))
+            ]
+
+      it "reschedules an instance into the second of the two hours" $
+        occurrencesIn
+          [ [ "DTSTART;TZID=America/New_York:20221104T013000",
+              "DTEND;TZID=America/New_York:20221104T020000",
+              "RRULE:FREQ=DAILY;COUNT=4"
+            ],
+            [ "RECURRENCE-ID;RANGE=THISANDFUTURE;TZID=America/New_York:20221105T013000",
+              "DTSTART;TZID=America/New_York:20221105T023000",
+              "DTEND;TZID=America/New_York:20221105T030000"
+            ]
+          ]
+          `shouldReturn` S.fromList
+            [ occurrenceOf (inNewYork 4 (WholeTimeOfDay 1 30 0)) (Left (inNewYork 4 (WholeTimeOfDay 2 0 0))),
+              occurrenceOf (inNewYork 5 (WholeTimeOfDay 2 30 0)) (Left (inNewYork 5 (WholeTimeOfDay 3 0 0))),
+              occurrenceOf secondHalfPastOne (Left (DateTimeUTC (WholeUTCTime (fromGregorian 2022 11 06) (7 * 3600)))),
+              occurrenceOf (inNewYork 7 (WholeTimeOfDay 2 30 0)) (Left (inNewYork 7 (WholeTimeOfDay 3 0 0)))
+            ]
+
+      it "counts the days of an instance that is rescheduled into the second of the two hours in its time zone" $ do
+        -- The clock changes again in March, so 200 days after 01:30 in winter
+        -- time is 01:30 in summer time, which is 05:30 UTC and not 06:30 UTC.
+        let days :: Duration
+            days =
+              DurationDate
+                DurDate
+                  { durDateSign = SignPositive,
+                    durDateDay = 200,
+                    durDateHour = 0,
+                    durDateMinute = 0,
+                    durDateSecond = 0
+                  }
+        occurrencesIn
+          [ [ "DTSTART;TZID=America/New_York:20221104T013000",
+              "DURATION:P200D",
+              "RRULE:FREQ=DAILY;COUNT=4"
+            ],
+            [ "RECURRENCE-ID;RANGE=THISANDFUTURE;TZID=America/New_York:20221105T013000",
+              "DTSTART;TZID=America/New_York:20221105T023000",
+              "DURATION:P200D"
+            ]
+          ]
+          `shouldReturn` S.fromList
+            [ occurrenceOf (inNewYork 4 (WholeTimeOfDay 1 30 0)) (Right days),
+              occurrenceOf (inNewYork 5 (WholeTimeOfDay 2 30 0)) (Right days),
+              occurrenceOf secondHalfPastOne (Left (DateTimeUTC (WholeUTCTime (fromGregorian 2023 05 25) (5 * 3600 + 30 * 60)))),
+              occurrenceOf (inNewYork 7 (WholeTimeOfDay 2 30 0)) (Right days)
+            ]
+
+      it "keeps a DURATION without days of an instance that is rescheduled into the second of the two hours" $ do
+        let hours :: Duration
+            hours =
+              DurationTime
+                DurTime
+                  { durTimeSign = SignPositive,
+                    durTimeHour = 2,
+                    durTimeMinute = 0,
+                    durTimeSecond = 0
+                  }
+        occurrencesIn
+          [ [ "DTSTART;TZID=America/New_York:20221105T013000",
+              "DURATION:PT1H",
+              "RRULE:FREQ=DAILY;COUNT=2"
+            ],
+            [ "RECURRENCE-ID;RANGE=THISANDFUTURE;TZID=America/New_York:20221105T013000",
+              "DTSTART;TZID=America/New_York:20221105T023000",
+              "DURATION:PT2H"
+            ]
+          ]
+          `shouldReturn` S.fromList
+            [ occurrenceOf (inNewYork 5 (WholeTimeOfDay 2 30 0)) (Right hours),
+              occurrenceOf secondHalfPastOne (Right hours)
+            ]
+
     -- The scenario directory pins what a calendar with a fixable error recurs
     -- into, and that a conforming run halts on it.  These pin which error it
     -- halted on, which that directory cannot say.
@@ -2102,6 +2246,71 @@ spec = do
       let end = DateTimeFloating (WholeLocalTime (fromGregorian 2020 01 01) (WholeTimeOfDay 11 0 0))
       runConformLenient (runRWithoutZones (dateTimeExactDuration start end))
         `shouldBe` Left (RecurrenceErrorExactDurationMismatch start end)
+  describe "around a clock change" $ do
+    -- The clock goes back from 03:00 to 02:00 on the 30th of October 2022,
+    -- which is at 01:00 UTC, and forward again on the 26th of March 2023.
+    let inZurich :: R a -> Resolv a
+        inZurich =
+          runR limit $
+            M.singleton "Europe/Zurich" $
+              makeTimeZone (TimeZoneIdentifier "Europe/Zurich") $
+                S.fromList
+                  [ TimeZoneObservanceStandard $
+                      Standard $
+                        makeObservance
+                          (WholeLocalTime (fromGregorian 2022 10 30) (WholeTimeOfDay 3 0 0))
+                          (TimeZoneOffsetFrom (UTCOffset 7200))
+                          (TimeZoneOffsetTo (UTCOffset 3600)),
+                    TimeZoneObservanceDaylight $
+                      Daylight $
+                        makeObservance
+                          (WholeLocalTime (fromGregorian 2023 03 26) (WholeTimeOfDay 2 0 0))
+                          (TimeZoneOffsetFrom (UTCOffset 3600))
+                          (TimeZoneOffsetTo (UTCOffset 7200))
+                  ]
+    describe "addExactDuration" $
+      -- The hours around both changes, so that many of the starts and ends are in
+      -- the repeated or the skipped hour.
+      forM_ [fromGregorian 2022 10 30, fromGregorian 2023 03 26] $ \day ->
+        it (unwords ["moves a date-time in a time zone by exactly that many seconds around", show day]) $
+          forAll (choose (0, 6 * 3600)) $ \secondsAfterMidnight ->
+            forAll (choose (-(6 * 3600), 6 * 3600)) $ \seconds -> do
+              let dateTime =
+                    DateTimeZoned "Europe/Zurich" $
+                      addSecondsToLocalTime secondsAfterMidnight $
+                        WholeLocalTime day (WholeTimeOfDay 0 0 0)
+              actualSeconds <-
+                shouldConformStrict $
+                  inZurich $ do
+                    moved <- addExactDuration seconds dateTime
+                    dateTimeExactDuration dateTime moved
+              actualSeconds `shouldBe` seconds
+    describe "addDurationInTimeZone" $ do
+      -- The second 02:30 on that day.
+      let start = WholeUTCTime (fromGregorian 2022 10 30) (3600 + 30 * 60)
+      it "adds hours to the second occurrence of a local time" $ do
+        let duration =
+              DurationTime
+                DurTime
+                  { durTimeSign = SignPositive,
+                    durTimeHour = 1,
+                    durTimeMinute = 0,
+                    durTimeSecond = 0
+                  }
+        shouldConformStrict (inZurich (addDurationInTimeZone "Europe/Zurich" duration start))
+          `shouldReturn` WholeUTCTime (fromGregorian 2022 10 30) (2 * 3600 + 30 * 60)
+      it "adds days in local time and then hours in UTC" $ do
+        let duration =
+              DurationDate
+                DurDate
+                  { durDateSign = SignPositive,
+                    durDateDay = 200,
+                    durDateHour = 1,
+                    durDateMinute = 0,
+                    durDateSecond = 0
+                  }
+        shouldConformStrict (inZurich (addDurationInTimeZone "Europe/Zurich" duration start))
+          `shouldReturn` WholeUTCTime (fromGregorian 2023 05 18) (3600 + 30 * 60)
   describe "addExactDuration" $
     it "leaves any date-time as it is written when there are no seconds to move by" $
       forAllValid $ \dateTime ->
