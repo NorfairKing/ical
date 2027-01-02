@@ -7,6 +7,7 @@ module ICal.Component.TimeZoneSpec (spec) where
 import Conformance.TestUtils
 import qualified Data.ByteString as SB
 import Data.List.NonEmpty (NonEmpty (..))
+import qualified Data.List.NonEmpty as NE
 import qualified Data.Map.Strict as M
 import qualified Data.Set as S
 import qualified Data.Set.NonEmpty as NES
@@ -15,6 +16,7 @@ import qualified Data.Text.Encoding as TE
 import Data.Time (DayOfWeek (..), fromGregorian)
 import ICal
 import ICal.Component.Gen
+import ICal.PropertyType.Gen ()
 import Path
 import Test.Syd
 import Test.Syd.Validity
@@ -132,6 +134,22 @@ spec = do
     genValidSpec @Observance
     genValidSpec @TimeZone
     componentSpec @TimeZone
+
+  describe "vTimeZoneB" $
+    it "keeps the order of the observances of each kind" $
+      forAllValid $ \standards ->
+        forAllValid $ \daylights -> do
+          let observances =
+                S.fromList $
+                  concat
+                    [ map TimeZoneObservanceStandard (NE.toList (NES.toList standards)),
+                      map TimeZoneObservanceDaylight (NE.toList (NES.toList daylights))
+                    ]
+          componentSubcomponents (componentB (makeTimeZone (TimeZoneIdentifier "A") observances))
+            `shouldBe` M.fromList
+              [ (ComponentName "STANDARD", NE.map componentB (NES.toList standards)),
+                (ComponentName "DAYLIGHT", NE.map componentB (NES.toList daylights))
+              ]
 
   describe "timeZoneUTCOffsets" $
     it "has the offsets before and after the onsets of every observance" $

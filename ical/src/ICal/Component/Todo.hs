@@ -626,9 +626,7 @@ vTodoB Todo {..} =
             setOfPropertiesB todoReferenceIdentifiers,
             otherPropertiesB todoOtherProperties
           ],
-      componentSubcomponents =
-        M.unionsWith (<>) $
-          map namedComponentMapB todoAlarms
+      componentSubcomponents = subComponentsB todoAlarms
     }
 
 makeTodo :: UID -> DateTimeStamp -> Todo

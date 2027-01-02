@@ -29,6 +29,7 @@ where
 import Conformance
 import Control.DeepSeq
 import Control.Monad
+import Data.Either (partitionEithers)
 import Data.List.NonEmpty (NonEmpty)
 import qualified Data.List.NonEmpty as NE
 import Data.Map.Strict (Map)
@@ -722,13 +723,15 @@ vTimeZoneB TimeZone {..} =
             otherPropertiesB timeZoneOtherProperties
           ],
       componentSubcomponents =
-        M.unionsWith (<>) $
-          map
-            ( \case
-                TimeZoneObservanceStandard s -> namedComponentMapB s
-                TimeZoneObservanceDaylight d -> namedComponentMapB d
-            )
-            (S.toList timeZoneObservances)
+        let (standards, daylights) =
+              partitionEithers $
+                map
+                  ( \case
+                      TimeZoneObservanceStandard s -> Left s
+                      TimeZoneObservanceDaylight d -> Right d
+                  )
+                  (S.toList timeZoneObservances)
+         in M.unionsWith (<>) [subComponentsB standards, subComponentsB daylights]
     }
 
 data TimeZoneObservance

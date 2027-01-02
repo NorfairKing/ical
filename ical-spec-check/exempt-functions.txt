@@ -37,7 +37,6 @@ ICal.Property propertyParamWithDefaultP: Works for every parameter, whose instan
 ICal.Property requiredPropertyParamsP: Works for every parameter, whose instance quotes the grammar.
 ICal.Property propertyParamListP: Works for every parameter, whose instance quotes the grammar.
 
-ICal.Component.Class namedComponentMapB: Works for every component, whose instance quotes the grammar.
 ICal.Component.Class requiredPropertyP: Works for every property, whose component quotes how often it occurs.
 ICal.Component.Class requiredPropertyB: Works for every property, whose component quotes how often it occurs.
 ICal.Component.Class optionalPropertyP: Works for every property, whose component quotes how often it occurs.

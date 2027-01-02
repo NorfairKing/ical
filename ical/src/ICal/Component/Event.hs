@@ -691,9 +691,7 @@ vEventB Event {..} =
             setOfPropertiesB eventReferenceIdentifiers,
             otherPropertiesB eventOtherProperties
           ],
-      componentSubcomponents =
-        M.unionsWith (<>) $
-          map namedComponentMapB eventAlarms
+      componentSubcomponents = subComponentsB eventAlarms
     }
 
 makeEvent :: UID -> DateTimeStamp -> Event

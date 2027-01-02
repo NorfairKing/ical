@@ -664,6 +664,9 @@
   So `PT1H` becomes `P1D`, and `P1DT1H` becomes `P2D`.
 * A `RecurrenceRule` with a `BYWEEKNO` is valid only if its `BYDAY` has no
   numbers, as RFC 5545 section 3.3.10 requires.
+* Parsing and rendering no longer take quadratic time in how often a property or
+  a component is repeated.
+  `namedComponentMapB` is gone, use `subComponentsB` instead.
 * Names of components are case-insensitive, as in the grammar of RFC 5545, so
   `BEGIN:vCalendar` starts a calendar instead of being ignored.
   `ComponentName` holds a `CI Text`.

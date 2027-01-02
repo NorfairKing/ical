@@ -4,17 +4,30 @@
 module ICal.Component.ClassSpec (spec) where
 
 import Conformance
+import Control.Exception (evaluate)
+import Control.Monad (forM_)
+import Data.Int (Int64)
 import Data.List.NonEmpty (NonEmpty (..))
+import qualified Data.List.NonEmpty as NE
 import qualified Data.Map.Strict as M
 import qualified Data.Set as S
-import Data.Time (fromGregorian, utc)
+import Data.Time (addDays, fromGregorian, utc)
+import ICal.Component.Alarm
 import ICal.Component.Class
+import ICal.Component.Event
+import ICal.Component.Gen ()
+import ICal.Component.TimeZone
+import ICal.Component.Todo
 import ICal.ContentLine
+import ICal.ContentLine.Gen ()
 import ICal.Parameter
 import ICal.Property
+import ICal.Property.Gen ()
 import ICal.PropertyType
 import ICal.PropertyType.Gen ()
 import ICal.WholeTime
+import System.Mem (getAllocationCounter)
+import Test.QuickCheck
 import Test.Syd
 import Test.Syd.Validity
 
@@ -43,12 +56,162 @@ spec = do
               ]
             ]
 
-  describe "parseGeneralComponent" $
+  describe "parseGeneralComponent" $ do
     -- [check:tag CalendarParseErrorGeneralComponent] Make sure that this still reaches the error.
     -- [check:tag ComponentParseErrorMissingBegin] Make sure that this still reaches the error.
     it "refuses no content lines" $
       runConformLenient (parseGeneralComponent [])
         `shouldBe` Left (CalendarParseErrorGeneralComponent ComponentParseErrorMissingBegin)
+
+    it "keeps the order of the values of a property" $
+      forAllValid $ \values -> do
+        let contentLines =
+              concat
+                [ [ContentLine "BEGIN" (mkSimpleContentLineValue "X-A")],
+                  map (ContentLine "X-B") (NE.toList values),
+                  [ContentLine "END" (mkSimpleContentLineValue "X-A")]
+                ]
+        runConformStrict (parseGeneralComponent contentLines)
+          `shouldBe` Right
+            ( ComponentName "X-A",
+              Component
+                { componentProperties = M.singleton "X-B" values,
+                  componentSubcomponents = M.empty
+                }
+            )
+
+    it "keeps the order of the components with the same name" $
+      forAllValid $ \values -> do
+        let contentLines =
+              concat
+                [ [ContentLine "BEGIN" (mkSimpleContentLineValue "X-A")],
+                  concat
+                    [ [ ContentLine "BEGIN" (mkSimpleContentLineValue "X-B"),
+                        ContentLine "X-C" value,
+                        ContentLine "END" (mkSimpleContentLineValue "X-B")
+                      ]
+                    | value <- NE.toList values
+                    ],
+                  [ContentLine "END" (mkSimpleContentLineValue "X-A")]
+                ]
+        let subComponent value =
+              Component
+                { componentProperties = M.singleton "X-C" (value :| []),
+                  componentSubcomponents = M.empty
+                }
+        runConformStrict (parseGeneralComponent contentLines)
+          `shouldBe` Right
+            ( ComponentName "X-A",
+              Component
+                { componentProperties = M.empty,
+                  componentSubcomponents = M.singleton (ComponentName "X-B") (NE.map subComponent values)
+                }
+            )
+
+    it "keeps the order of the values of a property with another property in between" $
+      forAllValid $ \value1 ->
+        forAllValid $ \value2 ->
+          forAllValid $ \value3 ->
+            runConformStrict
+              ( parseGeneralComponent
+                  [ ContentLine "BEGIN" (mkSimpleContentLineValue "X-A"),
+                    ContentLine "X-B" value1,
+                    ContentLine "X-C" value2,
+                    ContentLine "X-B" value3,
+                    ContentLine "END" (mkSimpleContentLineValue "X-A")
+                  ]
+              )
+              `shouldBe` Right
+                ( ComponentName "X-A",
+                  Component
+                    { componentProperties = M.fromList [("X-B", value1 :| [value3]), ("X-C", value2 :| [])],
+                      componentSubcomponents = M.empty
+                    }
+                )
+
+    it "keeps the order of the values of a property in a nested component" $
+      forAllValid $ \values -> do
+        let contentLines =
+              concat
+                [ [ ContentLine "BEGIN" (mkSimpleContentLineValue "X-A"),
+                    ContentLine "BEGIN" (mkSimpleContentLineValue "X-B")
+                  ],
+                  map (ContentLine "X-C") (NE.toList values),
+                  [ ContentLine "END" (mkSimpleContentLineValue "X-B"),
+                    ContentLine "END" (mkSimpleContentLineValue "X-A")
+                  ]
+                ]
+        let nested =
+              Component
+                { componentProperties = M.singleton "X-C" values,
+                  componentSubcomponents = M.empty
+                }
+        runConformStrict (parseGeneralComponent contentLines)
+          `shouldBe` Right
+            ( ComponentName "X-A",
+              Component
+                { componentProperties = M.empty,
+                  componentSubcomponents = M.singleton (ComponentName "X-B") (nested :| [])
+                }
+            )
+
+  describe "listOfPropertiesB" $
+    it "keeps the order of the properties" $
+      forAllValid $ \comments ->
+        listOfPropertiesB (NE.toList comments)
+          `shouldBe` M.singleton "COMMENT" (NE.map (propertyB @Comment) comments)
+
+  describe "subComponentsB" $
+    it "keeps the order of the components" $
+      forAllValid $ \stamp ->
+        forAllValid $ \uids -> do
+          let events = NE.map (`makeEvent` stamp) uids
+          subComponentsB (NE.toList events)
+            `shouldBe` M.singleton (ComponentName "VEVENT") (NE.map componentB events)
+
+  -- Appending each value to the ones before it takes quadratic time.
+  -- Allocation shows that without depending on how busy the machine is.
+  describe "repeated properties and components" $ do
+    let start = DateTimeStamp (WholeUTCTime (fromGregorian 2020 01 01) 0)
+    let uid = UID "a"
+    let value = mkSimpleContentLineValue "a"
+    let alarmsOf n = replicate n (makeAudioAlarm (TriggerDateTime (WholeUTCTime (fromGregorian 2020 01 01) 0)))
+    let observanceOn day = makeObservance (WholeLocalTime day (WholeTimeOfDay 0 0 0)) (TimeZoneOffsetFrom (UTCOffset 0)) (TimeZoneOffsetTo (UTCOffset 3600))
+    let observancesOf n = S.fromList [TimeZoneObservanceStandard (Standard (observanceOn (addDays (toInteger i) (fromGregorian 2020 01 01)))) | i <- [1 .. n]]
+    -- Counting evaluates the lists and not what is in them, which would hide how
+    -- much work the lists are.
+    let countValues component = sum (M.map length (componentProperties component)) + sum (M.map length (componentSubcomponents component))
+    let parseLines contentLines =
+          either (const 0) (countValues . snd) $
+            runConformStrict $
+              parseGeneralComponent $
+                concat [[ContentLine "BEGIN" value], contentLines, [ContentLine "END" value]]
+    let allocatedBy :: (Int -> Int) -> Int -> IO Int64
+        allocatedBy work size = do
+          -- This counter counts down.
+          counterAtStart <- getAllocationCounter
+          _ <- evaluate (work size)
+          counterAtEnd <- getAllocationCounter
+          pure (counterAtStart - counterAtEnd)
+    forM_
+      [ ("parsing properties", \n -> parseLines (replicate n (ContentLine "X-A" value))),
+        ("parsing components", \n -> parseLines (concat (replicate n [ContentLine "BEGIN" value, ContentLine "END" value]))),
+        ("rendering properties", \n -> sum (M.map length (listOfPropertiesB (replicate n (Comment "a" Nothing Nothing))))),
+        ("rendering the alarms of an event", \n -> countValues (componentB ((makeEvent uid start) {eventAlarms = alarmsOf n}))),
+        ("rendering the alarms of a to-do", \n -> countValues (componentB ((makeTodo uid start) {todoAlarms = alarmsOf n}))),
+        ("rendering the observances of a time zone", countValues . componentB . makeTimeZone (TimeZoneIdentifier "A") . observancesOf)
+      ]
+      $ \(name, work) ->
+        modifyMaxSuccess (`div` 10) $
+          it (unwords ["takes linear work for", name]) $
+            -- With a constant size, GHC could share the work between runs of this
+            -- test, and then the later ones allocate nothing.
+            forAll (choose (200, 300)) $ \size -> do
+              few <- allocatedBy work size
+              many <- allocatedBy work (4 * size)
+              -- Linear work allocates 4 times as much, and quadratic work 16 times.
+              many `shouldSatisfy` (< 8 * few)
+              work size `shouldSatisfy` (>= size)
 
   describe "optionalPropertyP" $
     -- [check:tag CalendarParseFixableErrorUnparsablePropertyOmitted] Make sure that this still reaches the error.

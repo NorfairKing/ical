@@ -30,7 +30,6 @@ module ICal.Component.Class
     parseComponentFromContentLines,
     namedComponentP,
     namedComponentB,
-    namedComponentMapB,
 
     -- * Helper functions for writing the parser
     requiredPropertyP,
@@ -93,6 +92,8 @@ import Data.CaseInsensitive (CI)
 import qualified Data.CaseInsensitive as CI
 import Data.DList (DList (..))
 import qualified Data.DList as DList
+import Data.DList.DNonEmpty (DNonEmpty)
+import qualified Data.DList.DNonEmpty as DNonEmpty
 import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.List.NonEmpty as NE
 import Data.Map.Strict (Map)
@@ -382,10 +383,12 @@ parseGeneralComponentHelper = \case
       conformMapAll CalendarParseErrorProperty CalendarParseFixableErrorProperty absurd
         . propertyContentLineP
 
+    -- The values of each name are in a 'DNonEmpty', because adding each of them
+    -- to the end of a 'NonEmpty' would take quadratic time.
     go ::
       ComponentName ->
-      Map ContentLineName (NonEmpty ContentLineValue) ->
-      Map ComponentName (NonEmpty Component) ->
+      Map ContentLineName (DNonEmpty ContentLineValue) ->
+      Map ComponentName (DNonEmpty Component) ->
       [ContentLine] ->
       Conform
         CalendarParseError
@@ -403,8 +406,8 @@ parseGeneralComponentHelper = \case
                 pure
                   ( ( name,
                       Component
-                        { componentProperties = properties,
-                          componentSubcomponents = subComponents
+                        { componentProperties = M.map DNonEmpty.toNonEmpty properties,
+                          componentSubcomponents = M.map DNonEmpty.toNonEmpty subComponents
                         }
                     ),
                     rest
@@ -415,12 +418,12 @@ parseGeneralComponentHelper = \case
             go
               name
               properties
-              (M.insertWith (flip (<>)) name' (subComponent :| []) subComponents)
+              (M.insertWith (flip (<>)) name' (DNonEmpty.singleton subComponent) subComponents)
               leftovers
           _ ->
             go
               name
-              (M.insertWith (flip (<>)) (contentLineName cl) (contentLineValue cl :| []) properties)
+              (M.insertWith (flip (<>)) (contentLineName cl) (DNonEmpty.singleton (contentLineValue cl)) properties)
               subComponents
               rest
 
@@ -1090,15 +1093,6 @@ namedComponentB component =
     componentB component
   )
 
-namedComponentMapB ::
-  forall component.
-  (IsComponent component) =>
-  component ->
-  Map ComponentName (NonEmpty Component)
-namedComponentMapB component =
-  let (name, generalComponent) = namedComponentB component
-   in M.singleton name (generalComponent :| [])
-
 requiredPropertyP :: forall a. (IsProperty a) => Map ContentLineName (NonEmpty ContentLineValue) -> CP a
 requiredPropertyP m = case M.lookup name m of
   Nothing -> unfixableError $ CalendarParseErrorMissingRequiredProperty name
@@ -1210,10 +1204,13 @@ optionalPropertyWithDefaultP ::
 optionalPropertyWithDefaultP defaultValue m = fromMaybe defaultValue <$> optionalPropertyP m
 
 listOfPropertiesB ::
+  forall property.
   (IsProperty property) =>
   [property] ->
   Map ContentLineName (NonEmpty ContentLineValue)
-listOfPropertiesB = M.unionsWith (<>) . map requiredPropertyB
+listOfPropertiesB =
+  maybe M.empty (M.singleton (propertyName (Proxy :: Proxy property)) . NE.map propertyB)
+    . NE.nonEmpty
 
 -- | [section 3.1.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1.2)
 --
@@ -1281,7 +1278,9 @@ subComponentsB ::
   (IsComponent component) =>
   [component] ->
   Map ComponentName (NonEmpty Component)
-subComponentsB = M.unionsWith (<>) . map namedComponentMapB
+subComponentsB =
+  maybe M.empty (M.singleton (componentName (Proxy :: Proxy component)) . NE.map componentB)
+    . NE.nonEmpty
 
 {-# ANN validateMDateTimeStartRRule ("DisableMutations" :: String) #-}
 validateMDateTimeStartRRule :: Maybe DateTimeStart -> Set RecurrenceRule -> Validation
