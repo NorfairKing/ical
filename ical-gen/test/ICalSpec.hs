@@ -769,6 +769,61 @@ spec = do
       fmap snd (runConform (parseICalendar (calendarOf [["VERSION:2.0", "PRODID:Example"], eventAfterAlarm])))
         `shouldBe` Right []
 
+  -- [section 3.6.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.1)
+  --
+  -- @
+  --                ; The following is OPTIONAL,
+  --                ; but SHOULD NOT occur more than once.
+  --                ;
+  --                rrule /
+  -- @
+  describe "equal recurrence rules" $ do
+    let calendarOf :: [T.Text] -> T.Text
+        calendarOf component =
+          T.concat $ map (`T.append` "\r\n") $ concat [["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:Example"], component, ["END:VCALENDAR"]]
+    let componentOf :: T.Text -> [T.Text] -> [T.Text]
+        componentOf name rules =
+          concat
+            [ [T.append "BEGIN:" name, "UID:1", "DTSTAMP:20200101T120000Z", "DTSTART:20200101T120000Z"],
+              rules,
+              [T.append "END:" name]
+            ]
+    let observanceOf :: T.Text -> [T.Text] -> [T.Text]
+        observanceOf name rules =
+          concat
+            [ ["BEGIN:VTIMEZONE", "TZID:Example", T.append "BEGIN:" name, "DTSTART:19700101T000000", "TZOFFSETFROM:+0100", "TZOFFSETTO:+0100"],
+              rules,
+              [T.append "END:" name, "END:VTIMEZONE"]
+            ]
+    let rule = (makeRecurrenceRule FrequencyDaily) {recurrenceRuleUntilCount = Just (Right (Count 3))}
+    let componentsWith :: [(T.Text, [T.Text] -> [T.Text])]
+        componentsWith =
+          [ ("VEVENT", componentOf "VEVENT"),
+            ("VTODO", componentOf "VTODO"),
+            ("VJOURNAL", componentOf "VJOURNAL"),
+            ("STANDARD", observanceOf "STANDARD"),
+            ("DAYLIGHT", observanceOf "DAYLIGHT")
+          ]
+    -- [check:tag CalendarParseWarningMultipleRecurrenceRules] Make sure that this still reaches the warning.
+    forM_ componentsWith $ \(name, componentWith) ->
+      it (unwords ["gives a warning in a", T.unpack name, "and is kept once"]) $ do
+        once <- shouldConformStrict $ parseICalendar $ calendarOf $ componentWith ["RRULE:FREQ=DAILY;COUNT=3"]
+        runConform (parseICalendar (calendarOf (componentWith ["RRULE:FREQ=DAILY;COUNT=3", "RRULE:COUNT=3;FREQ=DAILY"])))
+          `shouldBe` Right (once, [ICalParseWarningCalendar (CalendarParseWarningMultipleRecurrenceRules rule rule [])])
+    it "gives one warning in lenient parsing when they are omitted because there is no DTSTART" $ do
+      let todoWith :: [T.Text] -> [T.Text]
+          todoWith rules = concat [["BEGIN:VTODO", "UID:1", "DTSTAMP:20200101T120000Z"], rules, ["END:VTODO"]]
+      without <- shouldConformStrict $ parseICalendar $ calendarOf $ todoWith []
+      let omitted = ICalParseFixableErrorCalendar (CalendarParseFixableErrorRecurrenceRuleOmittedWithoutStart rule)
+      runConformLenient (parseICalendar (calendarOf (todoWith ["RRULE:FREQ=DAILY;COUNT=3", "RRULE:FREQ=DAILY;COUNT=3"])))
+        `shouldBe` Right
+          ( without,
+            Notes
+              { notesFixableErrors = [omitted, omitted],
+                notesWarnings = [ICalParseWarningCalendar (CalendarParseWarningMultipleRecurrenceRules rule rule [])]
+              }
+          )
+
   let calendarErrorDir = [reldir|test_resources/calendar/error|]
   scenarioDirRecur calendarErrorDir $ \rf -> do
     let relCalFile = calendarErrorDir </> rf

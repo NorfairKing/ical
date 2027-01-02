@@ -38,6 +38,7 @@ module ICal.Component.Class
     optionalPropertyWithDefaultP,
     listOfPropertiesP,
     setOfPropertiesP,
+    recurrenceRulesP,
     subComponentsP,
     subComponentsWithP,
     otherPropertiesP,
@@ -1006,7 +1007,8 @@ instance Exception CalendarParseFixableError where
       unwords ["There was an earlier property with the same name in the same language, so this one was omitted:", show @ContentLine cl]
 
 data CalendarParseWarning
-  = CalendarParseWarningMultipleRecurrenceRules !(Set RecurrenceRule)
+  = -- | The recurrence rules of a component with more than one, as written
+    CalendarParseWarningMultipleRecurrenceRules !RecurrenceRule !RecurrenceRule ![RecurrenceRule]
   | CalendarParseWarningMoreThanOneOptionalPropertyValue !ContentLineName !ContentLineValue !ContentLineValue ![ContentLineValue]
   | -- | The calendar properties that came after a component, in that order
     CalendarParseWarningPropertiesAfterComponent !(NonEmpty ContentLineName)
@@ -1014,7 +1016,9 @@ data CalendarParseWarning
 
 instance Exception CalendarParseWarning where
   displayException = \case
-    CalendarParseWarningMultipleRecurrenceRules rrs -> unwords ["Component has multiple recurrence rules:", show @(Set RecurrenceRule) rrs]
+    -- [check:ref CalendarParseWarningMultipleRecurrenceRules]
+    CalendarParseWarningMultipleRecurrenceRules r1 r2 rRest ->
+      unlines $ "Component has multiple recurrence rules:" : map (show @RecurrenceRule) (r1 : r2 : rRest)
     CalendarParseWarningMoreThanOneOptionalPropertyValue name v1 v2 vRest ->
       unlines $ unwords ["Multiple values of optional property:", show @ContentLineName name] : map (show @ContentLineValue) (v1 : v2 : vRest)
     -- [check:ref CalendarParseWarningPropertiesAfterComponent]
@@ -1291,6 +1295,30 @@ setOfPropertiesP ::
   Map ContentLineName (NonEmpty ContentLineValue) ->
   CP (Set a)
 setOfPropertiesP = fmap S.fromList . listOfPropertiesP
+
+-- | Parse the recurrence rules of a component, with a warning about more than
+-- one.
+--
+-- [section 3.6.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.1)
+--
+-- @
+-- eventprop  = *(
+-- [...]
+--                ;
+--                ; The following is OPTIONAL,
+--                ; but SHOULD NOT occur more than once.
+--                ;
+--                rrule /
+-- @
+--
+-- These stay a list, because equal rules count separately.
+recurrenceRulesP :: Map ContentLineName (NonEmpty ContentLineValue) -> CP [RecurrenceRule]
+recurrenceRulesP componentProperties = do
+  recurrenceRules <- listOfPropertiesP componentProperties
+  case recurrenceRules of
+    r1 : r2 : rRest -> emitWarning $ CalendarParseWarningMultipleRecurrenceRules r1 r2 rRest
+    _ -> pure ()
+  pure recurrenceRules
 
 subComponentsP ::
   forall component.
