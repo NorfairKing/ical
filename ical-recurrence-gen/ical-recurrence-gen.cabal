@@ -126,6 +126,12 @@ extra-source-files:
     test_resources/calendar/this-and-future-from-zoned-period.ics
     test_resources/calendar/this-and-future-from-zoned-period.occ
     test_resources/calendar/this-and-future-from-zoned-period.res
+    test_resources/calendar/this-and-future-into-repeated-hour-days.ics
+    test_resources/calendar/this-and-future-into-repeated-hour-days.occ
+    test_resources/calendar/this-and-future-into-repeated-hour-days.res
+    test_resources/calendar/this-and-future-into-repeated-hour.ics
+    test_resources/calendar/this-and-future-into-repeated-hour.occ
+    test_resources/calendar/this-and-future-into-repeated-hour.res
     test_resources/calendar/this-and-future-moved-floating-period.ics
     test_resources/calendar/this-and-future-moved-floating-period.occ
     test_resources/calendar/this-and-future-moved-floating-period.res
@@ -159,6 +165,9 @@ extra-source-files:
     test_resources/calendar/todos/override.ics
     test_resources/calendar/todos/override.occ
     test_resources/calendar/todos/override.res
+    test_resources/calendar/todos/zoned-due-in-repeated-hour.ics
+    test_resources/calendar/todos/zoned-due-in-repeated-hour.occ
+    test_resources/calendar/todos/zoned-due-in-repeated-hour.res
     test_resources/calendar/todos/zoned-duration.ics
     test_resources/calendar/todos/zoned-duration.occ
     test_resources/calendar/todos/zoned-duration.res
@@ -183,6 +192,9 @@ extra-source-files:
     test_resources/calendar/zoned-duration.ics
     test_resources/calendar/zoned-duration.occ
     test_resources/calendar/zoned-duration.res
+    test_resources/calendar/zoned-end-in-repeated-hour.ics
+    test_resources/calendar/zoned-end-in-repeated-hour.occ
+    test_resources/calendar/zoned-end-in-repeated-hour.res
     test_resources/calendar/zoned-rdate.ics
     test_resources/calendar/zoned-rdate.occ
     test_resources/calendar/zoned-rdate.res

@@ -735,6 +735,12 @@
 * A recurring component may have a `DTSTART` with a `TZID` and an end in UTC, or the
   other way around, and a `RANGE=THISANDFUTURE` override may do so too. This used to
   fail with `RecurrenceErrorExactDurationMismatch`.
+* An end in the second of the two hours that a time zone repeats when the clock goes
+  back is in UTC, because a local time can only name the first. Before, such an end
+  was an hour early, so an instance could end when it starts, or before. The same
+  goes for a start that a `RANGE=THISANDFUTURE` override moves into that hour. If
+  such an instance has a `DURATION` with days or weeks, it gets an end in UTC
+  instead, because those count in its time zone.
 * A `RANGE=THISANDFUTURE` override that does not modify the duration of its instance
   leaves the durations of the later instances as they are, so an `RDATE` with a
   `PERIOD` keeps its own. Before, they all got the duration of the override.
