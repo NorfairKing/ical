@@ -15,7 +15,7 @@ module ICal.Component.FreeBusy
   ( FreeBusy (..),
     vFreeBusyP,
     makeFreeBusy,
-    freeBusyTimeZoneIdentifierParams,
+    freeBusyTimesInTimeZones,
     freeBusyTimeInWritableYearsP,
     freebusyPropertyNames,
   )
@@ -614,10 +614,10 @@ makeFreeBusy uid dateTimeStamp =
       freebusyOtherProperties = M.empty
     }
 
--- | The time zones that a free/busy component refers to
-freeBusyTimeZoneIdentifierParams :: FreeBusy -> Set TimeZoneIdentifierParam
-freeBusyTimeZoneIdentifierParams freeBusy =
+-- | The times in a free/busy component that are in a time zone
+freeBusyTimesInTimeZones :: FreeBusy -> Set TimeInTimeZone
+freeBusyTimesInTimeZones freeBusy =
   -- The undefined trick makes a new field a compile error here, so that
   -- a new date-time field gets looked at too.
   let FreeBusy _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ = undefined
-   in otherPropertiesTimeZoneIdentifierParams (freebusyOtherProperties freeBusy)
+   in otherPropertiesTimesInTimeZones (freebusyOtherProperties freeBusy)

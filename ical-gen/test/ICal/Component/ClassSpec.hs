@@ -185,38 +185,6 @@ spec = do
         `shouldBe` True
       endIsLaterThanStart (DateTimeStartDateTime (DateTimeFloating later)) (Left (Date (fromGregorian 2019 01 01)))
         `shouldBe` True
-  describe "endIsLaterThanStartInCalendar" $ do
-    let day = fromGregorian 2020 01 02
-    let earlier = WholeLocalTime day (WholeTimeOfDay 10 00 00)
-    let later = WholeLocalTime day (WholeTimeOfDay 11 00 00)
-    let compareTo start = map (endIsLaterThanStartInCalendar (CalendarTimeZones [(TimeZoneIdentifier "Known", [])]) start)
-    it "compares the local times when neither has a time zone in the calendar" $ do
-      compareTo
-        (DateTimeStartDateTime (DateTimeZoned "One" earlier))
-        [Right (DateTimeZoned "Two" earlier), Right (DateTimeZoned "Two" later), Right (DateTimeFloating earlier), Right (DateTimeFloating later)]
-        `shouldBe` [False, True, False, True]
-      compareTo
-        (DateTimeStartDateTime (DateTimeFloating earlier))
-        [Right (DateTimeZoned "Two" earlier), Right (DateTimeZoned "Two" later), Right (DateTimeFloating earlier), Right (DateTimeFloating later)]
-        `shouldBe` [False, True, False, True]
-    it "compares what can be compared otherwise" $ do
-      compareTo
-        (DateTimeStartDateTime (DateTimeZoned "Known" earlier))
-        [Right (DateTimeZoned "Known" earlier), Right (DateTimeZoned "Known" later), Right (DateTimeZoned "Two" earlier)]
-        `shouldBe` [False, True, True]
-      compareTo
-        (DateTimeStartDateTime (DateTimeUTC (WholeUTCTime day 2)))
-        [Right (DateTimeUTC (WholeUTCTime day 2)), Right (DateTimeUTC (WholeUTCTime day 3))]
-        `shouldBe` [False, True]
-      compareTo
-        (DateTimeStartDate (Date day))
-        [Left (Date day), Left (Date (fromGregorian 2020 01 03))]
-        `shouldBe` [False, True]
-    it "leaves an end of another value type to the check of value types" $
-      compareTo
-        (DateTimeStartDateTime (DateTimeFloating later))
-        [Left (Date (fromGregorian 2019 01 01))]
-        `shouldBe` [True]
   describe "dateTimeEndBesideStartP" $
     it "cannot give a date to an end during the last day that four digits can write" $ do
       let start = DateTimeStartDate (Date (fromGregorian 9999 12 30))

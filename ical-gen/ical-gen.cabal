@@ -537,6 +537,21 @@ extra-source-files:
     test_resources/calendar/fixable/seattle.fixed
     test_resources/calendar/fixable/seattle.fixes
     test_resources/calendar/fixable/seattle.ics
+    test_resources/calendar/fixable/second-60-in-time-zone-alarm-end-event.fixed
+    test_resources/calendar/fixable/second-60-in-time-zone-alarm-end-event.fixes
+    test_resources/calendar/fixable/second-60-in-time-zone-alarm-end-event.ics
+    test_resources/calendar/fixable/second-60-in-time-zone-alarm-end-todo.fixed
+    test_resources/calendar/fixable/second-60-in-time-zone-alarm-end-todo.fixes
+    test_resources/calendar/fixable/second-60-in-time-zone-alarm-end-todo.ics
+    test_resources/calendar/fixable/second-60-in-time-zone-one-second-long.fixed
+    test_resources/calendar/fixable/second-60-in-time-zone-one-second-long.fixes
+    test_resources/calendar/fixable/second-60-in-time-zone-one-second-long.ics
+    test_resources/calendar/fixable/second-60-in-time-zone-recurrence-id.fixed
+    test_resources/calendar/fixable/second-60-in-time-zone-recurrence-id.fixes
+    test_resources/calendar/fixable/second-60-in-time-zone-recurrence-id.ics
+    test_resources/calendar/fixable/second-60-in-time-zone.fixed
+    test_resources/calendar/fixable/second-60-in-time-zone.fixes
+    test_resources/calendar/fixable/second-60-in-time-zone.ics
     test_resources/calendar/fixable/second-60-in-utc.fixed
     test_resources/calendar/fixable/second-60-in-utc.fixes
     test_resources/calendar/fixable/second-60-in-utc.ics
@@ -820,6 +835,8 @@ extra-source-files:
     test_resources/calendar/valid/ignored.rendered
     test_resources/calendar/valid/invitation.ics
     test_resources/calendar/valid/invitation.rendered
+    test_resources/calendar/valid/leap-second-in-time-zone.ics
+    test_resources/calendar/valid/leap-second-in-time-zone.rendered
     test_resources/calendar/valid/minimal.ics
     test_resources/calendar/valid/minimal.rendered
     test_resources/calendar/valid/museum.ics

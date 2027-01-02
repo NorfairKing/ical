@@ -12,7 +12,9 @@ module ICal.PropertyType.Time
   ( Time (..),
     timeP,
     timeB,
-    timeTimeZoneIdentifierParams,
+    TimeInTimeZone (..),
+    timeInTimeZoneIdentifierParam,
+    timeTimesInTimeZones,
     withoutUnknownLeapSecond,
 
     -- * Helpers
@@ -340,9 +342,21 @@ timeUTCFormatStr = "%H%M%SZ"
 timeZonedFormatStr :: String
 timeZonedFormatStr = "%H%M%S"
 
--- | The time zone that this is in, if any
-timeTimeZoneIdentifierParams :: Time -> Set TimeZoneIdentifierParam
-timeTimeZoneIdentifierParams = \case
+-- | A value that is in a time zone
+data TimeInTimeZone
+  = -- | A time of day, which has no date to tell its offset from UTC by
+    TimeInTimeZoneTime !TimeZoneIdentifierParam
+  | TimeInTimeZoneDateTime !TimeZoneIdentifierParam !WholeLocalTime
+  deriving (Show, Eq, Ord)
+
+timeInTimeZoneIdentifierParam :: TimeInTimeZone -> TimeZoneIdentifierParam
+timeInTimeZoneIdentifierParam = \case
+  TimeInTimeZoneTime tzid -> tzid
+  TimeInTimeZoneDateTime tzid _ -> tzid
+
+-- | This time, if it is in a time zone
+timeTimesInTimeZones :: Time -> Set TimeInTimeZone
+timeTimesInTimeZones = \case
   TimeFloating _ -> S.empty
   TimeUTC _ -> S.empty
-  TimeZoned tzid _ -> S.singleton tzid
+  TimeZoned tzid _ -> S.singleton (TimeInTimeZoneTime tzid)

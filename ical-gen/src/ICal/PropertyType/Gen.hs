@@ -6,6 +6,7 @@
 module ICal.PropertyType.Gen where
 
 import Conformance
+import Control.Monad (join)
 import Data.Fixed (Pico)
 import Data.GenValidity
 import Data.GenValidity.ByteString ()
@@ -17,7 +18,7 @@ import Data.GenValidity.URI ()
 import Data.Maybe (mapMaybe)
 import Data.Set.NonEmpty (NESet)
 import qualified Data.Set.NonEmpty as NES
-import Data.Time (utc)
+import Data.Time (fromGregorian, utc)
 import GHC.Stack
 import ICal.ContentLine
 import ICal.Parameter (TimeZoneIdentifierParam)
@@ -82,14 +83,44 @@ instance GenValid DateTime where
         : (uncurry DateTimeZoned <$> shrinkValid (tzid, lt))
 
 instance GenValid DateTimes where
-  genValid = oneof [genUnzonedDateTimes, genValid >>= genZonedDateTimes]
+  genValid = oneof [genUnzonedDateTimes, join $ genZonedDateTimes <$> genValid <*> genValid]
 
 -- | Floating date-times, date-times in UTC, or both.
 genUnzonedDateTimes :: Gen DateTimes
 genUnzonedDateTimes = DateTimes . NES.fromList <$> genNonEmptyOf (oneof [DateTimeFloating <$> genValid, DateTimeUTC <$> genValid])
 
-genZonedDateTimes :: TimeZoneIdentifierParam -> Gen DateTimes
-genZonedDateTimes tzid = DateTimes . NES.map (DateTimeZoned tzid) <$> genValid
+-- | Date-times in a time zone with these offsets from UTC
+genZonedDateTimes :: TimeZoneIdentifierParam -> [UTCOffset] -> Gen DateTimes
+genZonedDateTimes tzid offsets = DateTimes . NES.fromList <$> genNonEmptyOf (DateTimeZoned tzid <$> genLocalTimeAtOneOf offsets)
+
+-- | A local time that there can be at one of these offsets from UTC
+--
+-- [section 3.3.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.5)
+--
+-- @
+-- A time value MUST only specify the second 60 when specifying a
+-- positive leap second.
+-- @
+--
+-- So the second 60 comes at the end of the last minute of a day in UTC, which
+-- only an offset of whole minutes moves to another second 60.
+genLocalTimeAtOneOf :: [UTCOffset] -> Gen WholeLocalTime
+genLocalTimeAtOneOf offsets =
+  let genWithoutLeapSecond :: Gen WholeTimeOfDay
+      genWithoutLeapSecond = WholeTimeOfDay <$> choose (0, 23) <*> choose (0, 59) <*> choose (0, 59)
+      -- The day does not matter, because an offset is the same on every day.
+      leapSecondInUTC :: WholeUTCTime
+      leapSecondInUTC = WholeUTCTime (fromGregorian 2016 12 31) 86400
+      leapSeconds :: [WholeTimeOfDay]
+      leapSeconds =
+        [ timeOfDay
+        | offset <- offsets,
+          let timeOfDay = wholeLocalTimeTimeOfDay (utcOffsetUTCToLocalTime offset leapSecondInUTC),
+          wholeTimeOfDaySecond timeOfDay == 60
+        ]
+   in WholeLocalTime
+        <$> genDay
+        <*> frequency ((19, genWithoutLeapSecond) : [(1, elements leapSeconds) | not (null leapSeconds)])
 
 instance GenValid Period where
   genValid = genValidStructurallyWithoutExtraChecking
@@ -119,12 +150,16 @@ instance GenValid UTCPeriod where
             map (UTCPeriodStartDuration start) (shrinkValid duration)
           ]
 
+-- | A period in local time at these offsets from UTC
+genLocalPeriodAtOneOf :: [UTCOffset] -> Gen LocalPeriod
+genLocalPeriodAtOneOf offsets =
+  oneof
+    [ uncurry LocalPeriodStartEnd <$> ((,) <$> genLocalTimeAtOneOf offsets <*> genLocalTimeAtOneOf offsets) `suchThat` uncurry (<),
+      LocalPeriodStartDuration <$> genLocalTimeAtOneOf offsets <*> genPositiveDuration
+    ]
+
 instance GenValid LocalPeriod where
-  genValid =
-    oneof
-      [ uncurry LocalPeriodStartEnd <$> genValid `suchThat` uncurry (<),
-        LocalPeriodStartDuration <$> genValid <*> genPositiveDuration
-      ]
+  genValid = genValid >>= genLocalPeriodAtOneOf
   shrinkValid =
     filter isValid . \case
       LocalPeriodStartEnd start end ->

@@ -139,6 +139,19 @@ spec = do
             let utcTime = WholeUTCTime day second
             utcOffsetLocalTimeToUTC offset (utcOffsetUTCToLocalTime offset utcTime) `shouldBe` utcTime
 
+  describe "utcOffsetAllowsLocalTime" $ do
+    let allows offset = utcOffsetAllowsLocalTime (UTCOffset offset) . WholeLocalTime (fromGregorian 2017 01 01)
+    it "allows every second up to 59" $ do
+      allows 3600 (WholeTimeOfDay 12 00 00) `shouldBe` True
+      allows 3600 (WholeTimeOfDay 12 00 59) `shouldBe` True
+    it "allows the second 60 only at 23:59:60 in UTC" $ do
+      allows 3600 (WholeTimeOfDay 00 59 60) `shouldBe` True
+      allows 3600 (WholeTimeOfDay 23 59 60) `shouldBe` False
+      allows 0 (WholeTimeOfDay 23 59 60) `shouldBe` True
+      allows 0 (WholeTimeOfDay 00 59 60) `shouldBe` False
+    it "allows no second 60 at an offset with seconds" $
+      allows 1172 (WholeTimeOfDay 00 18 60) `shouldBe` False
+
   describe "utcOffsetUTCToLocalTime" $ do
     it "adds the offset, including its seconds" $
       utcOffsetUTCToLocalTime

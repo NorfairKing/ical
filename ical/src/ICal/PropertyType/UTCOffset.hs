@@ -11,6 +11,7 @@ module ICal.PropertyType.UTCOffset
     -- * Computation
     utcOffsetLocalTimeToUTC,
     utcOffsetUTCToLocalTime,
+    utcOffsetAllowsLocalTime,
 
     -- * Helpers
     utcOffsetAbsBound,
@@ -218,6 +219,22 @@ utcOffsetUTCToLocalTime offset =
       addSeconds :: WholeLocalTime -> WholeLocalTime
       addSeconds = if seconds == 0 then id else addSecondsToLocalTime seconds
    in addSeconds . wholeUTCToLocalTime timeZone
+
+-- | Whether a local time can be one at this offset from UTC
+--
+-- A positive leap second is the last second of a day in UTC, so the offset
+-- decides which local times can have the second 60.
+--
+-- [section 3.3.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.5)
+--
+-- @
+-- A time value MUST only specify the second 60 when specifying a
+-- positive leap second.
+-- @
+utcOffsetAllowsLocalTime :: UTCOffset -> WholeLocalTime -> Bool
+utcOffsetAllowsLocalTime offset localTime =
+  wholeTimeOfDaySecond (wholeLocalTimeTimeOfDay localTime) <= 59
+    || wholeUTCTimeSecondOfDay (utcOffsetLocalTimeToUTC offset localTime) == 86400
 
 -- | The whole minutes of an offset, and the seconds that are left
 --

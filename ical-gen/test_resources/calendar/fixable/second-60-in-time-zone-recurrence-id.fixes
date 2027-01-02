@@ -1,0 +1,14 @@
+The time has the second 60, but no offset of its time zone makes it a leap second, because those are at 23:59:60 in UTC, so it was read as the second 59: ParamValueUnquoted "Fixed" WholeLocalTime {wholeLocalTimeDay = 2020-01-02, wholeLocalTimeTimeOfDay = WholeTimeOfDay {wholeTimeOfDayHour = 12, wholeTimeOfDayMinute = 0, wholeTimeOfDaySecond = 60}}
+A RECURRENCE-ID must have the same form as the DTSTART of the series that it identifies an instance of.
+This one did not, so it was replaced by a guess at the instance that it was meant to identify:
+DateTimeStartDateTime (DateTimeZoned (ParamValueUnquoted "Fixed") (WholeLocalTime {wholeLocalTimeDay = 2020-01-01, wholeLocalTimeTimeOfDay = WholeTimeOfDay {wholeTimeOfDayHour = 12, wholeTimeOfDayMinute = 0, wholeTimeOfDaySecond = 0}}))
+RecurrenceIdentifierDateTime Nothing (DateTimeFloating (WholeLocalTime {wholeLocalTimeDay = 2020-01-02, wholeLocalTimeTimeOfDay = WholeTimeOfDay {wholeTimeOfDayHour = 12, wholeTimeOfDayMinute = 0, wholeTimeOfDaySecond = 60}}))
+RecurrenceIdentifierDateTime Nothing (DateTimeZoned (ParamValueUnquoted "Fixed") (WholeLocalTime {wholeLocalTimeDay = 2020-01-02, wholeLocalTimeTimeOfDay = WholeTimeOfDay {wholeTimeOfDayHour = 12, wholeTimeOfDayMinute = 0, wholeTimeOfDaySecond = 59}}))
+
+The time has the second 60, but no offset of its time zone makes it a leap second, because those are at 23:59:60 in UTC, so it was read as the second 59: ParamValueUnquoted "Fixed" WholeLocalTime {wholeLocalTimeDay = 2020-01-03, wholeLocalTimeTimeOfDay = WholeTimeOfDay {wholeTimeOfDayHour = 12, wholeTimeOfDayMinute = 0, wholeTimeOfDaySecond = 60}}
+A RECURRENCE-ID must have the same form as the DTSTART of the series that it identifies an instance of.
+This one did not, so it was replaced by a guess at the instance that it was meant to identify:
+DateTimeStartDateTime (DateTimeZoned (ParamValueUnquoted "Fixed") (WholeLocalTime {wholeLocalTimeDay = 2020-01-01, wholeLocalTimeTimeOfDay = WholeTimeOfDay {wholeTimeOfDayHour = 12, wholeTimeOfDayMinute = 0, wholeTimeOfDaySecond = 0}}))
+RecurrenceIdentifierDateTime Nothing (DateTimeFloating (WholeLocalTime {wholeLocalTimeDay = 2020-01-03, wholeLocalTimeTimeOfDay = WholeTimeOfDay {wholeTimeOfDayHour = 12, wholeTimeOfDayMinute = 0, wholeTimeOfDaySecond = 60}}))
+RecurrenceIdentifierDateTime Nothing (DateTimeZoned (ParamValueUnquoted "Fixed") (WholeLocalTime {wholeLocalTimeDay = 2020-01-03, wholeLocalTimeTimeOfDay = WholeTimeOfDay {wholeTimeOfDayHour = 12, wholeTimeOfDayMinute = 0, wholeTimeOfDaySecond = 59}}))
+

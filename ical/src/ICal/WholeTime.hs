@@ -25,6 +25,7 @@ module ICal.WholeTime
     floorLocalTime,
     addSecondsToLocalTime,
     diffLocalTimeSeconds,
+    interpretLeapSecond,
 
     -- * UTC time
     WholeUTCTime (..),
@@ -185,6 +186,22 @@ secondsTimeOfDay seconds =
         { wholeTimeOfDayHour = integerToWord8Clamped hour,
           wholeTimeOfDayMinute = integerToWord8Clamped minute,
           wholeTimeOfDaySecond = integerToWord8Clamped second
+        }
+
+-- | Interpret second 60 as second 59
+--
+-- [section 3.3.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.5)
+--
+-- @
+-- Implementations that do not support leap seconds SHOULD interpret
+-- the second 60 as equivalent to the second 59.
+-- @
+interpretLeapSecond :: WholeLocalTime -> WholeLocalTime
+interpretLeapSecond localTime =
+  let timeOfDay = wholeLocalTimeTimeOfDay localTime
+   in localTime
+        { wholeLocalTimeTimeOfDay =
+            timeOfDay {wholeTimeOfDaySecond = min 59 (wholeTimeOfDaySecond timeOfDay)}
         }
 
 -- | The number of seconds from the second time to the first.

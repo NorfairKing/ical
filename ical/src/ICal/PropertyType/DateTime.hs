@@ -11,7 +11,7 @@
 module ICal.PropertyType.DateTime
   ( DateTime (..),
     dateTimeDate,
-    dateTimeTimeZoneIdentifierParams,
+    dateTimeTimesInTimeZones,
     dateTimeTimeZone,
     parseDateTimeFloating,
     parseDateTimeUTC,
@@ -33,7 +33,6 @@ where
 
 import Conformance
 import Control.DeepSeq
-import Data.Maybe (maybeToList)
 import Data.Proxy
 import Data.Set (Set)
 import qualified Data.Set as S
@@ -49,7 +48,7 @@ import ICal.ContentLine
 import ICal.Parameter
 import ICal.PropertyType.Class
 import ICal.PropertyType.Date
-import ICal.PropertyType.Time (withoutUnknownLeapSecond)
+import ICal.PropertyType.Time (TimeInTimeZone (..), withoutUnknownLeapSecond)
 import ICal.Repair
 import ICal.WholeTime
 
@@ -373,9 +372,12 @@ dateTimeUTCFormatStr = "%0Y%m%dT%H%M%SZ"
 dateTimeZonedFormatStr :: String
 dateTimeZonedFormatStr = "%0Y%m%dT%H%M%S"
 
--- | The time zone that this is in, if any
-dateTimeTimeZoneIdentifierParams :: DateTime -> Set TimeZoneIdentifierParam
-dateTimeTimeZoneIdentifierParams = S.fromList . maybeToList . dateTimeTimeZone
+-- | This time, if it is in a time zone
+dateTimeTimesInTimeZones :: DateTime -> Set TimeInTimeZone
+dateTimeTimesInTimeZones = \case
+  DateTimeFloating _ -> S.empty
+  DateTimeUTC _ -> S.empty
+  DateTimeZoned tzid localTime -> S.singleton (TimeInTimeZoneDateTime tzid localTime)
 
 dateTimeTimeZone :: DateTime -> Maybe TimeZoneIdentifierParam
 dateTimeTimeZone = \case

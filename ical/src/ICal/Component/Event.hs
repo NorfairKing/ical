@@ -2,7 +2,6 @@
 {-# LANGUAGE DeriveGeneric #-}
 {-# LANGUAGE DerivingVia #-}
 {-# LANGUAGE FlexibleInstances #-}
-{-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE RecordWildCards #-}
 {-# LANGUAGE ScopedTypeVariables #-}
@@ -15,8 +14,9 @@ module ICal.Component.Event
   ( Event (..),
     makeEvent,
     vEventP,
-    eventTimeZoneIdentifierParams,
+    eventTimesInTimeZones,
     eventEndLaterThanStartP,
+    eventAlarmsWithAnchors,
     eventPropertyNames,
   )
 where
@@ -40,7 +40,7 @@ import GHC.Generics (Generic)
 import ICal.Component.Alarm
 import ICal.Component.Class
 import ICal.ContentLine (ContentLineName)
-import ICal.Parameter (AlarmTriggerRelationship (..), TimeZoneIdentifierParam)
+import ICal.Parameter (AlarmTriggerRelationship (..))
 import ICal.Property
 import ICal.Property.Other (OtherProperty)
 import ICal.PropertyType
@@ -560,22 +560,17 @@ vEventP timeZones Component {..} = do
   eventLinks <- setOfPropertiesP componentProperties
   eventReferenceIdentifiers <- setOfPropertiesP componentProperties
   eventOtherProperties <- otherPropertiesP eventPropertyNames componentProperties
-  infallible $ eventEndLaterThanStartP Event {..} >>= eventAlarmsWithAnchors timeZones
+  infallible $ eventEndLaterThanStartP Event {..} >>= eventAlarmsWithAnchors
 
 -- | Repair or leave out each alarm that is relative to what the event does not
 -- have.
 --
--- The calendar can still leave out the end after this, because it makes the
--- date-times without a VTIMEZONE floating, and only then the end may turn out
--- not to be later than the start.
-eventAlarmsWithAnchors :: CalendarTimeZones -> Event -> Conform Void CalendarParseFixableError Void Event
-eventAlarmsWithAnchors timeZones event = do
-  let staysInCalendar :: Either DateTimeEnd Duration -> Bool
-      staysInCalendar = \case
-        Left end -> all (\start -> endIsLaterThanStartInCalendar timeZones start (dateTimeEndToEither end)) (eventDateTimeStart event)
-        Right _ -> True
+-- This does not suffice for a calendar, which can still leave out the end after
+-- it repaired the date-times in a time zone.
+eventAlarmsWithAnchors :: Event -> Conform Void CalendarParseFixableError Void Event
+eventAlarmsWithAnchors event = do
   let anchors :: Set AlarmTriggerRelationship
-      anchors = alarmAnchors (eventDateTimeStart event) (mfilter staysInCalendar (eventDateTimeEndDuration event))
+      anchors = alarmAnchors (eventDateTimeStart event) (eventDateTimeEndDuration event)
   alarms <- catMaybes <$> traverse (eventAlarmWithAnchor (eventDateTimeStart event) anchors) (eventAlarms event)
   pure event {eventAlarms = alarms}
 
@@ -617,8 +612,8 @@ eventAlarmWithAnchor mStart anchors alarm = case alarmTrigger alarm of
 
 -- | Leave out a DTEND that is not later than the DTSTART.
 --
--- This does not suffice for a calendar, where date-times still become floating
--- when there is no VTIMEZONE for their TZID.
+-- This does not suffice for a calendar, which still repairs the date-times in a
+-- time zone by its VTIMEZONEs.
 eventEndLaterThanStartP :: Event -> Conform Void CalendarParseFixableError Void Event
 eventEndLaterThanStartP event = case eventDateTimeEndDuration event of
   Just (Left end) -> do
@@ -738,18 +733,18 @@ makeEvent uid dateTimeStamp =
       eventOtherProperties = M.empty
     }
 
--- | The time zones that an event refers to
-eventTimeZoneIdentifierParams :: Event -> Set TimeZoneIdentifierParam
-eventTimeZoneIdentifierParams event =
+-- | The times in an event that are in a time zone
+eventTimesInTimeZones :: Event -> Set TimeInTimeZone
+eventTimesInTimeZones event =
   -- The undefined trick makes a new field a compile error here, so that
   -- a new date-time field gets looked at too.
   let Event _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ = undefined
    in S.unions
-        [ foldMap dateTimeStartTimeZoneIdentifierParams (eventDateTimeStart event),
-          foldMap recurrenceIdentifierTimeZoneIdentifierParams (eventRecurrenceIdentifier event),
-          foldMap dateTimeEndTimeZoneIdentifierParams (lefts (maybeToList (eventDateTimeEndDuration event))),
-          foldMap exceptionDateTimesTimeZoneIdentifierParams (eventExceptionDateTimes event),
-          foldMap recurrenceDateTimesTimeZoneIdentifierParams (eventRecurrenceDateTimes event),
-          otherPropertiesTimeZoneIdentifierParams (eventOtherProperties event),
-          foldMap alarmTimeZoneIdentifierParams (eventAlarms event)
+        [ foldMap dateTimeStartTimesInTimeZones (eventDateTimeStart event),
+          foldMap recurrenceIdentifierTimesInTimeZones (eventRecurrenceIdentifier event),
+          foldMap dateTimeEndTimesInTimeZones (lefts (maybeToList (eventDateTimeEndDuration event))),
+          foldMap exceptionDateTimesTimesInTimeZones (eventExceptionDateTimes event),
+          foldMap recurrenceDateTimesTimesInTimeZones (eventRecurrenceDateTimes event),
+          otherPropertiesTimesInTimeZones (eventOtherProperties event),
+          foldMap alarmTimesInTimeZones (eventAlarms event)
         ]

@@ -14,7 +14,7 @@ module ICal.Component.Journal
   ( Journal (..),
     makeJournal,
     vJournalP,
-    journalTimeZoneIdentifierParams,
+    journalTimesInTimeZones,
     journalPropertyNames,
   )
 where
@@ -34,7 +34,6 @@ import Data.Validity.Time ()
 import GHC.Generics (Generic)
 import ICal.Component.Class
 import ICal.ContentLine (ContentLineName)
-import ICal.Parameter (TimeZoneIdentifierParam)
 import ICal.Property
 import ICal.Property.Other (OtherProperty)
 import ICal.PropertyType
@@ -485,16 +484,16 @@ makeJournal uid dateTimeStamp =
       journalOtherProperties = M.empty
     }
 
--- | The time zones that a journal refers to
-journalTimeZoneIdentifierParams :: Journal -> Set TimeZoneIdentifierParam
-journalTimeZoneIdentifierParams journal =
+-- | The times in a journal that are in a time zone
+journalTimesInTimeZones :: Journal -> Set TimeInTimeZone
+journalTimesInTimeZones journal =
   -- The undefined trick makes a new field a compile error here, so that
   -- a new date-time field gets looked at too.
   let Journal _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ = undefined
    in S.unions
-        [ foldMap dateTimeStartTimeZoneIdentifierParams (journalDateTimeStart journal),
-          foldMap recurrenceIdentifierTimeZoneIdentifierParams (journalRecurrenceIdentifier journal),
-          foldMap exceptionDateTimesTimeZoneIdentifierParams (journalExceptionDateTimes journal),
-          foldMap recurrenceDateTimesTimeZoneIdentifierParams (journalRecurrenceDateTimes journal),
-          otherPropertiesTimeZoneIdentifierParams (journalOtherProperties journal)
+        [ foldMap dateTimeStartTimesInTimeZones (journalDateTimeStart journal),
+          foldMap recurrenceIdentifierTimesInTimeZones (journalRecurrenceIdentifier journal),
+          foldMap exceptionDateTimesTimesInTimeZones (journalExceptionDateTimes journal),
+          foldMap recurrenceDateTimesTimesInTimeZones (journalRecurrenceDateTimes journal),
+          otherPropertiesTimesInTimeZones (journalOtherProperties journal)
         ]

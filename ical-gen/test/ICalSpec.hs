@@ -1122,6 +1122,79 @@ spec = do
             ),
             -- [check:tag CalendarParseFixableErrorTimeZoneIdentifierWithoutTimeZone] Make sure that this still reaches the error.
             ([relfile|tzid-without-vtimezone-range.ics|], [ICalParseFixableErrorCalendar (CalendarParseFixableErrorTimeZoneIdentifierWithoutTimeZone "Nowhere")]),
+            -- [check:tag CalendarParseFixableErrorNotLeapSecond] Make sure that this still reaches the error.
+            ( [relfile|second-60-in-time-zone.ics|],
+              concat
+                [ [ ICalParseFixableErrorCalendar (CalendarParseFixableErrorNotLeapSecond "Fixed" (WholeLocalTime (fromGregorian 2020 1 dayOfMonth) (WholeTimeOfDay hour 0 60)))
+                  | (dayOfMonth, hour) <- [(1, 12), (1, 13), (2, 12), (4, 12), (5, 12), (5, 13), (6, 12), (1, 14), (1, 15), (1, 16), (1, 17), (1, 18), (1, 19), (1, 1), (1, 0), (4, 12)]
+                  ],
+                  [ ICalParseFixableErrorCalendar
+                      ( CalendarParseFixableErrorRecurrenceIdentifierGuess
+                          (DateTimeStartDateTime (DateTimeZoned "Fixed" (WholeLocalTime (fromGregorian 2020 1 1) (WholeTimeOfDay 12 0 59))))
+                          (RecurrenceIdentifierDateTime Nothing (DateTimeFloating (WholeLocalTime (fromGregorian 2020 1 4) (WholeTimeOfDay 12 0 60))))
+                          (RecurrenceIdentifierDateTime Nothing (DateTimeZoned "Fixed" (WholeLocalTime (fromGregorian 2020 1 4) (WholeTimeOfDay 12 0 59))))
+                      )
+                  ]
+                ]
+            ),
+            -- [check:tag CalendarParseFixableErrorPeriodEndReadAsDuration] Make sure that this still reaches the error.
+            ( [relfile|second-60-in-time-zone-one-second-long.ics|],
+              [ ICalParseFixableErrorCalendar (CalendarParseFixableErrorNotLeapSecond "Fixed" (WholeLocalTime (fromGregorian 2020 1 1) (WholeTimeOfDay 12 0 60))),
+                ICalParseFixableErrorCalendar (CalendarParseFixableErrorNotLeapSecond "Fixed" (WholeLocalTime (fromGregorian 2020 1 2) (WholeTimeOfDay 12 0 60))),
+                ICalParseFixableErrorCalendar
+                  ( CalendarParseFixableErrorPeriodEndReadAsDuration
+                      "Fixed"
+                      (LocalPeriodStartEnd (WholeLocalTime (fromGregorian 2020 1 2) (WholeTimeOfDay 12 0 59)) (WholeLocalTime (fromGregorian 2020 1 2) (WholeTimeOfDay 12 0 60)))
+                      (LocalPeriodStartDuration (WholeLocalTime (fromGregorian 2020 1 2) (WholeTimeOfDay 12 0 59)) (DurationTime (DurTime SignPositive 0 0 1)))
+                  ),
+                ICalParseFixableErrorCalendar
+                  ( CalendarParseFixableErrorEndNotLaterOmitted
+                      "DTEND"
+                      (DateTimeStartDateTime (DateTimeZoned "Fixed" (WholeLocalTime (fromGregorian 2020 1 1) (WholeTimeOfDay 12 0 59))))
+                      (Right (DateTimeZoned "Fixed" (WholeLocalTime (fromGregorian 2020 1 1) (WholeTimeOfDay 12 0 59))))
+                  )
+              ]
+            ),
+            ( [relfile|second-60-in-time-zone-alarm-end-event.ics|],
+              [ ICalParseFixableErrorCalendar (CalendarParseFixableErrorNotLeapSecond "Fixed" (WholeLocalTime (fromGregorian 2020 1 1) (WholeTimeOfDay 12 0 60))),
+                ICalParseFixableErrorCalendar
+                  ( CalendarParseFixableErrorEndNotLaterOmitted
+                      "DTEND"
+                      (DateTimeStartDateTime (DateTimeZoned "Fixed" (WholeLocalTime (fromGregorian 2020 1 1) (WholeTimeOfDay 12 0 59))))
+                      (Right (DateTimeZoned "Fixed" (WholeLocalTime (fromGregorian 2020 1 1) (WholeTimeOfDay 12 0 59))))
+                  ),
+                ICalParseFixableErrorCalendar
+                  ( CalendarParseFixableErrorTriggerWithoutEndRelatedToStart
+                      (DateTimeStartDateTime (DateTimeZoned "Fixed" (WholeLocalTime (fromGregorian 2020 1 1) (WholeTimeOfDay 12 0 59))))
+                      (TriggerDuration AlarmTriggerRelationshipEnd (DurationTime (DurTime SignNegative 0 15 0)))
+                      (TriggerDuration AlarmTriggerRelationshipStart (DurationTime (DurTime SignNegative 0 15 0)))
+                  )
+              ]
+            ),
+            ( [relfile|second-60-in-time-zone-alarm-end-todo.ics|],
+              [ ICalParseFixableErrorCalendar (CalendarParseFixableErrorNotLeapSecond "Fixed" (WholeLocalTime (fromGregorian 2020 1 1) (WholeTimeOfDay 12 0 60))),
+                ICalParseFixableErrorCalendar
+                  ( CalendarParseFixableErrorEndNotLaterOmitted
+                      "DUE"
+                      (DateTimeStartDateTime (DateTimeZoned "Fixed" (WholeLocalTime (fromGregorian 2020 1 1) (WholeTimeOfDay 12 0 59))))
+                      (Right (DateTimeZoned "Fixed" (WholeLocalTime (fromGregorian 2020 1 1) (WholeTimeOfDay 12 0 59))))
+                  ),
+                ICalParseFixableErrorCalendar (CalendarParseFixableErrorAlarmWithoutAnchorOmitted (TriggerDuration AlarmTriggerRelationshipEnd (DurationTime (DurTime SignNegative 0 15 0))))
+              ]
+            ),
+            ( [relfile|second-60-in-time-zone-recurrence-id.ics|],
+              concat
+                [ [ ICalParseFixableErrorCalendar (CalendarParseFixableErrorNotLeapSecond "Fixed" (WholeLocalTime (fromGregorian 2020 1 dayOfMonth) (WholeTimeOfDay 12 0 60))),
+                    ICalParseFixableErrorCalendar
+                      ( CalendarParseFixableErrorRecurrenceIdentifierGuess
+                          (DateTimeStartDateTime (DateTimeZoned "Fixed" (WholeLocalTime (fromGregorian 2020 1 1) (WholeTimeOfDay 12 0 0))))
+                          (RecurrenceIdentifierDateTime Nothing (DateTimeFloating (WholeLocalTime (fromGregorian 2020 1 dayOfMonth) (WholeTimeOfDay 12 0 60))))
+                          (RecurrenceIdentifierDateTime Nothing (DateTimeZoned "Fixed" (WholeLocalTime (fromGregorian 2020 1 dayOfMonth) (WholeTimeOfDay 12 0 59))))
+                      )
+                  ]
+                | dayOfMonth <- [2, 3]
+                ]
+            ),
             -- [check:tag CalendarParseFixableErrorFreeBusyTimeNotUTC] Make sure that this still reaches the error.
             ( [relfile|freebusy-date.ics|],
               [ ICalParseFixableErrorCalendar (CalendarParseFixableErrorFreeBusyTimeNotUTC "DTSTART" (Left (Date (fromGregorian 2020 01 01))) (WholeUTCTime (fromGregorian 2020 01 01) 0)),
@@ -1257,6 +1330,47 @@ spec = do
       it (unwords ["refuses", fromRelFile file, "with exactly the expected error"]) $ do
         contents <- SB.readFile (fromRelFile (calendarErrorDir </> file))
         runConformLenient (parseICalendarByteString contents) `shouldBe` Left expected
+
+  describe "a second 60 in a time zone" $ do
+    let calendarStartingAt :: T.Text -> T.Text
+        calendarStartingAt timeOfDay =
+          T.concat $
+            map
+              (`T.append` "\r\n")
+              [ "BEGIN:VCALENDAR",
+                "PRODID:Example",
+                "VERSION:2.0",
+                "BEGIN:VTIMEZONE",
+                "TZID:Fixed",
+                "BEGIN:STANDARD",
+                "DTSTART:19700101T000000",
+                "TZOFFSETFROM:-0500",
+                "TZOFFSETTO:-0500",
+                "END:STANDARD",
+                "END:VTIMEZONE",
+                "BEGIN:VEVENT",
+                "UID:a",
+                "DTSTAMP:20200101T000000Z",
+                T.concat ["DTSTART;TZID=Fixed:20200101T", timeOfDay],
+                "END:VEVENT",
+                "END:VCALENDAR"
+              ]
+    -- [section 3.3.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.5)
+    --
+    -- @
+    -- A time value MUST only specify the second 60 when specifying a
+    -- positive leap second.
+    -- @
+    it "stops strict parsing if no offset of the time zone makes it a leap second" $
+      either (const True) (const False) (runConformStrict (parseICalendar (calendarStartingAt "120060"))) `shouldBe` True
+    it "is read as the second 59 if no offset of the time zone makes it a leap second, when parsing leniently" $ do
+      expected <- shouldConformStrict $ parseICalendar $ calendarStartingAt "120059"
+      actual <- shouldConformLenient $ parseICalendar $ calendarStartingAt "120060"
+      actual `shouldBe` expected
+    it "is kept if an offset of the time zone makes it a leap second" $ do
+      calendars <- shouldConformStrict $ parseICalendar $ calendarStartingAt "185960"
+      map eventDateTimeStart (concatMap calendarEvents calendars)
+        `shouldBe` [Just (DateTimeStartDateTime (DateTimeZoned "Fixed" (WholeLocalTime (fromGregorian 2020 01 01) (WholeTimeOfDay 18 59 60))))]
 
   describe "parseVCalendar" $ do
     -- [section 3.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6)

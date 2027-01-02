@@ -15,6 +15,7 @@ import ICal.PropertyType.Class
 import ICal.PropertyType.Duration
 import ICal.PropertyType.Gen
 import ICal.PropertyType.Period
+import ICal.PropertyType.Time
 import ICal.WholeTime
 import Test.Syd
 import Test.Syd.Validity
@@ -208,10 +209,14 @@ spec = do
     it "is false for a period in a time zone" $
       isUTCPeriod (PeriodZoned "America/New_York" (LocalPeriodStartEnd localStart localEnd)) `shouldBe` False
 
-  describe "periodTimeZoneIdentifierParams" $ do
-    it "gives the time zone of a period in one" $
-      periodTimeZoneIdentifierParams (PeriodZoned "A" (LocalPeriodStartEnd localStart localEnd)) `shouldBe` ["A"]
+  describe "periodTimesInTimeZones" $ do
+    it "gives the start and the end of a period in a time zone" $
+      periodTimesInTimeZones (PeriodZoned "A" (LocalPeriodStartEnd localStart localEnd))
+        `shouldBe` [TimeInTimeZoneDateTime "A" localStart, TimeInTimeZoneDateTime "A" localEnd]
+    it "gives the start of a period with a duration in a time zone" $
+      periodTimesInTimeZones (PeriodZoned "A" (LocalPeriodStartDuration localStart fiveAndAHalfHours))
+        `shouldBe` [TimeInTimeZoneDateTime "A" localStart]
     it "gives nothing for a floating period" $
-      periodTimeZoneIdentifierParams (PeriodFloating (LocalPeriodStartEnd localStart localEnd)) `shouldBe` []
+      periodTimesInTimeZones (PeriodFloating (LocalPeriodStartEnd localStart localEnd)) `shouldBe` []
     it "gives nothing for a period in UTC" $
-      periodTimeZoneIdentifierParams ex1 `shouldBe` []
+      periodTimesInTimeZones ex1 `shouldBe` []

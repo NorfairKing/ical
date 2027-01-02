@@ -16,7 +16,7 @@ module ICal.Component.Alarm
     makeDisplayAlarm,
     makeEmailAlarm,
     alarmPropertyNames,
-    alarmTimeZoneIdentifierParams,
+    alarmTimesInTimeZones,
     alarmAnchors,
     omitAlarmWithoutAnchor,
     validateAlarmAnchors,
@@ -40,7 +40,7 @@ import Data.Void
 import GHC.Generics (Generic)
 import ICal.Component.Class
 import ICal.ContentLine (ContentLineName)
-import ICal.Parameter (AlarmTriggerRelationship (..), TimeZoneIdentifierParam)
+import ICal.Parameter (AlarmTriggerRelationship (..))
 import ICal.Property
 import ICal.Property.Other (OtherProperty)
 import ICal.PropertyType
@@ -746,13 +746,13 @@ makeEmailAlarm description alarmTrigger summary attendee =
       alarmOtherProperties = M.empty
     }
 
--- | The time zones that an alarm refers to
-alarmTimeZoneIdentifierParams :: Alarm -> Set TimeZoneIdentifierParam
-alarmTimeZoneIdentifierParams alarm =
+-- | The times in an alarm that are in a time zone
+alarmTimesInTimeZones :: Alarm -> Set TimeInTimeZone
+alarmTimesInTimeZones alarm =
   -- The undefined trick makes a new field a compile error here, so that
   -- a new date-time field gets looked at too.
   let Alarm _ _ _ _ _ _ _ _ _ _ _ _ = undefined
-   in otherPropertiesTimeZoneIdentifierParams (alarmOtherProperties alarm)
+   in otherPropertiesTimesInTimeZones (alarmOtherProperties alarm)
 
 -- | What the alarms of an event or a to-do can be relative to, given its start
 -- and its end or duration

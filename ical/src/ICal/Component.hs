@@ -40,7 +40,6 @@ import Control.DeepSeq
 import Control.Monad
 import Data.DList (DList (..))
 import Data.Either (partitionEithers)
-import Data.List (find)
 import Data.List.NonEmpty (NonEmpty)
 import qualified Data.List.NonEmpty as NE
 import Data.Map.Strict (Map)
@@ -71,13 +70,13 @@ import ICal.Component.Class hiding
     omitDurationBesideEnd,
     recurrenceRulesBesideStartP,
   )
-import ICal.Component.Event hiding (eventEndLaterThanStartP)
+import ICal.Component.Event hiding (eventAlarmsWithAnchors, eventEndLaterThanStartP)
 import qualified ICal.Component.Event as Event
 import ICal.Component.FreeBusy hiding (freeBusyTimeInWritableYearsP)
 import ICal.Component.InKnownTimeZones
 import ICal.Component.Journal
 import ICal.Component.TimeZone
-import ICal.Component.Todo hiding (todoDueLaterThanStartP)
+import ICal.Component.Todo hiding (todoAlarmsWithAnchors, todoDueLaterThanStartP)
 import qualified ICal.Component.Todo as Todo
 import ICal.ContentLine
 import ICal.Parameter
@@ -393,7 +392,21 @@ validateCalendar calendar =
       -- @
       decorateList (S.toList (calendarTimeZoneIdentifierParams calendar)) $ \tzid ->
         declare "There is a VTIMEZONE for this TZID" $
-          any (timeZoneIdentifierParamRefersTo tzid . timeZoneId) (calendarTimeZones calendar),
+          isJust (lookupTimeZone tzid (calendarTimeZones calendar)),
+      -- [section 3.3.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.5)
+      --
+      -- @
+      -- A time value MUST only specify the second 60 when specifying a
+      -- positive leap second.
+      -- @
+      --
+      -- A time without a date has no offset from UTC, so nothing tells whether
+      -- its second 60 is a leap second.
+      decorateList (S.toList (calendarTimesInTimeZones calendar)) $ \case
+        TimeInTimeZoneTime _ -> valid
+        TimeInTimeZoneDateTime tzid localTime ->
+          declare "The second is at most 59, or an offset of the VTIMEZONE makes this the leap second 23:59:60 in UTC" $
+            all (`timeZoneAllowsLocalTime` localTime) (lookupTimeZone tzid (calendarTimeZones calendar)),
       -- [section 3.8.3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.3.1)
       --
       -- @
@@ -778,7 +791,7 @@ calendarTimeZoneMap calendar =
   M.fromList
     [ (tzid, timeZone)
     | tzid <- S.toList (calendarTimeZoneIdentifierParams calendar),
-      timeZone <- maybeToList (find (timeZoneIdentifierParamRefersTo tzid . timeZoneId) (calendarTimeZones calendar))
+      timeZone <- maybeToList (lookupTimeZone tzid (calendarTimeZones calendar))
     ]
 
 calendarHasComponents :: Calendar -> Bool
@@ -796,17 +809,21 @@ calendarHasComponents calendar =
 
 -- | The TZID parameter values of the date-times in a calendar.
 calendarTimeZoneIdentifierParams :: Calendar -> Set TimeZoneIdentifierParam
-calendarTimeZoneIdentifierParams calendar =
+calendarTimeZoneIdentifierParams = S.map timeInTimeZoneIdentifierParam . calendarTimesInTimeZones
+
+-- | The times in a calendar that are in a time zone
+calendarTimesInTimeZones :: Calendar -> Set TimeInTimeZone
+calendarTimesInTimeZones calendar =
   -- The undefined trick makes a new field a compile error here, so that
   -- a new date-time field gets looked at too.
   let Calendar _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ = undefined
    in S.unions
-        [ foldMap eventTimeZoneIdentifierParams (calendarEvents calendar),
-          foldMap todoTimeZoneIdentifierParams (calendarTodos calendar),
-          foldMap journalTimeZoneIdentifierParams (calendarJournals calendar),
-          foldMap freeBusyTimeZoneIdentifierParams (calendarFreeBusys calendar),
-          foldMap timeZoneTimeZoneIdentifierParams (calendarTimeZones calendar),
-          otherPropertiesTimeZoneIdentifierParams (calendarOtherProperties calendar)
+        [ foldMap eventTimesInTimeZones (calendarEvents calendar),
+          foldMap todoTimesInTimeZones (calendarTodos calendar),
+          foldMap journalTimesInTimeZones (calendarJournals calendar),
+          foldMap freeBusyTimesInTimeZones (calendarFreeBusys calendar),
+          foldMap timeZoneTimesInTimeZones (calendarTimeZones calendar),
+          otherPropertiesTimesInTimeZones (calendarOtherProperties calendar)
         ]
 
 -- | Whether a recurrence identifier has the form of the DTSTART of the series
@@ -850,8 +867,8 @@ recurrenceIdentifierHasFormOf seriesStart recurrenceIdentifier =
 -- when it starts on a date.
 -- So that is the guess for a date, and for a time in UTC of which the offset
 -- from UTC is unknown.
-recurrenceIdentifierBesideSeriesP :: DateTimeStart -> RecurrenceIdentifier -> Conform Void CalendarParseFixableError Void RecurrenceIdentifier
-recurrenceIdentifierBesideSeriesP seriesStart recurrenceIdentifier =
+recurrenceIdentifierBesideSeriesP :: [TimeZone] -> DateTimeStart -> RecurrenceIdentifier -> Conform Void CalendarParseFixableError Void RecurrenceIdentifier
+recurrenceIdentifierBesideSeriesP timeZones seriesStart recurrenceIdentifier =
   let keep :: Conform Void CalendarParseFixableError Void RecurrenceIdentifier
       keep = pure recurrenceIdentifier
       replaceWith :: RecurrenceIdentifier -> Conform Void CalendarParseFixableError Void RecurrenceIdentifier
@@ -899,7 +916,9 @@ recurrenceIdentifierBesideSeriesP seriesStart recurrenceIdentifier =
         DateTimeStartDateTime (DateTimeZoned tzid (WholeLocalTime _ tod)) -> case recurrenceIdentifier of
           RecurrenceIdentifierDate range (Date day) -> replaceWith $ RecurrenceIdentifierDateTime range $ DateTimeZoned tzid $ WholeLocalTime day tod
           RecurrenceIdentifierDateTime range dateTime -> case dateTime of
-            DateTimeFloating lt -> replaceWith $ RecurrenceIdentifierDateTime range $ DateTimeZoned tzid lt
+            DateTimeFloating lt -> do
+              zoned <- dateTimeInKnownTimeZonesP timeZones $ DateTimeZoned tzid lt
+              replaceWith $ RecurrenceIdentifierDateTime range zoned
             DateTimeUTC _ -> keep
             DateTimeZoned _ _ -> keep
 
@@ -933,17 +952,18 @@ calendarRecurrenceIdentifiersInSeries calendar =
 -- the series is in the calendar too.
 recurrenceIdentifiersBesideSeriesP :: Calendar -> Conform Void CalendarParseFixableError Void Calendar
 recurrenceIdentifiersBesideSeriesP calendar = do
+  let timeZones = calendarTimeZones calendar
   let eventStarts = seriesStarts [(eventUID event, eventRecurrenceIdentifier event, eventDateTimeStart event) | event <- calendarEvents calendar]
   events <- forM (calendarEvents calendar) $ \event -> do
-    recurrenceIdentifier <- mRecurrenceIdentifierBesideSeriesP (M.lookup (eventUID event) eventStarts) (eventRecurrenceIdentifier event)
+    recurrenceIdentifier <- mRecurrenceIdentifierBesideSeriesP timeZones (M.lookup (eventUID event) eventStarts) (eventRecurrenceIdentifier event)
     pure event {eventRecurrenceIdentifier = recurrenceIdentifier}
   let todoStarts = seriesStarts [(todoUID todo, todoRecurrenceIdentifier todo, todoDateTimeStart todo) | todo <- calendarTodos calendar]
   todos <- forM (calendarTodos calendar) $ \todo -> do
-    recurrenceIdentifier <- mRecurrenceIdentifierBesideSeriesP (M.lookup (todoUID todo) todoStarts) (todoRecurrenceIdentifier todo)
+    recurrenceIdentifier <- mRecurrenceIdentifierBesideSeriesP timeZones (M.lookup (todoUID todo) todoStarts) (todoRecurrenceIdentifier todo)
     pure todo {todoRecurrenceIdentifier = recurrenceIdentifier}
   let journalStarts = seriesStarts [(journalUID journal, journalRecurrenceIdentifier journal, journalDateTimeStart journal) | journal <- calendarJournals calendar]
   journals <- forM (calendarJournals calendar) $ \journal -> do
-    recurrenceIdentifier <- mRecurrenceIdentifierBesideSeriesP (M.lookup (journalUID journal) journalStarts) (journalRecurrenceIdentifier journal)
+    recurrenceIdentifier <- mRecurrenceIdentifierBesideSeriesP timeZones (M.lookup (journalUID journal) journalStarts) (journalRecurrenceIdentifier journal)
     pure journal {journalRecurrenceIdentifier = recurrenceIdentifier}
   pure
     calendar
@@ -954,11 +974,11 @@ recurrenceIdentifiersBesideSeriesP calendar = do
 
 -- | Without a series or without a recurrence identifier, there is nothing to
 -- fit.
-mRecurrenceIdentifierBesideSeriesP :: Maybe DateTimeStart -> Maybe RecurrenceIdentifier -> Conform Void CalendarParseFixableError Void (Maybe RecurrenceIdentifier)
-mRecurrenceIdentifierBesideSeriesP mSeriesStart mRecurrenceIdentifier =
+mRecurrenceIdentifierBesideSeriesP :: [TimeZone] -> Maybe DateTimeStart -> Maybe RecurrenceIdentifier -> Conform Void CalendarParseFixableError Void (Maybe RecurrenceIdentifier)
+mRecurrenceIdentifierBesideSeriesP timeZones mSeriesStart mRecurrenceIdentifier =
   case mSeriesStart of
     Nothing -> pure mRecurrenceIdentifier
-    Just seriesStart -> mapM (recurrenceIdentifierBesideSeriesP seriesStart) mRecurrenceIdentifier
+    Just seriesStart -> mapM (recurrenceIdentifierBesideSeriesP timeZones seriesStart) mRecurrenceIdentifier
 
 -- | Leave out every component that equals an earlier one, while its UID must be
 -- unique.
@@ -1076,7 +1096,9 @@ replaceDuplicateUIDsP takenBefore components = do
   ((_, takenAfter), replaced) <- mapAccumM replaceOne (M.empty, takenBefore) components
   pure (takenAfter, replaced)
 
--- | Make every value floating that is in a time zone without a VTIMEZONE.
+-- | Make every value floating that is in a time zone without a VTIMEZONE, and
+-- read every second 60 that its VTIMEZONE does not make a leap second as the
+-- second 59.
 --
 -- [section 3.6.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.5)
 --
@@ -1090,14 +1112,14 @@ calendarInKnownTimeZonesP calendar = do
   -- The undefined trick makes a new field a compile error here, so that
   -- a new date-time field gets looked at too.
   let Calendar _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ = undefined
-  let timeZoneIdentifiers :: [TimeZoneIdentifier]
-      timeZoneIdentifiers = map timeZoneId (calendarTimeZones calendar)
-  events <- mapM (eventInKnownTimeZonesP timeZoneIdentifiers) (calendarEvents calendar)
-  todos <- mapM (todoInKnownTimeZonesP timeZoneIdentifiers) (calendarTodos calendar)
-  journals <- mapM (journalInKnownTimeZonesP timeZoneIdentifiers) (calendarJournals calendar)
-  freeBusys <- mapM (freeBusyInKnownTimeZonesP timeZoneIdentifiers) (calendarFreeBusys calendar)
-  timeZones <- mapM (timeZoneInKnownTimeZonesP timeZoneIdentifiers) (calendarTimeZones calendar)
-  otherProperties <- otherPropertiesInKnownTimeZonesP timeZoneIdentifiers (calendarOtherProperties calendar)
+  let definitions :: [TimeZone]
+      definitions = calendarTimeZones calendar
+  events <- mapM (eventInKnownTimeZonesP definitions) (calendarEvents calendar)
+  todos <- mapM (todoInKnownTimeZonesP definitions) (calendarTodos calendar)
+  journals <- mapM (journalInKnownTimeZonesP definitions) (calendarJournals calendar)
+  freeBusys <- mapM (freeBusyInKnownTimeZonesP definitions) (calendarFreeBusys calendar)
+  timeZones <- mapM (timeZoneInKnownTimeZonesP definitions) (calendarTimeZones calendar)
+  otherProperties <- otherPropertiesInKnownTimeZonesP definitions (calendarOtherProperties calendar)
   pure
     calendar
       { calendarEvents = events,
@@ -1108,15 +1130,17 @@ calendarInKnownTimeZonesP calendar = do
         calendarOtherProperties = otherProperties
       }
 
--- | Leave out every end that is not later than its start.
+-- | Leave out every end that is not later than its start, and repair the alarms
+-- that are relative to it.
 --
--- Parsing each component already does this, but date-times that became floating
--- since then can be compared when they could not before.
--- A free/busy component has only times in UTC, so nothing in it became floating.
+-- Parsing each component already does this, but the repairs of date-times in a
+-- time zone can change how an end compares to its start since then: some became
+-- floating, and some lost a second 60.
+-- A free/busy component has only times in UTC, so nothing in it changed.
 endsLaterThanStartsP :: Calendar -> Conform Void CalendarParseFixableError Void Calendar
 endsLaterThanStartsP calendar = do
-  events <- mapM Event.eventEndLaterThanStartP (calendarEvents calendar)
-  todos <- mapM Todo.todoDueLaterThanStartP (calendarTodos calendar)
+  events <- mapM (Event.eventEndLaterThanStartP >=> Event.eventAlarmsWithAnchors) (calendarEvents calendar)
+  todos <- mapM (Todo.todoDueLaterThanStartP >=> Todo.todoAlarmsWithAnchors) (calendarTodos calendar)
   pure
     calendar
       { calendarEvents = events,
