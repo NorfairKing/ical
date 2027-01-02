@@ -138,7 +138,13 @@ spec = do
     propertyTypeRefusesSpec @Bool (mkSimpleContentLineValue "FAL\383E") (PropertyTypeParseErrorUnparseableBoolean "FAL\383E")
 
   describe "Text" $ do
-    propertyTypeSpec @Text
+    genValidSpec @TextValue
+    propertyTypeSpec @TextValue
+    it "considers every ASCII control character but a tab and a line feed invalid" $
+      forM_ ('\DEL' : filter (`notElem` ['\t', '\n']) ['\NUL' .. '\US']) $ \c ->
+        shouldBeInvalid (TextValue (T.singleton c))
+    it "considers a tab and a line feed valid" $
+      shouldBeValid (TextValue "a\tb\nc")
     -- [section 3.3.11](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.11)
     --
     -- @
@@ -154,12 +160,12 @@ spec = do
     -- @
     propertyTypeExampleSpec
       (mkSimpleContentLineValue "Project XYZ Final Review\\nConference Room - 3B\\nCome Prepared.")
-      ("Project XYZ Final Review\nConference Room - 3B\nCome Prepared." :: Text)
+      ("Project XYZ Final Review\nConference Room - 3B\nCome Prepared." :: TextValue)
     -- [check:tag PropertyTypeFixableErrorUndefinedEscape] Make sure that this still reaches the error.
     it "drops the backslash in front of a double quote, with a fixable error" $
       runConformLenient (propertyTypeP (mkSimpleContentLineValue "a \\\"b\\\"\\, c"))
         `shouldBe` Right
-          ( "a \"b\", c" :: Text,
+          ( "a \"b\", c" :: TextValue,
             Notes
               { notesFixableErrors = [PropertyTypeFixableErrorUndefinedEscape "a \\\"b\\\"\\, c"],
                 notesWarnings = []
@@ -168,7 +174,7 @@ spec = do
     it "drops the backslash in front of a colon, also after a defined escape" $
       runConformLenient (propertyTypeP (mkSimpleContentLineValue "a\\, b\\:c"))
         `shouldBe` Right
-          ( "a, b:c" :: Text,
+          ( "a, b:c" :: TextValue,
             Notes
               { notesFixableErrors = [PropertyTypeFixableErrorUndefinedEscape "a\\, b\\:c"],
                 notesWarnings = []
@@ -177,7 +183,7 @@ spec = do
     it "keeps the backslash in front of any other character, with a fixable error" $
       runConformLenient (propertyTypeP (mkSimpleContentLineValue "C:\\temp\\\"a\\\""))
         `shouldBe` Right
-          ( "C:\\temp\"a\"" :: Text,
+          ( "C:\\temp\"a\"" :: TextValue,
             Notes
               { notesFixableErrors = [PropertyTypeFixableErrorUndefinedEscape "C:\\temp\\\"a\\\""],
                 notesWarnings = []
@@ -186,7 +192,7 @@ spec = do
     it "keeps a backslash at the end, with a fixable error" $
       runConformLenient (propertyTypeP (mkSimpleContentLineValue "a\\"))
         `shouldBe` Right
-          ( "a\\" :: Text,
+          ( "a\\" :: TextValue,
             Notes
               { notesFixableErrors = [PropertyTypeFixableErrorUndefinedEscape "a\\"],
                 notesWarnings = []
@@ -202,7 +208,7 @@ spec = do
     it "keeps an unescaped comma and semicolon, with a fixable error" $
       runConformLenient (propertyTypeP (mkSimpleContentLineValue "a, b; c"))
         `shouldBe` Right
-          ( "a, b; c" :: Text,
+          ( "a, b; c" :: TextValue,
             Notes
               { notesFixableErrors = [PropertyTypeFixableErrorUnescapedSeparator "a, b; c"],
                 notesWarnings = []
@@ -211,16 +217,16 @@ spec = do
     it "finds a separator after an escaped backslash" $
       runConformLenient (propertyTypeP (mkSimpleContentLineValue "a\\\\;b"))
         `shouldBe` Right
-          ( "a\\;b" :: Text,
+          ( "a\\;b" :: TextValue,
             Notes
               { notesFixableErrors = [PropertyTypeFixableErrorUnescapedSeparator "a\\\\;b"],
                 notesWarnings = []
               }
           )
     it "splits a list on its commas without a fixable error" $
-      runConformStrict (propertyTypeListP (mkSimpleContentLineValue "a,b\\,c")) `shouldBe` Right ["a", "b,c" :: Text]
+      runConformStrict (propertyTypeListP (mkSimpleContentLineValue "a,b\\,c")) `shouldBe` Right ["a", "b,c" :: TextValue]
     it "does not take the second half of an escaped backslash for an escape" $
-      runConformStrict (propertyTypeP (mkSimpleContentLineValue "a\\\\b")) `shouldBe` Right ("a\\b" :: Text)
+      runConformStrict (propertyTypeP (mkSimpleContentLineValue "a\\\\b")) `shouldBe` Right ("a\\b" :: TextValue)
 
   let fancyCharacters = genTextBy $ elements ['\n', 'r', '\t', ' ', ';', ',', '\\']
   describe "escapeText" $ do
@@ -253,7 +259,7 @@ spec = do
       propertyTypeValueType (Proxy @Period) `shouldBe` ValueDataTypePeriod
       propertyTypeValueType (Proxy @UTCPeriod) `shouldBe` ValueDataTypePeriod
       propertyTypeValueType (Proxy @RecurrenceRule) `shouldBe` ValueDataTypeRecur
-      propertyTypeValueType (Proxy @Text) `shouldBe` ValueDataTypeText
+      propertyTypeValueType (Proxy @TextValue) `shouldBe` ValueDataTypeText
       propertyTypeValueType (Proxy @Time) `shouldBe` ValueDataTypeTime
       propertyTypeValueType (Proxy @URI) `shouldBe` ValueDataTypeURI
       propertyTypeValueType (Proxy @UTCOffset) `shouldBe` ValueDataTypeUTCOffset

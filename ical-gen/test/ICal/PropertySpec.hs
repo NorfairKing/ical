@@ -35,6 +35,8 @@ import Test.Syd.Validity hiding (Location)
 spec :: Spec
 spec = do
   describe "Begin" $ do
+    it "considers a control character invalid" $
+      shouldBeInvalid (Begin "\SUB")
     propertyExampleSpec "BEGIN:VEVENT" (Begin "VEVENT")
     -- [check:tag PropertyFixableErrorDelimiterParameterOmitted] Make sure that this still reaches the error.
     propertyFixesSpec
@@ -55,6 +57,8 @@ spec = do
       )
 
   describe "End" $ do
+    it "considers a control character invalid" $
+      shouldBeInvalid (End "\SUB")
     propertyExampleSpec "END:VEVENT" (End "VEVENT")
     propertyFixesSpec
       "END;X-A=b:VEVENT"
@@ -759,7 +763,7 @@ spec = do
     propertyParseExampleSpec "CLASS:confidential" ClassificationConfidential
     propertyExampleSpec "CLASS:x-Secret" (ClassificationOther "x-Secret")
     it "is not valid with a known value in any case as another value" $
-      forM_ (["PUBLIC", "public", "Private", "confidential"] :: [T.Text]) $ \t ->
+      forM_ (["PUBLIC", "public", "Private", "confidential"] :: [TextValue]) $ \t ->
         shouldBeInvalid (ClassificationOther t)
 
   describe "Organizer" $ do
@@ -2657,7 +2661,7 @@ spec = do
     propertyParseExampleSpec "ACTION:email" ActionEmail
     propertyExampleSpec "ACTION:x-Flash" (ActionOther "x-Flash")
     it "is not valid with a known value in any case as another value" $
-      forM_ (["AUDIO", "audio", "Display", "email"] :: [T.Text]) $ \t ->
+      forM_ (["AUDIO", "audio", "Display", "email"] :: [TextValue]) $ \t ->
         shouldBeInvalid (ActionOther t)
 
   describe "Repeat" $ do

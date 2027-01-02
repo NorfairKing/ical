@@ -43,9 +43,13 @@ import Test.Syd.Validity
 instance GenValid Method where
   genValid = Method <$> genNonEmptyTextBy genNameChar
 
-instance GenValid CalendarTimeZoneIdentifier
+instance GenValid CalendarTimeZoneIdentifier where
+  genValid = genValidStructurallyWithoutExtraChecking
+  shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
 
-instance GenValid ProductIdentifier
+instance GenValid ProductIdentifier where
+  genValid = genValidStructurallyWithoutExtraChecking
+  shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
 
 instance GenValid Version where
   genValid = genValidStructurallyWithoutExtraChecking
@@ -67,15 +71,20 @@ instance GenValid Attachment where
   shrinkValid = shrinkValidFieldByField
 
 instance GenValid Categories where
+  genValid = genValidStructurallyWithoutExtraChecking
   shrinkValid = shrinkValidFieldByField
 
 instance GenValid RecurrenceIdentifier where
   genValid = genValidStructurallyWithoutExtraChecking
   shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
 
-instance GenValid UID
+instance GenValid UID where
+  genValid = genValidStructurallyWithoutExtraChecking
+  shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
 
-instance GenValid TimeZoneIdentifier
+instance GenValid TimeZoneIdentifier where
+  genValid = genValidStructurallyWithoutExtraChecking
+  shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
 
 instance GenValid DateTimeStamp where
   genValid = genValidStructurallyWithoutExtraChecking
@@ -104,12 +113,15 @@ instance GenValid Created where
   shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
 
 instance GenValid Summary where
+  genValid = genValidStructurallyWithoutExtraChecking
   shrinkValid = shrinkValidFieldByField
 
 instance GenValid Description where
+  genValid = genValidStructurallyWithoutExtraChecking
   shrinkValid = shrinkValidFieldByField
 
 instance GenValid Name where
+  genValid = genValidStructurallyWithoutExtraChecking
   shrinkValid = shrinkValidFieldByField
 
 instance GenValid RefreshInterval
@@ -145,6 +157,7 @@ instance GenValid LastModified where
   shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
 
 instance GenValid Location where
+  genValid = genValidStructurallyWithoutExtraChecking
   shrinkValid = shrinkValidFieldByField
 
 instance GenValid PercentComplete where
@@ -154,6 +167,7 @@ instance GenValid Priority where
   genValid = Priority <$> choose (0, 9)
 
 instance GenValid Resources where
+  genValid = genValidStructurallyWithoutExtraChecking
   shrinkValid = shrinkValidFieldByField
 
 instance GenValid EventStatus where
@@ -171,7 +185,9 @@ instance GenValid JournalStatus where
 instance GenValid RelatedTo where
   shrinkValid = shrinkValidFieldByField
 
-instance GenValid Relative
+instance GenValid Relative where
+  genValid = genValidStructurallyWithoutExtraChecking
+  shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
 
 instance GenValid Concept where
   genValid = genValidStructurallyWithoutExtraChecking
@@ -185,7 +201,9 @@ instance GenValid LinkTarget where
   genValid = genValidStructurallyWithoutExtraChecking
   shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
 
-instance GenValid ReferenceIdentifier
+instance GenValid ReferenceIdentifier where
+  genValid = genValidStructurallyWithoutExtraChecking
+  shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
 
 instance GenValid URL where
   genValid = genValidStructurallyWithoutExtraChecking
@@ -212,12 +230,15 @@ instance GenValid BareAttendee where
   shrinkValid = shrinkValidFieldByField
 
 instance GenValid Contact where
+  genValid = genValidStructurallyWithoutExtraChecking
   shrinkValid = shrinkValidFieldByField
 
 instance GenValid TimeZoneName where
+  genValid = genValidStructurallyWithoutExtraChecking
   shrinkValid = shrinkValidFieldByField
 
 instance GenValid Comment where
+  genValid = genValidStructurallyWithoutExtraChecking
   shrinkValid = shrinkValidFieldByField
 
 instance GenValid TimeZoneOffsetFrom where
@@ -254,6 +275,7 @@ instance GenValid SequenceNumber where
   shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
 
 instance GenValid RequestStatus where
+  genValid = genValidStructurallyWithoutExtraChecking
   shrinkValid = shrinkValidFieldByField
 
 instance GenValid RequestStatusCode where
@@ -454,8 +476,8 @@ genReferringVariant :: TimeZoneIdentifier -> Gen TimeZoneIdentifierParam
 genReferringVariant identifier = do
   changeCase <- elements [id, T.toUpper, T.toLower]
   let candidates =
-        [ TimeZoneIdentifierParam (ParamValueUnquoted (CI.mk (changeCase (unTimeZoneIdentifier identifier)))),
-          TimeZoneIdentifierParam (ParamValueQuoted (unTimeZoneIdentifier identifier))
+        [ TimeZoneIdentifierParam (ParamValueUnquoted (CI.mk (changeCase (unTextValue (unTimeZoneIdentifier identifier))))),
+          TimeZoneIdentifierParam (ParamValueQuoted (unTextValue (unTimeZoneIdentifier identifier)))
         ]
   elements $ tzidParam identifier : filter (\param -> isValid param && timeZoneIdentifierParamRefersTo param identifier) candidates
 
@@ -629,7 +651,7 @@ genOtherPropertyValueIn timeZones =
       OtherPropertyValueInteger <$> genValid,
       OtherPropertyValuePeriod <$> genPeriodIn timeZones,
       OtherPropertyValueRecur <$> genValid,
-      (OtherPropertyValueText <$> genValid) `suchThat` isValid,
+      OtherPropertyValueText <$> genValid,
       OtherPropertyValueTime <$> genTimeIn timeZones,
       OtherPropertyValueURI <$> genValid,
       OtherPropertyValueUTCOffset <$> genValid,

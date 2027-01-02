@@ -1054,8 +1054,8 @@ replaceDuplicateUIDsP ::
   Conform Void CalendarParseFixableError Void (Set UID, [UID])
 replaceDuplicateUIDsP takenBefore components = do
   let unusedUID :: Set UID -> Word -> UID -> UID
-      unusedUID taken suffix (UID uid) =
-        let candidate = UID (T.concat [uid, "-", T.pack (show @Word suffix)])
+      unusedUID taken suffix (UID (TextValue uid)) =
+        let candidate = UID (TextValue (T.concat [uid, "-", T.pack (show @Word suffix)]))
          in if S.member candidate taken
               then unusedUID taken suffix candidate
               else candidate

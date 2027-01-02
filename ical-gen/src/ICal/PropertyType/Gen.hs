@@ -11,12 +11,13 @@ import Data.GenValidity
 import Data.GenValidity.ByteString ()
 import Data.GenValidity.CaseInsensitive ()
 import Data.GenValidity.Containers ()
-import Data.GenValidity.Text ()
+import Data.GenValidity.Text (genTextBy)
 import Data.GenValidity.Time ()
 import Data.GenValidity.URI ()
 import Data.Maybe (mapMaybe)
 import Data.Set.NonEmpty (NESet)
 import qualified Data.Set.NonEmpty as NES
+import qualified Data.Text as T
 import Data.Time (utc)
 import GHC.Stack
 import ICal.ContentLine
@@ -43,6 +44,9 @@ instance GenValid Binary where
   shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
 
 instance GenValid FloatingPoint
+
+instance GenValid TextValue where
+  genValid = TextValue <$> genTextBy (genValid `suchThat` (isValid . TextValue . T.singleton))
 
 instance GenValid Date where
   genValid = Date <$> genDay

@@ -356,13 +356,13 @@ upperCaseXName = \case
 
 -- | Strips the whitespace at the start and the end of a list of values, but not
 -- around the separators in it.
-withoutOuterWhitespace :: NonEmpty Text -> NonEmpty Text
+withoutOuterWhitespace :: NonEmpty TextValue -> NonEmpty TextValue
 withoutOuterWhitespace values =
   let isWhitespace :: Char -> Bool
       isWhitespace = (`elem` [' ', '\t'])
-      firstValue :| others = values
+      firstValue :| others = NE.map unTextValue values
       lastValue :| before = NE.reverse (T.dropWhile isWhitespace firstValue :| others)
-   in NE.reverse (T.dropWhileEnd isWhitespace lastValue :| before)
+   in NE.map TextValue (NE.reverse (T.dropWhileEnd isWhitespace lastValue :| before))
 
 nonEmptyText :: Text -> Text
 nonEmptyText t = if T.null (T.strip t) then "empty" else t

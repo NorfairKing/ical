@@ -132,7 +132,16 @@ import ICal.WholeTime
 newtype ComponentName = ComponentName {unComponentName :: CI Text}
   deriving (Show, Eq, Ord, Generic)
 
-instance Validity ComponentName
+instance Validity ComponentName where
+  validate = validateComponentName
+
+{-# ANN validateComponentName ("DisableMutations" :: String) #-}
+validateComponentName :: ComponentName -> Validation
+validateComponentName x =
+  mconcat
+    [ genericValidate x,
+      validate (TextValue (CI.original (unComponentName x)))
+    ]
 
 instance NFData ComponentName
 
@@ -268,7 +277,7 @@ renderGeneralComponents =
 renderGeneralComponent :: ComponentName -> Component -> DList ContentLine
 renderGeneralComponent name Component {..} =
   mconcat
-    [ DList.singleton $ propertyContentLineB (Begin (CI.original (unComponentName name))),
+    [ DList.singleton $ propertyContentLineB (Begin (TextValue (CI.original (unComponentName name)))),
       DList.fromList $
         concatMap
           ( \(n, values) ->
@@ -276,7 +285,7 @@ renderGeneralComponent name Component {..} =
           )
           (M.toList componentProperties),
       renderGeneralComponents componentSubcomponents,
-      DList.singleton $ propertyContentLineB (End (CI.original (unComponentName name)))
+      DList.singleton $ propertyContentLineB (End (TextValue (CI.original (unComponentName name))))
     ]
 
 -- [section 3.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6)
@@ -371,7 +380,7 @@ parseGeneralComponentHelper ::
 parseGeneralComponentHelper = \case
   [] -> unfixableError $ CalendarParseErrorGeneralComponent ComponentParseErrorMissingBegin
   (firstCL : restCLs) -> do
-    Begin beginName <- delimiterContentLineP firstCL
+    Begin (TextValue beginName) <- delimiterContentLineP firstCL
     go (ComponentName (CI.mk beginName)) M.empty M.empty restCLs
   where
     delimiterContentLineP ::
@@ -397,7 +406,7 @@ parseGeneralComponentHelper = \case
       (cl : rest) ->
         case contentLineName cl of
           "END" -> do
-            End name' <- delimiterContentLineP cl
+            End (TextValue name') <- delimiterContentLineP cl
             if ComponentName (CI.mk name') == name
               then
                 pure

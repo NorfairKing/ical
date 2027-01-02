@@ -630,7 +630,7 @@ spec = do
                   "END:VEVENT\r\n"
                 ]
         let expected =
-              (makeEvent (UID uid) (DateTimeStamp (WholeUTCTime (fromGregorian 1997 06 10) (17 * 3600 + 23 * 60 + 45))))
+              (makeEvent (UID (TextValue uid)) (DateTimeStamp (WholeUTCTime (fromGregorian 1997 06 10) (17 * 3600 + 23 * 60 + 45))))
                 { eventReferenceIdentifiers = S.singleton (ReferenceIdentifier "itinerary-2014-11-17")
                 }
         event `shouldBe` expected

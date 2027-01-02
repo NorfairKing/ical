@@ -401,8 +401,17 @@
 
 * `CATEGORIES` and `RESOURCES` hold at least one text, as the grammar requires:
   `categories` and `resources` are `NonEmpty`s, and `makeCategories` and
-  `makeResources` take a `NonEmpty Text`. A text may be empty, so
+  `makeResources` take a `NonEmpty TextValue`. A text may be empty, so
   `CATEGORIES:` holds one empty category.
+* **Breaking:** properties that can hold any `TEXT`, such as `Summary` and `UID`,
+  hold the new type `TextValue` instead of `Text`, which could hold control
+  characters that iCalendar cannot represent.
+  Only a `TextValue` without them, other than a tab or a line feed, is valid.
+  The same now goes for a `ComponentName`.
+  The `IsPropertyType` instance of `Text` is gone.
+  With `OverloadedStrings`, a string literal still works as a `TextValue`.
+  For any other text, use its constructor, as in `makeSummary (TextValue text)`.
+  Neither checks the text, but `validate` does.
 * `RESOURCES` keeps its `ALTREP` parameter, which RFC 5545 section 3.8.1.10 allows.
   Parsing used to drop it without reporting that.
   A `RESOURCES` with an `ALTREP` that does not parse is now omitted as a fixable

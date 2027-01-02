@@ -99,7 +99,7 @@ data OtherPropertyValue
   | OtherPropertyValueInteger !Int32
   | OtherPropertyValuePeriod !Period
   | OtherPropertyValueRecur !RecurrenceRule
-  | OtherPropertyValueText !Text
+  | OtherPropertyValueText !TextValue
   | OtherPropertyValueTime !Time
   | OtherPropertyValueURI !URI
   | OtherPropertyValueUTCOffset !UTCOffset
@@ -147,7 +147,7 @@ validateOtherPropertyValue value =
         OtherPropertyValueInteger _ -> valid
         OtherPropertyValuePeriod _ -> valid
         OtherPropertyValueRecur _ -> valid
-        OtherPropertyValueText t -> validateTextValue t
+        OtherPropertyValueText _ -> valid
         OtherPropertyValueTime _ -> valid
         OtherPropertyValueURI _ -> valid
         OtherPropertyValueUTCOffset _ -> valid

@@ -230,7 +230,7 @@ icalNetExclusions =
     exclusion
       "an empty UID"
       (changes (T.replace "UID:0" "UID:" (inEvent [])) :| [])
-      (everywhere (\(UID u) -> UID (if T.null u then "empty" else u))),
+      (everywhere (\(UID u) -> UID (if T.null (unTextValue u) then "empty" else u))),
     -- Ical.Net drops a URI that System.Uri rejects.
     exclusion
       "URIs that System.Uri rejects"
@@ -520,8 +520,8 @@ icalNetReadsRequestStatus status =
    in T.length (unRequestStatusLevel classLevel) == 1
         && intLevel subclassLevel
         && maybe True intLevel detailLevel
-        && not (T.null (requestStatusDescription status))
-        && maybe True (not . T.all dotnetWhiteSpace) (requestStatusExceptionData status)
+        && not (T.null (unTextValue (requestStatusDescription status)))
+        && maybe True (not . T.all dotnetWhiteSpace . unTextValue) (requestStatusExceptionData status)
 
 -- | Leaves the characters outside of the Basic Multilingual Plane in a
 -- calendar in which they are only on lines that Ical.Net does not fold.
