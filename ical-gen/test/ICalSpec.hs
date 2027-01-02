@@ -980,6 +980,14 @@ spec = do
                 (ICalParseFixableErrorCalendar . CalendarParseFixableErrorProperty . PropertyFixableErrorPropertyType) (PropertyTypeFixableErrorUnparseableValueOmitted "" (PropertyTypeParseErrorUnparseablePeriod ""))
               ]
             ),
+            -- [check:tag PropertyTypeFixableErrorEscapedListSeparator] Make sure that this still reaches the error.
+            ( [relfile|escaped-list-separator.ics|],
+              map
+                (ICalParseFixableErrorCalendar . CalendarParseFixableErrorProperty . PropertyFixableErrorPropertyType . PropertyTypeFixableErrorEscapedListSeparator)
+                [ "20200102\\,20200103",
+                  "100000\\,110000"
+                ]
+            ),
             -- [check:tag CalendarParseFixableErrorInvalidPropertyOmitted] Make sure that this still reaches the error.
             ([relfile|method-not-iana-token.ics|], [ICalParseFixableErrorCalendar (CalendarParseFixableErrorInvalidPropertyOmitted "METHOD:not a token")]),
             -- [check:tag CalendarParseFixableErrorPropertyNotInComponent] Make sure that this still reaches the error.

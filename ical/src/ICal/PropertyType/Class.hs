@@ -333,6 +333,9 @@ data PropertyTypeFixableError
   | -- | A value in a list that did not parse, which is omitted, with the reason
     -- why
     PropertyTypeFixableErrorUnparseableValueOmitted !Text !PropertyTypeParseError
+  | -- | A list of values that cannot have a comma in them, with an escaped comma,
+    -- which was read as a separator
+    PropertyTypeFixableErrorEscapedListSeparator !Text
   deriving (Show, Eq, Ord)
 
 instance Exception PropertyTypeFixableError where
@@ -351,6 +354,8 @@ instance Exception PropertyTypeFixableError where
     PropertyTypeFixableErrorNotLeapSecond t -> unwords ["The time in UTC has the second 60, but is not a leap second, because those are at 23:59:60, so it was read as the second 59:", show @Text t]
     -- [check:ref PropertyTypeFixableErrorUnparseableValueOmitted]
     PropertyTypeFixableErrorUnparseableValueOmitted t err -> unwords ["Value omitted from a list because it did not parse:", show @Text t, displayException err]
+    -- [check:ref PropertyTypeFixableErrorEscapedListSeparator]
+    PropertyTypeFixableErrorEscapedListSeparator t -> unwords ["A comma in a list of values was escaped, but no such value can have a comma in it, so it was read as a separator:", show @Text t]
     -- [check:ref PropertyTypeFixableErrorXMLReferenceUnencodedBrackets]
     PropertyTypeFixableErrorXMLReferenceUnencodedBrackets t -> unwords ["The square brackets in the fragment of an XML-REFERENCE were not percent-encoded, but should have been:", show @Text t]
     -- [check:ref PropertyTypeFixableErrorRecurrenceRuleHasBothUntilAndCount]
@@ -781,8 +786,7 @@ valueListP ::
   ContentLineValue ->
   Conform PropertyTypeParseError PropertyTypeFixableError Void (NonEmpty propertyType)
 valueListP clv = do
-  let raw = contentLineValueRaw clv
-  let writtenValues = if T.null raw then [] else splitOnCommas raw
+  writtenValues <- infallible $ splitValueList (contentLineValueRaw clv)
   let valueP :: Text -> Conform PropertyTypeParseError PropertyTypeFixableError Void (Either (Text, PropertyTypeParseError) propertyType)
       valueP written = do
         let parser = propertyTypeP (mkSimpleContentLineValue written)
@@ -795,6 +799,29 @@ valueListP clv = do
     Just values -> do
       infallible $ reportUnparseableValuesOmitted unparseable
       pure values
+
+-- | Split a list of values of a type other than TEXT at its commas.
+--
+-- An escaped comma separates two values too, as a fixable error, because none
+-- of these types has a value with a comma in it, or an escape.
+--
+-- [section 3.1.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1.1)
+--
+-- @
+-- Some properties and parameters allow a list of values.  Values in a
+-- list of values MUST be separated by a COMMA character.
+-- @
+--
+-- [section 3.3.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.4)
+--
+-- @
+-- No additional content value encoding (i.e., BACKSLASH character
+-- encoding, see Section 3.3.11) is defined for this value type.
+-- @
+splitValueList :: Text -> Conform Void PropertyTypeFixableError Void [Text]
+splitValueList raw = do
+  when ("\\," `T.isInfixOf` raw) $ emitFixableError $ PropertyTypeFixableErrorEscapedListSeparator raw
+  pure $ if T.null raw then [] else T.splitOn "," (T.replace "\\," "," raw)
 
 -- | Report each value that is left out of a list because it did not parse.
 reportUnparseableValuesOmitted :: [(Text, PropertyTypeParseError)] -> Conform Void PropertyTypeFixableError Void ()

@@ -4256,6 +4256,22 @@ spec = do
                   contentLineValueRaw = raw
                 }
         (otherPropertyB . fst <$> runConformLenient (otherPropertyP (typed written))) `shouldBe` Right (typed kept)
+    it "reads an escaped comma as a separator" $ do
+      let typed raw =
+            ContentLineValue
+              { contentLineValueParams = M.singleton "VALUE" ((ParamValueUnquoted "DATE" :| []) :| []),
+                contentLineValueRaw = raw
+              }
+      (otherPropertyB . fst <$> runConformLenient (otherPropertyP (typed "20200101\\,20200102"))) `shouldBe` Right (typed "20200101,20200102")
+      (propertyContentLineB . fst <$> runConformLenient (propertyContentLineP "EXDATE;VALUE=DATE:20200101\\,20200102" :: Conform PropertyParseError PropertyFixableError Void ExceptionDateTimes))
+        `shouldBe` Right "EXDATE;VALUE=DATE:20200101,20200102"
+    -- Dates have no escapes, so only the last backslash belongs to the comma.
+    propertyFixesSpec
+      "EXDATE;VALUE=DATE:20200101\\\\,20200102"
+      (ExceptionDateTimesDates (NES.singleton (Date (fromGregorian 2020 1 2))))
+      ( PropertyFixableErrorPropertyType (PropertyTypeFixableErrorEscapedListSeparator "20200101\\\\,20200102")
+          :| [PropertyFixableErrorPropertyType (PropertyTypeFixableErrorUnparseableValueOmitted "20200101\\" (PropertyTypeParseErrorTimeStr "%0Y%m%d" "20200101\\"))]
+      )
 
   describe "makes" $
     it "leaves out every optional parameter" $ do
