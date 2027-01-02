@@ -6,7 +6,7 @@ module ICal.Recurrence.TypesSpec (spec) where
 import Control.Exception (displayException)
 import qualified Data.Map.Strict as M
 import qualified Data.Set as S
-import Data.Time (DayOfWeek (..), fromGregorian)
+import Data.Time (fromGregorian)
 import ICal
 import ICal.Recurrence
 import ICal.Recurrence.Gen ()
@@ -66,7 +66,6 @@ spec = do
           map
             (displayException @RecurrenceFixableError)
             [ RecurrenceFixableErrorMultipleRecurrenceRules (S.fromList [makeRecurrenceRule FrequencyDaily, makeRecurrenceRule FrequencyWeekly]),
-              RecurrenceFixableErrorByDayNumeric (ByDaySpecific 2 Monday),
               RecurrenceFixableErrorIdentifierUnmatched (UID "0") date,
               RecurrenceFixableErrorIdentifierDuplicate (UID "0") date,
               RecurrenceFixableErrorMultipleSeries (UID "0")

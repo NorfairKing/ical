@@ -2075,16 +2075,6 @@ spec = do
       let rules = S.fromList [ruleWithCount FrequencyDaily 2, ruleWithCount FrequencyWeekly 3]
       fmap (notesFixableErrors . snd) (runConformLenient (runRWithoutZones (recurRecurrenceRules () limit start Nothing rules)))
         `shouldBe` Right [RecurrenceFixableErrorMultipleRecurrenceRules rules]
-    -- [check:tag RecurrenceFixableErrorByDayNumeric] Make sure that this still reaches the error.
-    it "reports a numbered week day in a weekly rule" $ do
-      let byDay = ByDaySpecific 2 Monday
-      let rule =
-            (makeRecurrenceRule FrequencyWeekly)
-              { recurrenceRuleUntilCount = Just (Right (Count 2)),
-                recurrenceRuleByDay = S.singleton byDay
-              }
-      fmap (notesFixableErrors . snd) (runConformLenient (runRWithoutZones (recurRecurrenceRules () limit start Nothing (S.singleton rule))))
-        `shouldBe` Right [RecurrenceFixableErrorByDayNumeric byDay]
   describe "computeNewEnd" $
     -- [check:tag RecurrenceErrorStartEndMismatch] Make sure that this still reaches the error.
     it "refuses an end of another value type than the start" $ do

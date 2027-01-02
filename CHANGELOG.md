@@ -828,8 +828,8 @@
 * `BYSECOND=60` generates second 59, as RFC 5545 section 3.3.5 recommends,
   instead of nothing.
 * An `EXDATE` in a time zone observance removes that onset.
-* A `BYDAY` with a number in a yearly rule with a `BYWEEKNO` is the fixable error
-  `RecurrenceFixableErrorByDayNumeric`. The number used to be ignored silently.
+* `RecurrenceFixableErrorByDayNumeric` is gone, because parsing now ignores the
+  number of a `BYDAY` where it is forbidden, and reports it.
 * A yearly rule with both a `BYMONTH` and a `BYYEARDAY` generates every such day in
   those months, instead of only those on the day of the month of `DTSTART`.
 * `localTimeInterpretation` replaces `localTimeExists`, and
@@ -849,8 +849,6 @@
 * **Breaking:** `ICal.Recurrence.RecurrenceRule.Util` no longer has
   `byEveryWeekDayWeek`, which ignored the number of a `BYDAY` without reporting
   it.
-  `filterEvery` already does that and reports it, and is a `Conform` function
-  instead of an `R` one.
 * **Breaking:** `ICal.Recurrence.Types` exports `repairR`, which runs a repair
   that cannot fail, instead of `emitFixableErrorR`.
 

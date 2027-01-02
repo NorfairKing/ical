@@ -28,6 +28,7 @@ module ICal.PropertyType.RecurrenceRule
     ByMinute (..),
     ByHour (..),
     ByDay (..),
+    byDayDayOfWeek,
     ByWeekNo (..),
     ByMonth (..),
     ByMonthDay (..),
