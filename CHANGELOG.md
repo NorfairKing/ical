@@ -743,6 +743,13 @@
   the same number of days and keep their time of day. Before, this failed with
   `RecurrenceErrorThisAndFutureMismatch`, also if such an instance was earlier
   than the override.
+* A `RANGE=THISANDFUTURE` override in UTC or in a time zone covers a floating
+  instance, from an `RDATE`, only if that is not before the instance that the
+  override names. A floating override covers a later instance in UTC or in a time
+  zone. The two are compared by day first, and by clock time within the day, where
+  a local time that its time zone skips counts as the time that it is interpreted
+  as. Before, all floating instances came on the same side of the override,
+  whatever their day.
 * An instance of a `VEVENT` with a `DTSTART` but without a `DTEND` or `DURATION` has
   the end that RFC 5545 section 3.6.1 gives it, instead of none: one day after a
   date, and the start itself for a date-time. An `RDATE` with a time in a series of

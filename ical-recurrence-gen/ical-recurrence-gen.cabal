@@ -123,6 +123,9 @@ extra-source-files:
     test_resources/calendar/this-and-future-duration.ics
     test_resources/calendar/this-and-future-duration.occ
     test_resources/calendar/this-and-future-duration.res
+    test_resources/calendar/this-and-future-floating-utc-rdate.ics
+    test_resources/calendar/this-and-future-floating-utc-rdate.occ
+    test_resources/calendar/this-and-future-floating-utc-rdate.res
     test_resources/calendar/this-and-future-from-zoned-period.ics
     test_resources/calendar/this-and-future-from-zoned-period.occ
     test_resources/calendar/this-and-future-from-zoned-period.res
@@ -150,6 +153,9 @@ extra-source-files:
     test_resources/calendar/this-and-future-rdate-utc.ics
     test_resources/calendar/this-and-future-rdate-utc.occ
     test_resources/calendar/this-and-future-rdate-utc.res
+    test_resources/calendar/this-and-future-utc-floating-rdate.ics
+    test_resources/calendar/this-and-future-utc-floating-rdate.occ
+    test_resources/calendar/this-and-future-utc-floating-rdate.res
     test_resources/calendar/this-and-future-utc-zoned-event.ics
     test_resources/calendar/this-and-future-utc-zoned-event.occ
     test_resources/calendar/this-and-future-utc-zoned-event.res

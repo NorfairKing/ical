@@ -49,6 +49,7 @@ import Control.Applicative
 import Control.Monad
 import Control.Monad.Reader
 import Data.Bifunctor (first)
+import Data.Foldable (find)
 import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.List.NonEmpty as NE
 import Data.Map.Strict (Map)
@@ -277,8 +278,7 @@ keepUnmatchedOverride limit uid named seriesDays =
 -- @
 --
 -- An RDATE can give a series of whole days an instance with a time.
--- The keys sort every day before every time, so for such an instance this goes
--- by the day that it is written on.
+-- Such an instance is compared with an override of a day by its own day.
 -- An instance with a time on the named day itself is not before that day, so it
 -- is covered.
 --
@@ -291,27 +291,66 @@ keepUnmatchedOverride limit uid named seriesDays =
 -- So the overrides of one series name either only days or only times.
 -- Only components that are not from one parsed calendar can have both, and then
 -- the ones of times go first.
+--
+-- For the same reason, either all of them are floating or none is.
+-- Where there are both after all, the floating ones go first.
+--
+-- The order among the overrides is the one of their keys, so by moment for
+-- overrides in different time zones.
+-- This tries them from the last one instead of looking one up by key, because a
+-- floating instance does not fit in that order.
+-- For example, 08:00 in Auckland is an earlier moment than 07:00 in Zurich on
+-- the same day, but only the one in Zurich is before a floating 07:30.
 lastOverrideUpTo ::
-  -- | The overrides, by the instance that they name
-  Map InstanceKey override ->
+  -- | The overrides, by the instance that they name, and how they name it
+  Map InstanceKey (DateTimeStart, override) ->
   InstanceKey ->
   -- | The start that the key is of
   DateTimeStart ->
-  R (Maybe (InstanceKey, override))
-lastOverrideUpTo overrides key start = case M.lookupLE key overrides of
-  Just (InstanceKeyMoment (TimestampDay _), _) -> do
-    day <- dateTimeStartDay <$> interpretDateTimeStart start
-    pure $ M.lookupLE (InstanceKeyMoment (TimestampDay day)) overrides
-  mOverride -> pure mOverride
+  R (Maybe (InstanceKey, (DateTimeStart, override)))
+lastOverrideUpTo overrides key start = do
+  interpreted <- interpretDateTimeStart start
+  pure $ find (\(overrideKey, (named, _)) -> namesInstanceUpTo (overrideKey, named) (key, interpreted)) (M.toDescList overrides)
 
--- | The day that a start is written on
-dateTimeStartDay :: DateTimeStart -> Time.Day
-dateTimeStartDay = \case
-  DateTimeStartDate date -> unDate date
-  DateTimeStartDateTime dateTime -> case dateTime of
-    DateTimeFloating localTime -> wholeLocalTimeDay localTime
-    DateTimeUTC utcTime -> wholeUTCTimeDay utcTime
-    DateTimeZoned _ localTime -> wholeLocalTimeDay localTime
+-- | Whether an override names an instance at or before a given one
+--
+-- [section 3.3.5](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.5)
+--
+-- @
+-- DATE-TIME values of this type are said to be "floating" and are not
+-- bound to any time zone in particular.
+-- @
+--
+-- So which of a floating time and another one comes first depends on where the
+-- reader is, and the spec does not say what to do.
+-- This compares them by day first, and by clock time within the day: in UTC for
+-- a time in UTC, and in its own time zone for any other.
+-- Both starts are already interpreted, so a local time that its time zone skips
+-- counts as the one that a clock shows instead.
+--
+-- An override of a time never covers an instance of a whole day, because there
+-- is no way to move a day by a number of hours.
+namesInstanceUpTo ::
+  -- | The instance that the override names
+  (InstanceKey, DateTimeStart) ->
+  -- | The given instance
+  (InstanceKey, DateTimeStart) ->
+  Bool
+namesInstanceUpTo (namedKey, named) (key, start) = case (named, start) of
+  (DateTimeStartDate date, DateTimeStartDateTime dateTime) ->
+    unDate date <= wholeLocalTimeDay (dateTimeLocalTime dateTime)
+  (DateTimeStartDateTime (DateTimeFloating localTime), DateTimeStartDateTime dateTime) ->
+    localTime <= dateTimeLocalTime dateTime
+  (DateTimeStartDateTime dateTime, DateTimeStartDateTime (DateTimeFloating localTime)) ->
+    dateTimeLocalTime dateTime <= localTime
+  _ -> namedKey <= key
+
+-- | The day and the clock time that a date-time is written with
+dateTimeLocalTime :: DateTime -> WholeLocalTime
+dateTimeLocalTime = \case
+  DateTimeFloating localTime -> localTime
+  DateTimeUTC utcTime -> wholeUTCToLocalTime Time.utc utcTime
+  DateTimeZoned _ localTime -> localTime
 
 -- | Reschedule an instance that a RANGE=THISANDFUTURE override covers
 --

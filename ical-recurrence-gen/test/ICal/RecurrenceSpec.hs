@@ -1146,6 +1146,119 @@ spec = do
                   }
               ]
           )
+    describe "the floating and other instances that a THISANDFUTURE override covers" $ do
+      -- [section 3.8.4.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4.4)
+      --
+      -- @
+      -- The value for the range parameter
+      -- can only be "THISANDFUTURE" to indicate a range defined by the
+      -- given recurrence instance and all subsequent instances.
+      -- @
+      let startsIn :: [[Text]] -> IO (Set DateTime)
+          startsIn events = do
+            calendar <-
+              shouldConformStrict $
+                parseVCalendar $
+                  T.intercalate "\r\n" $
+                    concat
+                      [ [ "BEGIN:VCALENDAR",
+                          "PRODID:test",
+                          "VERSION:2.0",
+                          "BEGIN:VTIMEZONE",
+                          "TZID:Test/MinusFive",
+                          "BEGIN:STANDARD",
+                          "DTSTART:19700101T000000",
+                          "TZOFFSETFROM:-0500",
+                          "TZOFFSETTO:-0500",
+                          "END:STANDARD",
+                          "END:VTIMEZONE",
+                          "BEGIN:VTIMEZONE",
+                          "TZID:Test/Skipping",
+                          "BEGIN:STANDARD",
+                          "DTSTART:19700101T000000",
+                          "TZOFFSETFROM:-0500",
+                          "TZOFFSETTO:-0500",
+                          "END:STANDARD",
+                          "BEGIN:DAYLIGHT",
+                          "DTSTART:20070311T020000",
+                          "TZOFFSETFROM:-0500",
+                          "TZOFFSETTO:-0400",
+                          "END:DAYLIGHT",
+                          "END:VTIMEZONE"
+                        ],
+                        concatMap (\ls -> concat [["BEGIN:VEVENT", "UID:a", "DTSTAMP:20070101T000000Z"], ls, ["END:VEVENT"]]) events,
+                        ["END:VCALENDAR", ""]
+                      ]
+            occurrences <-
+              shouldConformStrict $
+                runCalendarR limit calendar $
+                  allOccurrences <$> recurEvents limit (calendarEvents calendar)
+            pure $ S.fromList [dateTime | Just (DateTimeStartDateTime dateTime) <- map occurrenceStart (S.toList occurrences)]
+      let localTime :: Int -> Word8 -> WholeLocalTime
+          localTime day hour = WholeLocalTime (fromGregorian 2007 03 day) (WholeTimeOfDay hour 0 0)
+      let floating :: Int -> Word8 -> DateTime
+          floating day hour = DateTimeFloating $ localTime day hour
+      let inUTC :: Int -> Word8 -> DateTime
+          inUTC day hour = DateTimeUTC $ wholeLocalTimeToUTC utc $ localTime day hour
+      let minusFive :: Int -> Word8 -> DateTime
+          minusFive day hour = DateTimeZoned "Test/MinusFive" $ localTime day hour
+      let examples :: [(String, [[Text]], [DateTime])]
+          examples =
+            [ ( "compares the days of floating instances with that of an override in UTC",
+                [ ["DTSTART:20070301T100000Z", "RRULE:FREQ=DAILY;COUNT=5", "RDATE:20070301T120000,20070304T080000"],
+                  ["RECURRENCE-ID;RANGE=THISANDFUTURE:20070303T100000Z", "DTSTART:20070303T120000Z"]
+                ],
+                [inUTC 1 10, inUTC 2 10, inUTC 3 12, inUTC 4 12, inUTC 5 12, floating 1 12, floating 4 10]
+              ),
+              ( "compares the clock times of floating instances on the day of an override in UTC",
+                [ ["DTSTART:20070303T100000Z", "RDATE:20070303T090000,20070303T100000,20070303T110000"],
+                  ["RECURRENCE-ID;RANGE=THISANDFUTURE:20070303T100000Z", "DTSTART:20070303T150000Z"]
+                ],
+                [inUTC 3 15, floating 3 9, floating 3 15, floating 3 16]
+              ),
+              -- The override names 01:00 on the 4th in UTC.
+              ( "compares floating instances with the local time of an override in a time zone",
+                [ ["DTSTART;TZID=Test/MinusFive:20070303T200000", "RDATE:20070303T190000,20070303T210000,20070304T003000"],
+                  ["RECURRENCE-ID;RANGE=THISANDFUTURE;TZID=Test/MinusFive:20070303T200000", "DTSTART;TZID=Test/MinusFive:20070303T220000"]
+                ],
+                [minusFive 3 22, floating 3 19, floating 3 23, DateTimeFloating (WholeLocalTime (fromGregorian 2007 03 04) (WholeTimeOfDay 2 30 0))]
+              ),
+              ( "compares instances in UTC with a floating override",
+                [ ["DTSTART:20070301T100000", "RRULE:FREQ=DAILY;COUNT=4", "RDATE:20070302T120000Z,20070303T090000Z,20070303T100000Z,20070303T110000Z,20070304T080000Z"],
+                  ["RECURRENCE-ID;RANGE=THISANDFUTURE:20070303T100000", "DTSTART:20070303T120000"]
+                ],
+                [floating 1 10, floating 2 10, floating 3 12, floating 4 12, inUTC 2 12, inUTC 3 9, inUTC 3 12, inUTC 3 13, inUTC 4 10]
+              ),
+              -- The instance at 21:00 is at 02:00 on the 4th in UTC.
+              ( "compares the local time of instances in a time zone with a floating override",
+                [ ["DTSTART:20070303T220000", "RDATE;TZID=Test/MinusFive:20070303T210000,20070303T230000"],
+                  ["RECURRENCE-ID;RANGE=THISANDFUTURE:20070303T220000", "DTSTART:20070303T190000"]
+                ],
+                [floating 3 19, minusFive 3 20, minusFive 3 21]
+              ),
+              -- The clock goes from 02:00 to 03:00 on that day, so 02:30 is 03:30.
+              ( "compares an instance at a skipped local time by the time that it is interpreted as",
+                [ ["DTSTART:20070311T030000", "RDATE;TZID=Test/Skipping:20070311T013000,20070311T023000"],
+                  ["RECURRENCE-ID;RANGE=THISANDFUTURE:20070311T030000", "DTSTART:20070311T050000"]
+                ],
+                [ floating 11 5,
+                  DateTimeZoned "Test/Skipping" (WholeLocalTime (fromGregorian 2007 03 11) (WholeTimeOfDay 1 30 0)),
+                  DateTimeZoned "Test/Skipping" (WholeLocalTime (fromGregorian 2007 03 11) (WholeTimeOfDay 5 30 0))
+                ]
+              ),
+              -- The override in the time zone names 17:00 in UTC.
+              ( "compares a floating instance with each of the overrides in different time zones",
+                [ ["DTSTART:20070303T140000Z", "RDATE;TZID=Test/MinusFive:20070303T120000", "RDATE:20070303T130000,20070303T150000"],
+                  ["RECURRENCE-ID;RANGE=THISANDFUTURE:20070303T140000Z", "DTSTART:20070303T150000Z"],
+                  ["RECURRENCE-ID;RANGE=THISANDFUTURE;TZID=Test/MinusFive:20070303T120000", "DTSTART;TZID=Test/MinusFive:20070303T140000"]
+                ],
+                [inUTC 3 15, minusFive 3 14, floating 3 15, floating 3 17]
+              )
+            ]
+      forM_ examples $ \(description, events, expected) ->
+        it description $
+          startsIn events `shouldReturn` S.fromList expected
+
     describe "the length of a later instance that a THISANDFUTURE override covers" $ do
       -- [section 3.8.4.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4.4)
       --
@@ -2007,22 +2120,31 @@ spec = do
     let utcKey day = InstanceKeyMoment . TimestampUTCTime . utcTime day
     let utcStart day = DateTimeStartDateTime . DateTimeUTC . utcTime day
     let floatingStart day = DateTimeStartDateTime $ DateTimeFloating $ WholeLocalTime (fromGregorian 2020 01 day) (WholeTimeOfDay 10 0 0)
-    let ofDays = M.fromList [(dayKey 2, "second" :: String), (dayKey 4, "fourth")]
+    let dayStart = DateTimeStartDate . Date . fromGregorian 2020 01
+    let ofDays = M.fromList [(dayKey 2, (dayStart 2, "second" :: String)), (dayKey 4, (dayStart 4, "fourth"))]
     it "finds the last override of a day for an instance in UTC" $ do
-      shouldConformStrict (runRWithoutZones (fmap snd <$> lastOverrideUpTo ofDays (utcKey 1 36000) (utcStart 1 36000))) `shouldReturn` Nothing
-      shouldConformStrict (runRWithoutZones (fmap snd <$> lastOverrideUpTo ofDays (utcKey 3 36000) (utcStart 3 36000))) `shouldReturn` Just "second"
-      shouldConformStrict (runRWithoutZones (fmap snd <$> lastOverrideUpTo ofDays (utcKey 5 36000) (utcStart 5 36000))) `shouldReturn` Just "fourth"
+      shouldConformStrict (runRWithoutZones (fmap (snd . snd) <$> lastOverrideUpTo ofDays (utcKey 1 36000) (utcStart 1 36000))) `shouldReturn` Nothing
+      shouldConformStrict (runRWithoutZones (fmap (snd . snd) <$> lastOverrideUpTo ofDays (utcKey 3 36000) (utcStart 3 36000))) `shouldReturn` Just "second"
+      shouldConformStrict (runRWithoutZones (fmap (snd . snd) <$> lastOverrideUpTo ofDays (utcKey 5 36000) (utcStart 5 36000))) `shouldReturn` Just "fourth"
     it "finds the last override of a day for a floating instance" $ do
-      shouldConformStrict (runRWithoutZones (fmap snd <$> lastOverrideUpTo ofDays (InstanceKeyAsWritten (floatingStart 1)) (floatingStart 1))) `shouldReturn` Nothing
-      shouldConformStrict (runRWithoutZones (fmap snd <$> lastOverrideUpTo ofDays (InstanceKeyAsWritten (floatingStart 3)) (floatingStart 3))) `shouldReturn` Just "second"
+      shouldConformStrict (runRWithoutZones (fmap (snd . snd) <$> lastOverrideUpTo ofDays (InstanceKeyAsWritten (floatingStart 1)) (floatingStart 1))) `shouldReturn` Nothing
+      shouldConformStrict (runRWithoutZones (fmap (snd . snd) <$> lastOverrideUpTo ofDays (InstanceKeyAsWritten (floatingStart 3)) (floatingStart 3))) `shouldReturn` Just "second"
     it "finds the override of a day for an instance at the start of that day" $
-      shouldConformStrict (runRWithoutZones (fmap snd <$> lastOverrideUpTo ofDays (utcKey 2 0) (utcStart 2 0))) `shouldReturn` Just "second"
+      shouldConformStrict (runRWithoutZones (fmap (snd . snd) <$> lastOverrideUpTo ofDays (utcKey 2 0) (utcStart 2 0))) `shouldReturn` Just "second"
     it "finds the last override of a day for an instance of a whole day" $
-      shouldConformStrict (runRWithoutZones (fmap snd <$> lastOverrideUpTo ofDays (dayKey 3) (DateTimeStartDate (Date (fromGregorian 2020 01 03))))) `shouldReturn` Just "second"
+      shouldConformStrict (runRWithoutZones (fmap (snd . snd) <$> lastOverrideUpTo ofDays (dayKey 3) (dayStart 3))) `shouldReturn` Just "second"
     it "finds the last override of a time by the time" $ do
-      let ofTimes = M.fromList [(utcKey 2 36000, "second" :: String), (utcKey 4 36000, "fourth")]
-      shouldConformStrict (runRWithoutZones (fmap snd <$> lastOverrideUpTo ofTimes (utcKey 4 35999) (utcStart 4 35999))) `shouldReturn` Just "second"
-      shouldConformStrict (runRWithoutZones (fmap snd <$> lastOverrideUpTo ofTimes (utcKey 4 36000) (utcStart 4 36000))) `shouldReturn` Just "fourth"
+      let ofTimes = M.fromList [(utcKey 2 36000, (utcStart 2 36000, "second" :: String)), (utcKey 4 36000, (utcStart 4 36000, "fourth"))]
+      shouldConformStrict (runRWithoutZones (fmap (snd . snd) <$> lastOverrideUpTo ofTimes (utcKey 4 35999) (utcStart 4 35999))) `shouldReturn` Just "second"
+      shouldConformStrict (runRWithoutZones (fmap (snd . snd) <$> lastOverrideUpTo ofTimes (utcKey 4 36000) (utcStart 4 36000))) `shouldReturn` Just "fourth"
+    -- Parsing never gives both kinds of overrides in one series.
+    it "finds a floating override before one in UTC" $ do
+      let ofBoth = M.fromList [(InstanceKeyAsWritten (floatingStart 2), (floatingStart 2, "floating" :: String)), (utcKey 3 36000, (utcStart 3 36000, "UTC"))]
+      shouldConformStrict (runRWithoutZones (fmap (snd . snd) <$> lastOverrideUpTo ofBoth (utcKey 4 36000) (utcStart 4 36000))) `shouldReturn` Just "floating"
+      shouldConformStrict (runRWithoutZones (fmap (snd . snd) <$> lastOverrideUpTo ofBoth (InstanceKeyAsWritten (floatingStart 4)) (floatingStart 4))) `shouldReturn` Just "floating"
+    it "finds no override of a time for an instance of a whole day" $ do
+      let ofTimes = M.fromList [(utcKey 2 36000, (utcStart 2 36000, "UTC" :: String)), (InstanceKeyAsWritten (floatingStart 2), (floatingStart 2, "floating"))]
+      shouldConformStrict (runRWithoutZones (fmap (snd . snd) <$> lastOverrideUpTo ofTimes (dayKey 4) (dayStart 4))) `shouldReturn` Nothing
   describe "shiftDateTimeStart" $ do
     it "moves any date-time by the days between two dates" $
       forAllValid $ \named ->
