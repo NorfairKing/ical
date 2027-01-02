@@ -465,6 +465,9 @@
   It reports each value that does not parse as
   `PropertyTypeFixableErrorUnparseableValueOmitted`, and omits the property only
   if no value is left.
+  It reads an escaped comma in such a list, as in `20200102\,20200103`, as a
+  separator, because no such value can have a comma in it, and reports
+  `PropertyTypeFixableErrorEscapedListSeparator`.
   Strict parsing still refuses such a list.
 * **Breaking:** an `RDATE` or `EXDATE` can have both floating date-times and
   date-times in UTC, as in `RDATE:19970714T123000Z,19970715T083000`, because

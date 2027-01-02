@@ -291,6 +291,9 @@ extra-source-files:
     test_resources/calendar/fixable/end-with-value-type.fixed
     test_resources/calendar/fixable/end-with-value-type.fixes
     test_resources/calendar/fixable/end-with-value-type.ics
+    test_resources/calendar/fixable/escaped-list-separator.fixed
+    test_resources/calendar/fixable/escaped-list-separator.fixes
+    test_resources/calendar/fixable/escaped-list-separator.ics
     test_resources/calendar/fixable/event-duration-negative.fixed
     test_resources/calendar/fixable/event-duration-negative.fixes
     test_resources/calendar/fixable/event-duration-negative.ics
