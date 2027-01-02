@@ -747,9 +747,18 @@ extra-source-files:
     test_resources/calendar/fixable/without-crlf.fixed
     test_resources/calendar/fixable/without-crlf.fixes
     test_resources/calendar/fixable/without-crlf.ics
+    test_resources/calendar/fixable/wrong-value-type-default.fixed
+    test_resources/calendar/fixable/wrong-value-type-default.fixes
+    test_resources/calendar/fixable/wrong-value-type-default.ics
     test_resources/calendar/fixable/wrong-value-type-dtstamp.fixed
     test_resources/calendar/fixable/wrong-value-type-dtstamp.fixes
     test_resources/calendar/fixable/wrong-value-type-dtstamp.ics
+    test_resources/calendar/fixable/wrong-value-type-required-or-unreadable.fixed
+    test_resources/calendar/fixable/wrong-value-type-required-or-unreadable.fixes
+    test_resources/calendar/fixable/wrong-value-type-required-or-unreadable.ics
+    test_resources/calendar/fixable/wrong-value-type-start.fixed
+    test_resources/calendar/fixable/wrong-value-type-start.fixes
+    test_resources/calendar/fixable/wrong-value-type-start.ics
     test_resources/calendar/fixable/wrong-value-type-unparseable.fixed
     test_resources/calendar/fixable/wrong-value-type-unparseable.fixes
     test_resources/calendar/fixable/wrong-value-type-unparseable.ics

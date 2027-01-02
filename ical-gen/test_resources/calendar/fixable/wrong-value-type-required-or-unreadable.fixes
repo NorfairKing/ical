@@ -1,0 +1,29 @@
+Property omitted because it did not parse: ContentLine {contentLineName = ContentLineName {unContentLineName = "URL"}, contentLineValue = ContentLineValue {contentLineValueParams = fromList [(ParamName {unParamName = "VALUE"},(ParamValueUnquoted "TEXT" :| []) :| [])], contentLineValueRaw = "lunch"}} Unexpected value type.
+actual:    ValueDataTypeText
+expected:  ValueDataTypeURI
+
+Property omitted because it did not parse: ContentLine {contentLineName = ContentLineName {unContentLineName = "ATTACH"}, contentLineValue = ContentLineValue {contentLineValueParams = fromList [(ParamName {unParamName = "VALUE"},(ParamValueUnquoted "TEXT" :| []) :| [])], contentLineValueRaw = "lunch"}} Mismatched value type for: ContentLineName {unContentLineName = "ATTACH"}
+Actual: Just ValueDataTypeText
+Default: ValueDataTypeURI
+Other options: [ValueDataTypeBinary]
+
+Property omitted because it did not parse: ContentLine {contentLineName = ContentLineName {unContentLineName = "ATTACH"}, contentLineValue = ContentLineValue {contentLineValueParams = fromList [(ParamName {unParamName = "ENCODING"},(ParamValueUnquoted "BASE64" :| []) :| []),(ParamName {unParamName = "VALUE"},(ParamValueUnquoted "BINARY" :| []) :| [])], contentLineValueRaw = "lunch!"}} Unparseable BINARY: "Base64-encoded bytestring requires padding"
+"lunch!"
+
+Property omitted because it did not parse: ContentLine {contentLineName = ContentLineName {unContentLineName = "EXDATE"}, contentLineValue = ContentLineValue {contentLineValueParams = fromList [(ParamName {unParamName = "VALUE"},(ParamValueUnquoted "DATE" :| []) :| [])], contentLineValueRaw = "20200102T100000Z,20200103"}} Could not parse time value: "20200102T100000Z"
+using format string: "%0Y%m%d"
+
+Property omitted because it did not parse: ContentLine {contentLineName = ContentLineName {unContentLineName = "RELATED-TO"}, contentLineValue = ContentLineValue {contentLineValueParams = fromList [(ParamName {unParamName = "VALUE"},(ParamValueUnquoted "URI" :| []) :| [])], contentLineValueRaw = "https://example.com/b"}} A relationship of type RelationshipTypeParent must have a UID as its value, but has a URI: URI {unURI = https://example.com/b}
+Property omitted because it did not parse: ContentLine {contentLineName = ContentLineName {unContentLineName = "RDATE"}, contentLineValue = ContentLineValue {contentLineValueParams = fromList [(ParamName {unParamName = "VALUE"},(ParamValueUnquoted "DATE" :| []) :| [])], contentLineValueRaw = "20200201T100000Z/PT1H"}} Could not parse time value: "20200201T100000Z/PT1H"
+using format string: "%0Y%m%d"
+
+Property omitted because it did not parse: ContentLine {contentLineName = ContentLineName {unContentLineName = "IMAGE"}, contentLineValue = ContentLineValue {contentLineValueParams = fromList [(ParamName {unParamName = "VALUE"},(ParamValueUnquoted "TEXT" :| []) :| [])], contentLineValueRaw = "https://example.com/a.png"}} Mismatched value type for: ContentLineName {unContentLineName = "IMAGE"}
+Actual: Just ValueDataTypeText
+Default: none
+Other options: [ValueDataTypeURI,ValueDataTypeBinary]
+
+Property omitted because it did not parse: ContentLine {contentLineName = ContentLineName {unContentLineName = "LINK"}, contentLineValue = ContentLineValue {contentLineValueParams = fromList [(ParamName {unParamName = "LINKREL"},(ParamValueUnquoted "about" :| []) :| []),(ParamName {unParamName = "VALUE"},(ParamValueUnquoted "TEXT" :| []) :| [])], contentLineValueRaw = "https://example.com/a"}} Mismatched value type for: ContentLineName {unContentLineName = "LINK"}
+Actual: Just ValueDataTypeText
+Default: none
+Other options: [ValueDataTypeURI,ValueDataTypeUID,ValueDataTypeXMLReference]
+

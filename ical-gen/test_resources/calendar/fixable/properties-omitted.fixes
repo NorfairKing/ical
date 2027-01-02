@@ -1,7 +1,4 @@
-Property omitted because it did not parse: ContentLine {contentLineName = ContentLineName {unContentLineName = "CLASS"}, contentLineValue = ContentLineValue {contentLineValueParams = fromList [(ParamName {unParamName = "VALUE"},(ParamValueUnquoted "URI" :| []) :| [])], contentLineValueRaw = "PUBLIC"}} Unexpected value type.
-actual:    ValueDataTypeURI
-expected:  ValueDataTypeText
-
+The VALUE parameter of ContentLineName {unContentLineName = "CLASS"} gives a value type that the property cannot have, so it was ignored and the value was read as ValueDataTypeText: (ParamValueUnquoted "URI" :| []) :| []
 Property omitted because it did not parse: ContentLine {contentLineName = ContentLineName {unContentLineName = "GEO"}, contentLineValue = ContentLineValue {contentLineValueParams = fromList [], contentLineValueRaw = "somewhere"}} Unreadable Geographic position: "somewhere"
 Property omitted because it did not parse: ContentLine {contentLineName = ContentLineName {unContentLineName = "SEQUENCE"}, contentLineValue = ContentLineValue {contentLineValueParams = fromList [], contentLineValueRaw = "many"}} Unparseable INTEGER "many"
 Property omitted because it did not parse: ContentLine {contentLineName = ContentLineName {unContentLineName = "STATUS"}, contentLineValue = ContentLineValue {contentLineValueParams = fromList [], contentLineValueRaw = "WAITING"}} Not a status of this component: "WAITING"
