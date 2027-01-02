@@ -494,7 +494,7 @@ vTodoP timeZones Component {..} = do
   todoColor <- optionalPropertyP componentProperties
   todoConferences <- listOfPropertiesP componentProperties
   todoImages <- listOfPropertiesP componentProperties
-  todoAlarms <- subComponentsP componentSubcomponents
+  todoAlarms <- alarmsP componentSubcomponents
 
   todoConcepts <- setOfPropertiesP componentProperties
   todoLinks <- setOfPropertiesP componentProperties

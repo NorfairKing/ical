@@ -398,6 +398,14 @@
 
 * A `Method` is an `iana-token`, as the grammar requires. Parsing a `METHOD`
   with any other value omits it as a fixable error.
+* The `Other` constructors of `Classification` and `Action` hold an
+  `iana-token` or `x-name`, as their grammars require. This is a breaking
+  change.
+  Strict parsing refuses any other value.
+  Lenient parsing reads such a `CLASS` as `PRIVATE`, reporting
+  `PropertyFixableErrorClassificationNotToken`, and omits an alarm with such an
+  `ACTION`, reporting `CalendarParseFixableErrorAlarmActionNotTokenOmitted`.
+  `validateToken` checks a token.
 
 * `CATEGORIES` and `RESOURCES` hold at least one text, as the grammar requires:
   `categories` and `resources` are `NonEmpty`s, and `makeCategories` and

@@ -66,6 +66,8 @@ data PropertyParseError
   | PropertyParseErrorUnknownStatus !Text
   | PropertyParseErrorUnknownTransparency !Text
   | PropertyParseErrorUnknownColor !Text
+  | -- | An action that is not an iana-token, nor an x-name
+    PropertyParseErrorActionNotToken !Text
   | PropertyParseErrorValueMismatch !ContentLineName !(Maybe ValueDataType) !(Maybe ValueDataType) ![ValueDataType]
   | PropertyParseErrorUnReadableStatusCode !Text
   | PropertyParseErrorUnReadableVersion !Text
@@ -103,6 +105,8 @@ instance Exception PropertyParseError where
     PropertyParseErrorUnknownTransparency t -> unwords ["Unknown Transparency:", show @Text t]
     -- [check:ref PropertyParseErrorUnknownColor]
     PropertyParseErrorUnknownColor t -> unwords ["Unknown Color:", show @Text t]
+    -- [check:ref PropertyParseErrorActionNotToken]
+    PropertyParseErrorActionNotToken t -> unwords ["Not a token that can be an action:", show @Text t]
     -- [check:ref PropertyParseErrorUnReadableStatusCode]
     PropertyParseErrorUnReadableStatusCode t -> unwords ["Unreadable status code:", show @Text t]
     -- [check:ref PropertyParseErrorUnReadableVersion]
@@ -133,6 +137,9 @@ data PropertyFixableError
   | -- | Exception data of a request status with unescaped semicolons, which are
     -- kept as part of the exception data
     PropertyFixableErrorRequestStatusUnescapedSemicolon !Text
+  | -- | A classification that is not an iana-token, nor an x-name, which is read
+    -- as PRIVATE
+    PropertyFixableErrorClassificationNotToken !Text
   | -- | A date-time that must be in UTC, but is not, which is read as if it
     -- were in UTC
     PropertyFixableErrorDateTimeNotUTC !DateTime
@@ -202,6 +209,8 @@ instance Exception PropertyFixableError where
     -- [check:ref PropertyFixableErrorRequestStatusUnescapedSemicolon]
     PropertyFixableErrorRequestStatusUnescapedSemicolon t ->
       unwords ["The exception data of a request status contains unescaped semicolons:", show @Text t]
+    -- [check:ref PropertyFixableErrorClassificationNotToken]
+    PropertyFixableErrorClassificationNotToken t -> unwords ["A CLASS that is not a token was read as PRIVATE:", show @Text t]
     -- [check:ref PropertyFixableErrorDateTimeNotUTC]
     PropertyFixableErrorDateTimeNotUTC dt ->
       unwords ["The date-time must be in UTC, but is not, so it was read as if it were in UTC:", show @DateTime dt]
@@ -1019,8 +1028,7 @@ validateMethod x =
   mconcat
     [ genericValidate x,
       -- metvalue = iana-token
-      declare "The method is not empty" $ not $ T.null $ unMethod x,
-      decorateText (unMethod x) validateNameChar
+      validateToken (unMethod x)
     ]
 
 instance NFData Method
@@ -1809,7 +1817,7 @@ validateClassification x =
       case x of
         ClassificationOther other ->
           mconcat
-            [ validateTextValue other,
+            [ validateToken other,
               declare "The classification is not one of the known values" $ parseClassification other == x
             ]
         ClassificationPublic -> valid
@@ -1833,7 +1841,7 @@ instance IsProperty Classification where
   --            / x-name
   -- ;Default is PUBLIC
   -- @
-  propertyP = wrapPropertyTypeP parseClassification
+  propertyP = viaPropertyTypeP (infallible . privateUnlessToken)
 
   -- [section 3.8.1.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.3)
   --
@@ -1847,6 +1855,26 @@ instance IsProperty Classification where
   -- ;Default is PUBLIC
   -- @
   propertyB = propertyTypeB . renderClassification
+
+-- | Read a classification that is not a token as PRIVATE, like a token that is
+-- not recognized.
+--
+-- Leaving it out would make the component PUBLIC, which is the default.
+--
+-- [section 3.8.1.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.3)
+--
+-- @
+-- Applications MUST treat x-name and iana-token values they
+-- don't recognize the same way as they would the PRIVATE value.
+-- @
+privateUnlessToken :: Text -> Conform Void PropertyFixableError Void Classification
+privateUnlessToken t =
+  let classification = parseClassification t
+   in if isValid classification
+        then pure classification
+        else do
+          emitFixableError $ PropertyFixableErrorClassificationNotToken t
+          pure ClassificationPrivate
 
 -- [section 3.8.1.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.1.3)
 --
@@ -6819,7 +6847,7 @@ validateAction x =
       case x of
         ActionOther other ->
           mconcat
-            [ validateTextValue other,
+            [ validateToken other,
               declare "The action is not one of the known values" $ parseAction other == x
             ]
         ActionAudio -> valid
@@ -6842,7 +6870,11 @@ instance IsProperty Action where
   -- actionvalue = "AUDIO" / "DISPLAY" / "EMAIL"
   --             / iana-token / x-name
   -- @
-  propertyP = wrapPropertyTypeP parseAction
+  propertyP = viaPropertyTypeP $ \t ->
+    let action = parseAction t
+     in if isValid action
+          then pure action
+          else unfixableError $ PropertyParseErrorActionNotToken t
 
   -- [section 3.8.6.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.6.1)
   --

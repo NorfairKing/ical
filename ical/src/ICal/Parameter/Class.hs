@@ -20,9 +20,7 @@ import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as M
 import Data.Proxy
 import Data.Text (Text)
-import qualified Data.Text as T
 import Data.Validity
-import Data.Validity.Text (decorateText)
 import Data.Validity.Time ()
 import Data.Void
 import ICal.ContentLine
@@ -544,8 +542,7 @@ validateOtherToken known pv =
         [ declare "The value is not quoted" $ case pv of
             ParamValueUnquoted _ -> True
             ParamValueQuoted _ -> False,
-          declare "The value is not empty" $ not $ T.null t,
-          decorateText t validateNameChar,
+          validateToken t,
           declare "The value is not one of the known values" $
             paramValueCI pv `notElem` map paramValueCI known
         ]
