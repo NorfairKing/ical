@@ -79,12 +79,18 @@ extra-source-files:
     test_resources/calendar/fixable/alarm-duration-without-repeat.fixed
     test_resources/calendar/fixable/alarm-duration-without-repeat.fixes
     test_resources/calendar/fixable/alarm-duration-without-repeat.ics
+    test_resources/calendar/fixable/alarm-email-with-some-email-addresses.fixed
+    test_resources/calendar/fixable/alarm-email-with-some-email-addresses.fixes
+    test_resources/calendar/fixable/alarm-email-with-some-email-addresses.ics
     test_resources/calendar/fixable/alarm-email-without-attendees.fixed
     test_resources/calendar/fixable/alarm-email-without-attendees.fixes
     test_resources/calendar/fixable/alarm-email-without-attendees.ics
     test_resources/calendar/fixable/alarm-email-without-description.fixed
     test_resources/calendar/fixable/alarm-email-without-description.fixes
     test_resources/calendar/fixable/alarm-email-without-description.ics
+    test_resources/calendar/fixable/alarm-email-without-email-address.fixed
+    test_resources/calendar/fixable/alarm-email-without-email-address.fixes
+    test_resources/calendar/fixable/alarm-email-without-email-address.ics
     test_resources/calendar/fixable/alarm-email-without-summary.fixed
     test_resources/calendar/fixable/alarm-email-without-summary.fixes
     test_resources/calendar/fixable/alarm-email-without-summary.ics

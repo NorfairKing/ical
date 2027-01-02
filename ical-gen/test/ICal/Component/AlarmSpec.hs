@@ -53,6 +53,48 @@ spec = do
                 shouldBeValid parsed
                 parsed `shouldBe` alarm
 
+    -- [section 3.6.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.6)
+    --
+    -- @
+    -- When the action is "EMAIL", the alarm MUST include a "DESCRIPTION"
+    -- property, which contains the text to be used as the message body,
+    -- a "SUMMARY" property, which contains the text to be used as the
+    -- message subject, and one or more "ATTENDEE" properties, which
+    -- contain the email address of attendees to receive the message.
+    -- @
+    describe "an alarm with the ACTION EMAIL" $ do
+      let emailAlarmTo :: [CalAddress] -> Alarm
+          emailAlarmTo addresses =
+            (makeDisplayAlarm "Body" (TriggerDateTime (WholeUTCTime (fromGregorian 2020 1 1) 0)))
+              { alarmAction = ActionEmail,
+                alarmSummary = Just "Subject",
+                alarmAttendees = S.fromList (map makeBareAttendee addresses)
+              }
+      it "may have several attendees if they all have an email address" $
+        shouldBeValid (emailAlarmTo ["mailto:a@example.com", "mailto:?to=b@example.com"])
+      forM_ ["https://example.com/users/a", "mailto:", "mailto:?subject=a"] $ \address -> do
+        it (unwords ["is not valid with the ATTENDEE", show (renderCalAddress address)]) $
+          shouldBeInvalid (emailAlarmTo [address])
+        it (unwords ["is refused when parsing strictly with the ATTENDEE", show (renderCalAddress address), "beside one with an email address"]) $
+          runConform (parseComponentFromText @Alarm (renderComponentText (emailAlarmTo [address, "mailto:a@example.com"])))
+            `shouldBe` Left (HaltedBecauseOfStrictness (ICalParseFixableErrorCalendar (CalendarParseFixableErrorEmailAlarmAttendeeOmitted (makeBareAttendee address))))
+        it (unwords ["loses the ATTENDEE", show (renderCalAddress address), "beside one with an email address, when parsing leniently"]) $ do
+          alarm <- shouldConformLenient $ parseComponentFromText @Alarm (renderComponentText (emailAlarmTo [address, "mailto:a@example.com"]))
+          alarm `shouldBe` emailAlarmTo ["mailto:a@example.com"]
+      -- [section 3.3.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.3)
+      --
+      -- @
+      -- When used to address an Internet
+      -- email transport address for a calendar user, the value MUST be a
+      -- mailto URI, as defined by [RFC2368].
+      -- @
+      it "refuses an ATTENDEE with an email address in its EMAIL parameter only" $ do
+        let attendee = (makeBareAttendee "https://example.com/users/a") {bareAttendeeEmails = ["a@example.com"]}
+        let alarm = (emailAlarmTo []) {alarmAttendees = S.singleton attendee}
+        shouldBeInvalid alarm
+        runConform (parseComponentFromText @Alarm (renderComponentText alarm))
+          `shouldBe` Left (HaltedBecauseOfStrictness (ICalParseFixableErrorCalendar (CalendarParseFixableErrorEmailAlarmAttendeeOmitted attendee)))
+
   describe "genTriggerFor" $
     it "generates absolute triggers, and relative ones for each anchor" $
       checkCoverage $
@@ -109,9 +151,12 @@ spec = do
                     alarmSummary = Just summary,
                     alarmAttendees = S.singleton attendee
                   }
-    it "produces valid alarms" $
-      forAllValid $
-        producesValid3 . makeEmailAlarm
+    it "produces valid alarms for attendees with an email address" $
+      forAllValid $ \description ->
+        forAllValid $ \trigger ->
+          forAllValid $ \summary ->
+            forAll genEmailAttendee $ \attendee ->
+              shouldBeValid $ makeEmailAlarm description trigger summary attendee
 
   describe "examples of section 3.6.6" $ do
     -- [section 3.6.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.6)

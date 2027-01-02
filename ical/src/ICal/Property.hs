@@ -4976,7 +4976,14 @@ instance IsProperty BareAttendee where
       $ propertyTypeB bareAttendeeCalAddress
 
 -- | Leave out the parameters that say how the attendee takes part, because those
--- have no meaning for an alarm.
+-- are forbidden in these components.
+--
+-- [section 3.8.4.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.4.1)
+--
+-- @
+-- They MUST NOT be specified in an "ATTENDEE" property
+-- in a "VFREEBUSY" or "VALARM" calendar component.
+-- @
 omitParticipationParameters :: ContentLineValue -> Conform Void PropertyFixableError Void ContentLineValue
 omitParticipationParameters clv = do
   let (omitted, kept) = M.partitionWithKey (\name _ -> S.member name participationParameterNames) (contentLineValueParams clv)

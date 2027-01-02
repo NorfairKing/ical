@@ -241,7 +241,8 @@ icalNetExclusions =
     exclusion
       "calendar user addresses that are not mailto URIs"
       ( changes (inEvent ["ATTENDEE:https://example.com/a"])
-          :| [ rendersInvalid (inEvent ["ORGANIZER:urn:x"])
+          :| [ rendersInvalid (inEvent ["ORGANIZER:urn:x"]),
+               changes (inEvent ["ATTENDEE:mailto:a@example.com:b"])
              ]
       )
       (everywhere (\(CalAddress u) -> CalAddress (mailtoURI u))),
@@ -392,6 +393,8 @@ dotnetAcceptedURI u =
 -- other than a letter, digit, hyphen, underscore or dot or with an empty
 -- label before its last dot, an empty host with user information or a port,
 -- and a port above 65535, all of which RFC 3986 allows.
+-- It also rejects a port that is not a number, which only the path of a mailto
+-- URI can have.
 --
 -- [RFC 3986 section 3.2.2](https://datatracker.ietf.org/doc/html/rfc3986#section-3.2.2)
 --
@@ -424,7 +427,7 @@ dotnetAcceptedAuthority authority =
         _ -> L.all regNameChar host && not emptyLabel
       portNumber :: Integer
       portNumber = L.foldl' (\n c -> n * 10 + toInteger (Char.ord c - Char.ord '0')) 0 port
-   in acceptedHost && portNumber <= 65535
+   in acceptedHost && L.all Char.isDigit port && portNumber <= 65535
 
 -- | Replaces a URI of a scheme other than mailto, or one that System.Uri
 -- rejects.

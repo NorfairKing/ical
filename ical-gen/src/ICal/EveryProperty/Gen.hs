@@ -32,6 +32,7 @@ import ICal
 import ICal.ContentLine.Gen (genNameChar, genNonEmptyTextBy)
 import ICal.Parameter.Gen ()
 import ICal.Property.Gen ()
+import ICal.PropertyType.CalAddress.Gen (genEmailCalAddress)
 import ICal.PropertyType.Duration.Gen (genPositiveDuration)
 import ICal.PropertyType.Gen ()
 import ICal.WholeTime.Gen (genDay)
@@ -654,9 +655,7 @@ genFullAttendee = do
   attendeeEmails <- NE.toList <$> genRepeated
   pure Attendee {..}
 
--- | An attendee with a mailto URI, which an alarm that sends an email needs
---
--- The address comes from a SENT-BY, because that is always a mailto URI too.
+-- | An attendee with an email address, which an alarm that sends an email needs
 --
 -- [RFC 5545 section 3.3.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.3)
 --
@@ -668,7 +667,7 @@ genFullAttendee = do
 genFullBareAttendee :: Gen BareAttendee
 genFullBareAttendee = do
   let BareAttendee _ _ _ = undefined
-  BareAttendee . unSentBy <$> genValid <*> (Just <$> genValid) <*> (NE.toList <$> genRepeated)
+  BareAttendee <$> genEmailCalAddress <*> (Just <$> genValid) <*> (NE.toList <$> genRepeated)
 
 genFullOrganizer :: Gen Organizer
 genFullOrganizer = do

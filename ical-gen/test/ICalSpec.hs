@@ -1138,6 +1138,12 @@ spec = do
             ( [relfile|alarm-end-todo-with-duration.ics|],
               [ICalParseFixableErrorCalendar (CalendarParseFixableErrorAlarmWithoutAnchorOmitted (TriggerDuration AlarmTriggerRelationshipEnd (DurationTime (DurTime SignNegative 0 15 0))))]
             ),
+            -- [check:tag CalendarParseFixableErrorEmailAlarmAttendeeOmitted] Make sure that this still reaches the error.
+            ( [relfile|alarm-email-with-some-email-addresses.ics|],
+              [ ICalParseFixableErrorCalendar (CalendarParseFixableErrorEmailAlarmAttendeeOmitted (makeBareAttendee "https://example.com/users/a")),
+                ICalParseFixableErrorCalendar (CalendarParseFixableErrorEmailAlarmAttendeeOmitted ((makeBareAttendee "mailto:") {bareAttendeeLanguage = Just "en"}))
+              ]
+            ),
             -- [check:tag CalendarParseFixableErrorAudioAlarmAttachmentOmitted] Make sure that this still reaches the error.
             ( [relfile|audio-alarm-attachments.ics|],
               [ICalParseFixableErrorCalendar (CalendarParseFixableErrorAudioAlarmAttachmentOmitted (AttachmentURI Nothing "http://example.com/a.aud"))]
@@ -1415,6 +1421,14 @@ spec = do
               ("with the ACTION DISPLAY and no DESCRIPTION", ["ACTION:DISPLAY", "TRIGGER:-PT5M"], CalendarParseErrorMissingRequiredProperty "DESCRIPTION"),
               ( "with the ACTION EMAIL and no ATTENDEE",
                 ["ACTION:EMAIL", "TRIGGER:-PT5M", "DESCRIPTION:Body", "SUMMARY:Subject"],
+                CalendarParseErrorAlarm AlarmParseErrorMissingAttendees
+              ),
+              ( "with the ACTION EMAIL and no ATTENDEE with an email address",
+                ["ACTION:EMAIL", "TRIGGER:-PT5M", "DESCRIPTION:Body", "SUMMARY:Subject", "ATTENDEE:https://example.com/users/a", "ATTENDEE:mailto:"],
+                CalendarParseErrorAlarm AlarmParseErrorMissingAttendees
+              ),
+              ( "with the ACTION EMAIL and an ATTENDEE that is no URI",
+                ["ACTION:EMAIL", "TRIGGER:-PT5M", "DESCRIPTION:Body", "SUMMARY:Subject", "ATTENDEE:jsmith@example.com"],
                 CalendarParseErrorAlarm AlarmParseErrorMissingAttendees
               ),
               -- The repeated ACTION and SUMMARY and the REPEAT without a

@@ -27,6 +27,7 @@ where
 import Conformance
 import Control.DeepSeq
 import Control.Monad
+import Data.List (partition)
 import Data.List.NonEmpty (NonEmpty)
 import qualified Data.List.NonEmpty as NE
 import Data.Map.Strict (Map)
@@ -445,7 +446,14 @@ validateAlarm alarm@Alarm {..} =
           mconcat
             [ declare "Has a description" $ isJust alarmDescription,
               declare "Has a summary" $ isJust alarmSummary,
-              declare "Has attendees" $ not $ S.null alarmAttendees
+              declare "Has attendees" $ not $ S.null alarmAttendees,
+              -- [section 3.6.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.6)
+              --
+              -- @
+              -- one or more "ATTENDEE" properties, which
+              -- contain the email address of attendees to receive the message.
+              -- @
+              declare "Every attendee has an email address" $ all (calAddressHasEmailAddress . bareAttendeeCalAddress) alarmAttendees
             ]
         ActionOther _ -> mempty,
       validateOtherProperties alarmOtherProperties
@@ -518,7 +526,11 @@ vAlarmP Component {..} = do
   alarmRepeatDuration <- infallible $ omitIncompleteRepeat mRepeat mDuration
 
   -- ATTENDEE
-  alarmAttendees <- setOfPropertiesP componentProperties
+  alarmAttendees <- case alarmAction of
+    ActionEmail -> listOfPropertiesP componentProperties >>= infallible . attendeesWithEmailAddress
+    ActionAudio -> setOfPropertiesP componentProperties
+    ActionDisplay -> setOfPropertiesP componentProperties
+    ActionOther _ -> setOfPropertiesP componentProperties
   when (alarmAction == ActionEmail && S.null alarmAttendees) $ unfixableError $ CalendarParseErrorAlarm AlarmParseErrorMissingAttendees
 
   -- ATTACH
@@ -621,6 +633,31 @@ omitIncompleteRepeat mRepeat mDuration = case (mRepeat, mDuration) of
   (Nothing, Just d) -> do
     emitFixableError $ CalendarParseFixableErrorAlarmDurationWithoutRepeatOmitted d
     pure Nothing
+
+-- | Leave out every attendee of an email alarm without an email address.
+--
+-- [section 3.6.6](https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.6)
+--
+-- @
+-- When the action is "EMAIL", the alarm MUST include a "DESCRIPTION"
+-- property, which contains the text to be used as the message body,
+-- a "SUMMARY" property, which contains the text to be used as the
+-- message subject, and one or more "ATTENDEE" properties, which
+-- contain the email address of attendees to receive the message.
+-- @
+--
+-- [section 3.3.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.3)
+--
+-- @
+-- When used to address an Internet
+-- email transport address for a calendar user, the value MUST be a
+-- mailto URI, as defined by [RFC2368].
+-- @
+attendeesWithEmailAddress :: [BareAttendee] -> Conform Void CalendarParseFixableError Void (Set BareAttendee)
+attendeesWithEmailAddress attendees = do
+  let (kept, omitted) = partition (calAddressHasEmailAddress . bareAttendeeCalAddress) attendees
+  forM_ omitted $ emitFixableError . CalendarParseFixableErrorEmailAlarmAttendeeOmitted
+  pure $ S.fromList kept
 
 -- | Leave out every attachment of an audio alarm except for the first.
 --
@@ -794,6 +831,8 @@ makeDisplayAlarm description alarmTrigger =
 --                ;
 --                )
 -- @
+--
+-- The attendee must have an email address, otherwise the alarm is not valid.
 makeEmailAlarm :: Description -> Trigger -> Summary -> BareAttendee -> Alarm
 makeEmailAlarm description alarmTrigger summary attendee =
   Alarm

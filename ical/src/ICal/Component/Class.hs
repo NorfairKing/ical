@@ -523,7 +523,7 @@ instance Exception AlarmParseError where
   displayException = \case
     -- [check:ref AlarmParseErrorMissingAttendees]
     AlarmParseErrorMissingAttendees ->
-      "Missing ATTENDEE for alarm with EMAIL ACTION"
+      "Missing ATTENDEE with a mailto URI that has an email address for alarm with EMAIL ACTION"
 
 data TimeZoneParseError
   = TimeZoneParseErrorNoObservances
@@ -732,6 +732,8 @@ data CalendarParseFixableError
     CalendarParseFixableErrorAlarmWithoutAnchorOmitted !Trigger
   | -- | An alarm that did not parse, which is omitted, with the reason why
     CalendarParseFixableErrorUnparsableAlarmOmitted !Component !CalendarParseError
+  | -- | An ATTENDEE without an email address in an EMAIL alarm, which is omitted
+    CalendarParseFixableErrorEmailAlarmAttendeeOmitted !BareAttendee
   | -- | An ATTACH in an AUDIO alarm after its first one, which is omitted
     CalendarParseFixableErrorAudioAlarmAttachmentOmitted !Attachment
   | -- | Content lines after the end of the component, which are omitted
@@ -972,6 +974,9 @@ instance Exception CalendarParseFixableError where
               (T.unpack . unUnfoldedLine . renderContentLineToUnfoldedLine)
               (DList.toList (renderGeneralComponent (ComponentName "VALARM") alarm))
           ]
+    -- [check:ref CalendarParseFixableErrorEmailAlarmAttendeeOmitted]
+    CalendarParseFixableErrorEmailAlarmAttendeeOmitted attendee ->
+      unwords ["Every ATTENDEE of an EMAIL alarm must be a mailto URI with an email address. This one was not, so it was omitted:", show @BareAttendee attendee]
     -- [check:ref CalendarParseFixableErrorAudioAlarmAttachmentOmitted]
     CalendarParseFixableErrorAudioAlarmAttachmentOmitted attachment ->
       unwords ["An AUDIO alarm must not have more than one ATTACH, so all but the first were omitted. This one was omitted:", show @Attachment attachment]
