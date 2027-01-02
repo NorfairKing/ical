@@ -198,7 +198,7 @@ genDistinctLanguages :: [Int] -> Gen [Maybe Language]
 genDistinctLanguages =
   let genAnother :: [Maybe Language] -> Int -> Gen [Maybe Language]
       genAnother earlier size = do
-        language <- resize size $ genValid `suchThat` ((`notElem` map (fmap languageTag) earlier) . fmap languageTag)
+        language <- resize size $ genValid `suchThat` (`notElem` earlier)
         pure (language : earlier)
    in foldM genAnother []
 

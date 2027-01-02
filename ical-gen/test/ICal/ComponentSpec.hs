@@ -20,7 +20,7 @@ import ICal.Component
 import ICal.Component.Gen
 import ICal.ContentLine (ParamValue (..))
 import ICal.ContentLine.Gen
-import ICal.Parameter (AlarmTriggerRelationship (..), Language (..), RecurrenceIdentifierRange (..), TimeZoneIdentifierParam (..))
+import ICal.Parameter (AlarmTriggerRelationship (..), RecurrenceIdentifierRange (..), TimeZoneIdentifierParam (..))
 import ICal.Property (DateTimeEnd (..), DateTimeStamp (..), DateTimeStart (..), Description (..), Name (..), ProductIdentifier (..), RecurrenceIdentifier (..), TimeZoneIdentifier (..), TimeZoneOffsetFrom (..), TimeZoneOffsetTo (..), Trigger (..), UID (..), makeDescription, makeName, timeZoneIdentifierParamRefersTo, timeZoneIdentifierParamsReferToSame)
 import ICal.Property.Gen
 import ICal.PropertyType (Date (..), DateTime (..), Frequency (..), RecurrenceRule (..), UTCOffset (..), Until (..), makeRecurrenceRule, utcOffsetLocalTimeToUTC)
@@ -359,7 +359,7 @@ spec = do
                 ],
               calendarDescriptions =
                 [ (makeDescription "Holidays") {descriptionLanguage = Just "en"},
-                  (makeDescription "Days off") {descriptionLanguage = Just (Language (ParamValueQuoted "EN"))}
+                  (makeDescription "Days off") {descriptionLanguage = Just "EN"}
                 ]
             }
 

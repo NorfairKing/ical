@@ -273,6 +273,20 @@
   error `ParameterParseFixableErrorQuotedValue`, which names the parameter.
   So `ROLE="CHAIR"` parses leniently as `ParticipationRoleChair`.
   `validUnquotedParameterP` and `unquotedParameterValueP` parse such values.
+* **Breaking:** a `Language` holds a `CI Text` instead of a `ParamValue`, and is
+  only valid if that is a well-formed language tag, as RFC 5545 section 3.2.10
+  requires with the grammar of RFC 5646 section 2.1.
+  `isLanguageTag` in the new module `ICal.Parameter.LanguageTag` checks the
+  grammar, but not whether the subtags are registered.
+  Strict parsing refuses any other `LANGUAGE`.
+  Lenient parsing reads `LANGUAGE=en_US` as `en-US`, reporting
+  `ParameterParseFixableErrorUnderscoresInLanguageTag`, and `LANGUAGE="en-US"`
+  without its quotes, reporting `ParameterParseFixableErrorQuotedValue`.
+  It omits only the parameter if the value is not a language tag either way,
+  reporting `ParameterParseFixableErrorNotLanguageTagOmitted`.
+  After either repair, a `NAME` or `DESCRIPTION` of the calendar can be in the
+  same language as a later one, which is then omitted.
+  So `NAME;LANGUAGE=not a language!:Foo` before `NAME:Bar` loses `NAME:Bar`.
 
 * An `Observance` is valid only with `RDATE`s of local date-times, as RFC 5545
   requires. Parsing any other `RDATE` in an observance omits it as a fixable
@@ -474,9 +488,8 @@
 
 * A `Calendar` is valid only if each `NAME`, and each `DESCRIPTION`, is in a
   different language, as RFC 7986 sections 5.1 and 5.2 require.
-  Language tags compare case-insensitively, whether they are quoted or not, and
-  at most one of each may have no `LANGUAGE`.
-  `languageTag` gives what they compare by.
+  Language tags compare case-insensitively, and at most one of each may have no
+  `LANGUAGE`.
   Parsing omits all but the first in each language, as the fixable error
   `CalendarParseFixableErrorDuplicateLanguageOmitted`.
 

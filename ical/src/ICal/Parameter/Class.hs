@@ -45,6 +45,7 @@ data ParameterParseError
   | ParameterParseErrorUnknownAlarmTriggerRelationship !ParamValue
   | ParameterParseErrorInvalidCalAddress !Text
   | ParameterParseErrorNotMailtoURI !ParamName !Text
+  | ParameterParseErrorNotLanguageTag !Text
   | ParameterParseErrorInvalidURI !Text
   | ParameterParseErrorInvalidValue !ParamValue
   deriving (Show, Eq, Ord)
@@ -97,6 +98,9 @@ instance Exception ParameterParseError where
           "value:",
           show @Text t
         ]
+    -- [check:ref ParameterParseErrorNotLanguageTag]
+    ParameterParseErrorNotLanguageTag t ->
+      unwords ["A LANGUAGE must be a language tag, but is not:", show @Text t]
     -- [check:ref ParameterParseErrorInvalidValue]
     ParameterParseErrorInvalidValue pv ->
       unwords ["Invalid parameter value:", show @ParamValue pv]
@@ -111,6 +115,9 @@ data ParameterParseFixableError
   = ParameterParseFixableErrorMultipleParametersFound !(NonEmpty ParamValue)
   | ParameterParseFixableErrorQuotedValue !ParamName !Text
   | ParameterParseFixableErrorNotMailtoURIOmitted !ParamName !Text
+  | ParameterParseFixableErrorNotLanguageTagOmitted !Text
+  | -- | A language tag with underscores, which are read as hyphens
+    ParameterParseFixableErrorUnderscoresInLanguageTag !Text
   | -- | A parameter that occurs more than once with different values, where the
     -- property can only have one, which is read as the last of them
     --
@@ -176,6 +183,12 @@ instance Exception ParameterParseFixableError where
           "value:",
           show @Text value
         ]
+    -- [check:ref ParameterParseFixableErrorNotLanguageTagOmitted]
+    ParameterParseFixableErrorNotLanguageTagOmitted t ->
+      unwords ["A LANGUAGE was omitted because it must be a language tag, but is not:", show @Text t]
+    -- [check:ref ParameterParseFixableErrorUnderscoresInLanguageTag]
+    ParameterParseFixableErrorUnderscoresInLanguageTag t ->
+      unwords ["A LANGUAGE has underscores, which were read as hyphens:", show @Text t]
     -- [check:ref ParameterParseFixableErrorConflictingOccurrences]
     ParameterParseFixableErrorConflictingOccurrences name occurrences ->
       unwords ["The parameter occurs more than once with different values, so only its last occurrence was kept:", show @ParamName name, show @(NonEmpty (NonEmpty ParamValue)) occurrences]
@@ -411,7 +424,7 @@ optionalParam m = do
 
 -- | Parse the value of an optional parameter, or omit the parameter as a
 -- fixable error if its value must be a mailto URI, but is another URI or no URI
--- at all.
+-- at all, or if it must be a language tag, but is not.
 --
 -- An unfixable error would omit the whole property instead.
 --
@@ -430,11 +443,16 @@ omittableParameterP value =
       parsed = parameterP value
    in case runConformLenient parsed of
         Left (ParameterParseErrorNotMailtoURI name t) -> Nothing <$ infallible (reportOmittedNotMailtoURI name t)
+        Left (ParameterParseErrorNotLanguageTag t) -> Nothing <$ infallible (reportOmittedNotLanguageTag t)
         _ -> Just <$> parsed
 
 -- | Report a parameter that is omitted because its value is no mailto URI.
 reportOmittedNotMailtoURI :: ParamName -> Text -> Conform Void ParameterParseFixableError Void ()
 reportOmittedNotMailtoURI name t = emitFixableError $ ParameterParseFixableErrorNotMailtoURIOmitted name t
+
+-- | Report a @LANGUAGE@ that is omitted because its value is no language tag.
+reportOmittedNotLanguageTag :: Text -> Conform Void ParameterParseFixableError Void ()
+reportOmittedNotLanguageTag t = emitFixableError $ ParameterParseFixableErrorNotLanguageTagOmitted t
 
 -- | The values of all occurrences of a parameter
 listParam ::

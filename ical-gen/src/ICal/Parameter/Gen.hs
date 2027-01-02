@@ -16,11 +16,13 @@ import Data.GenValidity.Text ()
 import Data.GenValidity.Time ()
 import Data.GenValidity.URI (genQuery)
 import Data.List (intercalate)
+import Data.Text (Text)
 import qualified Data.Text as T
 import GHC.Stack
 import ICal.ContentLine
 import ICal.ContentLine.Gen (genNameChar, genNonEmptyTextBy)
 import ICal.Parameter
+import ICal.Parameter.LanguageTag (irregularLanguageTags)
 import ICal.PropertyType.CalAddress
 import ICal.PropertyType.CalAddress.Gen ()
 import ICal.PropertyType.Duration.Gen ()
@@ -85,8 +87,119 @@ instance GenValid FreeBusyTimeType where
       ]
 
 instance GenValid Language where
-  genValid = genValidStructurallyWithoutExtraChecking
-  shrinkValid = shrinkValidStructurallyWithoutExtraFiltering
+  genValid =
+    Language . CI.mk
+      <$> frequency
+        [ (8, genNormalLanguageTag),
+          (1, genPrivateUse),
+          (1, CI.original <$> elements irregularLanguageTags)
+        ]
+
+-- | A language tag of the usual kind, mostly with few subtags
+--
+-- [RFC 5646 section 2.1](https://datatracker.ietf.org/doc/html/rfc5646#section-2.1)
+--
+-- @
+-- langtag       = language
+--                 ["-" script]
+--                 ["-" region]
+--                 *("-" variant)
+--                 *("-" extension)
+--                 ["-" privateuse]
+-- @
+genNormalLanguageTag :: Gen Text
+genNormalLanguageTag = do
+  language <- genLanguageSubtags
+  script <- genOptionalSubtag $ genSubtagOf 4 4 genAsciiLetter
+  region <- genOptionalSubtag $ oneof [genSubtagOf 2 2 genAsciiLetter, genSubtagOf 3 3 genDigit]
+  variants <- genFewSubtags genVariant
+  extensions <- genFewSubtags genExtension
+  privateUse <- genOptionalSubtag genPrivateUse
+  pure $ T.intercalate "-" $ concat [language, script, region, variants, extensions, privateUse]
+
+-- | [RFC 5646 section 2.1](https://datatracker.ietf.org/doc/html/rfc5646#section-2.1)
+--
+-- @
+-- language      = 2*3ALPHA            ; shortest ISO 639 code
+--                 ["-" extlang]       ; sometimes followed by
+--                                     ; extended language subtags
+--               / 4ALPHA              ; or reserved for future use
+--               / 5*8ALPHA            ; or registered language subtag
+--
+-- extlang       = 3ALPHA              ; selected ISO 639 codes
+--                 *2("-" 3ALPHA)      ; permanently reserved
+-- @
+genLanguageSubtags :: Gen [Text]
+genLanguageSubtags = do
+  let genExtended :: Gen [Text]
+      genExtended = do
+        count <- frequency [(6, pure 0), (1, choose (1, 3))]
+        vectorOf count $ genSubtagOf 3 3 genAsciiLetter
+  frequency
+    [ (8, (:) <$> genSubtagOf 2 3 genAsciiLetter <*> genExtended),
+      (1, pure <$> genSubtagOf 4 8 genAsciiLetter)
+    ]
+
+-- | [RFC 5646 section 2.1](https://datatracker.ietf.org/doc/html/rfc5646#section-2.1)
+--
+-- @
+-- variant       = 5*8alphanum         ; registered variants
+--               / (DIGIT 3alphanum)
+-- @
+genVariant :: Gen Text
+genVariant =
+  oneof
+    [ genSubtagOf 5 8 genAlphanumeric,
+      T.cons <$> genDigit <*> genSubtagOf 3 3 genAlphanumeric
+    ]
+
+-- | [RFC 5646 section 2.1](https://datatracker.ietf.org/doc/html/rfc5646#section-2.1)
+--
+-- @
+-- extension     = singleton 1*("-" (2*8alphanum))
+--
+--                                     ; Single alphanumerics
+--                                     ; "x" reserved for private use
+-- @
+genExtension :: Gen Text
+genExtension = do
+  singleton <- elements $ concat [['0' .. '9'], ['a' .. 'w'], ['y', 'z'], ['A' .. 'W'], ['Y', 'Z']]
+  subtag <- genSubtagOf 2 8 genAlphanumeric
+  subtags <- genFewSubtags $ genSubtagOf 2 8 genAlphanumeric
+  pure $ T.intercalate "-" (T.singleton singleton : subtag : subtags)
+
+-- | [RFC 5646 section 2.1](https://datatracker.ietf.org/doc/html/rfc5646#section-2.1)
+--
+-- @
+-- privateuse    = "x" 1*("-" (1*8alphanum))
+-- @
+genPrivateUse :: Gen Text
+genPrivateUse = do
+  x <- elements ["x", "X"]
+  subtag <- genSubtagOf 1 8 genAlphanumeric
+  subtags <- genFewSubtags $ genSubtagOf 1 8 genAlphanumeric
+  pure $ T.intercalate "-" (x : subtag : subtags)
+
+genOptionalSubtag :: Gen Text -> Gen [Text]
+genOptionalSubtag gen = oneof [pure [], pure <$> gen]
+
+genFewSubtags :: Gen Text -> Gen [Text]
+genFewSubtags = scale (`div` 10) . genListOf
+
+-- | A subtag with a length between these two
+genSubtagOf :: Int -> Int -> Gen Char -> Gen Text
+genSubtagOf shortest longest genChar = do
+  len <- choose (shortest, longest)
+  T.pack <$> vectorOf len genChar
+
+genAsciiLetter :: Gen Char
+genAsciiLetter = elements $ ['a' .. 'z'] ++ ['A' .. 'Z']
+
+genDigit :: Gen Char
+genDigit = elements ['0' .. '9']
+
+genAlphanumeric :: Gen Char
+genAlphanumeric = oneof [genAsciiLetter, genDigit]
 
 instance GenValid Membership where
   genValid = genValidStructurallyWithoutExtraChecking
