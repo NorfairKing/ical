@@ -4,16 +4,22 @@
 module ICal.Component.ClassSpec (spec) where
 
 import Conformance
+import Conformance.TestUtils
+import Control.Monad (forM_)
 import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.Map.Strict as M
 import qualified Data.Set as S
+import Data.Text (Text)
 import Data.Time (fromGregorian, utc)
+import Data.Void (absurd)
+import ICal.Component (Event (..), makeEvent)
 import ICal.Component.Class
 import ICal.ContentLine
 import ICal.Parameter
 import ICal.Property
 import ICal.PropertyType
 import ICal.PropertyType.Gen ()
+import ICal.PropertyType.RecurrenceRule.Gen ()
 import ICal.WholeTime
 import Test.Syd
 import Test.Syd.Validity
@@ -140,6 +146,75 @@ spec = do
                 notesWarnings = []
               }
           )
+    describe "beside a date" $ do
+      let date = Date (fromGregorian 2020 01 01)
+      let besideDate rule =
+            runConformLenient $
+              recurrenceRulesBesideStartP (CalendarTimeZones []) (Just (DateTimeStartDate date)) [rule]
+      let ignored = CalendarParseFixableErrorRecurrenceRuleTimePartsIgnored date
+      let lonePositionIgnored =
+            CalendarParseFixableErrorProperty
+              . PropertyFixableErrorPropertyType
+              . PropertyTypeFixableErrorRecurrenceRuleLoneBySetPosIgnored
+      let examples :: [(Text, [Text], RecurrenceRule -> [CalendarParseFixableError])]
+          examples =
+            [ ("FREQ=DAILY;BYDAY=MO;BYSETPOS=2", ["FREQ=DAILY;BYDAY=MO;BYSETPOS=2"], const []),
+              ("FREQ=DAILY;BYSECOND=1", ["FREQ=DAILY"], \rule -> [ignored rule]),
+              ("FREQ=DAILY;BYMINUTE=1", ["FREQ=DAILY"], \rule -> [ignored rule]),
+              ("FREQ=DAILY;BYHOUR=1", ["FREQ=DAILY"], \rule -> [ignored rule]),
+              ("FREQ=DAILY;BYHOUR=1;BYDAY=MO;BYSETPOS=2", ["FREQ=DAILY;BYDAY=MO;BYSETPOS=2"], \rule -> [ignored rule]),
+              ("FREQ=DAILY;BYHOUR=1,2;BYSETPOS=1,2", ["FREQ=DAILY"], \rule -> [ignored rule, lonePositionIgnored "1,2"]),
+              ("FREQ=DAILY;BYHOUR=1,2;BYSETPOS=-1", ["FREQ=DAILY"], \rule -> [ignored rule, lonePositionIgnored "-1"]),
+              ( "FREQ=DAILY;BYHOUR=1,2;BYSETPOS=2",
+                [],
+                \rule ->
+                  [ ignored rule,
+                    CalendarParseFixableErrorRecurrenceRuleWithLoneBySetPosOmitted
+                      (makeRecurrenceRule FrequencyDaily) {recurrenceRuleBySetPos = S.singleton (BySetPos 2)}
+                  ]
+              )
+            ]
+      forM_ examples $ \(input, outputs, fixableErrors) ->
+        it (unwords ["turns", show @Text input, "into", show @[Text] outputs]) $ do
+          rule <- shouldConformStrict $ parseRecurrenceRule input
+          rules <- shouldConformStrict $ mapM parseRecurrenceRule outputs
+          besideDate rule
+            `shouldBe` Right
+              ( S.fromList rules,
+                Notes
+                  { notesFixableErrors = fixableErrors rule,
+                    notesWarnings = []
+                  }
+              )
+      it "makes any rule valid beside the date" $ do
+        let event = makeEvent (UID "0") (DateTimeStamp (WholeUTCTime (fromGregorian 2020 01 01) 0))
+        forAllValid $ \rule ->
+          case besideDate rule of
+            Left err -> absurd err
+            Right (rules, _) ->
+              shouldBeValid
+                event
+                  { eventDateTimeStart = Just (DateTimeStartDate date),
+                    eventRecurrenceRules = rules
+                  }
+    it "keeps the parts for times beside a date-time" $
+      forAllValid $ \bySecond ->
+        forAllValid $ \byMinute ->
+          forAllValid $ \byHour -> do
+            let rule =
+                  (makeRecurrenceRule FrequencyDaily)
+                    { recurrenceRuleBySecond = bySecond,
+                      recurrenceRuleByMinute = byMinute,
+                      recurrenceRuleByHour = byHour
+                    }
+            runConformLenient (recurrenceRulesBesideStartP (CalendarTimeZones []) (Just start) [rule])
+              `shouldBe` Right
+                ( S.singleton rule,
+                  Notes
+                    { notesFixableErrors = [],
+                      notesWarnings = []
+                    }
+                )
   describe "endIsLaterThanStart" $ do
     let day = fromGregorian 2020 01 02
     let earlier = WholeLocalTime day (WholeTimeOfDay 10 00 00)

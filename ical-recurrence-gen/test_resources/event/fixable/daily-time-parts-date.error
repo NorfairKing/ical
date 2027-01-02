@@ -1,0 +1,24 @@
+HaltedBecauseOfStrictness
+  (ICalParseFixableErrorCalendar
+     (CalendarParseFixableErrorRecurrenceRuleTimePartsIgnored
+        Date { unDate = 2020-01-31 }
+        RecurrenceRule
+          { recurrenceRuleFrequency = FrequencyDaily
+          , recurrenceRuleInterval = Interval { unInterval = 1 }
+          , recurrenceRuleUntilCount = Just (Right Count { unCount = 4 })
+          , recurrenceRuleBySecond =
+              fromList
+                [ BySecond { unBySecond = 0 } , BySecond { unBySecond = 30 } ]
+          , recurrenceRuleByMinute =
+              fromList
+                [ ByMinute { unByMinute = 0 } , ByMinute { unByMinute = 30 } ]
+          , recurrenceRuleByHour =
+              fromList [ ByHour { unByHour = 8 } , ByHour { unByHour = 9 } ]
+          , recurrenceRuleByDay = fromList []
+          , recurrenceRuleByMonthDay = fromList []
+          , recurrenceRuleByYearDay = fromList []
+          , recurrenceRuleByWeekNo = fromList []
+          , recurrenceRuleByMonth = fromList []
+          , recurrenceRuleWeekStart = WeekStart { unWeekStart = Monday }
+          , recurrenceRuleBySetPos = fromList []
+          }))

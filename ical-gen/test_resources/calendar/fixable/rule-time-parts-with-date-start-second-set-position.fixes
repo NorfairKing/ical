@@ -1,0 +1,2 @@
+An RRULE must not have a BYSECOND, BYMINUTE or BYHOUR beside a DTSTART that is a date, so those were ignored: Date {unDate = 2020-01-01} "FREQ=DAILY;BYHOUR=9,17;BYSETPOS=2"
+Without the parts that were ignored, the BYSETPOS of this RRULE has no other BYxxx rule part beside it and selects nothing, so the RRULE was omitted: "FREQ=DAILY;BYSETPOS=2"

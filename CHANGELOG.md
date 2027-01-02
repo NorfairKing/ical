@@ -704,6 +704,13 @@
   `PropertyTypeFixableErrorRecurrenceRuleLoneBySetPosIgnored`.
   With only other positions, the `RRULE` is omitted:
   `PropertyTypeParseErrorRecurrenceRuleLoneBySetPos`.
+* A `BYSECOND`, `BYMINUTE` or `BYHOUR` beside a `DTSTART` that is a date is no
+  longer valid, as RFC 5545 section 3.3.10 requires.
+  Strict parsing refuses it, and lenient parsing ignores those parts, reporting
+  `CalendarParseFixableErrorRecurrenceRuleTimePartsIgnored`.
+  If that leaves a `BYSETPOS` without any other `BY...` part, it is ignored or the
+  `RRULE` is omitted, as above. The latter is reported as
+  `CalendarParseFixableErrorRecurrenceRuleWithLoneBySetPosOmitted`.
 * An integer outside the grammar, such as `SEQUENCE:0x10`, `COUNT=+1` or
   `BYHOUR=007`, is now a fixable error,
   `PropertyTypeFixableErrorIntegerNotInGrammar`, instead of being accepted.
@@ -830,6 +837,8 @@
 * An `EXDATE` in a time zone observance removes that onset.
 * `RecurrenceFixableErrorByDayNumeric` is gone, because parsing now ignores the
   number of a `BYDAY` where it is forbidden, and reports it.
+* Expansion no longer ignores a `BYSECOND`, `BYMINUTE` or `BYHOUR` beside a
+  `DTSTART` that is a date, because parsing now does, and reports it.
 * A yearly rule with both a `BYMONTH` and a `BYYEARDAY` generates every such day in
   those months, instead of only those on the day of the month of `DTSTART`.
 * `localTimeInterpretation` replaces `localTimeExists`, and

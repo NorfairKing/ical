@@ -546,6 +546,21 @@ extra-source-files:
     test_resources/calendar/fixable/rrule-without-start-todo.fixed
     test_resources/calendar/fixable/rrule-without-start-todo.fixes
     test_resources/calendar/fixable/rrule-without-start-todo.ics
+    test_resources/calendar/fixable/rule-time-parts-with-date-start-event.fixed
+    test_resources/calendar/fixable/rule-time-parts-with-date-start-event.fixes
+    test_resources/calendar/fixable/rule-time-parts-with-date-start-event.ics
+    test_resources/calendar/fixable/rule-time-parts-with-date-start-first-set-position.fixed
+    test_resources/calendar/fixable/rule-time-parts-with-date-start-first-set-position.fixes
+    test_resources/calendar/fixable/rule-time-parts-with-date-start-first-set-position.ics
+    test_resources/calendar/fixable/rule-time-parts-with-date-start-journal.fixed
+    test_resources/calendar/fixable/rule-time-parts-with-date-start-journal.fixes
+    test_resources/calendar/fixable/rule-time-parts-with-date-start-journal.ics
+    test_resources/calendar/fixable/rule-time-parts-with-date-start-second-set-position.fixed
+    test_resources/calendar/fixable/rule-time-parts-with-date-start-second-set-position.fixes
+    test_resources/calendar/fixable/rule-time-parts-with-date-start-second-set-position.ics
+    test_resources/calendar/fixable/rule-time-parts-with-date-start-todo.fixed
+    test_resources/calendar/fixable/rule-time-parts-with-date-start-todo.fixes
+    test_resources/calendar/fixable/rule-time-parts-with-date-start-todo.ics
     test_resources/calendar/fixable/seattle.fixed
     test_resources/calendar/fixable/seattle.fixes
     test_resources/calendar/fixable/seattle.ics

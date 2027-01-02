@@ -1,0 +1,1 @@
+An RRULE must not have a BYSECOND, BYMINUTE or BYHOUR beside a DTSTART that is a date, so those were ignored: Date {unDate = 2020-01-01} "FREQ=MONTHLY;BYSECOND=15;BYMINUTE=30;BYHOUR=9;BYMONTHDAY=3"

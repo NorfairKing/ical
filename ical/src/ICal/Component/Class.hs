@@ -633,6 +633,16 @@ data CalendarParseFixableError
       !RecurrenceIdentifier
   | -- | A recurrence rule of a component without a DTSTART, which is omitted
     CalendarParseFixableErrorRecurrenceRuleOmittedWithoutStart !RecurrenceRule
+  | -- | The BYSECOND, BYMINUTE and BYHOUR of a recurrence rule beside a DTSTART
+    -- that is a date, which were ignored
+    CalendarParseFixableErrorRecurrenceRuleTimePartsIgnored
+      -- The DTSTART
+      !Date
+      -- The rule before
+      !RecurrenceRule
+  | -- | A recurrence rule with a BYSETPOS that selects no instances, now that
+    -- there is no other BYxxx rule part beside it any more, which is omitted
+    CalendarParseFixableErrorRecurrenceRuleWithLoneBySetPosOmitted !RecurrenceRule
   | CalendarParseFixableErrorEndValueTypeFixed
       !ContentLineName
       !DateTimeStart
@@ -873,6 +883,19 @@ instance Exception CalendarParseFixableError where
     -- [check:ref CalendarParseFixableErrorRecurrenceRuleOmittedWithoutStart]
     CalendarParseFixableErrorRecurrenceRuleOmittedWithoutStart rrule ->
       unwords ["An RRULE needs a DTSTART, but there was none, so the RRULE was omitted:", show @RecurrenceRule rrule]
+    -- [check:ref CalendarParseFixableErrorRecurrenceRuleTimePartsIgnored]
+    CalendarParseFixableErrorRecurrenceRuleTimePartsIgnored date rrule ->
+      unwords
+        [ "An RRULE must not have a BYSECOND, BYMINUTE or BYHOUR beside a DTSTART that is a date, so those were ignored:",
+          show @Date date,
+          show @Text (renderRecurrenceRule rrule)
+        ]
+    -- [check:ref CalendarParseFixableErrorRecurrenceRuleWithLoneBySetPosOmitted]
+    CalendarParseFixableErrorRecurrenceRuleWithLoneBySetPosOmitted rrule ->
+      unwords
+        [ "Without the parts that were ignored, the BYSETPOS of this RRULE has no other BYxxx rule part beside it and selects nothing, so the RRULE was omitted:",
+          show @Text (renderRecurrenceRule rrule)
+        ]
     -- [check:ref CalendarParseFixableErrorEndValueTypeFixed]
     CalendarParseFixableErrorEndValueTypeFixed name start old new ->
       unwords ["The value type of", show @ContentLineName name, "did not match the value type of DTSTART, so it was changed:", show @DateTimeStart start, show @(Either Date DateTime) old, show @(Either Date DateTime) new]
@@ -1303,7 +1326,7 @@ validateMDateTimeStartRRule mDateTimeStart recurrenceRules =
 validateDateTimeStartRRule :: DateTimeStart -> Set RecurrenceRule -> Validation
 validateDateTimeStartRRule dateTimeStart recurrenceRules =
   decorateList (S.toList recurrenceRules) $ \recurrenceRule ->
-    case recurrenceRuleUntilCount recurrenceRule of
+    mappend (validateRuleTimePartsBesideStart dateTimeStart recurrenceRule) $ case recurrenceRuleUntilCount recurrenceRule of
       Just (Left u) ->
         let msg =
               unlines
@@ -1344,6 +1367,38 @@ validateDateTimeStartRRule dateTimeStart recurrenceRules =
                   (DateTimeZoned _ _, UntilDateTimeUTC _) -> True
       _ -> mempty
 
+-- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+--
+-- @
+-- The BYSECOND, BYMINUTE and BYHOUR rule parts MUST NOT be specified
+-- when the associated "DTSTART" property has a DATE value type.
+-- @
+--
+-- [Appendix A.1](https://datatracker.ietf.org/doc/html/rfc5545#appendix-A.1)
+--
+-- @
+-- 3.  The BYHOUR, BYMINUTE, and BYSECOND rule parts MUST NOT be
+--     specified in the "RRULE" property when the "DTSTART" property is
+--     specified as a DATE value.
+-- @
+{-# ANN validateRuleTimePartsBesideStart ("DisableMutations" :: String) #-}
+validateRuleTimePartsBesideStart :: DateTimeStart -> RecurrenceRule -> Validation
+validateRuleTimePartsBesideStart dateTimeStart recurrenceRule =
+  case dateTimeStart of
+    DateTimeStartDate _ ->
+      declare "There is no BYSECOND, BYMINUTE or BYHOUR beside a DTSTART that is a date" $
+        not (hasTimeParts recurrenceRule)
+    DateTimeStartDateTime _ -> valid
+
+hasTimeParts :: RecurrenceRule -> Bool
+hasTimeParts RecurrenceRule {..} =
+  any
+    not
+    [ S.null recurrenceRuleBySecond,
+      S.null recurrenceRuleByMinute,
+      S.null recurrenceRuleByHour
+    ]
+
 -- | Make recurrence rules fit the DTSTART that they are beside, if any.
 --
 -- [section 3.8.2.4](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.4)
@@ -1360,10 +1415,63 @@ recurrenceRulesBesideStartP ::
   Conform Void CalendarParseFixableError Void (Set RecurrenceRule)
 recurrenceRulesBesideStartP timeZones mDateTimeStart recurrenceRules =
   case mDateTimeStart of
-    Just dateTimeStart -> S.fromList <$> traverse (untilBesideStartP timeZones dateTimeStart) recurrenceRules
+    Just dateTimeStart -> do
+      rulesWithAllowedParts <- case dateTimeStart of
+        DateTimeStartDate date -> do
+          rulesWithoutTimeParts <- traverse (ignoreTimePartsBesideDate date) recurrenceRules
+          catMaybes <$> traverse ignoreLoneBySetPosBesideDate rulesWithoutTimeParts
+        DateTimeStartDateTime _ -> pure recurrenceRules
+      S.fromList <$> traverse (untilBesideStartP timeZones dateTimeStart) rulesWithAllowedParts
     Nothing -> do
       mapM_ (emitFixableError . CalendarParseFixableErrorRecurrenceRuleOmittedWithoutStart) recurrenceRules
       pure S.empty
+
+-- | Ignore the rule parts for times beside a DTSTART that is a date.
+--
+-- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+--
+-- @
+-- The BYSECOND, BYMINUTE and BYHOUR rule parts MUST NOT be specified
+-- when the associated "DTSTART" property has a DATE value type.
+-- These rule parts MUST be ignored in RECUR value that violate the
+-- above requirement (e.g., generated by applications that pre-date
+-- this revision of iCalendar).
+-- @
+ignoreTimePartsBesideDate ::
+  Date ->
+  RecurrenceRule ->
+  Conform Void CalendarParseFixableError Void RecurrenceRule
+ignoreTimePartsBesideDate date recurrenceRule =
+  if hasTimeParts recurrenceRule
+    then do
+      emitFixableError $ CalendarParseFixableErrorRecurrenceRuleTimePartsIgnored date recurrenceRule
+      pure
+        recurrenceRule
+          { recurrenceRuleBySecond = S.empty,
+            recurrenceRuleByMinute = S.empty,
+            recurrenceRuleByHour = S.empty
+          }
+    else pure recurrenceRule
+
+-- | Ignore a BYSETPOS that ignoring the rule parts for times left without any
+-- other BYxxx rule part, if that does not change what the rule means, and omit
+-- the rule otherwise.
+--
+-- This decides in the same way as parsing a rule that is written like that.
+ignoreLoneBySetPosBesideDate ::
+  RecurrenceRule ->
+  Conform Void CalendarParseFixableError Void (Maybe RecurrenceRule)
+ignoreLoneBySetPosBesideDate recurrenceRule@RecurrenceRule {recurrenceRuleBySetPos = bySetPos}
+  | S.null bySetPos || allowsBySetPos recurrenceRule = pure (Just recurrenceRule)
+  | selectsOnlyInstance bySetPos = do
+      emitFixableError $
+        CalendarParseFixableErrorProperty $
+          PropertyFixableErrorPropertyType $
+            PropertyTypeFixableErrorRecurrenceRuleLoneBySetPosIgnored (recurrenceRulePartB bySetPos)
+      pure $ Just recurrenceRule {recurrenceRuleBySetPos = S.empty}
+  | otherwise = do
+      emitFixableError $ CalendarParseFixableErrorRecurrenceRuleWithLoneBySetPosOmitted recurrenceRule
+      pure Nothing
 
 -- | What is known about the time zones that a component refers to
 data CalendarTimeZones
