@@ -868,6 +868,14 @@ spec = do
                   )
               ]
             ),
+            -- [check:tag PropertyTypeFixableErrorRecurrenceRulePartWithoutValues] Make sure that this still reaches the error.
+            ( [relfile|rule-part-without-values.ics|],
+              [ ICalParseFixableErrorCalendar
+                  ( CalendarParseFixableErrorProperty
+                      (PropertyFixableErrorPropertyType (PropertyTypeFixableErrorRecurrenceRulePartWithoutValues "BYDAY"))
+                  )
+              ]
+            ),
             ( [relfile|forbidden-rule-part.ics|],
               [ ICalParseFixableErrorCalendar
                   ( CalendarParseFixableErrorUnparsablePropertyOmitted

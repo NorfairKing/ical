@@ -314,6 +314,16 @@ data PropertyTypeFixableError
     -- only be specified once.
     -- @
     PropertyTypeFixableErrorRecurrenceRuleListPartRepeated !Text !(NonEmpty Text)
+  | -- | A rule part that is a list without any values, which was left out
+    --
+    -- The rule part name.
+    --
+    -- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+    --
+    -- @
+    -- byhrlist    = ( hour *("," hour) )
+    -- @
+    PropertyTypeFixableErrorRecurrenceRulePartWithoutValues !Text
   | -- | A BYDAY with numbers in a rule that does not allow them, which were
     -- ignored
     --
@@ -413,6 +423,9 @@ instance Exception PropertyTypeFixableError where
     -- [check:ref PropertyTypeFixableErrorRecurrenceRuleListPartRepeated]
     PropertyTypeFixableErrorRecurrenceRuleListPartRepeated name values ->
       unwords ["Recurrence rule part", T.unpack name, "must occur at most once, so these were combined:", show @[Text] (NE.toList values)]
+    -- [check:ref PropertyTypeFixableErrorRecurrenceRulePartWithoutValues]
+    PropertyTypeFixableErrorRecurrenceRulePartWithoutValues name ->
+      unwords ["Recurrence rule part", T.unpack name, "must have at least one value, but has none, so it was left out."]
     -- [check:ref PropertyTypeFixableErrorRecurrenceRuleByDayNumbersIgnored]
     PropertyTypeFixableErrorRecurrenceRuleByDayNumbersIgnored t ->
       unwords ["Recurrence rule part BYDAY must only have numbers with the frequency MONTHLY, or YEARLY without a BYWEEKNO, so the numbers were ignored:", show @Text t]

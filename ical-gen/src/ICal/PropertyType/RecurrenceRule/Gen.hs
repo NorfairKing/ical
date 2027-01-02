@@ -1,7 +1,9 @@
 {-# LANGUAGE AllowAmbiguousTypes #-}
+{-# LANGUAGE FlexibleContexts #-}
 {-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE RecordWildCards #-}
 {-# LANGUAGE ScopedTypeVariables #-}
+{-# LANGUAGE TypeApplications #-}
 {-# OPTIONS_GHC -fno-warn-orphans #-}
 
 module ICal.PropertyType.RecurrenceRule.Gen where
@@ -15,7 +17,10 @@ import Data.GenValidity.Text ()
 import Data.GenValidity.Time ()
 import Data.Set (Set)
 import qualified Data.Set as S
+import Data.Set.NonEmpty (NESet)
+import qualified Data.Set.NonEmpty as NES
 import Data.Text (Text)
+import qualified Data.Text as T
 import GHC.Stack
 import ICal.PropertyType.Class (PropertyTypeParseError)
 import ICal.PropertyType.Gen
@@ -279,6 +284,34 @@ recurrenceRulePartRefusesSpec text expected = withFrozenCallStack $
       Right (part, _) ->
         expectationFailure $
           unlines ["Should have refused this value but parsed it into:", ppShow (part :: a)]
+
+-- | The specs of a rule part that is a list of values, of which the grammar
+-- requires at least one
+--
+-- [section 3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)
+--
+-- @
+-- byhrlist    = ( hour *("," hour) )
+-- @
+recurrenceRuleListPartSpec ::
+  forall a.
+  (HasCallStack, Show a, Ord a, GenValid a, IsRecurrenceRulePart (Set a)) =>
+  -- | The error for a list without values
+  PropertyTypeParseError ->
+  Spec
+recurrenceRuleListPartSpec withoutValuesError = withFrozenCallStack $ do
+  it "always renders a valid text values" $
+    forAllValid $ \values ->
+      shouldBeValid $ recurrenceRulePartB (NES.toSet (values :: NESet a))
+
+  it "roundtrips through text values" $
+    forAllValid $ \values -> do
+      let part = NES.toSet (values :: NESet a)
+      actual <- shouldConformStrict $ recurrenceRulePartP (recurrenceRulePartB part)
+      shouldBeValid actual
+      actual `shouldBe` part
+
+  recurrenceRulePartRefusesSpec @(Set a) T.empty withoutValuesError
 
 recurrenceRulePartSpec ::
   forall a.

@@ -689,6 +689,11 @@
   `COUNT=5`, as the fixable error
   `PropertyTypeFixableErrorRecurrenceRulePartRepeated`.
   A rule of which a repeated part does not parse is omitted.
+* A `BY...` part of a recurrence rule without any values, such as `BYDAY=`, is no
+  longer valid input, as the grammar of RFC 5545 requires at least one.
+  Strict parsing refuses it, and lenient parsing leaves out the part as before, but
+  as the fixable error `PropertyTypeFixableErrorRecurrenceRulePartWithoutValues`.
+  `recurrenceRulePartP` no longer reads an empty text as an empty set.
 * Strict parsing refuses a recurrence rule with rule parts that RFC 5545 section
   3.3.10 does not allow together. Before, it parsed them into a rule that is not
   valid.
