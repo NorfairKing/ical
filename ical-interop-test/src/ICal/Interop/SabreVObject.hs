@@ -17,7 +17,7 @@ import Data.Maybe (fromMaybe)
 import qualified Data.Text as T
 import ICal
 import ICal.Interop (Implementation (..))
-import ICal.Interop.Avoid (mapOtherPropertyUnknownValue, replacedURICharacters, withFloatsBetween, withGeographicPositionsBetween, withOneEmailPerCalendarUser, withOneLinkRelation, withOneOccurrencePerOtherParameter, withOneValuePerOtherProperty, withoutSeparatorsInXMLReference, xNamed)
+import ICal.Interop.Avoid (mapOtherPropertyUnknownValue, replacedURICharacters, withExactTimeZoneIdentifierParamsIf, withFloatsBetween, withGeographicPositionsBetween, withOneEmailPerCalendarUser, withOneLinkRelation, withOneOccurrencePerOtherParameter, withOneValuePerOtherProperty, withoutSeparatorsInXMLReference, xNamed)
 import ICal.Interop.Everywhere
 import ICal.Interop.Exclusion
 import Numeric (showEFloat)
@@ -171,7 +171,33 @@ sabreVObjectExclusions =
           :| [ rendersInvalid (inEvent ["ADR:a"])
              ]
       )
-      (everywhere xNamedVCardStructuredNames)
+      (everywhere xNamedVCardStructuredNames),
+    -- sabre/vobject quotes a parameter value with a line feed, a double quote,
+    -- a "^" or a "+", and a TZID in quotes only refers to a VTIMEZONE in the
+    -- same case.
+    --
+    -- [RFC 5545 section 3.2](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2)
+    --
+    -- @
+    -- Property parameter values that are not in quoted-strings are case-
+    -- insensitive.
+    -- @
+    let -- A time zone with this identifier, escaped as TEXT, and an event with
+        -- this TZID parameter, escaped as a parameter value.
+        withTimeZoneNamed :: T.Text -> T.Text -> T.Text
+        withTimeZoneNamed identifier param =
+          withTimeZone
+            (T.concat ["TZID:", identifier] : observanceWith [])
+            [T.concat ["RDATE;TZID=", param, ":20200101T120000"]]
+     in exclusion
+          "a TZID that differs in case from its VTIMEZONE and gets quotes"
+          ( rendersInvalid (withTimeZoneNamed "a\\nb" "A^nB")
+              :| [ rendersInvalid (withTimeZoneNamed "a\"b" "A^'B"),
+                   rendersInvalid (withTimeZoneNamed "a^b" "A^^B"),
+                   rendersInvalid (withTimeZoneNamed "a+b" "A+B")
+                 ]
+          )
+          (withExactTimeZoneIdentifierParamsIf (T.any (`elem` ['\n', '"', '^', '+'])))
   ]
 
 formatTypeWithoutPlusOrCaret :: ParamName -> NonEmpty ParamValue -> NonEmpty ParamValue
@@ -183,23 +209,22 @@ formatTypeWithoutPlusOrCaret name values =
 xNamedVCardStructuredNames ::
   Map ContentLineName (NonEmpty OtherProperty) ->
   Map ContentLineName (NonEmpty OtherProperty)
-xNamedVCardStructuredNames = M.mapKeysWith (<>) xNamedVCardStructuredName
-
-xNamedVCardStructuredName :: ContentLineName -> ContentLineName
-xNamedVCardStructuredName name =
-  if name `elem` [ContentLineName "N", ContentLineName "ADR"]
-    then xNamed name
-    else name
+xNamedVCardStructuredNames =
+  let xNamedVCardStructuredName :: ContentLineName -> ContentLineName
+      xNamedVCardStructuredName name =
+        if name `elem` [ContentLineName "N", ContentLineName "ADR"]
+          then xNamed name
+          else name
+   in M.mapKeysWith (<>) xNamedVCardStructuredName
 
 sabreParameterValues :: NonEmpty ParamValue -> NonEmpty ParamValue
 sabreParameterValues (first :| rest) =
-  let collapsed = first :| dropWhile ((== paramValueText first) . paramValueText) rest
+  let withoutQuotedEmptyValue :: ParamValue -> ParamValue
+      withoutQuotedEmptyValue = \case
+        ParamValueQuoted t -> if T.null t then ParamValueUnquoted (CI.mk t) else ParamValueQuoted t
+        ParamValueUnquoted ci -> ParamValueUnquoted ci
+      collapsed = first :| dropWhile ((== paramValueText first) . paramValueText) rest
    in NE.map withoutQuotedEmptyValue . fromMaybe collapsed $ NE.nonEmpty (NE.filter (not . T.null . paramValueText) collapsed)
-
-withoutQuotedEmptyValue :: ParamValue -> ParamValue
-withoutQuotedEmptyValue = \case
-  ParamValueQuoted t -> if T.null t then ParamValueUnquoted (CI.mk t) else ParamValueQuoted t
-  ParamValueUnquoted ci -> ParamValueUnquoted ci
 
 paramValueText :: ParamValue -> T.Text
 paramValueText = CI.original . paramValueCI

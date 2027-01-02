@@ -57,7 +57,9 @@ pythonDateutilExclusions =
     exclusion
       "days with a number that no month has"
       ( rejects (inEvent ["DTSTART:20010101T000000Z", "RRULE:FREQ=MONTHLY;BYDAY=1MO,32FR"])
-          :| [rejects (inEvent ["DTSTART;VALUE=DATE:19531104", "RRULE:FREQ=YEARLY;BYDAY=44WE;BYMONTHDAY=4"])]
+          :| [ rejects (inEvent ["DTSTART;VALUE=DATE:19531104", "RRULE:FREQ=YEARLY;BYDAY=44WE;BYMONTHDAY=4"]),
+               rejects (inEvent ["DTSTART:20010101T000000Z", "RRULE:FREQ=YEARLY;BYDAY=1MO,39WE;BYMONTHDAY=1;BYMONTH=1,2,3,4,5,6,7,8,9,10,11,12"])
+             ]
       )
       (everywhere withByDayNumbersInMonth),
     -- dateutil takes every month.

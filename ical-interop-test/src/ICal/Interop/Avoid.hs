@@ -18,6 +18,7 @@ module ICal.Interop.Avoid
     withIntervalsAndCountsAtMost,
     withPlainTimeZoneIdentifiers,
     withExactTimeZoneIdentifierParams,
+    withExactTimeZoneIdentifierParamsIf,
     withoutSurroundingWhitespace,
     withOneCalendarAddressPerParameter,
     withOneDisplayAndFeature,
@@ -252,10 +253,18 @@ withPlainTimeZoneIdentifiers canKeep calendar =
 -- | Writes each TZID parameter exactly like the TZID of the VTIMEZONE that it
 -- refers to, for implementations that compare them case-sensitively.
 withExactTimeZoneIdentifierParams :: Calendar -> Calendar
-withExactTimeZoneIdentifierParams calendar =
+withExactTimeZoneIdentifierParams = withExactTimeZoneIdentifierParamsIf (const True)
+
+-- | Like 'withExactTimeZoneIdentifierParams', but only for the parameters whose
+-- value satisfies the predicate.
+withExactTimeZoneIdentifierParamsIf :: (Text -> Bool) -> Calendar -> Calendar
+withExactTimeZoneIdentifierParamsIf isChanged calendar =
   let identifiers = map timeZoneId (calendarTimeZones calendar)
       exact :: TimeZoneIdentifierParam -> TimeZoneIdentifierParam
-      exact param = maybe param tzidParam (find (timeZoneIdentifierParamRefersTo param) identifiers)
+      exact param =
+        if isChanged (CI.original (paramValueCI (unTimeZoneIdentifierParam param)))
+          then maybe param tzidParam (find (timeZoneIdentifierParamRefersTo param) identifiers)
+          else param
    in everywhere exact calendar
 
 -- | Changes only the time zones that a date-time refers to, so that an

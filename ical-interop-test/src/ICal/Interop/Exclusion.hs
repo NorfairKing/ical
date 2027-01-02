@@ -26,6 +26,7 @@ module ICal.Interop.Exclusion
     inTimeZone,
     inObservance,
     withTimeZone,
+    observanceWith,
   )
 where
 
@@ -148,14 +149,14 @@ inAlarm = inEvent . component "VALARM"
 inTimeZone :: [Text] -> Text
 inTimeZone contents =
   withTimeZone
-    (concat [contents, observance []])
+    (concat [contents, observanceWith []])
     ["DTSTART;TZID=Test:20200101T120000"]
 
 -- | A time zone with an observance with these properties, and an event in it.
 inObservance :: [Text] -> Text
 inObservance properties =
   withTimeZone
-    (observance properties)
+    (observanceWith properties)
     ["DTSTART;TZID=Test:20200101T120000"]
 
 -- | An event with the second properties, and a time zone with the first.
@@ -172,8 +173,8 @@ event :: [Text] -> [Text]
 event properties =
   component "VEVENT" (concat [requiredProperties, withDefault "DTSTART" ":19960918T143000Z" properties])
 
-observance :: [Text] -> [Text]
-observance =
+observanceWith :: [Text] -> [Text]
+observanceWith =
   component "STANDARD"
     . withDefault "DTSTART" ":19671029T020000"
     . withDefault "TZOFFSETFROM" ":-0400"

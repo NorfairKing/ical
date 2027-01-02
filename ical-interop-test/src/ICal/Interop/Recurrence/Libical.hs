@@ -42,6 +42,18 @@ libicalExclusions =
       "weeks with other limits"
       (changes (inEvent ["DTSTART:20010101T000000Z", "RRULE:FREQ=YEARLY;BYDAY=MO,TU,WE,TH,FR,SA,SU;BYWEEKNO=2;BYMONTH=1"]) :| [])
       (everywhere withoutLimitsOnWeekNumbers),
+    -- In a year of 52 weeks, libical takes the 53rd week from the end for the
+    -- last week of the year before, but only in a rule without days.
+    exclusion
+      "the 53rd week from the end without days"
+      (changes (inEvent ["DTSTART:20010101T000000Z", "RRULE:FREQ=YEARLY;BYWEEKNO=-53"]) :| [])
+      ( everywhere
+          ( \rule ->
+              if S.member (ByWeekNo (-53)) (recurrenceRuleByWeekNo rule)
+                then withDaysOfWeekNumbers rule
+                else rule
+          )
+      ),
     exclusion
       "days of the year with other limits"
       (rejects (inEvent ["DTSTART:20010101T000000Z", "RRULE:FREQ=YEARLY;BYYEARDAY=1;BYMONTH=1"]) :| [])

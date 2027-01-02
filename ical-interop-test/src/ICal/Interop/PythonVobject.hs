@@ -439,6 +439,36 @@ vobjectExclusions =
           :| []
       )
       withExactTimeZoneIdentifierParams,
+    -- vobject also compares the TZID parameter of an RDATE, an EXDATE or a
+    -- property that it does not know to the TZID of its VTIMEZONE without
+    -- unescaping either of them, but one is escaped as a parameter value and
+    -- the other as TEXT.
+    -- An identifier that only a DTSTART refers to comes back unchanged, but
+    -- this replaces those too, because that is simpler.
+    --
+    -- [RFC 6868 section 3](https://datatracker.ietf.org/doc/html/rfc6868#section-3)
+    --
+    -- @
+    -- o  formatted text line breaks are encoded into ^n (U+005E, U+006E)
+    -- @
+    let -- A time zone with this identifier, escaped as TEXT, and an event with
+        -- this TZID parameter, escaped as a parameter value.
+        withTimeZoneNamed :: T.Text -> T.Text -> T.Text
+        withTimeZoneNamed identifier param =
+          withTimeZone
+            (T.concat ["TZID:", identifier] : observanceWith [])
+            [T.concat ["RDATE;TZID=", param, ":20200101T120000"]]
+     in exclusion
+          "time zone identifiers with escaped characters"
+          ( rejects (withTimeZoneNamed "\\n" "^n")
+              :| [ rejects (withTimeZoneNamed "a\\,b" "\"a,b\""),
+                   rejects (withTimeZoneNamed "a\\;b" "\"a;b\""),
+                   rejects (withTimeZoneNamed "a\\\\b" "a\\b"),
+                   rejects (withTimeZoneNamed "a\"b" "a^'b"),
+                   rejects (withTimeZoneNamed "a^b" "a^^b")
+                 ]
+          )
+          (withPlainTimeZoneIdentifiers (T.all (`notElem` ['\n', ',', ';', '\\', '"', '^']))),
     -- An empty TZID parameter would otherwise get a placeholder value that
     -- refers to no VTIMEZONE.
     exclusion
@@ -507,12 +537,12 @@ withAtMostOneDaylightWithoutStandard observances =
 withoutOtherPropertiesNotReadAsText ::
   Map ContentLineName (NonEmpty OtherProperty) ->
   Map ContentLineName (NonEmpty OtherProperty)
-withoutOtherPropertiesNotReadAsText = M.mapMaybe (NE.nonEmpty . NE.filter isReadAsText)
-
-isReadAsText :: OtherProperty -> Bool
-isReadAsText otherProperty =
-  otherPropertyValueType (otherPropertyValue otherProperty) == ValueDataTypeText
-    || hasNoTextSpecials (contentLineValueRaw (otherPropertyB otherProperty))
+withoutOtherPropertiesNotReadAsText =
+  let isReadAsText :: OtherProperty -> Bool
+      isReadAsText otherProperty =
+        otherPropertyValueType (otherPropertyValue otherProperty) == ValueDataTypeText
+          || hasNoTextSpecials (contentLineValueRaw (otherPropertyB otherProperty))
+   in M.mapMaybe (NE.nonEmpty . NE.filter isReadAsText)
 
 hasNoTextSpecials :: Text -> Bool
 hasNoTextSpecials = not . T.any (`elem` [',', ';', '\\'])
